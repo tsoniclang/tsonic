@@ -144,9 +144,9 @@ function aggregate(
         return tree.expressions.add(new Vector(items, fixed));
     }
     const parts = tree.initializers.run(fields);
-    return tree.expressions.add(
-        new ObjectValue(forms.layout.structs.path(row.type), parts, identity(program, row.type)),
-    );
+    const path = forms.layout.structs.path(row.type);
+    tree.usage.name(path);
+    return tree.expressions.add(new ObjectValue(path, parts, identity(program, row.type)));
 }
 
 // Keep the sparse representation. A very large extent does not grow the source.

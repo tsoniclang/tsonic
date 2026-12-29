@@ -205,10 +205,14 @@ export class Frame {
         this.pending.truncate(start);
         return this.tree.block(block);
     }
-    part(this: mut<Frame>, id: BindingRef, index: uint32): Id<Binding> {
+    existingPart(id: BindingRef, index: uint32): Id<Binding> | null {
         const found = this.parts.lookup(id.position, index);
+        return found === null ? null : new Id<Binding>(found);
+    }
+    part(this: mut<Frame>, id: BindingRef, index: uint32): Id<Binding> {
+        const found = this.existingPart(id, index);
         if (found !== null) {
-            return new Id<Binding>(found);
+            return found;
         }
         const key = this.tree.bindings.add(new Binding(null, "part", false, null));
         this.parts.insert(id.position, index, key.position);

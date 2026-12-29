@@ -19,7 +19,7 @@ import type { Assign, Evaluate, BindingPattern, Decompose, Remainder, Grow, Stor
 import type { Tree } from "../tree/tree.js";
 import { Storage, Destroy, Initialize, type Installed, type Hold } from "../tree/statement.js";
 import { printType } from "./types.js";
-import { expression, plain } from "./code.js";
+import { expression } from "./code.js";
 import { binding, bindingAttributes, origin, pattern as variantPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 
@@ -239,7 +239,7 @@ export function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy 
     } else if (is<Destroy>(row)) {
         destroy(out, tree, row);
     } else if (is<Initialize>(row)) {
-        plain(out, tree, row.place, true);
+        expression(out, tree, row.place);
         out.text(" = ");
         expression(out, tree, row.value);
     }
@@ -273,7 +273,7 @@ export function store(out: mut<Writer>, tree: Tree, row: Store): void {
     if (written !== null) {
         origin(out, tree, written, false, true);
     }
-    plain(out, tree, row.place, true);
+    expression(out, tree, row.place);
     out.text(" = ");
     expression(out, tree, row.value);
 }

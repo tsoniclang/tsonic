@@ -325,6 +325,9 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
                 appendRow(variants, new RustVariant(owner, arm.name, payload.finish()));
             }
         } else if (is<Struct>(item)) {
+            if (!tree.usage.names(concat("crate::", concat(prefix, item.name)))) {
+                continue;
+            }
             structure(out, tree, item);
         } else if (is<Module>(item)) {
             childModule(out, item);

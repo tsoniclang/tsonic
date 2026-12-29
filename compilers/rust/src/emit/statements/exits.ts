@@ -7,7 +7,7 @@ import { written, nativeFlow } from "../frame/events.js";
 import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
 import { type borrow } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
-import { type Sequence, ReturnValue, Evaluate, type StatementKind } from "@core/bodies/statements";
+import { Sequence, ReturnValue, Evaluate, type StatementKind } from "@core/bodies/statements";
 import { type ScopeRef, type StatementRef } from "@core/bodies/structure";
 import { type ExpressionKind, Call, Read, Literal } from "@core/bodies/expressions";
 import { type Invocation } from "@program/targets/control/bodies";
@@ -17,6 +17,7 @@ import {
     type ItemDelivery,
     Suspension,
     Impossible,
+    ContinueHere,
     type Outcome,
     type Use,
     Path,
@@ -553,4 +554,29 @@ export function splitSignal(
     const choices = frame.tree.arms.run(arms);
     frame.statement(new Match(tag, choices, miss));
     return true;
+}
+
+export function completes(frame: Frame, page: Source, id: StatementRef): boolean {
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    if (!is<Sequence>(node)) {
+        return true;
+    }
+    const event = eventAt(page.body, node.fallthrough);
+    if (!event.reachable) {
+        return false;
+    }
+    if (event.resumesWaiting) {
+        return true;
+    }
+    const normal: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).completed;
+    return is<ContinueHere>(normal) || (is<Path>(normal) && is<Point>(normal.transfer.arrival));
+}
+
+export function excludesMiss(frame: Frame, page: Source, use: Use): boolean {
+    const at = use.decision;
+    if (at === null) {
+        return false;
+    }
+    const event = eventAt(page.body, at);
+    return event.reachable && is<Impossible>(outcomesAt(page.body, event, frame.context).no);
 }

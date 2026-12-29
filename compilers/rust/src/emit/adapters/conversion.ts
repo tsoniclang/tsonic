@@ -493,6 +493,9 @@ function product(
     }
     const values = tree.expressions.run(args);
     const initializers = tree.initializers.run(fields);
+    if (!side.input) {
+        tree.usage.name(forms.layout.structs.path(side.id));
+    }
     const body = side.input
         ? tree.expressions.add(new Tuple(values))
         : tree.expressions.add(new ObjectValue(forms.layout.structs.path(side.id), initializers, false));

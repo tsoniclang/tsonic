@@ -77,15 +77,17 @@ export function selectPlace(
     if (is<BindingRef>(root) && rowCount(place.path) > 0) {
         const head = rowAt(place.path, 0);
         const receiver = is<ConstructorBody>(form) && form.receiver.position === root.position;
-        if (is<FieldPath>(head) && (receiver || page.body.binding(root).storage.partial)) {
+        if (is<FieldPath>(head)) {
+            const part = frame.existingPart(root, head.index);
             if (receiver) {
                 result = receiverField(frame, page, root, head.index, write);
-            } else {
-                const part = frame.part(root, head.index);
+            } else if (part !== null) {
                 result = frame.tree.read(part);
             }
-            type = head.type;
-            first = 1;
+            if (receiver || part !== null) {
+                type = head.type;
+                first = 1;
+            }
         }
     }
     for (let i: uint32 = first; i < rowCount(place.path); i += 1) {

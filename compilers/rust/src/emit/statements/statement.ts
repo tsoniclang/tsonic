@@ -1,7 +1,6 @@
 import { nativeFlow, written, writtenExit } from "../frame/events.js";
 import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
 import { nullable } from "../../layout/union.js";
-import { Literal as NativeLiteral } from "../../tree/literal.js";
 import { samePoint } from "@core/bodies/structure";
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { logicalRight } from "../values/number.js";
@@ -29,7 +28,7 @@ import type { Event as SharedEvent } from "@program/targets/control/events";
 import { type uint32, is, Error } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
 import { IdList } from "@base/identity/list";
-import { Path, ContinueHere, Impossible, BoundCheck, Proven, TestOnly } from "@program/targets/control/events";
+import { Path, BoundCheck, Proven, TestOnly } from "@program/targets/control/events";
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { Producer } from "@core/bodies/statements";
 import { Point } from "@core/bodies/structure";
@@ -60,7 +59,6 @@ import {
     ErrorValue,
     Offer as YieldValue,
     IndexGuard,
-    exitLoop,
     type Statement,
 } from "../../tree/statement.js";
 import { Negated, Truth, IfValue, TailValue, Binary, Optional, Method, Excluded } from "../../tree/expression.js";
@@ -79,8 +77,8 @@ import { enterCleanup, enterRegion } from "../cleanup/entries.js";
 import { suspend, terminalAwait } from "../suspension/resume.js";
 import { save, ownerValue } from "../expressions/places.js";
 import { replace } from "./stores.js";
-import { TraversalInput, request, deliver, close } from "./iteration.js";
-import { inlineInput, depart, chainStart, writeChain, leave, unchanged } from "./exits.js";
+import { TraversalInput, request, deliver, close, loopTest } from "./iteration.js";
+import { completes, excludesMiss, inlineInput, depart, chainStart, writeChain, leave, unchanged } from "./exits.js";
 import type { ConstantId } from "@core/storage/constant";
 import type { Expression } from "../../tree/expression.js";
 import { constant } from "../values/constant.js";
@@ -318,7 +316,9 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
             const position = fixed || dynamic ? null : part.field;
             const field = position === null ? "" : fieldPath(page.program, page.layout.fields, type, position);
             if (position !== null) {
-                structure = page.layout.structs.path(type);
+                const path = page.layout.structs.path(type);
+                frame.tree.usage.name(path);
+                structure = path;
             }
             const home = frame.name(binding);
             let target = new Destination(gap, home, index, field);
@@ -438,7 +438,8 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     const yes = block(frame, page, node.yes);
     const afterYes = frame.assembled;
     frame.assembled = incoming;
-    const no = block(frame, page, node.no);
+    const no =
+        node.no === null && excludesMiss(frame, page, node.test) ? excludedBlock(frame) : block(frame, page, node.no);
     if (node.no !== null && !completes(frame, page, node.no)) {
         frame.assembled = afterYes;
     }
@@ -490,7 +491,13 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
         frame.emission.labels(page.body, page.cleanup, id, i);
         arms.append(frame.tree.arms.add(new MatchArm(alternatives, body)));
     }
-    const other = block(frame, page, node.miss);
+    const last = rowCount(node.arms) === 0 ? null : rowCount(node.arms) - 1;
+    let excluded = false;
+    if (miss === null && last !== null) {
+        const keys: borrow<List<Use>> = rowAt(node.arms, last).keys;
+        excluded = rowCount(keys) !== 0 && excludesMiss(frame, page, rowAt(keys, rowCount(keys) - 1));
+    }
+    const other = excluded ? excludedBlock(frame) : block(frame, page, miss);
     const type = page.body.expression(node.subject.expression).type;
     const value = page.program.types.kind(type).same(kindString)
         ? frame.expression(new Method(subject, "as_str"))
@@ -506,32 +513,22 @@ function writeLoop(frame: mut<Frame>, page: Source, id: StatementRef, node: Loop
     }
     const label = id.position;
     frame.openLoop(label, node.step === null && !node.testAfterBody);
-    const condition: borrow<Use | null> = node.test;
     frame.begin();
-    const test = condition === null || node.testAfterBody ? null : operand(frame, page, condition);
+    const test = node.testAfterBody ? null : loopTest(frame, page, node, label);
     const prepare = frame.end();
     const body = block(frame, page, node.body);
     frame.begin();
     const step = node.step;
-    if (step !== null) {
+    if (step !== null && page.body.statement(step).reachable) {
         writeStatement(frame, page, step);
     }
-    if (condition !== null && node.testAfterBody) {
-        const value = operand(frame, page, condition);
-        const inverted = frame.expression(new Negated(value));
-        frame.begin();
-        frame.statement(exitLoop(label));
-        const yes = frame.end();
-        const no = empty(frame);
-        frame.statement(new If(inverted, yes, no));
+    if (node.testAfterBody) {
+        loopTest(frame, page, node, label);
     }
     const next = frame.end();
-    const literal = test === null ? null : frame.tree.expressions.at(test);
-    const always =
-        prepare.count === 0 && is<NativeLiteral>(literal) && literal.type.name === "bool" && literal.bits.word3 !== 0;
-    const head = frame.closeLoop(label, prepare, always ? null : test);
+    const head = frame.closeLoop(label, prepare, test);
     frame.statement(new Repeat(label, body, next, null, head));
-    writtenExit(frame, page, page.body.statement(id).events);
+    point(frame, page, node.onBreak);
 }
 
 function writeTraversal(
@@ -937,6 +934,12 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
         depart(frame, page, left.transfer, null, null);
     }
 }
+function excludedBlock(frame: mut<Frame>): Block {
+    frame.begin();
+    const value = frame.expression(new Excluded());
+    frame.statement(new EvaluateValue(value));
+    return frame.end();
+}
 function empty(frame: mut<Frame>): Block {
     frame.begin();
     return frame.end();
@@ -974,8 +977,11 @@ function selectionArm(frame: mut<Frame>, page: Source, node: Choose<Use>, index:
             const last = rowAt(node.arms, index - 1);
             const guard: borrow<Use | null> = last.guard;
             const count = rowCount(last.keys);
-            const at = guard !== null ? guard.decision : count === 0 ? null : rowAt(last.keys, count - 1).decision;
-            if (at !== null && is<Impossible>(outcomesAt(page.body, eventAt(page.body, at), frame.context).no)) {
+            const excludedMiss =
+                guard !== null
+                    ? excludesMiss(frame, page, guard)
+                    : count !== 0 && excludesMiss(frame, page, rowAt(last.keys, count - 1));
+            if (excludedMiss) {
                 const excluded = frame.expression(new Excluded());
                 frame.statement(new EvaluateValue(excluded));
             }
@@ -1023,20 +1029,4 @@ function protectedBody(frame: mut<Frame>, page: Source, node: Protected): void {
     const caught = block(frame, page, handler.body);
     const fallsThrough = completes(frame, page, node.body);
     frame.statement(new Handled(name, body, caught, fallsThrough));
-}
-
-function completes(frame: Frame, page: Source, id: StatementRef): boolean {
-    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
-    if (!is<Sequence>(node)) {
-        return true;
-    }
-    const event = eventAt(page.body, node.fallthrough);
-    if (!event.reachable) {
-        return false;
-    }
-    if (event.resumesWaiting) {
-        return true;
-    }
-    const normal: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).completed;
-    return is<ContinueHere>(normal) || (is<Path>(normal) && is<Point>(normal.transfer.arrival));
 }

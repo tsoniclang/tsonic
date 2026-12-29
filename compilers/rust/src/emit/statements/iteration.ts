@@ -1,8 +1,14 @@
 import { written, handled } from "../frame/events.js";
-import { nativeSignal, signalCompleted, signalFailed, signalExhausted } from "@program/targets/control/bodies";
-import { proceed } from "../statements/exits.js";
+import {
+    nativeSignal,
+    signalLeft,
+    signalCompleted,
+    signalFailed,
+    signalExhausted,
+} from "@program/targets/control/bodies";
+import { excludesMiss, proceed } from "../statements/exits.js";
 import { kindArray, kindUnion } from "@types/domains/domains";
-import { NextItem } from "../../tree/statement.js";
+import { NextItem, Branch } from "../../tree/statement.js";
 import { Point, samePoint } from "@core/bodies/structure";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Id } from "@base/identity/id";
@@ -11,16 +17,16 @@ import type { Binding } from "../../tree/binding.js";
 import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import type { borrow } from "@platform/core";
-import type { Protocol } from "@core/bodies/statements";
+import type { Protocol, Loop } from "@core/bodies/statements";
 import type { Outcome, Departure } from "@program/targets/control/events";
 import { Error, is, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Cursor, Elements, Producer, Scalars } from "@core/bodies/statements";
-import { Path, MoveValue, CopyValue } from "@program/targets/control/events";
+import { Path, BreakTo, Impossible, MoveValue, CopyValue } from "@program/targets/control/events";
 import { Evaluate, Request, RequestExits, Traversal as NativeLoop, Hold, exitLoop } from "../../tree/statement.js";
 import { ArmSource } from "../values/arm.js";
 import { convertUnion } from "../values/union.js";
-import { Load, Method } from "../../tree/expression.js";
+import { Load, Method, Negated } from "../../tree/expression.js";
 import { operand, writeUse } from "../expressions/expression.js";
 import { contextIndex, eventAt, outcomesAt } from "../frame/events.js";
 import { suspend } from "../suspension/resume.js";
@@ -192,4 +198,53 @@ export function close(frame: mut<Frame>, page: Source, loop: Traversal<Use, Susp
             frame.statement(new Evaluate(action));
         }
     }
+}
+
+export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label: uint32): ExpressionId | null {
+    const use: borrow<Use | null> = loop.test;
+    if (use === null || !page.body.expression(use.expression).reachable) {
+        return null;
+    }
+    const value = operand(frame, page, use);
+    const at = loop.exhausted;
+    if (at === null) {
+        throw new Error("Missing selected loop departure");
+    }
+    const event = eventAt(page.body, at);
+    if (!event.reachable || excludesMiss(frame, page, use)) {
+        frame.statement(new Evaluate(value));
+        return null;
+    }
+    const exit: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
+    if (is<Impossible>(exit)) {
+        written(frame, page, event, signalLeft, exit);
+        frame.statement(new Evaluate(value));
+        return null;
+    }
+    if (!is<Path>(exit)) {
+        throw new Error("Missing selected false-test outcome");
+    }
+    const reason = exit.transfer.pending.reason;
+    if (
+        !loop.testAfterBody &&
+        is<BreakTo>(reason) &&
+        reason.loop.position === label &&
+        rowCount(exit.transfer.continuation) === 0 &&
+        unchanged(page, exit.transfer) &&
+        (!frame.insideFinalizer || rowCount(page.cleanup.nativeGroups(event)) === 1)
+    ) {
+        handled(frame, page, event, signalLeft, nativeSignal);
+        return value;
+    }
+    const inverted = frame.expression(new Negated(value));
+    frame.begin();
+    if (!splitSignal(frame, page, event, signalLeft, null)) {
+        written(frame, page, event, signalLeft, exit);
+        depart(frame, page, exit.transfer, null, null);
+    }
+    const leave = frame.end();
+    frame.begin();
+    const repeat = frame.end();
+    frame.statement(new Branch(inverted, leave, repeat));
+    return null;
 }

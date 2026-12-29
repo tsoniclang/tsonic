@@ -87,6 +87,8 @@ export function driverCalls(tree: mut<Tree>, forms: Forms): Refusal | null {
     }
     const report = driver.report;
     const notify = report === null ? null : selectedCall(forms, report);
-    tree.driver = new DriverCalls(forms.layout.structs.path(executor), admission, subscription, stop, notify);
+    const path = forms.layout.structs.path(executor);
+    tree.usage.name(path);
+    tree.driver = new DriverCalls(path, admission, subscription, stop, notify);
     return null;
 }

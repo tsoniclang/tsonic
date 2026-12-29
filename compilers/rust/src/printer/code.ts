@@ -9,7 +9,7 @@ import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
-import { groupElements, groupedElement, readReference } from "./access.js";
+import { groupElements, groupedElement } from "./access.js";
 import {
     ByteStep,
     RuntimeOperation,
@@ -67,11 +67,6 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
     printExpression(out, tree, id, true);
 }
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
-    if (!readReference(out, tree, id)) {
-        plain(out, tree, id, propagate);
-    }
-}
-export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
     if (is<Absurd>(row)) {
         out.text("match ");
@@ -137,7 +132,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     } else if (is<Converted | NativeField | Tuple>(row)) {
         conversion(out, tree, row);
     } else if (is<Lent>(row)) {
-        plain(out, tree, row.value, true);
+        expression(out, tree, row.value);
     } else if (is<Global>(row)) {
         globalName(out, row);
     } else if (is<AtomicMethod>(row)) {
@@ -200,13 +195,13 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
         if (mixed) {
             out.text(row.take ? ".take().unwrap()" : row.write ? ".as_mut().unwrap())" : ".as_ref().unwrap())");
         }
-    } else if (is<Cloned | Negated>(row)) {
-        out.text(is<Cloned>(row) ? "core::clone::Clone::clone(&" : "!(");
-        if (is<Cloned>(row)) {
-            plain(out, tree, row.value, true);
-        } else {
-            expression(out, tree, row.value);
-        }
+    } else if (is<Cloned>(row)) {
+        out.text("core::clone::Clone::clone(&");
+        expression(out, tree, row.value);
+        out.text(")");
+    } else if (is<Negated>(row)) {
+        out.text("!(");
+        expression(out, tree, row.value);
         out.text(")");
     } else if (is<Binary>(row)) {
         binary(out, tree, row);
@@ -264,12 +259,12 @@ function binary(out: mut<Writer>, tree: Tree, row: Binary): void {
 function postfix(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressions.at(id);
     const grouped =
-        is<Payload | Extract | Common | Address | IfValue | Cast | Minus | Remap>(row) ||
+        is<Payload | Extract | Common | Address | Load | IfValue | Cast | Minus | Remap>(row) ||
         (is<Binary>(row) && !row.operator.method);
     if (grouped) {
         out.text("(");
     }
-    plain(out, tree, id, true);
+    expression(out, tree, id);
     if (grouped) {
         out.text(")");
     }
@@ -284,11 +279,10 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
             return projected(out, tree, referent, true);
         }
         out.text(row.mutable ? "&mut " : "&");
-        plain(out, tree, row.place, true);
+        expression(out, tree, row.place);
     } else if (is<Load>(row)) {
-        out.text("(*");
-        plain(out, tree, row.pointer, true);
-        out.text(")");
+        out.text("*");
+        operand(out, tree, row.pointer);
     } else if (is<Element>(row)) {
         const premise = row.premise;
         if (premise !== null) {
@@ -324,11 +318,7 @@ function numeric(out: mut<Writer>, tree: Tree, row: Cast | Minus | Method): void
     }
     if (is<Method>(row)) {
         out.text("(");
-        if (!is<Address | Method>(tree.expressions.at(row.value))) {
-            plain(out, tree, row.value, true);
-        } else {
-            expression(out, tree, row.value);
-        }
+        expression(out, tree, row.value);
         out.text(").");
         out.text(row.name);
         out.text("()");
@@ -503,13 +493,12 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
                 return out.text(tags ? "true" : "false");
             }
             out.text("{ let _ = &");
-            plain(out, tree, row.value, true);
+            expression(out, tree, row.value);
             out.text(tags ? "; true }" : "; false }");
             return;
         }
-        const subject = tree.expressions.at(row.value);
-        out.text(is<Load>(subject) ? "matches!(*" : "matches!(");
-        plain(out, tree, is<Load>(subject) ? subject.pointer : row.value, true);
+        out.text("matches!(");
+        expression(out, tree, row.value);
         out.text(", ");
         for (let i: uint32 = 0; i < tags.count; i += 1) {
             if (i !== 0) {
@@ -524,7 +513,7 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
         return projected(out, tree, row, false);
     }
     out.text(row.boxed ? "(match " : "match ");
-    plain(out, tree, row.value, true);
+    expression(out, tree, row.value);
     out.text(" { ");
     pattern(out, row.tag, true);
     out.text(" => payload, _ => unreachable!() }");
@@ -534,7 +523,7 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
 }
 function openProjection(out: mut<Writer>, tree: Tree, owner: Id<Expression>, write: boolean): void {
     out.text(write ? "match &mut " : "match &");
-    plain(out, tree, owner, true);
+    expression(out, tree, owner);
     out.text(" { ");
 }
 function projected(out: mut<Writer>, tree: Tree, row: Extract | Payload, reference: boolean): void {
@@ -566,10 +555,10 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
     const input = tree.expressions.at(row.value);
     if (row.reference && is<Load>(input) && input.safe) {
         out.text("match ");
-        plain(out, tree, input.pointer, true);
+        expression(out, tree, input.pointer);
     } else {
         out.text(row.reference ? "match &" : "match ");
-        plain(out, tree, row.value, true);
+        expression(out, tree, row.value);
     }
     out.text(" { ");
     for (let i: uint32 = 0; i < row.mappings.count; i += 1) {
@@ -686,7 +675,7 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
     if (grouped) {
         out.text("(");
     }
-    plain(out, tree, row.callee, true);
+    expression(out, tree, row.callee);
     if (grouped) {
         out.text(")");
     }
@@ -726,7 +715,7 @@ function common(out: mut<Writer>, tree: Tree, row: Common): void {
     const lent = is<Lent>(tree.expressions.at(row.owner));
     if (lent) {
         out.text("*(match ");
-        plain(out, tree, row.owner, true);
+        expression(out, tree, row.owner);
         out.text(" { ");
     } else {
         out.text("*(");

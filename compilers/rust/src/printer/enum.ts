@@ -1,3 +1,4 @@
+import { concat } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { typeSpelling } from "./names.js";
 import { endCall, endTail, releaseHeader } from "./release/header.js";
@@ -58,7 +59,7 @@ export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | Loa
 }
 
 function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
-    releaseHeader(out, row.name, row.fails, row.executor, false);
+    releaseHeader(out, row.lifetime ? concat(row.name, "<'_>") : row.name, row.fails, row.executor, false);
     out.text(" match self {");
     out.depth += 1;
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {

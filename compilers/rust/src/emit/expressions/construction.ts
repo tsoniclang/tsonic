@@ -52,7 +52,9 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
         }
     }
     const values = frame.tree.initializers.run(initializers);
-    return frame.expression(new ObjectValue(page.layout.structs.path(type), values, identity(page.program, type)));
+    const path = page.layout.structs.path(type);
+    frame.tree.usage.name(path);
+    return frame.expression(new ObjectValue(path, values, identity(page.program, type)));
 }
 export function assembleReceiver(frame: mut<Frame>, page: Source, conditional: boolean): void {
     const form = page.body.form;

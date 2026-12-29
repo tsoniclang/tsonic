@@ -6,6 +6,7 @@ import type { Releasing } from "@program/targets/releasing";
 import { IdList } from "@base/identity/list";
 import type { ClosureId } from "@core/storage/key";
 import type { borrow, mut, uint32 } from "@platform/core";
+import { concat } from "../../platform/format.js";
 import { environmentName } from "../../layout/environment.js";
 import { Receiver, Field } from "../../tree/expression.js";
 import { CopyForm, Struct, StructForm, Cleanup } from "../../tree/item.js";
@@ -96,6 +97,8 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     const independent = forms.layout.environments.independent(arrow, body);
     let end = new Cleanup(block, true, recursive, false, independent ? null : forms.layout.releaseExecutor(arrow));
     end.group = group;
-    tree.items.add(new Struct(environmentName(id), run, form, end, null));
+    const name = environmentName(id);
+    tree.usage.name(concat("crate::tsonic_types::", name));
+    tree.items.add(new Struct(name, run, form, end, null));
     return true;
 }

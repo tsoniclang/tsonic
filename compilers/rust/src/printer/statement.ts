@@ -380,12 +380,17 @@ function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
         }
         out.text(" ");
     }
-    if (!row.head.step && row.step.count === 0) {
+    const guarded = test === null && row.head.prepare.count !== 0;
+    if (!guarded && !row.head.step && row.step.count === 0) {
         return block(out, tree, row.body);
     }
     out.text("{");
     out.depth += 1;
     out.line();
+    if (guarded) {
+        sequence(out, tree, row.head.prepare);
+        out.line();
+    }
     if (row.head.step) {
         stepLabel(out, row);
     }

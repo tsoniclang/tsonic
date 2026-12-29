@@ -165,7 +165,9 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         return new Type(wrapper, inside, null, null);
     }
     if (program.fieldsOf(id) !== null || program.classLayout(id) !== null) {
-        let item = new Type(forms.layout.structs.path(id), null, null, null);
+        const path = forms.layout.structs.path(id);
+        tree.usage.name(path);
+        let item = new Type(path, null, null, null);
         item.lifetime = forms.layout.lifetime(id);
         return nativeOwner(program, id) ? new Type("tsonic_runtime::Native", tree.types.add(item), null, null) : item;
     }
