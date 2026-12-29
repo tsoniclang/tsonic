@@ -18,10 +18,12 @@ export class Home {
     readonly type: Id<Type> | null;
     /** [lld] Field in the typed activation when storage crosses a pause. */
     readonly field: uint32 | null;
+    /** [lld] Keep only an empty slot with an end, a loan or storage without a native zero. Suspended plain scalars use ordinary fields. */
+    readonly guarded: boolean;
     /** [lld] This storage requires a consuming use at its projected end. */
     readonly explicitEnd: boolean;
     /** [lld] Record only native choices. The selected binding retains its own rights. */
-    constructor(type: Id<Type> | null, field: uint32 | null, explicitEnd: boolean) {
+    constructor(type: Id<Type> | null, field: uint32 | null, explicitEnd: boolean, guarded: boolean) {
         design();
     }
 }

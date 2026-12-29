@@ -227,7 +227,7 @@ test("a caller must select at least one existing library entry", () => {
 
 test("a native function needs one link and callbacks on function inputs", () => {
     const program = checkedProgram(fault, { functions });
-    const [site] = externals(program);
+    const [site] = externals(program.program);
     for (const [input, reason] of [
         [null, /Two links/],
         [1, /Missing callback input/],

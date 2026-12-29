@@ -26,8 +26,7 @@ import type { SourceSite } from "@program/rows/program";
 export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: SourceSite): void {
     if (is<ReleaseStorage>(end)) {
         const form = rowAt(frame.storage, end.binding.position);
-        const row = reading.body.binding(end.binding);
-        if (form.field !== null || row.storage.conditional) {
+        if (form.guarded) {
             const home = frame.home(end.binding);
             const drop = method0(frame.link.tree, home, "empty");
             frame.statement(new Evaluate(drop, true));
@@ -35,6 +34,9 @@ export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: So
         return;
     }
     if (is<EndRange>(end)) {
+        if (!frame.link.layout.releasing.has(end.element)) {
+            return;
+        }
         const source = frame.local(end.source);
         const bound: borrow<Fault | BoundCheck | null> = eventAt(reading.body, end.bounds).check;
         if (bound === null || !is<BoundCheck>(bound)) {
@@ -50,11 +52,17 @@ export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: So
         return;
     }
     if (is<EndOffer>(end)) {
+        if (!frame.link.layout.releasing.has(reading.body.binding(end.value).type)) {
+            return;
+        }
         const value = frame.local(end.value);
         const type = reading.body.binding(end.value).type;
         const given = movedOut(frame.link, type, value);
         const action = ending(frame.link, type, given, frame.loop);
         frame.statement(move(action));
+        return;
+    }
+    if (end.hook === null && !frame.link.layout.releasing.has(end.type)) {
         return;
     }
     const place = location(reading, frame, end.value);

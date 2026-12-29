@@ -1,3 +1,7 @@
+import { IdList } from "@base/identity/list";
+import type { Type } from "../../tree/type.js";
+import { Specialize, receiver } from "../../tree/expression.js";
+import { passThrough, complete, follow, onFailure } from "../statements/exits.js";
 import type { Reading } from "../frame/source.js";
 import {
     type Outcome,
@@ -20,23 +24,11 @@ import {
     runtimeWaits,
     runtimeStepends,
 } from "../../runtime/catalog.js";
-import { receiver } from "../../tree/expression.js";
-import { operatorEqual } from "../../tree/operator.js";
 import { Assign, Return, Evaluate, If, Protect, Variable } from "../../tree/statement.js";
 import { Binding } from "../../tree/binding.js";
-import { appliedTo, runtimeCall2 } from "../adapters/apply.js";
+import { runtimeCall2 } from "../adapters/apply.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import {
-    binary,
-    integer,
-    invoke3,
-    member,
-    method1,
-    method2,
-    reference,
-    type ExpressionId,
-} from "../frame/expression.js";
-import { complete, follow, onFailure } from "../statements/exits.js";
+import { integer, invoke3, member, method1, method2, reference, type ExpressionId } from "../frame/expression.js";
 import { closeFrames } from "../types/frames.js";
 import { valueType } from "../types/typing.js";
 import { closePaused, closeUnopened } from "./close.js";
@@ -87,7 +79,6 @@ export function initialClose(reading: Reading, frame: mut<Frame>, initial: Suspe
     const closing = headField(frame, "closing");
     frame.begin();
     closeUnopened(reading, frame, initial);
-    finishStep(frame, null);
     const close = frame.end();
     frame.statement(new If(closing, close, null));
 }
@@ -98,7 +89,6 @@ function enterResume(reading: Reading, frame: mut<Frame>, wait: Suspension, acti
     const closing = headField(frame, "closing");
     frame.begin();
     closePaused(reading, frame, wait, active);
-    finishStep(frame, null);
     const close = frame.end();
     frame.statement(new If(closing, close, null));
 }
@@ -114,15 +104,12 @@ function activeCase(frame: Frame, wait: Suspension): borrow<Resumption, wait> {
 export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension, task: ExpressionId): ExpressionId {
     const active = activeCase(frame, wait);
     const state = headField(frame, "state");
-    const zero = integer(frame.link.tree, 0);
-    const fresh = binary(frame.link.tree, operatorEqual, state, zero);
     const loop = frame.loop;
     if (loop === null) {
         throw new Error("No executor for a selected wait");
     }
     const name = frame.link.common(closeFrames);
     const dispatch = reference(frame.link.tree, name);
-    frame.begin();
     const child = method2(frame.link.tree, task, "takeover", loop, dispatch);
     const inner = headField(frame, "inner");
     frame.statement(new Assign(inner, child));
@@ -137,8 +124,7 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
     if (wait.turnRequired) {
         suspend(reading, frame, wait, active);
     }
-    const attach = frame.end();
-    frame.statement(new If(fresh, attach, null));
+    frame.segment(state, label);
     enterResume(reading, frame, wait, active);
     const node = wait.point.node;
     const type = is<ExpressionRef>(node)
@@ -148,14 +134,26 @@ export function awaitTask(reading: Reading, frame: mut<Frame>, wait: Suspension,
         throw new Error("Missing delivery type");
     }
     const form = valueType(frame.link, type);
-    const receive = appliedTo(frame.link, runtimeReceived, form);
+    const receiveBinding = frame.link.runtime(runtimeReceived);
+    let types = new IdList<Type>();
+    types.append(form);
+    const run = frame.link.tree.types.run(types);
+    const receive = frame.link.tree.expressions.add(new Specialize(receiveBinding, run));
     const receiving = baseField(frame, "head");
     const received = invoke3(frame.link.tree, receive, receiving, loop, dispatch);
     const error: borrow<Outcome | null> = outcomesAt(eventAt(reading.body, wait.resume), active.context).failed;
+    const completed: borrow<Outcome | null> = outcomesAt(eventAt(reading.body, wait.resume), active.context).completed;
+    if (
+        (error === null || !is<Path>(error) || passThrough(reading, error.transfer)) &&
+        (completed === null || !is<Path>(completed))
+    ) {
+        resume(reading, frame, wait, active, new ValueDelivery());
+        return received;
+    }
     const result = frame.link.tree.bindings.add(new Binding(null));
     frame.statement(new Variable(result, form, null));
     const value = reference(frame.link.tree, result);
-    if (error !== null && is<Path>(error)) {
+    if (error !== null && is<Path>(error) && !passThrough(reading, error.transfer)) {
         frame.begin();
         frame.statement(new Assign(value, received));
         const body = frame.end();
@@ -176,15 +174,12 @@ export function offer(
 ): void {
     const active = activeCase(frame, wait);
     const state = headField(frame, "state");
-    const zero = integer(frame.link.tree, 0);
-    const fresh = binary(frame.link.tree, operatorEqual, state, zero);
-    frame.begin();
+    const label = frame.destination(wait.resume, active.context);
     const result = baseField(frame, "value");
     const given = method1(frame.link.tree, result, "fill", item);
     frame.statement(new Evaluate(given, true));
     suspend(reading, frame, wait, active);
-    const body = frame.end();
-    frame.statement(new If(fresh, body, null));
+    frame.segment(state, label);
     enterResume(reading, frame, wait, active);
     resume(reading, frame, wait, active, new RequestDelivery());
 }
@@ -197,4 +192,11 @@ export function finishStep(frame: mut<Frame>, item: ExpressionId | null): void {
     const binding = frame.link.runtime(runtimeStepends);
     const signal = reference(frame.link.tree, binding);
     frame.statement(new Return(signal));
+}
+
+export function freshPrefix(frame: mut<Frame>): void {
+    if (frame.body.canSuspend) {
+        const state = headField(frame, "state");
+        frame.segment(state, 0);
+    }
 }

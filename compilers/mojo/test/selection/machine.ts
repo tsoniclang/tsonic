@@ -6,9 +6,9 @@ import { Allocate, Atomic, Enclose, Init, Interior, Open, Storage, type MachineT
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
-import type { Program } from "@program/rows/program";
+import type { Assembly, Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
-import type { Selection } from "@program/targets/selection/selection";
+import { SelectionIssue, type Selection } from "@program/targets/control/select";
 import { kindBlock, kindInt32, kindUnsafeCell, kindWord } from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -24,16 +24,16 @@ import type { MojoOptions } from "../../src/project/options.js";
 import { selectLinks } from "../../src/selection/select.js";
 import { conventionRead } from "../../src/tree/type.js";
 
-export function selectionOf(program: Program, options: MojoOptions): Selection {
-    const selection = selectExports(program, options.entries);
-    if (is<Refusal>(selection)) {
-        throw new Error(selection.message);
+export function selectionOf(assembly: mut<Assembly>, options: MojoOptions): Selection {
+    const selection = selectExports(assembly, options.entries);
+    if (is<SelectionIssue>(selection)) {
+        throw new Error(selection.reason);
     }
     return move(selection);
 }
 
 export function firstInput(program: Program, selection: Selection): TypeId {
-    const signature = program.instance(rowAt(selection.entries, 0).instance).signature;
+    const signature = program.instance(rowAt(selection.facts.entries, 0).instance).signature;
     return program.input(program.at(signature.inputs, 0)).type;
 }
 
@@ -60,7 +60,7 @@ export function addCarriers(types: mut<Types>): void {
 }
 
 export function selectedInput(program: Program, options: MojoOptions, selection: Selection): boolean {
-    const executor = selection.driver.executor;
+    const executor = selection.facts.driver.executor;
     if (executor === null) {
         return false;
     }
@@ -70,7 +70,7 @@ export function selectedInput(program: Program, options: MojoOptions, selection:
         throw new Error(functions.message);
     }
     const layout = new Layout(program, selection, functions.calls());
-    const names = new OutputNames(program, order, layout, move(functions), selection.entries);
+    const names = new OutputNames(program, order, layout, move(functions), selection.facts.entries);
     let link = new Link(program, layout, names, "fixture", false);
     const input = loopInput(link);
     const actual = valueType(link, executor);

@@ -18,3 +18,8 @@ export function depart(reading: Reading, frame: mut<Frame>, exit: Departure): vo
 export function arrive(reading: Reading, frame: mut<Frame>, arrival: Arrival, pending: Pending): void {
     design();
 }
+
+/** [lld] Let Mojo propagate a failure when the selected path has no intervening cleanup, guard changes or pending installation. */
+export function passThrough(reading: Reading, departure: Departure): boolean {
+    design();
+}

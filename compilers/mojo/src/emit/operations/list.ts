@@ -1,5 +1,9 @@
+import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import type { Call } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
+import { ExpressionRef } from "@core/bodies/structure";
+import { rowAt } from "@platform/list";
 import type { Invocation } from "@program/targets/control/bodies";
-import { CallSignature } from "@core/storage/signature";
 import { IdList } from "@base/identity/list";
 import {
     listAppend,
@@ -14,7 +18,6 @@ import {
     listReserve,
     Resize,
 } from "@core/operations/machine";
-import { Error, is, type mut, type uint32 } from "@platform/core";
 import { kindArray } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
@@ -51,16 +54,25 @@ import { counted, plainInvoke, viewed } from "../adapters/view.js";
 import { devicePart } from "../adapters/slice.js";
 
 // Int(n) of the input at this position.
-function size(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, position: uint32): ExpressionId {
+function size(
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    values: IdList<Expression>,
+    position: uint32,
+): ExpressionId {
     const value = values.at(position);
     return plainInvoke(frame.link, intrinsicInt, value);
 }
 
 // `poplast(xs)`. The test is written if the result is no `Optional` of the element.
-function pop(frame: mut<Frame>, call: Invocation, values: IdList<Expression>): ExpressionId {
+function pop(frame: mut<Frame>, call: Call<Use, Invocation>, values: IdList<Expression>): ExpressionId {
     const element = frame.link.program.types.argument(inputType(frame, call, 0), 0);
     const place = values.at(0);
-    const to = signature(call).result;
+    const node = call.invoke.node;
+    if (!is<ExpressionRef>(node)) {
+        throw new Error("List result outside a selected expression");
+    }
+    const to = frame.body.expression(node).type;
     const only = onlyArm(frame.link.program, to);
     if (only !== null && only.same(element) && !frame.link.layout.boxes.has(element)) {
         return runtimeCall(frame.link, runtimePoplast, place);
@@ -73,7 +85,12 @@ function pop(frame: mut<Frame>, call: Invocation, values: IdList<Expression>): E
 }
 
 // The runtime function with the inputs in their order.
-function called(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, name: RuntimeName): ExpressionId {
+function called(
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    values: IdList<Expression>,
+    name: RuntimeName,
+): ExpressionId {
     let inputs = new IdList<Expression>();
     for (let position: uint32 = 0; position < values.count(); position += 1) {
         inputs.append(values.at(position));
@@ -82,7 +99,12 @@ function called(frame: mut<Frame>, call: Invocation, values: IdList<Expression>,
 }
 
 // The same with the first input as a slice. The place in the source comes last if the function can fail.
-function viewCall(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, name: RuntimeName): ExpressionId {
+function viewCall(
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    values: IdList<Expression>,
+    name: RuntimeName,
+): ExpressionId {
     let inputs = new IdList<Expression>();
     const type = inputType(frame, call, 0);
     const place = values.at(0);
@@ -95,10 +117,10 @@ function viewCall(frame: mut<Frame>, call: Invocation, values: IdList<Expression
 }
 
 // `partof(view, start, end, place)`, `partfrom(view, start, place)`, or all elements.
-export function part(frame: mut<Frame>, call: Invocation, values: IdList<Expression>): ExpressionId {
+export function part(frame: mut<Frame>, call: Call<Use, Invocation>, values: IdList<Expression>): ExpressionId {
     const type = inputType(frame, call, 0);
     if (values.count() > 1 && frame.link.gpu.device !== null) {
-        return devicePart(frame, call, values);
+        return devicePart(frame, type, values);
     }
     if (values.count() > 1) {
         return viewCall(frame, call, values, values.count() === 2 ? runtimePartfrom : runtimePartof);
@@ -108,7 +130,12 @@ export function part(frame: mut<Frame>, call: Invocation, values: IdList<Express
 }
 
 // The elements of the last input go behind the others: copies of a slice, or the elements of an owner.
-function append(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, owned: boolean): ExpressionId {
+function append(
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    values: IdList<Expression>,
+    owned: boolean,
+): ExpressionId {
     const type = inputType(frame, call, 2);
     if (owned) {
         const array = frame.link.program.types.kind(type).same(kindArray);
@@ -151,7 +178,12 @@ function endDetached(frame: mut<Frame>, type: TypeId, rest: ExpressionId): Expre
 
 // All inputs have been evaluated. Reads of the fill borrow the same stable
 // place in every iteration. The length changes only after a successful call.
-function changeLength(frame: mut<Frame>, call: Invocation, values: IdList<Expression>, action: Resize): ExpressionId {
+function changeLength(
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    values: IdList<Expression>,
+    action: Resize,
+): ExpressionId {
     const type = inputType(frame, call, 0);
     const element = frame.link.program.types.argument(type, 0);
     const plain = !frame.link.layout.releasing.has(element);
@@ -176,7 +208,7 @@ function changeLength(frame: mut<Frame>, call: Invocation, values: IdList<Expres
 
 export function machineList(
     frame: mut<Frame>,
-    call: Invocation,
+    call: Call<Use, Invocation>,
     values: IdList<Expression>,
     row: ListAction,
 ): ExpressionId | null {
@@ -222,16 +254,13 @@ export function machineList(
     return viewCall(frame, call, values, runtimeExchangeat);
 }
 
-function signature(call: Invocation): CallSignature {
-    const sig = call.signature;
-    if (is<CallSignature>(sig)) {
-        return sig;
+function inputType(frame: Frame, call: Call<Use, Invocation>, position: uint32): TypeId {
+    const receiver: borrow<Use | null> = call.receiver;
+    if (receiver !== null && position === 0) {
+        return frame.body.expression(receiver.expression).type;
     }
-    throw new Error("Machine operation without a direct signature");
-}
-function inputType(frame: Frame, call: Invocation, position: uint32): TypeId {
-    const inputs = signature(call).inputs;
-    return frame.link.program.input(frame.link.program.at(inputs, position)).type;
+    const input = rowAt(call.inputs, receiver === null ? position : position - 1);
+    return frame.body.expression(input.expression).type;
 }
 export function plainCall(frame: mut<Frame>, values: IdList<Expression>, name: RuntimeName): ExpressionId {
     let args = new IdList<Expression>();

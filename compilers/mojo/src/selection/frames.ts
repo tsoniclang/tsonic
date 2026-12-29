@@ -84,7 +84,7 @@ export class FrameNames {
             this.positions.replace(number, rowCount(this.rows));
             for (let j: uint32 = 0; j < rowCount(body.bindings); j += 1) {
                 const binding = rowAt(body.bindings, j);
-                if (!binding.storage.suspended && binding.declaration !== null) {
+                if (!binding.storage.suspended) {
                     continue;
                 }
                 const index = this.origins.index(number, false);

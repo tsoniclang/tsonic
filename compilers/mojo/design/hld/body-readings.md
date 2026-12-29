@@ -145,7 +145,7 @@ The callee `twice` accepts a nonescaping callable by mutable reference. Both inv
 ```ts
 function advance(n: int32): int32 {
     let value = n;
-    const bump = (): void => {
+    let bump = (): void => {
         value += 1;
     };
     twice(bump);

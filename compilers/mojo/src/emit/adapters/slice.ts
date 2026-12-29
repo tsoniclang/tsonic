@@ -1,12 +1,11 @@
+import type { TypeId } from "@types/rows/type-rows";
 import type { Reading } from "../frame/source.js";
-import { CallSignature } from "@core/storage/signature";
 import type { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
-import type { Invocation } from "@program/targets/control/bodies";
 import type { Use } from "@program/targets/control/events";
 import { save } from "../expressions/places.js";
 import type { Split } from "@core/bodies/statements";
-import { Error, is, type mut } from "@platform/core";
+import type { mut } from "@platform/core";
 import { runtimeFirstpart, runtimePartbounds, runtimeSafepart } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { Inferred } from "../../tree/statement.js";
@@ -24,13 +23,7 @@ function keepView(frame: mut<Frame>, value: ExpressionId): ExpressionId {
     return reference(frame.link.tree, binding);
 }
 
-export function devicePart(frame: mut<Frame>, call: Invocation, values: IdList<Expression>): ExpressionId {
-    const signature = call.signature;
-    if (!is<CallSignature>(signature)) {
-        throw new Error("Missing slice signature");
-    }
-    const input = frame.link.program.at(signature.inputs, 0);
-    const type = frame.link.program.input(input).type;
+export function devicePart(frame: mut<Frame>, type: TypeId, values: IdList<Expression>): ExpressionId {
     const place = values.at(0);
     const start = values.at(1);
     const end = values.count() === 2 ? null : values.at(2);

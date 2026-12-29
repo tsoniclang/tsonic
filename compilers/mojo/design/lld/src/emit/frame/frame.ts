@@ -24,6 +24,9 @@ export class Frame {
     /** [lld] Preselected representation in binding order. This writer state is used even when no native activation is emitted. */
     readonly storage: List<Home>;
 
+    /** [lld] Prepared destination and source while the selected replacement entry runs. Restore on exit. */
+    installPlace: ExpressionId | null;
+    installValue: ExpressionId | null;
     /** [lld] Selected waiting and closing context for this native arm. */
     context: uint32;
     /** [lld] Begin an empty root block and reserve names for shared cleanup and resume joins. */
@@ -40,6 +43,10 @@ export class Frame {
     }
     /** [lld] Name the destination within this activation by point identity and context. */
     destination(this: mut<Frame>, point: Point, context: uint32): uint32 {
+        design();
+    }
+    /** [lld] Seal the open native prefix at a suspension or recurrent entry. Only fresh execution and the immediately preceding selected delivery can enter it. The next prefix starts at the supplied resume label. */
+    segment(this: mut<Frame>, state: ExpressionId, next: uint32): void {
         design();
     }
     /** [lld] Save the enclosing block while emitting a conditional child. */

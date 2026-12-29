@@ -1,3 +1,6 @@
+import { type borrow, Error, is, type mut } from "@platform/core";
+import type { Call } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 import type { Invocation } from "@program/targets/control/bodies";
 import { CallSignature } from "@core/storage/signature";
 import type { Expression } from "../../tree/expression.js";
@@ -30,7 +33,6 @@ import {
     Storage,
     storageTransfer,
 } from "@core/operations/machine";
-import { Error, is, type mut } from "@platform/core";
 import type { Carrier } from "@types/rows/carrier";
 import {
     type RuntimeName,
@@ -186,10 +188,11 @@ function scalar(frame: mut<Frame>, call: Invocation, values: IdList<Expression>,
 // by the enclosing Call. The hidden executor fact belongs to the clone edge.
 export function machineCall(
     frame: mut<Frame>,
-    call: Invocation,
+    node: Call<Use, Invocation>,
     values: IdList<Expression>,
     target: MachineTarget,
 ): ExpressionId | null {
+    const call: borrow<Invocation> = node.target;
     const row = target.operation;
     if (is<Atomic>(row)) {
         return wordCall(frame, call, values, row, target.type);
@@ -216,10 +219,10 @@ export function machineCall(
         return row.action.same(interiorInspect) ? readResult(frame, call, address) : address;
     }
     if (is<ListAction>(row)) {
-        return machineList(frame, call, values, row);
+        return machineList(frame, node, values, row);
     }
     if (is<SliceAction>(row)) {
-        return part(frame, call, values);
+        return part(frame, node, values);
     }
     if (is<ScalarUnit>(row)) {
         return scalar(frame, call, values, row);

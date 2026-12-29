@@ -22,7 +22,7 @@ export function replace(
     design();
 }
 
-/** [lld] Move the supplied source into the selected destination at work.at even on the residual failed-end path. Consume this duty once. */
+/** [lld] Use the two evaluated native operands held for this entry. Move the supplied source into the selected destination at work.at even on the residual failed-end path. Consume this duty once. */
 export function install(reading: Reading, frame: mut<Frame>, work: InstallValue): void {
     design();
 }

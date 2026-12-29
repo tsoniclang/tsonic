@@ -66,7 +66,7 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     design();
 }
 
-/** [lld] Select and check the destination once, observe old before right and compute with operation. Use the same replacement and installation path as Store. */
+/** [lld] Select and check the destination once, observe old before right and compute with operation. Use the same replacement and installation path as Store. Use the direct place for an unprojected binding. A direct read or literal on the right can be the right operand of native arithmetic. Save the old numeric observation before any effectful right side. */
 function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Update<Use>): void {
     design();
 }
@@ -81,7 +81,7 @@ function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     design();
 }
 
-/** [lld] Bind the subject once. Short-circuit keys and guards in arm order. Keep required prefixes and emit one shared default body when miss names it. */
+/** [lld] Bind the subject once. For unguarded arms with supplied label constants use native short-circuit equality in a single if chain. Keep a final default or miss once. Otherwise evaluate the supplied Boolean predicates and guards in arm order. Keep required prefixes and emit one shared default body when miss names it. */
 function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Choose<Use>): void {
     design();
 }

@@ -1,3 +1,11 @@
+import { operatorOr, operatorEqual, operatorIsNot, operatorNot } from "../../tree/operator.js";
+import type { ConstantId } from "@core/storage/constant";
+import { type List, rowAt, rowCount } from "@platform/list";
+import { constantOperand } from "../values/constant.js";
+import { type ExpressionId, invoke1, integer, binary, unary, truth } from "../frame/expression.js";
+import { freshPrefix, finishStep, offer } from "../suspension/resume.js";
+import { intrinsicLen } from "../../tree/intrinsic.js";
+import { Read, Literal } from "@core/bodies/expressions";
 import type { Reading } from "../frame/source.js";
 import {
     type StatementKind,
@@ -24,13 +32,10 @@ import {
 import { type borrow, is, type uint32, type mut } from "@platform/core";
 import { deviceSplit } from "../adapters/slice.js";
 import { needsFrame } from "../../selection/frames.js";
-import { finishStep, offer } from "../suspension/resume.js";
-import { rowAt, rowCount } from "@platform/list";
 import { runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
 import type { Block } from "../../tree/block.js";
 import { Subscript } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
-import { operatorEqual, operatorIsNot, operatorNot } from "../../tree/operator.js";
 import {
     Assign,
     Evaluate as Discard,
@@ -49,7 +54,6 @@ import { enterScope, finishScope } from "../cleanup/entries.js";
 import { required, writeUse } from "../expressions/expression.js";
 import { save, projectField } from "../expressions/places.js";
 import { eventAt } from "../frame/events.js";
-import { integer, binary, unary, truth } from "../frame/expression.js";
 import { arithmetic } from "../values/number.js";
 import { checkAt, complete, leaving } from "./exits.js";
 import { request } from "./iteration.js";
@@ -156,7 +160,13 @@ function writeDeclare(reading: Reading, frame: mut<Frame>, id: StatementRef, nod
 function writeDestructure(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Destructure<Use>): void {
     const value = required(reading, frame, node.source);
     const type = reading.body.expression(node.source.expression).type;
-    const base = frame.temporary(value, !node.source.mode.owned());
+    const base = node.source.save !== null ? value : frame.temporary(value, !node.source.mode.owned());
+    const count = node.count;
+    if (count !== null) {
+        const length = frame.link.tree.expressions.add(intrinsicLen);
+        const size = invoke1(frame.link.tree, length, base);
+        save(reading, frame, count, size);
+    }
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         const key: borrow<Use | null> = part.selector;
@@ -222,13 +232,17 @@ function writeStore(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
 
 function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Update<Use>): void {
     const place = required(reading, frame, node.place);
-    const target = frame.temporary(place, true);
-    const left = frame.temporary(target, false);
+    const direct = is<Read>(reading.body.expression(node.place.expression).kind);
+    const simple =
+        is<Literal>(reading.body.expression(node.right.expression).kind) ||
+        is<Read>(reading.body.expression(node.right.expression).kind);
+    const target = direct ? place : frame.temporary(place, true);
+    const left = simple ? target : frame.temporary(target, false);
     complete(reading, frame, node.old);
     const right = required(reading, frame, node.right);
     const site = frame.link.place(eventAt(reading.body, node.compute).site);
     const computed = arithmetic(frame.link, node.operation, left, right, site);
-    const value = frame.temporary(computed, false);
+    const value = computed;
     complete(reading, frame, node.compute);
     if (!replace(reading, frame, node.replace, target, value)) {
         complete(reading, frame, node.install);
@@ -264,7 +278,10 @@ function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node
 
 function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Choose<Use>): void {
     const value = required(reading, frame, node.subject);
-    const subject = frame.temporary(value, !node.subject.mode.owned());
+    if (constantChoice(node)) {
+        labelChain(reading, frame, node, value, 0);
+        return;
+    }
     const initial = truth(frame.link.tree, false);
     const matched = frame.temporary(initial, false);
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
@@ -277,8 +294,7 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
             const checking = unary(frame.link.tree, operatorNot, found);
             frame.begin();
             const key = required(reading, frame, rowAt(arm.keys, k));
-            const equal = binary(frame.link.tree, operatorEqual, subject, key);
-            frame.statement(new Assign(found, equal));
+            frame.statement(new Assign(found, key));
             const compare = frame.end();
             frame.statement(new If(checking, compare, null));
         }
@@ -308,6 +324,7 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
 }
 
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
+    freshPrefix(frame);
     const initial = node.initial;
     if (initial !== null) {
         writeStatement(reading, frame, initial);
@@ -320,6 +337,7 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         if (test !== null) {
             testLoop(reading, frame, test);
         }
+        freshPrefix(frame);
         writeStatement(reading, frame, node.body);
         complete(reading, frame, node.onContinue);
         const body = frame.end();
@@ -436,4 +454,42 @@ function testLoop(reading: Reading, frame: mut<Frame>, test: Use): void {
     frame.statement(jumpBreak);
     const leave = frame.end();
     frame.statement(new If(stop, leave, null));
+}
+
+function constantChoice(node: Choose<Use>): boolean {
+    for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
+        const arm = rowAt(node.arms, i);
+        if (arm.guard !== null || (arm.constants === null && rowCount(arm.keys) !== 0)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function labelChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, subject: ExpressionId, at: uint32): void {
+    if (at === rowCount(node.arms)) {
+        const miss = node.miss;
+        if (miss !== null) {
+            writeStatement(reading, frame, miss);
+        }
+        return;
+    }
+    const arm = rowAt(node.arms, at);
+    const labels: borrow<List<ConstantId> | null> = arm.constants;
+    if (labels === null) {
+        writeStatement(reading, frame, arm.body);
+        return;
+    }
+    const first = constantOperand(frame.link, reading.program, rowAt(labels, 0));
+    let test = binary(frame.link.tree, operatorEqual, subject, first);
+    for (let i: uint32 = 1; i < rowCount(labels); i += 1) {
+        const key = constantOperand(frame.link, reading.program, rowAt(labels, i));
+        const same = binary(frame.link.tree, operatorEqual, subject, key);
+        test = binary(frame.link.tree, operatorOr, test, same);
+    }
+    const yes = inside(reading, frame, arm.body);
+    frame.begin();
+    labelChain(reading, frame, node, subject, at + 1);
+    const no = frame.end();
+    frame.statement(new If(test, yes, no.count === 0 ? null : no));
 }

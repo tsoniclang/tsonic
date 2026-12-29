@@ -64,7 +64,13 @@ function reserveFields(program: Program, names: mut<TakenNames>, type: TypeId): 
 }
 
 function needsTransfer(program: Program, layout: Layout, type: TypeId): boolean {
-    if (!ownStruct(program, type) || layout.releasing.has(type) || layout.reads(type) || layout.changes(type)) {
+    if (
+        !ownStruct(program, type) ||
+        program.fieldsOf(type) === null ||
+        layout.releasing.has(type) ||
+        layout.reads(type) ||
+        layout.changes(type)
+    ) {
         return false;
     }
     const count = fieldRun(program, type).count;

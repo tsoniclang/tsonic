@@ -1,3 +1,5 @@
+import { whichConstructor } from "../adapters/apply.js";
+import { member, invoke as invokeNative, reference, typeValue, type ExpressionId } from "../frame/expression.js";
 import type { Reading } from "../frame/source.js";
 import {
     type Target,
@@ -18,7 +20,6 @@ import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
 import { rowCount, rowAt } from "@platform/list";
-import { invoke as invokeNative, reference, typeValue, type ExpressionId } from "../frame/expression.js";
 import { prepareLibrary } from "../adapters/library.js";
 import { deviceCall } from "../adapters/device.js";
 import { machineCall } from "../operations/machine.js";
@@ -74,6 +75,15 @@ export function prepareCall(
         return reference(frame.link.tree, binding);
     }
     if (is<Id<InstanceKey>>(target)) {
+        const built = frame.link.names.constructors.type(target);
+        if (built !== null) {
+            const type = valueType(frame.link, built);
+            return typeValue(frame.link.tree, type);
+        }
+        const method = frame.link.names.methods.name(target);
+        if (method !== null) {
+            return member(frame.link.tree, values.at(0), method);
+        }
         const binding = frame.link.instance(target);
         return reference(frame.link.tree, binding);
     }
@@ -126,7 +136,7 @@ export function invoke(
     const chosen: borrow<Target> = invocation.target;
     let result: ExpressionId | null = null;
     if (is<MachineTarget>(chosen)) {
-        result = machineCall(frame, invocation, values, chosen);
+        result = machineCall(frame, call, values, chosen);
     } else if (is<Device>(invocation.domain)) {
         result = deviceCall(frame, invocation, values);
     } else if (is<Id<ExternalKey>>(chosen)) {
@@ -135,8 +145,12 @@ export function invoke(
         let args = new IdList<Expression>();
         const receiver: borrow<Use | null> = call.receiver;
         const start: uint32 = receiver !== null ? 1 : 0;
-        if (receiver !== null) {
-            args.append(values.at(0));
+        const localMethod = is<Id<InstanceKey>>(chosen) && frame.link.names.methods.name(chosen) !== null;
+        if (is<Id<InstanceKey>>(chosen) && frame.link.names.constructors.type(chosen) !== null) {
+            const number = frame.link.names.constructors.number(chosen);
+            if (number !== 0) {
+                args.append(whichConstructor(frame.link, number));
+            }
         }
         if (invocation.requiresExecutor) {
             const loop = frame.loop;
@@ -144,6 +158,9 @@ export function invoke(
                 throw new Error("Missing selected executor");
             }
             args.append(loop);
+        }
+        if (receiver !== null && !localMethod) {
+            args.append(values.at(0));
         }
         for (let i = start; i < values.count(); i += 1) {
             args.append(values.at(i));

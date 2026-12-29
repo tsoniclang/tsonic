@@ -128,6 +128,7 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
     const body: borrow<SelectedBody> = reading.body;
     const form = frameType(frame.link, body.number);
     const base = baseType(frame.link, body);
+    const sig: borrow<Signature> = body.signature;
     const init = typeValue(frame.link.tree, base);
     const head = invoke0(frame.link.tree, init);
     let args = new IdList<Expression>();
@@ -135,6 +136,12 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
     for (let i: uint32 = 0; i < rowCount(frame.storage); i += 1) {
         const field = rowAt(frame.storage, i);
         if (field.type === null || field.field === null) {
+            continue;
+        }
+        if (!field.guarded && parameterAt(sig, i)) {
+            const name = frame.name(new BindingRef(body.owner, i));
+            const input = reference(frame.link.tree, name);
+            args.append(named(frame.link.tree, fieldName(i), input));
             continue;
         }
         const make = typeValue(frame.link.tree, field.type);
@@ -146,13 +153,11 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
     const number = integer(frame.link.tree, frame.link.names.frames.number(body.number, null));
     const address = runtimeCall2(frame.link, runtimeMakeframe, value, number);
     const target = frame.temporary(address, false);
-    const storage = applied(frame.link, runtimePlaceat, form, target);
-    const sig: borrow<Signature> = body.signature;
     if (sig.receiver !== null) {
-        inputField(reading, frame, storage, sig.receiver);
+        inputField(reading, frame, target, sig.receiver);
     }
     for (let i: uint32 = 0; i < rowCount(sig.parameters); i += 1) {
-        inputField(reading, frame, storage, rowAt(sig.parameters, i));
+        inputField(reading, frame, target, rowAt(sig.parameters, i));
     }
     if (is<Task>(body.form)) {
         const argument = loop ?? frame.link.tree.expressions.add(absent);
@@ -166,14 +171,16 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
     const code = frame.end();
     return sourceRoutine(frame.link, body, inputs, code);
 }
-function inputField(reading: Reading, frame: mut<Frame>, storage: ExpressionId, id: BindingRef): void {
+function inputField(reading: Reading, frame: mut<Frame>, target: ExpressionId, id: BindingRef): void {
     const field = rowAt(frame.storage, id.position).field;
-    if (field === null) {
+    if (field === null || !rowAt(frame.storage, id.position).guarded) {
         return;
     }
     const name = frame.name(id);
     const value = reference(frame.link.tree, name);
     const input = reading.body.binding(id).mode.owned() ? take(frame.link.tree, value) : value;
+    const form = frameType(frame.link, reading.body.number);
+    const storage = applied(frame.link, runtimePlaceat, form, target);
     const place = member(frame.link.tree, storage, fieldName(field));
     const fill = method1(frame.link.tree, place, "fill", input);
     frame.statement(new Evaluate(fill, true));
@@ -201,4 +208,16 @@ export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<
     activation(frame.link, body, frame.storage, step);
     frame.loop = entryLoop;
     return wrapper(reading, frame, inputs, entryLoop);
+}
+
+function parameterAt(sig: Signature, position: uint32): boolean {
+    if (sig.receiver !== null && sig.receiver.position === position) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < rowCount(sig.parameters); i += 1) {
+        if (rowAt(sig.parameters, i).position === position) {
+            return true;
+        }
+    }
+    return false;
 }

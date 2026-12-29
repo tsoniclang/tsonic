@@ -1,3 +1,6 @@
+import { If, type Statement, Variable, Inferred, type MatchCase } from "../../tree/statement.js";
+import { operatorOr, operatorEqual } from "../../tree/operator.js";
+import { integer, binary, type ExpressionId, member, method0, reference } from "./expression.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
@@ -12,11 +15,9 @@ import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Choice, type Expression, ListLiteral, Load, Reference, receiver } from "../../tree/expression.js";
 import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral } from "../../tree/literal.js";
-import { type Statement, Variable, Inferred, type MatchCase } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { runtimeCall } from "../adapters/apply.js";
-import { type ExpressionId, member, method0, reference } from "./expression.js";
 import type { Link } from "./link.js";
 import type { SourceSite } from "@program/rows/program";
 import { StatementRef, type BindingRef, type Point } from "@core/bodies/structure";
@@ -44,12 +45,15 @@ export class Frame {
     samples: PairIndex;
     loop: ExpressionId | null;
     environment: ExpressionId | null;
-    resumeAt: ExpressionId | null;
+    private segments: Uint32Vector;
+    private resumes: Uint32Vector;
     arms: IdList<MatchCase>;
     site: SourceSite;
     deviceLiteral: string | null;
     valid: ExpressionId | null;
     prepared: ExpressionId | null;
+    installPlace: ExpressionId | null;
+    installValue: ExpressionId | null;
     failure: ExpressionId | null;
 
     name(this: mut<Frame>, id: BindingRef): Id<Binding> {
@@ -106,7 +110,7 @@ export class Frame {
         this.aliases = zeros(rowCount(body.bindings));
         this.statements = new IdList<Statement>();
         this.prefix = new IdList<Statement>();
-        this.starts = zeros(0);
+        this.starts = new Uint32Vector(0xffff_ffff);
         this.destinations = new PairIndex();
         this.nodes = new PairIndex();
         this.constants = new PairIndex();
@@ -114,11 +118,14 @@ export class Frame {
         this.samples = new PairIndex();
         this.loop = null;
         this.environment = null;
-        this.resumeAt = null;
+        this.segments = new Uint32Vector(0xffff_ffff);
+        this.resumes = new Uint32Vector(0xffff_ffff);
         this.arms = new IdList<MatchCase>();
         this.valid = null;
         this.deviceLiteral = null;
         this.prepared = null;
+        this.installPlace = null;
+        this.installValue = null;
         this.site = body.definition.site;
         this.failure = null;
     }
@@ -130,7 +137,7 @@ export class Frame {
         const row = this.body.binding(id);
         const storage = rowAt(this.storage, id.position);
         let value = raw;
-        if (storage.field !== null || row.storage.conditional) {
+        if (storage.guarded) {
             value = method0(this.link.tree, value, "at");
         }
         if (row.storage.sharedCell) {
@@ -156,10 +163,36 @@ export class Frame {
         this.destinations.insert(phase, context, label);
         return label;
     }
+    segment(this: mut<Frame>, state: ExpressionId, next: uint32): void {
+        const start = this.segments.pop();
+        const prior = this.resumes.pop();
+        if (start !== this.statements.count()) {
+            let items = new IdList<Statement>();
+            for (let i = start; i < this.statements.count(); i += 1) {
+                items.append(this.statements.at(i));
+            }
+            this.statements.truncate(start);
+            const block = this.link.tree.block(items);
+            const zero = integer(this.link.tree, 0);
+            let test = binary(this.link.tree, operatorEqual, state, zero);
+            if (prior !== 0) {
+                const label = integer(this.link.tree, prior);
+                const delivery = binary(this.link.tree, operatorEqual, state, label);
+                test = binary(this.link.tree, operatorOr, test, delivery);
+            }
+            this.statement(new If(test, block, null));
+        }
+        this.segments.append(this.statements.count());
+        this.resumes.append(next);
+    }
     begin(this: mut<Frame>): void {
+        this.segments.append(this.statements.count());
+        this.resumes.append(0);
         this.starts.append(this.statements.count());
     }
     end(this: mut<Frame>): Block {
+        this.segments.pop();
+        this.resumes.pop();
         const start = this.starts.pop();
         let items = new IdList<Statement>();
         if (this.starts.count() === 0) {

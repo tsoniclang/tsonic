@@ -17,7 +17,7 @@ import { kindArray, kindList } from "@types/domains/domains";
 import { fieldName, fieldAt } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { Subscript } from "../../tree/expression.js";
-import { Evaluate, Variable } from "../../tree/statement.js";
+import { Assign, Evaluate, Variable } from "../../tree/statement.js";
 import { runtimeBox, runtimeLend, runtimeLendmut } from "../../runtime/catalog.js";
 import { contentType } from "../types/typing.js";
 import { constantOperand } from "../values/constant.js";
@@ -92,9 +92,8 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
     if (is<MoveValue>(access)) {
         const root = node.place.root;
         if (is<BindingRef>(root) && rowCount(node.place.path) === 0) {
-            const binding = reading.body.binding(root);
             const form = rowAt(frame.storage, root.position);
-            if (form.field !== null || binding.storage.conditional) {
+            if (form.guarded) {
                 const home = frame.home(root);
                 return method0(frame.link.tree, home, "take");
             }
@@ -123,8 +122,9 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
         const make = typeValue(frame.link.tree, container);
         given = invoke1(frame.link.tree, make, value);
     }
-    if (form.field !== null || binding.storage.conditional) {
-        if (form.field === null) {
+    const field = form.field;
+    if (form.guarded) {
+        if (field === null) {
             const name = frame.name(id);
             const make = typeValue(frame.link.tree, type);
             const empty = invoke0(frame.link.tree, make);
@@ -133,6 +133,9 @@ export function save(reading: Reading, frame: mut<Frame>, id: BindingRef, value:
         const place = frame.home(id);
         const fill = method1(frame.link.tree, place, "fill", given);
         frame.statement(new Evaluate(fill, true));
+    } else if (field !== null) {
+        const place = frame.home(id);
+        frame.statement(new Assign(place, given));
     } else {
         const name = frame.name(id);
         frame.statement(new Variable(name, type, given));

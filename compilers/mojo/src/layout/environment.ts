@@ -37,7 +37,7 @@ export class Environments {
             if (capture.storage.escapes || capture.storage.sharedCell || capture.mode.owned()) {
                 this.blocks.replace(key.position, 1);
             }
-            if (capture.mode.owned()) {
+            if (capture.mode.owned() && this.facts.facts.index.release(capture.type)) {
                 this.ends.replace(key.position, 1);
             }
         }

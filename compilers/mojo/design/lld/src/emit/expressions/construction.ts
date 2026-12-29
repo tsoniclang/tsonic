@@ -23,7 +23,7 @@ export function installField(
     design();
 }
 
-/** [lld] Reserve space including remaining elements. Use Event.giveTo at install for the named store only. Otherwise perform the given range transfer. */
+/** [lld] A single spread uses the native extending operation. Reserve once only when the full size is available before any install without evaluating later source expressions early. Use Event.giveTo at install for the named store only. Otherwise perform the given range transfer. */
 export function appendRange(
     reading: Reading,
     frame: mut<Frame>,

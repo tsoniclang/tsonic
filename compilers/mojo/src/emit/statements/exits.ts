@@ -1,6 +1,6 @@
-import type { Reading } from "../frame/source.js";
-import type { Fault } from "@types/domains/operators";
+import { NoWork } from "@program/targets/control/cleanup";
 import {
+    EntryKey,
     type Event,
     AlwaysCheck,
     BoundCheck,
@@ -15,6 +15,9 @@ import {
     type Pending,
     type Arrival,
 } from "@program/targets/control/events";
+import { followed, movedOut } from "../slots/moved.js";
+import type { Reading } from "../frame/source.js";
+import type { Fault } from "@types/domains/operators";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, Error, is, type uint32, type mut } from "@platform/core";
 import { deviceBound } from "../adapters/checks.js";
@@ -40,7 +43,6 @@ import { applyChanges, checkedValue } from "../cleanup/ends.js";
 import { enterCleanup } from "../cleanup/entries.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { reference, take, type ExpressionId } from "../frame/expression.js";
-import { movedOut } from "../slots/moved.js";
 import { valueType } from "../types/typing.js";
 import type { Frame } from "../frame/frame.js";
 
@@ -82,7 +84,7 @@ export function arrive(reading: Reading, frame: mut<Frame>, arrival: Arrival, pe
         if (error === null) {
             throw new Error("Missing pending failure");
         }
-        const value = take(frame.link.tree, error);
+        const value = followed(frame.link.tree, error) ? take(frame.link.tree, error) : error;
         frame.statement(new Throw(value));
     } else if (is<BreakTo>(reason)) {
         frame.statement(jumpBreak);
@@ -167,7 +169,7 @@ export function callResult(
     const outcomes = outcomesAt(event, frame.context);
     const failure: borrow<Outcome | null> = outcomes.failed;
     let result = value;
-    if (fails && failure !== null && is<Path>(failure) && value !== null) {
+    if (fails && failure !== null && is<Path>(failure) && !passThrough(reading, failure.transfer) && value !== null) {
         const actual = value;
         const name = frame.link.tree.bindings.add(new Binding(null));
         if (returns) {
@@ -190,7 +192,12 @@ export function callResult(
         frame.statement(new Evaluate(value, true));
         result = null;
     }
-    if (result !== null && outcomes.completed !== null && is<Path>(outcomes.completed)) {
+    if (
+        result !== null &&
+        outcomes.completed !== null &&
+        is<Path>(outcomes.completed) &&
+        !passThrough(reading, outcomes.completed.transfer)
+    ) {
         result = frame.temporary(result, false);
     }
     complete(reading, frame, point);
@@ -216,7 +223,7 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point): void
             place,
         );
         const failed: borrow<Outcome | null> = outcomesAt(event, frame.context).failed;
-        if (failed !== null && is<Path>(failed)) {
+        if (failed !== null && is<Path>(failed) && !passThrough(reading, failed.transfer)) {
             frame.begin();
             frame.statement(new Evaluate(checkValue, true));
             const body = frame.end();
@@ -227,4 +234,27 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point): void
         }
     }
     complete(reading, frame, point);
+}
+
+export function passThrough(reading: Reading, departure: Departure): boolean {
+    if (rowCount(departure.changes) !== 0) {
+        return false;
+    }
+    let key = departure.entry;
+    while (true) {
+        const entry = rowAt(reading.cleanup.entries, key.position);
+        if (
+            !is<NoWork>(entry.start) ||
+            entry.install !== null ||
+            rowCount(entry.sample) !== 0 ||
+            rowCount(entry.changes) !== 0
+        ) {
+            return false;
+        }
+        const next = entry.success;
+        if (!is<EntryKey>(next)) {
+            return true;
+        }
+        key = next;
+    }
 }

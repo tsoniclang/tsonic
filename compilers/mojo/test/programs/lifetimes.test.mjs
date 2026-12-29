@@ -52,9 +52,9 @@ function dequeProgram(text) {
     const options = api.createOptions();
     api.selectEntry(
         options,
-        api.programEntries(program).findIndex(row => row.name === "run"),
+        api.programEntries(program.program).findIndex(row => row.name === "run"),
     );
-    linkBoundary(program, options);
+    linkBoundary(program.program, options);
     return api.emitMojo(program, options);
 }
 

@@ -3,6 +3,8 @@
  * Excludes: Reading an ordinary class by spelling to infer a machine operation.
  */
 
+import type { Call } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -26,7 +28,7 @@ export function interiorName(row: Interior): RuntimeName {
 /** [lld] Dispatch the exact carrier, atomic, list, slice, scalar, error or replacement action. Preserve order and width after handoff. */
 export function machineCall(
     frame: mut<Frame>,
-    call: Invocation,
+    node: Call<Use, Invocation>,
     values: IdList<Expression>,
     target: MachineTarget,
 ): ExpressionId | null {

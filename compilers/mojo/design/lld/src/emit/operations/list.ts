@@ -3,6 +3,8 @@
  * Excludes: Finding a preceding build or a following assignment.
  */
 
+import type { Call } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
@@ -12,10 +14,10 @@ import type { Expression } from "../../tree/expression.js";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { ListAction } from "@core/operations/machine";
 
-/** [lld] Use the selected method and Resize.clone. Publish a shortened length before its selected EndRange. */
+/** [lld] Read input and result types at the supplied expression identities. Use the selected method and Resize.clone. Publish a shortened length before its selected EndRange. */
 export function machineList(
     frame: mut<Frame>,
-    call: Invocation,
+    call: Call<Use, Invocation>,
     values: IdList<Expression>,
     row: ListAction,
 ): ExpressionId | null {
@@ -23,6 +25,6 @@ export function machineList(
 }
 
 /** [lld] Create the typed span from the supplied subrange and retain its originating owner. */
-export function part(frame: mut<Frame>, call: Invocation, values: IdList<Expression>): ExpressionId {
+export function part(frame: mut<Frame>, call: Call<Use, Invocation>, values: IdList<Expression>): ExpressionId {
     design();
 }

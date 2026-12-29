@@ -1,13 +1,10 @@
 import type { Reading } from "../frame/source.js";
-import { BindingRef, type Point } from "@core/bodies/structure";
-import { is, type mut } from "@platform/core";
+import type { Point } from "@core/bodies/structure";
+import { Error, type mut } from "@platform/core";
 import { Assign } from "../../tree/statement.js";
 import { applyChanges } from "../cleanup/ends.js";
 import { entryBlock } from "../cleanup/entries.js";
-import { location } from "../expressions/places.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { movedOut } from "../slots/moved.js";
-import { constantOperand } from "../values/constant.js";
 import { complete } from "./exits.js";
 import type { Frame } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/expression.js";
@@ -24,7 +21,13 @@ export function replace(
     const entry = outcomesAt(event, frame.context).replacement;
     applyChanges(frame, event.changes);
     if (entry !== null) {
+        const previousPlace = frame.installPlace;
+        const previousValue = frame.installValue;
+        frame.installPlace = place;
+        frame.installValue = value;
         entryBlock(reading, frame, entry);
+        frame.installPlace = previousPlace;
+        frame.installValue = previousValue;
         return true;
     }
     frame.statement(new Assign(place, value));
@@ -32,16 +35,11 @@ export function replace(
 }
 
 export function install(reading: Reading, frame: mut<Frame>, work: InstallValue): void {
-    const target = location(reading, frame, work.destination);
-    const source = work.source;
-    if (is<BindingRef>(source)) {
-        const value = frame.local(source);
-        const type = reading.body.binding(source).type;
-        const given = movedOut(frame.link, type, value);
-        frame.statement(new Assign(target, given));
-    } else {
-        const value = constantOperand(frame.link, reading.program, source);
-        frame.statement(new Assign(target, value));
+    const target = frame.installPlace;
+    const given = frame.installValue;
+    if (target === null || given === null) {
+        throw new Error("Install outside its selected replacement");
     }
+    frame.statement(new Assign(target, given));
     complete(reading, frame, work.at);
 }

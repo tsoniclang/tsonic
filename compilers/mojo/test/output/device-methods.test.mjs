@@ -18,10 +18,10 @@ function projectOf(text) {
 
 function emit(project, options, link) {
     const result = api.checkSource(project);
-    assert.ok(result.program, JSON.stringify([result.issue, result.limit, result.diagnostics]));
-    link?.(result.program, options);
+    assert.ok(result.assembly, JSON.stringify([result.issue, result.limit, result.diagnostics]));
+    link?.(result.assembly.program, options);
     api.selectEntry(options, 0);
-    return api.emitMojo(result.program, options);
+    return api.emitMojo(result.assembly, options);
 }
 
 for (const method of ["constructor", "save"]) {

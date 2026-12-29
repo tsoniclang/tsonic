@@ -38,7 +38,7 @@ function countedTypes(program: Program, selection: Selection, environments: Envi
         if (kind.same(kindCallable) && selection.facts.outside.gives(type)) {
             own.replace(position, 1);
         }
-        if (kind.same(kindInterface) || produces(kind) || environments.owned(type)) {
+        if (kind.same(kindInterface) || produces(kind) || (kind.same(kindCallable) && environments.owned(type))) {
             own.replace(position, 1);
         }
     }
