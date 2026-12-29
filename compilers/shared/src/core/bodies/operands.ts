@@ -38,6 +38,7 @@ import {
     Invoke,
     Install,
     Observe,
+    Request,
     type Occurrence,
     type Phase,
     type Point,
@@ -237,7 +238,25 @@ export function testHandoff(
         }
         const tree = code.body.structure();
         const point = tree.link(source).point;
-        if (!sameNode(point.node, parent) || !is<Write>(code.body.row(source).operation)) {
+        const operation = code.body.row(source).operation;
+        // A cursor tests the absence flag after its request has stored the whole result.
+        if (is<Presence>(operation) && sameNode(point.node, parent) && sameNode(edge.take.node, parent)) {
+            const row = rowAt(tree.statements, parent.position);
+            if (is<Request>(rowAt(row.site.phases, edge.take.phase))) {
+                const place = operation.place;
+                const slot = wholeSlot(code.body, place) ?? behind(code.body, place);
+                if (slot === null || code.body.place(place).steps.count > 1) {
+                    return false;
+                }
+                const write = makers.source(slot);
+                if (write === null || !code.reached(write) || !is<Write>(code.body.row(write).operation)) {
+                    return false;
+                }
+                const request = tree.link(write).point;
+                return sameNode(request.node, parent) && request.phase === edge.take.phase;
+            }
+        }
+        if (!sameNode(point.node, parent) || !is<Write>(operation)) {
             return direct;
         }
         const row = rowAt(tree.statements, parent.position);

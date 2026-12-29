@@ -324,6 +324,7 @@ export class Retained {
                 if (
                     is<Coalesce<Child>>(op) &&
                     answer &&
+                    op.installs.yes !== null &&
                     !rowAt(source.expressions, result.expression.position).type.same(row.type)
                 ) {
                     // The present payload supplies a different value from the tested union.

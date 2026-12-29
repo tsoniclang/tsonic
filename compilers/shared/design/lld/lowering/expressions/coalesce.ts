@@ -27,7 +27,10 @@ export function retained(
  * outcome evaluates the fallback. Keep the original support in either case.
  * Name a transfer acquiring the present payload at its own point on
  * Coalesce.acquire. Reusing the observed value without an acquisition
- * leaves this field null. Keep a widening arm explicit with its own
+ * leaves this field null. A statement tests the left operand and has
+ * no use of the implicit present payload. End that arm without an
+ * acquisition or a result. A delivered payload names its installation
+ * even when it needs no acquisition. Keep a widening arm explicit with its own
  * operand points. Neither form repeats evaluation of the left operand.
  */
 export function presentArm(
