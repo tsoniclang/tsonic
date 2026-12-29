@@ -169,7 +169,7 @@ export function declareBinding(
     id: string,
     owner: string | null,
     name: string,
-    kind: string,
+    form: string,
     arity: uint32,
 ): void {
     design();
