@@ -257,8 +257,9 @@ scalar represented by a number. The loop in [part 4](04-functions.md#9-loops-ove
 advances by one scalar. Use [part 10](10-machine.md) for scalar conversions.
 
 For `Join` evaluate parts in order and concatenate their spellings. Empty
-input gives the empty string. Use unpadded decimal integers and lowercase
-truth values. Choose `showDouble`, `showSingle`, `showHalf` or `showBFloat`
+input gives the empty string. For a `char`, use `String.fromCodePoint` on
+the scalar once. Its `.code` is an integer and uses decimal notation.
+Use unpadded decimal integers and lowercase truth values. Choose `showDouble`, `showSingle`, `showHalf` or `showBFloat`
 by the source format. Use the shortest rounding decimal and the fixed
 and exponent thresholds of [the number rules](../../../../docs/language/VALUES.md#from-token-to-number).
 Preserve negative zero and spell nonfinite values exactly.
