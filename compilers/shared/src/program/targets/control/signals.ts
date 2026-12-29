@@ -372,6 +372,11 @@ export function resumption(code: Verified, id: StartId): boolean {
     );
 }
 
+export function roundEntry(loop: Loop<Child>): Point {
+    const test = loop.test;
+    return test !== null && !loop.testAfterBody ? new Point(test.expression, 0) : new Point(loop.body, 0);
+}
+
 function entrance(code: Verified, op: OperationId): Point {
     const tree = code.body.structure();
     let id = op;
@@ -389,6 +394,9 @@ function entrance(code: Verified, op: OperationId): Point {
             }
             if (is<Scope>(operation) && operation.body.count === 0 && is<Branch<Child>>(row.kind)) {
                 return new Point(row.kind.test.expression, 0);
+            }
+            if (is<Repeat>(operation) && is<Loop<Child>>(row.kind)) {
+                return roundEntry(row.kind);
             }
             if (is<Repeat>(operation) && is<Traversal<Child, Pause, Point>>(row.kind)) {
                 return row.kind.request;

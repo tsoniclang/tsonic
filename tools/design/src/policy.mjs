@@ -1,7 +1,7 @@
 import { posix } from "node:path";
 import ts from "typescript";
 import { children, describe, enclosing, issue, lineAt, problem } from "./contract.mjs";
-import { modulePath, target } from "./tree.mjs";
+import { modulePath, suppliedFormat, target } from "./tree.mjs";
 
 const names = text => text.split(",").map(s => s.trim());
 const under = (file, folder) => (folder === "." ? !file.startsWith("../") : file.startsWith(folder + "/"));
@@ -246,7 +246,9 @@ function tables(hld) {
     return found;
 }
 
-export function dependencies(source, hld, moving = false, shared = false) {
+export function dependencies(source, hld, moving = false, component = {}) {
+    const shared = component.name === "shared";
+    const format = suppliedFormat(component, source.parsed);
     const findings = [],
         table = new Map();
     const headers = tables(hld);
@@ -293,7 +295,7 @@ export function dependencies(source, hld, moving = false, shared = false) {
             if (spec && ts.isStringLiteralLike(spec)) {
                 const path =
                     shared && spec.text.startsWith("@") ? spec.text.slice(1) + ".ts" : modulePath(file, spec.text);
-                if (path) {
+                if (path && path !== format) {
                     const to = owner(path);
                     if (to !== row) {
                         if (!to || !row.grants.has(to.path)) {
@@ -339,7 +341,7 @@ export function policy(components, moving = false) {
                 rules.findings.push(report(7, "unresolved citation " + ref));
             }
         }
-        rules.findings.push(...dependencies(component.source, component.hld, moving, component.name === "shared"));
+        rules.findings.push(...dependencies(component.source, component.hld, moving, component));
         consumers(component, rules, all);
     }
     return all;

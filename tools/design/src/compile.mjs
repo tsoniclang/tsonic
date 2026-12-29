@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { api, inspect, platform, syntax } from "./compiler.mjs";
 import ts from "typescript";
-import { componentModule, modulePath, platformSibling, tree } from "./tree.mjs";
+import { componentModule, modulePath, platformSibling, suppliedFormat, tree } from "./tree.mjs";
 import { describe, enclosing, issue } from "./contract.mjs";
 
 const root = process.cwd();
@@ -137,13 +137,19 @@ function inputs(components, environment) {
     };
     const command = components.some(c => c.name === "command");
     const platformFiles = components.find(c => c.name === "shared")?.design.parsed;
-    for (const { name, design } of components) {
+    for (const component of components) {
+        const { name, design } = component;
+        const format = suppliedFormat(component, design.parsed);
+        let needsFormat = false;
         const requests = new Set();
         const siblings = new Map();
         for (const [file, unit] of design.parsed) {
             add(name, file, unit.text);
             for (const { request } of syntax(unit).paths) {
                 requests.add(request);
+                if (format && modulePath(file, request) === format) {
+                    needsFormat = true;
+                }
                 const sibling = platformSibling(name, file, request, path => design.parsed.has(path));
                 if (sibling && platformFiles?.has(sibling)) {
                     siblings.set(modulePath(file, request), sibling);
@@ -163,11 +169,8 @@ function inputs(components, environment) {
             if (design.parsed.has("platform/self/ieee.ts") || design.parsed.has("platform/self/wide.ts")) {
                 add(name, "platform/self/bits.ts", 'export { NumericBits } from "../bits.js";');
             }
-        } else if (
-            !design.parsed.has("platform/format.ts") &&
-            [...requests].some(s => s.endsWith("/platform/format.js"))
-        ) {
-            add(name, "platform/format.ts", environment.format.text);
+        } else if (needsFormat) {
+            add(name, format, environment.format.text);
         }
         for (const request of requests) {
             if (request.startsWith("@")) {
