@@ -210,6 +210,21 @@ test("layout reads closed type arguments, integer spelling and a known external 
     assert.throws(() => check(reader.replace("applied(t)", "actuals(t)")), /Types.actuals/);
 });
 
+test("a writer can look up the checked field position without replacing the lookup", () => {
+    const reader = `
+        import type { Program } from "@program/rows/program";
+        import type { TypeId } from "@types/rows/type-rows";
+        function position(program: Program, type: TypeId, name: string) {
+            return program.types.fieldPosition(type, name);
+        }
+    `;
+    check(reader);
+    assert.throws(
+        () => check(reader.replace("fieldPosition(type, name)", "fieldPosition = null")),
+        /write to Types.fieldPosition/,
+    );
+});
+
 test("a writer can query implicit copies and copied handles without changing the program", () => {
     const reader = `
         import type { Program } from "@program/rows/program";
