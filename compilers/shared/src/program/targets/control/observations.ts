@@ -38,6 +38,7 @@ import {
     ScopeRef,
     StatementRef,
 } from "../../../core/bodies/structure.js";
+import { sameNode } from "../../../core/bodies/operands.js";
 import { PointUses } from "../../../core/bodies/uses.js";
 import {
     Use as ProofUse,
@@ -317,6 +318,76 @@ function frameStorage(code: Verified, frame: Frame, states: mut<List<State>>): v
     }
 }
 
+function requiresSave(
+    code: Verified,
+    outline: Outline,
+    states: List<State>,
+    maker: OperationId,
+    site: OperationId,
+    slot: SlotId,
+): boolean {
+    const from = outline.spot(maker);
+    const to = outline.spot(site);
+    if (from.block !== to.block || to.position <= from.position || rowAt(states, slot.position).suspended) {
+        return true;
+    }
+    for (let i = from.position + 1; i < to.position; i += 1) {
+        const next = outline.operation(code.body, new Spot(from.block, i));
+        if (!code.reached(next)) {
+            continue;
+        }
+        const op = code.body.row(next).operation;
+        if (code.fails(next) || !code.completes(next) || !is<Copy | Borrow>(op)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A computation can read its operands before the handoff phase.
+// Those reads have no take there. Index them by the producing child,
+// using the actual read as the end of the observation interval.
+function readObservations(
+    code: Verified,
+    points: PointUses,
+    makers: Fillers,
+    outline: Outline,
+    states: List<State>,
+): Uint32Vector {
+    const tree = code.body.structure();
+    let saves = zeros(rowCount(tree.expressions));
+    if (!points.valid) {
+        return move(saves);
+    }
+    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+        const use = code.use(new Id<ProofUse>(i));
+        const site = use.site;
+        if (!use.action.same(useRead) || !is<Id<OperationRow>>(site)) {
+            continue;
+        }
+        const subject = use.subject;
+        const slot = is<Id<Place>>(subject) ? wholeSlot(code.body, subject) : slotOf(code, subject);
+        if (slot === null || !isTemporary(code.body.slot(slot))) {
+            continue;
+        }
+        const maker = makers.source(slot);
+        if (maker === null) {
+            continue;
+        }
+        const at = tree.link(maker).point;
+        const node = at.node;
+        if (
+            is<ExpressionRef>(node) &&
+            at.phase <= points.observed(node).phase &&
+            sameNode(points.parent(node), tree.link(site).point.node) &&
+            requiresSave(code, outline, states, maker, site, slot)
+        ) {
+            saves.replace(node.position, slot.position + 1);
+        }
+    }
+    return move(saves);
+}
+
 function access(code: Verified, use: ProofUse, program: Program, type: TypeId): Access | null {
     if (use.action.same(usePut) || use.action.same(useChange)) {
         return new SelectOnly();
@@ -540,6 +611,7 @@ export class Observations {
     private readonly states: List<State>;
     private readonly makers: origins<Fillers, program>;
     private readonly outline: Outline;
+    private readonly readSaves: Uint32Vector;
 
     constructor(program: Program, selected: Facts, selectedNumber: uint32, domain: Domain, owner: BodyStamp) {
         const host = selected.kernels.hostInstance(selectedNumber);
@@ -580,6 +652,7 @@ export class Observations {
         this.makers = move(makers);
         this.outline = new Outline(code.body);
         this.states = storageFacts(code, selected, number, this.points);
+        this.readSaves = readObservations(code, this.points, this.makers, this.outline, this.states);
     }
 
     point(at: Point): Point {
@@ -913,7 +986,7 @@ export class Observations {
         if (maker === null) {
             return null;
         }
-        return this.requiresSave(maker, site, slot) ? this.binding(slot) : null;
+        return requiresSave(this.code, this.outline, this.states, maker, site, slot) ? this.binding(slot) : null;
     }
 
     updateSave(old: Point, compute: Point, saved: BindingRef | null): BindingRef | null {
@@ -926,26 +999,7 @@ export class Observations {
         }
         const from = this.points.operation(old, 0);
         const to = this.points.operation(compute, 0);
-        return this.requiresSave(from, to, slot) ? this.binding(slot) : null;
-    }
-
-    private requiresSave(maker: OperationId, site: OperationId, slot: SlotId): boolean {
-        const from = this.outline.spot(maker);
-        const to = this.outline.spot(site);
-        if (from.block !== to.block || to.position <= from.position || rowAt(this.states, slot.position).suspended) {
-            return true;
-        }
-        for (let i = from.position + 1; i < to.position; i += 1) {
-            const next = this.outline.operation(this.code.body, new Spot(from.block, i));
-            if (!this.code.reached(next)) {
-                continue;
-            }
-            const op = this.code.body.row(next).operation;
-            if (this.code.fails(next) || !this.code.completes(next) || !is<Copy | Borrow>(op)) {
-                return true;
-            }
-        }
-        return false;
+        return requiresSave(this.code, this.outline, this.states, from, to, slot) ? this.binding(slot) : null;
     }
 
     private activation(child: Child, use: ProofUse): Activation {
@@ -1029,6 +1083,10 @@ export class Observations {
                     activation = this.activation(child, use);
                 }
             }
+        }
+        const read = this.readSaves.at(ref.position);
+        if (save === null && read !== 0) {
+            save = this.binding(new Id<Slot>(read - 1));
         }
         if (is<SelectOnly>(action)) {
             save = this.selectedHome(ref) ?? save;

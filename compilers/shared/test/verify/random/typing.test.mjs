@@ -167,8 +167,8 @@ test("published layouts cover signature-only types, deliveries and nested ends",
             [],
             text,
         );
-        assert.ok(result.program, JSON.stringify(result.issue ?? result.limit));
-        assert.equal(inspect(result.program), "ok", text);
+        assert.ok(result.assembly?.program, JSON.stringify(result.issue ?? result.limit));
+        assert.equal(inspect(result.assembly?.program), "ok", text);
     }
     checkProgram(
         `interface Length { size(): uint32; }

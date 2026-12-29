@@ -1,3 +1,4 @@
+import { selectedFacts } from "../selected-facts.tsonic.js";
 import { createText, appendText, finishText } from "../../../src/platform/unicode.js";
 import { wholeEnd } from "../../../src/program/targets/control/releases.js";
 import { chain } from "../../../src/program/reads/chain.js";
@@ -45,13 +46,7 @@ import type { Verified } from "../../../src/core/bodies/verified.js";
 import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
-import {
-    ById,
-    type Choice,
-    select,
-    type Selection,
-    SelectionIssue,
-} from "../../../src/program/targets/selection/selection.js";
+import { ById, type Choice, type Facts, SelectionIssue } from "../../../src/program/targets/selection/facts.js";
 import { storage, type StorageNeeds, type StorageUses } from "../../../src/program/targets/selection/storage.js";
 import { guard, type LoopGuard } from "../../../src/program/reads/guard.js";
 import { late, nesting, ordered } from "../../../src/program/reads/nesting.js";
@@ -301,7 +296,7 @@ export function entryCount(program: Program): uint32 {
     return program.entries();
 }
 
-export function selectedEntries(program: Program, only: uint32 | null): Selection | null {
+export function selectedEntries(program: Program, only: uint32 | null): Facts | null {
     let choices = createList<Choice>();
     if (only !== null) {
         appendRow<Choice>(choices, new ById(new Id<Entry>(only)));
@@ -310,7 +305,7 @@ export function selectedEntries(program: Program, only: uint32 | null): Selectio
             appendRow<Choice>(choices, new ById(new Id<Entry>(i)));
         }
     }
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         if (program.main === null && only === null) {
             if (program.entries() === 0 && selected.reason === "NoLibraryEntry") {
@@ -325,7 +320,7 @@ export function selectedEntries(program: Program, only: uint32 | null): Selectio
     return move(selected);
 }
 
-export function owners(_program: Program, selected: Selection): borrow<Outside, selected> {
+export function owners(_program: Program, selected: Facts): borrow<Outside, selected> {
     return selected.outside;
 }
 export function cross(owners: Outside, type: uint32): boolean {
@@ -333,17 +328,17 @@ export function cross(owners: Outside, type: uint32): boolean {
 }
 
 // No type has something of the platform.
-export function releases(program: Program, selected: Selection, type: uint32): boolean {
+export function releases(program: Program, selected: Facts, type: uint32): boolean {
     const releasing = new Releasing(program, selected, zeros(program.types.count()));
     return releasing.has(new Id<TypeRow>(type));
 }
-export function throwing(selected: Selection, type: uint32): boolean {
+export function throwing(selected: Facts, type: uint32): boolean {
     return selected.contents.throws(new Id<TypeRow>(type));
 }
-export function hookThrowing(selected: Selection, type: uint32): boolean {
+export function hookThrowing(selected: Facts, type: uint32): boolean {
     return selected.contents.hookThrows(new Id<TypeRow>(type));
 }
-export function releaseGroup(selected: Selection, type: uint32): uint32 | null {
+export function releaseGroup(selected: Facts, type: uint32): uint32 | null {
     return selected.contents.group(new Id<TypeRow>(type));
 }
 
@@ -413,11 +408,11 @@ export function loanOrigin(program: Program, type: uint32, slot: uint32): uint32
     return program.types.binding(signature.origins).at(0).parameter;
 }
 
-export function listGroups(program: Program, selected: Selection): StorageUses {
+export function listGroups(program: Program, selected: Facts): StorageUses {
     return storage(program, selected);
 }
 
-export function listNode(program: Program, selected: Selection, body: uint32, name: string): uint32 {
+export function listNode(program: Program, selected: Facts, body: uint32, name: string): uint32 {
     const code: borrow<Verified> = selected.bodies.code(program, body);
     for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
         const slot = new Id<Slot>(i);
@@ -437,7 +432,7 @@ export function groupNeeds(uses: StorageUses, body: uint32, node: uint32): Stora
 }
 
 export function driverState(program: Program): string {
-    const result = select(program, createList<Choice>());
+    const result = selectedFacts(program, createList<Choice>());
     if (is<SelectionIssue>(result)) {
         return result.reason;
     }
@@ -797,7 +792,7 @@ export function producerExecutor(program: Program, entry: uint32, producer: uint
 export function frameExecutor(program: Program, entry: uint32): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         return selected.reason;
     }
@@ -841,7 +836,7 @@ export function frameExecutor(program: Program, entry: uint32): string {
 export function backgroundReport(program: Program, entry: uint32): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         return selected.reason;
     }
@@ -865,7 +860,7 @@ export function backgroundReport(program: Program, entry: uint32): string {
 function registration(program: Program, entry: uint32, frame: boolean): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(entry)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         return selected.reason;
     }

@@ -1,3 +1,4 @@
+import { selectedFacts } from "../../program/selected-facts.tsonic.js";
 import { Reports } from "../../../src/diagnostics/reports.js";
 import { Closure } from "../../../src/names/bindings/closure.js";
 import { Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
@@ -389,7 +390,7 @@ export function nestedEnds(program: Program): string {
     return "ok";
 }
 
-import { ById, type Choice, select, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import { ById, type Choice, SelectionIssue } from "../../../src/program/targets/selection/facts.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
 import { laidOut } from "../../../src/core/storage/layout.js";
@@ -398,7 +399,7 @@ import type { TypeRow } from "../../../src/types/rows/type-rows.js";
 export function demandEvidence(program: Program): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const selected = select(program, choices);
+    const selected = selectedFacts(program, choices);
     if (is<SelectionIssue>(selected)) {
         return "selection";
     }

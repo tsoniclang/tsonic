@@ -94,6 +94,8 @@ export class Occurrences {
      * takes the converted result. A borrow must keep its access and backing through the conversion.
      * Translate Child.decision separately from take. Clear it on a folded edge. A surviving test stays
      * on its evaluating child, even when both successor blocks are empty.
+     * If folding removes the truth slot and its Install, the retained evaluation hands off at the
+     * completion that replaces Test. A surviving Install remains the take.
      */
     child(value: Child): Child {
         design();

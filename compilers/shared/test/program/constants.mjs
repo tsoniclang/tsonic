@@ -63,7 +63,7 @@ function constantInitializerTests(client, check, accepted) {
         ]) {
             const text = `const x${type} = y; const y${type} = z; const z${type} = x; export function run(): void {}`;
             const result = check({ "entry.ts": text });
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             const where = s => text.slice(s.start, s.end);
             assert.deepEqual(
                 result.diagnostics.map(d => [d.code, where(d.site), d.related.map(where)]),
@@ -77,7 +77,7 @@ function constantFailureTests(check, accepted) {
     test("an unused failed constant is diagnosed once, and an unrelated initializer still executes", () => {
         const text = "const one = 7/0; const two = one; const three = 1%0; export function run(): void {}";
         const result = check({ "entry.ts": text });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
             [
@@ -89,7 +89,7 @@ function constantFailureTests(check, accepted) {
 
     test("a module constant cannot be moved even after learning its scalar value", () => {
         const result = check({ "entry.ts": "const n = 6; export function run(): int32 { return move(n); }" });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => d.code),
             ["MOVE01"],
@@ -108,7 +108,7 @@ function constantFailureTests(check, accepted) {
             );
         accepted(setup(1));
         const result = setup(25);
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.equal(result.limit.dimension, "evaluationSteps");
     });
 
@@ -121,7 +121,7 @@ function constantFailureTests(check, accepted) {
             const text = "const a = b; " + source + " export function run(): void {}";
             const result = check({ "entry.ts": text });
             const where = s => text.slice(s.start, s.end);
-            assert.equal(result.program, null);
+            assert.equal(result.assembly, null);
             assert.deepEqual(
                 result.diagnostics.map(d => [d.code, d.site.start, d.related.map(where)]),
                 [["CONST02", text.indexOf("const b") + 6, trail]],
@@ -292,7 +292,7 @@ function constantTemplateTests(client, check, accepted) {
             export function run(): void {}
         `;
         const result = check({ "entry.ts": text });
-        assert.equal(result.program, null);
+        assert.equal(result.assembly, null);
         assert.deepEqual(
             result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
             [

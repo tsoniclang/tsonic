@@ -29,8 +29,10 @@ import type { Observations } from "./observations.js";
  * including a noncallback formal. Keep an unknown set null. A receiver has its
  * own child and never shifts a published formal by one. Read retainsTask from
  * selected demand at the producer, including indirect and provider calls.
- * A direct await needs no separate root. Keeping the result pending across
- * another await does. Do not infer retention from adjacency or task type.
+ * A direct await needs no separate root, even when the callee takes an
+ * executor and can suspend. Keeping the result pending across another
+ * await does. Neither executor demand nor Suspension.immediate decides
+ * retention. Do not infer retention from adjacency or task type.
  */
 export function invocation(view: Observations, expression: ExpressionRef, suppliers: Suppliers): Invocation | null {
     design();

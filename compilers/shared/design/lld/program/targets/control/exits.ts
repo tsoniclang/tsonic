@@ -67,7 +67,7 @@ export function sameExit(
 
 /** [lld]
  * Compare the outward transfer of two starts at the same explicit leave
- * or failed call. Follow each newly entered finalizer through its saved
+ * or verified failure edge. Follow each newly entered finalizer through its saved
  * transfer. Require the same payload, protect operations and destination
  * with no incoming wait or close surviving the transfer.
  */

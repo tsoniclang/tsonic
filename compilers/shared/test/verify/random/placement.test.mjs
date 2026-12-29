@@ -104,7 +104,7 @@ test("only a supplying read of an unchanged destination can give storage at Repl
         ],
         [
             "export function f():int32[] { let x:int32[] = []; x = [...x, 1]; return move(x); }",
-            "[push:append append+:build:part build part:borrow borrow ]",
+            "[push:append append+:build:borrow build borrow ]",
         ],
         [
             'function value(b:boolean): string { if (b) throw new Error("end"); return "!"; } ' +
@@ -142,7 +142,7 @@ test("only a supplying read of an unchanged destination can give storage at Repl
         ],
         [
             "export function f():int32[] { let x:int32[] = []; let y:int32[] = []; x = [...y, 1]; return move(x); }",
-            "[push:append append:build:part build part:borrow borrow ]",
+            "[push:append append:build:borrow build borrow ]",
         ],
     ];
     const failures = [];
@@ -186,8 +186,14 @@ test("a later part from the destination blocks just its own prefix, a finished o
 
 test("a later spread can read the same list, including through a slice", async () => {
     const trace = await runner();
-    const list = statement => trace("export function f():void { let xs:int32[]=[1]; " + statement + "; }");
-    const end = ":build:part build part:borrow borrow ]";
+    const { partCount } = await client;
+    const list = (statement, inspect) =>
+        trace("export function f():void { let xs:int32[]=[1]; " + statement + "; }", inspect);
+    // A written slice needs a range even when its storage cannot be reused.
+    assert.equal(list("xs=[...xs.slice(1),1]", partCount), 1);
+    assert.equal(list("xs=[...xs,...xs.slice(1)]", partCount), 1);
+    assert.equal(list("xs=[...xs,...xs]", partCount), 0);
+    const end = ":build:borrow build borrow ]";
     assert.equal(list("xs=[...xs,...xs]"), "[append:append append" + end);
     assert.equal(list("xs=[...xs,...xs.slice(1)]"), "[append:append append" + end);
     assert.equal(list("xs=[...xs,1,...xs,2]"), "[push:append append:push push:append append" + end);

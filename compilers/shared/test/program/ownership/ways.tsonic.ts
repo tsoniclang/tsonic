@@ -1,3 +1,4 @@
+import { selectedFacts } from "../selected-facts.tsonic.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
@@ -37,13 +38,7 @@ import type { Program } from "../../../src/program/rows/program.js";
 import { Place } from "../../../src/core/storage/place.js";
 import { compareStorage } from "./projection.tsonic.js";
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
-import {
-    ByName,
-    type Choice,
-    select,
-    Selection,
-    SelectionIssue,
-} from "../../../src/program/targets/selection/selection.js";
+import { ByName, type Choice, type Facts, SelectionIssue } from "../../../src/program/targets/selection/facts.js";
 import { Supply } from "../../../src/program/targets/supply.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { TypeRow } from "../../../src/types/rows/type-rows.js";
@@ -336,7 +331,7 @@ export function closedEffects(program: Program): List<Effect> {
     return move(result);
 }
 
-function named(program: Program, file: string, name: string): Selection {
+function named(program: Program, file: string, name: string): Facts {
     for (let i: uint32 = 0; i < program.entries(); i += 1) {
         const root = program.entry(i).root;
         if (program.module(root).name !== file) {
@@ -344,7 +339,7 @@ function named(program: Program, file: string, name: string): Selection {
         }
         let choices = createList<Choice>();
         appendRow<Choice>(choices, new ByName(root, name));
-        let chosen = select(program, choices);
+        let chosen = selectedFacts(program, choices);
         if (is<SelectionIssue>(chosen)) {
             throw new Error("Cannot select named entry");
         }

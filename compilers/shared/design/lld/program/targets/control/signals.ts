@@ -212,10 +212,13 @@ export function commonReplacement(code: Verified, landings: Landings, rows: List
 }
 
 /** [lld]
- * Share a call across pending transfers only with equal local success
- * and an equal escaping failure, including the cleanup of its arguments.
+ * Share a checked operation across pending transfers only with equal
+ * local success and an equal escaping failure. Require the same operation
+ * on both edges, including any operand cleanup. Omit success only when
+ * the verified operation cannot complete in any context. Apply the proof equally
+ * to invocations and implicit faults at expression and statement points.
  * Preserve the contexts of operands of explicit returns and throws.
  */
-export function commonCall(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+export function commonFailure(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
     design();
 }

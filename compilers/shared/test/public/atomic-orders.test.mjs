@@ -23,7 +23,7 @@ function check(text, expected = []) {
         expected,
         text + JSON.stringify(result.diagnostics),
     );
-    assert.equal(result.program !== null, expected.length === 0, text);
+    assert.equal(result.assembly !== null, expected.length === 0, text);
     return result.diagnostics.map(d => ({
         ...d,
         argument: source.slice(d.site.start, d.site.end),

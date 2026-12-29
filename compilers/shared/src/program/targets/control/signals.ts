@@ -915,7 +915,7 @@ export function commonLeave(code: Verified, landings: Landings, rows: List<Alter
     return first !== null;
 }
 
-export function commonCall(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+export function commonFailure(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
     let prior: StartId | null = null;
     let local: StartId | null = null;
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
@@ -924,7 +924,6 @@ export function commonCall(code: Verified, landings: Landings, rows: List<Altern
         const completed = row.completed;
         if (
             failed === null ||
-            completed === null ||
             row.left !== null ||
             row.yes !== null ||
             row.no !== null ||
@@ -936,13 +935,18 @@ export function commonCall(code: Verified, landings: Landings, rows: List<Altern
         ) {
             return false;
         }
-        const x = code.start(failed).site;
-        const y = code.start(completed).site;
-        if (!is<Edge>(x) || !is<Edge>(y) || !x.operation.same(y.operation)) {
+        const failure = code.start(failed).site;
+        if (!is<Edge>(failure) || code.completes(failure.operation) !== (completed !== null)) {
             return false;
         }
-        if (!localPath(code, landings, local === null ? completed : local, completed, false)) {
-            return false;
+        if (completed !== null) {
+            const success = code.start(completed).site;
+            if (!is<Edge>(success) || !failure.operation.same(success.operation)) {
+                return false;
+            }
+            if (!localPath(code, landings, local === null ? completed : local, completed, false)) {
+                return false;
+            }
         }
         prior = failed;
         local = completed;
