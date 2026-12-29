@@ -29,25 +29,25 @@ export class Witnesses {
 
     lookup(target: RequirementTarget): InstanceId | ExternalId | SlotTarget | null {
         const key = this.applications.lookup(selected(target));
-        if (key === null) return null;
+        if (key === null) {return null;}
         const result = this.methods.lookup(key.position, target.head.position);
-        if (result !== null) return new Id<InstanceKey>(result);
+        if (result !== null) {return new Id<InstanceKey>(result);}
         const external = this.externals.lookup(key.position, target.head.position);
-        if (external !== null) return new Id<ExternalKey>(external);
+        if (external !== null) {return new Id<ExternalKey>(external);}
         const slot = this.slots.lookup(key.position, target.head.position);
         return slot === null ? null : new SlotTarget(slot);
     }
 
     remember(this: mut<Witnesses>, target: RequirementTarget, answer: InstanceId | ExternalId | SlotTarget): void {
         const key = this.applications.intern(selected(target));
-        if (is<SlotTarget>(answer)) this.slots.insert(key.position, target.head.position, answer.position);
-        else if (is<Id<ExternalKey>>(answer)) this.externals.insert(key.position, target.head.position, answer.position);
-        else this.methods.insert(key.position, target.head.position, answer.position);
+        if (is<SlotTarget>(answer)) {this.slots.insert(key.position, target.head.position, answer.position);}
+        else if (is<Id<ExternalKey>>(answer)) {this.externals.insert(key.position, target.head.position, answer.position);}
+        else {this.methods.insert(key.position, target.head.position, answer.position);}
     }
 
     at(target: RequirementTarget): InstanceId | ExternalId | SlotTarget {
         const answer = this.lookup(target);
-        if (answer === null) throw new Error("Missing implementation of a selected requirement");
+        if (answer === null) {throw new Error("Missing implementation of a selected requirement");}
         return answer;
     }
 }
@@ -66,7 +66,7 @@ function argumentsOf<P extends Projection>(projection: mut<P>, range: TypeRange,
     for (let i: uint32 = 0; i < range.count; i += 1) {
         const term = projection.term(range, i);
         const value = projection.apply(term, reports);
-        if (value === null) return null;
+        if (value === null) {return null;}
         result.append(value);
     }
     return move(result);
@@ -74,11 +74,11 @@ function argumentsOf<P extends Projection>(projection: mut<P>, range: TypeRange,
 
 export function witness<P extends Projection>(projection: mut<P>, target: RequirementTarget, reports: mut<Reports>): InstanceKey | SlotTarget | null {
     const owner = projection.apply(target.owner, reports);
-    if (owner === null) return null;
+    if (owner === null) {return null;}
     const bound = projection.bound(target);
     const wanted = argumentsOf(projection, bound, reports);
-    if (wanted === null) return null;
+    if (wanted === null) {return null;}
     const actuals = argumentsOf(projection, target.actuals, reports);
-    if (actuals === null) return null;
+    if (actuals === null) {return null;}
     return projection.method(target, owner, wanted, actuals, reports);
 }

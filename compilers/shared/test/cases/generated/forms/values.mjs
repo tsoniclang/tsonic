@@ -21,7 +21,7 @@ function adapter(name, parameter, result, value) {
 }
 
 export function makers(program) {
-    if (program.kind === "plain" || program.fixture.handles) return "";
+    if (program.kind === "plain" || program.fixture.handles) {return "";}
     const adapters = program.copyable ? [
         adapter("OptionalMaker", "T extends Clone", "T | null", "this.inner.f()"),
         adapter("BoxMaker", "T extends Clone", "Box<T>", "new Box<T>(this.inner.f())"),
@@ -171,8 +171,8 @@ export const questions = {
 
 export function answer(question, type) {
     const { answers } = questions[question], optional = /^\((.*) \| null\)$/.exec(type);
-    if (type.startsWith("Box<")) return false;
-    if (answers.has(type)) return answers.get(type);
+    if (type.startsWith("Box<")) {return false;}
+    if (answers.has(type)) {return answers.get(type);}
     return optional !== null && answer(question, optional[1]) !== false ? null : false;
 }
 

@@ -49,19 +49,19 @@ export class Walk implements ImplicitlyCopyable {
         const origin = new Origin(row.node, roleWritten);
         const mode = stepped ? ownedPassing : readPassing;
         // A sequence contains no loans, so the temporaries of its expression end first.
-        if (stepped) frame.beginExpression();
+        if (stepped) {frame.beginExpression();}
         const value = granted(frame, rows, source, mode);
-        if (frame.stopped()) return null;
+        if (frame.stopped()) {return null;}
         const kept = frame.builder.kept(row.type, mode, scope);
         install(frame, origin, kept, value);
-        if (stepped) frame.endExpression(origin);
+        if (stepped) {frame.endExpression(origin);}
         if (value === null) {
             const block = frame.end();
             frame.emit(new Origin(node, roleWritten), new Scope(scope, block));
             return null;
         }
         // All exits must end the cursor before the storage of a temporary source.
-        if (is<CursorCalls>(bound)) frame.beginExpression();
+        if (is<CursorCalls>(bound)) {frame.beginExpression();}
         const cursor = is<CursorCalls>(bound) ? called(frame, rows, kept, bound.iterate) : null;
         const walk = new Walk(new Origin(node, roleWritten), frame, scope, kept, cursor);
         const enclosing = frame.scope();
@@ -87,7 +87,7 @@ export class Walk implements ImplicitlyCopyable {
 
     private advance(frame: mut<Frame>, rows: TypedRows, bound: CursorCalls): Taken | null {
         const cursor = this.cursor;
-        if (cursor === null) throw new Error("Missing cursor");
+        if (cursor === null) {throw new Error("Missing cursor");}
         const next = called(frame, rows, cursor, bound.next);
         const row = rows.expressions.at(bound.next);
         const result = through(frame, next);
@@ -99,7 +99,7 @@ export class Walk implements ImplicitlyCopyable {
         const end = this.leave(frame);
         const check = frame.builder.place(empty);
         frame.emit(this.origin, new Choose(check, end, new Block(0, 0)));
-        if (frame.targets.kind(bound.item).same(kindUnion)) return widen(frame, row, row.type, bound.item, next);
+        if (frame.targets.kind(bound.item).same(kindUnion)) {return widen(frame, row, row.type, bound.item, next);}
         const arm = frame.builder.rows.steps.add(new ArmStep(bound.item));
         const value = extended(frame, result, arm, bound.item);
         return bound.lent ? read(frame, row.node, value, readPassing) : explicit(frame, row.node, value, true);
@@ -111,8 +111,8 @@ export class Walk implements ImplicitlyCopyable {
         const bound = action.bound;
         const local = rows.locals.at(item);
         let value: Taken | null = null;
-        if (bound === null) value = this.step(frame, local.type);
-        else if (is<CursorCalls>(bound)) value = this.advance(frame, rows, bound);
+        if (bound === null) {value = this.step(frame, local.type);}
+        else if (is<CursorCalls>(bound)) {value = this.advance(frame, rows, bound);}
         else {
             const kind = frame.targets.kind(bound);
             const end = this.leave(frame);
@@ -140,7 +140,7 @@ export class Walk implements ImplicitlyCopyable {
         const body = frame.end();
         const step = new Block(0, 0);
         frame.emit(this.origin, new Repeat(this.loop, body, step));
-        if (this.cursor !== null) frame.endExpression(this.origin);
+        if (this.cursor !== null) {frame.endExpression(this.origin);}
         const block = frame.end();
         frame.emit(this.origin, new Scope(this.scope, block));
     }
@@ -150,9 +150,9 @@ export class Walk implements ImplicitlyCopyable {
 function called(frame: mut<Frame>, rows: TypedRows, receiver: SlotId, id: ExpressionId): SlotId {
     const row = rows.expressions.at(id);
     const call = row.meaning;
-    if (!is<DirectCall>(call)) throw new Error("Expected a cursor method");
+    if (!is<DirectCall>(call)) {throw new Error("Expected a cursor method");}
     const mode = call.target.header.receiver;
-    if (mode === null) throw new Error("Missing cursor receiver");
+    if (mode === null) {throw new Error("Missing cursor receiver");}
     const access = frame.targets.resultAccess(call.target);
     const scope = frame.scope();
     const result = mode.read() ? frame.builder.kept(row.type, access, scope) : frame.builder.loan(row.type, access, scope);
@@ -171,7 +171,7 @@ function called(frame: mut<Frame>, rows: TypedRows, receiver: SlotId, id: Expres
 // Each item of the other sequence goes on to whoever asks this one.
 export function relay(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Relaying): void {
     const walk = Walk.open(frame, rows, node, action.source, null);
-    if (walk === null) return;
+    if (walk === null) {return;}
     const item = walk.step(frame, action.element);
     frame.emit(new Origin(node, roleWritten), new Yield(item));
     walk.close(frame);

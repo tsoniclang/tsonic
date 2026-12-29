@@ -11,7 +11,7 @@ import { Utf8State, decodeUtf8, finishUtf8 } from "../text/utf8";
 export function isTerminal(fd: int32): boolean { return fd >= 0 && terminal(fd) !== null; }
 
 export function terminalSize(fd: int32): uint32 | null {
-    if (fd < 0) return null;
+    if (fd < 0) {return null;}
     const data = terminal(fd);
     return data === null ? null : data.size;
 }
@@ -36,7 +36,7 @@ class Decoder {
     }
 
     decode(this: mut<Decoder>, data: Slice<uint8>, final: boolean): string {
-        if (this.ended) return "";
+        if (this.ended) {return "";}
         let out: uint8[] = [];
         if (final) {
             this.ended = true;
@@ -45,7 +45,7 @@ class Decoder {
             decodeUtf8(this.state, data, false, out);
         }
         const text = fromBytes(out);
-        if (text === null) throw new Error("Invalid UTF-8 decoder output");
+        if (text === null) {throw new Error("Invalid UTF-8 decoder output");}
         return text;
     }
 }

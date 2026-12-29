@@ -65,14 +65,14 @@ export class Event {
     target(): EventTarget | null { return this.destination.clone(); }
 
     currentTarget(): EventTarget | null {
-        if (!this.active) return null;
+        if (!this.active) {return null;}
         return this.destination.clone();
     }
 
     defaultPrevented(): boolean { return this.prevented; }
 
     preventDefault(this: mut<Event>): void {
-        if (this.cancelable) this.prevented = true;
+        if (this.cancelable) {this.prevented = true;}
     }
 
     // There are no ancestors to visit on a standalone EventTarget.
@@ -83,19 +83,19 @@ export class Event {
     composedPath(): EventTarget[] {
         let result: EventTarget[] = [];
         const current = this.currentTarget();
-        if (current !== null) result.push(move(current));
+        if (current !== null) {result.push(move(current));}
         return move(result);
     }
 
     deliver(this: mut<Event>, delivery: Delivery): boolean {
-        if (this.active) throw new Error("ERR_EVENT_RECURSION: Event is already being dispatched");
+        if (this.active) {throw new Error("ERR_EVENT_RECURSION: Event is already being dispatched");}
         this.destination = delivery.target.clone();
         this.active = true;
         try {
             for (const item of delivery.items) {
-                if (this.immediate) break;
-                if (item.subscription.isClosed()) continue;
-                if (item.once) closeSubscriptionValue(item.subscription);
+                if (this.immediate) {break;}
+                if (item.subscription.isClosed()) {continue;}
+                if (item.once) {closeSubscriptionValue(item.subscription);}
                 try {
                     item.callback.value.listener(this);
                 } catch (error) {
@@ -201,16 +201,16 @@ function allocateId(state: Rc<Mutex<TargetState>>): uint32 {
 
 function detachEntry(weak: Weak<Mutex<TargetState>>, id: uint32): void {
     const state = weak.upgrade();
-    if (state === null) return;
+    if (state === null) {return;}
     let removed: ListenerEntry;
     {
         let guard = state.value.lock();
         let i: uint32 = 0;
         // Only this entry's first close can remove it.
-        while (guard.value.entries[i].id !== id) i += 1;
+        while (guard.value.entries[i].id !== id) {i += 1;}
         removed = guard.value.entries.remove(i);
     }
-    if (removed.signalLink !== null) closeSubscriptionValue(removed.signalLink);
+    if (removed.signalLink !== null) {closeSubscriptionValue(removed.signalLink);}
 }
 
 function addListener(

@@ -19,15 +19,15 @@ export function check(programs, project) {
             assert.equal(wrong, undefined);
             assert.equal(code, undefined);
             const first = outcome(project(control));
-            if (first !== "accepted") failed.push(`${name}: the control is ${first}`);
+            if (first !== "accepted") {failed.push(`${name}: the control is ${first}`);}
         } else {
             const first = outcome(project(wrong));
             // With `more` other findings can follow from the first one.
             const refused = Array.isArray(first) && first[0] === code && (more || first.length === 1);
-            if (!refused) failed.push(`${name}: the wrong program is ${first}`);
+            if (!refused) {failed.push(`${name}: the wrong program is ${first}`);}
         }
         const second = right === null ? "accepted" : outcome(project(right));
-        if (second !== "accepted") failed.push(`${name}: the right program is ${second}`);
+        if (second !== "accepted") {failed.push(`${name}: the right program is ${second}`);}
     }
     assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} programs`);
     return count;
@@ -43,11 +43,11 @@ export function agree(programs, project, texts) {
         const [first, second] = texts(row).map(text => outcome(project(text, row)));
         const codes = found => Array.isArray(found) ? [...new Set(found)].sort().join() : found;
         if (codes(first) !== codes(second)) {
-            if (Array.isArray(first) && row.template !== undefined && Array.isArray(outcome(project(row.template, row)))) continue;
+            if (Array.isArray(first) && row.template !== undefined && Array.isArray(outcome(project(row.template, row)))) {continue;}
             failed.push(`${row.name}: ${codes(first)} and ${codes(second)}`);
         }
         count += 1;
-        if (first === "accepted") accepted += 1;
+        if (first === "accepted") {accepted += 1;}
     }
     assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} pairs`);
     return { count, accepted };
@@ -61,10 +61,10 @@ export function compare(programs, project) {
     for (const { name, wrong, closed, open, instance } of programs) {
         count += 1;
         const first = outcome(project(closed));
-        if (wrong ? !Array.isArray(first) || first.length !== 1 : first !== "accepted") failed.push(`${name}: with a class it is ${first}`);
+        if (wrong ? !Array.isArray(first) || first.length !== 1 : first !== "accepted") {failed.push(`${name}: with a class it is ${first}`);}
         for (const [form, source] of [["open", open], ["instance", instance]]) {
             const other = outcome(project(source));
-            if (String(other) !== String(first)) failed.push(`${name}: ${form} is ${other}, with a class it is ${first}`);
+            if (String(other) !== String(first)) {failed.push(`${name}: ${form} is ${other}, with a class it is ${first}`);}
         }
     }
     assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} programs`);
@@ -84,10 +84,10 @@ export function cover(programs, project) {
             failed.push(`${name}: ${first} / ${second}`);
             continue;
         }
-        if ((second !== "accepted") !== expected) failed.push(`${name}: names give ${second}, expected refusal ${expected}`);
-        if (second !== "accepted") refused += 1;
+        if ((second !== "accepted") !== expected) {failed.push(`${name}: names give ${second}, expected refusal ${expected}`);}
+        if (second !== "accepted") {refused += 1;}
         const right = exact ? String(first) === String(second) : second === "accepted" || second.every(code => first.includes(code));
-        if (!right) failed.push(`${name}: with a slot it is ${first}, with names it is ${second}`);
+        if (!right) {failed.push(`${name}: with a slot it is ${first}, with names it is ${second}`);}
     }
     assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} programs`);
     return [count, refused];
@@ -101,7 +101,7 @@ export function decide(programs, project, codes) {
         count[wrong ? 1 : 0] += 1;
         const found = outcome(project(source));
         const fits = wrong ? Array.isArray(found) && found.every(code => codes.includes(code)) : found === "accepted";
-        if (!fits) failed.push(`${name}: it is ${found}, and it is ${wrong ? "wrong" : "right"}`);
+        if (!fits) {failed.push(`${name}: it is ${found}, and it is ${wrong ? "wrong" : "right"}`);}
     }
     assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count[0] + count[1]} programs`);
     return count;
@@ -116,9 +116,9 @@ export function repeat(programs, project) {
         count += 1;
         const answers = row.texts.map(text => current.check(projectOf(project(text))));
         const said = answers.map(answer => answer.accepted ? "accepted" : answer.refused ? answer.refused.map(found => `${found.code} ${found.reason}`).join() : JSON.stringify(answer));
-        if (new Set(said).size !== 1) failed.push(`${row.name}: ${said.join(" and ")}`);
-        else if (!said[0].startsWith(row.finding ?? "accepted")) failed.push(`${row.name}: ${said[0]}`);
-        if (row.finding === null) accepted += 1;
+        if (new Set(said).size !== 1) {failed.push(`${row.name}: ${said.join(" and ")}`);}
+        else if (!said[0].startsWith(row.finding ?? "accepted")) {failed.push(`${row.name}: ${said[0]}`);}
+        if (row.finding === null) {accepted += 1;}
     }
     assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} programs`);
     return { count, accepted };

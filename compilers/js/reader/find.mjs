@@ -18,17 +18,17 @@ function resolve(name, folder) {
 
 // The format of the file that Node loads for a name: "module", "commonjs", or null if there is no such file. It is not run.
 function formatOf(file, inputs) {
-    if (file === null || !/\.[cm]?js$/.test(file)) return null;
-    if (/\.[cm]js$/.test(file)) return file.endsWith(".mjs") ? "module" : "commonjs";
+    if (file === null || !/\.[cm]?js$/.test(file)) {return null;}
+    if (/\.[cm]js$/.test(file)) {return file.endsWith(".mjs") ? "module" : "commonjs";}
     const type = typeOf(file, inputs);
-    if (type !== undefined) return type === "module" ? "module" : "commonjs";
+    if (type !== undefined) {return type === "module" ? "module" : "commonjs";}
     return ts.isExternalModule(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest)) ? "module" : "commonjs";
 }
 
 // One isolated query for the distinct runtime imports in one folder.
 function executables(folder, imports) {
     const names = [...new Set(imports)].filter(name => !isBuiltin(name));
-    if (names.length === 0) return new Map();
+    if (names.length === 0) {return new Map();}
     const urls = lookedUp(names, folder);
     return new Map(names.map((name, i) => [name, executable(urls[i])]));
 }
@@ -37,7 +37,7 @@ function executables(folder, imports) {
 export function loadsFrom(folder, imports) {
     const paths = executables(folder, imports), declarations = new Map();
     return ({ module, types, files }) => {
-        if (isBuiltin(module)) return true;
+        if (isBuiltin(module)) {return true;}
         if (!declarations.has(module)) {
             const found = resolve(module, folder)?.resolvedFileName;
             declarations.set(module, found && realpathSync(found));
@@ -51,14 +51,14 @@ export function loadsFrom(folder, imports) {
 // the source root, which need not be the package or the output directory.
 function sourceFile({ specifier: name, source, folder: from }, inputs) {
     const declaration = source.slice(0, -3) + ".d.ts";
-    if (!source.endsWith(".js")) return missing("Expected a JavaScript file at " + source + ".");
+    if (!source.endsWith(".js")) {return missing("Expected a JavaScript file at " + source + ".");}
     try {
         for (const path of [source, declaration]) {
-            if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return missing("Missing file " + path + ".");
+            if (!statSync(path, { throwIfNoEntry: false })?.isFile()) {return missing("Missing file " + path + ".");}
             inputs?.add(path);
             const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
             const issue = file.parseDiagnostics[0];
-            if (issue) return missing(path + ": " + ts.flattenDiagnosticMessageText(issue.messageText, " "));
+            if (issue) {return missing(path + ": " + ts.flattenDiagnosticMessageText(issue.messageText, " "));}
         }
         const runtime = realpathSync(source);
         return { found: true, name, native: name, source, from, types: realpathSync(declaration), runtime, format: formatOf(runtime, inputs) };
@@ -74,7 +74,7 @@ export function findAll(uses, inputs) {
         for (const row of group) {
             const builtin = isBuiltin(row.native);
             row.runtime = builtin ? row.native : paths.get(row.native);
-            if (!builtin && row.runtime) inputs?.add(row.runtime);
+            if (!builtin && row.runtime) {inputs?.add(row.runtime);}
             row.format = builtin ? "module" : formatOf(row.runtime, inputs);
         }
     }
@@ -85,18 +85,18 @@ export function find(specifier, folder) { return findAll([{ specifier, folder }]
 
 function library(name, native, types, from) {
     const file = realpathSync(types), owner = packageOf(file);
-    if (owner === null) return missing("The types in " + file + " belong to no package.");
+    if (owner === null) {return missing("The types in " + file + " belong to no package.");}
     return { found: true, name, native, types: file, from, folder: owner.folder, package: owner.name, version: owner.version };
 }
 
 // Only the importing package supplies declarations for a short Node name.
 export function nodeDeclaration(name, folder) {
     const root = [folder, ...parents(folder)].find(at => existsSync(join(at, "package.json")));
-    if (root === undefined) return;
+    if (root === undefined) {return;}
     const path = join(root, "node-types", name + ".d.ts");
-    if (!existsSync(path)) return;
+    if (!existsSync(path)) {return;}
     const file = realpathSync(path), local = relative(realpathSync(root), file);
-    if (!isAbsolute(local) && local.startsWith("node-types" + sep)) return file;
+    if (!isAbsolute(local) && local.startsWith("node-types" + sep)) {return file;}
 }
 
 // Finds the package that `import … from name` means in a module of `folder`. Nothing of the package is run.
@@ -104,7 +104,7 @@ function declared(name, folder) {
     // A name with `node:` belongs to the library that declares it.
     if (!name.startsWith("node:") && isBuiltin(name)) {
         const types = nodeDeclaration(name, folder);
-        if (types === undefined) return missing(`Missing declarations for Node module ${name}. Supply node-types/${name}.d.ts in the importing package.`);
+        if (types === undefined) {return missing(`Missing declarations for Node module ${name}. Supply node-types/${name}.d.ts in the importing package.`);}
         return library(name, "node:" + name, types, folder);
     }
     const found = resolve(name, folder);
@@ -122,5 +122,5 @@ function declared(name, folder) {
 }
 
 function* parents(folder) {
-    for (let at = dirname(folder); at !== folder; folder = at, at = dirname(at)) yield at;
+    for (let at = dirname(folder); at !== folder; folder = at, at = dirname(at)) {yield at;}
 }

@@ -18,8 +18,8 @@ const root = fileURLToPath(new URL(".", import.meta.resolve("@tsonic/node-js/pac
 
 function membersOf(program) {
     const names = new Set();
-    const visit = node => { if (node.name !== undefined && ts.isIdentifier(node.name)) names.add(node.name.text); ts.forEachChild(node, visit); };
-    for (const file of program.getSourceFiles()) visit(file);
+    const visit = node => { if (node.name !== undefined && ts.isIdentifier(node.name)) {names.add(node.name.text);} ts.forEachChild(node, visit); };
+    for (const file of program.getSourceFiles()) {visit(file);}
     return [...names];
 }
 
@@ -32,16 +32,16 @@ function choicesOf(rows) {
 }
 
 function omit(project, { id, owner, name, inputs, reason }) {
-    if (inputs === null) return api.omitItem(project, id, owner, name, null, reason);
+    if (inputs === null) {return api.omitItem(project, id, owner, name, null, reason);}
     let lists = inputs.map(choicesOf);
-    if (lists.reduce((count, list) => count * list.length, 1) > mostChoices) lists = inputs.map(rows => [everyKind(rows)]);
+    if (lists.reduce((count, list) => count * list.length, 1) > mostChoices) {lists = inputs.map(rows => [everyKind(rows)]);}
     const all = lists.reduce((made, list) => made.flatMap(row => list.map(item => [...row, item])), [[]]);
     for (const [number, choice] of all.entries()) {
         const own = number === 0 ? id : id + "." + number;
         api.omitItem(project, own, owner, name, choice.length, reason);
         for (const [position, row] of choice.entries()) {
-            if (row.text !== undefined) api.omittedInput(project, own, position, row.text);
-            else if (allKinds.some(kind => !row.kinds.includes(kind))) for (const kind of row.kinds) api.omittedKind(project, own, position, kind);
+            if (row.text !== undefined) {api.omittedInput(project, own, position, row.text);}
+            else if (allKinds.some(kind => !row.kinds.includes(kind))) {for (const kind of row.kinds) {api.omittedKind(project, own, position, kind);}}
             state(api, project, (row.values ?? []).map(value => [stated[typeof value], own, position, value]));
         }
     }
@@ -51,11 +51,11 @@ function declare(project, row) {
     api.describeModule(project, row.instance, row.module, row.native, row.content);
     for (const item of row.items) {
         api[item.members === undefined ? "declareItem" : "declareType"](project, item.id, item.name, item.native, item.text);
-        for (const member of item.members ?? []) api.declareMember(project, member.id, member.native, member.text);
+        for (const member of item.members ?? []) {api.declareMember(project, member.id, member.native, member.text);}
     }
-    for (const { name, id } of row.refers) api.referTo(project, name, id);
-    for (const { name, id } of row.passes) api.passOn(project, name, id);
-    for (const item of row.omitted) omit(project, item);
+    for (const { name, id } of row.refers) {api.referTo(project, name, id);}
+    for (const { name, id } of row.passes) {api.passOn(project, name, id);}
+    for (const item of row.omitted) {omit(project, item);}
     state(api, project, row.facts);
 }
 
@@ -68,8 +68,8 @@ function checked(modules, imports) {
     api.addModule(project, own, "main.ts", Buffer.from(text));
     api.addRoot(project, own, "main.ts");
     assert.equal(api.wantedModules(project).rows.length, imports.length);
-    for (const row of modules) declare(project, row);
-    for (const { specifier, home } of imports) api.mapModule(project, own, specifier, home.instance, home.module);
+    for (const row of modules) {declare(project, row);}
+    for (const { specifier, home } of imports) {api.mapModule(project, own, specifier, home.instance, home.module);}
     const { program, issue, limit, diagnostics } = api.checkSource(project);
     return { accepted: program !== null, issue, limit, diagnostics };
 }

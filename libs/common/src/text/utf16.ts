@@ -38,9 +38,9 @@ function addUnit(state: mut<Utf16State>, unit: uint32, fatal: boolean, out: mut<
         }
         invalid(fatal, out);
     }
-    if (unit >= 0xD800 && unit <= 0xDBFF) state.lead = int32(unit);
-    else if (unit >= 0xDC00 && unit <= 0xDFFF) invalid(fatal, out);
-    else addUtf8(out, unit);
+    if (unit >= 0xD800 && unit <= 0xDBFF) {state.lead = int32(unit);}
+    else if (unit >= 0xDC00 && unit <= 0xDFFF) {invalid(fatal, out);}
+    else {addUtf8(out, unit);}
 }
 
 export function decodeUtf16(state: mut<Utf16State>, input: Slice<uint8>, bigEndian: boolean, fatal: boolean, out: mut<uint8[]>): void {
@@ -59,7 +59,7 @@ export function decodeUtf16(state: mut<Utf16State>, input: Slice<uint8>, bigEndi
 export function finishUtf16(state: mut<Utf16State>, fatal: boolean, out: mut<uint8[]>): void {
     const unfinished = state.half >= 0 || state.lead >= 0;
     state.reset();
-    if (unfinished) invalid(fatal, out);
+    if (unfinished) {invalid(fatal, out);}
 }
 
 export function width16(code: uint32): uint32 { return code < 0x10000 ? 1 : 2; }

@@ -20,7 +20,7 @@ export class SlashLiteral implements ImplicitlyCopyable {
 
 export function patternLiteral(scanner: mut<Scanner>, reports: mut<Reports>): SlashLiteral | null {
     const written = scanner.pattern(reports);
-    if (written === null) return null;
+    if (written === null) {return null;}
     const letters = scanner.range(written.end() + 1, scanner.end());
     return new SlashLiteral(scanner.raw(written), scanner.raw(letters), written, letters);
 }

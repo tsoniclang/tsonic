@@ -43,7 +43,7 @@ function exists(context: Context, rows: mut<TypedRows>, node: NodeId, position: 
 
 function fallback(context: Context, rows: TypedRows, node: NodeId, present: ExpressionId): Request {
     const item = context.bindings.syntax().production(node);
-    if (!is<Part>(item) || item.other === null) throw new Error("Expected a default");
+    if (!is<Part>(item) || item.other === null) {throw new Error("Expected a default");}
     return new Request(item.other.of(node), rows.expressions.at(present).type, false);
 }
 
@@ -61,12 +61,12 @@ export class PlacePart implements ImplicitlyCopyable {
     reach(context: Context, rows: TypedRows, base: ExpressionId, reports: mut<Reports>): Expecting | boolean {
         const types = context.headers.types();
         const source = rows.expressions.at(base);
-        if (!types.kind(source.type).same(kindArray)) return true;
+        if (!types.kind(source.type).same(kindArray)) {return true;}
         const extent = types.extent(source.type);
         const size = types.size(extent);
-        if (size === null) return new Expecting(extent, this.position, source.node);
+        if (size === null) {return new Expecting(extent, this.position, source.node);}
         const finding = indexLimit(context.bindings.syntax(), source.node, this.node, size, this.position);
-        if (finding === null) return true;
+        if (finding === null) {return true;}
         reports.report(move(finding));
         return false;
     }
@@ -81,7 +81,7 @@ export class PlacePart implements ImplicitlyCopyable {
         if (other === null || !lengthVaries(context.headers.types().kind(source.type))) {
             const index = written(context, rows, node, position);
             const element = new Subscript(node, false).select(context, rows, base, index, reports);
-            if (element === null) return null;
+            if (element === null) {return null;}
             if (other !== null) {
                 reports.report(Finding.plain(issuePATTERN02, context.bindings.syntax().span(other.of(node)), null));
                 return null;
@@ -96,11 +96,11 @@ export class PlacePart implements ImplicitlyCopyable {
             return noteFunction(context, rows, refined);
         }
         const offer = offered(context.headers.types(), source.type, "len");
-        if (offer === null) throw new Error("A list without a count");
+        if (offer === null) {throw new Error("A list without a count");}
         const type = context.headers.types().argument(source.type, 0);
         const access = new Rights(source.node, ownedPassing, rights(context, rows, source).writable, false);
         const count = property(context, rows, node, new ResourceMember(offer, base), reports);
-        if (count === null) return null;
+        if (count === null) {return null;}
         const test = exists(context, rows, node, position, count);
         const index = written(context, rows, node, position);
         const element = rows.expression(node, type, new Element(base, index, position, null, access));
@@ -124,7 +124,7 @@ export class Elements implements ImplicitlyCopyable {
     static open(context: mut<Context>, rows: mut<TypedRows>, pattern: NodeId, id: ExpressionId, reports: mut<Reports>): Elements | null {
         const syntax = context.bindings.syntax();
         const data = syntax.production(pattern);
-        if (!is<Parts>(data)) throw new Error("Expected a pattern");
+        if (!is<Parts>(data)) {throw new Error("Expected a pattern");}
         const row = rows.expressions.at(id);
         const types = context.headers.types();
         const counted = lengthVaries(types.kind(row.type));
@@ -147,13 +147,13 @@ export class Elements implements ImplicitlyCopyable {
                 valid = false;
             }
             width += 1;
-            if (!is<GapPart>(item)) rows.positions.append(position);
+            if (!is<GapPart>(item)) {rows.positions.append(position);}
         }
-        if (!valid) return null;
+        if (!valid) {return null;}
         const count = rows.positions.count() - first;
         const element = types.argument(row.type, 0);
         const owes = !supportsCopy(types, element, implicitCopy, reports, syntax.span(pattern));
-        if (reports.stopped()) return null;
+        if (reports.stopped()) {return null;}
         // Without a rest a list can have more elements than the pattern has positions.
         const left = count !== width || (!rest && (size === null || size > width));
         const shape = new ListParts(width, first, count, owes && left, rest);
@@ -171,7 +171,7 @@ export class Elements implements ImplicitlyCopyable {
             arms.append(this.type);
             arms.append(types.existingPrimitive(kindAbsence));
             const either = types.union(arms, reports, context.bindings.syntax().span(pattern));
-            if (either === null) return false;
+            if (either === null) {return false;}
             slot = either;
         }
         const parts = this.action.parts;
@@ -181,8 +181,8 @@ export class Elements implements ImplicitlyCopyable {
         let inside = new IdList<TypeRow>();
         inside.append(this.type);
         const list = types.library(kindList, inside);
-        if (parts.skips) rows.locals.hide(new Local(pattern, null, list, ownedPassing, false));
-        if (parts.rest) rows.locals.hide(new Local(pattern, null, list, ownedPassing, false));
+        if (parts.skips) {rows.locals.hide(new Local(pattern, null, list, ownedPassing, false));}
+        if (parts.rest) {rows.locals.hide(new Local(pattern, null, list, ownedPassing, false));}
         return true;
     }
 
@@ -190,7 +190,7 @@ export class Elements implements ImplicitlyCopyable {
     expected(rows: TypedRows, position: uint32, gap: boolean): Expecting | null {
         const extent = this.extent;
         const source = rows.expressions.at(this.action.source).node;
-        if (extent !== null) return new Expecting(extent, position, source);
+        if (extent !== null) {return new Expecting(extent, position, source);}
         return gap || !this.action.counted ? null : new Expecting(this.count(), position, source);
     }
 

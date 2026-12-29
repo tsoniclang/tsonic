@@ -226,9 +226,9 @@ export function stateTruth(project: mut<SourceProject>, id: string, position: ui
 
 export function checkSource(project: mut<SourceProject>): Check {
     const outcome = checkProject(project);
-    if (is<Program>(outcome)) return Check.accepted(move(outcome));
-    if (is<InputIssue>(outcome)) return Check.invalid(outcome);
-    if (is<Diagnostics>(outcome)) return Check.rejected(outcome);
+    if (is<Program>(outcome)) {return Check.accepted(move(outcome));}
+    if (is<InputIssue>(outcome)) {return Check.invalid(outcome);}
+    if (is<Diagnostics>(outcome)) {return Check.rejected(outcome);}
     return Check.limited(outcome);
 }
 

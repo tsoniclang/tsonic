@@ -16,8 +16,8 @@ export class Requests {
     }
 
     request(this: mut<Requests>): Admission {
-        if (this.ended) return new Exhausted();
-        if (this.outstanding) return new Busy();
+        if (this.ended) {return new Exhausted();}
+        if (this.outstanding) {return new Busy();}
         this.outstanding = true;
         return new Admitted();
     }
@@ -25,8 +25,8 @@ export class Requests {
     // False leaves the result to the closing path. The producer keeps its
     // own item slot until the checked delivery actually moves the item.
     private answer(this: mut<Requests>, terminal: boolean): boolean {
-        if (this.ended) return false;
-        if (!this.outstanding) throw new Error("No outstanding sequence request");
+        if (this.ended) {return false;}
+        if (!this.outstanding) {throw new Error("No outstanding sequence request");}
         this.outstanding = false;
         this.ended = terminal;
         return true;
@@ -39,7 +39,7 @@ export class Requests {
 
     // The winner runs the recorded close edge after this call returns.
     close(this: mut<Requests>): boolean {
-        if (this.ended) return false;
+        if (this.ended) {return false;}
         this.ended = true;
         this.outstanding = false;
         return true;

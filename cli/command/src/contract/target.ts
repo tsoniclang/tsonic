@@ -54,7 +54,7 @@ export class Invented<Backend extends Target> implements Target {
 
     configure(this: mut<Invented<Backend>>, own: mut<Fields>, plan: mut<Plan>): void {
         const suffix = own.text("suffix");
-        if (suffix !== null) this.suffix = suffix.text;
+        if (suffix !== null) {this.suffix = suffix.text;}
         const unavailable = own.truth("unavailable");
         this.unavailable = unavailable !== null && unavailable.value;
         const flag = own.truth("flag");
@@ -62,27 +62,27 @@ export class Invented<Backend extends Target> implements Target {
         const links = own.truth("links");
         this.links = links !== null && links.value;
         const more = own.text("more");
-        if (more !== null) this.more = more.text;
+        if (more !== null) {this.more = more.text;}
         const reads = own.text("reads");
-        if (reads !== null) this.reads = reads.text;
-        for (const request of own.texts("archives")) this.requests.add(request.text);
+        if (reads !== null) {this.reads = reads.text;}
+        for (const request of own.texts("archives")) {this.requests.add(request.text);}
         const system = own.text("system");
-        if (system !== null) plan.system(system.text);
+        if (system !== null) {plan.system(system.text);}
         const wrapper = own.text("driver");
-        if (wrapper !== null) plan.driver(wrapper.text, "launch", "reports:driver", "startLoop");
+        if (wrapper !== null) {plan.driver(wrapper.text, "launch", "reports:driver", "startLoop");}
         readExports(own, plan);
         const entry = own.text("entry");
-        if (entry !== null) plan.entry(entry, "go");
+        if (entry !== null) {plan.entry(entry, "go");}
     }
 
     // Each line of the file `installed` has the instance and the folder of a package.
     installed(folder: string, application: boolean): Installed[] {
         let rows: Installed[] = [];
         const path = join(folder, "installed");
-        if (!existsSync(path)) return this.backend.installed(folder, application);
+        if (!existsSync(path)) {return this.backend.installed(folder, application);}
         for (const line of readFileSync(path, "utf8").split("\n")) {
             const words = line.split(" ");
-            if (words.count === 2) rows.add(new Installed(words[0], join(folder, words[1])));
+            if (words.count === 2) {rows.add(new Installed(words[0], join(folder, words[1])));}
         }
         return move(rows);
     }
@@ -101,7 +101,7 @@ export class Invented<Backend extends Target> implements Target {
             const path = use.source;
             if (path !== null) {
                 const name = readFileSync(path, "utf8").trim();
-                if (this.links) this.linked.add(use.instance);
+                if (this.links) {this.linked.add(use.instance);}
                 const instance = `file@${use.instance}`;
                 const id = `${instance}/${use.specifier}`;
                 answer.module(instance, use.specifier, shown(path), name);
@@ -109,10 +109,10 @@ export class Invented<Backend extends Target> implements Target {
                 operation(answer, id);
                 answer.found(row, instance, use.specifier);
             } else if (use.specifier === "lib:math") {
-                if (!known) math(answer);
+                if (!known) {math(answer);}
                 known = true;
                 answer.found(row, library, "math");
-            } else answer.missing(row, `The platform x has no ${use.specifier}.`);
+            } else {answer.missing(row, `The platform x has no ${use.specifier}.`);}
             row += 1;
         }
     }
@@ -129,7 +129,7 @@ export class Invented<Backend extends Target> implements Target {
         for (const request of this.requests) {
             const parts = request.split(" ");
             const file = output.archive(parts[0], parts[1], parts[2], parts[3]);
-            if (file === null) return;
+            if (file === null) {return;}
         }
         const rows = programModules(program);
         let lines: string[] = [];
@@ -141,10 +141,10 @@ export class Invented<Backend extends Target> implements Target {
                 output.fail("The test emitter failed.");
                 return;
             }
-            if (row.module === "refused.ts") output.refuseAt(row.instance, row.module, 7, "X01", "The platform x cannot build this.");
+            if (row.module === "refused.ts") {output.refuseAt(row.instance, row.module, 7, "X01", "The platform x cannot build this.");}
         }
-        for (const instance of this.linked) output.link(`native/${instance}`, instance);
-        for (const entry of plan.entries) lines.add(`entry ${entry.module} ${entry.name}`);
+        for (const instance of this.linked) {output.link(`native/${instance}`, instance);}
+        for (const entry of plan.entries) {lines.add(`entry ${entry.module} ${entry.name}`);}
         lines.add(`flag ${this.flag}`);
         lines.add(`asked ${this.asked}`);
         output.text("modules.txt", `${lines.join("\n")}\n`);
@@ -154,9 +154,9 @@ export class Invented<Backend extends Target> implements Target {
         output.bytes("deep/bytes.bin", move(bytes));
         output.copy("copied.txt", join(plan.folder, "tsonic.json"));
         const more = this.more;
-        if (more !== null) output.text(more, "more\n");
+        if (more !== null) {output.text(more, "more\n");}
         const reads = this.reads;
-        if (reads !== null) output.uses(join(plan.folder, reads));
+        if (reads !== null) {output.uses(join(plan.folder, reads));}
         output.next("Start it with x.");
     }
 
@@ -200,7 +200,7 @@ function math(answer: mut<Answer>): void {
     operation(answer, "pick");
     // Each of three inputs can have three types. That is more than 16 forms, so only their kinds are told.
     let wide: OmittedInput[] = [];
-    for (let position: uint32 = 0; position < 3; position += 1) wide.add(eitherOf(["string", "float64", "boolean"], ["text", "number", "truth"]));
+    for (let position: uint32 = 0; position < 3; position += 1) {wide.add(eitherOf(["string", "float64", "boolean"], ["text", "number", "truth"]));}
     answer.omitCall("pick.wide", null, "pick", wide, "Three values cannot be picked.");
     let pair: OmittedInput[] = [];
     pair.add(eitherOf(["string", "float64"], ["text", "number"]));

@@ -8,29 +8,29 @@ import type { Frame } from "../frame/frame.js";
 import { operand } from "./values.js";
 
 export function unary(frame: mut<Frame>, row: TypedExpression, value: Taken | null): SlotId | null {
-    if (value === null) return null;
+    if (value === null) {return null;}
     const origin = new Origin(row.node, roleWritten);
     const input = operand(frame, value);
     const result = frame.temporary(row.type);
     const op = row.meaning;
-    if (is<UnaryCalculation>(op)) frame.emit(origin, new Unary(result, op.operation, input));
-    else if (is<Conversion>(op)) frame.emit(origin, new Convert(result, op.operation, input, op.fails));
-    else if (is<OpenCalculation>(op)) frame.emit(origin, new OpenCompute(result, op.operation, input, null, op.fails));
-    else if (is<Negation>(op)) frame.emit(origin, new Not(result, input));
-    else throw new Error("Expected unary operation");
+    if (is<UnaryCalculation>(op)) {frame.emit(origin, new Unary(result, op.operation, input));}
+    else if (is<Conversion>(op)) {frame.emit(origin, new Convert(result, op.operation, input, op.fails));}
+    else if (is<OpenCalculation>(op)) {frame.emit(origin, new OpenCompute(result, op.operation, input, null, op.fails));}
+    else if (is<Negation>(op)) {frame.emit(origin, new Not(result, input));}
+    else {throw new Error("Expected unary operation");}
     return result;
 }
 
 export function binary(frame: mut<Frame>, row: TypedExpression, left: Taken | null, right: Taken | null): SlotId | null {
-    if (left === null || right === null) return null;
+    if (left === null || right === null) {return null;}
     const origin = new Origin(row.node, roleWritten);
     const first = operand(frame, left);
     const second = operand(frame, right);
     const result = frame.temporary(row.type);
     const op = row.meaning;
-    if (is<Calculation>(op)) frame.emit(origin, new Arithmetic(result, op.operation, first, second, op.fails));
-    else if (is<OpenCalculation>(op)) frame.emit(origin, new OpenCompute(result, op.operation, first, second, op.fails));
-    else if (is<Comparison>(op)) frame.emit(origin, new Compare(result, op.relation, op.subject, first, second));
-    else throw new Error("Expected binary operation");
+    if (is<Calculation>(op)) {frame.emit(origin, new Arithmetic(result, op.operation, first, second, op.fails));}
+    else if (is<OpenCalculation>(op)) {frame.emit(origin, new OpenCompute(result, op.operation, first, second, op.fails));}
+    else if (is<Comparison>(op)) {frame.emit(origin, new Compare(result, op.relation, op.subject, first, second));}
+    else {throw new Error("Expected binary operation");}
     return result;
 }

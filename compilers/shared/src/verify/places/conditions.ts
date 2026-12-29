@@ -72,7 +72,7 @@ class Ways implements ImplicitlyCopyable {
 }
 
 function decided(answer: boolean | null): Ways {
-    if (answer === null) return new Ways(open, open);
+    if (answer === null) {return new Ways(open, open);}
     return answer ? new Ways(open, shut) : new Ways(shut, open);
 }
 
@@ -137,7 +137,7 @@ type Level = Resumed | Afresh | Chosen;
 function behind(body: Body, id: PlaceId, loan: SlotId): boolean {
     const place = body.rows.places.at(id);
     const root = place.root;
-    if (!is<Id<Slot>>(root) || place.steps.count !== 1 || !root.same(loan)) return false;
+    if (!is<Id<Slot>>(root) || place.steps.count !== 1 || !root.same(loan)) {return false;}
     return is<TargetStep>(body.rows.steps.at(body.rows.pool.at(place.steps, 0)));
 }
 
@@ -147,8 +147,8 @@ function depth(body: Body, id: PlaceId): uint32 | null {
     let fields: uint32 = 0;
     for (let position: uint32 = 0; position < steps.count; position += 1) {
         const step = body.rows.steps.at(body.rows.pool.at(steps, position));
-        if (is<FieldStep>(step) && fields === position) fields += 1;
-        else if (!is<ArmStep>(step)) return null;
+        if (is<FieldStep>(step) && fields === position) {fields += 1;}
+        else if (!is<ArmStep>(step)) {return null;}
     }
     return fields;
 }
@@ -157,7 +157,7 @@ function depth(body: Body, id: PlaceId): uint32 | null {
 function storage(body: Body, id: PlaceId, fields: uint32): TypeId {
     const place = body.rows.places.at(id);
     const root = place.root;
-    if (fields !== 0) return stepType(body.rows.steps.at(body.rows.pool.at(place.steps, fields - 1)));
+    if (fields !== 0) {return stepType(body.rows.steps.at(body.rows.pool.at(place.steps, fields - 1)));}
     return is<Id<Slot>>(root) ? body.rows.slots.at(root).type : place.type;
 }
 
@@ -171,31 +171,31 @@ function rootOf(body: Body, id: PlaceId): SlotId | null {
 export function invalidates(body: Body, basis: PlaceId, changed: PlaceId): boolean {
     const first = rootOf(body, basis);
     const second = rootOf(body, changed);
-    if (first === null || second === null) return true;
-    if (!first.same(second)) return false;
+    if (first === null || second === null) {return true;}
+    if (!first.same(second)) {return false;}
     const path = body.rows.places.at(basis).steps;
     const update = body.rows.places.at(changed).steps;
     for (let i: uint32 = 0; i < path.count && i < update.count; i += 1) {
         const a = body.step(body.at(path, i));
         const b = body.step(body.at(update, i));
-        if (!is<FieldStep>(a) || !is<FieldStep>(b)) return true;
-        if (a.position !== b.position) return false;
+        if (!is<FieldStep>(a) || !is<FieldStep>(b)) {return true;}
+        if (a.position !== b.position) {return false;}
     }
     return true;
 }
 
 function samePlace(body: Body, one: PlaceId, two: PlaceId): boolean {
-    if (one.same(two)) return true;
+    if (one.same(two)) {return true;}
     const first = rootOf(body, one);
     const second = rootOf(body, two);
-    if (first === null || second === null || !first.same(second)) return false;
+    if (first === null || second === null || !first.same(second)) {return false;}
     const count = depth(body, one);
     const other = depth(body, two);
-    if (count === null || other === null || count !== other) return false;
+    if (count === null || other === null || count !== other) {return false;}
     for (let position: uint32 = 0; position < count; position += 1) {
         const left: Step = body.rows.steps.at(body.rows.pool.at(body.rows.places.at(one).steps, position));
         const right: Step = body.rows.steps.at(body.rows.pool.at(body.rows.places.at(two).steps, position));
-        if (!is<FieldStep>(left) || !is<FieldStep>(right) || left.position !== right.position) return false;
+        if (!is<FieldStep>(left) || !is<FieldStep>(right) || left.position !== right.position) {return false;}
     }
     return true;
 }
@@ -222,7 +222,7 @@ export class Conditions {
     at(id: Id<Found>): Found { return this.rows.at(id); }
 
     note(this: mut<Conditions>, choice: OperationId, ways: Ways): void {
-        if (!ways.tells()) return;
+        if (!ways.tells()) {return;}
         appendRow(this.known, ways);
         this.places.replace(choice.position, rowCount(this.known));
     }
@@ -237,7 +237,7 @@ export class Conditions {
         let next = way.first;
         while (next !== null) {
             const row = this.rows.at(next);
-            if (samePlace(body, row.place, place)) state = state === null ? row.state : lesser(state, row.state);
+            if (samePlace(body, row.place, place)) {state = state === null ? row.state : lesser(state, row.state);}
             next = row.rest;
         }
         return state;
@@ -329,7 +329,7 @@ class Search {
         this.changes(id, row);
         const answer = this.follow(row, loan);
         this.answer = answer;
-        if (answer !== null) return;
+        if (answer !== null) {return;}
         if (is<Leave>(row)) {
             this.reached = false;
             return;
@@ -341,15 +341,15 @@ class Search {
             return;
         }
         appendRow<Level>(this.levels, new Afresh(this.at));
-        for (; count > 1; count -= 1) appendRow<Level>(this.levels, new Afresh(new Cursor(rowAt(blocks, count - 1), 0)));
+        for (; count > 1; count -= 1) {appendRow<Level>(this.levels, new Afresh(new Cursor(rowAt(blocks, count - 1), 0)));}
         this.at = new Cursor(rowAt(blocks, 0), 0);
     }
 
     // Notes the slots in which the operation, or somebody who gets a loan, can put another value somewhere.
     private changes(this: mut<Search>, id: OperationId, row: Operation): void {
         this.fillers.begins(row, this.inputs.of(id), this.begun);
-        if (is<Move>(row)) this.begun.append(row.place);
-        else if (is<Write>(row)) this.begun.append(row.place);
+        if (is<Move>(row)) {this.begun.append(row.place);}
+        else if (is<Write>(row)) {this.begun.append(row.place);}
         for (let position: uint32 = 0; position < this.begun.count(); position += 1) {
             this.changed.append(this.begun.at(position));
         }
@@ -365,13 +365,13 @@ class Search {
             const ways = this.waysOf(row.operand);
             return new Answer(row.result, new Ways(ways.no, ways.yes));
         }
-        if (!is<Write>(row)) return null;
+        if (!is<Write>(row)) {return null;}
         const slot = wholeSlot(this.body.rows, row.place);
         return slot === null || this.body.rows.slots.at(slot).name !== null ? null : new Answer(slot, this.waysOf(row.value));
     }
 
     private waysOf(value: Operand | Taken): Ways {
-        if (is<Id<Constant>>(value)) return decided(this.evidence.truth(value));
+        if (is<Id<Constant>>(value)) {return decided(this.evidence.truth(value));}
         const slot = is<Id<Place>>(value) ? wholeSlot(this.body.rows, value) : value;
         const answer = this.answer;
         return slot !== null && answer !== null && answer.slot.same(slot) ? answer.ways : decided(null);
@@ -381,8 +381,8 @@ class Search {
         const evidence: borrow<ConditionFacts> = this.evidence;
         const fields = depth(this.body, place);
         // Only the instance knows which arms have a shape.
-        if (fields === null || test.shape !== null || rootOf(this.body, place) === null) return decided(null);
-        if (!evidence.duty(storage(this.body, place, fields)).same(dutyFinish)) return decided(null);
+        if (fields === null || test.shape !== null || rootOf(this.body, place) === null) {return decided(null);}
+        if (!evidence.duty(storage(this.body, place, fields)).same(dutyFinish)) {return decided(null);}
         return new Ways(this.left(test, place, true), this.left(test, place, false));
     }
 
@@ -393,10 +393,10 @@ class Search {
         let state = idle();
         for (let next: uint32 = 0; next < count; next += 1) {
             const arm = evidence.arm(test.view, next);
-            if (named(this.body, test, arm) !== holds) continue;
+            if (named(this.body, test, arm) !== holds) {continue;}
             const duty = evidence.duty(arm);
-            if (duty.same(dutyFinish)) return open;
-            if (!duty.same(dutyNothing)) state = loose();
+            if (duty.same(dutyFinish)) {return open;}
+            if (!duty.same(dutyNothing)) {state = loose();}
         }
         return count === 0 ? open : this.found.with(open, place, state);
     }
@@ -444,25 +444,25 @@ class Search {
 
     // How the arm that `way` leads to has ended.
     private ended(this: mut<Search>, way: Way, since: uint32): End {
-        if (!this.reached) return nowhere;
+        if (!this.reached) {return nowhere;}
         const answer = this.answer;
-        if (answer === null) return unknown;
+        if (answer === null) {return unknown;}
         const yes = this.after(way, answer.ways.yes, since);
         return new End(true, new Answer(answer.slot, new Ways(yes, this.after(way, answer.ways.no, since))));
     }
 
     // Both hold, except for the places that have changed since the first one.
     private after(this: mut<Search>, first: Way, then: Way, since: uint32): Way {
-        if (!then.reached || first.count === 0) return then;
+        if (!then.reached || first.count === 0) {return then;}
         const same = this.changed.count() === since;
-        if (same && then.count === 0) return first;
+        if (same && then.count === 0) {return first;}
         const shorter = same && then.count < first.count;
         let result = shorter ? first : then;
         let next = shorter ? then.first : first.first;
         while (next !== null) {
             const row = this.found.at(next);
             this.work += 1;
-            if (same || !this.touched(row.place, since)) result = this.found.with(result, row.place, row.state);
+            if (same || !this.touched(row.place, since)) {result = this.found.with(result, row.place, row.state);}
             next = row.rest;
         }
         return result;
@@ -471,25 +471,25 @@ class Search {
     private touched(this: mut<Search>, place: PlaceId, since: uint32): boolean {
         this.work += this.changed.count() - since;
         for (let position = since; position < this.changed.count(); position += 1) {
-            if (invalidates(this.body, place, this.changed.at(position))) return true;
+            if (invalidates(this.body, place, this.changed.at(position))) {return true;}
         }
         return false;
     }
 
     private both(this: mut<Search>, one: End, two: End): End {
-        if (!one.reached) return two;
-        if (!two.reached) return one;
+        if (!one.reached) {return two;}
+        if (!two.reached) {return one;}
         const first = one.answer;
         const second = two.answer;
-        if (first === null || second === null || !first.slot.same(second.slot)) return unknown;
+        if (first === null || second === null || !first.slot.same(second.slot)) {return unknown;}
         const yes = this.either(first.ways.yes, second.ways.yes);
         return new End(true, new Answer(first.slot, new Ways(yes, this.either(first.ways.no, second.ways.no))));
     }
 
     // What holds on both.
     private either(this: mut<Search>, one: Way, two: Way): Way {
-        if (!one.reached) return two;
-        if (!two.reached) return one;
+        if (!one.reached) {return two;}
+        if (!two.reached) {return one;}
         const shorter = one.count < two.count ? one : two;
         const longer = one.count < two.count ? two : one;
         let result = open;
@@ -498,7 +498,7 @@ class Search {
             const row = this.found.at(next);
             this.work += longer.count;
             const state = this.found.about(this.body, longer, row.place);
-            if (state !== null) result = this.found.with(result, row.place, greater(state, row.state));
+            if (state !== null) {result = this.found.with(result, row.place, greater(state, row.state));}
             next = row.rest;
         }
         return result;
@@ -511,10 +511,10 @@ export function conditionsOf(course: Course, fillers: Fillers, reports: mut<Repo
     let search = new Search(course.body, checking, course.inputs, fillers);
     while (!course.before() && search.more()) {
         const id = search.step();
-        if (search.work === 0 || reports.spend(search.work)) continue;
+        if (search.work === 0 || reports.spend(search.work)) {continue;}
         const evidence: borrow<Evidence> = course.evidence;
         const site = id === null ? evidence.routine() : evidence.span(course.body.rows.operations.at(id).origin);
-        if (!reports.admitWork(chargeFlow, search.work, site)) return null;
+        if (!reports.admitWork(chargeFlow, search.work, site)) {return null;}
     }
     const none = new Conditions(course.body);
     const found = move(search.found);
@@ -526,7 +526,7 @@ export function checkedConditions(code: Verified, evidence: ConditionFacts): Con
     const inputs = new OperationInputs(code.body.rows);
     const fillers = new Fillers(code.body);
     let search = new Search(code.body, evidence, inputs, fillers);
-    while (search.more()) search.step();
+    while (search.more()) {search.step();}
     const none = new Conditions(code.body);
     const found = move(search.found);
     search.found = move(none);

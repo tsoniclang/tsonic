@@ -29,15 +29,15 @@ test("a real exit 124 and expiry with identical output are distinct", () => {
         assert.ifError(child.error);
         const result = { code: child.status, out: child.stdout, errors: child.stderr };
         assert.equal(result.code, 124, result.errors);
-        if (expired) assert.throws(() => completed(result), /did not confirm completion/);
-        else assert.equal(completed(result), result);
+        if (expired) {assert.throws(() => completed(result), /did not confirm completion/);}
+        else {assert.equal(completed(result), result);}
         return result;
     }
     const printed = mac ? "echo 'Time exceeded 1 s' >&2; " : "";
     assert.deepEqual(run(printed + "exit 124", false), run("sleep 8", true));
 });
 
-if (process.platform === "darwin") test("the Darwin supervisor preserves a timeout when the command forks", () => {
+if (process.platform === "darwin") {test("the Darwin supervisor preserves a timeout when the command forks", () => {
     const guard = join(import.meta.dirname, "../support/darwin.mjs");
     for (const command of ["sleep 8 & wait", "sleep 8 >/dev/null 2>&1 & exit 0"]) {
         const child = spawnSync(process.execPath, [guard, "1", "160", "/bin/sh", "-c", command], { encoding: "utf8" });
@@ -45,7 +45,7 @@ if (process.platform === "darwin") test("the Darwin supervisor preserves a timeo
         assert.equal(child.status, 124, child.stderr);
         assert.equal(child.stderr, "Time exceeded 1 s\n");
     }
-});
+});}
 
 // Those that start threads.
 const threaded = ["loop.mojo"];
@@ -55,11 +55,11 @@ const builds = [
     { name: "-O3", flags: ["-O3"] }, memoryCheck(),
     threadCheck()
 ];
-for (const file of readdirSync("test/runtime").filter(name => name.endsWith(".mojo")).sort()) for (const check of builds) {
-    if (check.name === "thread" && !threaded.includes(file)) continue;
+for (const file of readdirSync("test/runtime").filter(name => name.endsWith(".mojo")).sort()) {for (const check of builds) {
+    if (check.name === "thread" && !threaded.includes(file)) {continue;}
     test(file + " " + check.name, context => {
         const program = buildMojo(join(folder, file), [...options, ...check.flags]);
-        if (file === "events.mojo") return events(program, check);
+        if (file === "events.mojo") {return events(program, check);}
         if (check.name === "-O3" && file === "values.mojo") {
             const tooLarge = limited(program, ["count-overflow"]);
             assert.notEqual(tooLarge.code, 0);
@@ -69,7 +69,7 @@ for (const file of readdirSync("test/runtime").filter(name => name.endsWith(".mo
         context.diagnostic(out.trim());
         assert.equal(code, 0, out + errors.slice(0, 4000));
     });
-}
+}}
 
 function events(program, check) {
     for (const [mode, message] of [["two-endings", "a second hook for program end"], ["two-handlers", "a second hook for uncaught errors"]]) {

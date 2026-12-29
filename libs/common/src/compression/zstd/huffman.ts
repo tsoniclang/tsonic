@@ -29,13 +29,13 @@ class Tree {
     readonly used: uint32;
 
     constructor(source: Slice<uint8>) {
-        if (source.len() === 0) corrupt("Missing Huffman tree");
+        if (source.len() === 0) {corrupt("Missing Huffman tree");}
         const tag = uint32(source[0]);
         const count: uint32 = tag >= 128 ? tag - 127 : 0;
         const used = 1 + (tag >= 128 ? (count + 1) / 2 : tag);
-        if (used > source.len()) corrupt("Truncated Huffman weights");
+        if (used > source.len()) {corrupt("Truncated Huffman weights");}
         let weights: uint32[] = [];
-        if (tag < 128) weights = expanded(source.slice(1, used));
+        if (tag < 128) {weights = expanded(source.slice(1, used));}
         else {
             for (let i: uint32 = 0; i < count; i += 1) {
                 const pair = uint32(source[1 + (i >> 1)]);
@@ -44,21 +44,21 @@ class Tree {
         }
         let total: uint32 = 0;
         for (const weight of weights) {
-            if (weight > 11) corrupt("Invalid Huffman weight");
-            if (weight > 0) total += power(weight - 1);
+            if (weight > 11) {corrupt("Invalid Huffman weight");}
+            if (weight > 0) {total += power(weight - 1);}
         }
         const log = high(total) + 1;
-        if (log > 11) corrupt("Huffman tree exceeds 11 bits");
+        if (log > 11) {corrupt("Huffman tree exceeds 11 bits");}
         const missing = power(log) - total;
-        if ((missing & (missing - 1)) !== 0) corrupt("Incomplete Huffman tree");
+        if ((missing & (missing - 1)) !== 0) {corrupt("Incomplete Huffman tree");}
         weights.push(high(missing) + 1);
         let symbols: uint8[] = [];
         let widths: uint32[] = [];
         let longest: uint32 = 0;
         for (let weight: uint32 = 1; weight <= log; weight += 1) {
             for (let i: uint32 = 0; i < weights.len(); i += 1) {
-                if (weights[i] !== weight) continue;
-                if (weight === 1) longest += 1;
+                if (weights[i] !== weight) {continue;}
+                if (weight === 1) {longest += 1;}
                 const copies = power(weight - 1);
                 for (let j: uint32 = 0; j < copies; j += 1) {
                     symbols.push(uint8(i));
@@ -88,11 +88,11 @@ class Tree {
 
 function four(tree: Tree, bytes: Slice<uint8>, count: uint32, output: mut<uint8[]>): void {
     const part = (count + 3) / 4;
-    if (bytes.len() < 10 || 3 * part > count) corrupt("Invalid four-stream literal section");
+    if (bytes.len() < 10 || 3 * part > count) {corrupt("Invalid four-stream literal section");}
     let start: uint32 = 6;
     for (let i: uint32 = 0; i < 3; i += 1) {
         const end = start + little(bytes, i * 2, 2);
-        if (end >= bytes.len()) corrupt("Invalid literal jump table");
+        if (end >= bytes.len()) {corrupt("Invalid literal jump table");}
         tree.decode(bytes.slice(start, end), part, output);
         start = end;
     }
@@ -106,7 +106,7 @@ export class LiteralReader {
     constructor() { this.tree = null; }
 
     read(this: mut<LiteralReader>, bytes: Slice<uint8>, maximum: uint32): Literals {
-        if (bytes.len() === 0) return corrupt("Missing literals");
+        if (bytes.len() === 0) {return corrupt("Missing literals");}
         const tag = uint32(bytes[0]);
         const kind = tag & 3;
         const form = (tag >> 2) & 3;
@@ -115,9 +115,9 @@ export class LiteralReader {
             const size: uint32 = form === 1 ? 2 : form === 3 ? 3 : 1;
             const count = little(bytes, 0, size) >> (size === 1 ? 3 : 4);
             const used = size + (kind === 0 ? count : 1);
-            if (count > maximum || used > bytes.len()) return corrupt("Invalid literal count");
-            if (kind === 1) output.resize(count, bytes[size]);
-            else for (const byte of bytes.slice(size, used)) output.push(byte);
+            if (count > maximum || used > bytes.len()) {return corrupt("Invalid literal count");}
+            if (kind === 1) {output.resize(count, bytes[size]);}
+            else {for (const byte of bytes.slice(size, used)) {output.push(byte);}}
             return { bytes: move(output), used };
         }
         const header: uint32 = form < 2 ? 3 : form + 2;
@@ -127,18 +127,18 @@ export class LiteralReader {
         const offset = shift >> 3;
         const encoded = little(bytes, offset, header - offset) >> (shift & 7);
         const used = header + encoded;
-        if (used > bytes.len() || count > maximum) return corrupt("Invalid compressed literal count");
+        if (used > bytes.len() || count > maximum) {return corrupt("Invalid compressed literal count");}
         let start = header;
         if (kind === 2) {
             const tree = new Tree(bytes.slice(header, used));
             start += tree.used;
             this.tree = move(tree);
         }
-        if (this.tree === null) return corrupt("Missing prior Huffman tree");
+        if (this.tree === null) {return corrupt("Missing prior Huffman tree");}
         const streams = bytes.slice(start, used);
         output.reserve(count);
-        if (form === 0) this.tree.decode(streams, count, output);
-        else four(this.tree, streams, count, output);
+        if (form === 0) {this.tree.decode(streams, count, output);}
+        else {four(this.tree, streams, count, output);}
         return { bytes: move(output), used };
     }
 }

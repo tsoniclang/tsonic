@@ -3,7 +3,7 @@ import { execute } from "./build.mjs";
 
 export function miri(folder, tree, run = execute) {
     const nightly = process.env.TSONIC_MIRI ?? "nightly-2026-12-26";
-    if (!nightly || !/^nightly-\d{4}-\d{2}-\d{2}$/.test(nightly)) throw new Error("Set TSONIC_MIRI to the pinned nightly-YYYY-MM-DD toolchain.");
+    if (!nightly || !/^nightly-\d{4}-\d{2}-\d{2}$/.test(nightly)) {throw new Error("Set TSONIC_MIRI to the pinned nightly-YYYY-MM-DD toolchain.");}
     const args = ["+" + nightly, "miri", "run", "--offline", "--quiet"];
     return run(folder, "cargo", args, { MIRIFLAGS: tree ? "-Zmiri-tree-borrows" : "" });
 }
@@ -11,13 +11,13 @@ export function miri(folder, tree, run = execute) {
 // The 50,000-link input checks the native stack. The interpreter checks
 // the same outside-in release order, including growth of the work list.
 export function interpreterCases(cases, context) {
-    if (!process.env.TSONIC_RUST_CASE_MIRI) return cases;
+    if (!process.env.TSONIC_RUST_CASE_MIRI) {return cases;}
     const name = "failure/releases/order:every-link-ends-once-from-the-outside";
     let changed = 0;
     const result = cases.map(row => {
-        if (row.name !== name) return row;
+        if (row.name !== name) {return row;}
         const calls = row.content.calls.map(call => {
-            if (call.call !== "run" || call.with[0] !== 50000) return call;
+            if (call.call !== "run" || call.with[0] !== 50000) {return call;}
             assert.equal(call.gives, 0);
             changed++;
             return { ...call, with: [200] };

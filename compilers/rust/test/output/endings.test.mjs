@@ -58,7 +58,7 @@ test("one release per owner on the common suffix of a fallible exit", context =>
         const ends = code.match(/TryRelease::try_release\(/g)?.length ?? 0;
         context.diagnostic(`${count} owners, ${ends} releases, ${code.split("\n").length} lines`);
         assert.equal(ends, count);
-        if (count === 40) runClient(project, pending + `
+        if (count === 40) {runClient(project, pending + `
 fn main() {
     tsonic_runtime::start::enter(|| {
         let ends = Rc::new(RefCell::new(Vec::new()));
@@ -67,7 +67,7 @@ fn main() {
         assert_eq!(*ends.borrow(), (0..40).rev().collect::<Vec<_>>());
         Ok(())
     }).unwrap();
-}`);
+}`);}
     }
 });
 

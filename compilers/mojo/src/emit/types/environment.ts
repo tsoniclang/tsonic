@@ -41,7 +41,7 @@ export function captureCount(program: Program, id: ClosureId): uint32 { return p
 // The loan just names a place and the direct call needs no environment from it.
 export function nameOnly(source: Source, target: ValueTarget): boolean {
     const value = target.callee;
-    if (!is<Id<Slot>>(value) || source.named(value) === null) return false;
+    if (!is<Id<Slot>>(value) || source.named(value) === null) {return false;}
     const body = target.known;
     return is<Id<InstanceKey>>(body) || (is<Id<ClosureKey>>(body) && captureCount(source.program, body) === 0);
 }
@@ -50,8 +50,8 @@ export function nameOnly(source: Source, target: ValueTarget): boolean {
 export function lends(link: Link, id: ClosureId, change: boolean): boolean {
     for (let position: uint32 = 0; position < captureCount(link.program, id); position += 1) {
         const slot = captureSlot(link.program, id, position);
-        if (!slot.content.owned() && slot.content.mutable() === change) return true;
-        if (change ? changesLoans(link, slot.type) : readsLoans(link, slot.type)) return true;
+        if (!slot.content.owned() && slot.content.mutable() === change) {return true;}
+        if (change ? changesLoans(link, slot.type) : readsLoans(link, slot.type)) {return true;}
     }
     return false;
 }
@@ -76,7 +76,7 @@ export function environmentType(link: mut<Link>, id: ClosureId): Id<Type> {
 export function endsPlanned(link: Link, id: ClosureId): boolean {
     for (let position: uint32 = 0; position < captureCount(link.program, id); position += 1) {
         const slot = captureSlot(link.program, id, position);
-        if (slot.content.owned() && link.layout.releasing.has(slot.type)) return true;
+        if (slot.content.owned() && link.layout.releasing.has(slot.type)) {return true;}
     }
     return false;
 }
@@ -84,7 +84,7 @@ export function endsPlanned(link: Link, id: ClosureId): boolean {
 export function endsLooped(link: Link, id: ClosureId): boolean {
     for (let position: uint32 = 0; position < captureCount(link.program, id); position += 1) {
         const slot = captureSlot(link.program, id, position);
-        if (slot.content.owned() && link.layout.releasing.has(slot.type) && link.layout.releaseLooped(slot.type)) return true;
+        if (slot.content.owned() && link.layout.releasing.has(slot.type) && link.layout.releaseLooped(slot.type)) {return true;}
     }
     return false;
 }
@@ -92,7 +92,7 @@ export function endsLooped(link: Link, id: ClosureId): boolean {
 export function endsThrowing(link: Link, id: ClosureId): boolean {
     for (let position: uint32 = 0; position < captureCount(link.program, id); position += 1) {
         const slot = captureSlot(link.program, id, position);
-        if (slot.content.owned() && link.layout.releasing.throws(slot.type)) return true;
+        if (slot.content.owned() && link.layout.releasing.throws(slot.type)) {return true;}
     }
     return false;
 }
@@ -101,15 +101,15 @@ export function endsThrowing(link: Link, id: ClosureId): boolean {
 export function endObject(link: mut<Link>, id: ClosureId, object: ExpressionId, loop: ExpressionId | null, proved: boolean): Statement {
     const form = environmentType(link, id);
     const value = applied(link, runtimeTakeobject, form, object);
-    if (!endsPlanned(link, id)) return new Evaluate(value, false);
+    if (!endsPlanned(link, id)) {return new Evaluate(value, false);}
     const method = proved && endsThrowing(link, id) ? provedName : releaseName;
-    if (loop === null || !endsLooped(link, id)) return new Evaluate(method0(link.tree, value, method), true);
+    if (loop === null || !endsLooped(link, id)) {return new Evaluate(method0(link.tree, value, method), true);}
     return new Evaluate(method1(link.tree, value, method, loop), true);
 }
 
 export function endKnown(link: mut<Link>, end: FunctionEnd, value: ExpressionId, loop: ExpressionId | null): Statement {
     const id = end.closure;
-    if (id === null || !link.layout.environments.block(id)) return new Evaluate(value, false);
+    if (id === null || !link.layout.environments.block(id)) {return new Evaluate(value, false);}
     const object = member(link.tree, value, objectName);
     return endObject(link, id, object, loop, true);
 }
@@ -121,7 +121,7 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
     const loop = endsLooped(link, id) ? loopParameter(link, inputs) : null;
     for (let position = captureCount(link.program, id); position > 0; position -= 1) {
         const slot: Slot = captureSlot(link.program, id, position - 1);
-        if (!slot.content.owned() || !link.layout.releasing.has(slot.type)) continue;
+        if (!slot.content.owned() || !link.layout.releasing.has(slot.type)) {continue;}
         const name = captureName(position - 1);
         const known = proved && link.layout.releasing.throws(slot.type)
             ? link.layout.environments.captured(link.program, link.layout.bodies, id, position - 1) : null;
@@ -136,7 +136,7 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
             const guard = new If(present, link.tree.block(inside), null);
             const fails = known === null && link.layout.releasing.throws(slot.type);
             endings.add(link, guard, fails);
-        } else if (known === null) endField(link, endings, name, slot.type, loop);
+        } else if (known === null) {endField(link, endings, name, slot.type, loop);}
         else {
             const self = link.tree.expressions.add(receiver);
             const place = member(link.tree, self, name);

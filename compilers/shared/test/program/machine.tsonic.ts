@@ -31,13 +31,13 @@ export function internedCarriers(): boolean {
     const cell = types.library(kindUnsafeCell, args);
     const word = types.library(kindWord, args);
     const list = types.library(kindList, args);
-    if (!block.same(types.library(kindBlock, args)) || types.carrier(item) !== null || types.carrier(list) !== null) return false;
+    if (!block.same(types.library(kindBlock, args)) || types.carrier(item) !== null || types.carrier(list) !== null) {return false;}
     const storage = types.carrier(block);
     const interior = types.carrier(cell);
     const atomic = types.carrier(word);
-    if (storage === null || !is<Block>(storage.kind) || !storage.element.same(item)) return false;
-    if (interior === null || !is<UnsafeCell>(interior.kind) || !interior.element.same(item)) return false;
-    if (atomic === null || !is<Word>(atomic.kind) || !atomic.element.same(item)) return false;
+    if (storage === null || !is<Block>(storage.kind) || !storage.element.same(item)) {return false;}
+    if (interior === null || !is<UnsafeCell>(interior.kind) || !interior.element.same(item)) {return false;}
+    if (atomic === null || !is<Word>(atomic.kind) || !atomic.element.same(item)) {return false;}
     let nested = new IdList<TypeRow>();
     nested.append(cell);
     const container = types.library(kindBlock, nested);
@@ -63,9 +63,9 @@ export const errorType = new Id<TypeRow>(12);
 export const foreignType = new Id<TypeRow>(13);
 
 export function fixtureCarrier(type: TypeId): Carrier | null {
-    if (type.same(blockInt32)) return new Carrier(new Block(), int32Type);
-    if (type.same(cellInt32)) return new Carrier(new UnsafeCell(), int32Type);
-    if (type.same(wordInt32)) return new Carrier(new Word(), int32Type);
+    if (type.same(blockInt32)) {return new Carrier(new Block(), int32Type);}
+    if (type.same(cellInt32)) {return new Carrier(new UnsafeCell(), int32Type);}
+    if (type.same(wordInt32)) {return new Carrier(new Word(), int32Type);}
     return null;
 }
 
@@ -88,9 +88,9 @@ export class MachineFixture {
     valid(): boolean {
         const target = this.target;
         const carrier = fixtureCarrier(target.type);
-        if (!validMachineShape(target, carrier, this.inputs.types().count())) return false;
+        if (!validMachineShape(target, carrier, this.inputs.types().count())) {return false;}
         const operation = target.operation;
-        if (is<Atomic>(operation)) return validWord(operation, kindInt32, false);
+        if (is<Atomic>(operation)) {return validWord(operation, kindInt32, false);}
         return true;
     }
 }
@@ -345,12 +345,12 @@ export function machineFixture(index: uint32): MachineFixture | null {
 
 export function validFixture(index: uint32): boolean {
     const example = machineFixture(index);
-    if (example === null || !example.valid()) return false;
+    if (example === null || !example.valid()) {return false;}
     const target = example.target;
     const carrier = fixtureCarrier(target.type);
-    if (validMachineShape(target, carrier, 0) || validMachineShape(target, carrier, 6)) return false;
+    if (validMachineShape(target, carrier, 0) || validMachineShape(target, carrier, 6)) {return false;}
     const wrong = new MachineTarget(target.operation, target.type, uint32Type);
-    if (!is<ReplaceValue>(target.operation) && validMachineShape(wrong, carrier, example.inputs.types().count())) return false;
+    if (!is<ReplaceValue>(target.operation) && validMachineShape(wrong, carrier, example.inputs.types().count())) {return false;}
     return true;
 }
 
@@ -364,15 +364,15 @@ function word(action: Atomic, count: uint32): boolean {
 }
 
 export function refuseMalformed(): boolean {
-    if (word(new Atomic(new Init(), relaxed, null), 1) || word(new Atomic(new Load(), null, null), 1)) return false;
-    if (word(new Atomic(new Load(), release, null), 1) || word(new Atomic(new Store(), acquire, null), 2)) return false;
-    if (word(new Atomic(new CompareExchange(), sequential, null), 3) || word(new Atomic(new Exchange(), release, relaxed), 2)) return false;
+    if (word(new Atomic(new Init(), relaxed, null), 1) || word(new Atomic(new Load(), null, null), 1)) {return false;}
+    if (word(new Atomic(new Load(), release, null), 1) || word(new Atomic(new Store(), acquire, null), 2)) {return false;}
+    if (word(new Atomic(new CompareExchange(), sequential, null), 3) || word(new Atomic(new Exchange(), release, relaxed), 2)) {return false;}
     const add = new Atomic(new FetchAdd(), relaxed, null);
-    if (validWord(add, kindBoolean, false) || validWord(add, kindString, false)) return false;
-    if (validMachineShape(new MachineTarget(add, cellInt32, null), fixtureCarrier(cellInt32), 2)) return false;
+    if (validWord(add, kindBoolean, false) || validWord(add, kindString, false)) {return false;}
+    if (validMachineShape(new MachineTarget(add, cellInt32, null), fixtureCarrier(cellInt32), 2)) {return false;}
     const clone = new Id<InstanceKey>(1);
-    if (validMachineShape(new MachineTarget(new ListAction(new Len(), clone), listInt32, null), null, 1)) return false;
-    if (!validMachineShape(new MachineTarget(new ListAction(new Resize(), clone), listInt32, null), null, 3)) return false;
+    if (validMachineShape(new MachineTarget(new ListAction(new Len(), clone), listInt32, null), null, 1)) {return false;}
+    if (!validMachineShape(new MachineTarget(new ListAction(new Resize(), clone), listInt32, null), null, 3)) {return false;}
     const part = new MachineTarget(new SliceAction(new Part()), listInt32, null);
     return validMachineShape(part, null, 1) && validMachineShape(part, null, 2) && !validMachineShape(part, null, 4);
 }
@@ -380,10 +380,10 @@ export function refuseMalformed(): boolean {
 export function validDriverAndConditions(): boolean {
     const driver = fixtureDriver();
     const type = driver.executor;
-    if (type === null || !type.same(foreignType)) return false;
-    if (!validDriverIds(driver, 1, 3, 14) || validDriverIds(driver, 0, 3, 14)) return false;
-    if (validDriverIds(driver, 1, 2, 14) || validDriverIds(driver, 1, 3, 13)) return false;
-    if (!validDriverIds(new Driver(null, null, null, null, null), 0, 0, 0)) return false;
+    if (type === null || !type.same(foreignType)) {return false;}
+    if (!validDriverIds(driver, 1, 3, 14) || validDriverIds(driver, 0, 3, 14)) {return false;}
+    if (validDriverIds(driver, 1, 2, 14) || validDriverIds(driver, 1, 3, 13)) {return false;}
+    if (!validDriverIds(new Driver(null, null, null, null, null), 0, 0, 0)) {return false;}
     return validEvidence(new Unknown()) && validEvidence(new None()) && validEvidence(new Required())
         && validEvidence(new Stated(new AboveMinimum())) && validEvidence(new Stated(new Residual("no overlap")))
         && !validEvidence(new Stated(new Residual("")));

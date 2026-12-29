@@ -48,7 +48,7 @@ export function monitorEventLoopDelay(): IntervalHistogram {
 }
 
 export function monitorEventLoopDelay(resolution: uint32): IntervalHistogram {
-    if (resolution === 0) throw new Error("ERR_OUT_OF_RANGE: The resolution must be greater than zero");
+    if (resolution === 0) {throw new Error("ERR_OUT_OF_RANGE: The resolution must be greater than zero");}
     const handle: HistogramHandle = { value: new NativeDelay(resolution) };
     return new IntervalHistogram(move(handle));
 }

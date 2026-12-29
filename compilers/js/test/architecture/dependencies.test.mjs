@@ -21,26 +21,26 @@ function inventory(manifest, lock) {
         names.add(name);
         const packageRow = packages["node_modules/" + name];
         if (registry.has(name) && packageRow?.integrity && !packageRow.hasInstallScript
-            && packageRow.resolved === "https://registry.npmjs.org/" + name + "/-/" + name.split("/").at(-1) + "-" + packageRow.version + ".tgz") return;
+            && packageRow.resolved === "https://registry.npmjs.org/" + name + "/-/" + name.split("/").at(-1) + "-" + packageRow.version + ".tgz") {return;}
         if (!packageRow?.link || internal.get(packageRow.resolved) !== name || packages[packageRow.resolved]?.name !== name) {
             errors.add(name);
         }
     }
-    for (const field of fields) assert.deepEqual(packages[""][field], manifest[field], field);
+    for (const field of fields) {assert.deepEqual(packages[""][field], manifest[field], field);}
     for (const [path, row] of Object.entries(packages)) {
         if (path.includes("node_modules/")) {
             const name = path.split("node_modules/").at(-1);
             record(name);
-            if (path !== "node_modules/" + name || (!row.link && !registry.has(name))) errors.add(name);
-        } else if (path && internal.get(path) !== row.name) errors.add(path);
-        if (path && row.name) record(row.name);
+            if (path !== "node_modules/" + name || (!row.link && !registry.has(name))) {errors.add(name);}
+        } else if (path && internal.get(path) !== row.name) {errors.add(path);}
+        if (path && row.name) {record(row.name);}
         for (const field of fields) {
             for (const [name, spec] of Object.entries(row[field] ?? {})) {
                 record(name);
-                if (spec.startsWith("npm:")) errors.add(spec);
+                if (spec.startsWith("npm:")) {errors.add(spec);}
             }
         }
-        for (const name of row.bundleDependencies ?? row.bundledDependencies ?? []) record(name);
+        for (const name of row.bundleDependencies ?? row.bundledDependencies ?? []) {record(name);}
     }
     return { names: [...names].sort(), errors: [...errors].sort() };
 }

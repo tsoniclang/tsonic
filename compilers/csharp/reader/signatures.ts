@@ -13,12 +13,12 @@ import { callback, delegate } from "./callbacks";
 
 // Pointer syntax is admitted only from the inspector's separate compilation.
 function pointerForm(type: Type): Form {
-    if (type.reference || type.args.count !== 1) throw new Error("Expected a single scalar pointer");
+    if (type.reference || type.args.count !== 1) {throw new Error("Expected a single scalar pointer");}
     const part: borrow<Type> = type.args[0];
     const name = scalar(part.name);
     if (part.reference || part.args.count !== 0 || name.isEmpty || name === "string" || name === "void" ||
         part.name === "System.Char" || part.name === "System.IntPtr" ||
-        part.name === "System.UIntPtr") throw new Error("Unsupported pointer element " + part.name);
+        part.name === "System.UIntPtr") {throw new Error("Unsupported pointer element " + part.name);}
     return new Form("Pointer<" + name + ">", "Pointer", false);
 }
 
@@ -52,11 +52,11 @@ export function optional(source: Assembly, method: uint32, count: uint32): uint3
 }
 
 function vector(type: Type, text: string): string | null {
-    if (type.reference || type.name !== "Array" || type.args.count !== 1 || text.endsWith(" | null")) return null;
+    if (type.reference || type.name !== "Array" || type.args.count !== 1 || text.endsWith(" | null")) {return null;}
     const part = type.args[0].name;
-    if (part === "System.Char" || part === "System.IntPtr" || part === "System.UIntPtr") return null;
+    if (part === "System.Char" || part === "System.IntPtr" || part === "System.UIntPtr") {return null;}
     const name = scalar(part);
-    if (name.isEmpty || name === "string" || name === "void") return null;
+    if (name.isEmpty || name === "string" || name === "void") {return null;}
     return name;
 }
 
@@ -86,7 +86,7 @@ export class Parameters {
 
     private bounded(this: mut<Parameters>, item: mut<Item>, scope: Scope, type: Type): boolean {
         if (!scope.source.project || type.reference || !type.value ||
-            type.definition === 0 || (type.definition & 3) !== 0) return false;
+            type.definition === 0 || (type.definition & 3) !== 0) {return false;}
         const slot = this.text.count;
         const label = `arg${slot}`;
         let text = "";
@@ -98,13 +98,13 @@ export class Parameters {
         } else if (type.name === "Tsonic.Native.ScopeBody\u00601" && type.args.count === 1) {
             const token: borrow<Type> = type.args[0];
             if ((token.definition & 3) !== 0 || token.args.count !== 0 ||
-                !providerOwner(scope.source.doc, token.definition >> 2)) throw new Error("Expected a local scope owner");
+                !providerOwner(scope.source.doc, token.definition >> 2)) {throw new Error("Expected a local scope owner");}
             references(item.link, token, scope.names);
             text = "(s: " + scope.names.name(token.name) + ") => void";
             item.facts.add(new Fact("input", slot, "region", "fresh", ""));
             item.link.conversions.add("Fresh");
             this.labels.add("");
-        } else return false;
+        } else {return false;}
         this.text.add(label + ": " + text);
         this.forms.add(text);
         return true;
@@ -118,7 +118,7 @@ export class Parameters {
         const output = type.reference && (flags & 2) !== 0 && (flags & 1) === 0;
         const name = row === 0 ? `arg${index}` : source.doc.text(8, row, 2);
         let flagsOfType = annotations(source, method, row);
-        if (this.bounded(item, scope, type)) return;
+        if (this.bounded(item, scope, type)) {return;}
         if (callback(type)) {
             const position = this.text.count;
             const signature = delegate(type, flagsOfType, item, position, scope.names, source.project);
@@ -142,9 +142,9 @@ export class Parameters {
         const write = type.reference && (flags & 1) === 0;
         const mode = write ? "ref:" : type.reference ? "in:" : "";
         const part = vector(type, form.text);
-        if (part !== null) this.vectorInput = true;
+        if (part !== null) {this.vectorInput = true;}
         const handle = this.objectInput && !type.reference && type.name === "System.Object";
-        if (handle) item.link.references.add(type.name);
+        if (handle) {item.link.references.add(type.name);}
         const text = handle ? scope.names.name(type.name) : part !== null && this.lists ? "owned<" + part + "[]>" :
             write ? "mut<" + form.text + ">" : form.text;
         const label = `arg${slot}`;
@@ -160,7 +160,7 @@ export class Parameters {
 
     expand(this: mut<Parameters>, item: mut<Item>, sig: Signature, names: Spellings): void {
         const count = this.spread;
-        if (count === null) return;
+        if (count === null) {return;}
         const element = project(sig.inputs[sig.inputs.count - 1].args[0], false, 3, names);
         const list = count === 9;
         const total: uint32 = list ? 1 : count;
@@ -185,12 +185,12 @@ export class Parameters {
         const escape = variable ? "result" : "no";
         let names: string[] = [];
         if (item.link.instance) {
-            if (variable) names.add("this");
+            if (variable) {names.add("this");}
             item.facts.add(new Fact("receiver", 0, "escapes", escape, ""));
         }
         for (let i: uint32 = 0; i < this.labels.count; i += 1) {
-            if (this.labels[i].isEmpty) continue;
-            if (variable) names.add(this.labels[i]);
+            if (this.labels[i].isEmpty) {continue;}
+            if (variable) {names.add(this.labels[i]);}
             item.facts.add(new Fact("input", i, "escapes", escape, ""));
         }
         return variable && names.count > 1 ? "origins<" + text + ", " + names.join(" | ") + ">" : text;
@@ -225,13 +225,13 @@ function requireStaticUse(source: Assembly, method: uint32, name: string): void 
 // A capability's payload is the checked closed type, not an object whose
 // nullability can be changed by nullable metadata on a type parameter.
 function resultForm(scope: Scope, type: Type, flags: mut<Nulls>): Form {
-    if (scope.source.raw && type.name === "*") return pointerForm(type);
+    if (scope.source.raw && type.name === "*") {return pointerForm(type);}
     if (!scope.source.project || type.reference || type.value || (type.definition & 3) !== 0 ||
-        !providerOwner(scope.source.doc, type.definition >> 2)) return annotated(type, true, flags, true, scope.names);
-    if (flags.next() !== 1) throw new Error("A provider owner must have a non-null return guarantee");
+        !providerOwner(scope.source.doc, type.definition >> 2)) {return annotated(type, true, flags, true, scope.names);}
+    if (flags.next() !== 1) {throw new Error("A provider owner must have a non-null return guarantee");}
     let args: string[] = [];
     for (const arg of type.args) {
-        if (!arg.parameter) throw new Error("Expected a provider payload parameter");
+        if (!arg.parameter) {throw new Error("Expected a provider payload parameter");}
         args.add(arg.name);
     }
     const suffix = args.count === 0 ? "" : "<" + args.join(", ") + ">";
@@ -260,14 +260,14 @@ export function methodItem(scope: Scope, owner: string, method: uint32, sig: Sig
     let flags = annotations(source, method, row);
     const result = resultForm(scope, sig.result, flags);
     if (result.conversion === "owner" || generic.contains(" extends Plain")) {
-        for (let i: uint32 = 0; i < sig.generic; i += 1) item.facts.add(new Fact("type", i, "takes", "any", ""));
+        for (let i: uint32 = 0; i < sig.generic; i += 1) {item.facts.add(new Fact("type", i, "takes", "any", ""));}
     }
     item.link.signature = `${sig.convention}/${sig.generic}(${native.join(",")}):${sig.result.native()}`;
     item.id += `:${item.link.signature}:${defaults}`;
-    if (params.objectInput) item.id += ":object-handle";
+    if (params.objectInput) {item.id += ":object-handle";}
     if (params.vectorInput && params.spread === null) {
-        if (params.lists) item.id += ":owned-vectors";
-        else item.vectors = true;
+        if (params.lists) {item.id += ":owned-vectors";}
+        else {item.vectors = true;}
     }
     params.expand(item, sig, scope.names);
     item.link.result = result.conversion;
@@ -276,7 +276,7 @@ export function methodItem(scope: Scope, owner: string, method: uint32, sig: Sig
     }
     item.link.waits = result.conversion.startsWith("await(");
     let text = result.text;
-    if (params.outputs.count > 0) item.rank += 1;
+    if (params.outputs.count > 0) {item.rank += 1;}
     if (params.outputs.count === 1 && text === "void") { text = params.outputs[0].split(": ")[1]; }
     else if (params.outputs.count > 0) {
         if (text !== "void") { params.outputs.add("returned: " + text); }
@@ -295,7 +295,7 @@ export function methodItem(scope: Scope, owner: string, method: uint32, sig: Sig
     propertyName(item, source, method, name);
     const receiver = receiverOf(item, scope, params.text.count === 0);
     const args = generic + "(" + receiver + params.text.join(", ") + ")";
-    for (const form of params.forms) item.forms.add(form);
+    for (const form of params.forms) {item.forms.add(form);}
     item.key = prefix + item.name + generic + "(" + params.forms.join(",") + ")";
     item.text = name === ".ctor" ? "constructor" + args + ";" : prefix + item.name + args + ": " + text + ";";
     if (source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis.DoesNotReturnAttribute")) { item.whole("ends", "no"); item.returns = "never"; item.text = prefix + item.name + args + ": never;"; }
@@ -331,13 +331,13 @@ function genericParameters(source: Assembly, method: uint32, count: uint32): str
         if (doc.get(42, row, 2) !== method * 2 + 1) { continue; }
         const flags = doc.get(42, row, 1);
         const plain = source.project && flags === 24 && source.attrs.has(row * 32 + 19, "System.Runtime.CompilerServices.IsUnmanagedAttribute");
-        if (flags !== 0 && !plain) throw new Error("Special generic constraint");
+        if (flags !== 0 && !plain) {throw new Error("Special generic constraint");}
         let constraints: uint32 = 0;
         for (let i: uint32 = 1; i <= doc.count(44); i += 1) {
-            if (doc.get(44, i, 0) === row) constraints += 1;
+            if (doc.get(44, i, 0) === row) {constraints += 1;}
         }
         const expected: uint32 = plain ? 1 : 0;
-        if (constraints !== expected) throw new Error("Generic constraint requires a closed proof");
+        if (constraints !== expected) {throw new Error("Generic constraint requires a closed proof");}
         names.add(`M${doc.get(42, row, 0)}` + (plain ? " extends Plain" : ""));
     }
     if (names.count !== count) { throw new Error("Invalid generic arity"); }

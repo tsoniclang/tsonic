@@ -42,10 +42,10 @@ export class Buffer {
 
     static compare(a: Slice<uint8>, b: Slice<uint8>): int32 {
         for (let i: uint32 = 0; i < a.len() && i < b.len(); i += 1) {
-            if (a[i] < b[i]) return -1;
-            if (a[i] > b[i]) return 1;
+            if (a[i] < b[i]) {return -1;}
+            if (a[i] > b[i]) {return 1;}
         }
-        if (a.len() === b.len()) return 0;
+        if (a.len() === b.len()) {return 0;}
         return a.len() < b.len() ? -1 : 1;
     }
 
@@ -71,7 +71,7 @@ export class Buffer {
 }
 
 function checkSize(size: uint64): void {
-    if (size > 4294967295 || size > maxLength()) throw new Error("ERR_OUT_OF_RANGE: The buffer is too large");
+    if (size > 4294967295 || size > maxLength()) {throw new Error("ERR_OUT_OF_RANGE: The buffer is too large");}
 }
 
 export function isAscii(data: Slice<uint8>): boolean { return isAsciiBytes(data); }

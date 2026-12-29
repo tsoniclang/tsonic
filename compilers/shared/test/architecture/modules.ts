@@ -40,16 +40,16 @@ const modules = readMap();
 function ordered(graph: ReadonlyMap<string, ReadonlySet<string>>): void {
     const done = new Set<string>(), active = new Set<string>();
     function walk(name: string): void {
-        if (done.has(name)) return;
+        if (done.has(name)) {return;}
         assert.ok(!active.has(name), "Module cycle " + [...active, name].join(" -> "));
         active.add(name);
         const next = graph.get(name);
         assert.ok(next, "Unknown module " + name);
-        for (const other of next) walk(other);
+        for (const other of next) {walk(other);}
         active.delete(name);
         done.add(name);
     }
-    for (const name of graph.keys()) walk(name);
+    for (const name of graph.keys()) {walk(name);}
 }
 
 function subject(folder: string, files: Set<string>, limit = 20): void {
@@ -60,7 +60,7 @@ function subject(folder: string, files: Set<string>, limit = 20): void {
     assert.notEqual(folder, "test", "A test needs a subject");
     for (const part of folder.split("/")) {
         assert.ok(!["internal", "misc", "common", "helpers"].includes(part), folder);
-        if (part === "support") assert.ok(folder.startsWith("test/"), folder);
+        if (part === "support") {assert.ok(folder.startsWith("test/"), folder);}
     }
     for (const name of units) {
         const first = name.split("-")[0]!;
@@ -75,16 +75,16 @@ export function checkFolders(roots: string[]): void {
     const byFolder = new Map<string, Set<string>>();
     for (const root of roots) {
         for (const item of readdirSync(root, { recursive: true, withFileTypes: true })) {
-            if (!item.isFile()) continue;
+            if (!item.isFile()) {continue;}
             const folder = item.parentPath.replaceAll("\\", "/");
             // The programs of one file of cases stand together, however many they are.
-            if (folder.startsWith("test/cases/corpus/") && item.name.endsWith(".ts")) continue;
+            if (folder.startsWith("test/cases/corpus/") && item.name.endsWith(".ts")) {continue;}
             const files = byFolder.get(folder) ?? new Set<string>();
             files.add(item.name);
             byFolder.set(folder, files);
         }
     }
-    for (const [folder, files] of byFolder) subject(folder, files, folder === "design/lld" ? 30 : 20);
+    for (const [folder, files] of byFolder) {subject(folder, files, folder === "design/lld" ? 30 : 20);}
     subject("tests/programs/comparisons/libraries", new Set(["one.json", "one.LICENSE"]), 1);
     assert.throws(() => subject("test", new Set(["a.test.mjs"])), /needs a subject/);
 }
@@ -98,8 +98,8 @@ export function checkMap(owners: ReadonlyMap<string, string>): void {
     for (const [folder, mod] of modules) {
         assert.ok(mod.files.size, "Empty module " + folder);
         subject(folder, mod.files);
-        if (folder !== ".") directories.add(folder);
-        if (folder.includes("/")) directories.add(posix.dirname(folder));
+        if (folder !== ".") {directories.add(folder);}
+        if (folder.includes("/")) {directories.add(posix.dirname(folder));}
         const parts = new Set<string>();
         for (const file of mod.files) {
             assert.equal(posix.dirname(file), folder, file);
@@ -119,11 +119,11 @@ export function checkMap(owners: ReadonlyMap<string, string>): void {
 
 export function checkImport(source: string, target: string): void {
     const from = posix.dirname(source), to = posix.dirname(target);
-    if (from === to) return;
+    if (from === to) {return;}
     const subject = modules.get(from), destination = modules.get(to);
     assert.ok(subject && destination, source + " imports an unknown module " + target);
     const sameLayer = from.split("/")[0] === to.split("/")[0];
-    if (sameLayer) assert.ok(subject.uses.has(to), from + " cannot import " + to);
+    if (sameLayer) {assert.ok(subject.uses.has(to), from + " cannot import " + to);}
     assert.ok(destination.publicFiles.has(target), source + " imports private " + target);
 }
 

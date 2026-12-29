@@ -29,7 +29,7 @@ function kernelInputs(program: Program): PairIndex {
         const external = program.rows.externals.at(new Id<ExternalKey>(i));
         const offset: uint32 = external.signature.receiver ? 1 : 0;
         for (let j: uint32 = 0; j < rowCount(external.rules.inputs.parameters); j += 1) {
-            if (rowAt(external.rules.inputs.parameters, j).calls.kernel) inputs.insert(i, j + offset, 0);
+            if (rowAt(external.rules.inputs.parameters, j).calls.kernel) {inputs.insert(i, j + offset, 0);}
         }
     }
     return move(inputs);
@@ -58,7 +58,7 @@ class Demands {
     }
 
     private schedule(this: mut<Demands>, body: uint32): void {
-        if (this.queued.at(body) !== 0) return;
+        if (this.queued.at(body) !== 0) {return;}
         this.queued.replace(body, 1);
         this.pending.append(body);
     }
@@ -68,16 +68,16 @@ class Demands {
             const code = bodies.code(program, owner);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const op = code.body.rows.operations.at(id).operation;
-                if (!is<Call>(op)) continue;
+                if (!is<Call>(op)) {continue;}
                 const body = calleeBody(bodies, op);
                 if (body !== null) {
                     this.callers.connect(body, owner);
                     continue;
                 }
                 const external = externalOfTarget(op.target);
-                if (external === null) continue;
+                if (external === null) {continue;}
                 for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
-                    if (native.lookup(external.position, i) !== null) this.schedule(owner);
+                    if (native.lookup(external.position, i) !== null) {this.schedule(owner);}
                 }
             }
         }
@@ -96,15 +96,15 @@ class Demands {
         origin: Origin): boolean {
         const rows: borrow<BodyRows> = here.source.bodies.code(here.source.program, here.owner).body.rows;
         const source = functionSource(here.source.program.rows, rows, here.fillers, value);
-        if (is<Id<InstanceKey>>(source)) return true;
+        if (is<Id<InstanceKey>>(source)) {return true;}
         if (is<Id<Slot>>(source)) {
             const role = rows.slots.at(source).role;
             if (is<InputSlot>(role)) {
-                if (work.kernels.inputs.insert(here.owner, role.position, 0) === null) this.changed(here.owner);
+                if (work.kernels.inputs.insert(here.owner, role.position, 0) === null) {this.changed(here.owner);}
                 return true;
             }
             if (is<CaptureSlot>(role)) {
-                if (this.captures.insert(here.owner, role.position, 0) === null) this.changed(here.owner);
+                if (this.captures.insert(here.owner, role.position, 0) === null) {this.changed(here.owner);}
                 return true;
             }
         }
@@ -112,7 +112,7 @@ class Demands {
             dynamicFunction(here.source.bindings, origin, work.reports);
             return false;
         }
-        if (seen.insert(source.position, 0, 0) !== null) return true;
+        if (seen.insert(source.position, 0, 0) !== null) {return true;}
         this.operations.append(source.position);
         return true;
     }
@@ -125,27 +125,27 @@ class Demands {
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const row = rows.operations.at(id);
             const call = row.operation;
-            if (!is<Call>(call)) continue;
+            if (!is<Call>(call)) {continue;}
             const external = externalOfTarget(call.target);
             const target = calleeBody(context.bodies, call);
             const value = call.target;
             if (target !== null && this.specialized.at(target) !== 0 && is<ValueTarget>(value)) {
-                if (!this.require(here, work, value.callee, seen, row.origin)) return false;
+                if (!this.require(here, work, value.callee, seen, row.origin)) {return false;}
             }
             for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
                 const required = external !== null ? context.native.lookup(external.position, i) !== null
                     : target !== null && work.kernels.kernelInput(target, i);
-                if (!required) continue;
+                if (!required) {continue;}
                 const input = argument(rows, call, i);
-                if (!this.require(here, work, input, seen, row.origin)) return false;
+                if (!this.require(here, work, input, seen, row.origin)) {return false;}
             }
         }
         while (this.operations.count() !== 0) {
             const build = buildAt(rows, new Id<OperationRow>(this.operations.pop()));
             for (let i: uint32 = 0; i < build.captures.count; i += 1) {
                 const capture = rows.captures.at(rows.pool.at(build.captures, i));
-                if (!context.program.types.kind(rows.slots.at(capture.value).type).same(kindCallable)) continue;
-                if (!this.require(here, work, capture.value, seen, capture.use)) return false;
+                if (!context.program.types.kind(rows.slots.at(capture.value).type).same(kindCallable)) {continue;}
+                if (!this.require(here, work, capture.value, seen, capture.use)) {return false;}
             }
         }
         return true;
@@ -157,7 +157,7 @@ class Demands {
             const body = this.pending.pop();
             this.needed.replace(body, 1);
             this.queued.replace(body, 0);
-            if (!this.visit(context, body, work)) return false;
+            if (!this.visit(context, body, work)) {return false;}
         }
         return true;
     }
@@ -181,7 +181,7 @@ class Instances {
         const fresh = this.contexts.count();
         const context = this.contexts.insert(body, environment, fresh) ?? fresh;
         const prior = this.index.insert(context, site === null ? 0 : site.node.position + 1, next);
-        if (prior !== null) return prior;
+        if (prior !== null) {return prior;}
         appendRow(rows, new KernelInstance(body, environment, site));
         this.depths.append(depth);
         return next;
@@ -204,7 +204,7 @@ class Selection {
         const fn = rowAt(work.kernels.functions, fixed);
         const entry = this.devices.add(work.kernels.devices, fn.body, fn.bindings, 0, null);
         let launch = new KernelLaunch(here.index, id, input, fixed, entry);
-        if (!collectCaptures(here.source, work, fixed, launch, 0)) return false;
+        if (!collectCaptures(here.source, work, fixed, launch, 0)) {return false;}
         appendRow(work.kernels.launches, move(launch));
         return true;
     }
@@ -217,28 +217,28 @@ class Selection {
         let selected: uint32 = 0;
         if (is<ValueTarget>(target)) {
             const fixed = this.functions.resolve(here, work, target.callee, origin, 0);
-            if (fixed === null) return false;
-            if (here.device) editRow(work.kernels.devices, here.index).functions.insert(id.position, 0, fixed);
+            if (fixed === null) {return false;}
+            if (here.device) {editRow(work.kernels.devices, here.index).functions.insert(id.position, 0, fixed);}
             const fn = rowAt(work.kernels.functions, fixed);
             body = fn.body;
             selected = fn.bindings;
         }
-        if (body === null) return true;
+        if (body === null) {return true;}
         const rows: borrow<BodyRows> = here.source.bodies.code(here.source.program, here.owner).body.rows;
         const called = here.source.bodies.code(here.source.program, body);
         for (let i = call.inputs.count; i > 0; i -= 1) {
             const formal = called.body.rows.pool.at<Slot>(called.body.inputs, i - 1);
             const type = called.body.rows.slots.at(formal).type;
-            if (here.device ? !here.source.program.types.kind(type).same(kindCallable) : !work.kernels.kernelInput(body, i - 1)) continue;
+            if (here.device ? !here.source.program.types.kind(type).same(kindCallable) : !work.kernels.kernelInput(body, i - 1)) {continue;}
             const fixed = this.functions.resolve(here, work, argument(rows, call, i - 1), origin, 0);
-            if (fixed === null) return false;
-            if (here.device) editRow(work.kernels.devices, here.index).functions.insert(id.position, i, fixed);
+            if (fixed === null) {return false;}
+            if (here.device) {editRow(work.kernels.devices, here.index).functions.insert(id.position, i, fixed);}
             selected = this.functions.bind(work.kernels, formal, fixed, selected);
         }
         const depth = here.device ? this.devices.depths.at(here.index) : this.hosts.depths.at(here.index);
         const span = here.source.bindings.syntax().span(origin.node);
-        if (!work.reports.admitWork(chargePublication, 1, span)) return false;
-        if (!work.reports.checkDepth(chargeSpecialization, depth, span)) return false;
+        if (!work.reports.admitWork(chargePublication, 1, span)) {return false;}
+        if (!work.reports.checkDepth(chargeSpecialization, depth, span)) {return false;}
         if (here.device) {
             const site = helper === null ? rowAt(work.kernels.devices, here.index).methodSite : origin;
             const child = this.devices.add(work.kernels.devices, body, selected, depth + 1, site);
@@ -253,20 +253,20 @@ class Selection {
     // A native operation can take functions too. Its implementation calls the selected device routines.
     private callbacks(this: mut<Selection>, here: KernelBody, work: mut<KernelWork>, id: OperationId, call: Call): boolean {
         const external = externalOfTarget(call.target);
-        if (external === null) return true;
+        if (external === null) {return true;}
         const program: borrow<Program> = here.source.program;
         const native = program.rows.externals.at(external);
-        if (native.rules.effects.device === null) return true;
+        if (native.rules.effects.device === null) {return true;}
         const rows: borrow<BodyRows> = here.source.bodies.code(program, here.owner).body.rows;
         const origin = rows.operations.at(id).origin;
         const depth = this.devices.depths.at(here.index);
         for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
             const formal = program.rows.inputs.at(program.rows.pool.at(native.signature.inputs, i));
-            if (!program.types.kind(formal.type).same(kindCallable)) continue;
+            if (!program.types.kind(formal.type).same(kindCallable)) {continue;}
             const fixed = this.functions.resolve(here, work, argument(rows, call, i), origin, 0);
-            if (fixed === null) return false;
+            if (fixed === null) {return false;}
             const site = here.source.bindings.syntax().span(origin.node);
-            if (!work.reports.checkDepth(chargeSpecialization, depth, site)) return false;
+            if (!work.reports.checkDepth(chargeSpecialization, depth, site)) {return false;}
             const fn: FixedFunction = rowAt(work.kernels.functions, fixed);
             const method = rowAt(work.kernels.devices, here.index).methodSite;
             const child = this.devices.add(work.kernels.devices, fn.body, fn.bindings, depth + 1, method);
@@ -282,14 +282,14 @@ class Selection {
         const rows: borrow<BodyRows> = code.body.rows;
         for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
             const slot = new Id<Slot>(i);
-            if (!program.types.kind(rows.slots.at(slot).type).same(kindCallable)) continue;
+            if (!program.types.kind(rows.slots.at(slot).type).same(kindCallable)) {continue;}
             let fixed = work.kernels.fixed(here.environment, slot);
             if (fixed === null) {
                 const id = here.fillers.source(slot);
-                if (id === null || !code.reached(id)) continue;
+                if (id === null || !code.reached(id)) {continue;}
                 const origin = rows.operations.at(id).origin;
                 fixed = this.functions.resolve(here, work, slot, origin, 0);
-                if (fixed === null) return false;
+                if (fixed === null) {return false;}
             }
             editRow(work.kernels.devices, here.index).values.insert(i, 0, fixed);
         }
@@ -303,30 +303,30 @@ class Selection {
         const code = context.bodies.code(context.program, body);
         const rows: borrow<BodyRows> = code.body.rows;
         const here = new KernelBody(context, body, environment, index, device);
-        if (device && !this.values(here, work)) return false;
+        if (device && !this.values(here, work)) {return false;}
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const row = rows.operations.at(id);
             const op = row.operation;
             if (device && is<ClosureBuild>(op)) {
                 const fixed = rowAt(work.kernels.devices, index).values.lookup(op.result.position, 0);
-                if (fixed === null) return false;
+                if (fixed === null) {return false;}
                 editRow(work.kernels.devices, index).functions.insert(id.position, 0, fixed);
             }
-            if (!is<Call>(op)) continue;
+            if (!is<Call>(op)) {continue;}
             const external = externalOfTarget(op.target);
             if (external === null) {
                 const child = calleeBody(context.bodies, op);
-                if (!device && (child === null || demands.specialized.at(child) === 0)) continue;
-                if (!this.call(here, work, id, op, row.origin)) return false;
+                if (!device && (child === null || demands.specialized.at(child) === 0)) {continue;}
+                if (!this.call(here, work, id, op, row.origin)) {return false;}
             } else if (device) {
                 if (context.program.external(external).deviceBody !== null) {
-                    if (!this.call(here, work, id, op, row.origin)) return false;
-                } else if (!this.callbacks(here, work, id, op)) return false;
+                    if (!this.call(here, work, id, op, row.origin)) {return false;}
+                } else if (!this.callbacks(here, work, id, op)) {return false;}
             } else {
                 for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
-                    if (context.native.lookup(external.position, i) === null) continue;
+                    if (context.native.lookup(external.position, i) === null) {continue;}
                     const fixed = this.functions.resolve(here, work, argument(rows, op, i), row.origin, 0);
-                    if (fixed === null || !this.launch(here, work, id, i, fixed)) return false;
+                    if (fixed === null || !this.launch(here, work, id, i, fixed)) {return false;}
                 }
             }
         }
@@ -335,19 +335,19 @@ class Selection {
 
     run(this: mut<Selection>, context: KernelSource, demands: Demands, work: mut<KernelWork>): boolean {
         for (let body: uint32 = 0; body < context.bodies.count; body += 1) {
-            if (demands.needed.at(body) !== 0 && demands.specialized.at(body) === 0) this.hosts.add(work.kernels.hosts, body, 0, 0, null);
+            if (demands.needed.at(body) !== 0 && demands.specialized.at(body) === 0) {this.hosts.add(work.kernels.hosts, body, 0, 0, null);}
         }
         // A call from outside the program supplies no static function identities.
         for (let i: uint32 = 0; i < context.program.rows.entries.count(); i += 1) {
             const entry = context.program.rows.entries.at(new Id<Entry>(i));
             const body = context.bodies.instance(entry.instance);
-            if (demands.specialized.at(body) !== 0) this.hosts.add(work.kernels.hosts, body, 0, 0, null);
+            if (demands.specialized.at(body) !== 0) {this.hosts.add(work.kernels.hosts, body, 0, 0, null);}
         }
         for (let i: uint32 = 0; i < rowCount(work.kernels.hosts); i += 1) {
-            if (!this.visit(context, demands, work, false, i)) return false;
+            if (!this.visit(context, demands, work, false, i)) {return false;}
         }
         for (let i: uint32 = 0; i < rowCount(work.kernels.devices); i += 1) {
-            if (!this.visit(context, demands, work, true, i)) return false;
+            if (!this.visit(context, demands, work, true, i)) {return false;}
         }
         return true;
     }
@@ -356,13 +356,13 @@ class Selection {
 export function prepareKernels(program: Program, bindings: Bindings, reports: mut<Reports>): Kernels | null {
     let kernels = new Kernels();
     const native = kernelInputs(program);
-    if (native.count() === 0) return move(kernels);
+    if (native.count() === 0) {return move(kernels);}
     const context = new KernelSource(program, bindings, native);
     let work = new KernelWork(kernels, reports);
     let demands = new Demands(context.bodies);
-    if (!demands.run(context, work)) return null;
+    if (!demands.run(context, work)) {return null;}
     let selection = new Selection();
-    if (!selection.run(context, demands, work)) return null;
-    if (rowCount(kernels.functions) !== 0) separateHosts(context, kernels);
+    if (!selection.run(context, demands, work)) {return null;}
+    if (rowCount(kernels.functions) !== 0) {separateHosts(context, kernels);}
     return move(kernels);
 }

@@ -60,17 +60,17 @@ export class Records {
 
     needsFrame(id: SlotId): boolean {
         const row = this.body.rows.slots.at(id);
-        if (is<CaptureSlot>(row.role) && !this.evidence.singleUseRoot()) return false;
+        if (is<CaptureSlot>(row.role) && !this.evidence.singleUseRoot()) {return false;}
         const implicit = row.name === null && (!isTemporary(row) || !row.content.owned());
         return implicit || this.subjects.lenient(this.subjects.slot(id)).same(dutyRelease);
     }
 
     // Something about a finding, and something that the facts need.
-    blame(this: mut<Records>, entry: Misuse): void { if (this.recording.findings) this.journal.add(entry); }
+    blame(this: mut<Records>, entry: Misuse): void { if (this.recording.findings) {this.journal.add(entry);} }
     note(this: mut<Records>, entry: Entry): void {
-        if (!this.recording.facts) return;
+        if (!this.recording.facts) {return;}
         const point = this.recording.point;
-        if (point === null) throw new Error("Missing flow point for evidence");
+        if (point === null) {throw new Error("Missing flow point for evidence");}
         this.journal.note(point, entry);
     }
 
@@ -80,17 +80,17 @@ export class Records {
     declaration(subject: SubjectId, site: Span): Span {
         const row = this.subjects.at(subject);
         const origin = is<FieldSubject>(row) ? row.origin : null;
-        if (origin !== null) return this.evidence.span(origin);
+        if (origin !== null) {return this.evidence.span(origin);}
         const name = this.body.rows.slots.at(this.subjects.root(subject)).name;
         return name === null ? site : this.evidence.span(name.origin);
     }
 
     // The same for an owner that nobody finished: the whole declaration and not only the name.
     source(subject: SubjectId, site: Span): Span {
-        if (is<FieldSubject>(this.subjects.at(subject))) return this.declaration(subject, site);
+        if (is<FieldSubject>(this.subjects.at(subject))) {return this.declaration(subject, site);}
         const slot = this.subjects.root(subject);
         const name = this.body.rows.slots.at(slot).name;
-        if (name !== null) return this.evidence.declaration(name.origin);
+        if (name !== null) {return this.evidence.declaration(name.origin);}
         const stored = this.returns.of(slot);
         return stored === null ? site : this.evidence.filled(this.body.rows.operations.at(stored).origin);
     }

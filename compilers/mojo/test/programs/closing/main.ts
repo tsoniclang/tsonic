@@ -10,7 +10,7 @@ class Mark {
 // Only a cleanup that is written can fail.
 function cleanup(name: string, bad: boolean): void {
     print(`cleanup of ${name}`);
-    if (bad) throw new Error(`${name} failed`);
+    if (bad) {throw new Error(`${name} failed`);}
 }
 
 async function inner(bad: boolean): Task<Mark> {
@@ -72,9 +72,9 @@ async function close(state: int32, bad: boolean): Task<void> {
     } else if (state === 3) {
         const waiting = outer(bad, bad);
     } else if (state === 4) {
-        for (const item of items(new Mark("input"), bad)) break;
+        for (const item of items(new Mark("input"), bad)) {break;}
     } else if (state === 5) {
-        for await (const item of later(new Mark("input"), bad)) break;
+        for await (const item of later(new Mark("input"), bad)) {break;}
     } else {
         const over = ended();
     }

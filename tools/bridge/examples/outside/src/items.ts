@@ -16,7 +16,7 @@ export function first(item: Item): string {
 export function selected(values: Slice<boolean>): uint32[] {
     let matches: uint32[] = [];
     for (let i: uint32 = 0; i < values.len(); i += 1) {
-        if (values[i]) matches.push(i);
+        if (values[i]) {matches.push(i);}
     }
     return move(matches);
 }
@@ -26,7 +26,7 @@ export function limits(values: int64[2]): int64[2] {
 }
 
 export function requireName(name: string): string {
-    if (name === "") throw new Error("Missing item name");
+    if (name === "") {throw new Error("Missing item name");}
     return name;
 }
 

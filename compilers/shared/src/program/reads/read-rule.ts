@@ -100,8 +100,8 @@ export class Sources {
 
     private unchanged(slot: SlotId, id: OperationId): boolean {
         const op = this.code.body.row(id).operation;
-        if (suspends(op) || is<Choose | Loop | Scope | Protect>(op)) return false;
-        if (is<Write>(op) && this.lent.at(slot.position) !== 0) return false;
+        if (suspends(op) || is<Choose | Loop | Scope | Protect>(op)) {return false;}
+        if (is<Write>(op) && this.lent.at(slot.position) !== 0) {return false;}
         const uses = this.code.uses(id);
         for (let i: uint32 = 0; i < uses.count; i += 1) {
             const use = this.code.use(this.code.at(uses, i));
@@ -109,20 +109,20 @@ export class Sources {
             const changes = use.action.same(useChange) || use.access.mutable();
             if (changes || transfer) {
                 const changed = base(this.code.body, use.subject);
-                if (changed !== null && changed.same(slot)) return false;
+                if (changed !== null && changed.same(slot)) {return false;}
             }
             // A read loan can enter or leave its slot without changing its backing.
             const indirect = changes || (transfer && !(use.access.read() && is<Id<Slot>>(use.subject)));
-            if (!indirect && !is<Call>(op)) continue;
+            if (!indirect && !is<Call>(op)) {continue;}
             for (let j: uint32 = 0; j < use.support.count; j += 1) {
                 const first = this.code.at(use.support, j);
                 // A call may receive a change loan inside another input.
-                if (!indirect && !this.code.support(first).access.mutable()) continue;
+                if (!indirect && !this.code.support(first).access.mutable()) {continue;}
                 let next: SupportId | null = first;
                 while (next !== null) {
                     const right = this.code.support(next);
                     const backing = base(this.code.body, right.backing);
-                    if (backing !== null && backing.same(slot)) return false;
+                    if (backing !== null && backing.same(slot)) {return false;}
                     next = right.parent;
                 }
             }
@@ -140,28 +140,28 @@ export class Sources {
         let read = false;
         for (let j: uint32 = 0; j < inputs.count; j += 1) {
             const use = this.code.use(this.code.at(inputs, j));
-            if (use.until.count !== 0) return false;
-            if (use.support.count === 0) continue;
-            if (!is<Id<Slot>>(root) || !use.action.same(useRead) || !use.access.read()) return false;
+            if (use.until.count !== 0) {return false;}
+            if (use.support.count === 0) {continue;}
+            if (!is<Id<Slot>>(root) || !use.action.same(useRead) || !use.access.read()) {return false;}
             for (let k: uint32 = 0; k < use.support.count; k += 1) {
                 const right = this.code.support(this.code.at(use.support, k));
                 const baseSlot = wholeSlot(body, right.backing);
-                if (!right.at.same(place) || baseSlot === null || !baseSlot.same(root)) return false;
-                if (right.parent !== null || right.needsParent || right.through.count !== 0) return false;
+                if (!right.at.same(place) || baseSlot === null || !baseSlot.same(root)) {return false;}
+                if (right.parent !== null || right.needsParent || right.through.count !== 0) {return false;}
                 supported = true;
-                if (right.access.read()) read = true;
+                if (right.access.read()) {read = true;}
             }
         }
-        if (!is<Id<Slot>>(root)) return true;
+        if (!is<Id<Slot>>(root)) {return true;}
         const slot = body.slots.at(root);
-        if (slot.content.owned()) return !supported;
-        if (!is<InputSlot>(slot.role) || view.steps.count === 0) return false;
-        if (!slot.content.read() && !supported) return false;
+        if (slot.content.owned()) {return !supported;}
+        if (!is<InputSlot>(slot.role) || view.steps.count === 0) {return false;}
+        if (!slot.content.read() && !supported) {return false;}
         for (let i: uint32 = 0; i < view.steps.count; i += 1) {
             const step = body.steps.at(body.pool.at(view.steps, i));
             if (i === 0) {
-                if (!is<TargetStep>(step)) return false;
-            } else if (!is<ArmStep | FieldStep>(step) && !(read && is<TargetStep | ElementStep>(step))) return false;
+                if (!is<TargetStep>(step)) {return false;}
+            } else if (!is<ArmStep | FieldStep>(step) && !(read && is<TargetStep | ElementStep>(step))) {return false;}
         }
         return true;
     }
@@ -170,28 +170,28 @@ export class Sources {
         const body: borrow<BodyRows> = this.code.body.rows;
         const view = body.places.at(place);
         const root = view.root;
-        if (!this.protectedRoot(from, place, view)) return false;
+        if (!this.protectedRoot(from, place, view)) {return false;}
         const first = this.offsets.at(from.position);
         const end = this.offsets.at(to.position);
         const block = new Block(this.blocks.at(to.position), end + 1);
         for (let i = first + 1; i <= end; i += 1) {
             const by = body.operation(block, i);
-            if (is<Id<Slot>>(root) && !this.unchanged(root, by)) return false;
+            if (is<Id<Slot>>(root) && !this.unchanged(root, by)) {return false;}
             for (let k: uint32 = 0; k < view.steps.count; k += 1) {
                 const step = body.steps.at(body.pool.at(view.steps, k));
                 const index = selector(step);
-                if (index !== null && !this.unchanged(index, by)) return false;
+                if (index !== null && !this.unchanged(index, by)) {return false;}
             }
         }
         return true;
     }
 
     private previous(op: Operation, test: boolean, first: boolean): SlotId | null {
-        if (is<Borrow>(op) && !test && first && op.access.read()) return wholeSlot(this.code.body, op.place);
-        if (is<Widen>(op) && !test && !first && is<Id<Slot>>(op.value)) return op.value;
-        if (!test || !is<Write>(op) || !is<Id<Slot>>(op.value)) return null;
+        if (is<Borrow>(op) && !test && first && op.access.read()) {return wholeSlot(this.code.body, op.place);}
+        if (is<Widen>(op) && !test && !first && is<Id<Slot>>(op.value)) {return op.value;}
+        if (!test || !is<Write>(op) || !is<Id<Slot>>(op.value)) {return null;}
         const to = wholeSlot(this.code.body, op.place);
-        if (to === null) return null;
+        if (to === null) {return null;}
         const dest = this.code.body.slot(to);
         const src = this.code.body.slot(op.value);
         const role = dest.role;
@@ -202,29 +202,29 @@ export class Sources {
     observe(this: mut<Sources>, id: OperationId, use: Use, pool: mut<Pool>): Observation | null {
         const op = this.code.body.row(id).operation;
         const test = is<Test | Compare>(op);
-        if (!test && (!is<Call>(op) || !use.access.read() || use.until.count !== 0)) return null;
+        if (!test && (!is<Call>(op) || !use.access.read() || use.until.count !== 0)) {return null;}
         let slot = whole(this.code.body, use.subject);
-        if (slot === null) return null;
+        if (slot === null) {return null;}
         const producer = this.makers.source(slot);
-        if (producer === null) return null;
+        if (producer === null) {return null;}
         this.path.clear();
         let before = this.offsets.at(id.position);
         while (slot !== null && this.access.sole(slot)) {
             const source = this.makers.source(slot);
-            if (source === null || this.blocks.at(source.position) !== this.blocks.at(id.position)) return null;
+            if (source === null || this.blocks.at(source.position) !== this.blocks.at(id.position)) {return null;}
             const offset = this.offsets.at(source.position);
-            if (offset >= before) return null;
+            if (offset >= before) {return null;}
             before = offset;
             const row = this.code.body.row(source);
             const current = row.operation;
             if (is<Copy>(current)) {
-                if (!row.origin.role.same(roleImplicitCopy) || !isTemporary(this.code.body.slot(slot))) return null;
-                if (!test && this.path.count() === 0) return null;
-                if (!this.stable(source, id, current.place)) return null;
+                if (!row.origin.role.same(roleImplicitCopy) || !isTemporary(this.code.body.slot(slot))) {return null;}
+                if (!test && this.path.count() === 0) {return null;}
+                if (!this.stable(source, id, current.place)) {return null;}
                 this.path.reverse();
                 return new Observation(producer, new Original(source, current.place, pool.run(this.path)));
             }
-            if (!test && this.code.body.slot(slot).name !== null) return null;
+            if (!test && this.code.body.slot(slot).name !== null) {return null;}
             slot = this.previous(current, test, this.path.count() === 0);
             this.path.append(source);
         }

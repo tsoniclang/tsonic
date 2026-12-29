@@ -29,7 +29,7 @@ import { spreads } from "../collections/spread.js";
 
 export function partsAt(context: Context, pattern: NodeId): Parts {
     const data = context.bindings.syntax().production(pattern);
-    if (!is<Parts>(data)) throw new Error("Expected a pattern");
+    if (!is<Parts>(data)) {throw new Error("Expected a pattern");}
     return data;
 }
 
@@ -41,7 +41,7 @@ export function itemAt(context: Context, pattern: NodeId, position: uint32): Nod
 export function taken(rows: mut<TypedRows>, node: NodeId, local: LocalId): ExpressionId {
     const type = rows.locals.at(local).type;
     const place = rows.expression(node, type, new Read(local));
-    if (!rows.locals.at(local).content.owned()) return place;
+    if (!rows.locals.at(local).content.owned()) {return place;}
     return rows.expression(node, type, new Transfer(place, true));
 }
 
@@ -85,7 +85,7 @@ function destined(context: mut<Context>, rows: mut<TypedRows>, target: NodeId, r
     if (checked !== null) {
         const row = rows.expressions.at(checked);
         const form = row.meaning;
-        if (!is<Faulty>(form)) type = is<View>(form) ? rows.expressions.at(form.base).type : row.type;
+        if (!is<Faulty>(form)) {type = is<View>(form) ? rows.expressions.at(form.base).type : row.type;}
     }
     return probe.discard(context, rows, reports) ? type : null;
 }
@@ -118,21 +118,21 @@ export class Steps {
         const kept = is<Evaluation>(action) ? null : root;
         const site = context.bindings.syntax().span(node);
         const temporary = root !== null && leaves(context, rows, this.first, kept);
-        if (temporary) rows.leak(id);
-        if (temporary || rows.renews(id)) fail(context, site, reports);
+        if (temporary) {rows.leak(id);}
+        if (temporary || rows.renews(id)) {fail(context, site, reports);}
         this.first = rows.expressions.count();
         this.statements.append(id);
-        if (!holds(context, rows, action)) return;
+        if (!holds(context, rows, action)) {return;}
         rows.hold(id);
         // What a name holds belongs to the block around the pattern.
-        if (!is<Declaration>(action) || rows.locals.at(action.local).name === null) context.exits.hold();
+        if (!is<Declaration>(action) || rows.locals.at(action.local).name === null) {context.exits.hold();}
     }
 
     // The value of the expression in a local without a name, so that it is evaluated once.
     hold(this: mut<Steps>, context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         const row: TypedExpression = rows.expressions.at(id);
         const grant = Grant.binding(readPassing, row.type);
-        if (!grant.accepts(context, rows, row, reports) || !lasting(context, rows, id, reports)) return null;
+        if (!grant.accepts(context, rows, row, reports) || !lasting(context, rows, id, reports)) {return null;}
         const local = rows.locals.hide(new Local(row.node, null, row.type, readPassing, false));
         rows.known.bind(local, id);
         this.add(context, rows, row.node, new Declaration(local, id), reports);
@@ -147,10 +147,10 @@ export class Steps {
         const list = ungroup(syntax, source);
         const literal = syntax.production(list);
         const data = partsAt(context, pattern);
-        if (!is<ArrayLiteral>(literal) || data.named || spreads(syntax, list, literal)) return false;
+        if (!is<ArrayLiteral>(literal) || data.named || spreads(syntax, list, literal)) {return false;}
         for (let position: uint32 = 0; position < data.items.count; position += 1) {
             const item = syntax.production(itemAt(context, pattern, position));
-            if (is<RestPart>(item) || (is<Part>(item) && item.other !== null)) return false;
+            if (is<RestPart>(item) || (is<Part>(item) && item.other !== null)) {return false;}
         }
         if (data.items.count !== literal.elements.count) {
             this.sound = false;
@@ -162,9 +162,9 @@ export class Steps {
             const item = context.bindings.syntax().production(node);
             const value = context.bindings.syntax().child(list, literal.elements.first + position);
             const target = is<Part>(item) ? item.target.of(node) : null;
-            if (target === null) this.dropped(context, rows, value, reports);
+            if (target === null) {this.dropped(context, rows, value, reports);}
             else if (!is<Parts>(context.bindings.syntax().production(target))
-                || !this.opposite(context, rows, target, value, reports)) this.keep(context, rows, target, value, reports);
+                || !this.opposite(context, rows, target, value, reports)) {this.keep(context, rows, target, value, reports);}
         }
         return true;
     }
@@ -172,8 +172,8 @@ export class Steps {
     // A value without a name is evaluated and released.
     private dropped(this: mut<Steps>, context: mut<Context>, rows: mut<TypedRows>, value: NodeId, reports: mut<Reports>): void {
         const id = checkExpression(context, rows, new Request(value, null, false), reports);
-        if (id === null || is<Faulty>(rows.expressions.at(id).meaning)) this.sound = false;
-        else this.add(context, rows, value, new Evaluation(id), reports);
+        if (id === null || is<Faulty>(rows.expressions.at(id).meaning)) {this.sound = false;}
+        else {this.add(context, rows, value, new Evaluation(id), reports);}
     }
 
     // A name that gets a copy gets it from the value at this time. Otherwise a place is lent.
@@ -189,11 +189,11 @@ export class Steps {
         const row: TypedExpression = rows.expressions.at(id);
         const single = this.taker.writes && !nested;
         const copied = !nested && !single && supportsCopy(context.headers.types(), row.type, implicitCopy, reports, site);
-        if (reports.stopped()) return;
+        if (reports.stopped()) {return;}
         const kept = lends(context, rows, id) && !copied && !single
             ? this.lend(context, rows, id, reports) : this.store(context, rows, id, copied, reports);
-        if (kept === null) this.sound = false;
-        else appendRow(this.facings, new Facing(target, kept));
+        if (kept === null) {this.sound = false;}
+        else {appendRow(this.facings, new Facing(target, kept));}
     }
 
     private lend(this: mut<Steps>, context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
@@ -205,19 +205,19 @@ export class Steps {
         reports: mut<Reports>): ExpressionId | null {
         const row: TypedExpression = rows.expressions.at(id);
         const grant = Grant.binding(ownedPassing, row.type);
-        if (!grant.accepts(context, rows, row, reports)) return null;
+        if (!grant.accepts(context, rows, row, reports)) {return null;}
         // Only a name of `let` or a place can get a function that changes what it captured.
         const free = this.taker.mutable && isFunction(context, row.type);
-        if (!free && !settled(context, rows, id, reports)) return null;
+        if (!free && !settled(context, rows, id, reports)) {return null;}
         const local = rows.locals.hide(new Local(row.node, null, row.type, ownedPassing, free));
-        if (free) declareFunction(context, rows, local, id);
-        else rows.known.bind(local, id);
+        if (free) {declareFunction(context, rows, local, id);}
+        else {rows.known.bind(local, id);}
         this.add(context, rows, row.node, new Declaration(local, id), reports);
         const read = rows.expression(row.node, row.type, new Read(local));
         const place = noteFunction(context, rows, read);
-        if (copied) return place;
+        if (copied) {return place;}
         const given = rows.expression(row.node, row.type, new Transfer(place, true));
-        if (rows.changes(place)) rows.change(given);
+        if (rows.changes(place)) {rows.change(given);}
         return given;
     }
 }

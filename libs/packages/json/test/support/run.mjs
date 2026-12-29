@@ -28,8 +28,8 @@ function runJavaScript(cwd) {
     writeFileSync(join(cwd, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { "@tsonic/json": "*" } }));
     const opts = { cwd, encoding: "utf8", timeout: 60000 };
     const build = cli ? spawnSync(process.execPath, [cli, "build"], opts) : spawnSync("tsonic", ["build", "js"], opts);
-    if (build.error) throw build.error;
-    if (build.status !== 0) return { ok: false, buildCode: build.status, errors: build.stderr, output: build.stdout };
+    if (build.error) {throw build.error;}
+    if (build.status !== 0) {return { ok: false, buildCode: build.status, errors: build.stderr, output: build.stdout };}
     const args = syntax ? ["--input-type=module", "--eval", `
         import manifest from "./out/js/manifest.json" with { type: "json" };
         const { main, badEscape } = await import("./out/js/" + manifest.exports[0].module);
@@ -37,7 +37,7 @@ function runJavaScript(cwd) {
         badEscape('"' + String.fromCharCode(0xd800), "2 — unexpected end");
     `] : ["out/js/start.mjs"];
     const result = spawnSync(process.execPath, args, opts);
-    if (result.error) throw result.error;
+    if (result.error) {throw result.error;}
     return { ok: true, code: result.status, output: result.stdout, errors: result.stderr };
 }
 
@@ -55,7 +55,7 @@ function checkDiagnostic(source, name, diagnostic) {
         assert.ok(first.startsWith(at + " CONST04 found Throw ") && first.endsWith(text), diagnostic);
         assert.ok(related.some(row => row.trimStart().startsWith("related ") &&
             row.includes("src/generate.ts:" + line + ":")), diagnostic);
-    } else assert.ok(diagnostic.includes(text), diagnostic);
+    } else {assert.ok(diagnostic.includes(text), diagnostic);}
 }
 
 async function check(folder, options) {
@@ -65,7 +65,7 @@ async function check(folder, options) {
     for (const group of ["cases", "refused"]) {
         const source = join(root, "test", group);
         for (const name of readdirSync(source).filter(name => name.endsWith(".ts")).sort()) {
-            if (filters.length && !filters.some(f => name.startsWith(f))) continue;
+            if (filters.length && !filters.some(f => name.startsWith(f))) {continue;}
             count++;
             const cwd = join(dir, folder, name);
             mkdirSync(join(cwd, "src"), { recursive: true });
@@ -92,12 +92,12 @@ async function check(folder, options) {
         }
     }
     console.log(folder, count - failed, "of", count, "cases passed");
-    if (failed || !count) process.exitCode = 1;
-    else if (!filters.length) await checkPublicCalls(clients);
+    if (failed || !count) {process.exitCode = 1;}
+    else if (!filters.length) {await checkPublicCalls(clients);}
 }
 
 try {
-    for (const [folder, options] of builds) await check(folder, options);
+    for (const [folder, options] of builds) {await check(folder, options);}
 } finally {
     rmSync(dir, { force: true, recursive: true });
 }

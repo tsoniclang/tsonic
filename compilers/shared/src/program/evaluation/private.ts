@@ -65,7 +65,7 @@ export class Reached {
 export function requestsIn(bindings: Bindings, headers: Headers, helpers: IdList<Declaration>): boolean {
     for (let i: uint32 = 0; i < helpers.count(); i += 1) {
         const id = helpers.at(i);
-        if (bindings.hasRequests(id) && generic(bindings, headers, id)) return true;
+        if (bindings.hasRequests(id) && generic(bindings, headers, id)) {return true;}
     }
     return false;
 }
@@ -117,16 +117,16 @@ export class PrivateGroup {
     }
 
     at(position: uint32): DeclarationId {
-        if (position < this.count()) return this.inputs.at(position);
+        if (position < this.count()) {return this.inputs.at(position);}
         const asked: borrow<Asked | null> = this.asked;
-        if (position === this.end() && asked !== null) return asked.owner;
+        if (position === this.end() && asked !== null) {return asked.owner;}
         return position < this.operands.end() ? this.operands.at(position).origin.owner : this.applied.at(position).application.key.declaration();
     }
 
     site(bindings: Bindings, position: uint32): NodeId {
-        if (position < this.count()) return bindings.nameNode(this.at(position));
+        if (position < this.count()) {return bindings.nameNode(this.at(position));}
         const asked: borrow<Asked | null> = this.asked;
-        if (position === this.end() && asked !== null) return asked.node;
+        if (position === this.end() && asked !== null) {return asked.node;}
         return position < this.operands.end() ? this.operands.at(position).site : this.applied.at(position).site;
     }
 
@@ -135,15 +135,15 @@ export class PrivateGroup {
 
     // Null for a constant that is not in this group.
     root(position: uint32): InstanceId | null {
-        if (position >= this.count() && position < this.operands.end()) return this.operands.at(position).root;
-        if (position >= this.operands.end() && position < this.end()) return this.applied.at(position).root;
+        if (position >= this.count() && position < this.operands.end()) {return this.operands.at(position).root;}
+        if (position >= this.operands.end() && position < this.end()) {return this.applied.at(position).root;}
         const root = this.roots.lookup(position < this.count() ? position : this.count(), 0);
         return root === null ? null : new Id<InstanceKey>(root);
     }
 
     requireRoot(position: uint32): InstanceId {
         const root = this.root(position);
-        if (root === null) throw new Error("Missing body of a request");
+        if (root === null) {throw new Error("Missing body of a request");}
         return root;
     }
 
@@ -153,12 +153,12 @@ export class PrivateGroup {
         for (let i: uint32 = 0; i < constants.count(); i += 1) {
             const id = constants.at(i);
             const position = headers.module(id);
-            if (position === null) throw new Error("Constant without a number");
+            if (position === null) {throw new Error("Constant without a number");}
             const root = group.fragment(id, this.inputs.source(id).result());
             this.roots.insert(position, 0, root.position);
         }
         const asked: borrow<Asked | null> = this.asked;
-        if (asked === null) return;
+        if (asked === null) {return;}
         const root = group.fragment(asked.owner, asked.source.result());
         const position = this.count();
         this.roots.insert(position, 0, root.position);
@@ -168,20 +168,20 @@ export class PrivateGroup {
     private numbers(headers: Headers, bodies: Bodies, group: mut<Demand>): Requests {
         let result = new Requests(this.count());
         const constants: borrow<IdList<Declaration>> = this.reached.constants;
-        for (let i: uint32 = 0; i < constants.count(); i += 1) result.collect(headers, group, constants.at(i), this.inputs.source(constants.at(i)).rows(), false);
+        for (let i: uint32 = 0; i < constants.count(); i += 1) {result.collect(headers, group, constants.at(i), this.inputs.source(constants.at(i)).rows(), false);}
         const asked: borrow<Asked | null> = this.asked;
-        if (asked !== null) result.collect(headers, group, asked.owner, asked.source.rows(), false);
+        if (asked !== null) {result.collect(headers, group, asked.owner, asked.source.rows(), false);}
         const helpers: borrow<IdList<Declaration>> = this.reached.helpers;
         for (let i: uint32 = 0; i < helpers.count(); i += 1) {
             const id = helpers.at(i);
             // A slash call is closed even inside a generic proof. Other operands wait for an application.
             const proof = generic(this.bindings, headers, id);
-            if (!proof || this.bindings.hasSlash(id)) result.collect(headers, group, id, bodies.source(id).rows(), proof);
+            if (!proof || this.bindings.hasSlash(id)) {result.collect(headers, group, id, bodies.source(id).rows(), proof);}
         }
         const waiting: borrow<List<Waiting>> = this.reached.waiting;
         for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {
             const row = rowAt(waiting, i);
-            if (row.application !== null) continue;
+            if (row.application !== null) {continue;}
             const rows: borrow<TypedRows> = bodies.source(row.owner).rows();
             result.computed(headers, group, row.owner, rows, placeOf(rows, row.place));
         }
@@ -191,17 +191,17 @@ export class PrivateGroup {
     private search(headers: mut<Headers>, bodies: mut<Bodies>, group: mut<Demand>, search: mut<Activations>, reports: mut<Reports>): boolean {
         const constants: borrow<IdList<Declaration>> = this.reached.constants;
         for (let i: uint32 = 0; i < constants.count(); i += 1) {
-            if (!search.fragment(headers, this.inputs.source(constants.at(i)), reports)) return false;
+            if (!search.fragment(headers, this.inputs.source(constants.at(i)), reports)) {return false;}
         }
         const asked: borrow<Asked | null> = this.asked;
-        if (asked !== null && !search.fragment(headers, asked.source, reports)) return false;
+        if (asked !== null && !search.fragment(headers, asked.source, reports)) {return false;}
         const helpers: borrow<IdList<Declaration>> = this.reached.helpers;
         for (let i: uint32 = 0; i < helpers.count(); i += 1) {
             const id = helpers.at(i);
-            if (generic(this.bindings, headers, id)) continue;
-            if (!search.definition(headers, bodies.source(id), reports)) return false;
+            if (generic(this.bindings, headers, id)) {continue;}
+            if (!search.definition(headers, bodies.source(id), reports)) {return false;}
         }
-        if (!bodies.texts(headers, group, search, this.reached.waiting, reports)) return false;
+        if (!bodies.texts(headers, group, search, this.reached.waiting, reports)) {return false;}
         return is<CallsAndClaims>(this.reached.extent) ? bodies.expandAll(headers, group, search, reports)
             : bodies.expand(headers, group, search, reports);
     }
@@ -218,7 +218,7 @@ export class PrivateGroup {
             const complete = this.search(headers, bodies, group, search, reports);
             reports.discardTrial(quiet);
             reports.endSearch();
-            if (!complete) return false;
+            if (!complete) {return false;}
             this.applied = move(search).finish();
         }
         const waiting: borrow<List<Waiting>> = this.reached.waiting;
@@ -235,17 +235,17 @@ export class PrivateGroup {
         bodies.begin();
         const before = reports.findingCount();
         // An instance would find a type that is wrong once more.
-        if (!headers.finishRequirements(reports) || reports.findingCount() !== before) return false;
+        if (!headers.finishRequirements(reports) || reports.findingCount() !== before) {return false;}
         this.reserve(headers, group);
-        if (!this.collect(headers, bodies, group, reports)) return false;
-        if (group.count() === 0) return true;
+        if (!this.collect(headers, bodies, group, reports)) {return false;}
+        if (group.count() === 0) {return true;}
         const constants: borrow<IdList<Declaration>> = this.reached.constants;
         for (let i: uint32 = 0; i < constants.count(); i += 1) {
-            if (!bodies.fragment(headers, group, this.inputs.source(constants.at(i)), rows, reports)) return false;
+            if (!bodies.fragment(headers, group, this.inputs.source(constants.at(i)), rows, reports)) {return false;}
         }
         const asked: borrow<Asked | null> = this.asked;
-        if (asked !== null && !bodies.fragment(headers, group, asked.source, rows, reports)) return false;
-        if (!this.lower(headers, bodies, group, rows, reports)) return false;
+        if (asked !== null && !bodies.fragment(headers, group, asked.source, rows, reports)) {return false;}
+        if (!this.lower(headers, bodies, group, rows, reports)) {return false;}
         // An evaluation cannot use what a finding left out.
         return bodies.verifyRequests(headers, group, rows, reports) && reports.findingCount() === before;
     }
@@ -263,11 +263,11 @@ export class PrivateGroup {
                 : asked !== null && asked.owner.same(owner)
                     ? input.lower(headers, group, asked.source.rows(), rows.constants, reports)
                     : input.lower(headers, group, bodies.source(owner).rows(), rows.constants, reports);
-            if (body === null) return false;
+            if (body === null) {return false;}
             bodies.operand(first, move(body));
         }
         for (let i = this.operands.end(); i < this.end(); i += 1) {
-            if (!bodies.appliedOperand(headers, group, this.applied.at(i), rows, reports)) return false;
+            if (!bodies.appliedOperand(headers, group, this.applied.at(i), rows, reports)) {return false;}
         }
         return true;
     }

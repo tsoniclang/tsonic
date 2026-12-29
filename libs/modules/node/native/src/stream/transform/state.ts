@@ -84,8 +84,8 @@ export async function waitForTurn(state: Rc<Mutex<TransformState>>, ticket: Wait
     while (true) {
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
-            if (guard.value.queue.tickets.isFirst(id)) return;
+            if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
+            if (guard.value.queue.tickets.isFirst(id)) {return;}
         }
         await wake.wait();
     }
@@ -97,10 +97,10 @@ export async function waitWriteEnded(state: Rc<Mutex<TransformState>>): Task<voi
         let ticket: WaitTicket | null = null;
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
-            if (!guard.value.writeDone) ticket = guard.value.writeWaiters.add();
+            if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
+            if (!guard.value.writeDone) {ticket = guard.value.writeWaiters.add();}
         }
-        if (ticket === null) return;
+        if (ticket === null) {return;}
         const pending = ticket.clone();
         try {
             await pending.wake.wait();
@@ -119,12 +119,12 @@ export async function waitForSpace(
         let ticket: WaitTicket | null = null;
         {
             let guard = live.value.lock();
-            if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
+            if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
             if (guard.value.output.backpressured(guard.value.highWaterMark)) {
                 ticket = guard.value.spaceWaiters.add();
             }
         }
-        if (ticket === null) return;
+        if (ticket === null) {return;}
         const pending = ticket.clone();
         try {
             await pending.wake.wait();

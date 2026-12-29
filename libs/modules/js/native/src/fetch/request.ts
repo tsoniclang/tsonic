@@ -46,15 +46,15 @@ function methodName(text: string): string {
 }
 
 function address(text: string): string {
-    if (!URL.canParse(text)) throw new Error("ERR_INVALID_ARG_VALUE: Invalid request URL");
+    if (!URL.canParse(text)) {throw new Error("ERR_INVALID_ARG_VALUE: Invalid request URL");}
     const url = new URL(text);
-    if (url.username() !== "" || url.password() !== "") throw new Error("ERR_INVALID_ARG_VALUE: Credentials in URL");
+    if (url.username() !== "" || url.password() !== "") {throw new Error("ERR_INVALID_ARG_VALUE: Credentials in URL");}
     return url.href();
 }
 
 function referrerUrl(text: string): string {
-    if (text === "") return "";
-    if (!URL.canParse(text)) throw new Error("ERR_INVALID_ARG_VALUE: Invalid request referrer");
+    if (text === "") {return "";}
+    if (!URL.canParse(text)) {throw new Error("ERR_INVALID_ARG_VALUE: Invalid request referrer");}
     return new URL(text).href();
 }
 
@@ -70,39 +70,39 @@ function requestBody(
 ): BodyHold {
     const get = method === "GET" || method === "HEAD";
     if (bytes !== null) {
-        if (get) throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");
+        if (get) {throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");}
         return new BodyHold(ReadableStream.from(move(bytes)), "");
     }
     if (init === null || init.body === null) {
-        if (base === null) return new BodyHold();
-        if (base.bodyUsed()) throw new Error("ERR_BODY_USED: The body is already in use");
+        if (base === null) {return new BodyHold();}
+        if (base.bodyUsed()) {throw new Error("ERR_BODY_USED: The body is already in use");}
         const handle = original(base);
-        if (get && handle.body.present) throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");
+        if (get && handle.body.present) {throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");}
         const stream = handle.body.body();
-        if (stream === null) return new BodyHold();
+        if (stream === null) {return new BodyHold();}
         return new BodyHold(move(stream), handle.body.type);
     }
-    if (get) throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");
-    if (is<string>(init.body)) return new BodyHold(init.body);
-    if (is<uint8[]>(init.body)) return new BodyHold(init.body);
-    if (is<FormData>(init.body)) return new BodyHold(init.body);
-    if (is<Blob>(init.body)) return new BodyHold(init.body);
-    if (init.keepalive ?? false) throw new Error("ERR_INVALID_ARG_VALUE: A stream cannot be sent with keepalive");
+    if (get) {throw new Error("ERR_INVALID_ARG_VALUE: A GET or HEAD cannot have a body");}
+    if (is<string>(init.body)) {return new BodyHold(init.body);}
+    if (is<uint8[]>(init.body)) {return new BodyHold(init.body);}
+    if (is<FormData>(init.body)) {return new BodyHold(init.body);}
+    if (is<Blob>(init.body)) {return new BodyHold(init.body);}
+    if (init.keepalive ?? false) {throw new Error("ERR_INVALID_ARG_VALUE: A stream cannot be sent with keepalive");}
     return new BodyHold(init.body.clone());
 }
 
 function signalFor(base: Request | null, init: RequestInit | null): AbortSignal {
-    if (init !== null && init.signal !== null) return linkedSignal(init.signal);
-    if (base !== null) return linkedSignal(base.signal);
+    if (init !== null && init.signal !== null) {return linkedSignal(init.signal);}
+    if (base !== null) {return linkedSignal(base.signal);}
     return linkedSignal(null);
 }
 
 function fields(base: Request | null, init: RequestInit | null, body: BodyHold): Headers {
     let out: Headers;
-    if (init !== null && init.headers !== null) out = new Headers(init.headers);
-    else if (base !== null) out = new Headers(base.headers);
-    else out = new Headers();
-    if (body.type !== "" && !out.has("content-type")) out.set("content-type", body.type);
+    if (init !== null && init.headers !== null) {out = new Headers(init.headers);}
+    else if (base !== null) {out = new Headers(base.headers);}
+    else {out = new Headers();}
+    if (body.type !== "" && !out.has("content-type")) {out.set("content-type", body.type);}
     return move(out);
 }
 
@@ -178,17 +178,17 @@ export class RequestHead {
         const body = requestBody(base, init, this.method, move(bytes));
         this.headers = fields(base, init, body);
         let replayable = true;
-        if (init !== null && init.body !== null) replayable = !is<ReadableStream>(init.body);
-        else if (!transferred && base !== null) replayable = original(base).replayable;
+        if (init !== null && init.body !== null) {replayable = !is<ReadableStream>(init.body);}
+        else if (!transferred && base !== null) {replayable = original(base).replayable;}
         this.handle = new NativeRequest(move(body), replayable);
     }
 }
 
 export function prepare(text: string, base: Request | null, init: owned<RequestInit>): RequestHead {
-    if (base !== null && base.bodyUsed()) throw new Error("ERR_BODY_USED: The body is already in use");
+    if (base !== null && base.bodyUsed()) {throw new Error("ERR_BODY_USED: The body is already in use");}
     let options = move(init);
     const body = replace(options.body, null);
-    if (is<uint8[]>(body)) return new RequestHead(text, base, options, move(body));
+    if (is<uint8[]>(body)) {return new RequestHead(text, base, options, move(body));}
     options.body = move(body);
     return new RequestHead(text, base, options, null);
 }

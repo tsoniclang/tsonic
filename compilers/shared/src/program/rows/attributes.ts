@@ -113,17 +113,17 @@ export class Attributes {
     // The marked set is also the work list. Equal layouts are never keys.
     selected(subjects: mut<PairIndex>, result: mut<List<uint32>>): void {
         const links: borrow<PairIndex | null> = this.links;
-        if (links === null) throw new Error("Missing attribute subjects");
+        if (links === null) {throw new Error("Missing attribute subjects");}
         for (let i: uint32 = 0; i < subjects.count(); i += 1) {
             const from = subjects.leftAt(i);
             for (let j: uint32 = 0; ; j += 1) {
                 const to = links.lookup(from, j);
-                if (to === null) break;
+                if (to === null) {break;}
                 subjects.insert(to, 0, 0);
             }
         }
         for (let i: uint32 = 0; i < this.count(); i += 1) {
-            if (subjects.lookup(this.at(i).subject.node.position, 0) !== null) appendRow(result, i);
+            if (subjects.lookup(this.at(i).subject.node.position, 0) !== null) {appendRow(result, i);}
         }
     }
 
@@ -132,13 +132,13 @@ export class Attributes {
 
     text(request: Attribute): string {
         const value = this.argument(request, 0).value;
-        if (is<string>(value)) return value;
+        if (is<string>(value)) {return value;}
         throw new Error("Expected a text attribute");
     }
 
     alignment(request: Attribute): uint32 {
         const value = this.argument(request, 0).value;
-        if (is<string>(value)) throw new Error("Expected an alignment");
+        if (is<string>(value)) {throw new Error("Expected an alignment");}
         return value.bits.word3;
     }
 
@@ -149,27 +149,27 @@ export class Attributes {
 
     parameter(subject: Origin, position: uint32, marker: CoreMarker): Attribute | null {
         const slot = this.parameters.lookup(subject.node.position, position);
-        if (slot === null) return null;
+        if (slot === null) {return null;}
         const index = this.marked.lookup(slot, marker.index);
         return index === null ? null : this.at(index);
     }
 
     argument(request: Attribute, index: uint32): AttributeArgument {
-        if (index >= request.count) throw new Error("No such attribute argument");
+        if (index >= request.count) {throw new Error("No such attribute argument");}
         return rowAt(this.argumentsList, request.first + index);
     }
 
     addInputs(this: mut<Attributes>, supplied: List<AttributeArgument>): Inputs {
         const first = rowCount(this.argumentsList);
         const count = rowCount(supplied);
-        for (let i: uint32 = 0; i < count; i += 1) appendRow(this.argumentsList, rowAt(supplied, i));
+        for (let i: uint32 = 0; i < count; i += 1) {appendRow(this.argumentsList, rowAt(supplied, i));}
         return new Inputs(first, count);
     }
 
     add(this: mut<Attributes>, request: Attribute): void {
         const core = request.core;
         const index = this.count();
-        if (core !== null && request.member === "") this.direct.insert(request.subject.node.position, core.index, index);
+        if (core !== null && request.member === "") {this.direct.insert(request.subject.node.position, core.index, index);}
         if (core !== null && request.parameter !== null) {
             const next = this.parameters.count();
             const slot = this.parameters.insert(request.subject.node.position, request.parameter, next);

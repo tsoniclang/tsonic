@@ -24,12 +24,12 @@ export function formatWithOptionsParts(
     let argIndex: uint32 = 0;
     while (true) {
         const code = pos.code();
-        if (code === null) break;
+        if (code === null) {break;}
         const next = pos.next() ?? end;
         if (code === 37) {
             const spec = next.code();
             if (spec !== null && (spec === 37 || (isPlaceholder(spec) && argIndex < parts.len()))) {
-                if (literalStart.compare(pos) < 0) out.push(template.slice(literalStart, pos));
+                if (literalStart.compare(pos) < 0) {out.push(template.slice(literalStart, pos));}
                 if (spec === 37) {
                     out.push("%");
                 } else {

@@ -5,7 +5,7 @@ export { fileRequest, fileRange, NativeStream, NativePort, hostWait, hostPause, 
 
 function notify(port: NativePort, drain: boolean, message: string): void {
     const fd = port.state.standardDescriptor();
-    if (fd !== null) reportStream(fd, drain, message);
+    if (fd !== null) {reportStream(fd, drain, message);}
 }
 
 export function hostTake(port: NativePort): uint8[] | null {
@@ -23,5 +23,5 @@ export async function hostWrite(port: owned<NativePort>, data: owned<uint8[]>): 
         notify(port, false, error.message);
         throw move(error);
     }
-    if (waited) notify(port, true, "");
+    if (waited) {notify(port, true, "");}
 }

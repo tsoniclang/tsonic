@@ -51,10 +51,10 @@ class Group<T> {
 
 function remove<T>(weak: Weak<Mutex<Group<T>>>): Rc<Entry<T>> | null {
     const group = weak.upgrade();
-    if (group === null) return null;
+    if (group === null) {return null;}
     let guard = group.value.lock();
     for (let i: uint32 = 0; i < guard.value.entries.len(); i += 1) {
-        if (guard.value.entries[i].value.handle.isClosed()) return guard.value.entries.remove(i);
+        if (guard.value.entries[i].value.handle.isClosed()) {return guard.value.entries.remove(i);}
     }
     return null;
 }
@@ -70,24 +70,24 @@ export class Listeners<T> implements Clone {
             const removed = remove<T>(weak);
         }));
         let guard = this.group.value.lock();
-        if (guard.value.ended) return new EventSubscription(closedSubscriptionHandle());
+        if (guard.value.ended) {return new EventSubscription(closedSubscriptionHandle());}
         guard.value.entries.push(new Rc<Entry<T>>(new Entry<T>(handle.clone(), move(call))));
         return new EventSubscription(handle);
     }
 
     private snapshot(once: boolean): Weak<Entry<T>>[] {
         let guard = this.group.value.lock();
-        if (once) guard.value.ended = true;
+        if (once) {guard.value.ended = true;}
         let result: Weak<Entry<T>>[] = [];
-        for (const entry of guard.value.entries) result.push(entry.downgrade());
+        for (const entry of guard.value.entries) {result.push(entry.downgrade());}
         return move(result);
     }
 
     emit(value: T, once: boolean): void {
         for (const item of this.snapshot(once)) {
             const entry = item.upgrade();
-            if (entry === null || entry.value.handle.isClosed()) continue;
-            if (once) entry.value.handle.close();
+            if (entry === null || entry.value.handle.isClosed()) {continue;}
+            if (once) {entry.value.handle.close();}
             try { entry.value.call(value); }
             catch (error) { reportError(move(error)); }
         }
@@ -100,6 +100,6 @@ export class Listeners<T> implements Clone {
     }
 
     end(): void {
-        for (const entry of this.detach()) entry.value.handle.close();
+        for (const entry of this.detach()) {entry.value.handle.close();}
     }
 }

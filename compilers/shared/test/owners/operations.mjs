@@ -19,7 +19,7 @@ export function body(method) {
     const inputs = args.filter(p => p.id !== "this");
     const receiver = args.find(p => p.id === "this")?.type ?? owner;
     const params = inputs.map(p => p.id + ": " + p.type);
-    if (!factory) params.unshift("view: " + receiver);
+    if (!factory) {params.unshift("view: " + receiver);}
     const target = receiver.startsWith("owned<") ? "move(view)" : "view";
     const call = ctor ? "new " + owner : (factory ? owner : target) + "." + name;
     const actuals = inputs.map(p => p.type.startsWith("owned<") ? "move(" + p.id + ")" : p.id);

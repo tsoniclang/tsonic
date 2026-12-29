@@ -11,7 +11,7 @@ await build({
         const source = new URL("../runtime/", import.meta.url), runtime = join(directory, "mojo/tsonic_runtime");
         await mkdir(runtime, { recursive: true });
         for (const name of await readdir(source, { recursive: true })) {
-            if (name.endsWith(".mojo")) await copyFile(new URL(name, source), join(runtime, basename(name)), constants.COPYFILE_EXCL);
+            if (name.endsWith(".mojo")) {await copyFile(new URL(name, source), join(runtime, basename(name)), constants.COPYFILE_EXCL);}
         }
     },
 });

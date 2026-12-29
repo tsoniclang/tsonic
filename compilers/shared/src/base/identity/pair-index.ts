@@ -51,14 +51,14 @@ export class PairIndex {
         if (width === 0) {
             for (let position: uint32 = 0; position < this.count(); position += 1) {
                 const row = rowAt(this.rows, position);
-                if (row.left === left && row.right === right) return row.value;
+                if (row.left === left && row.right === right) {return row.value;}
             }
             return null;
         }
         let link = this.heads.at(bucket(left, right, width));
         while (link !== 0) {
             const row = rowAt(this.rows, link - 1);
-            if (row.left === left && row.right === right) return row.value;
+            if (row.left === left && row.right === right) {return row.value;}
             link = row.prior;
         }
         return null;
@@ -73,17 +73,17 @@ export class PairIndex {
 
     private spread(this: mut<PairIndex>, width: uint32): void {
         this.heads = zeros(width);
-        for (let position: uint32 = 0; position < this.count(); position += 1) this.link(position);
+        for (let position: uint32 = 0; position < this.count(); position += 1) {this.link(position);}
     }
 
     pop(this: mut<PairIndex>): void {
         const count = this.count();
-        if (count === 0) invalidRange("Empty pair index");
+        if (count === 0) {invalidRange("Empty pair index");}
         const width = this.heads.count();
         if (width !== 0) {
             const row = rowAt(this.rows, count - 1);
             const index = bucket(row.left, row.right, width);
-            if (this.heads.at(index) !== count) throw new Error("The last pair is not at the head of its bucket");
+            if (this.heads.at(index) !== count) {throw new Error("The last pair is not at the head of its bucket");}
             this.heads.replace(index, row.prior);
         }
         popRow(this.rows);
@@ -91,14 +91,14 @@ export class PairIndex {
 
     insert(this: mut<PairIndex>, left: uint32, right: uint32, value: uint32): uint32 | null {
         const existing = this.lookup(left, right);
-        if (existing !== null) return existing;
+        if (existing !== null) {return existing;}
         const row = this.count();
         appendRow(this.rows, new Pair(left, right, value));
         const width = this.heads.count();
         const room = width === 0 ? few : width;
         // The width stays a power of two.
-        if (row === room && room < 0x8000_0000) this.spread(room * 2);
-        else if (width !== 0) this.link(row);
+        if (row === room && room < 0x8000_0000) {this.spread(room * 2);}
+        else if (width !== 0) {this.link(row);}
         return null;
     }
 }

@@ -86,17 +86,17 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
 function physicalLocal(tree: mut<Tree>, program: Program, uses: Uses, slot: Slot, index: uint32): Type | null {
     if (uses.walks.source(new Id<Slot>(index)) !== null) {
         const offset = new Type("usize", null, null, null);
-        if (program.types.kind(slot.type).same(kindUnion)) return new Type("Option", tree.types.add(offset), null, null);
+        if (program.types.kind(slot.type).same(kindUnion)) {return new Type("Option", tree.types.add(offset), null, null);}
         return offset;
     }
-    if (uses.presenceOnly(index)) return new Type("bool", null, null, null);
-    if (uses.measured(index)) return new Type("u32", null, null, null);
+    if (uses.presenceOnly(index)) {return new Type("bool", null, null, null);}
+    if (uses.measured(index)) {return new Type("u32", null, null, null);}
     return uses.localFrame(index) === 0 ? null : new Type("_", null, null, null);
 }
 
 function spelling(slot: Slot): string | null {
     const name = slot.name;
-    if (name === null || !(isLocal(slot) || is<InputSlot>(slot.role))) return null;
+    if (name === null || !(isLocal(slot) || is<InputSlot>(slot.role))) {return null;}
     return name.text;
 }
 
@@ -115,10 +115,10 @@ function words(body: Body, first: uint32, yields: boolean): RustNames {
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));
         const text = spelling(slot);
-        if (text === null) names.occupy("", concat("_v", decimal(first + i)));
+        if (text === null) {names.occupy("", concat("_v", decimal(first + i)));}
         else {
             names.reserve("", text);
-            if (text === "Some" || text === "None" || text === "Ok" || text === "Err" || text === "drop") names.occupy("", text);
+            if (text === "Some" || text === "None" || text === "Ok" || text === "Err" || text === "drop") {names.occupy("", text);}
         }
     }
     return move(names);
@@ -139,10 +139,10 @@ class SlotWords {
     }
 
     local(this: mut<SlotWords>, program: Program, slot: Slot, position: uint32, storage: boolean): LocalName | null {
-        if (storage) return null;
+        if (storage) {return null;}
         const input = is<InputSlot>(slot.role);
         const word = rowAt(this.authored, position);
-        if (word !== null) return new LocalName(word, input, true);
+        if (word !== null) {return new LocalName(word, input, true);}
         const role = isResult(slot) ? "result" : program.types.kind(slot.type).same(kindIndex) ? "index" : isLoop(slot) ? "item" : "value";
         return new LocalName(this.names.claim("", role), input, false);
     }
@@ -158,14 +158,14 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const forms = new Forms(program, layout);
     const form = layout.selection.bodies.form(program, bodyId);
     const result = contentType(tree, forms, form.waits && !form.yields ? program.types.argument(instance.signature.result, 0) : instance.signature.result, instance.signature.content, false);
-    if (result === null) return internal("result representation", place);
+    if (result === null) {return internal("result representation", place);}
     const first = tree.expressions.count();
     const body: borrow<Body> = instance.code.body;
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
     const receiver = environmentInput(tree, inputs, instance, layout, bodyId);
     const plan = new ConstructionPlan(instance.code, program, form.receiver);
-    if (!declareFields(tree, forms, plan, body, statements)) return internal("constructor field", place);
+    if (!declareFields(tree, forms, plan, body, statements)) {return internal("constructor field", place);}
     const fillers = new Fillers(body);
     const uses = new Uses(fillers, instance.code, program, layout, bodyId);
     const manual = manualSlots(instance.code, layout, uses);
@@ -181,31 +181,31 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const reference = whole || physical === null && references !== null && references.at(i) !== 0 && pointer(program, slot.type, mode, layout);
         const local = uses.localFrame(i);
         const type = whole ? wholeReference(tree, forms, slot) : physical === null ? contentType(tree, forms, slot.type, mode, reference) : physical;
-        if (type === null) return internal("slot representation", place);
+        if (type === null) {return internal("slot representation", place);}
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;
         const role = slot.role;
         if (is<CaptureSlot>(role) && !instance.consumes) {
-            if (receiver === null) return internal("the capture environment", place);
+            if (receiver === null) {return internal("the capture environment", place);}
             const manualCapture = slot.content.owned() && !layout.environments.reference(bodyId);
             const capture = tree.bindings.add(new Binding(0, null, manualCapture, new Member(receiver, role.position)));
-            if (layout.environments.bounded(bodyId) && pointer(program, slot.type, slot.content, layout)) tree.markReference(capture);
+            if (layout.environments.bounded(bodyId) && pointer(program, slot.type, slot.content, layout)) {tree.markReference(capture);}
             continue;
         }
         const building = frame.building(new Id<Slot>(i));
         const guards: uint32 = (building ? !frame.assembled : special && manual.at(i) === 2) ? guardedFields(program, layout, slot.type) : 0;
         const binding = tree.bindings.add(new Binding(guards, names.local(program, slot, i, special || pending || building || local > 0), special, null));
-        if (local > 1 && local !== immediateTask && local !== directSequence) statements.append(tree.addStatement(new PinnedFrame(binding, null, 0, local)));
-        if (reference) tree.markReference(binding);
-        if (building && frame.assembled || uses.choices.temporary(i)) continue;
+        if (local > 1 && local !== immediateTask && local !== directSequence) {statements.append(tree.addStatement(new PinnedFrame(binding, null, 0, local)));}
+        if (reference) {tree.markReference(binding);}
+        if (building && frame.assembled || uses.choices.temporary(i)) {continue;}
         const round: uint32 = locals.count() === 0 ? 0 : locals.at(i);
-        if (round === 0) declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(role));
-        else roundSlot(tree, frame.first + round - 1, new Parameter(binding, type), pending);
-        if (is<CaptureSlot>(role) && receiver !== null) captureField(tree, statements, receiver, role, binding);
+        if (round === 0) {declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(role));}
+        else {roundSlot(tree, frame.first + round - 1, new Parameter(binding, type), pending);}
+        if (is<CaptureSlot>(role) && receiver !== null) {captureField(tree, statements, receiver, role, binding);}
     }
-    if (!parametersOf(tree, forms, frame, instance, inputs)) return internal("input representation", place);
+    if (!parametersOf(tree, forms, frame, instance, inputs)) {return internal("input representation", place);}
     const refused = writeBody(tree, program, frame, instance.code, statements);
-    if (refused !== null) return refused;
+    if (refused !== null) {return refused;}
     const effects = routineEffects(tree, program, instance, frame, first);
     const block = tree.block(statements);
     let routine = new Routine(instance.name, tree.parameters.run(inputs), result, block, effects);
@@ -233,7 +233,7 @@ function writeBody(tree: mut<Tree>, program: Program, frame: Frame, code: Verifi
 function usesAcknowledgement(tree: Tree, first: uint32): boolean {
     for (let i: uint32 = first; i < tree.expressions.count(); i += 1) {
         const row = tree.expressions.row(i);
-        if (is<Element>(row) && row.premise !== null) return true;
+        if (is<Element>(row) && row.premise !== null) {return true;}
     }
     return false;
 }
@@ -262,18 +262,18 @@ function declareSlot(tree: mut<Tree>, statements: mut<IdList<Statement>>, variab
         statements.append(tree.addStatement(new Assign(variable.name, empty)));
     } else if (tree.bindings.at(variable.name).manual) {
         statements.append(tree.addStatement(new Storage(variable, input)));
-    } else if (!input) statements.append(tree.addStatement(new Declare(variable)));
+    } else if (!input) {statements.append(tree.addStatement(new Declare(variable)));}
 }
 
 function declareFields(tree: mut<Tree>, forms: Forms, plan: ConstructionPlan, body: Body, out: mut<IdList<Statement>>): boolean {
     const object = plan.object;
-    if (object === null || plan.fields === 0) return true;
+    if (object === null || plan.fields === 0) {return true;}
     const fields = forms.program.fieldsOf(body.slot(object).type);
-    if (fields === null) return false;
+    if (fields === null) {return false;}
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const row = forms.program.field(forms.program.at(fields, i));
         const type = contentType(tree, forms, row.type, row.content, false);
-        if (type === null) return false;
+        if (type === null) {return false;}
         const binding = tree.bindings.add(new Binding(0, "part", false, null));
         out.append(tree.addStatement(new Declare(new Parameter(binding, type))));
     }
@@ -282,12 +282,12 @@ function declareFields(tree: mut<Tree>, forms: Forms, plan: ConstructionPlan, bo
 
 function receiverOf(tree: Tree, instance: Source, type: Type): boolean {
     const item = instance.name;
-    if (!instance.signature.receiver || !is<RoutineName>(item)) return false;
+    if (!instance.signature.receiver || !is<RoutineName>(item)) {return false;}
     const owner = item.owner;
-    if (owner === null) return false;
+    if (owner === null) {return false;}
     const inner = type.inner;
     const target = concat("crate::", owner);
-    if (inner === null) return type.name === target;
+    if (inner === null) {return type.name === target;}
     return (type.name === "&" || type.name === "&mut") && tree.types.at(inner).name === target;
 }
 
@@ -304,22 +304,22 @@ function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Sou
         } else if (scoped && frame.layout.environments.group(input.type)) {
             const token = new Type(concat(frame.layout.structs.path(input.type), "<'scope, '_>"), null, null, null);
             type = new Type("&", tree.types.add(token), null, null);
-        } else if (frame.uses.whole(slot.position)) type = wholeReference(tree, forms, input);
-        else type = contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields && !lendsInput(forms.program, instance.signature, i));
-        if (type === null) return false;
-        if (type.name === "&" || type.name === "&mut") tree.markReference(frame.name(slot));
+        } else if (frame.uses.whole(slot.position)) {type = wholeReference(tree, forms, input);}
+        else {type = contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields && !lendsInput(forms.program, instance.signature, i));}
+        if (type === null) {return false;}
+        if (type.name === "&" || type.name === "&mut") {tree.markReference(frame.name(slot));}
         if (i === 0 && !frame.yields && !tree.bindings.at(frame.name(slot)).manual && receiverOf(tree, instance, type)) {
             tree.markReceiver(frame.name(slot));
         }
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }
-    if (!bodyExecutor(frame.layout.selection, frame.uses.body)) return true;
+    if (!bodyExecutor(frame.layout.selection, frame.uses.body)) {return true;}
     return callerParameter(tree, frame.layout, inputs) !== null;
 }
 
 function environmentInput(tree: mut<Tree>, inputs: mut<IdList<Parameter>>, instance: Source, layout: Layout, body: uint32): Id<Binding> | null {
     const name = instance.captures;
-    if (name === null) return null;
+    if (name === null) {return null;}
     const id = tree.bindings.add(new Binding(0, "environment", false, null));
     const path = layout.environments.lifetime(body, true) ? concat(name, "<'scope>") : name;
     const environment = new Type(path, null, null, null);

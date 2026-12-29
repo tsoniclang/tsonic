@@ -191,8 +191,8 @@ export class PayloadPart implements ImplicitlyCopyable {
 export type CleanupPart = FieldPart | ArmPart | ElementsPart | PayloadPart;
 
 export function partType(part: CleanupPart): TypeId {
-    if (is<FieldPart>(part)) return part.type;
-    if (is<ArmPart>(part)) return part.type;
+    if (is<FieldPart>(part)) {return part.type;}
+    if (is<ArmPart>(part)) {return part.type;}
     return is<ElementsPart>(part) ? part.type : part.type;
 }
 

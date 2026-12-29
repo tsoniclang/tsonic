@@ -17,9 +17,9 @@ function runAll(rows, thread = false) {
     const errors = [];
     const indexed = rows.map((row,id) => ({...row,id,thread}));
     const results = joined(indexed, (row,result) => {
-        if (result.error) errors.push(row.name + " " + result.error + " in " + result.cwd);
+        if (result.error) {errors.push(row.name + " " + result.error + " in " + result.cwd);}
     }, true);
-    if (errors.length) throw Error(errors.join("\n"));
+    if (errors.length) {throw Error(errors.join("\n"));}
     return indexed.map(row => results.get(row.id).answers);
 }
 
@@ -104,7 +104,7 @@ export function run(): int32[] {
             const text = rows[0].output.files.map(file => file.text).join("\n");
             const calls = (text.match(/try \{ F\d+\(ref v\d+\); \} catch \(Fault failure\)/g) ?? []).length;
             context.diagnostic(count + " owners, " + calls + " hook calls");
-            if (calls !== count) throw Error("Expected " + count + " calls, saw " + calls);
+            if (calls !== count) {throw Error("Expected " + count + " calls, saw " + calls);}
             return runAll(rows);
         }});
     }

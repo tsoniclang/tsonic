@@ -7,5 +7,5 @@ class Latch {
 }
 export function main(): void {
     const gate = new Latch();
-    if (!gate.open() || gate.open() || !gate.ready()) throw new Error("Latch");
+    if (!gate.open() || gate.open() || !gate.ready()) {throw new Error("Latch");}
 }

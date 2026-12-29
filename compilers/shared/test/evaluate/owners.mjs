@@ -23,27 +23,27 @@ export class Model {
     }
 
     make(type) {
-        if (type === 0) return this.draw();
-        if (type === failure) return { type };
+        if (type === 0) {return this.draw();}
+        if (type === failure) {return { type };}
         const value = { type, number: this.made.length + 1, fields: [] };
         this.made.push(value);
         this.events.push(slope + value.number);
-        for (const inner of types[type].fields) value.fields.push(this.make(inner));
+        for (const inner of types[type].fields) {value.fields.push(this.make(inner));}
         return value;
     }
     draw() {
-        if (this.position === this.draws.length) throw new TooLong();
+        if (this.position === this.draws.length) {throw new TooLong();}
         return this.draws[this.position++];
     }
     release(value) {
-        if (typeof value === "number" || types[value.type].duty === "nothing") return;
+        if (typeof value === "number" || types[value.type].duty === "nothing") {return;}
         const plain = types[value.type].duty === "plain", indexes = value.fields.map((_, at) => at);
-        const inside = order => { for (const at of [...order].reverse()) if (value.fields[at] !== null) this.release(value.fields[at]); };
+        const inside = order => { for (const at of [...order].reverse()) {if (value.fields[at] !== null) {this.release(value.fields[at]);}} };
         if (value.order !== undefined && (plain || value.fields.includes(null))) {
             value.partial = true;
             return inside(value.order);
         }
-        if (plain) return;
+        if (plain) {return;}
         this.events.push(value.number);
         inside(indexes);
     }
@@ -54,31 +54,31 @@ export class Model {
         this.slots = body.slots.map(() => null);
         this.order = [];
         let given = null;
-        body.slots.forEach(({ kind, type }, slot) => { if (kind === "input") this.slots[slot] = this.make(type); });
+        body.slots.forEach(({ kind, type }, slot) => { if (kind === "input") {this.slots[slot] = this.make(type);} });
         try {
             this.enter(0, () => this.run(body.operations));
         } catch (signal) {
-            if (signal instanceof Failure) this.events.push(-1);
-            else if (!(signal instanceof Left)) throw signal;
-            else given = signal.slot;
+            if (signal instanceof Failure) {this.events.push(-1);}
+            else if (!(signal instanceof Left)) {throw signal;}
+            else {given = signal.slot;}
         }
-        if (given !== null && this.slots[given] !== null) this.release(this.slots[given]);
+        if (given !== null && this.slots[given] !== null) {this.release(this.slots[given]);}
     }
     at([slot, ...fields]) { return fields.reduce((value, at) => value.fields[at], this.slots[slot]); }
     put([slot, ...fields], value) {
         if (fields.length === 0) {
             this.slots[slot] = value;
             this.order = this.order.filter(other => other !== slot);
-            if (value !== null && this.body.slots[slot].kind === "temporary") this.order.push(slot);
+            if (value !== null && this.body.slots[slot].kind === "temporary") {this.order.push(slot);}
             return;
         }
         const parent = this.at([slot, ...fields.slice(0, -1)]), last = fields.at(-1);
-        if (parent.order !== undefined && value !== null && parent.fields[last] === null) parent.order.push(last);
+        if (parent.order !== undefined && value !== null && parent.fields[last] === null) {parent.order.push(last);}
         parent.fields[last] = value;
     }
     take(slot) {
         const value = this.slots[slot];
-        if (value === null) throw new Error("Slot " + slot + " is empty");
+        if (value === null) {throw new Error("Slot " + slot + " is empty");}
         this.put([slot], null);
         return value;
     }
@@ -86,31 +86,31 @@ export class Model {
     // Temporaries from the last one that was filled, then the names from the last one.
     enter(mark, run) {
         const { slots } = this.body, mine = slot => (slots[slot].scope ?? 0) === mark;
-        slots.forEach(({ kind }, slot) => { if (mine(slot) && kind !== "input") this.put([slot], kind === "error" ? this.make(failure) : null); });
+        slots.forEach(({ kind }, slot) => { if (mine(slot) && kind !== "input") {this.put([slot], kind === "error" ? this.make(failure) : null);} });
         const end = given => {
             const names = slots.map((_, slot) => slot).filter(slot => slots[slot].kind !== "temporary").reverse();
             for (const slot of [...[...this.order].reverse(), ...names]) {
-                if (!mine(slot) || this.slots[slot] === null || slots[slot].kind === "loan" || slot === given) continue;
+                if (!mine(slot) || this.slots[slot] === null || slots[slot].kind === "loan" || slot === given) {continue;}
                 this.release(this.take(slot));
             }
         };
         try {
             run();
         } catch (signal) {
-            if (!(signal instanceof TooLong)) end(signal.slot ?? null);
+            if (!(signal instanceof TooLong)) {end(signal.slot ?? null);}
             throw signal;
         }
         end(null);
     }
     run(block) {
         for (const row of block) {
-            if (this.steps++ > 1000 || this.events.length > room / 8) throw new TooLong();
+            if (this.steps++ > 1000 || this.events.length > room / 8) {throw new TooLong();}
             this[row.kind](row);
         }
     }
     store(place, value) {
         const old = this.at(place);
-        if (old !== null) this.release(old);
+        if (old !== null) {this.release(old);}
         this.put(place, value);
     }
 
@@ -132,32 +132,32 @@ export class Model {
     complete(row) { delete this.slots[row.to].order; }
     arithmetic(row) {
         const left = this.slots[row.left], right = this.slots[row.right];
-        if (row.divide && right === 0) throw new Failure();
+        if (row.divide && right === 0) {throw new Failure();}
         const value = row.divide ? left / right : left + right;
         this.put([row.to], value | 0);
     }
     // The other function fails if it gets zero. It releases its inputs in any case, and has made its result before.
     call(row) {
-        const inputs = (row.inputs ?? []).map(slot => this.take(slot)), end = () => { for (const value of inputs.reverse()) this.release(value); };
+        const inputs = (row.inputs ?? []).map(slot => this.take(slot)), end = () => { for (const value of inputs.reverse()) {this.release(value);} };
         if (row.instance === 1 && this.draw() === 0) {
             end();
             throw new Failure();
         }
         const value = (row.to ?? null) === null ? null : this.make(this.body.slots[row.to].type);
         end();
-        if (value !== null) this.put([row.to], value);
+        if (value !== null) {this.put([row.to], value);}
     }
     scope(row) { this.enter(row.mark, () => this.run(row.body)); }
     choose(row) { this.run(this.slots[row.test] === 0 ? row.yes : row.no); }
     fixed(row) { this.run(row.test ? row.yes : row.no); }
     loop(row) {
         for (;;) {
-            if (this.steps++ > 1000) throw new TooLong();
+            if (this.steps++ > 1000) {throw new TooLong();}
             try {
                 this.run(row.body);
             } catch (signal) {
-                if (!(signal instanceof Left) || signal.mark !== row.mark) throw signal;
-                if (signal.kind === "break") return;
+                if (!(signal instanceof Left) || signal.mark !== row.mark) {throw signal;}
+                if (signal.kind === "break") {return;}
             }
             this.run(row.step);
         }
@@ -167,16 +167,16 @@ export class Model {
         let waiting = null;
         const attempt = block => {
             try { this.run(block); } catch (signal) {
-                if (signal instanceof TooLong) throw signal;
+                if (signal instanceof TooLong) {throw signal;}
                 return signal;
             }
             return null;
         };
         waiting = attempt(row.body);
-        if (waiting instanceof Failure && row.handler) waiting = attempt(row.handler);
+        if (waiting instanceof Failure && row.handler) {waiting = attempt(row.handler);}
         const taken = row.finalizer ? attempt(row.finalizer) : null, given = waiting?.slot ?? null;
-        if (taken !== null && given !== null && !this.body.building) this.release(this.take(given));
-        if (taken ?? waiting) throw taken ?? waiting;
+        if (taken !== null && given !== null && !this.body.building) {this.release(this.take(given));}
+        if (taken ?? waiting) {throw taken ?? waiting;}
     }
     break(row) { throw new Left("break", row.mark); }
     continue(row) { throw new Left("continue", row.mark); }
@@ -198,10 +198,10 @@ export class Tape {
         this.failure = program.failure();
         this.functions = new Map();
         this.types = [int32];
-        types.forEach((_, type) => { if (type === failure) this.types.push(this.failure); else if (type !== 0) this.declare(type); });
+        types.forEach((_, type) => { if (type === failure) {this.types.push(this.failure);} else if (type !== 0) {this.declare(type);} });
         this.drawing = this.draw();
         this.makers = [this.drawing];
-        types.forEach((_, type) => { if (type !== 0) this.makers.push(type === failure ? this.failing() : this.maker(type)); });
+        types.forEach((_, type) => { if (type !== 0) {this.makers.push(type === failure ? this.failing() : this.maker(type));} });
     }
     part(place, at) { return [...place, field(at, [this.program.uint32, this.items, this.program.int32, this.program.uint32][at])]; }
     lend(code, place) { return code.lend(code.temporary(this.type, "change"), place); }
@@ -209,8 +209,8 @@ export class Tape {
     add(code, place, type) { const one = { constant: this.program.number(1, type) }; code.write(place, code.compute(code.temporary(this.program[type]), "Add", place, one, { type })); }
     note(code, place, value) {
         const { int32, uint32 } = this.program, at = code.copy(code.temporary(uint32), this.part(place, 0)), item = [...this.part(place, 1), element(at, int32)];
-        if (typeof value === "number") code.writeConstant(item, this.program.number(value));
-        else code.write(item, code.copy(code.temporary(int32), value));
+        if (typeof value === "number") {code.writeConstant(item, this.program.number(value));}
+        else {code.write(item, code.copy(code.temporary(int32), value));}
         this.add(code, this.part(place, 0), "uint32");
     }
 
@@ -218,7 +218,7 @@ export class Tape {
         const { program } = this, { fields, duty } = types[type], content = Object.fromEntries(fields.map((inner, at) => ["f" + at, this.types[inner]]));
         const owner = program.record("Type" + type, { ...content, number: program.int32, tape: this.holder });
         this.types.push(owner);
-        if (duty !== "release") return;
+        if (duty !== "release") {return;}
         const code = program.code(), it = code.input(owner, "change"), place = [it, target(owner)];
         this.note(code, [...place, field(fields.length + 1, this.holder), field(0, this.type), target(this.type)], [...place, field(fields.length, program.int32)]);
         program.cleanup(owner, [...fields.entries()].filter(([, inner]) => owns(inner)).map(([at, inner]) => [at, this.types[inner]]).reverse(), code.done("close" + type));
@@ -268,17 +268,17 @@ export class Tape {
     callee(row, body) {
         const inputs = (row.inputs ?? []).map(slot => body.slots[slot].type), result = (row.to ?? null) === null ? null : body.slots[row.to].type;
         const key = [row.instance, result, ...inputs].join(" ");
-        if (!this.functions.has(key)) this.functions.set(key, this.function(row.instance === 1, inputs, result));
+        if (!this.functions.has(key)) {this.functions.set(key, this.function(row.instance === 1, inputs, result));}
         return this.functions.get(key);
     }
     function(fails, inputs, result) {
         const { program } = this, code = program.code(), place = [code.input(this.type, "change"), target(this.type)];
-        for (const type of inputs) code.input(this.types[type]);
+        for (const type of inputs) {code.input(this.types[type]);}
         if (fails) {
             const drawn = code.call(this.drawing, [this.lend(code, place)], code.temporary(program.int32));
             code.choose([code.compare(code.temporary(program.truth), "equal", [drawn], 0)], () => this.fail(code));
         }
-        if (result === null) return code.done("function");
+        if (result === null) {return code.done("function");}
         const out = code.output(this.types[result]);
         code.leave(out, code.call(this.makers[result], [this.lend(code, place)], code.temporary(this.types[result])));
         return code.done("function", out);
@@ -297,7 +297,7 @@ export class Tape {
     // Runs each body from its own position in the draws, and gives the events of all.
     events(runs) {
         const { program } = this, code = program.code(), out = code.output(this.type), made = code.begin(code.temporary(this.type));
-        for (const [at, type] of [[0, "uint32"], [2, "int32"], [3, "uint32"]]) code.writeConstant([made, field(at, program[type])], program.number(0, type));
+        for (const [at, type] of [[0, "uint32"], [2, "int32"], [3, "uint32"]]) {code.writeConstant([made, field(at, program[type])], program.number(0, type));}
         code.write([made, field(1, this.items)], code.fill(code.temporary(this.items)));
         code.complete(made);
         const tape = code.local(this.type);
@@ -309,7 +309,7 @@ export class Tape {
         const end = code.leave(out, code.move(code.temporary(this.type), [tape]));
         code.facts({});
         const value = program.value(code.done("start", out));
-        if (!Array.isArray(value)) throw new Error("The outcome is " + value);
+        if (!Array.isArray(value)) {throw new Error("The outcome is " + value);}
         return Array.from({ length: value[0] }, (_, at) => value[1].filled[at] ?? 0);
     }
 }
@@ -331,7 +331,7 @@ class Writer {
     // The slots of a scope, in the order of the body.
     open(mark) {
         this.body.slots.forEach(({ kind, type = 0, scope = 0 }, slot) => {
-            if (scope !== mark) return;
+            if (scope !== mark) {return;}
             const made = { input: "input", result: "output", local: "local", temporary: "temporary", loan: "temporary", error: "error", pending: "error" }[kind];
             if (made === "error") { this.slots[slot] = this.code.error(this.tape.types[type]); return; }
             this.slots[slot] = this.code[made](this.tape.types[type], kind === "loan" ? "read" : "value");
@@ -340,10 +340,10 @@ class Writer {
     at(place) {
         const [slot, ...fields] = list(place), steps = [this.slots[slot]];
         let { type } = this.body.slots[slot];
-        for (const at of fields) steps.push(field(at, this.tape.types[type = types[type].fields[at]]));
+        for (const at of fields) {steps.push(field(at, this.tape.types[type = types[type].fields[at]]));}
         return steps;
     }
-    block(rows) { for (const row of rows) this[row.kind](row); }
+    block(rows) { for (const row of rows) {this[row.kind](row);} }
 
     copy(row) { this.code.copy(this.slots[row.to], this.at(row.from)); }
     move(row) { this.code.move(this.slots[row.to], this.at(row.from)); }
@@ -376,5 +376,5 @@ class Writer {
     }
     break(row) { this.code.break(this.loops.get(row.mark)); }
     continue(row) { this.code.continue(this.loops.get(row.mark)); }
-    throw(row) { if (this.body.slots[row.error].type === failure) this.code.raise(this.slots[row.error]); else this.tape.fail(this.code); }
+    throw(row) { if (this.body.slots[row.error].type === failure) {this.code.raise(this.slots[row.error]);} else {this.tape.fail(this.code);} }
 }

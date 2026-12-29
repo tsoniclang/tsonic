@@ -138,8 +138,8 @@ export function failedReplacement(): boolean {
     const code = source.request();
     const now = slotCell(machine, code, slot(0)).value;
     const used = slotCell(machine, code, slot(1)).value;
-    if (!is<Escaped>(result) || result.fault.label !== faultBounds.label || used !== null) return false;
-    if (!is<Id<ObjectMark>>(now)) return false;
+    if (!is<Escaped>(result) || result.fault.label !== faultBounds.label || used !== null) {return false;}
+    if (!is<Id<ObjectMark>>(now)) {return false;}
     return now.position === next.position;
 }
 
@@ -162,10 +162,10 @@ export function scalarPositions(): boolean {
     const step = new Advance(slot(1), new Character(slot(2)), new Block(0, 0));
     const code = source.request();
     for (let i: uint32 = 0; i < 3; i += 1) {
-        if (!advance(machine, source, account, code, step)) return false;
+        if (!advance(machine, source, account, code, step)) {return false;}
         const value = slotCell(machine, code, slot(2)).value;
         const expected: uint32 = i === 0 ? 65 : i === 1 ? 128512 : 233;
-        if (!is<Scalar>(value) || value.bits.word3 !== expected) return false;
+        if (!is<Scalar>(value) || value.bits.word3 !== expected) {return false;}
     }
     return !advance(machine, source, account, code, step);
 }

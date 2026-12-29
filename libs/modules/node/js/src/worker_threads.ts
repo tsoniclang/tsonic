@@ -242,7 +242,7 @@ export function parentPort(): MessagePort | null {
 
 export function workerData(): string | uint8[] | null {
     const payload = workerDataPayload();
-    if (payload === null) return null;
+    if (payload === null) {return null;}
     return ownedMessage(payload);
 }
 
@@ -257,9 +257,9 @@ function portsFromHandles(handles: MessagePortHandle[]): MessagePort[] {
 
 function ownedMessage(value: HostPayload): string | uint8[] {
     const text = value.text();
-    if (text !== null) return text;
+    if (text !== null) {return text;}
     const bytes = value.bytes();
-    if (bytes === null) throw new Error("ERR_INVALID_ARG_TYPE: Missing message payload");
+    if (bytes === null) {throw new Error("ERR_INVALID_ARG_TYPE: Missing message payload");}
     return move(bytes);
 }
 

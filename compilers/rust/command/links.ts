@@ -22,10 +22,10 @@ import { linkApplication, linkClass, linkField, linkTrait, linkCloneOn, linkMark
 export function reportEmission(output: mut<Output>, reason: Refusal): void {
     const site = reason.site;
     if (reason.code === internalCode) {
-        if (site === null) output.fail(reason.message);
-        else output.fail(`${reason.message} at ${site.instance}/${site.source} (offset ${site.start})`);
-    } else if (site === null) output.refuse(reason.code, reason.message);
-    else output.refuseAt(site.instance, site.source, site.start, reason.code, reason.message);
+        if (site === null) {output.fail(reason.message);}
+        else {output.fail(`${reason.message} at ${site.instance}/${site.source} (offset ${site.start})`);}
+    } else if (site === null) {output.refuse(reason.code, reason.message);}
+    else {output.refuseAt(site.instance, site.source, site.start, reason.code, reason.message);}
 }
 
 export class Bindings {
@@ -37,7 +37,7 @@ export class Bindings {
         for (let i: uint32 = 0; i < program.externals(); i += 1) {
             const id = program.external(new Id<ExternalKey>(i)).rules.id;
             const link = reader.find(id);
-            if (link !== null && (link.immediate === "io" || link.error === "io")) options.links.nativeIo(id);
+            if (link !== null && (link.immediate === "io" || link.error === "io")) {options.links.nativeIo(id);}
         }
         const selected = selectExports(program, options);
         if (is<Refusal>(selected)) {
@@ -55,15 +55,15 @@ export class Bindings {
                     output.refuseAt(site.instance, site.source, site.start, "RUST_ATTRIBUTE", "Native Rust already exports the C symbol " + name);
                 }
             }
-            if (!row.library) continue;
+            if (!row.library) {continue;}
             const marker = reader.marker(row.marker);
-            if (marker !== null) linkMarker(options, row.marker, marker.path, marker.derive);
+            if (marker !== null) {linkMarker(options, row.marker, marker.path, marker.derive);}
         }
         this.types(program, reader, options, output);
         for (let i: uint32 = 0; i < selected.providers.externals.count(); i += 1) {
             const key = selected.providers.externals.at(i);
             const row = program.external(key);
-            if (row.rules.effects.runtime !== null) continue;
+            if (row.rules.effects.runtime !== null) {continue;}
             const link = reader.find(row.rules.id);
             if (link !== null) {
                 const closed = importedMember(program, row, reader, link);
@@ -79,9 +79,9 @@ export class Bindings {
         for (let i: uint32 = 0; i < selected.types.count(); i += 1) {
             const type = selected.types.at(i);
             const layout: borrow<ClassLayout | null> = program.classLayout(type);
-            if (layout === null || layout.form.runtime !== null) continue;
+            if (layout === null || layout.form.runtime !== null) {continue;}
             const id = layout.form.external;
-            if (id === null) continue;
+            if (id === null) {continue;}
             const known = types.get(id);
             if (known !== null) {
                 this.classes[known].uses.add(type);
@@ -97,7 +97,7 @@ export class Bindings {
         for (const entry of this.classes) {
             const site = entry.site;
             const link = reader.find(site.id);
-            if (link === null) continue;
+            if (link === null) {continue;}
             for (const type of entry.uses) {
                 const problem = classFields(program, type, link);
                 if (!problem.isEmpty) {
@@ -106,13 +106,13 @@ export class Bindings {
                 }
             }
             linkClass(options, site.id, link.path);
-            for (const index of link.cloneOn) linkCloneOn(options, site.id, index);
-            for (const trait of link.traits) linkTrait(options, site.id, trait);
-            for (const field of link.fields) linkField(options, site.id, field.source, field.native, field.storage);
+            for (const index of link.cloneOn) {linkCloneOn(options, site.id, index);}
+            for (const trait of link.traits) {linkTrait(options, site.id, trait);}
+            for (const field of link.fields) {linkField(options, site.id, field.source, field.native, field.storage);}
             for (const bound of link.bounds) {
                 for (let j: uint32 = 0; j < link.parameters.count; j += 1) {
                     const at = bound.start.after(link.parameters[j] + ":");
-                    if (at !== null) linkBound(options, site.id, j, bound.slice(at));
+                    if (at !== null) {linkBound(options, site.id, j, bound.slice(at));}
                 }
             }
         }
@@ -134,11 +134,11 @@ function ownerArguments(program: Program, row: External): string[] {
 function importedMember(program: Program, row: External, reader: Reader, link: Link): Match {
     const owner = row.application.owner;
     const params = actuals(program, row);
-    if (owner === null || program.types.argumentCount(owner) === 0) return closeLink(link, params);
+    if (owner === null || program.types.argumentCount(owner) === 0) {return closeLink(link, params);}
     const layout: borrow<ClassLayout | null> = program.classLayout(owner);
     const id = layout === null ? null : layout.form.external;
     const typeLink = id === null ? null : reader.find(id);
-    if (typeLink === null) return new Match(null, link.path + ": missing generic owner");
+    if (typeLink === null) {return new Match(null, link.path + ": missing generic owner");}
     return closeMember(link, params, typeLink, ownerArguments(program, row));
 }
 
@@ -165,7 +165,7 @@ function supply(options: mut<RustOptions>, program: Program, key: ExternalId, ma
     }
     for (const index of link.requiresDuring) {
         const row = program.external(key);
-        if (duringOnly(row, index)) continue;
+        if (duringOnly(row, index)) {continue;}
         const site = siteOf(program, row.origin);
         output.refuseAt(site.instance, site.source, site.start, "RUST_LINK", "A retained native callback needs an explicit 'static bound");
         return;
@@ -180,14 +180,14 @@ function supply(options: mut<RustOptions>, program: Program, key: ExternalId, ma
         }
     }
     linkApplication(options, program, key.position, link.path);
-    if (link.requiresLoop) linkLoop(options, key.position);
-    for (const value of link.conversions) linkValue(options, value);
+    if (link.requiresLoop) {linkLoop(options, key.position);}
+    for (const value of link.conversions) {linkValue(options, value);}
     linkNeeds(options, link.immediate, link.waits ? link.error : null, null, link.unsafe ? "unsafe" : "safe");
 }
 
 function classFields(program: Program, type: TypeId, link: Link): string {
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
-    if (layout === null || layout.fields.count === 0) return "";
+    if (layout === null || layout.fields.count === 0) {return "";}
     let args: string[] = [];
     for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
         args.add(textOfType(program, program.types.argument(type, i)));
@@ -195,7 +195,7 @@ function classFields(program: Program, type: TypeId, link: Link): string {
     let fields: { name: string, type: string }[] = [];
     for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
         const field = program.field(program.at(layout.fields, i));
-        if (!field.restricted) fields.add({ name: field.name, type: textOfType(program, field.type) });
+        if (!field.restricted) {fields.add({ name: field.name, type: textOfType(program, field.type) });}
     }
     return compareClass(link, args, fields);
 }

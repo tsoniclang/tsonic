@@ -17,7 +17,7 @@ function releasesAt(count) {
         "function check(stop: int32, id: int32): void { if (stop === id) throw new Error(\"body\"); }",
         "export function run(stop: int32): void {",
     ];
-    for (let i = 1; i <= count; i++) source.push("    const p" + i + " = new Part(" + i + ");", "    check(stop, " + i + ");");
+    for (let i = 1; i <= count; i++) {source.push("    const p" + i + " = new Part(" + i + ");", "    check(stop, " + i + ");");}
     source.push("}");
     const { projects } = projectsOf({ source, turn: true, accepted: ["run"], library: true });
     const entry = projects[0].files.find(file => file.path.endsWith("/entry.mojo")).text;
@@ -33,7 +33,7 @@ test("the size of a run of releases grows at most linearly per exit", context =>
     for (const count of [10, 20, 40]) {
         const lines = releasesAt(count), perExit = lines / (count + 1);
         context.diagnostic(count + " owners, " + lines + " lines");
-        if (previous !== undefined) assert.ok(perExit <= 2 * previous, "more than twice the lines per exit");
+        if (previous !== undefined) {assert.ok(perExit <= 2 * previous, "more than twice the lines per exit");}
         previous = perExit;
     }
 });
@@ -155,7 +155,7 @@ export function main(): void {
     assert.match(optional, /if value is None:[\s\S]*return[\s\S]*unsafe_take\(\)[\s\S]*release_\d+\(inner\^\)/);
     assert.match(shared, /startshared\(value\^, \d+\)[\s\S]*if releases is None:[\s\S]*return[\s\S]*runsteps\(releases\.unsafe_value\(\)\)/);
     assert.match(item, /releaseshared\(value\^\)/);
-    for (const entry of [optional, shared, item]) assert.doesNotMatch(entry, /Releases\(/);
+    for (const entry of [optional, shared, item]) {assert.doesNotMatch(entry, /Releases\(/);}
     const program = buildMojo(join(output.folder, "start.mojo"), ["-I", output.folder]);
     const { code, errors } = limited(program, []);
     assert.equal(code, 0, errors);
@@ -283,8 +283,8 @@ function narrowed(type, initial, action, explicit) {
         result: ["return " + value + ";"],
     };
     const source = [];
-    if (action === "field") source.push(`class Box { field: ${type}; constructor() { this.field = ${initial}; } }`);
-    if (action === "argument") source.push(`function consume(x: owned<${type}>): ${type} { return move(x); }`);
+    if (action === "field") {source.push(`class Box { field: ${type}; constructor() { this.field = ${initial}; } }`);}
+    if (action === "argument") {source.push(`function consume(x: owned<${type}>): ${type} { return move(x); }`);}
     return source.concat([
         `function make(present: boolean): ${type} | null { if (!present) return null; return ${initial}; }`,
         `export function run(present: boolean): ${returns} {`,

@@ -12,9 +12,9 @@ export async function checked(text, rules) {
 export function selected(program, names) {
     const choices = api.createChoices();
     if (names) {
-        for (const name of names) api.selectName(choices, 0, name);
+        for (const name of names) {api.selectName(choices, 0, name);}
     } else {
-        for (const [position] of api.programEntries(program).entries()) api.selectEntry(choices, position);
+        for (const [position] of api.programEntries(program).entries()) {api.selectEntry(choices, position);}
     }
     return prepared(api, program, choices);
 }
@@ -23,7 +23,7 @@ export async function compile(source, { names, rules, worker = false } = {}) {
     const program = await checked(source, rules);
     const request = selected(program, names);
     const options = api.createOptions(worker);
-    for (const { id, name } of providers(api, request)) api.linkFunction(options, id, "native", "../provided.mjs", "named", name);
+    for (const { id, name } of providers(api, request)) {api.linkFunction(options, id, "native", "../provided.mjs", "named", name);}
     return emitted(api, request, options);
 }
 

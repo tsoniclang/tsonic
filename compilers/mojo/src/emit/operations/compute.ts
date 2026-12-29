@@ -41,7 +41,7 @@ function compared(frame: mut<Frame>, source: Source, operation: Compare): Expres
     const left = operand(frame, source, operation.left);
     const right = operand(frame, source, operation.right);
     const operator = relation(operation.relation);
-    if (is<NumericDomain>(subject)) return operands(frame.link, subject, operator, left, right);
+    if (is<NumericDomain>(subject)) {return operands(frame.link, subject, operator, left, right);}
     if (is<PlainSubject>(subject) && subject.same(compareIdentity)) {
         const place = operation.left;
         if (!is<Id<Constant>>(place)) {
@@ -62,9 +62,9 @@ function compared(frame: mut<Frame>, source: Source, operation: Compare): Expres
 }
 
 export function compute(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Compute): void {
-    if (is<Bound>(operation)) return bound(frame, source, id, operation);
-    if (is<Test>(operation)) return test(frame, source, variables, operation);
-    if (!is<Arithmetic | Unary | Compare | Not | Convert>(operation)) throw new Error("Expected a closed computation");
+    if (is<Bound>(operation)) {return bound(frame, source, id, operation);}
+    if (is<Test>(operation)) {return test(frame, source, variables, operation);}
+    if (!is<Arithmetic | Unary | Compare | Not | Convert>(operation)) {throw new Error("Expected a closed computation");}
     simple(frame, source, variables, id, operation);
 }
 
@@ -77,14 +77,14 @@ function simple(frame: mut<Frame>, source: Source, variables: Variables, id: Ope
 }
 
 function resultSlot(operation: Arithmetic | Unary | Compare | Not | Convert): SlotId {
-    if (is<Arithmetic>(operation)) return operation.result;
-    if (is<Unary>(operation)) return operation.result;
-    if (is<Compare>(operation)) return operation.result;
+    if (is<Arithmetic>(operation)) {return operation.result;}
+    if (is<Unary>(operation)) {return operation.result;}
+    if (is<Compare>(operation)) {return operation.result;}
     return is<Not>(operation) ? operation.result : operation.result;
 }
 
 function valueOf(frame: mut<Frame>, source: Source, id: OperationId, operation: Arithmetic | Unary | Compare | Not | Convert): ExpressionId {
-    if (is<Compare>(operation)) return compared(frame, source, operation);
+    if (is<Compare>(operation)) {return compared(frame, source, operation);}
     if (is<Not>(operation)) {
         const value = operand(frame, source, operation.operand);
         return negated(frame.link.tree, value);
@@ -92,20 +92,20 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId, operation: 
     const device = frame.link.gpu.device !== null;
     if (is<Arithmetic>(operation)) {
         const divide = operation.operator.same(opDivide) || operation.operator.same(opRemainder);
-        if (device && operation.fails && !divide) return deviceNumber(frame, source, id, operation);
+        if (device && operation.fails && !divide) {return deviceNumber(frame, source, id, operation);}
         const left = operand(frame, source, operation.left);
         const right = operand(frame, source, operation.right);
-        if (device && operation.fails) return division(frame, source, operation, left, right);
+        if (device && operation.fails) {return division(frame, source, operation, left, right);}
         const place = placeOf(frame, source, id, operation.fails);
         return arithmetic(frame.link, operation, left, right, place);
     }
     if (is<Convert>(operation)) {
-        if (device && operation.fails) return deviceNumber(frame, source, id, operation);
+        if (device && operation.fails) {return deviceNumber(frame, source, id, operation);}
         const value = operand(frame, source, operation.operand);
         const place = placeOf(frame, source, id, operation.fails);
         return convert(frame.link, operation, value, place);
     }
-    if (device && operation.fails) return deviceNumber(frame, source, id, operation);
+    if (device && operation.fails) {return deviceNumber(frame, source, id, operation);}
     const value = operand(frame, source, operation.operand);
     const place = placeOf(frame, source, id, operation.fails);
     return single(frame.link, operation, value, place);

@@ -30,7 +30,7 @@ test("project checks require every answer, output and successful client", () => 
     for (const change of [{ failed: "Expired activation" }, { outcome: undefined }, { refused: "JS_EXPORT" }, { output: undefined },
         { outcome: { accepted: ["g"] } }, { outcome: { refused: [] } }, { runs: [] }, { runs: [...good.runs, ...good.runs] },
         { runs: [{ status: 1, output: good.runs[0].output }] }, { runs: [{ status: 0, output: "bad" }] },
-        { runs: [{ status: 0, output: '{"gives":2}\n' }] }]) assert.equal(result({ ...good, ...change }), "differ", JSON.stringify(change));
+        { runs: [{ status: 0, output: '{"gives":2}\n' }] }]) {assert.equal(result({ ...good, ...change }), "differ", JSON.stringify(change));}
     assert.match(costTable([judge(project, undefined), judge(project, good)], true), /one\/project/);
 });
 
@@ -44,7 +44,7 @@ test("a missing, extra or displaced finding, changed limit or invalid field fail
     ]) {
         const project = observed({ source: "x", ...outcome });
         assert.equal(judge(project, { outcome }).result, "agree");
-        for (const changed of changes) assert.equal(judge(project, { outcome: changed }).result, "differ");
+        for (const changed of changes) {assert.equal(judge(project, { outcome: changed }).result, "differ");}
         assert.equal(judge(project, made).result, "differ");
     }
 });
@@ -54,7 +54,7 @@ test("a provider is linked once by the selected id and the declared source and s
     const row = { source: "clock.ts", specifier: "./clock.mjs", symbol: "tick" };
     link(api, 1, sites, [row, { ...row, source: "other.ts" }, { ...row, symbol: "other" }]);
     assert.deepEqual(calls, [[1, "selected", "native", "./clock.mjs", "named", "tick"]]);
-    for (const rows of [[], [row, row]]) assert.throws(() => link(api, 1, sites, rows), /one project link/);
+    for (const rows of [[], [row, row]]) {assert.throws(() => link(api, 1, sites, rows), /one project link/);}
 });
 
 test("an independent observation checks calls and every additional client", () => {
@@ -83,14 +83,14 @@ test("the catalog keeps all fixed seeds and checks each of the four calls", asyn
     const refused = rows.filter(project => judge(project, { outcome: { refused: [{ code: "LOAN02" }] } }).result === "agree");
     assert.equal(refused.length, 365);
     for (const row of [made, { failed: "no result" }, { outcome: { limited: {} } }, { outcome: { refused: [] } },
-        { outcome: { refused: [{ code: "LOAN02" }] }, output: made.output }]) assert.equal(judge(refused[0], row).result, "differ");
+        { outcome: { refused: [{ code: "LOAN02" }] }, output: made.output }]) {assert.equal(judge(refused[0], row).result, "differ");}
     const project = await read(projects, "closures/1");
     assert.equal(project.modules[0].bytes.toString(), closureText(1));
     // Seed 1 reads p.n twice, leaves p unchanged and returns 3a from f.
     const expected = [102, 102, 607, 607];
     const check = numbers => judge(project, { ...made, runs: [{ status: 0, output: numbers.join("\n") + "\n" }] }).result;
     assert.equal(check(expected), "agree");
-    for (const [i, n] of expected.entries()) assert.equal(check(expected.with(i, n + 1)), "differ");
+    for (const [i, n] of expected.entries()) {assert.equal(check(expected.with(i, n + 1)), "differ");}
     assert.equal(check(expected.slice(1)), "differ");
     assert.equal(check([...expected, 1]), "differ");
 });
@@ -103,7 +103,7 @@ test("every case and the example program are projects, and names choose groups a
     for (const name of [...chosen(names, ["examples"]), "cases/failure/releases/order:owners-end-between-error-handler"]) {
         const { modules, roots, files, runs } = await projects.get(name)();
         assert.ok(modules.length > 0 && roots.length > 0, name);
-        for (const { arguments: words } of runs) assert.ok(files[words[0]] !== undefined || words[0].startsWith("out/"), name);
+        for (const { arguments: words } of runs) {assert.ok(files[words[0]] !== undefined || words[0].startsWith("out/"), name);}
     }
 });
 
@@ -202,5 +202,5 @@ test("a project observes each result in call order, including tasks and failures
 test("a number always selects the same program with closures", () => {
     const texts = Array.from({ length: 200 }, (_, seed) => closureText(seed + 1));
     assert.deepEqual(texts, texts.map((_, seed) => closureText(seed + 1)));
-    for (const part of ["move((): void", "twice(", "with2(", "for (let", "s += eat(move("]) assert.ok(texts.filter(text => text.split("\n").at(-2).includes(part)).length > 20, part);
+    for (const part of ["move((): void", "twice(", "with2(", "for (let", "s += eat(move("]) {assert.ok(texts.filter(text => text.split("\n").at(-2).includes(part)).length > 20, part);}
 });

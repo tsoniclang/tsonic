@@ -27,7 +27,7 @@ export function owners(modules, sources) {
     for (const { path, text } of modules) {
         const names = [...text.matchAll(/^(?:export )?(?:async )?function (\S+?)\(/gm)].map(found => found[1]).filter(name => !name.startsWith("$"));
         const possible = sources.filter(source => names.length > 0 && names.every(name => declares(source, name)));
-        if (possible.length > 0) result.set(path, possible.reduce((best, next) => next.names.size < best.names.size ? next : best).stage);
+        if (possible.length > 0) {result.set(path, possible.reduce((best, next) => next.names.size < best.names.size ? next : best).stage);}
     }
     return result;
 }
@@ -42,16 +42,16 @@ async function load(backend) {
 // The time of each stage in milliseconds. A sample belongs to the first stage on its stack that is not shared.
 export function divided({ nodes, samples, timeDeltas }, stageOf) {
     const byId = new Map(nodes.map(node => [node.id, node])), parents = new Map(), stages = new Map(), times = {};
-    for (const node of nodes) for (const child of node.children ?? []) parents.set(child, node.id);
+    for (const node of nodes) {for (const child of node.children ?? []) {parents.set(child, node.id);}}
     function stage(id) {
-        if (stages.has(id)) return stages.get(id);
+        if (stages.has(id)) {return stages.get(id);}
         const { functionName, url } = byId.get(id).callFrame, own = stageOf.get(basename(url));
         const result = functionName === "(garbage collector)" ? collector : own !== undefined && !shared.has(own) ? own
             : parents.has(id) ? stage(parents.get(id)) : "other";
         stages.set(id, result);
         return result;
     }
-    for (const [i, id] of samples.entries()) if (byId.get(id).callFrame.functionName !== "(idle)") times[stage(id)] = (times[stage(id)] ?? 0) + timeDeltas[i] / 1000;
+    for (const [i, id] of samples.entries()) {if (byId.get(id).callFrame.functionName !== "(idle)") {times[stage(id)] = (times[stage(id)] ?? 0) + timeDeltas[i] / 1000;}}
     return times;
 }
 

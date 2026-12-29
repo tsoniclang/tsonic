@@ -8,10 +8,10 @@ test("application root and generated modules have one path each", () => {
     assert.equal(diagnostic, null);
     assert.deepEqual(project.manifest.files, project.files.map(file => file.path));
     assert.equal(new Set(project.manifest.files).size, project.files.length);
-    for (const file of project.files) assert.match(file.path, /\.rs$/);
+    for (const file of project.files) {assert.match(file.path, /\.rs$/);}
     const root = project.files.find(file => file.path === "main.rs");
     assert.match(root.text, /tsonic_runtime::start::plain/);
-    for (const file of project.files) if (file !== root) assert.ok(root.text.includes(JSON.stringify(file.path)));
+    for (const file of project.files) {if (file !== root) {assert.ok(root.text.includes(JSON.stringify(file.path)));}}
 });
 
 test("integer arithmetic keeps wrapping semantics in debug builds", () => {

@@ -35,19 +35,19 @@ class Pair {
         const owners = [];
         let inside, first;
         const mark = this.code.scope(() => {
-            for (const failing of fails) this.own(owners, failing);
+            for (const failing of fails) {this.own(owners, failing);}
             first = this.code.count();
             inside = write(owners);
         });
         const steps = [...owners].reverse().map(({ slot }) => ({ place: [slot], type: this.broken })), rows = [];
-        for (let operation = first; operation < this.code.last(); operation += 1) for (const way of ["completed", "failed", "left", "released"]) rows.push([operation, way, steps]);
+        for (let operation = first; operation < this.code.last(); operation += 1) {for (const way of ["completed", "failed", "left", "released"]) {rows.push([operation, way, steps]);}}
         this.exits[mark] = rows;
         return events => {
             const close = position => {
-                if (position < 0) return;
+                if (position < 0) {return;}
                 try {
                     events.push(owners[position].number);
-                    if (owners[position].number >= 5000) throw new Failure("ZeroDivisor");
+                    if (owners[position].number >= 5000) {throw new Failure("ZeroDivisor");}
                 } finally { close(position - 1); }
             };
             try { inside(events); } finally { close(owners.length - 1); }
@@ -59,10 +59,10 @@ class Pair {
         return events => {
             try {
                 try { run.body(events); } catch (error) {
-                    if (!run.handler || !(error instanceof Failure)) throw error;
+                    if (!run.handler || !(error instanceof Failure)) {throw error;}
                     run.handler(events);
                 }
-            } finally { if (run.finalizer) run.finalizer(events); }
+            } finally { if (run.finalizer) {run.finalizer(events);} }
         };
     }
     // Two rounds.
@@ -78,14 +78,14 @@ class Pair {
         // False after a break.
         const part = (write, events) => {
             try { write(events); } catch (left) {
-                if (!(left instanceof Left) || left.loop !== owner) throw left;
+                if (!(left instanceof Left) || left.loop !== owner) {throw left;}
                 return left.kind === "continue";
             }
             return true;
         };
         return events => {
             for (let round = 0; round < 2; round += 1) {
-                if (part(run.body, events) === false || part(run.step, events) === false) return;
+                if (part(run.body, events) === false || part(run.step, events) === false) {return;}
             }
         };
     }
@@ -154,19 +154,19 @@ function make(frames, departure) {
     const pair = new Pair(program, log, broken);
     pair.failing = failing.done("failing");
     const write = depth => {
-        if (depth === frames.length) return departures[departure](pair);
+        if (depth === frames.length) {return departures[departure](pair);}
         const run = around[frames[depth]](pair, () => write(depth + 1));
         const after = pair.note();
         return events => { run(events); after(events); };
     };
     const run = write(0);
-    if (pair.missing) return null;
+    if (pair.missing) {return null;}
     pair.code.facts({ exits: Array.from({ length: Math.max(pair.exits.length, 1) }, (_, mark) => pair.exits[mark] ?? []), previous: pair.previous });
     const inner = pair.code.done("inner"), events = [];
     let ending = "end";
     try { run(events); } catch (error) {
-        if (error instanceof Failure) ending = error.message;
-        else if (!(error instanceof Left) || error.kind !== "return") throw error;
+        if (error instanceof Failure) {ending = error.message;}
+        else if (!(error instanceof Left) || error.kind !== "return") {throw error;}
     }
     return { program, log, inner, events, ending };
 }
@@ -177,9 +177,9 @@ test("a departure runs the releases, handlers and finalizers around it", () => {
     const names = Object.keys(around);
     const paths = [[], ...names.map(name => [name]), ...names.flatMap(first => names.map(second => [first, second])),
         ...names.flatMap(first => names.flatMap(second => names.map(third => [first, second, third])))];
-    for (const frames of paths) for (const departure of Object.keys(departures)) {
+    for (const frames of paths) {for (const departure of Object.keys(departures)) {
         const made = make(frames, departure);
-        if (made === null) continue;
+        if (made === null) {continue;}
         count += 1;
         const { program, log, inner, events, ending } = made, title = [...frames, departure].join(" > ");
         assert.deepEqual(log.events((code, place) => {
@@ -189,7 +189,7 @@ test("a departure runs the releases, handlers and finalizers around it", () => {
         const again = make(frames, departure), code = again.program.code(), own = again.log.begin(code);
         code.call(again.inner, [code.loan([own], again.log.type)]);
         assert.equal(again.program.evaluate(code.done("start")).run(), ending === "end" ? "produced" : "escaped: " + ending, title);
-    }
+    }}
     assert.ok(count > 15_000, String(count));
 });
 
@@ -210,12 +210,12 @@ test("a result that was stored is released if a release fails after the return",
             end = code.leave(out, log.make(code, place, 2));
         };
         let mark = 0;
-        if (region === "protected") code.protect(scope => { mark = scope; inside(); }, null, () => log.note(code, place, 3));
-        else if (region === "scope") mark = code.scope(inside);
-        else inside();
+        if (region === "protected") {code.protect(scope => { mark = scope; inside(); }, null, () => log.note(code, place, 3));}
+        else if (region === "scope") {mark = code.scope(inside);}
+        else {inside();}
         const exits = Array.from({ length: mark + 1 }, () => []);
         exits[mark].push([end, "left", [{ place: [slot], type: broken }]]);
-        if (mark !== 0) exits[0].push([end, "left", []]);
+        if (mark !== 0) {exits[0].push([end, "left", []]);}
         exits[mark].push([end, "lost", [{ place: [out], type: log.owner }]]);
         code.facts({ exits });
         const inner = code.done("inner", out, log.owner);

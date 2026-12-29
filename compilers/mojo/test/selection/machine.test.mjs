@@ -21,7 +21,7 @@ function checked(text, library, configure) {
     api.addRoot(project, "app", "main.ts");
     configure?.(project);
     const result = api.checkSource(project);
-    if (result.program === null) throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    if (result.program === null) {throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));}
     return result.program;
 }
 
@@ -58,12 +58,12 @@ test("the shared machine rows reach the expected storage, cell and atomic functi
     for (let i = 0; i < 41; ++i) {
         assert.ok(api.validFixture(i), String(i));
         const { target } = api.machineFixture(i);
-        if (i < names.length) assert.equal(api.operationName(target), names[i]);
+        if (i < names.length) {assert.equal(api.operationName(target), names[i]);}
     }
     assert.ok(!api.validFixture(41));
-    for (let i = 0; i <= 5; i++) for (let j = 0; j <= 5; j++) {
+    for (let i = 0; i <= 5; i++) {for (let j = 0; j <= 5; j++) {
         assert.equal(api.validPair(i, j), i < 5 && [0, 1, 4].includes(j), `${i}/${j}`);
-    }
+    }}
 });
 
 function address(project) {
@@ -85,7 +85,7 @@ for (const [kind, source] of [
     ["generic", `function use<T>(x: T): void {}
         export function run(x: Address<uint8>): void { use<Address<uint8>>(x); }`],
     ["uint32", "export function run(x: uint32): void {}"],
-]) test("the closed Word element determines native atomic support for " + kind, () => {
+]) {test("the closed Word element determines native atomic support for " + kind, () => {
     const integer = kind === "uint32";
     const program = integer ? checked(source, true) : checked('import { Address } from "./address"; ' + source, true, address);
     const element = api.wordElement(program, kind === "generic");
@@ -102,7 +102,7 @@ for (const [kind, source] of [
         assert.match(diagnostic.message, /no native atomic instruction for a raw pointer/);
         assert.match(diagnostic.message, /index or a number/);
     }
-});
+});}
 
 function nativeError(project) {
     api.mapModule(project, "app", "io", "sys", "io");
@@ -156,7 +156,7 @@ function runApplication(program, label, options = api.createOptions(), calls = [
         writeFileSync(path, file.text);
     }
     const output = project.files.map(file => file.text).join("\n");
-    for (const call of calls) assert.ok(output.includes(call), call);
+    for (const call of calls) {assert.ok(output.includes(call), call);}
     const result = runMojo(join(dir, "start.mojo"), ["-I", resolve("dist/mojo")]);
     assert.equal(result.code, 0, result.errors);
 }

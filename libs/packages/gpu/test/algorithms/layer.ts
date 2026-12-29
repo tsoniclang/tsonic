@@ -37,12 +37,12 @@ export function forward(
 
 function check(got: float32, expected: float32): void {
     const delta = got - expected;
-    if (!(delta >= -0.00001 && delta <= 0.00001)) throw new Error(`Expected ${expected}, got ${got}`);
+    if (!(delta >= -0.00001 && delta <= 0.00001)) {throw new Error(`Expected ${expected}, got ${got}`);}
 }
 
 export async function main(): Task<void> {
     const gpu = await Gpu.first();
-    if (gpu === null) throw new Error("No device");
+    if (gpu === null) {throw new Error("No device");}
     const input = gpu.buffer<float32>([1, 2, -1, 0.5]);
     const tokens = new Grid2<float32>(input, 2, 2);
     const layer: FeedForward = {
@@ -58,7 +58,7 @@ export async function main(): Task<void> {
     };
     const positive = await clip(gpu, tokens).values.read();
     const result = await forward(gpu, layer, tokens).values.read();
-    if (positive.len() !== 4 || result.len() !== 4) throw new Error("Output shape");
+    if (positive.len() !== 4 || result.len() !== 4) {throw new Error("Output shape");}
     check(positive[0], 1);
     check(positive[1], 2);
     check(positive[2], 0);

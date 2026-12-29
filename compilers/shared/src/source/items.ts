@@ -56,7 +56,7 @@ export class Item {
         for (let i: uint32 = 0; i < this.count(); i += 1) {
             const statement = this.at(i);
             const fact = statement.fact;
-            if (statement.position === position && statement.subject.same(subject) && is<Requires>(fact)) return fact.evidence;
+            if (statement.position === position && statement.subject.same(subject) && is<Requires>(fact)) {return fact.evidence;}
         }
         return new Unknown();
     }
@@ -65,18 +65,18 @@ export class Item {
 
     // The only rule that the author can give to a function with a checked body.
     obligation(): string | null {
-        if (this.count() !== 1) return null;
+        if (this.count() !== 1) {return null;}
         const row = this.at(0);
         const rule = row.fact;
-        if (!row.subject.same(subjectWhole) || !is<Requires>(rule)) return null;
+        if (!row.subject.same(subjectWhole) || !is<Requires>(rule)) {return null;}
         const condition = rule.premise();
         return is<Residual>(condition) ? condition.text : null;
     }
 
     // False if the same was stated before, or if it cannot be stated about this subject.
     state(this: mut<Item>, row: Statement): boolean {
-        if (row.position !== 0 && (row.subject.same(subjectWhole) || row.subject.same(subjectReceiver))) return false;
-        if (!fits(row.subject, row.fact)) return false;
+        if (row.position !== 0 && (row.subject.same(subjectWhole) || row.subject.same(subjectReceiver))) {return false;}
+        if (!fits(row.subject, row.fact)) {return false;}
         // Storage conflicts include a visible field. Diagnose both kinds together at the class.
         if (is<HiddenStorage>(row.fact)) {
             appendRow(this.statements, row);
@@ -84,7 +84,7 @@ export class Item {
         }
         for (let position: uint32 = 0; position < this.count(); position += 1) {
             const prior = this.at(position);
-            if (prior.subject.same(row.subject) && prior.position === row.position && sameKind(prior.fact, row.fact)) return false;
+            if (prior.subject.same(row.subject) && prior.position === row.position && sameKind(prior.fact, row.fact)) {return false;}
         }
         appendRow(this.statements, row);
         return true;
@@ -117,12 +117,12 @@ export const inputObject = new InputForm("object");
 export const inputNull = new InputForm("null");
 
 export function inputFormNamed(name: string): InputForm | null {
-    if (inputText.called(name)) return inputText;
-    if (inputNumber.called(name)) return inputNumber;
-    if (inputTruth.called(name)) return inputTruth;
-    if (inputList.called(name)) return inputList;
-    if (inputFunction.called(name)) return inputFunction;
-    if (inputObject.called(name)) return inputObject;
+    if (inputText.called(name)) {return inputText;}
+    if (inputNumber.called(name)) {return inputNumber;}
+    if (inputTruth.called(name)) {return inputTruth;}
+    if (inputList.called(name)) {return inputList;}
+    if (inputFunction.called(name)) {return inputFunction;}
+    if (inputObject.called(name)) {return inputObject;}
     return inputNull.called(name) ? inputNull : null;
 }
 
@@ -143,7 +143,7 @@ export class OmittedInput {
 
     copied(): OmittedInput {
         let result = new OmittedInput(this.position, this.alias);
-        for (let slot: uint32 = 0; slot < this.kindCount(); slot += 1) appendRow(result.kinds, this.kind(slot));
+        for (let slot: uint32 = 0; slot < this.kindCount(); slot += 1) {appendRow(result.kinds, this.kind(slot));}
         for (let slot: uint32 = 0; slot < this.valueCount(); slot += 1) {
             appendRow<AllowedValue>(result.values, this.value(slot));
         }
@@ -156,14 +156,14 @@ export class OmittedInput {
     value(slot: uint32): borrow<AllowedValue, this> { return rowAt(this.values, slot); }
 
     addKind(this: mut<OmittedInput>, kind: InputForm): boolean {
-        if (this.alias !== null) return false;
-        for (let slot: uint32 = 0; slot < this.kindCount(); slot += 1) if (this.kind(slot).same(kind)) return false;
+        if (this.alias !== null) {return false;}
+        for (let slot: uint32 = 0; slot < this.kindCount(); slot += 1) {if (this.kind(slot).same(kind)) {return false;}}
         appendRow(this.kinds, kind);
         return true;
     }
 
     addValue(this: mut<OmittedInput>, value: AllowedValue): boolean {
-        for (let slot: uint32 = 0; slot < this.valueCount(); slot += 1) if (sameKind(this.value(slot), value)) return false;
+        for (let slot: uint32 = 0; slot < this.valueCount(); slot += 1) {if (sameKind(this.value(slot), value)) {return false;}}
         appendRow<AllowedValue>(this.values, value);
         return true;
     }
@@ -192,19 +192,19 @@ export class Omission {
 
     // Null if nothing is known of the input at this position.
     known(position: uint32): uint32 | null {
-        for (let slot: uint32 = 0; slot < this.inputCount(); slot += 1) if (this.input(slot).position === position) return slot;
+        for (let slot: uint32 = 0; slot < this.inputCount(); slot += 1) {if (this.input(slot).position === position) {return slot;}}
         return null;
     }
 
     // False if the input was described before.
     describe(this: mut<Omission>, position: uint32, alias: string | null): boolean {
-        if (this.count === null || position >= this.count || this.known(position) !== null) return false;
+        if (this.count === null || position >= this.count || this.known(position) !== null) {return false;}
         appendRow(this.inputs, new OmittedInput(position, alias));
         return true;
     }
 
     addKind(this: mut<Omission>, position: uint32, kind: InputForm): boolean {
-        if (this.known(position) === null && !this.describe(position, null)) return false;
+        if (this.known(position) === null && !this.describe(position, null)) {return false;}
         const slot = this.known(position);
         return slot !== null && editRow(this.inputs, slot).addKind(kind);
     }
@@ -268,26 +268,26 @@ export class Items {
     // False if the id was used before.
     private claim(this: mut<Items>, id: string, row: uint32): boolean {
         const before = this.ids.count();
-        if (this.ids.intern(id) === null) throw new Error("Too many ids");
-        if (this.ids.count() === before) return false;
+        if (this.ids.intern(id) === null) {throw new Error("Too many ids");}
+        if (this.ids.count() === before) {return false;}
         appendRow(this.places, row);
         return true;
     }
 
     add(this: mut<Items>, item: owned<Item>): boolean {
         const position = this.count();
-        if (!this.claim(item.id, 2 * position)) return false;
+        if (!this.claim(item.id, 2 * position)) {return false;}
         appendRow(this.rows, move(item));
         return true;
     }
 
     omit(this: mut<Items>, omission: owned<Omission>): boolean {
         const position = this.omissionCount();
-        if (!this.claim(omission.id, 2 * position + 1)) return false;
+        if (!this.claim(omission.id, 2 * position + 1)) {return false;}
         const known = this.names.count();
         const name = this.names.intern(omission.name);
-        if (name === null) throw new Error("Too many names");
-        if (this.names.count() !== known) this.lasts.append(0);
+        if (name === null) {throw new Error("Too many names");}
+        if (this.names.count() !== known) {this.lasts.append(0);}
         const last = this.lasts.at(name);
         this.befores.append(last);
         this.lasts.replace(name, position + 1);
@@ -328,22 +328,22 @@ export class Items {
     // Only a described module has aliases, so their names are unique. False if this one is not expected.
     define(this: mut<Items>, alias: string, definition: uint32): boolean {
         const count = this.aliases.count();
-        if (this.aliases.intern(alias) === null) throw new Error("Too many names");
-        if (this.aliases.count() === count) return false;
+        if (this.aliases.intern(alias) === null) {throw new Error("Too many names");}
+        if (this.aliases.count() === count) {return false;}
         this.definitions.append(definition);
         return true;
     }
 
     definition(alias: string): uint32 {
         const position = this.aliases.lookup(alias);
-        if (position === null) throw new Error("Missing alias of an omitted input");
+        if (position === null) {throw new Error("Missing alias of an omitted input");}
         return this.definitions.at(position);
     }
 
     private nearest(position: uint32, module: ModuleKey): uint32 | null {
         let next = position;
         while (next !== 0) {
-            if (this.omission(next - 1).module.compare(module) === 0) return next - 1;
+            if (this.omission(next - 1).module.compare(module) === 0) {return next - 1;}
             next = this.befores.at(next - 1);
         }
         return null;
@@ -367,7 +367,7 @@ export class Items {
         let found: string | null = null;
         for (let position: uint32 = 0; position < rowCount(this.parts); position += 1) {
             const part = rowAt(this.parts, position);
-            if (part.start <= place && part.module.compare(module) === 0) found = part.id;
+            if (part.start <= place && part.module.compare(module) === 0) {found = part.id;}
         }
         return found;
     }

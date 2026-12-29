@@ -6,7 +6,7 @@ import { join, posix } from "node:path";
 function targetFiles(root, source, settings) {
     const { targets, files: pattern = "{path}.{target}" } = settings;
     const names = Array.isArray(targets) ? targets : Object.keys(targets);
-    if (names.length < 2) return [];
+    if (names.length < 2) {return [];}
     // Match the nonempty module path in command/package/files.ts original().
     const parts = posix.normalize(pattern).replace(/\/$/, "").split("{path}");
     assert.equal(parts.length, 2, "Expected one {path} in the files setting");
@@ -29,7 +29,7 @@ function sourceFiles(source, folder = "") {
     const files = [];
     for (const entry of readdirSync(join(source, folder), { withFileTypes: true })) {
         const path = posix.join(folder, entry.name);
-        if (!entry.isDirectory()) files.push(path);
+        if (!entry.isDirectory()) {files.push(path);}
         else if (entry.name !== "node_modules" && !entry.name.startsWith(".")) {
             files.push(...sourceFiles(source, path));
         }

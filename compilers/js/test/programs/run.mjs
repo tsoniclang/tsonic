@@ -17,7 +17,7 @@ export async function compare(command, choices = []) {
             const name = waiting.shift(), content = await readCase(name);
             const found = await outcome(content, resolve(command), join(work, name));
             const differences = complaints(content.expected, found);
-            if (differences.length > 0) reports.set(name, differences);
+            if (differences.length > 0) {reports.set(name, differences);}
         }
     }
     await Promise.all(Array.from({ length: Math.min(2, availableParallelism()) }, check));
@@ -27,9 +27,9 @@ export async function compare(command, choices = []) {
 
 if (import.meta.main) {
     const [mode, command, ...choices] = process.argv.slice(2);
-    if (mode !== "compare" || !command) throw new Error("Usage: node test/programs/run.mjs compare COMMAND [CASE ...]");
+    if (mode !== "compare" || !command) {throw new Error("Usage: node test/programs/run.mjs compare COMMAND [CASE ...]");}
     const { issues, summary } = await compare(command, choices);
-    for (const issue of issues) console.log(issue);
+    for (const issue of issues) {console.log(issue);}
     console.log(summary);
-    if (issues.length > 0) process.exitCode = 1;
+    if (issues.length > 0) {process.exitCode = 1;}
 }

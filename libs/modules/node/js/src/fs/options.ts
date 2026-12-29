@@ -143,7 +143,7 @@ export class StatOptions {
 }
 
 export function validateTextEncoding(name: string): void {
-    if (name.isEmpty()) throw new Error("ERR_INVALID_ARG_VALUE: Empty encoding selects bytes");
+    if (name.isEmpty()) {throw new Error("ERR_INVALID_ARG_VALUE: Empty encoding selects bytes");}
 }
 
 export function validateTime(value: float64): void {

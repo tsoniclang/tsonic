@@ -14,39 +14,39 @@ export type ChildProcessHandle = { child: NativeChild, timeout: uint32 };
 function argumentsOf(file: string, args: Slice<string>, options: NativeOptions): NativePlan {
     const shell = options.shell;
     let executable = "";
-    if (is<string>(shell)) executable = shell;
-    else if (shell ?? false) executable = "/bin/sh";
-    if (executable === "") return prepare(file, args, options.cwd);
+    if (is<string>(shell)) {executable = shell;}
+    else if (shell ?? false) {executable = "/bin/sh";}
+    if (executable === "") {return prepare(file, args, options.cwd);}
     let command = file;
-    for (const arg of args) command += " " + arg;
+    for (const arg of args) {command += " " + arg;}
     return prepare(executable, ["-c", command], options.cwd);
 }
 
 function environment(plan: mut<NativePlan>, options: NativeOptions): void {
-    if (options.env === null) return;
+    if (options.env === null) {return;}
     let entries: string[] = [];
     entries.reserve(options.env.len());
-    for (const pair of options.env) entries.push(pair.name + "=" + pair.value);
+    for (const pair of options.env) {entries.push(pair.name + "=" + pair.value);}
     useEnvironment(plan, move(entries));
 }
 
 export function signalNumber(name: string): int32 {
     const number = signals().get(name.toUppercase());
-    if (number === null) throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + name);
+    if (number === null) {throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + name);}
     return number;
 }
 
 export function exitCodeOf(handle: NativeChild): int32 | null {
     const value = status(handle);
-    if (value === null || value < 0) return null;
+    if (value === null || value < 0) {return null;}
     return value;
 }
 
 export function exitSignalOf(handle: NativeChild): string | null {
     const value = status(handle);
-    if (value === null || value >= 0) return null;
+    if (value === null || value >= 0) {return null;}
     for (const entry of signals()) {
-        if (entry.value === -value) return entry.key;
+        if (entry.value === -value) {return entry.key;}
     }
     return null;
 }
@@ -75,8 +75,8 @@ export function spawnSyncProcess(
     }
     const handle = launch(move(plan), options);
     const child = handle.child.clone();
-    if (input === null) collectSync(child, [], handle.timeout);
-    else collectSync(child, input, handle.timeout);
+    if (input === null) {collectSync(child, [], handle.timeout);}
+    else {collectSync(child, input, handle.timeout);}
     return {
         pid: processId(child), status: exitCodeOf(child), signal: exitSignalOf(child),
         stdout: collect(child, 1), stderr: collect(child, 2), errorCode: problem(child)
@@ -84,7 +84,7 @@ export function spawnSyncProcess(
 }
 
 function deadline(child: NativeChild, timeout: uint32): Timer | null {
-    if (timeout === 0) return null;
+    if (timeout === 0) {return null;}
     const target = child.clone();
     return setTimeout(move((): void => { expired(target); }), timeout);
 }
@@ -95,12 +95,12 @@ export async function reap(child: owned<NativeChild>, timeout: uint32): Task<voi
         await childReady(child);
         waitStatus(child);
     } finally {
-        if (alarm !== null) alarm.cancel();
+        if (alarm !== null) {alarm.cancel();}
     }
 }
 
 async function readAll(child: owned<NativeChild>, index: int32): Task<void> {
-    while (!readOutput(child, index)) await outputReady(child, index);
+    while (!readOutput(child, index)) {await outputReady(child, index);}
 }
 
 export async function execFileNative(
@@ -119,7 +119,7 @@ export async function execFileNative(
         await move(errors);
         await move(done);
     } finally {
-        if (alarm !== null) alarm.cancel();
+        if (alarm !== null) {alarm.cancel();}
     }
     completionError(problem(child));
     return {

@@ -4,11 +4,11 @@ import { depth } from "./files/deep";
 import { greeting } from "greeter";
 
 function same(name: string, found: string, wanted: string): void {
-    if (found !== wanted) throw new Error(`${name}: ${found} and not ${wanted}`);
+    if (found !== wanted) {throw new Error(`${name}: ${found} and not ${wanted}`);}
 }
 
 function checked(text: string): string {
-    if (text === "") throw new Error("empty input");
+    if (text === "") {throw new Error("empty input");}
     return text;
 }
 

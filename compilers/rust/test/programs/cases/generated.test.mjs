@@ -9,7 +9,7 @@ function runUnions(rows) {
 
 function runForms(rows) {
     const results = [];
-    for (let i = 0; i < rows.length; i += 8) results.push(...runAll(rows.slice(i, i + 8)));
+    for (let i = 0; i < rows.length; i += 8) {results.push(...runAll(rows.slice(i, i + 8)));}
     return results;
 }
 
@@ -72,7 +72,7 @@ test("failed cleanup through finally stops before the owner outside the catch", 
     for (const nested of [false, true]) {
         for (const mode of ["sync", "task", "generator"]) {
             for (const jump of ["return", "break", "continue"]) {
-                if (mode !== "generator" || jump !== "return") cases.push(resumed(jump, nested, mode));
+                if (mode !== "generator" || jump !== "return") {cases.push(resumed(jump, nested, mode));}
             }
         }
     }

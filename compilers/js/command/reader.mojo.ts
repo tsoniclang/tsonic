@@ -23,7 +23,7 @@ function escaped(path: string): string {
         const code = uint32(b);
         const part = string.fromCode(code) ?? "";
         if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122) || (code >= 48 && code <= 57)
-            || ";/,:@&=+$-_.!~*'()".contains(part)) result.add(part);
+            || ";/,:@&=+$-_.!~*'()".contains(part)) {result.add(part);}
         else {
             result.add("%");
             const first = digits.at16(code / 16) ?? digits.start;
@@ -39,7 +39,7 @@ export function pathTo(folder: string, path: string): string {
     let parent = folder;
     while (!existsSync(parent)) {
         const up = dirname(parent);
-        if (parent === up) throw new Error("Missing folder " + folder);
+        if (parent === up) {throw new Error("Missing folder " + folder);}
         parent = up;
     }
     const real = join(realpathSync(parent), relative(parent, folder));
@@ -50,7 +50,7 @@ export function pathTo(folder: string, path: string): string {
 function answer(file: string, request: string): ObjectValue {
     const result = jsonOf(exchange(file, request));
     const problem = result.text("error");
-    if (!problem.isEmpty) throw new Error(file + ": " + problem);
+    if (!problem.isEmpty) {throw new Error(file + ": " + problem);}
     return move(result);
 }
 
@@ -68,7 +68,7 @@ export class Reader {
     }
 
     use(this: mut<Reader>, instance: string, folder: string, name: string, source: string | null): void {
-        if (this.first.isEmpty) this.first = name + " in " + folder;
+        if (this.first.isEmpty) {this.first = name + " in " + folder;}
         this.pending.add('["use",' + quoted(instance) + "," + quoted(folder) + "," + quoted(name) + ","
             + (source === null ? "null" : quoted(source)) + "]");
     }
@@ -77,12 +77,12 @@ export class Reader {
     member(this: mut<Reader>, name: string): void { this.pending.add('["member",' + quoted(name) + "]"); }
 
     site(this: mut<Reader>, id: string, instance: string, module: string, name: string): void {
-        if (this.first.isEmpty) return;
+        if (this.first.isEmpty) {return;}
         this.pending.add('["site",' + quoted(id) + "," + quoted(instance) + "," + quoted(module) + "," + quoted(name) + "]");
     }
 
     private request(this: mut<Reader>, kind: string, folder: string): void {
-        if (this.first.isEmpty) return;
+        if (this.first.isEmpty) {return;}
         const request = "[" + quoted(kind) + "," + quoted(folder) + ",[" + this.pending.join(",") + "]]";
         this.response = answer(this.first, request);
         this.pending = [];
@@ -94,22 +94,22 @@ export class Reader {
 
     next(this: mut<Reader>): boolean {
         const response: borrow<ObjectValue | null> = this.response;
-        if (response === null || this.at >= response.list("steps").count) return false;
+        if (response === null || this.at >= response.list("steps").count) {return false;}
         this.at += 1;
         return true;
     }
 
     private value(position: uint32): borrow<Value, this> {
         const response: borrow<ObjectValue | null> = this.response;
-        if (response === null) throw new Error("The JavaScript reader has no answer");
+        if (response === null) {throw new Error("The JavaScript reader has no answer");}
         const step: borrow<Value> = response.list("steps")[this.at - 1];
-        if (!is<ListValue>(step)) throw new Error("Expected a JavaScript reader step");
+        if (!is<ListValue>(step)) {throw new Error("Expected a JavaScript reader step");}
         return step.items[position];
     }
 
     private stringAt(position: uint32): string {
         const value: borrow<Value> = this.value(position);
-        if (!is<TextValue>(value)) throw new Error("Expected a text in a JavaScript reader step");
+        if (!is<TextValue>(value)) {throw new Error("Expected a text in a JavaScript reader step");}
         return value.text;
     }
 
@@ -124,22 +124,22 @@ export class Reader {
         const value: borrow<Value> = this.value(position + 1);
         if (is<WordValue>(value)) {
             const number = float64.parse(value.text);
-            if (number !== null) return number;
+            if (number !== null) {return number;}
         }
         throw new Error("Expected a number in a JavaScript reader step");
     }
 
     truth(position: uint32): boolean {
         const value: borrow<Value> = this.value(position + 1);
-        if (is<WordValue>(value) && (value.text === "true" || value.text === "false")) return value.text === "true";
+        if (is<WordValue>(value) && (value.text === "true" || value.text === "false")) {return value.text === "true";}
         throw new Error("Expected a boolean in a JavaScript reader step");
     }
 
     form(position: uint32): string {
         const value: borrow<Value> = this.value(position + 1);
-        if (is<TextValue>(value)) return "text";
-        if (!is<WordValue>(value)) throw new Error("Expected a simple value in a JavaScript reader step");
-        if (value.text === "null") return "null";
+        if (is<TextValue>(value)) {return "text";}
+        if (!is<WordValue>(value)) {throw new Error("Expected a simple value in a JavaScript reader step");}
+        if (value.text === "null") {return "null";}
         return value.text === "true" || value.text === "false" ? "truth" : "number";
     }
 }

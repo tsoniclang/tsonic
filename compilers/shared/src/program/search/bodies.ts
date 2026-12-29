@@ -40,7 +40,7 @@ function deliver(bindings: Bindings, facts: Facts, position: uint32, code: owned
         const origin = facts.demand.followed.clones.origin(position);
         const source = copyDefinition(bindings, facts.headers, key, origin);
         publishCopy(source, facts.headers, facts.demand.header(position), move(body), rows);
-    } else publish(bindings, facts.headers, facts.demand.selected(position), move(body), rows);
+    } else {publish(bindings, facts.headers, facts.demand.selected(position), move(body), rows);}
     while (rest.count() !== 0) {
         const arrow = rest.take();
         settled(arrow.body, facts.demand.early);
@@ -76,14 +76,14 @@ export class Bodies {
             const key = demand.key(this.pending.count());
             if (key.made()) {
                 const copies = generated(headers, demand, this.pending.count(), reports);
-                if (copies === null) return false;
+                if (copies === null) {return false;}
                 this.pending.add(first, direct(move(copies)));
                 continue;
             }
             if (symbolic(demand.bindings, headers, key)) {
                 // Only the thread rule asks for the definition of something generic. Its template has the answer.
                 if (!this.templates.require(demand.bindings, headers, key.declaration(), reports)
-                    || !this.bonds.define(headers, demand, this.templates.at(key.declaration()), this.pending.count(), reports)) return false;
+                    || !this.bonds.define(headers, demand, this.templates.at(key.declaration()), this.pending.count(), reports)) {return false;}
                 this.pending.add(first, null);
                 continue;
             }
@@ -94,7 +94,7 @@ export class Bodies {
             }
             const before = reports.findingCount();
             const bodies = this.templates.body(headers, demand, this.pending.count(), constants, reports);
-            if (reports.stopped()) return false;
+            if (reports.stopped()) {return false;}
             this.blame(key, before, reports);
             this.pending.add(first, move(bodies));
         }
@@ -105,7 +105,7 @@ export class Bodies {
 
     // Notes that this one is wrong, if there is a finding since `before`. One that is dropped comes again.
     blame(this: mut<Bodies>, key: InstanceKey, before: uint32, reports: Reports): void {
-        if (reports.findingCount() !== before && !reports.trying()) this.wrong.intern(key);
+        if (reports.findingCount() !== before && !reports.trying()) {this.wrong.intern(key);}
     }
 
     prove(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
@@ -117,7 +117,7 @@ export class Bodies {
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
         const arrows = demand.arrows.count();
         const body = source.translate(headers, demand, rows.constants, reports);
-        if (body === null) return false;
+        if (body === null) {return false;}
         this.pending.add(arrows, direct(move(body)));
         return true;
     }
@@ -170,7 +170,7 @@ export class Bodies {
         let closed = new Expansion(proof.operand(input.site), proof.shared, group.requested(input.root.position));
         const key = group.key(input.root.position);
         const body = closed.build(headers, key, group, rows.constants, reports);
-        if (body === null) return false;
+        if (body === null) {return false;}
         this.pending.add(first, move(body));
         return true;
     }
@@ -185,12 +185,12 @@ export class Bodies {
     private note(this: mut<Bodies>, headers: Headers, group: Demand): void {
         for (let i: uint32 = 0; i < group.count(); i += 1) {
             const key = group.key(i);
-            if (key.made() || !generic(group.bindings, headers, key.declaration()) || symbolic(group.bindings, headers, key)) continue;
+            if (key.made() || !generic(group.bindings, headers, key.declaration()) || symbolic(group.bindings, headers, key)) {continue;}
             // A private question or operand can share this key without being the callable instance.
             const instance = group.instance(key);
-            if (instance === null || instance.position !== i) continue;
+            if (instance === null || instance.position !== i) {continue;}
             const hook = group.layouts.hooked(key.declaration());
-            if (!hook && (!this.has(key.declaration()) || !this.source(key.declaration()).rows().awaiting)) continue;
+            if (!hook && (!this.has(key.declaration()) || !this.source(key.declaration()).rows().awaiting)) {continue;}
             appendRow(this.evaluated, new Applied(key, group.requested(i)));
         }
     }
@@ -217,14 +217,14 @@ export class Bodies {
         reports: mut<Reports>): boolean {
         const before = reports.findingCount();
         this.templates.retain(true);
-        if (!this.publish(headers, demand, rows, reports)) return false;
-        if (!this.complete(headers, demand, null, reports) || !demand.contracts(headers, reports)) return false;
+        if (!this.publish(headers, demand, rows, reports)) {return false;}
+        if (!this.complete(headers, demand, null, reports) || !demand.contracts(headers, reports)) {return false;}
         this.templates.retain(false);
-        if (reports.findingCount() !== before) return false;
-        if (!this.finish(before, headers, demand, rows, reports)) return false;
+        if (reports.findingCount() !== before) {return false;}
+        if (!this.finish(before, headers, demand, rows, reports)) {return false;}
         this.pending = new Pending();
         this.bonds = new Bonds();
-        if (reports.stopped() || reports.findingCount() !== before) return false;
+        if (reports.stopped() || reports.findingCount() !== before) {return false;}
         this.note(headers, demand);
         return true;
     }
@@ -232,21 +232,21 @@ export class Bodies {
     private publish(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
         demand.includeError(headers);
-        if (!this.drain(headers, demand, rows.constants, reports)) return false;
+        if (!this.drain(headers, demand, rows.constants, reports)) {return false;}
         this.pending.published = demand.close();
         demand.publish(headers, rows);
-        if (reports.hasErrors()) return true;
+        if (reports.hasErrors()) {return true;}
         let workers = new Workers(headers, this.bonds, reports);
         return workers.prove(this.pending, rows, demand);
     }
 
     collect(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, demand: mut<Demand>,
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
-        if (!this.publish(headers, demand, rows, reports)) return false;
+        if (!this.publish(headers, demand, rows, reports)) {return false;}
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (!headers.hasBody(bindings, id) || this.templates.has(id)) continue;
-            if (demand.reserveDefinition(headers, id, reports) === null) return false;
+            if (!headers.hasBody(bindings, id) || this.templates.has(id)) {continue;}
+            if (demand.reserveDefinition(headers, id, reports) === null) {return false;}
         }
         for (let i: uint32 = 0; i < rowCount(this.evaluated); i += 1) {
             const row = rowAt(this.evaluated, i);
@@ -260,11 +260,11 @@ export class Bodies {
     private complete(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, published: Arena<Constant> | null,
         reports: mut<Reports>): boolean {
         let constants = new Arena<Constant>();
-        if (published !== null) demand.answers.relocate(published, constants);
+        if (published !== null) {demand.answers.relocate(published, constants);}
         while (true) {
-            if (!this.drain(headers, demand, constants, reports) || !headers.contained(demand.bindings, reports)) return false;
-            if (published !== null && !this.bonds.collect(headers, demand, reports)) return false;
-            if (this.pending.count() === demand.count()) break;
+            if (!this.drain(headers, demand, constants, reports) || !headers.contained(demand.bindings, reports)) {return false;}
+            if (published !== null && !this.bonds.collect(headers, demand, reports)) {return false;}
+            if (this.pending.count() === demand.count()) {break;}
         }
         this.hidden = move(constants);
         return true;
@@ -275,24 +275,24 @@ export class Bodies {
         const bindings: borrow<Bindings> = demand.bindings;
         const facts = new Facts(headers, demand);
         const effects = this.pending.effects(facts, rows.constants, this.hidden, false, reports);
-        if (effects === null) return false;
+        if (effects === null) {return false;}
         const groups = new Groups(facts, effects);
         let demands = new Demands();
         let threads = new Threads();
         this.bonds.apply(threads);
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
             const open = this.pending.take(i);
-            if (open === null) continue;
+            if (open === null) {continue;}
             const published = i < this.pending.published;
             const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, threads, reports);
-            if (reports.stopped()) return false;
-            if (code === null || !published || reports.findingCount() !== before) continue;
+            if (reports.stopped()) {return false;}
+            if (code === null || !published || reports.findingCount() !== before) {continue;}
             deliver(bindings, facts, i, move(code), rows);
         }
         groups.convert(rows.constants, demands);
         // Whether a cleanup method lets an error out can depend on a value of the evaluation, so only the program says it.
         const last = this.templates.sources.settled;
-        for (let i: uint32 = 0; i < demand.count(); i += 1) if (last && !contained(demand, new Id<InstanceKey>(i), effects, reports)) return false;
+        for (let i: uint32 = 0; i < demand.count(); i += 1) {if (last && !contained(demand, new Id<InstanceKey>(i), effects, reports)) {return false;}}
         return demands.solve(reports) && threads.solve(reports);
     }
 }

@@ -35,27 +35,27 @@ function invalid(): Error {
 }
 
 function portNumber(text: string): uint16 {
-    if (text.isEmpty()) throw invalid();
-    for (const c of text) if (c.code < 48 || c.code > 57) throw invalid();
+    if (text.isEmpty()) {throw invalid();}
+    for (const c of text) {if (c.code < 48 || c.code > 57) {throw invalid();}}
     const port = parseUint32(text);
-    if (port === null || port > 65535) throw new Error("ERR_SOCKET_BAD_PORT: Port must be in range 0 to 65535");
+    if (port === null || port > 65535) {throw new Error("ERR_SOCKET_BAD_PORT: Port must be in range 0 to 65535");}
     return port === 0 ? 53 : uint16(port);
 }
 
 function server(text: string): Address {
-    if (text.isEmpty() || text.contains("\x00")) throw invalid();
+    if (text.isEmpty() || text.contains("\x00")) {throw invalid();}
     let host = text;
     let port: uint16 = 53;
     const bracketed = text.startsWith("[");
     if (bracketed) {
         const parts = text.split("]");
-        if (parts.len() !== 2) throw invalid();
+        if (parts.len() !== 2) {throw invalid();}
         const start = parts[0].textStart().next();
-        if (start === null) throw invalid();
+        if (start === null) {throw invalid();}
         host = parts[0].slice(start);
         if (!parts[1].isEmpty()) {
             const suffix = parts[1].split(":");
-            if (suffix.len() !== 2 || !suffix[0].isEmpty()) throw invalid();
+            if (suffix.len() !== 2 || !suffix[0].isEmpty()) {throw invalid();}
             port = portNumber(suffix[1]);
         }
     } else {
@@ -66,13 +66,13 @@ function server(text: string): Address {
         }
     }
     const address = literal(host, port);
-    if (address === null || (bracketed && address.family !== 6)) throw invalid();
+    if (address === null || (bracketed && address.family !== 6)) {throw invalid();}
     return address;
 }
 
 function printed(address: Address): string {
     const name = address.scope === 0 ? address.text : address.text + "%" + `${address.scope}`;
-    if (address.port === 53) return name;
+    if (address.port === 53) {return name;}
     return address.family === 6 ? `[${name}]:${address.port}` : `${name}:${address.port}`;
 }
 
@@ -80,16 +80,16 @@ function systemServers(): Address[] {
     const bytes = readBytes("/etc/resolv.conf");
     let result: Address[] = [];
     const text = fromBytes(bytes);
-    if (text === null) throw new Error("EINVAL: Invalid resolver configuration encoding");
+    if (text === null) {throw new Error("EINVAL: Invalid resolver configuration encoding");}
     for (const line of text.split("\n")) {
         const entry = line.split("#")[0].split(";")[0].replaceAll("\t", " ").trim();
         const fields = entry.split(" ");
-        if (fields.len() < 2 || fields[0] !== "nameserver") continue;
+        if (fields.len() < 2 || fields[0] !== "nameserver") {continue;}
         for (let i: uint32 = 1; i < fields.len(); i += 1) {
-            if (fields[i].isEmpty()) continue;
+            if (fields[i].isEmpty()) {continue;}
             if (!fields[i].contains("\x00")) {
                 const address = literal(fields[i], 53);
-                if (address !== null) result.push(address);
+                if (address !== null) {result.push(address);}
             }
             break;
         }
@@ -167,7 +167,7 @@ export class ResolverState implements Clone {
 
     setServers(values: string[]): void {
         let result: Address[] = [];
-        for (const value of values) result.push(server(value));
+        for (const value of values) {result.push(server(value));}
         let guard = this.settings.value.lock();
         guard.value.servers = new Rc<Address[]>(move(result));
     }
@@ -175,7 +175,7 @@ export class ResolverState implements Clone {
     private addresses(): Rc<Address[]> {
         {
             let guard = this.settings.value.lock();
-            if (guard.value.servers !== null) return guard.value.servers.clone();
+            if (guard.value.servers !== null) {return guard.value.servers.clone();}
         }
         return new Rc<Address[]>(systemServers());
     }
@@ -183,13 +183,13 @@ export class ResolverState implements Clone {
     getServers(): string[] {
         const list = this.addresses();
         let result: string[] = [];
-        for (const address of list.value) result.push(printed(address));
+        for (const address of list.value) {result.push(printed(address));}
         return move(result);
     }
 
     begin(): Request {
         const servers = this.addresses();
-        if (servers.value.len() === 0) throw new Error("ECONNREFUSED: No configured DNS servers");
+        if (servers.value.len() === 0) {throw new Error("ECONNREFUSED: No configured DNS servers");}
         let guard = this.settings.value.lock();
         return new Request(move(servers), guard.value, this.timeout, this.tries);
     }

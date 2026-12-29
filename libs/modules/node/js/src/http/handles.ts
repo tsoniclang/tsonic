@@ -251,12 +251,12 @@ function readHttpStatusCodeEntry(item: HostHttpStatusCodeEntry_Object): HttpStat
 function readHttpStatusCodeEntryList(items: HostHttpStatusCodeEntry_Object[]): HttpStatusCodeEntry[] {
     let result: HttpStatusCodeEntry[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readHttpStatusCodeEntry(item));
+    for (const item of items) {result.push(readHttpStatusCodeEntry(item));}
     return move(result);
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 
@@ -280,12 +280,12 @@ function readAddressFields(item: HostAddressFields_Object): AddressFields {
 }
 
 function readAddressFieldsOrNull(item: HostAddressFields_Object | null): AddressFields | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return readAddressFields(item);
 }
 
 function readUint32OrNull(item: float64 | null): uint32 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return uint32From(item);
 }
 

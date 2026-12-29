@@ -12,7 +12,7 @@ export function open(initial: int64): Mutex<Account> {
 }
 
 function withdraw(account: mut<Account>, amount: int64): boolean {
-    if (amount <= 0 || account.balance < amount) return false;
+    if (amount <= 0 || account.balance < amount) {return false;}
     account.balance -= amount;
     return true;
 }

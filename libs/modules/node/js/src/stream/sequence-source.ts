@@ -39,16 +39,16 @@ async function pump(
     const demand = pumpWake.clone();
     try {
         await demand.wait();
-        if (closed(live)) return;
+        if (closed(live)) {return;}
         for await (const item of move(source)) {
             {
                 let guard = live.value.lock();
-                if (guard.value.errorText !== null) return;
+                if (guard.value.errorText !== null) {return;}
                 guard.value.item = move(item);
             }
             reader.wake();
             await demand.wait();
-            if (closed(live)) return;
+            if (closed(live)) {return;}
         }
         {
             let guard = live.value.lock();
@@ -56,7 +56,7 @@ async function pump(
         }
     } catch (error) {
         let guard = live.value.lock();
-        if (guard.value.errorText === null) guard.value.errorText = error.message;
+        if (guard.value.errorText === null) {guard.value.errorText = error.message;}
     }
     reader.wake();
 }
@@ -90,18 +90,18 @@ export class SequenceSource implements ReadableSource {
             let request = false;
             {
                 let guard = state.value.lock();
-                if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
+                if (guard.value.errorText !== null) {throw new Error(guard.value.errorText.clone());}
                 if (guard.value.item !== null) {
                     guard.value.pending = false;
                     return replace(guard.value.item, null);
                 }
-                if (guard.value.done) return null;
+                if (guard.value.done) {return null;}
                 if (!guard.value.pending) {
                     guard.value.pending = true;
                     request = true;
                 }
             }
-            if (request) demand.wake();
+            if (request) {demand.wake();}
             await reader.wait();
         }
     }

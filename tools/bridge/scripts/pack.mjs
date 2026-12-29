@@ -40,11 +40,11 @@ function variant(type, arm, depth) {
     let pattern = "None";
     if (arm.value) {
         pattern = arm.variant + "(" + part + ")";
-        if (type.none >= 0) pattern = "Some(" + pattern + ")";
+        if (type.none >= 0) {pattern = "Some(" + pattern + ")";}
     }
     const body = ["packet.put(&" + arm.tag + "u32.to_le_bytes())?;"];
-    if (arm.value) body.push(...encode(arm.value, part, depth + 1));
-    if (arm.padding) body.push("packet.padding(" + arm.padding + ")?;");
+    if (arm.value) {body.push(...encode(arm.value, part, depth + 1));}
+    if (arm.padding) {body.push("packet.padding(" + arm.padding + ")?;");}
     return [pattern + " => {", ...indent(body), "},"];
 }
 
@@ -96,12 +96,12 @@ function count(expr) {
 
 export function packed(type) {
     const body = encode(type, "(&value)", 0);
-    if (type.width === null) return [
+    if (type.width === null) {return [
         ...(type.owners ? ["let mut pending = Batch::<0>::new();"] : []),
         "let mut packet = Packet::Variable(Vec::new());", ...body,
         "let Packet::Variable(bytes) = packet else { return Err(INTERNAL) };",
         type.owners ? "offer(output, bytes, 1, Some(pending))" : "publish(output, bytes, 1)"
-    ];
+    ];}
     return [
         ...(type.fixedOwners ? ["let mut pending = Batch::<" + type.fixedOwners + ">::new();"] : []),
         "output.fill(0);", "let mut packet = Packet::Fixed(output, 0);", ...body,

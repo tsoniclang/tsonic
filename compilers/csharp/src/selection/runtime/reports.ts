@@ -18,17 +18,17 @@ export class Reports {
         this.factory = plan.factory;
         this.detail = plan.detail;
         const payload = optionalPayload(program, plan.detail);
-        if (payload === null) throw new Error("Missing checked detail arm");
+        if (payload === null) {throw new Error("Missing checked detail arm");}
         const code = fieldAt(program, payload, 1).type;
         let binding = new ReportBinding(plan.factory.position, plan.report.position, plan.detail.position,
             payload.position, armTag(program, payload));
         binding.category = fieldAt(program, payload, 0).type.position;
         binding.native = code.position;
-        for (let i: uint32 = 0; i < plan.count(); i += 1) binding.kinds.add(armTag(program, plan.kind(i)));
+        for (let i: uint32 = 0; i < plan.count(); i += 1) {binding.kinds.add(armTag(program, plan.kind(i)));}
         for (let i: uint32 = 0; i < program.types.memberCount(code); i += 1) {
             const arm = program.types.member(code, i);
             const kind = program.types.kind(arm);
-            if (!kind.same(kindInt32) && !kind.same(kindString)) continue;
+            if (!kind.same(kindInt32) && !kind.same(kindString)) {continue;}
             binding.arms.add(new NativeArm(kind.same(kindInt32), armTag(program, arm)));
         }
         this.binding = move(binding);

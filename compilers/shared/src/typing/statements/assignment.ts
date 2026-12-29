@@ -30,7 +30,7 @@ import { compound, CompoundWrite } from "./updates.js";
 
 function declaredType(context: Context, annotation: NodeId): TypeId {
     const type = context.headers.typeAt(annotation);
-    if (type === null) throw new Error("Missing type of an annotation");
+    if (type === null) {throw new Error("Missing type of an annotation");}
     return type;
 }
 
@@ -39,7 +39,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     if (!is<Binding>(data)) {
         const annotation = data.annotation.of(node);
         sizes(context, rows, annotation, reports);
-        if (!resolve(context, annotation, reports)) return null;
+        if (!resolve(context, annotation, reports)) {return null;}
         const syntax = context.bindings.syntax();
         const name = data.name.of(node);
         const type = declaredType(context, annotation);
@@ -51,22 +51,22 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
         return new Declaration(rows.locals.declare(node, local), null);
     }
     const name = data.name.of(node);
-    if (hasParts(context.bindings.syntax(), name)) return named(context, rows, node, data, reports);
+    if (hasParts(context.bindings.syntax(), name)) {return named(context, rows, node, data, reports);}
     const source = data.value.of(node);
     const annotation = data.annotation === null ? null : data.annotation.of(node);
-    if (annotation !== null) sizes(context, rows, annotation, reports);
-    if (annotation !== null && !resolve(context, annotation, reports)) return null;
+    if (annotation !== null) {sizes(context, rows, annotation, reports);}
+    if (annotation !== null && !resolve(context, annotation, reports)) {return null;}
     const required = annotation === null ? null : declaredType(context, annotation);
     const first = rows.expressions.count();
     const written = annotation === null ? ownedPassing : new PassingMode(context.headers.loanAccess(annotation));
     let request = new Request(source, required, false);
     request.changing = written.mutable();
     const checked = checkExpression(context, rows, move(request), reports);
-    if (checked === null) return null;
+    if (checked === null) {return null;}
     const expression = required === null ? checked : held(context, rows, Grant.binding(written, required), checked, reports);
     const value: TypedExpression = rows.expressions.at(expression);
-    if (!present(context, rows, expression, name, reports)) return null;
-    if (required !== null && !Destination.value(required, annotation).fits(context, rows, source, value, reports)) return null;
+    if (!present(context, rows, expression, name, reports)) {return null;}
+    if (required !== null && !Destination.value(required, annotation).fits(context, rows, source, value, reports)) {return null;}
     const mode = annotation === null && mayLend(value.meaning) ? rights(context, rows, value).content : written;
     const mutable = data.role.same(localLet) && !mode.read();
     let input = expression;
@@ -99,13 +99,13 @@ export class Destined implements ImplicitlyCopyable {
 
     static open(context: mut<Context>, rows: mut<TypedRows>, target: NodeId, role: AssignmentOperator, reports: mut<Reports>): Destined | null {
         const read = checkExpression(context, rows, Request.destination(target), reports);
-        if (read === null) return null;
+        if (read === null) {return null;}
         const view = rows.expressions.at(read).meaning;
         const simple = role.same(simpleAssignment);
         // A new value can be of any type of the place, whatever the tests before say.
         const id = is<View>(view) && (simple || settles(role)) ? view.base : read;
         const left: TypedExpression = rows.expressions.at(id);
-        if (is<Faulty>(left.meaning)) return null;
+        if (is<Faulty>(left.meaning)) {return null;}
         const access = rights(context, rows, left);
         const place = left.meaning;
         const direct = is<Projection>(place) && is<Building>(rows.expressions.at(place.base).meaning);
@@ -121,13 +121,13 @@ export class Destined implements ImplicitlyCopyable {
         const grant = Grant.binding(this.initial ? access.content : ownedPassing, left.type);
         const expression = held(context, rows, grant, source, reports);
         const value: TypedExpression = rows.expressions.at(expression);
-        if (is<Faulty>(value.meaning)) return null;
+        if (is<Faulty>(value.meaning)) {return null;}
         // A place that cannot be written needs no value of its own.
-        if (this.allowed && !this.initial && !grant.accepts(context, rows, value, reports)) return null;
-        if (!Destination.value(left.type, access.site).fits(context, rows, written, value, reports)) return null;
+        if (this.allowed && !this.initial && !grant.accepts(context, rows, value, reports)) {return null;}
+        if (!Destination.value(left.type, access.site).fits(context, rows, written, value, reports)) {return null;}
         // The value was checked in any case, so that both errors are known.
-        if (!this.allowed || !stored(context, rows, this.id, expression, reports)) return null;
-        if (!this.initial && uncertain(context, left.type)) rows.replace(this.id);
+        if (!this.allowed || !stored(context, rows, this.id, expression, reports)) {return null;}
+        if (!this.initial && uncertain(context, left.type)) {rows.replace(this.id);}
         const view = context.flow.current(rows, this.id);
         const fact = factAfter(context, rows, this.id, expression);
         context.flow.assign(rows, this.id, fact, context.bindings.syntax().span(this.target), reports);
@@ -140,7 +140,7 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     const target = data.target.of(node);
     const simple = data.operator.same(simpleAssignment);
     const place = Destined.open(context, rows, target, data.operator, reports);
-    if (place === null) return null;
+    if (place === null) {return null;}
     if (!simple) {
         const write = new CompoundWrite(node, target, data.value.of(node), place.id, compound(data.operator)).check(context, rows, reports);
         return place.allowed ? write : null;

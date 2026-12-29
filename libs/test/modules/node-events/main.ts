@@ -2,8 +2,8 @@ import { EventEmitter, EventSubscription, defaultMaxListeners, on, once } from "
 
 export function main(): void {
     const emitter = new EventEmitter<string>();
-    if (emitter.listenerCount("x") !== 0) throw new Error("count");
-    if (emitter.getMaxListeners() !== defaultMaxListeners()) throw new Error("maximum");
+    if (emitter.listenerCount("x") !== 0) {throw new Error("count");}
+    if (emitter.getMaxListeners() !== defaultMaxListeners()) {throw new Error("maximum");}
 }
 
 // The checker validates these calls without executing host operations.

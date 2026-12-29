@@ -13,9 +13,9 @@ export async function main(): Task<void> {
             const publish = stop.clone();
             await output.end("ok");
             publish.value.emit("stop", "ok");
-        } else if (path === "/small") await output.end(Buffer.alloc(32, 65));
-        else if (path === "/large") await output.end(Buffer.alloc(8388608, 65));
-        else throw new Error("unexpected request");
+        } else if (path === "/small") {await output.end(Buffer.alloc(32, 65));}
+        else if (path === "/large") {await output.end(Buffer.alloc(8388608, 65));}
+        else {throw new Error("unexpected request");}
     }));
     const done = once(signal.value, "stop");
     const address = await server.listen(0, "127.0.0.1");

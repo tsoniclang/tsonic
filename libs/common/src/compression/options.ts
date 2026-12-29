@@ -36,7 +36,7 @@ function checked(value: int32, low: int32, high: int32): int32 {
 
 function window(method: string, supplied: int32 | null): int32 {
     const detect = method === "gunzip" || method === "inflate" || method === "unzip";
-    if (detect && (supplied === null || supplied === 0)) return 0;
+    if (detect && (supplied === null || supplied === 0)) {return 0;}
     const bits = checked(supplied ?? 15, method === "gzip" ? 9 : 8, 15);
     return method === "deflateRaw" && bits === 8 ? 9 : bits;
 }
@@ -73,9 +73,9 @@ export class Delivery {
 
     constructor(source: Options) {
         const chunk = source.chunkSize ?? 16384;
-        if (chunk < 64) throw new Error("ERR_OUT_OF_RANGE: The chunk size must be at least 64");
+        if (chunk < 64) {throw new Error("ERR_OUT_OF_RANGE: The chunk size must be at least 64");}
         const maximum = source.maxOutputLength ?? 4294967295;
-        if (maximum < 0) throw new Error("ERR_OUT_OF_RANGE: The max output length cannot be negative");
+        if (maximum < 0) {throw new Error("ERR_OUT_OF_RANGE: The max output length cannot be negative");}
         this.chunk = chunk;
         this.maximum = maximum > 4294967295 ? 4294967295 : uint32(maximum);
         this.finish = checked(source.finishFlush ?? 4, 0, 5);

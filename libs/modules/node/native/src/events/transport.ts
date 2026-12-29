@@ -11,7 +11,7 @@ export { uncaught } from "common:tasks";
 
 function detach<F>(list: Weak<Mutex<List<F>>>, id: uint64): void {
     const live = list.upgrade();
-    if (live === null) return;
+    if (live === null) {return;}
     let removed: Rc<Entry<F>> | null = null;
     {
         let guard = live.value.lock();
@@ -49,7 +49,7 @@ export class Listeners<F> implements Clone {
 export function emitError(list: Listeners<(error: Error) => void>, error: Error): boolean {
     let delivered = false;
     for (const entry of list.snapshot()) {
-        if (entry.value.id.load() === 0) continue;
+        if (entry.value.id.load() === 0) {continue;}
         delivered = true;
         try { entry.value.handler(error); }
         catch (failure) { uncaught(move(failure)); }
@@ -58,7 +58,7 @@ export function emitError(list: Listeners<(error: Error) => void>, error: Error)
 }
 
 export function emitUncaught(list: Listeners<(error: Error) => void>, error: owned<Error>): void {
-    if (!emitError(list, error)) uncaught(move(error));
+    if (!emitError(list, error)) {uncaught(move(error));}
 }
 
 export async function dispatch(
@@ -67,7 +67,7 @@ export async function dispatch(
     try {
         await move(task);
     } catch (error) {
-        if (failure === null) throw move(error);
+        if (failure === null) {throw move(error);}
         failure(error);
     }
 }

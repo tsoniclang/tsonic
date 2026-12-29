@@ -30,7 +30,7 @@ function accepted(text, count, native) {
     assert.equal(result.limit, null);
     assert.deepEqual(result.diagnostics, []);
     assert.ok(result.program);
-    if (count !== null) assert.equal(api.instanceCount(result.program), count);
+    if (count !== null) {assert.equal(api.instanceCount(result.program), count);}
     return result.program;
 }
 
@@ -41,7 +41,7 @@ test("the checked body publishes closed scalar and error actions with their own 
         ["(c:char):uint16{return c.code16;}", "Code16!"],
         ["(message:string):Error{return new Error(message);}", "Error"],
         ["():uint32{return char(1114111).code;}", ""],
-    ]) assert.equal(api.machineSteps(accepted("export function run" + source, null)), steps);
+    ]) {assert.equal(api.machineSteps(accepted("export function run" + source, null)), steps);}
 });
 
 test("checked list calls, slice rights and whole replacement reach the writer", () => {
@@ -55,7 +55,7 @@ test("checked list calls, slice rights and whole replacement reach the writer", 
         ["(x:int32[]):int32[]{return [...x, 3];}", "PartAppendPush"],
         ["():int32[]{let x:int32[]=[1];return [...move(x), 3];}", "AppendOwnedPush"],
         ["(x:int32[3]):uint32{return x.len();}", "Len"],
-    ]) assert.equal(api.machineSteps(accepted("export function run" + source, null)), steps, source);
+    ]) {assert.equal(api.machineSteps(accepted("export function run" + source, null)), steps, source);}
     const text = 'import { replace } from "lang:storage"; export function run(x:mut<int32>):int32{return replace(x, 7);}';
     assert.equal(api.machineSteps(accepted(text, null)), "ReplaceValue");
 });
@@ -64,7 +64,7 @@ test("removing never checks bounds without delivering a result, including after 
     for (const source of [
         "(to:mut<int32[]>, from:mut<never[]>):void{to.push(from.remove(0));}",
         "(from:mut<never[]>):never{from.remove(0);}",
-    ]) assert.equal(api.machineSteps(accepted("export function run" + source, null)), "Remove!");
+    ]) {assert.equal(api.machineSteps(accepted("export function run" + source, null)), "Remove!");}
     accepted(`
         function take<T>(items:mut<T[]>):T{return items.remove(0);}
         export function run():string{
@@ -90,7 +90,7 @@ test("storage and cell declarations lower to closed actions in operand order", (
         ["(b:mut<Block<int32>>):int32{const n=replace(unsafe(()=>edit(b,0)),7);return n+unsafe(()=>read(b,0));}", "EditReplaceValueRead"],
         ["(c:UnsafeCell<int32>):int32{const n=replace(unsafe(()=>access(c)),3);return n+unsafe(()=>inspect(c));}", "AccessReplaceValueInspect"],
         ["():int32{let c=enclose<int32>(3); replace(exclusive(c),8);return open(move(c));}", "EncloseExclusiveReplaceValueOpen"],
-    ]) assert.equal(api.machineSteps(accepted(carriers + "export function run" + source, null)), steps, source);
+    ]) {assert.equal(api.machineSteps(accepted(carriers + "export function run" + source, null)), steps, source);}
 });
 
 test("storage checks the raw gate, both block grants, element type, and loan duration", () => {
@@ -219,7 +219,7 @@ test("evaluation checks both sides of the surrogate interval and the Unicode cei
 });
 
 test("a known invalid scalar is refused at its operand", () => {
-    for (const n of ["55296", "57343", "1114112"]) refused(`export function a():char{return char(${n});}`, "TEXT01", n);
+    for (const n of ["55296", "57343", "1114112"]) {refused(`export function a():char{return char(${n});}`, "TEXT01", n);}
     refused("export function a(n:int32):char{return char(n);}", "TEXT01", "n");
 });
 

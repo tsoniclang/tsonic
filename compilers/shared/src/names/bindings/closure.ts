@@ -86,7 +86,7 @@ export class Closure {
     // The imports of a file, and then the ambient modules, because a file can pass on one of their names.
     edge(file: uint32, position: uint32, unit: ParsedFile): ModuleTarget {
         const count = unit.pathCount();
-        if (position < count) return this.target(file, position);
+        if (position < count) {return this.target(file, position);}
         const ambient = this.ambients.among(position - count, file, unit.unit().key());
         return ambient === null ? null : ambient.module;
     }

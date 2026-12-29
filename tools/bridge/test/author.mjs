@@ -23,7 +23,7 @@ function stageExample(author, runtime) {
     cpSync(new URL("../examples/outside/", import.meta.url), author, { recursive: true });
     cpSync(runtime, join(author, "node_modules/@tsonic/rust/runtime"), { recursive: true });
     cargo(author, "generate-lockfile", "--offline");
-    for (const file of project.files) write(file.path, file.text);
+    for (const file of project.files) {write(file.path, file.text);}
     write("manifest.json", JSON.stringify(command));
     write("host-graph.json", JSON.stringify(graph));
 }
@@ -42,8 +42,8 @@ await stageCommand(async (destination, reader) => {
     assert.equal(readFileSync(reader, "utf8"), readFileSync(new URL("../src/index.ts", import.meta.url), "utf8"));
 }, folder);
 const reject = (change, reason) => assert.throws(() => prepareLibrary(author, folder, { ...settings, ...change }), reason);
-for (const key of ["identity", "version", "instance", "exports", "development"]) reject({ [key]: "other" }, /Unknown library/);
-for (const provider of [":", "one:two:", "one/:", "a b:", "test"]) reject({ provider }, /Invalid provider/);
+for (const key of ["identity", "version", "instance", "exports", "development"]) {reject({ [key]: "other" }, /Unknown library/);}
+for (const provider of [":", "one:two:", "one/:", "a b:", "test"]) {reject({ provider }, /Invalid provider/);}
 reject({ systems: systems.concat(systems) }, /Repeated/);
 reject({ consumers: ["csharp", "csharp"] }, /Repeated/);
 reject({ resources: [...settings.resources, ...settings.resources] }, /one nominal retirement/);

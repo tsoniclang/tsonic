@@ -36,7 +36,7 @@ function branch(link: mut<Link>, statements: mut<IdList<Statement>>, call: Expre
     }
     let inside = new IdList<Statement>();
     inside.append(action);
-    if (ends) inside.append(link.tree.addStatement(new Return(null)));
+    if (ends) {inside.append(link.tree.addStatement(new Return(null)));}
     const from = address(link);
     const head = runtimeCall(link, runtimeHeadat, from);
     const number = member(link.tree, head, "number");
@@ -64,8 +64,8 @@ function branching(link: mut<Link>, type: TypeId, name: string, result: Id<Type>
             at = applied2(link, runtimeRequestframe, pending, at, loop);
         }
         let call = at;
-        if (link.layout.looped(row.body)) call = applied2(link, result === null ? runtimeEndsequencelooped : runtimeNextitemlooped, form, at, loop);
-        else call = applied(link, result === null ? runtimeEndsequence : runtimeNextitem, form, at);
+        if (link.layout.looped(row.body)) {call = applied2(link, result === null ? runtimeEndsequencelooped : runtimeNextitemlooped, form, at, loop);}
+        else {call = applied(link, result === null ? runtimeEndsequence : runtimeNextitem, form, at);}
         const last = position + 1 === rowCount(rows) && !native;
         branch(link, statements, call, result === null, last ? null : index + 1);
     }

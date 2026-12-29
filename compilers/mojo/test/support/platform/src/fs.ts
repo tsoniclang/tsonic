@@ -62,7 +62,7 @@ export function readFileSync(path: string): uint8[] { return bytes(path); }
 
 export function readFileSync(path: string, encoding: string): string {
     const text = string.fromBytes(bytes(path));
-    if (text === null) throw new Error(`${path} is not in ${encoding}`);
+    if (text === null) {throw new Error(`${path} is not in ${encoding}`);}
     return text;
 }
 
@@ -79,6 +79,6 @@ export function mkdirSync(path: string, options: MakeDirectoryOptions): void { m
 
 export function rmSync(path: string, options: RmOptions): void {
     const force = options.force ?? false;
-    if (force && !there(path)) return;
+    if (force && !there(path)) {return;}
     remove(path);
 }

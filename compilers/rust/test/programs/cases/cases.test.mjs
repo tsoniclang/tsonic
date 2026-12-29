@@ -67,7 +67,7 @@ test("native storage survives and releases partial objects", async () => {
         rows.push({ name, output, calls: inputs });
     }
     const answers = runAll(rows);
-    for (const result of answers) assert.deepEqual(result, [{ gives: -1 }, { gives: 5 }]);
+    for (const result of answers) {assert.deepEqual(result, [{ gives: -1 }, { gives: 5 }]);}
 });
 
 test("rejected Rust crates keep their names and later cases still run", () => {
@@ -75,8 +75,8 @@ test("rejected Rust crates keep their names and later cases still run", () => {
     const seen = [];
     assert.throws(() => groups(rows, batch => {
         seen.push(batch.map(row => row.name));
-        if (seen.length === 1) return { rejected: new Map([[0, "first"], [31, "last"]]) };
-        if (seen.length === 2) return { rejected: new Map([[1, "second"]]) };
+        if (seen.length === 1) {return { rejected: new Map([[0, "first"], [31, "last"]]) };}
+        if (seen.length === 2) {return { rejected: new Map([[1, "second"]]) };}
         return { answers: batch.map(() => []) };
     }), /row-0 first[\s\S]*row-31 last[\s\S]*row-2 second/);
     assert.deepEqual(seen.map(row => row.length), [32, 30, 29, 2]);
@@ -100,7 +100,7 @@ test("public projections are emitted even when the client calls only their wrapp
     ]);
     const rows = [];
     for (const { name, content } of await calledCases()) {
-        if (!remaining.has(content.name)) continue;
+        if (!remaining.has(content.name)) {continue;}
         remaining.delete(content.name);
         const { project, program, differences } = found(publicCompiler, content);
         assert.deepEqual(differences, [], name);
@@ -206,9 +206,9 @@ fn main() {
 function additional(rows, name) {
     return {
         emit(program, positions) {
-            if (!positions.length) return null;
+            if (!positions.length) {return null;}
             const options = api.createOptions();
-            for (const position of positions) api.selectEntry(options, position);
+            for (const position of positions) {api.selectEntry(options, position);}
             return { ...selected(program, options), multiple: positions.length > 1 };
         },
         single(output) {
@@ -216,7 +216,7 @@ function additional(rows, name) {
                 && output.diagnostic.message.startsWith("Repeated at choice "));
         },
         check({ project, diagnostic }) {
-            if (diagnostic !== null) return diagnostic.code + " " + diagnostic.message;
+            if (diagnostic !== null) {return diagnostic.code + " " + diagnostic.message;}
             rows.push({ name, output: project, calls: [] });
             return null;
         },
@@ -229,7 +229,7 @@ test("Cargo checks accepted original libraries without calls", async context => 
     const compiler = engine();
     const rows = [];
     for (const { name, content } of await readCases()) {
-        if (!content.accepted?.length || content.calls !== undefined) continue;
+        if (!content.accepted?.length || content.calls !== undefined) {continue;}
         const { program, differences } = found(compiler, content);
         assert.deepEqual(differences, [], name);
         const check = additional(rows, name);
@@ -237,8 +237,8 @@ test("Cargo checks accepted original libraries without calls", async context => 
         assert.ok(positions.length, name);
         const output = check.emit(program, positions);
         if (check.single(output)) {
-            for (const position of positions) assert.equal(check.check(check.emit(program, [position])), null, name);
-        } else assert.equal(check.check(output), null, name);
+            for (const position of positions) {assert.equal(check.check(check.emit(program, [position])), null, name);}
+        } else {assert.equal(check.check(output), null, name);}
     }
     assert.ok(rows.length);
     context.diagnostic(rows.length + " original libraries");

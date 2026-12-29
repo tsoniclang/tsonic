@@ -23,9 +23,9 @@ import { Grant } from "../places/transfers.js";
 const sizes = "The size is a part of the type of an array. Lists have one type for every size, as in const a: int32[] = [1, 2];";
 
 export function condition(context: Context, operand: TypedExpression, reports: mut<Reports>): boolean {
-    if (is<Faulty>(operand.meaning)) return false;
+    if (is<Faulty>(operand.meaning)) {return false;}
     const kind = context.headers.types().kind(operand.type);
-    if (kind.same(kindBoolean) || kind.same(kindNever)) return true;
+    if (kind.same(kindBoolean) || kind.same(kindNever)) {return true;}
     invalidOperand(context, operand, term(context, context.headers.types().existingPrimitive(kindBoolean)), null, reports);
     return false;
 }
@@ -70,7 +70,7 @@ export class ChoiceSite implements ImplicitlyCopyable {
         } else if (is<Part>(data) && data.other !== null) {
             first = (data.field ?? data.target).of(this.node);
             second = data.other.of(this.node);
-        } else throw new Error("Expected a choice");
+        } else {throw new Error("Expected a choice");}
         const types = context.headers.types();
         const wanted = term(context, left);
         const given = term(context, right);
@@ -85,13 +85,13 @@ export class ChoiceSite implements ImplicitlyCopyable {
     private joined(context: mut<Context>, first: TypeId, second: TypeId, reports: mut<Reports>): TypeId | null {
         const site = context.bindings.syntax().span(this.node);
         const types = context.headers.types();
-        if (accepts(types, first, second, reports, site)) return first;
-        if (reports.stopped()) return null;
-        if (accepts(types, second, first, reports, site)) return second;
-        if (reports.stopped()) return null;
+        if (accepts(types, first, second, reports, site)) {return first;}
+        if (reports.stopped()) {return null;}
+        if (accepts(types, second, first, reports, site)) {return second;}
+        if (reports.stopped()) {return null;}
         const expected = this.expected;
         if (expected !== null && types.kind(expected).same(kindUnion)
-            && accepts(types, expected, first, reports, site) && accepts(types, expected, second, reports, site)) return expected;
+            && accepts(types, expected, first, reports, site) && accepts(types, expected, second, reports, site)) {return expected;}
         return reports.stopped() ? null : joinAbsence(context.headers.editTypes(), first, second, reports, site);
     }
 
@@ -101,11 +101,11 @@ export class ChoiceSite implements ImplicitlyCopyable {
         const grant = Grant.binding(ownedPassing, to);
         const yes = shown(context, rows, grant, arms.yes, reports);
         const no = shown(context, rows, grant, arms.no, reports);
-        if (yes.same(arms.yes) && no.same(arms.no)) return null;
+        if (yes.same(arms.yes) && no.same(arms.no)) {return null;}
         const first = rows.expressions.at(yes).type;
         const second = rows.expressions.at(no).type;
         const types = context.headers.types();
-        if (!accepts(types, to, first, reports, site) || !accepts(types, to, second, reports, site)) return null;
+        if (!accepts(types, to, first, reports, site) || !accepts(types, to, second, reports, site)) {return null;}
         const type = common(types, first, second, reports, site) ?? to;
         return reports.stopped() ? null : new Join(type, yes, no);
     }
@@ -113,16 +113,16 @@ export class ChoiceSite implements ImplicitlyCopyable {
     join(context: mut<Context>, rows: mut<TypedRows>, yes: ExpressionId, no: ExpressionId, reports: mut<Reports>): Join | null {
         const first: TypedExpression = rows.expressions.at(yes);
         const second: TypedExpression = rows.expressions.at(no);
-        if (is<Faulty>(first.meaning) || is<Faulty>(second.meaning)) return null;
+        if (is<Faulty>(first.meaning) || is<Faulty>(second.meaning)) {return null;}
         const arms = new Join(first.type, yes, no);
-        if (is<Undecided>(first.meaning) || is<Undecided>(second.meaning)) return new Join(null, yes, no);
-        if (first.type.same(second.type)) return arms;
+        if (is<Undecided>(first.meaning) || is<Undecided>(second.meaning)) {return new Join(null, yes, no);}
+        if (first.type.same(second.type)) {return arms;}
         const expected = this.expected;
         const result = expected === null ? null : this.converted(context, rows, expected, arms, reports);
-        if (result !== null || reports.stopped()) return result;
+        if (result !== null || reports.stopped()) {return result;}
         const type = this.joined(context, first.type, second.type, reports);
-        if (reports.stopped()) return null;
-        if (type !== null || this.waits) return new Join(type, yes, no);
+        if (reports.stopped()) {return null;}
+        if (type !== null || this.waits) {return new Join(type, yes, no);}
         return this.mismatch(context, first.type, second.type, reports);
     }
 }
@@ -131,10 +131,10 @@ export class ChoiceSite implements ImplicitlyCopyable {
 function classComparison(context: Context, type: TypeId): PlainSubject | null {
     const types = context.headers.types();
     const shape = types.at(type).shape;
-    if (!is<ClassType>(shape)) return null;
+    if (!is<ClassType>(shape)) {return null;}
     const header = context.headers.at(shape.declaration);
-    if (!is<ClassHeader>(header)) return null;
-    if (header.compares()) return compareIdentity;
+    if (!is<ClassHeader>(header)) {return null;}
+    if (header.compares()) {return compareIdentity;}
     const rule = header.rule;
     return rule !== null && rule.equality && !types.open(type) ? compareExternal : null;
 }
@@ -145,14 +145,14 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
     const types = context.headers.types();
     const first = types.kind(left.type);
     const second = types.kind(right.type);
-    if (first.same(kindVoid)) return invalidOperand(context, left, "Scalar", null, reports);
-    if (second.same(kindVoid)) return invalidOperand(context, right, "Scalar", null, reports);
+    if (first.same(kindVoid)) {return invalidOperand(context, left, "Scalar", null, reports);}
+    if (second.same(kindVoid)) {return invalidOperand(context, right, "Scalar", null, reports);}
     const subject = first.same(kindNever) ? second : first;
     const domain = numeric(subject);
     const type = first.same(kindNever) ? right.type : left.type;
     const comparison = classComparison(context, type);
     const open = subject.same(kindVariable) && types.scalars(type) !== null;
-    if (first.same(kindChar) && second.same(kindChar)) return domainUInt32;
+    if (first.same(kindChar) && second.same(kindChar)) {return domainUInt32;}
     if (comparison === null && !open && domain === null && !subject.same(kindBoolean) && !subject.same(kindString)
         && !subject.same(kindNever)) {
         return invalidOperand(context, left, "Scalar", null, reports);
@@ -160,8 +160,8 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
     if (!first.same(kindNever) && !second.same(kindNever) && !left.type.same(right.type)) {
         return invalidOperand(context, right, term(context, left.type), left.node, reports);
     }
-    if (domain !== null) return domain;
-    if (open) return type;
-    if (comparison !== null) return comparison;
+    if (domain !== null) {return domain;}
+    if (open) {return type;}
+    if (comparison !== null) {return comparison;}
     return subject.same(kindString) ? compareText : compareTruth;
 }

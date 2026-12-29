@@ -4,21 +4,21 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node
 import { join, resolve } from "node:path";
 
 function literal(value) {
-    if (typeof value === "bigint") return String(value);
-    if (Object.is(value, -0)) return "-0.0";
-    if (value === Infinity) return "(1.0 / 0.0)";
-    if (value === -Infinity) return "(-1.0 / 0.0)";
-    if (Number.isNaN(value)) return "(0.0 / 0.0)";
-    if (value === null || ["boolean", "string", "number"].includes(typeof value)) return JSON.stringify(value);
+    if (typeof value === "bigint") {return String(value);}
+    if (Object.is(value, -0)) {return "-0.0";}
+    if (value === Infinity) {return "(1.0 / 0.0)";}
+    if (value === -Infinity) {return "(-1.0 / 0.0)";}
+    if (Number.isNaN(value)) {return "(0.0 / 0.0)";}
+    if (value === null || ["boolean", "string", "number"].includes(typeof value)) {return JSON.stringify(value);}
     throw new Error("Expected a literal input or result");
 }
 
 function different(value, wanted) {
-    if (wanted === null) return value + " !== null";
+    if (wanted === null) {return value + " !== null";}
     const absent = value + " === null || ";
-    if (Number.isNaN(wanted)) return absent + value + " === " + value;
+    if (Number.isNaN(wanted)) {return absent + value + " === " + value;}
     const test = absent + value + " !== " + literal(wanted);
-    if (wanted !== 0) return test;
+    if (wanted !== 0) {return test;}
     // Equality alone cannot distinguish the two floating zeros.
     const zero = Object.is(wanted, -0) ? "-0" : "0";
     return test + " || `${" + value + "}` !== " + JSON.stringify(zero);
@@ -27,20 +27,20 @@ function different(value, wanted) {
 function check(call, i) {
     const invoke = (call.wait ? "await " : "") + "given" + i + "(" + call.inputs.map(literal).join(", ") + ")";
     const wrong = 'throw new Error("Unexpected result of ' + call.name + '");';
-    if (call.throws !== undefined) return [
+    if (call.throws !== undefined) {return [
         "try { " + invoke + "; } catch (error) {",
         "    if (error.message === " + literal(call.throws) + ") return;",
         "    throw move(error);",
         "}", wrong,
-    ];
-    if (call.spread) return [
+    ];}
+    if (call.spread) {return [
         "let index: uint32 = 0;",
         "for (const item of " + invoke + ") {",
         ...call.gives.map((v, n) => "    if (index === " + n + " && (" + different("item", v) + ")) " + wrong),
         "    index += 1;",
         "}",
         "if (index !== " + call.gives.length + ") " + wrong,
-    ];
+    ];}
     const result = "value" + i;
     return ["const " + result + " = " + invoke + ";", "if (" + different(result, call.gives) + ") " + wrong];
 }
@@ -66,8 +66,8 @@ export function application(projects) {
         const standalone = projects.length === 1 && [...sources.keys()].some(path => /\.(cs|rs)$/.test(path));
         const folder = standalone ? "" : "example" + index + "/";
         for (const [path, code] of sources) {
-            if (!path.startsWith("src/")) throw new Error("Expected a source file in src");
-            if (path.endsWith(".mojo")) files.set("src/__init__.mojo", "");
+            if (!path.startsWith("src/")) {throw new Error("Expected a source file in src");}
+            if (path.endsWith(".mojo")) {files.set("src/__init__.mojo", "");}
             files.set("src/" + folder + path.slice(4), code);
         }
         const waits = calls.some(call => call.wait);
@@ -89,13 +89,13 @@ async function run(folder, [file, ...args], enableFeatures) {
     for (;;) {
         const result = await new Promise(done => execFile(file, args, { cwd: folder, env, timeout: 180000, maxBuffer: 8 << 20 },
             (error, output, errors) => done({ status: error === null ? 0 : error.code, output, text: output + errors })));
-        if (result.status === 0 || !enableFeatures || !await enableFeatures(result.text)) return result;
+        if (result.status === 0 || !enableFeatures || !await enableFeatures(result.text)) {return result;}
     }
 }
 
 async function checked(folder, argv, enableFeatures) {
     const result = await run(folder, argv, enableFeatures);
-    if (result.status !== 0) throw new Error(argv.join(" ") + "\n" + result.text);
+    if (result.status !== 0) {throw new Error(argv.join(" ") + "\n" + result.text);}
     return result.output;
 }
 
@@ -121,13 +121,13 @@ async function crate(folder, { name }) {
     const metadata = await checked(folder, ["cargo", "metadata", "--offline", "--no-deps",
         "--format-version", "1", "--manifest-path", manifest]);
     const data = JSON.parse(metadata).packages.find(pkg => pkg.manifest_path === join(folder, manifest));
-    if (!data) throw new Error("No Cargo package at " + manifest);
+    if (!data) {throw new Error("No Cargo package at " + manifest);}
     return { name: data.name, path, available: new Set(Object.keys(data.features)) };
 }
 
 async function cargo(folder, packages) {
     const runtime = process.env.TSONIC_RUST_RUNTIME;
-    if (!runtime) throw new Error("Set TSONIC_RUST_RUNTIME to the prepared runtime crate.");
+    if (!runtime) {throw new Error("Set TSONIC_RUST_RUNTIME to the prepared runtime crate.");}
     const path = "node_modules/@tsonic/rust/runtime";
     const destination = join(folder, path);
     mkdirSync(destination, { recursive: true });
@@ -136,7 +136,7 @@ async function cargo(folder, packages) {
     const data = existsSync(settings) ? read(settings) : {};
     const output = (data.targets?.rust?.output ?? data.output ?? "out/{target}").replaceAll("{target}", "rust");
     const crates = [];
-    for (const pkg of packages) crates.push(await crate(folder, pkg));
+    for (const pkg of packages) {crates.push(await crate(folder, pkg));}
     const dependencies = crates.map(crate => crate.name + ' = { path = "' + crate.path + '" }');
     writeFileSync(join(folder, "Cargo.toml"), [
         "[package]", 'name = "app"', 'version = "0.1.0"', 'edition = "2024"', "",
@@ -150,14 +150,14 @@ async function cargo(folder, packages) {
     // Each retry consumes at least one feature from the installed crate's metadata.
     return async text => {
         const match = /\bRUST_LINK Missing (features?) (.+?) of ([\w-]+)\. (.+)$/m.exec(text);
-        if (!match) return false;
+        if (!match) {return false;}
         const [, noun, list, name, suggestion] = match;
         const crate = crates.find(pkg => pkg.name === name);
         const flags = list.split(", ");
-        if (!crate || noun !== (flags.length === 1 ? "feature" : "features")) return false;
+        if (!crate || noun !== (flags.length === 1 ? "feature" : "features")) {return false;}
         const value = flags.join(",");
-        if (suggestion !== "Run cargo add --path '" + crate.path + "' --features " + value) return false;
-        if (!flags.every(flag => crate.available.delete(flag))) return false;
+        if (suggestion !== "Run cargo add --path '" + crate.path + "' --features " + value) {return false;}
+        if (!flags.every(flag => crate.available.delete(flag))) {return false;}
         await checked(folder, ["cargo", "add", "--path", crate.path, "--features", value]);
         return true;
     };
@@ -179,7 +179,7 @@ const platforms = {
 export function nativeDriver(target) {
     const key = "TSONIC_" + target.toUpperCase() + "_COMMAND";
     const path = process.env[key];
-    if (!path) throw new Error("Set " + key + " to the compiler executable or its Node entry point.");
+    if (!path) {throw new Error("Set " + key + " to the compiler executable or its Node entry point.");}
     const command = path.endsWith(".mjs") ? [process.execPath, resolve(path)] : [resolve(path)];
     const platform = platforms[target];
     async function execute(folder) {
@@ -197,11 +197,11 @@ export function nativeDriver(target) {
             if (prefix !== "npx" || name !== "tsonic" || !["new", "build", "check", "--version", "--help"].includes(verb)) {
                 throw new Error("Unrecognized handbook command " + line);
             }
-            if (verb === "new" && args[0] === target) args.shift();
+            if (verb === "new" && args[0] === target) {args.shift();}
             await checked(folder, [...command, verb, ...args], enableFeatures);
             if (verb === "build") {
                 const ran = await execute(folder);
-                if (ran.status !== 0) throw new Error(line + "\n" + ran.text);
+                if (ran.status !== 0) {throw new Error(line + "\n" + ran.text);}
             }
         }
     }

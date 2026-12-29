@@ -48,7 +48,7 @@ function invokeEntry(link: mut<Link>, operation: TypeId, owner: TypeId): Method 
 
 function entryType(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Binding> {
     const executor = link.layout.selected.driver.executor;
-    if (executor === null) throw new Error("A receiver entry needs the selected executor type");
+    if (executor === null) {throw new Error("A receiver entry needs the selected executor type");}
     const source = link.names.functions.type(executor.position).module;
     const trait = link.library(source, "Entry");
     const inside = link.inside;

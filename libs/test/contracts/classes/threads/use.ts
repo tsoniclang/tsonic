@@ -15,8 +15,8 @@ export async function main(): Task<void> {
     const child = spawn<uint32>((): uint32 => 40);
     const parent = slot<uint32>(executor, (): uint32 => 99);
     const other = await pooled<uint32>(onWorker);
-    if (count.load() !== 2 || move(child).join() + other !== 41) throw new Error("Job delivery");
-    if (parent.value !== 99) throw new Error("Worker changed caller's slot");
+    if (count.load() !== 2 || move(child).join() + other !== 41) {throw new Error("Job delivery");}
+    if (parent.value !== 99) {throw new Error("Worker changed caller's slot");}
 
     const done = spawn((): void => {});
     move(done).join();
@@ -24,5 +24,5 @@ export async function main(): Task<void> {
     let failed = false;
     try { await pooled((): void => { throw new Error("Worker failed"); }); }
     catch { failed = true; }
-    if (!failed) throw new Error("Lost void job failure");
+    if (!failed) {throw new Error("Lost void job failure");}
 }

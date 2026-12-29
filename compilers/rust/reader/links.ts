@@ -63,12 +63,12 @@ export class Link {
 
     copy(): Link {
         let link = new Link(this.path);
-        for (const field of this.fields) link.fields.add({ source: field.source, native: field.native, type: field.type, storage: field.storage });
+        for (const field of this.fields) {link.fields.add({ source: field.source, native: field.native, type: field.type, storage: field.storage });}
         for (const value of this.conversions) { link.conversions.add(value); }
-        for (const fact of this.proven) link.proven.add(fact);
-        for (const index of this.cloneOn) link.cloneOn.add(index);
-        for (const index of this.requiresDuring) link.requiresDuring.add(index);
-        for (const trait of this.traits) link.traits.add(trait);
+        for (const fact of this.proven) {link.proven.add(fact);}
+        for (const index of this.cloneOn) {link.cloneOn.add(index);}
+        for (const index of this.requiresDuring) {link.requiresDuring.add(index);}
+        for (const trait of this.traits) {link.traits.add(trait);}
         for (const value of this.bounds) { link.bounds.add(value); }
         for (const value of this.inputs) { link.inputs.add(value); }
         for (const value of this.names) { link.names.add(value); }
@@ -134,12 +134,12 @@ export class Item {
     }
 
     requiresForm(this: mut<Item>, form: Form): void {
-        if (form.pointer) this.pointer = true;
+        if (form.pointer) {this.pointer = true;}
         this.requiresTypes(form.dependencies);
     }
 
     requiresTypes(this: mut<Item>, paths: string[]): void {
-        for (const path of paths) this.dependencies.add(path);
+        for (const path of paths) {this.dependencies.add(path);}
     }
 
     whole(this: mut<Item>, name: string, value: string): void {
@@ -149,14 +149,14 @@ export class Item {
     // Only concrete std file operations over borrowed data. In particular
     // an unclosed AsRef implementation could call back into the program.
     private closedFileOperation(): boolean {
-        if (!this.id.startsWith("std#") || !this.path.startsWith("std::fs::")) return false;
-        if (this.link.unsafe || this.link.waits || this.link.receiver || this.link.parameters.count !== 0) return false;
-        if (this.link.inputs.count === 0 || this.link.conversions.count !== this.link.inputs.count + 1) return false;
+        if (!this.id.startsWith("std#") || !this.path.startsWith("std::fs::")) {return false;}
+        if (this.link.unsafe || this.link.waits || this.link.receiver || this.link.parameters.count !== 0) {return false;}
+        if (this.link.inputs.count === 0 || this.link.conversions.count !== this.link.inputs.count + 1) {return false;}
         for (let i: uint32 = 0; i < this.link.inputs.count; i += 1) {
             const text = this.link.inputs[i];
             const conversion = this.link.conversions[i];
-            if (text === "string" && conversion === "str") continue;
-            if (text === "Slice<uint8>" && conversion === "&") continue;
+            if (text === "string" && conversion === "str") {continue;}
+            if (text === "Slice<uint8>" && conversion === "&") {continue;}
             return false;
         }
         return true;
@@ -164,8 +164,8 @@ export class Item {
 
     operation(this: mut<Item>, fails: boolean): void {
         this.whole("fails", fails ? "yes" : "no");
-        if (this.nativeFile) return;
-        for (const fact of this.facts) if (fact.name === "guard" || fact.name === "region") return;
+        if (this.nativeFile) {return;}
+        for (const fact of this.facts) {if (fact.name === "guard" || fact.name === "region") {return;}}
         this.whole("reenters", this.closedFileOperation() ? "no" : "yes");
         this.whole("thread", "any");
         if (!this.link.unsafe) { this.whole("requires", "nothing"); }
@@ -180,10 +180,10 @@ export class Omission {
     readonly signature: InputShape[] | null;
     constructor(row: Item) {
         const shape: borrow<InputShape[] | null> = row.signature;
-        if (shape === null) this.signature = null;
+        if (shape === null) {this.signature = null;}
         else {
             let inputs: InputShape[] = [];
-            for (const input of shape) inputs.add(input);
+            for (const input of shape) {inputs.add(input);}
             this.signature = move(inputs);
         }
         this.id = row.id;

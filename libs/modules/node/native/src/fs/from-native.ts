@@ -16,11 +16,11 @@ export function dirent(name: string, parent: string, kind: uint8): Dirent {
 }
 
 export function validateLength(length: int64): void {
-    if (length < 0) throw new Error("ERR_OUT_OF_RANGE: The length cannot be negative");
+    if (length < 0) {throw new Error("ERR_OUT_OF_RANGE: The length cannot be negative");}
 }
 
 export function validatePosition(position: int64 | null): void {
-    if (position !== null && position < 0) throw new Error("ERR_OUT_OF_RANGE: The position cannot be negative");
+    if (position !== null && position < 0) {throw new Error("ERR_OUT_OF_RANGE: The position cannot be negative");}
 }
 
 export function fileEncoding(encoding: string): string {

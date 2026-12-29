@@ -66,7 +66,7 @@ test("a named loan stays a text and character literals use Unicode escapes", () 
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.doesNotMatch(code, /'\\u\{3bb\}'/);
-    for (const escape of ["27", "1f600"]) assert.ok(code.includes("'\\u{" + escape + "}'"), escape);
+    for (const escape of ["27", "1f600"]) {assert.ok(code.includes("'\\u{" + escape + "}'"), escape);}
 });
 
 test("a presence-only search keeps one contains at the original operation", () => {

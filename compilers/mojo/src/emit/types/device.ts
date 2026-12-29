@@ -29,7 +29,7 @@ import { typeOf1, typeOf2, valueType } from "./typing.js";
 
 function extent(link: Link, type: TypeId): uint32 {
     const size = link.program.types.size(link.program.types.extent(type));
-    if (size === null) throw new Error("A device array without a fixed extent");
+    if (size === null) {throw new Error("A device array without a fixed extent");}
     return size;
 }
 
@@ -37,22 +37,22 @@ function containerForm(link: mut<Link>, type: TypeId): Id<Type> | null {
     if (link.program.types.kind(type).same(kindArray)) {
         const element = link.program.types.argument(type, 0);
         const size = extent(link, type);
-        if (size === 0) return null;
+        if (size === 0) {return null;}
         const inside = deviceForm(link, element);
-        if (inside.same(valueType(link, element))) return null;
+        if (inside.same(valueType(link, element))) {return null;}
         const count = link.plain(new CountName(size));
         return typeOf2(link, intrinsicArray, inside, count);
     }
     let changed = false;
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const arm = link.program.types.member(type, i);
-        if (absence(link.program, arm)) continue;
+        if (absence(link.program, arm)) {continue;}
         const body = deviceForm(link, arm);
-        if (!body.same(valueType(link, arm))) changed = true;
+        if (!body.same(valueType(link, arm))) {changed = true;}
     }
-    if (!changed) return null;
+    if (!changed) {return null;}
     const only = onlyArm(link.program, type);
-    if (only === null) return deviceUnion(link, type);
+    if (only === null) {return deviceUnion(link, type);}
     const body = deviceForm(link, only);
     return typeOf1(link, intrinsicOptional, body);
 }
@@ -60,7 +60,7 @@ function containerForm(link: mut<Link>, type: TypeId): Id<Type> | null {
 // Plain fields retain their usual types. Only a layout containing encoded state needs another struct.
 export function deviceForm(link: mut<Link>, type: TypeId): Id<Type> {
     const known = link.gpu.forms.lookup(type.position, 0);
-    if (known !== null) return new Id<Type>(known);
+    if (known !== null) {return new Id<Type>(known);}
     const host = valueType(link, type);
     // Packed Plain classes must have exactly the host storage and stride.
     if (link.program.packed(type) !== null) {
@@ -76,13 +76,13 @@ export function deviceForm(link: mut<Link>, type: TypeId): Id<Type> {
     const kind = link.program.types.kind(type);
     if (kind.same(kindArray) || kind.same(kindUnion)) {
         const container = containerForm(link, type);
-        if (container !== null) link.gpu.forms.insert(type.position, 0, container.position);
+        if (container !== null) {link.gpu.forms.insert(type.position, 0, container.position);}
         const value = container ?? host;
         link.gpu.markPacked(value.position);
         return value;
     }
     const members = link.program.fieldsOf(type);
-    if (members === null || (layout !== null && layout.form.external !== null)) return host;
+    if (members === null || (layout !== null && layout.form.external !== null)) {return host;}
     let fields = new IdList<StructField>();
     let changed = false;
     let packed = false;
@@ -90,8 +90,8 @@ export function deviceForm(link: mut<Link>, type: TypeId): Id<Type> {
         const field: Field = fieldAt(link.program, type, i);
         const original = valueType(link, field.type);
         const device = deviceForm(link, field.type);
-        if (!device.same(original)) changed = true;
-        if (link.gpu.needsPacking(device.position)) packed = true;
+        if (!device.same(original)) {changed = true;}
+        if (link.gpu.needsPacking(device.position)) {packed = true;}
         fields.append(link.tree.fields.add(new StructField(fieldName(link.program, type, field.name), device)));
     }
     if (!changed) {
@@ -104,7 +104,7 @@ export function deviceForm(link: mut<Link>, type: TypeId): Id<Type> {
     const methods = link.tree.methods.run(new IdList<Method>());
     link.item(new StructItem(binding, form, parts, methods, null));
     const result = link.plain(binding);
-    if (packed) link.gpu.markPacked(result.position);
+    if (packed) {link.gpu.markPacked(result.position);}
     link.gpu.forms.insert(type.position, 0, result.position);
     return result;
 }
@@ -125,19 +125,19 @@ export class Projection implements ImplicitlyCopyable {
     // Some accesses name the wrapper and others name the encoded field itself.
     part(link: Link, launch: KernelLaunch, index: uint32): Projection {
         const path = this.path;
-        if (path === null) return this;
+        if (path === null) {return this;}
         const mode = this.mode(link, launch);
         return new Projection(this.plan, this.capture, launch.plan.part(path, index), mode);
     }
 
     mode(link: Link, launch: KernelLaunch): uint32 {
         const path = this.path;
-        if (path === null) return this.inherited;
+        if (path === null) {return this.inherited;}
         let mode = this.inherited;
         for (let use = launch.plan.firstAccess(this.capture, path); use !== 0; use = launch.plan.nextAccess(use)) {
             const access = rowAt(launch.plan.accesses, use - 1);
-            if (!launch.plan.enabled(link.gpu.answers, access.guard)) continue;
-            if (access.role === "cells") return 3;
+            if (!launch.plan.enabled(link.gpu.answers, access.guard)) {continue;}
+            if (access.role === "cells") {return 3;}
             mode = access.role === "read" ? 1 : 2;
         }
         return mode;
@@ -178,7 +178,7 @@ function alternative(link: mut<Link>, launch: KernelLaunch, at: Projection, spot
     let result = invoke1(link.tree, make, empty);
     for (let i = link.program.types.memberCount(type); i > 0; i -= 1) {
         const arm = link.program.types.member(type, i - 1);
-        if (absence(link.program, arm)) continue;
+        if (absence(link.program, arm)) {continue;}
         const number = integer(link.tree, armTag(link.program, arm));
         const test = tag === null ? testChoice(link, type, value, arm) : binary(link.tree, operatorEqual, tag, number);
         const part = selected(link, spot, arm);
@@ -198,7 +198,7 @@ export function encode(link: mut<Link>, launch: KernelLaunch, at: Projection, sp
     const value = spot.value;
     const form = link.gpu.forms.lookup(type.position, 0);
     if (form === null) {
-        if (!spot.content.read() || !link.program.types.kind(type).same(kindUnion)) return value;
+        if (!spot.content.read() || !link.program.types.kind(type).same(kindUnion)) {return value;}
         const loan = loanForm(link.program, type, false);
         return copiedArm(link, type, loan, value);
     }
@@ -209,10 +209,10 @@ export function encode(link: mut<Link>, launch: KernelLaunch, at: Projection, sp
         return method2(link.tree, at.plan, "encode", value, mode);
     }
     const kind = link.program.types.kind(type);
-    if (kind.same(kindArray)) return elements(link, launch, at, type, value);
-    if (kind.same(kindUnion)) return alternative(link, launch, at, spot);
+    if (kind.same(kindArray)) {return elements(link, launch, at, type, value);}
+    if (kind.same(kindUnion)) {return alternative(link, launch, at, spot);}
     const fields = link.program.fieldsOf(type);
-    if (fields === null) return value;
+    if (fields === null) {return value;}
     let inputs = new IdList<Expression>();
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field: Field = fieldAt(link.program, type, i);

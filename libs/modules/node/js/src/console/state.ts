@@ -34,11 +34,11 @@ export class ConsoleState implements Copy {
 }
 
 function readInt64OrNull(item: string | null): int64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return int64From(item);
 }
 
 function sendInt64OrNull(item: int64 | null): string | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return `${item}`;
 }

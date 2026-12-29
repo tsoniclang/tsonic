@@ -45,8 +45,8 @@ export class RustFile {
                     appendRow(variants, new RustVariant(owner, arm.name, writer.finish()));
                 }
             }
-            if (is<Pattern>(item)) appendRow(statics, concat(prefix, concat("PATTERN_", decimal(item.index))));
-            else if (is<StaticValue>(item) && item.lazy) appendRow(statics, concat(prefix, concat("VALUE_", decimal(item.index))));
+            if (is<Pattern>(item)) {appendRow(statics, concat(prefix, concat("PATTERN_", decimal(item.index))));}
+            else if (is<StaticValue>(item) && item.lazy) {appendRow(statics, concat(prefix, concat("VALUE_", decimal(item.index))));}
         }
         this.variants = move(variants);
         this.statics = move(statics);

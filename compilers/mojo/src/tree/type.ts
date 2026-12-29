@@ -44,7 +44,7 @@ export type { OriginName };
 export const originRead = new OriginName("origin_r", "ImmOrigin");
 
 export function readOrigin(position: uint32): OriginName {
-    if (position === 0) return originRead;
+    if (position === 0) {return originRead;}
     return new OriginName(concat(originRead.name, decimal(position)), originRead.bound);
 }
 

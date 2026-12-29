@@ -7,5 +7,5 @@ export function main(): void {
     let g = lock.lock();
     const view = g.value.slice(0);
     set.wait(g);
-    if (view[0] !== 1) throw new Error("Loan crossed wait");
+    if (view[0] !== 1) {throw new Error("Loan crossed wait");}
 }

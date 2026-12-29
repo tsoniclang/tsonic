@@ -30,7 +30,7 @@ class State implements Unsafe<Send> {
 
     update(this: mut<State>, data: Slice<uint8>): void {
         const count = uint64(data.len());
-        if (count > this.limit - this.length) throw new Error("Hash input is too long");
+        if (count > this.limit - this.length) {throw new Error("Hash input is too long");}
         this.hash.AppendData(data);
         this.length += count;
     }

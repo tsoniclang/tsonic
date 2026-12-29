@@ -33,7 +33,7 @@ async function tick(): Task<void> {}
 class Ticket { constructor() {} @drop release(this: mut<Ticket>): void {} }
 export ${body}` });
             assert.deepEqual([...api.traversals(program, false)], expected, body);
-            if (running) assert.deepEqual([...api.traversals(program, true)], running, body);
+            if (running) {assert.deepEqual([...api.traversals(program, true)], running, body);}
         };
         const fails = 'try { yield 1; } finally { throw new Error("close"); }';
         const loop = "for (const n of items())";

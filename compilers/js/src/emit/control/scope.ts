@@ -36,7 +36,7 @@ export class Scopes {
 
     enter(this: mut<Scopes>, frame: mut<Frame>, scope: ScopeId): void {
         const region: borrow<Region | null> = this.projection.region(scope);
-        if (region === null) throw new Error("Missing projected region");
+        if (region === null) {throw new Error("Missing projected region");}
         let state: Id<Binding> | null = null;
         if (needsCase(this.routes, scope, region)) {
             const binding = frame.link.tree.bindings.add(new Binding("route"));
@@ -50,7 +50,7 @@ export class Scopes {
     leave(this: mut<Scopes>, frame: mut<Frame>, body: IdList<Statement>): void {
         const open = popRow(this.routes.open);
         const region: borrow<Region | null> = this.projection.region(open.scope);
-        if (region === null) throw new Error("Missing projected region");
+        if (region === null) {throw new Error("Missing projected region");}
         protect(frame, this.routes, open, region, body);
     }
 
@@ -58,12 +58,12 @@ export class Scopes {
     // That exception leaves by FailedEnd of EndRemaining, including at a map hit.
     private transfer(start: StartId, way: EdgeWay): StartId | null {
         const answer = this.source.code.answer(start);
-        if (!is<Possible>(answer)) return null;
+        if (!is<Possible>(answer)) {return null;}
         const site = this.source.code.start(start).site;
-        if (is<Edge>(site)) return site.way.same(way) ? start : null;
-        if (!is<Shorten>(site) || !way.same(wayFailed)) return null;
+        if (is<Edge>(site)) {return site.way.same(way) ? start : null;}
+        if (!is<Shorten>(site) || !way.same(wayFailed)) {return null;}
         const range = this.source.code.route(answer.route).first;
-        if (range === null || !this.projection.fails(range)) return null;
+        if (range === null || !this.projection.fails(range)) {return null;}
         return this.routes.failure(range);
     }
 
@@ -72,20 +72,20 @@ export class Scopes {
     private dispatch(frame: mut<Frame>, id: StartId, store: Installation | null): void {
         const code: borrow<Verified> = this.source.code;
         const answer = code.answer(id);
-        if (!is<Possible>(answer)) return;
+        if (!is<Possible>(answer)) {return;}
         const waiting = code.start(id).waiting;
         const selector = this.routes.name(waiting);
-        if (selector !== null) frame.enter();
-        if (store === null) this.routes.select(frame, id);
+        if (selector !== null) {frame.enter();}
+        if (store === null) {this.routes.select(frame, id);}
         this.routes.flags.apply(frame, id);
         if (store !== null) {
             const first = code.route(answer.route).first;
             const actionsHere = actions(frame, this.routes, first, null, store);
-            for (let i: uint32 = 0; i < actionsHere.count(); i += 1) frame.include(actionsHere.at(i));
+            for (let i: uint32 = 0; i < actionsHere.count(); i += 1) {frame.include(actionsHere.at(i));}
         }
-        if (selector === null || waiting === null) return;
+        if (selector === null || waiting === null) {return;}
         const rows = frame.leave();
-        if (rows.count() === 0) return;
+        if (rows.count() === 0) {return;}
         const value = reference(frame.link.tree, selector);
         const expected = integer(frame.link.tree, waiting.position);
         const condition = binary(frame.link.tree, operatorEqual, value, expected);
@@ -98,8 +98,8 @@ export class Scopes {
         const starts = this.source.code.starts(op);
         for (let i: uint32 = 0; i < starts.count; i += 1) {
             const id = this.transfer(this.source.code.at(starts, i), way);
-            if (id === null) continue;
-            if (save) this.routes.flags.save(frame, id);
+            if (id === null) {continue;}
+            if (save) {this.routes.flags.save(frame, id);}
             this.dispatch(frame, id, null);
         }
     }
@@ -124,11 +124,11 @@ export class Scopes {
 
     empty(frame: mut<Frame>, scope: ScopeId): void {
         const region: borrow<Region | null> = this.projection.region(scope);
-        if (region === null) return;
+        if (region === null) {return;}
         for (let i: uint32 = 0; i < region.exits.count(); i += 1) {
             const start = region.exits.at(i);
             const site = this.source.code.start(start).site;
-            if (!is<Empty>(site) || !site.block.same(region.block)) continue;
+            if (!is<Empty>(site) || !site.block.same(region.block)) {continue;}
             this.dispatch(frame, start, null);
         }
     }
@@ -138,18 +138,18 @@ export class Scopes {
         const starts = code.starts(operation);
         for (let i: uint32 = 0; i < starts.count; i += 1) {
             const start = code.at(starts, i);
-            if (!is<Replace>(code.start(start).site)) continue;
+            if (!is<Replace>(code.start(start).site)) {continue;}
             const answer = code.answer(start);
-            if (!is<Possible>(answer)) continue;
-            if (this.projection.changes(start).count() !== 0) return true;
+            if (!is<Possible>(answer)) {continue;}
+            if (this.projection.changes(start).count() !== 0) {return true;}
             const first = code.route(answer.route).first;
             if (is<FirstStore>(code.replaced(start))) {
-                if (first !== null && this.projection.changes(first).count() !== 0) return true;
+                if (first !== null && this.projection.changes(first).count() !== 0) {return true;}
                 continue;
             }
             for (let at = first; at !== null; at = code.action(at).then) {
-                if (this.projection.changes(at).count() !== 0) return true;
-                if (!is<Install>(code.action(at).work) && this.projection.work(at)) return true;
+                if (this.projection.changes(at).count() !== 0) {return true;}
+                if (!is<Install>(code.action(at).work) && this.projection.work(at)) {return true;}
             }
         }
         return false;
@@ -161,7 +161,7 @@ export class Scopes {
         const install = new Installation(store, false);
         for (let i: uint32 = 0; i < starts.count; i += 1) {
             const id = code.at(starts, i);
-            if (is<Replace>(code.start(id).site)) this.dispatch(frame, id, install);
+            if (is<Replace>(code.start(id).site)) {this.dispatch(frame, id, install);}
         }
         for (let i: uint32 = 0; i < store.count; i += 1) {
             const statement = frame.link.tree.identity(store, i);

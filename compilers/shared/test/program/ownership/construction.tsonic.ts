@@ -38,8 +38,8 @@ function layout(change: string): Program {
 function write(rows: mut<BodyRows>, field: uint32, change: string): OperationId {
     const type = new Id<TypeRow>(1);
     let steps = new IdList<Step>();
-    if (change !== "whole") steps.append(rows.steps.add(new FieldStep(field, type)));
-    if (change === "nested") steps.append(rows.steps.add(new FieldStep(0, type)));
+    if (change !== "whole") {steps.append(rows.steps.add(new FieldStep(field, type)));}
+    if (change === "nested") {steps.append(rows.steps.add(new FieldStep(0, type)));}
     const root = new Id<Slot>(change === "other" ? 1 : 0);
     const place = rows.places.add(new Place(root, rows.pool.run(steps), type));
     const origin = new Origin(new Id<Node>(0), roleWritten);
@@ -60,8 +60,8 @@ function record(f: mut<Facts>, id: OperationId, change: string, store: boolean):
         if (change === "later" || change === "twice") {
             starts.append(f.starts.add(new Start(new Replace(id), new Id<Waiting>(0), null)));
             f.answers.append(new Possible(new Id<Route>(1)));
-            if (change === "later") f.replaced.append(f.replacements.add(new Occupied(new Id<RemainingParts>(0))));
-            else f.replaced.append(f.replacements.add(new FirstStore()));
+            if (change === "later") {f.replaced.append(f.replacements.add(new Occupied(new Id<RemainingParts>(0))));}
+            else {f.replaced.append(f.replacements.add(new FirstStore()));}
         }
     }
     const reached = change !== "dead";
@@ -87,10 +87,10 @@ function example(change: string): Verified {
         const first = write(rows, change === "outside" ? 2 : 1, change);
         record(f, first, change, true);
         order.append(first);
-        if (change === "interrupted") order.append(finish);
+        if (change === "interrupted") {order.append(finish);}
         order.append(last);
     }
-    if (change !== "interrupted") order.append(finish);
+    if (change !== "interrupted") {order.append(finish);}
     const block = rows.block(order);
     const empty = new Run<Slot>(0, 0);
     return new Verified(new Body(move(rows), empty, empty, null, block), move(f));
@@ -101,9 +101,9 @@ export function run(change: string): boolean {
     const code = example(change);
     const outline = new Outline(code.body);
     const found = construction(program, code, outline, new Id<OperationRow>(change === "wrong" ? 0 : 1));
-    if (found === null || found.complete.position !== 0) return false;
-    if (change === "invalid") return found.at(found.count()).field === 0;
-    if (change === "empty") return found.count() === 0;
+    if (found === null || found.complete.position !== 0) {return false;}
+    if (change === "invalid") {return found.at(found.count()).field === 0;}
+    if (change === "empty") {return found.count() === 0;}
     return found.count() === 2 && found.at(0).operation.position === 3 && found.at(0).field === 1
         && found.at(1).operation.position === 2 && found.at(1).field === 0;
 }

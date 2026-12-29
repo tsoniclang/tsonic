@@ -26,7 +26,7 @@ export class Peers {
 
     at(node: NodeId): NumericDomain | null {
         const position = this.index.lookup(node.position, 0);
-        if (position === null) throw new Error("Unexamined numeric operand");
+        if (position === null) {throw new Error("Unexamined numeric operand");}
         return rowAt(this.defaults, position);
     }
 
@@ -38,25 +38,25 @@ export class Peers {
     private combine(node: NodeId, data: Binary): NumericDomain | null {
         const left = this.at(data.left.of(node));
         const right = this.at(data.right.of(node));
-        if (left === null || right === null) return null;
+        if (left === null || right === null) {return null;}
         const operator = binaryOperator(data.operator);
-        if (operator === null || comparison(operator)) return null;
-        if (shift(operator) || operator.same(opPower)) return left;
+        if (operator === null || comparison(operator)) {return null;}
+        if (shift(operator) || operator.same(opPower)) {return left;}
         return left.same(domainFloat64) ? left : right;
     }
 
     inspect(this: mut<Peers>, syntax: Syntax, root: NodeId, reports: mut<Reports>): NumericDomain | null {
-        if (this.index.lookup(root.position, 0) !== null) return this.at(root);
+        if (this.index.lookup(root.position, 0) !== null) {return this.at(root);}
         let work = new IdList<Node>();
         work.append(root);
         while (work.count() !== 0) {
             const node = work.at(work.count() - 1);
             const data = syntax.production(node);
             let domain: NumericDomain | null = null;
-            if (!reports.admitWork(chargeExpression, 1, syntax.span(node))) return null;
+            if (!reports.admitWork(chargeExpression, 1, syntax.span(node))) {return null;}
             if (is<Literal>(data)) {
-                if (data.same(integerLiteral) || data.same(stepLiteral)) domain = domainInt32;
-                if (data.same(floatLiteral)) domain = domainFloat64;
+                if (data.same(integerLiteral) || data.same(stepLiteral)) {domain = domainInt32;}
+                if (data.same(floatLiteral)) {domain = domainFloat64;}
             } else if (is<Unary>(data) && (data.operator.same(unaryGroupedExpression) || unaryOperator(data.operator) !== null)) {
                 const input = data.operand.of(node);
                 if (this.index.lookup(input.position, 0) === null) {

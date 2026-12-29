@@ -30,25 +30,25 @@ export function pack(tree: mut<Tree>, forms: Forms, union: TypeId, arm: TypeId, 
         const inputs = tree.expressions.run(args);
         inner = tree.expressions.add(new Builtin("tsonic_runtime::Block::new", inputs, false));
     }
-    if (!tagged(program, union)) return tree.expressions.add(new Optional(inner));
+    if (!tagged(program, union)) {return tree.expressions.add(new Optional(inner));}
     let values = new IdList<Expression>();
     values.append(inner);
     const args = tree.expressions.run(values);
     const payload = tree.expressions.add(new Builtin(armPath(forms, union, arm, false), args, false));
-    if (!nullable(program, union)) return payload;
+    if (!nullable(program, union)) {return payload;}
     return tree.expressions.add(new Optional(payload));
 }
 
 export function common(tree: mut<Tree>, forms: Forms, code: Verified, owner: ArmSource, step: SharedStep): Id<Expression> | null {
     const type = owner.type;
-    if (step.fields.count === 0) return null;
+    if (step.fields.count === 0) {return null;}
     if (!tagged(forms.program, type)) {
-        if (step.fields.count !== 1) return null;
+        if (step.fields.count !== 1) {return null;}
         const field = code.body.member(code.body.at(step.fields, 0));
         const at = field.position;
-        if (at === null) return null;
+        if (at === null) {return null;}
         const value = selectArm(tree, forms, owner, field.member);
-        if (value === null) return null;
+        if (value === null) {return null;}
         return tree.expressions.add(new Field(value, fieldPath(forms.program, forms.layout.fields, field.member, at)));
     }
     const optional = nullable(forms.program, type);
@@ -56,7 +56,7 @@ export function common(tree: mut<Tree>, forms: Forms, code: Verified, owner: Arm
     for (let i: uint32 = 0; i < step.fields.count; i += 1) {
         const field = code.body.member(code.body.at(step.fields, i));
         const at = field.position;
-        if (at === null || forms.program.fieldsOf(field.member) === null) return null;
+        if (at === null || forms.program.fieldsOf(field.member) === null) {return null;}
         const tag = new VariantPath(armPath(forms, type, field.member, owner.loan), optional);
         fields.append(tree.projections.add(new Projection(tag, forms.layout.boxes.has(field.member), fieldPath(forms.program, forms.layout.fields, field.member, at))));
     }
@@ -80,25 +80,25 @@ export class ArmSource implements ImplicitlyCopyable {
 export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: TypeId): Id<Expression> | null {
     const write = owner.write;
     // The verifier has selected absence. There is no payload to address.
-    if (absence(forms.program, arm)) return write ? null : tree.expressions.add(new Optional(null));
+    if (absence(forms.program, arm)) {return write ? null : tree.expressions.add(new Optional(null));}
     const only = optionalPayload(forms.program, owner.type);
-    if (only !== null && !only.same(arm)) return null;
+    if (only !== null && !only.same(arm)) {return null;}
     if (owner.loan) {
         // Calling a retained function mutates its environment, never the
         // handle in the borrowed union. Keep its existing pointer.
-        if (write && !forms.program.types.kind(arm).same(kindCallable)) return null;
+        if (write && !forms.program.types.kind(arm).same(kindCallable)) {return null;}
         let item: Id<Expression>;
-        if (only !== null) item = tree.expressions.add(new Method(owner.value, "unwrap"));
+        if (only !== null) {item = tree.expressions.add(new Method(owner.value, "unwrap"));}
         else {
             const tag = new VariantPath(armPath(forms, owner.type, arm, true), nullable(forms.program, owner.type));
             item = tree.expressions.add(new Extract(owner.value, tag, false, true, false));
         }
-        if (!pointer(forms.program, arm, readPassing, forms.layout)) return item;
+        if (!pointer(forms.program, arm, readPassing, forms.layout)) {return item;}
         const address = tree.expressions.add(new Method(item, "as_ptr"));
         return tree.expressions.add(new Load(address, false));
     }
     const boxed = forms.layout.boxes.has(arm);
-    if (only !== null) return tree.expressions.add(new Payload(owner.value, write, boxed));
+    if (only !== null) {return tree.expressions.add(new Payload(owner.value, write, boxed));}
     const tag = new VariantPath(armPath(forms, owner.type, arm, false), nullable(forms.program, owner.type));
     return tree.expressions.add(new Extract(owner.value, tag, write, false, boxed));
 }

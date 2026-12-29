@@ -15,7 +15,7 @@ export class QuotedString implements ImplicitlyCopyable {
 export type Token = Terminal | EscapedName | QuotedString;
 
 export function terminal(token: Token): Terminal {
-    if (is<EscapedName>(token)) return tokenWord;
-    if (is<QuotedString>(token)) return tokenString;
+    if (is<EscapedName>(token)) {return tokenWord;}
+    if (is<QuotedString>(token)) {return tokenString;}
     return token;
 }

@@ -48,7 +48,7 @@ function rounds(high: mut<uint32[8]>, low: mut<uint32[8]>, wh: mut<uint32[16]>, 
     let gh = high[6]; let gl = low[6];
     let hh = high[7]; let hl = low[7];
     for (let i: uint32 = 0; i < 80; i += 1) {
-        if (i >= 16) extend(wh, wl, i);
+        if (i >= 16) {extend(wh, wl, i);}
         const s1h = right(eh, el, 14) ^ right(eh, el, 18) ^ right(el, eh, 9);
         const s1l = right(el, eh, 14) ^ right(el, eh, 18) ^ right(eh, el, 9);
         const chooseH = (eh & fh) ^ (~eh & gh);
@@ -108,5 +108,5 @@ export function largeBlocks(state: mut<uint64[8]>, bytes: Slice<uint8>, constant
         }
         rounds(high, low, wh, wl, table);
     }
-    for (let i: uint32 = 0; i < 8; i += 1) state[i] = (uint64(high[i]) << 32) | uint64(low[i]);
+    for (let i: uint32 = 0; i < 8; i += 1) {state[i] = (uint64(high[i]) << 32) | uint64(low[i]);}
 }

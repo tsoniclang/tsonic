@@ -20,9 +20,9 @@ function withoutOrigins(text) {
         const first = at + "origins<".length;
         let depth = 1, comma = first, end = first;
         for (; depth > 0; end += 1) {
-            if ("<([".includes(left[end])) depth += 1;
-            else if (">)]".includes(left[end])) depth -= 1;
-            else if (left[end] === "," && depth === 1) comma = end;
+            if ("<([".includes(left[end])) {depth += 1;}
+            else if (">)]".includes(left[end])) {depth -= 1;}
+            else if (left[end] === "," && depth === 1) {comma = end;}
         }
         left = left.slice(0, at) + left.slice(first, comma) + left.slice(end);
     }
@@ -48,10 +48,10 @@ const anyField = "a field with a value of any type", anything = text => namesIn(
 
 // What a class needs. No object of plain data can be made without its required fields, which are the inputs of its constructor.
 function classNeeds(row, item, known, given) {
-    if (!row.links.some(link => link.id === item.id && link.kind === "data")) return [];
-    if (!given.data && !item.text.endsWith(" implements Copy")) return ["plain data that is not copied"];
+    if (!row.links.some(link => link.id === item.id && link.kind === "data")) {return [];}
+    if (!given.data && !item.text.endsWith(" implements Copy")) {return ["plain data that is not copied"];}
     const maker = item.members.find(member => member.name === "constructor");
-    if (!given.data && maker.inputs.some(input => anything(input.text))) return [anyField];
+    if (!given.data && maker.inputs.some(input => anything(input.text))) {return [anyField];}
     return needsOf(maker, known);
 }
 
@@ -63,7 +63,7 @@ function classesOf(modules, given) {
         count = kept.size;
         for (const { row, item } of classes.filter(({ item }) => kept.has(item.id))) {
             const needs = classNeeds(row, item, knownIn(row, kept, given.names), given);
-            if (needs.length === 0) continue;
+            if (needs.length === 0) {continue;}
             kept.delete(item.id);
             needed.set(item.id, needs);
         }
@@ -74,9 +74,9 @@ function classesOf(modules, given) {
 // An omission with an input that no value of the program can be says only that the name is there. The other lists lose the
 // rows without a kind, because the frontend takes such a row for one of which nothing is known.
 function met(item, items) {
-    if (item.inputs === null) return [item];
+    if (item.inputs === null) {return [item];}
     const inputs = item.inputs.map(list => list.filter(one => one.text !== undefined || one.kinds.length > 0));
-    if (inputs.every(list => list.length > 0)) return [{ ...item, inputs }];
+    if (inputs.every(list => list.length > 0)) {return [{ ...item, inputs }];}
     const around = item.owner === null ? items : items.find(one => one.id === item.owner).members;
     return around.some(one => one.name === item.name) ? [] : [{ ...item, inputs: null }];
 }
@@ -89,10 +89,10 @@ function reduced(row, given, { kept, needed }, ids) {
     // Whether a function or a field can be declared. If not, it is omitted.
     const takes = (item, owner) => {
         const { id, name, inputs } = item, needs = needsOf(item, known);
-        if (!given.data && inputs === undefined && listed.has(id) && optional.has(owner + "." + name)) needs.push("a list of values for a field");
-        if (!given.data && inputs === undefined && owner !== null && anything(item.text)) needs.push(anyField);
-        if (needs.length === 0) ids.add(id);
-        else omitted.push(without(needs, id, owner, name, inputs?.map(input => [input]) ?? null));
+        if (!given.data && inputs === undefined && listed.has(id) && optional.has(owner + "." + name)) {needs.push("a list of values for a field");}
+        if (!given.data && inputs === undefined && owner !== null && anything(item.text)) {needs.push(anyField);}
+        if (needs.length === 0) {ids.add(id);}
+        else {omitted.push(without(needs, id, owner, name, inputs?.map(input => [input]) ?? null));}
         return needs.length === 0;
     };
     // The constructor has the list of values, and nothing changes the field later.
@@ -100,11 +100,11 @@ function reduced(row, given, { kept, needed }, ids) {
     const items = [];
     for (const item of row.items) {
         if (item.members === undefined) {
-            if (takes(item, null)) items.push(item);
+            if (takes(item, null)) {items.push(item);}
         } else if (kept.has(item.id)) {
             ids.add(item.id);
             items.push({ ...item, members: item.members.filter(member => takes(member, item.id)).map(closed) });
-        } else omitted.push(without(needed.get(item.id), item.id, null, item.name, null));
+        } else {omitted.push(without(needed.get(item.id), item.id, null, item.name, null));}
     }
     // A class that is left out covers what was left out of it. The compiler shows the last reason of a name.
     omitted.unshift(...row.omitted.filter(item => item.owner === null || kept.has(item.owner)));
@@ -134,8 +134,8 @@ function aliases(row, ids, needed) {
             continue;
         }
         const other = row.items.find(one => one.native === name);
-        if (other !== undefined) passes.push({ name, id: other.id });
-        else omitted.push({ ...row.omitted.find(one => one.id === item.id), id, name });
+        if (other !== undefined) {passes.push({ name, id: other.id });}
+        else {omitted.push({ ...row.omitted.find(one => one.id === item.id), id, name });}
     }
     return { passes, omitted };
 }

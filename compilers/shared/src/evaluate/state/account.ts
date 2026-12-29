@@ -71,9 +71,9 @@ export class Account {
     }
 
     takeSteps(this: mut<Account>, count: uint32): boolean {
-        if (this.missing !== null) return false;
+        if (this.missing !== null) {return false;}
         const used = this.steps.used;
-        if (count > this.steps.allowed - used) return this.refuse(resourceSteps, used, count);
+        if (count > this.steps.allowed - used) {return this.refuse(resourceSteps, used, count);}
         this.steps.used += count;
         return true;
     }
@@ -82,19 +82,19 @@ export class Account {
     takeRead(this: mut<Account>, units: uint32): boolean { return this.takeSteps(units >> 6); }
 
     private takeBytes(this: mut<Account>, count: uint32): boolean {
-        if (this.missing !== null) return false;
+        if (this.missing !== null) {return false;}
         const used = this.bytes.used;
-        if (count > this.bytes.allowed - used) return this.refuse(resourceBytes, used, count);
+        if (count > this.bytes.allowed - used) {return this.refuse(resourceBytes, used, count);}
         this.bytes.used += count;
         return true;
     }
 
     // A body begins. `leave` gives the frame back.
     enter(this: mut<Account>, slots: uint32): boolean {
-        if (this.missing !== null) return false;
+        if (this.missing !== null) {return false;}
         const used = this.frames.used;
-        if (used === this.frames.allowed) return this.refuse(resourceFrames, used, 1);
-        if (!this.takeBytes(amount(64, 16, slots))) return false;
+        if (used === this.frames.allowed) {return this.refuse(resourceFrames, used, 1);}
+        if (!this.takeBytes(amount(64, 16, slots))) {return false;}
         this.frames.used += 1;
         return true;
     }

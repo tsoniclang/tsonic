@@ -149,7 +149,7 @@ export class ServerHandle {
 
     address(): AddressInfo | null { return addressInfo(serverAddressFields(this.handle.native())); }
     async closed(): Task<void> {
-        if (!this.handle.isOpen()) return;
+        if (!this.handle.isOpen()) {return;}
         const wait = new CloseWait();
         const signal = wait.ready.clone();
         await wait.wait(this.onClose(move((): void => { signal.wake(); })));
@@ -250,7 +250,7 @@ export async function connectTask(authority: string, options: ClientSessionOptio
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 
@@ -266,7 +266,7 @@ function sendSettingsSnapshot(item: SettingsSnapshot): HostSettingsSnapshot {
 }
 
 function sendSettingsSnapshotOrNull(item: SettingsSnapshot | null): HostSettingsSnapshot | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return sendSettingsSnapshot(item);
 }
 
@@ -279,7 +279,7 @@ function readAddressFields(item: HostAddressFields_Object): AddressFields {
 }
 
 function readAddressFieldsOrNull(item: HostAddressFields_Object | null): AddressFields | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return readAddressFields(item);
 }
 

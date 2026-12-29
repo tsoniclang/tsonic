@@ -9,7 +9,7 @@ export function workingFolder(): string { return Directory.GetCurrentDirectory()
 
 export function adoptParent(parent: int32, fd: int32): Endpoint | null {
     const channel = verifyParent(parent, fd);
-    if (channel === null) return null;
+    if (channel === null) {return null;}
     return adopt(new SafeFileHandle(int64(channel), true));
 }
 
@@ -21,9 +21,9 @@ export function environment(): string[] {
     while (entries.MoveNext()) {
         const key = entries.Key().asString();
         const value = entries.Value();
-        if (key === null || value === null) throw new Error("Invalid environment entry");
+        if (key === null || value === null) {throw new Error("Invalid environment entry");}
         const text = value.asString();
-        if (text === null) throw new Error("Invalid environment value");
+        if (text === null) {throw new Error("Invalid environment value");}
         values.push(key + "=" + text);
     }
     return move(values);

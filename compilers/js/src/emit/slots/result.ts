@@ -37,8 +37,8 @@ function box(frame: mut<Frame>, slot: SlotId, name: string | null, value: Expres
 
 // Makes a value that has a name already the storage of a slot.
 export function hold(frame: mut<Frame>, source: Source, slot: SlotId, value: ExpressionId): void {
-    if (source.boxed(slot)) box(frame, slot, source.name(slot), value);
-    else frame.storage.place(slot, value);
+    if (source.boxed(slot)) {box(frame, slot, source.name(slot), value);}
+    else {frame.storage.place(slot, value);}
 }
 
 function constant(frame: mut<Frame>, name: string | null, value: ExpressionId): ExpressionId {
@@ -64,7 +64,7 @@ export function declare(frame: mut<Frame>, source: Source, slot: SlotId): void {
     }
     const home = variable(frame, name, null);
     frame.storage.place(slot, home);
-    if (!source.addressed(slot)) return;
+    if (!source.addressed(slot)) {return;}
     const key = variable(frame, keyName(name), null);
     frame.storage.setKey(slot, key);
 }
@@ -83,7 +83,7 @@ function define(frame: mut<Frame>, source: Source, slot: SlotId, value: Stored, 
     const home = only ? constant(frame, name, value.value) : variable(frame, name, value.value);
     frame.storage.place(slot, home);
     const key = value.key;
-    if (key === null) return;
+    if (key === null) {return;}
     const second = only ? constant(frame, keyName(name), key) : variable(frame, keyName(name), key);
     frame.storage.setKey(slot, second);
 }
@@ -99,7 +99,7 @@ export function give(frame: mut<Frame>, source: Source, homes: Homes, part: Slot
     const key = value.key;
     if (source.nested(slot) || homes.returned(slot)) {
         frame.push(value.value);
-        if (key !== null) frame.push(key);
+        if (key !== null) {frame.push(key);}
         return;
     }
     if (!homes.read(slot)) {
@@ -114,7 +114,7 @@ export function give(frame: mut<Frame>, source: Source, homes: Homes, part: Slot
     }
     const target = frame.storage.home(slot);
     assign(frame, target, value.value);
-    if (key === null) return;
+    if (key === null) {return;}
     const second = frame.storage.key(slot);
     assign(frame, second, key);
 }

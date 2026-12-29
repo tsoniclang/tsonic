@@ -7,12 +7,12 @@ import { compile, exercise } from "../../support/project.mjs";
 const { compareNumbers, bytePairs, integer, powers, rounding } = await generated("numeric");
 const compare = async (context, sample) => context.diagnostic(JSON.stringify(await compareNumbers(engine, sample)));
 
-for (const width of [8, 16, 32, 64]) for (const signed of [true, false]) {
+for (const width of [8, 16, 32, 64]) {for (const signed of [true, false]) {
     const label = (signed ? "int" : "uint") + width;
     test(label + " limits and constants", context => compare(context, integer(width, signed)));
     test(label + " powers and shifts", context => compare(context, powers(width, signed)));
-    if (width === 8) test(label + " ordered pairs", context => compare(context, bytePairs(signed)));
-}
+    if (width === 8) {test(label + " ordered pairs", context => compare(context, bytePairs(signed)));}
+}}
 test("binary32 rounding", context => compare(context, rounding()));
 
 test("the power of a float is that of JavaScript, rounded for float32", () => {

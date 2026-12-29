@@ -1,8 +1,8 @@
 import { apply, cancel, log, submit } from "./edge";
 
 function nested(n: int32): int32 {
-    if (n === 0) return 3;
-    if (n < 0) throw new Error("negative");
+    if (n === 0) {return 3;}
+    if (n < 0) {throw new Error("negative");}
     return 1 + apply(nested, n - 1);
 }
 
@@ -16,7 +16,7 @@ class Held {
 export function main(): void {
     log(apply(nested, 2));
     try { log(apply(nested, -1)); } catch (e) {
-        if (e.message !== "negative") throw move(e);
+        if (e.message !== "negative") {throw move(e);}
         log(6);
     }
     const a = new Held(7);

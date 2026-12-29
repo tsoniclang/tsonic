@@ -13,9 +13,9 @@ export function forget(endpoint: Endpoint): void {}
 export function close(): void {}
 
 export function submit(resume: owned<() => boolean>, end: owned<() => void>, main: boolean, independent: boolean): uint64 {
-    if (!main || independent) throw new Error("wrong entry flags");
+    if (!main || independent) {throw new Error("wrong entry flags");}
     try {
-        if (!resume()) throw new Error("unexpected pending entry");
+        if (!resume()) {throw new Error("unexpected pending entry");}
     } finally {
         end();
     }

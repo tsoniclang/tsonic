@@ -70,14 +70,14 @@ test("the test of an arm fits the form of the union", async () => {
         ["there", [[{ red: 1 }, true], [null, false]]],
         ["none", [[{ red: 1 }, false], [null, true]]],
     ];
-    for (const [name, samples] of cases) for (const [value, wanted] of samples) assert.equal(api[name](value), wanted, name);
+    for (const [name, samples] of cases) {for (const [value, wanted] of samples) {assert.equal(api[name](value), wanted, name);}}
 });
 
 // Each expression has a source spelling and an independent operation on the interpreter's locals.
 function local(name) { return { text: name, value: slots => slots[name] }; }
 
 function operand({ pick, locals }) {
-    if (pick(4)) return local(locals[pick(locals.length)]);
+    if (pick(4)) {return local(locals[pick(locals.length)]);}
     const n = pick(9);
     return { text: String(n), value: () => n };
 }
@@ -92,7 +92,7 @@ function condition(state) {
 
 function expression(state, depth) {
     const { pick, locals } = state;
-    if (!depth || !pick(4)) return local(locals[pick(locals.length)]);
+    if (!depth || !pick(4)) {return local(locals[pick(locals.length)]);}
     if (!pick(5)) {
         const test = condition(state), yes = expression(state, depth - 1), no = expression(state, depth - 1);
         return {
@@ -107,7 +107,7 @@ function expression(state, depth) {
         value(slots) {
             const x = BigInt(a.value(slots)), y = BigInt(b.value(slots));
             const exact = op === 0 ? x + y : op === 1 ? x - y : x * y;
-            if (exact !== BigInt.asIntN(32, exact)) throw new RangeError(["Add", "Subtract", "Multiply"][op]);
+            if (exact !== BigInt.asIntN(32, exact)) {throw new RangeError(["Add", "Subtract", "Multiply"][op]);}
             return Number(exact);
         },
     };
@@ -117,7 +117,7 @@ function store(state, create = false) {
     const { pick, locals } = state;
     const slot = create ? "v" + state.serial++ : locals[pick(locals.length)];
     const from = expression(state, 3);
-    if (create) locals.push(slot);
+    if (create) {locals.push(slot);}
     return {
         text: (create ? "let " + slot + ":int32" : slot) + " = " + from.text + ";",
         run(slots) { slots[slot] = from.value(slots); },
@@ -136,8 +136,8 @@ function leave(state, kind, mark) {
 function statement(state, depth, loops) {
     const { pick } = state;
     const kind = pick(depth ? 7 : 3);
-    if (kind < 3) return store(state, kind === 2);
-    if (kind >= 5) return repeat(state, depth, loops);
+    if (kind < 3) {return store(state, kind === 2);}
+    if (kind >= 5) {return repeat(state, depth, loops);}
     const test = condition(state), last = pick(4), mark = loops[pick(loops.length)];
     const yes = block(state, depth - 1, loops);
     const exit = last < 2 ? leave(state, last, mark) : null;
@@ -160,8 +160,8 @@ function repeat(state, depth, loops) {
         run(slots) {
             for (let round = 0; round < limit; round++) {
                 const result = body.run(slots);
-                if (result && result.mark !== mark) return result;
-                if (result?.jump === "break") return;
+                if (result && result.mark !== mark) {return result;}
+                if (result?.jump === "break") {return;}
                 step?.run(slots);
             }
         },
@@ -177,7 +177,7 @@ function block(state, depth, loops) {
         run(slots) {
             for (const step of steps) {
                 const result = step.run(slots);
-                if (result) return result;
+                if (result) {return result;}
             }
         },
     };
@@ -198,8 +198,8 @@ function randomBody(seed) {
 
 function outcome(action) {
     try { return String(action()); } catch (error) {
-        if (error instanceof RangeError) return "fault " + error.message;
-        if (error instanceof Error && error.name === "Error" && error.category === "Overflow") return "fault " + error.operation;
+        if (error instanceof RangeError) {return "fault " + error.message;}
+        if (error instanceof Error && error.name === "Error" && error.category === "Overflow") {return "fault " + error.operation;}
         throw error;
     }
 }
@@ -207,12 +207,12 @@ function outcome(action) {
 test("random bodies do what an interpreter of their operations does", async () => {
     const bodies = Array.from({ length: 400 }, (_, i) => [i + 1, randomBody(i + 1)]);
     const { api } = await run(bodies.map(([, body]) => body.text).join("\n")), results = new Map();
-    for (const [seed, body] of bodies) for (const inputs of [[0, 0], [1, 2], [-3, 5], [70000, 70000], [2147483647, -2147483648]]) {
+    for (const [seed, body] of bodies) {for (const inputs of [[0, 0], [1, 2], [-3, 5], [70000, 70000], [2147483647, -2147483648]]) {
         const wanted = outcome(() => body.interpret(...inputs));
         assert.equal(outcome(() => api["run" + seed](...inputs)), wanted, "seed " + seed + " with " + inputs);
         const kind = wanted.startsWith("fault") ? "fault" : "value";
         results.set(kind, (results.get(kind) ?? 0) + 1);
-    }
+    }}
     assert.ok(results.get("fault") > 100 && results.get("value") > 100, JSON.stringify([...results]));
 });
 

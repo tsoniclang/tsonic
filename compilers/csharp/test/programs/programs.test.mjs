@@ -527,7 +527,7 @@ test("fixed scalar storage uses the inclusive byte limit and a zero marker", () 
 }`);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd,timeout:30000});
     const code = moduleSource(cwd);
-    for (const count of [0,4,1024]) assert.ok(code.includes(`Fixed<int, V${count}<int>>`));
+    for (const count of [0,4,1024]) {assert.ok(code.includes(`Fixed<int, V${count}<int>>`));}
     assert.match(code, /ListBlock<int, PlainItems<int>>/);
     assert.doesNotMatch(code, /V1025<int>/);
     execFileSync("dotnet", ["run","--project","Example.csproj"], {cwd,timeout:60000});
@@ -554,7 +554,7 @@ export function main(): void {
 }`);
     execFileSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],{cwd,timeout:30000});
     const code = moduleSource(cwd);
-    for (const [,label] of code.matchAll(/\b(L\d+_\w+|finish\d+): ;/g)) assert.ok(code.includes("goto " + label + ";"));
+    for (const [,label] of code.matchAll(/\b(L\d+_\w+|finish\d+): ;/g)) {assert.ok(code.includes("goto " + label + ";"));}
     execFileSync("dotnet",["build","Example.csproj","-warnaserror","-m:1"],{cwd,timeout:85000});
     execFileSync("dotnet",["bin/Debug/net11.0/Example.dll"],{cwd,timeout:10000});
 });

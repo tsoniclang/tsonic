@@ -22,9 +22,9 @@ export class Views {
         this.counted = zeros(program.types.count());
         for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
             const id = new Id<DeliveryKey>(position);
-            if (!selection.index.delivery(id)) continue;
+            if (!selection.index.delivery(id)) {continue;}
             const delivery = program.delivery(id);
-            if (program.types.kind(delivery.concrete).same(kindSlice)) this.counted.replace(delivery.seen.position, 1);
+            if (program.types.kind(delivery.concrete).same(kindSlice)) {this.counted.replace(delivery.seen.position, 1);}
         }
     }
 

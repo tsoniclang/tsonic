@@ -14,7 +14,7 @@ const data = Array.from({ length: steps }, () => {
 });
 for (let round = 0; round < 120; round += 1) {
     const start = performance.now();
-    for (let again = 0; again < 10; again += 1) run(data);
+    for (let again = 0; again < 10; again += 1) {run(data);}
     best = Math.min(best, performance.now() - start);
 }
 console.log(kind, count, form, (best / 10 / steps * 1e6).toFixed(2) + " ns");

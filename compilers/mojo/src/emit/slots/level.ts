@@ -45,9 +45,9 @@ export class Levels {
             const id = this.order.at(place);
             this.ranks.replace(id.position, place);
             const spot = outline.spot(id);
-            if (spot.position === 0) blocks.replace(spot.block, this.merged(outline, spot.block));
+            if (spot.position === 0) {blocks.replace(spot.block, this.merged(outline, spot.block));}
             this.inside.replace(id.position, blocks.at(spot.block));
-            if (spot.position + 1 === outline.size(spot.block)) this.tails.replace(spot.block, id.position);
+            if (spot.position + 1 === outline.size(spot.block)) {this.tails.replace(spot.block, id.position);}
         }
     }
 
@@ -55,10 +55,10 @@ export class Levels {
 
     private merged(this: mut<Levels>, outline: Outline, block: uint32): uint32 {
         const owner = outline.owner(block);
-        if (owner === 0) return block;
+        if (owner === 0) {return block;}
         const around = this.operation(new Id<OperationRow>(owner - 1));
         this.outer.replace(block, around.block);
-        if (outline.scopeOf(block) !== null) return around.block;
+        if (outline.scopeOf(block) !== null) {return around.block;}
         const depth = this.depths.at(around.block) + 1;
         this.places.replace(block, around.position);
         this.depths.replace(block, depth);
@@ -77,7 +77,7 @@ export class Levels {
     // The position in the block of what is at the spot, or of what it is in.
     project(spot: Location, block: uint32): Location {
         let at = spot;
-        while (at.block !== block) at = this.around(at);
+        while (at.block !== block) {at = this.around(at);}
         return at;
     }
 
@@ -89,8 +89,8 @@ export class Levels {
         let first = left;
         let second = right;
         while (first.block !== second.block) {
-            if (this.depths.at(first.block) >= this.depths.at(second.block)) first = this.around(first);
-            else second = this.around(second);
+            if (this.depths.at(first.block) >= this.depths.at(second.block)) {first = this.around(first);}
+            else {second = this.around(second);}
         }
         return first.position <= second.position ? first : second;
     }

@@ -64,13 +64,13 @@ export function main(): void {
     const before = process.cwd();
     try {
         process.chdir(folder);
-        for (const [path, pattern] of globs) lines.push(rules.matchesGlob(path, pattern));
+        for (const [path, pattern] of globs) {lines.push(rules.matchesGlob(path, pattern));}
         for (const path of singles) {
-            for (const name of ["basename", "dirname", "extname", "isAbsolute", "normalize"]) lines.push(rules[name](path));
-            for (const suffix of suffixes) lines.push(rules.basename(path, suffix));
+            for (const name of ["basename", "dirname", "extname", "isAbsolute", "normalize"]) {lines.push(rules[name](path));}
+            for (const suffix of suffixes) {lines.push(rules.basename(path, suffix));}
         }
         for (const first of twos) {
-            for (const second of twos) for (const name of ["join", "relative", "resolve"]) lines.push(rules[name](first, second));
+            for (const second of twos) {for (const name of ["join", "relative", "resolve"]) {lines.push(rules[name](first, second));}}
         }
     } finally {
         process.chdir(before);

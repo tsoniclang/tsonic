@@ -14,7 +14,7 @@ function deep(name: string, one: boolean, two: boolean): string {
 
 function long(words: string[], when: boolean): uint32 {
     let count: uint32 = 0;
-    for (const word of words) count += (when ? word.split("a") : words).slice(1).len();
+    for (const word of words) {count += (when ? word.split("a") : words).slice(1).len();}
     return count;
 }
 

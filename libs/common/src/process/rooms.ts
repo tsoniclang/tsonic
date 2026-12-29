@@ -76,8 +76,8 @@ export function targets(handle: BroadcastChannelHandle): MessagePortHandle[] {
     let guard = rooms.value.entries.lock();
     let result: MessagePortHandle[] = [];
     for (const item of guard.value) {
-        if (item.reader.key === handle.reader.key || item.name !== handle.name) continue;
-        if (started(item.reader)) result.push(item.writer.clone());
+        if (item.reader.key === handle.reader.key || item.name !== handle.name) {continue;}
+        if (started(item.reader)) {result.push(item.writer.clone());}
     }
     return move(result);
 }

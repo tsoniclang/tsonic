@@ -15,8 +15,8 @@ export const digest = (...parts) => createHash("sha256").update(JSON.stringify(p
 // The state of a package: its description and the files with types that were read.
 export function contentOf({ folder, files, sources = [] }) {
     const manifest = join(folder, "package.json"), hash = createHash("sha256");
-    if (existsSync(manifest)) hash.update(readFileSync(manifest));
-    for (const path of files) hash.update("\0" + path + "\0").update(readFileSync(join(folder, path)));
+    if (existsSync(manifest)) {hash.update(readFileSync(manifest));}
+    for (const path of files) {hash.update("\0" + path + "\0").update(readFileSync(join(folder, path)));}
     for (const path of sources) {
         const file = join(folder, path);
         hash.update(JSON.stringify([path, typeOf(file)])).update(readFileSync(file));
@@ -52,13 +52,13 @@ export class Homes {
     #owner(path) {
         const owner = packageOf(path);
         const root = this.#roots.find(folder => inside(folder, path));
-        if (!root || (owner && inside(root, owner.folder))) return owner;
+        if (!root || (owner && inside(root, owner.folder))) {return owner;}
         return { folder: root, name: "application", version: "0.0.0" };
     }
 
     #package(file) {
         const path = realpathSync(file.fileName), owner = this.#owner(path);
-        if (owner === null) throw new Error("The types in " + path + " belong to no package.");
+        if (owner === null) {throw new Error("The types in " + path + " belong to no package.");}
         const directory = relative(owner.folder, path).replaceAll("\\", "/").startsWith("node-types/")
             ? join(owner.folder, "node-types") : owner.folder;
         const place = placeOf(directory, this.#folder);
@@ -69,7 +69,7 @@ export class Homes {
 
     // Where the state of a package comes from. The types of JavaScript itself are a part of this compiler.
     #origin({ folder }) {
-        if (folder === null) return null;
+        if (folder === null) {return null;}
         const files = [...this.#files.keys()].filter(path => this.#owner(path)?.folder === folder);
         const sources = this.#sources.filter(row => files.includes(row.types)).map(row => relative(folder, row.runtime));
         return { folder, files: files.sort().map(path => relative(folder, path)), sources: [...new Set(sources)].sort() };
@@ -99,7 +99,7 @@ export class Homes {
     // record takes its name from the place where it was written.
     type(node, object, at) {
         const known = this.#types.get(node)?.get(object);
-        if (known) return known;
+        if (known) {return known;}
         const owner = this.#package(node.getSourceFile());
         const home = node.name ? this.module(owner, moduleName(owner.folder, realpathSync(node.getSourceFile().fileName))) : at.home;
         const base = (node.name?.text ?? at.name) + (object && node.name ? "_Object" : "");
@@ -108,7 +108,7 @@ export class Homes {
         const name = count === 1 ? base : base + "_" + count;
         const key = digest(home.key, name);
         const row = { key, id: name, home, name, native: node.name?.text ?? name, node };
-        if (!this.#types.has(node)) this.#types.set(node, new Map());
+        if (!this.#types.has(node)) {this.#types.set(node, new Map());}
         this.#types.get(node).set(object, row);
         this.byKey.set(key, row);
         return row;

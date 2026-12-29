@@ -10,7 +10,7 @@ export type Request = WithChannel<int32>;
 
 export function channelLease(plan: Plan): Lease | null {
     const channel = plan.channel;
-    if (channel === null) return null;
+    if (channel === null) {return null;}
     return acquire(channel);
 }
 

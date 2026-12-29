@@ -33,7 +33,7 @@ export function fresh(ledger: mut<Ledger>, held: Lending, reach: Reach): void {
         loanCells(ledger.storage, rowAt(reach.ends, position).region, cells);
         for (let next: uint32 = 0; next < cells.count(); next += 1) {
             const support = ledger.supportOf(held, cells.at(next));
-            if (ledger.supports.entryCount(support) !== 0) throw new Error("A loan is installed twice");
+            if (ledger.supports.entryCount(support) !== 0) {throw new Error("A loan is installed twice");}
         }
     }
 }
@@ -43,12 +43,12 @@ export function fresh(ledger: mut<Ledger>, held: Lending, reach: Reach): void {
 export function reborrow(ledger: mut<Ledger>, held: Lending, row: Borrow, operation: OperationId): void {
     const place = ledger.body.rows.places.at(row.place);
     const root = place.root;
-    if (!is<Id<Slot>>(root) || place.steps.count < 2) return;
+    if (!is<Id<Slot>>(root) || place.steps.count < 2) {return;}
     const slot = ledger.body.rows.slots.at(root);
-    if (!isTemporary(slot) || slot.content.owned()) return;
+    if (!isTemporary(slot) || slot.content.owned()) {return;}
     for (let i: uint32 = 0; i < place.steps.count; i += 1) {
         const step = ledger.body.rows.steps.at(ledger.body.rows.pool.at(place.steps, i));
-        if (i === 0 ? !is<TargetStep>(step) : !is<ArmStep>(step)) return;
+        if (i === 0 ? !is<TargetStep>(step) : !is<ArmStep>(step)) {return;}
     }
     const source = ledger.storage.ofSlot(root).at(0);
     const support = ledger.supportOf(held, source);
@@ -61,10 +61,10 @@ export function reborrow(ledger: mut<Ledger>, held: Lending, row: Borrow, operat
 
 // The arms of a choice store different loans in one temporary. The operation has made the value in the slot.
 export function chosen(ledger: mut<Ledger>, loans: List<SupportId>, reach: Reach, value: SlotId, filler: OperationId): void {
-    if (!reach.direct() || rowCount(reach.ends) !== 1) return;
+    if (!reach.direct() || rowCount(reach.ends) !== 1) {return;}
     const region = rowAt(reach.ends, 0).region;
-    if (ledger.storage.loose(region)) return;
-    if (ledger.body.rows.slots.at(ledger.rootOf(region)).name !== null) return;
+    if (ledger.storage.loose(region)) {return;}
+    if (ledger.body.rows.slots.at(ledger.rootOf(region)).name !== null) {return;}
     const cells = ledger.storage.all(region, reach.type, reach.content.owned());
     const sources = ledger.storage.ofSlot(value);
     for (let position: uint32 = 0; position < rowCount(loans); position += 1) {

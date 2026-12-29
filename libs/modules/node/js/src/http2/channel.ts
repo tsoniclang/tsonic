@@ -32,7 +32,7 @@ import { StringDecoder } from "../string_decoder";
 import { HeaderSnapshot } from "../http/headers";
 
 function closeStreamWithCode(stream: StreamPlatform, code: uint32): void {
-    if (!stream.closed() && !stream.destroyed()) stream.close(float64(code));
+    if (!stream.closed() && !stream.destroyed()) {stream.close(float64(code));}
 }
 function setStreamTimeout(stream: StreamPlatform, milliseconds: uint32): void {
     stream.setTimeout(float64(milliseconds));

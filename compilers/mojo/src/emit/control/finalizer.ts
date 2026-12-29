@@ -19,16 +19,16 @@ export function sameFailure(code: Verified, left: RouteId, right: RouteId): bool
     const after = code.arrival(right);
     const first = before.waiting;
     const second = after.waiting;
-    if (first === null ? second !== null : second === null || !first.same(second)) return false;
+    if (first === null ? second !== null : second === null || !first.same(second)) {return false;}
     const closing = before.closing;
     const other = after.closing;
-    if (closing === null ? other !== null : other === null || !closing.same(other)) return false;
+    if (closing === null ? other !== null : other === null || !closing.same(other)) {return false;}
     const a = code.route(left).to;
     const b = code.route(right).to;
-    if (is<Handler>(a) && is<Handler>(b)) return a.protect.same(b.protect) && a.error.same(b.error);
-    if (is<Finalizer>(a) && is<Finalizer>(b)) return a.waiting.same(b.waiting);
-    if (is<CallerError>(a) && is<CallerError>(b)) return a.error.same(b.error);
-    if (!is<Closer>(a) || !is<Closer>(b)) return false;
+    if (is<Handler>(a) && is<Handler>(b)) {return a.protect.same(b.protect) && a.error.same(b.error);}
+    if (is<Finalizer>(a) && is<Finalizer>(b)) {return a.waiting.same(b.waiting);}
+    if (is<CallerError>(a) && is<CallerError>(b)) {return a.error.same(b.error);}
+    if (!is<Closer>(a) || !is<Closer>(b)) {return false;}
     const x = a.error;
     const y = b.error;
     return x !== null && y !== null && x.same(y);
@@ -75,17 +75,17 @@ export class Guard implements ImplicitlyCopyable {
 // must keep the general continuation mechanism.
 export function terminalReturn(code: Verified, id: OperationId): OperationId | null {
     const original = code.body.row(id).operation;
-    if (!is<Protect>(original) || original.handler !== null) return null;
+    if (!is<Protect>(original) || original.handler !== null) {return null;}
     let block = original.body;
     while (block.count !== 0) {
         for (let i: uint32 = 0; i + 1 < block.count; i += 1) {
             const op = code.body.row(code.body.operation(block, i)).operation;
-            if (is<Choose | Loop | Protect | Scope | Leave>(op)) return null;
+            if (is<Choose | Loop | Protect | Scope | Leave>(op)) {return null;}
         }
         const last = code.body.operation(block, block.count - 1);
         const op = code.body.row(last).operation;
-        if (is<Leave>(op) && is<ReturnExit>(op.exit) && code.reached(last)) return last;
-        if (!is<Scope>(op)) return null;
+        if (is<Leave>(op) && is<ReturnExit>(op.exit) && code.reached(last)) {return last;}
+        if (!is<Scope>(op)) {return null;}
         block = op.body;
     }
     return null;
@@ -109,7 +109,7 @@ export class Finalizers {
     active(protect: OperationId): Guard {
         for (let i = rowCount(this.guards); i > 0; i -= 1) {
             const guard = rowAt(this.guards, i - 1);
-            if (guard.protect.same(protect)) return guard;
+            if (guard.protect.same(protect)) {return guard;}
         }
         throw new Error("Expected an active finalizer");
     }
@@ -121,7 +121,7 @@ export class Finalizers {
     left(protect: OperationId): boolean {
         for (let position: uint32 = 0; position < rowCount(this.passages); position += 1) {
             const row = rowAt(this.passages, position);
-            if (row.protect.same(protect) && !row.fails) return true;
+            if (row.protect.same(protect) && !row.fails) {return true;}
         }
         return false;
     }
@@ -129,7 +129,7 @@ export class Finalizers {
     // Every published waiting activation keeps its own continuation, even for equal native work.
     remember(this: mut<Finalizers>, guard: Guard, edge: Edge | null, waiting: WaitingId, fails: boolean): void {
         for (let i: uint32 = 0; i < rowCount(this.passages); i += 1) {
-            if (rowAt(this.passages, i).waiting.same(waiting)) return;
+            if (rowAt(this.passages, i).waiting.same(waiting)) {return;}
         }
         appendRow(this.passages, new Passage(guard.protect, edge, waiting, fails));
     }
@@ -137,7 +137,7 @@ export class Finalizers {
 
 export function exitOf(body: Body, id: OperationId): Exit {
     const operation = body.row(id).operation;
-    if (!is<Leave>(operation)) throw new Error("Expected a way out");
+    if (!is<Leave>(operation)) {throw new Error("Expected a way out");}
     return operation.exit;
 }
 
@@ -146,7 +146,7 @@ export function passes(source: Source, outline: Outline, id: OperationId): boole
     let block = outline.spot(id).block;
     while (block !== 0) {
         const owner = new Id<OperationRow>(outline.owner(block) - 1);
-        if (source.guards(owner) && !outline.last(block)) return true;
+        if (source.guards(owner) && !outline.last(block)) {return true;}
         block = outline.spot(owner).block;
     }
     return false;

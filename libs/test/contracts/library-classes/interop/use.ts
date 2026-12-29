@@ -3,7 +3,7 @@ import { bfloat16 } from "lang:numbers";
 
 function integers(): void {
     const n = Unknown.from(3);
-    if (n.asString() !== null || n.asNumber<float64>() !== 3.0) throw new Error("Kind");
+    if (n.asString() !== null || n.asNumber<float64>() !== 3.0) {throw new Error("Kind");}
     const high = Unknown.from(uint128(1) << 127);
     if (high.asNumber<int128>() !== null || high.asNumber<uint128>() !== (uint128(1) << 127)) {
         throw new Error("Signed range");
@@ -20,13 +20,13 @@ function integers(): void {
 function floating(): void {
     const neg = Unknown.from(float64(-0.0));
     const zero = neg.asNumber<float32>();
-    if (zero === null || !(1.0 / zero < 0.0) || neg.asNumber<int32>() !== null) throw new Error("Zero");
+    if (zero === null || !(1.0 / zero < 0.0) || neg.asNumber<int32>() !== null) {throw new Error("Zero");}
     if (Unknown.from(float64(3.0)).asNumber<int32>() !== 3 ||
-        Unknown.from(float64(3.5)).asNumber<int32>() !== null) throw new Error("Fraction");
+        Unknown.from(float64(3.5)).asNumber<int32>() !== null) {throw new Error("Fraction");}
     const wide = Unknown.from(float64(uint128(1) << 127));
-    if (wide.asNumber<int128>() !== null || wide.asNumber<uint128>() === null) throw new Error("Cutoff");
+    if (wide.asNumber<int128>() !== null || wide.asNumber<uint128>() === null) {throw new Error("Cutoff");}
     const half = Unknown.from(float64(257.0));
-    if (half.asNumber<bfloat16>() !== null || half.asNumber<float16>() === null) throw new Error("Precision");
+    if (half.asNumber<bfloat16>() !== null || half.asNumber<float16>() === null) {throw new Error("Precision");}
 }
 
 export function main(): void {
@@ -38,5 +38,5 @@ export function main(): void {
         throw new Error("Text");
     }
     const no = Unknown.from(false);
-    if (no.asBoolean() !== false || no.isAbsent() || !Unknown.from(null).isAbsent()) throw new Error("Tag");
+    if (no.asBoolean() !== false || no.isAbsent() || !Unknown.from(null).isAbsent()) {throw new Error("Tag");}
 }

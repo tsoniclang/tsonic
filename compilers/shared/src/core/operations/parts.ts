@@ -64,6 +64,6 @@ export type Parts = Unpack | UnpackList | Split;
 
 // The value that the operation takes apart.
 export function partsOf(operation: Parts): SlotId {
-    if (is<Unpack>(operation)) return operation.value;
+    if (is<Unpack>(operation)) {return operation.value;}
     return is<Split>(operation) ? operation.source : operation.value;
 }

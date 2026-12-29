@@ -19,7 +19,7 @@ function emit(program, names) {
     const { request, issue } = api.prepareJavaScript(program, choices);
     assert.equal(issue, null);
     assert.deepEqual(api.externals(request).map(row => row.name).sort(), [...names].sort());
-    for (const name of names) api.linkFunction(options, name, "native", "../ticket.mjs", "named", name);
+    for (const name of names) {api.linkFunction(options, name, "native", "../ticket.mjs", "named", name);}
     const output = api.emitJavaScript(request, options);
     assert.equal(output.internal, null);
     assert.equal(output.diagnostic, null);
@@ -96,8 +96,8 @@ test("the Ticket hook closes an unread sequence once and its failure supersedes 
         const { events } = await import(path("../ticket.mjs"));
         const { run } = await import(path(project.exports[0].module));
         const held = { ticket: {} };
-        if (fault === "none") assert.equal(await run(held), undefined);
-        else await assert.rejects(run(held), { message: "bad close" });
+        if (fault === "none") {assert.equal(await run(held), undefined);}
+        else {await assert.rejects(run(held), { message: "bad close" });}
         const entered = fault === "both" ? ["more", "check"] : ["more"];
         assert.deepEqual(events, [...entered, "record", "endTicket", "close"]);
     }

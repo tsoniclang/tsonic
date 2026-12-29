@@ -31,7 +31,7 @@ export class Writer {
 
     private append(this: mut<Writer>, part: string): void {
         appendText(this.pieces, part);
-        if (this.copies) appendText(this.copied, part);
+        if (this.copies) {appendText(this.copied, part);}
     }
 
     // A text without a line break.
@@ -42,7 +42,7 @@ export class Writer {
 
     // What follows comes from the mark with this number, or from none for zero. A text that is repeated has no marks.
     mark(this: mut<Writer>, number: uint32, mark: Mark | null): void {
-        if (this.copies && number !== 0) this.marked = true;
+        if (this.copies && number !== 0) {this.marked = true;}
         this.mapping.segment(new Spot(this.row, this.column), number, mark);
     }
 
@@ -55,7 +55,7 @@ export class Writer {
 
     recorded(this: mut<Writer>): string | null {
         this.copies = false;
-        if (this.marked) return null;
+        if (this.marked) {return null;}
         return finishText(this.copied);
     }
 
@@ -71,7 +71,7 @@ export class Writer {
         this.append("\n");
         this.row += 1;
         this.column = 0;
-        for (let level: uint32 = 0; level < this.depth; level += 1) this.text("    ");
+        for (let level: uint32 = 0; level < this.depth; level += 1) {this.text("    ");}
     }
 
     open(this: mut<Writer>): void {

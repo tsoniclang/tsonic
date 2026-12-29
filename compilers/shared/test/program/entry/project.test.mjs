@@ -22,8 +22,8 @@ function check(files, { application = false, roots = ["entry.ts"], instances = 1
     api.limitEvaluation(project, steps, 128, 100000);
     api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
     api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
-    for (const [path, text] of Object.entries(files)) api.addModule(project, "app", path, Buffer.from(text));
-    for (const path of roots) api.addRoot(project, "app", path);
+    for (const [path, text] of Object.entries(files)) {api.addModule(project, "app", path, Buffer.from(text));}
+    for (const path of roots) {api.addRoot(project, "app", path);}
     return api.checkSource(project);
 }
 
@@ -49,7 +49,7 @@ test("the signature of main has the declared result, also of an async function",
         ["export function main(): void {}", "Void"],
         ["export async function main(): Task<void> {}", "Task"],
         ["async function work(): Task<void> {} export function main(): Task<void> { return work(); }", "Task"],
-    ]) assert.equal(api.startResult(accepted(application(text))), result, text);
+    ]) {assert.equal(api.startResult(accepted(application(text))), result, text);}
     assert.equal(api.startResult(accepted(check({ "entry.ts": "export function run(): void {}" }))), null);
 });
 
@@ -221,7 +221,7 @@ test("a numeric operation needs an error path past an unfinished owner only if i
     for (const statement of [
         "b=n/2", "b=n%2", "b=n/two", "b=n/(two-1)", "b=n<<3", "b=int32(1.5)",
         "b/=2", "b%=two", "b=-two", "b=two+two", "b=-n", "b=n+two",
-    ]) accepted(run(statement));
+    ]) {accepted(run(statement));}
     for (const statement of ["b=n/m", "b=n%0", "b/=m", "b=n/b", "b=n%m", "b=n<<uint32(m)"]) {
         assert.deepEqual(run(statement).diagnostics.map(d => d.code), ["FINISH02"], statement);
     }

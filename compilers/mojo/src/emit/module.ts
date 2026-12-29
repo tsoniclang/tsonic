@@ -45,23 +45,23 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
     const waits = link.names.frames.has(body);
     for (let i: uint32 = 0; ; i += 1) {
         const index = link.names.elements.at(id, i);
-        if (index === null) break;
+        if (index === null) {break;}
         const name = link.elementFunction(id, index);
         const form = link.names.elements.form(index);
         const code = instanceBody(link, program, layout, id, form);
         link.item(new FunctionItem(name, code));
     }
-    if (!link.names.elements.ordinary(id)) return;
+    if (!link.names.elements.ordinary(id)) {return;}
     for (let i: uint32 = 0; ; i += 1) {
         const host = link.names.variants.at(body, i);
-        if (host === null && i !== 0) break;
+        if (host === null && i !== 0) {break;}
         link.gpu.host = host;
         const name = host === null ? link.instance(id) : link.host(host);
         const code = waits ? activation(link, program, layout, body) : instanceBody(link, program, layout, id, new IdList<Parameter>());
         const driver = link.names.driver;
-        if (driver === null || !driver.waiting || !id.same(driver.main)) link.item(new FunctionItem(name, code));
-        if (driver !== null && driver.synchronous && id.same(driver.main)) writeStart(link, driver);
-        if (host === null) break;
+        if (driver === null || !driver.waiting || !id.same(driver.main)) {link.item(new FunctionItem(name, code));}
+        if (driver !== null && driver.synchronous && id.same(driver.main)) {writeStart(link, driver);}
+        if (host === null) {break;}
     }
     link.gpu.host = null;
 }
@@ -106,15 +106,15 @@ function writeStructs(link: mut<Link>, program: Program, layout: Layout, names: 
         const own = row.module;
         const here = own === null ? module === null : module !== null && own.same(module);
         const kind = link.program.types.kind(row.type);
-        if (!here) continue;
+        if (!here) {continue;}
         if (kind.same(kindCallable)) {
             // Public names are roots even when the body makes only direct calls.
-            if (row.origin !== null || rowCount(row.aliases) !== 0 || layout.outside.gives(row.type)) link.struct(row.type);
-        } else if (dispatched(kind)) writeDispatch(link, row.type, callbacks);
-        else if (kind.same(kindSequence)) writeSequence(link, row.type);
-        else if (kind.same(kindUnion)) writeUnion(link, row.type);
-        else if (kind.same(kindChar)) writeScalarArm(link, row.type);
-        else writeStruct(link, program, layout, row.type);
+            if (row.origin !== null || rowCount(row.aliases) !== 0 || layout.outside.gives(row.type)) {link.struct(row.type);}
+        } else if (dispatched(kind)) {writeDispatch(link, row.type, callbacks);}
+        else if (kind.same(kindSequence)) {writeSequence(link, row.type);}
+        else if (kind.same(kindUnion)) {writeUnion(link, row.type);}
+        else if (kind.same(kindChar)) {writeScalarArm(link, row.type);}
+        else {writeStruct(link, program, layout, row.type);}
         for (let i: uint32 = 0; i < rowCount(row.aliases); i += 1) {
             const alias = link.common(rowAt(row.aliases, i));
             const target = link.struct(row.type);
@@ -146,7 +146,7 @@ export function emitFault(program: Program, layout: Layout, names: OutputNames, 
 }
 
 export function prepareFrames(program: Program, layout: Layout, names: mut<OutputNames>, test: boolean): void {
-    if (names.frames.count() === 0) return;
+    if (names.frames.count() === 0) {return;}
     let link = new Link(program, layout, names, framesModule, test);
     const origins = frameOrigins(link, program, layout);
     names.frames.origins = move(origins);
@@ -168,7 +168,7 @@ export function emitModule(program: Program, layout: Layout, names: OutputNames,
     }
     for (let position: uint32 = 0; position < module.functions.count(); position += 1) {
         const id = module.functions.at(position);
-        if (names.constructors.type(id) === null && names.methods.name(id) === null) writeFunction(link, program, layout, id);
+        if (names.constructors.type(id) === null && names.methods.name(id) === null) {writeFunction(link, program, layout, id);}
     }
     for (let position: uint32 = 0; position < module.closures.count(); position += 1) {
         writeClosure(link, program, layout, module.closures.at(position));
@@ -183,10 +183,10 @@ export function emitTypes(program: Program, layout: Layout, names: OutputNames, 
     let link = new Link(program, layout, names, typesModule, descriptors.test);
     for (let i: uint32 = 0; i < names.structs.count(); i += 1) {
         const type = names.structs.row(i).type;
-        if (program.types.kind(type).same(kindCallable) && (descriptors.uses(type.position) || visible.at(type.position) !== 0)) link.struct(type);
+        if (program.types.kind(type).same(kindCallable) && (descriptors.uses(type.position) || visible.at(type.position) !== 0)) {link.struct(type);}
     }
     writeSubscriptions(link);
-    if (layout.steps.any()) writeSteps(link);
+    if (layout.steps.any()) {writeSteps(link);}
     writeStructs(link, program, layout, names, null);
     return finished(move(link));
 }

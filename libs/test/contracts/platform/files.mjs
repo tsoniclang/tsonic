@@ -60,7 +60,7 @@ export const directoryEntry = ["fs", "directoryEntries", [...span, ...span]];
 function entries(call, path, claim) {
     const reply = Buffer.alloc(24);
     const status = call(...text(path), reply, 24n);
-    if (status === 2) throw Error("directoryEntries failed " + JSON.stringify(claim(reply).toString()));
+    if (status === 2) {throw Error("directoryEntries failed " + JSON.stringify(claim(reply).toString()));}
     assert.equal(status, 1);
     const data = claim(reply);
     assert.equal(data.readBigUInt64LE(0), 3n);
@@ -109,7 +109,7 @@ export function checkFiles(handle, names, claim, fresh, directory) {
         assert.equal(claim(reply).readInt32LE(8), 2);
     }
     properties(calls, source);
-    if (directory) entries(handle.functions[names.entry(["fs", "directoryEntries"])], fresh, claim);
+    if (directory) {entries(handle.functions[names.entry(["fs", "directoryEntries"])], fresh, claim);}
 }
 
 export const transferEntry = ["bridge/transfer", "open", [...span, "uint32", "uint32", ...span]];

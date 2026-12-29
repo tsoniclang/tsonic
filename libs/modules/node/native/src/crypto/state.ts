@@ -17,7 +17,7 @@ class Message {
     }
 
     checkOpen(): void {
-        if (this.finished) throw new Error("ERR_CRYPTO_HASH_FINALIZED: Digest already called");
+        if (this.finished) {throw new Error("ERR_CRYPTO_HASH_FINALIZED: Digest already called");}
     }
 }
 
@@ -43,11 +43,11 @@ export class HashHandle implements Clone {
 
     digest(): uint8[] {
         let guard = this.message.value.lock();
-        if (guard.value.finished && guard.value.mac !== null) return [];
+        if (guard.value.finished && guard.value.mac !== null) {return [];}
         guard.value.checkOpen();
         guard.value.finished = true;
         const mac: borrow<Mac | null> = guard.value.mac;
-        if (mac !== null) return mac.finish(guard.value.engine);
+        if (mac !== null) {return mac.finish(guard.value.engine);}
         return guard.value.engine.digest();
     }
 }

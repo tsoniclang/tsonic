@@ -4,8 +4,8 @@ import { snapshotHeaders } from "./headers";
 import { SessionPlatform } from "./handles";
 
 function pseudo(name: string, request: boolean, trailers: boolean): boolean {
-    if (trailers) return false;
-    if (name === ":status") return true;
+    if (trailers) {return false;}
+    if (name === ":status") {return true;}
     return request && (name === ":method" || name === ":authority" ||
         name === ":scheme" || name === ":path" || name === ":protocol");
 }
@@ -33,7 +33,7 @@ export class Block {
         let code = false;
         for (let i: uint32 = 0; i < names.len(); i += 1) {
             const name = names[i];
-            if (!name.startsWith(":")) continue;
+            if (!name.startsWith(":")) {continue;}
             if (!pseudo(name, request !== null, trailers)) {
                 throw new Error("ERR_HTTP2_INVALID_PSEUDOHEADER: Invalid pseudo-header " + name);
             }
@@ -42,9 +42,9 @@ export class Block {
             }
             if (name === ":method") { found = true; method = (values[i][0]).clone(); }
             if (name === ":status") { code = true; status = (values[i][0]).clone(); }
-            if (name === ":scheme") scheme = true;
-            if (name === ":path") path = true;
-            if (name === ":authority") authority = true;
+            if (name === ":scheme") {scheme = true;}
+            if (name === ":path") {path = true;}
+            if (name === ":authority") {authority = true;}
             fields.push(name.clone());
             fields.push((values[i][0]).clone());
         }
@@ -60,7 +60,7 @@ export class Block {
             fields.push(status.clone());
         }
         for (let i: uint32 = 0; i < names.len(); i += 1) {
-            if (names[i].startsWith(":")) continue;
+            if (names[i].startsWith(":")) {continue;}
             for (const value of values[i]) {
                 regular(names[i], value);
                 fields.push((names[i]).clone());

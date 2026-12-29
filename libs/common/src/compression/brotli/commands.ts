@@ -38,16 +38,16 @@ export class Distances {
     constructor() { this.recent = [4,11,15,16]; }
 
     read(code: uint32, direct: uint32, postfix: uint32, bits: mut<Bits>, input: mut<Input>): uint32 {
-        if (code < 4) return this.recent[code];
+        if (code < 4) {return this.recent[code];}
         if (code < 16) {
             const index: uint32 = code < 10 ? 0 : 1;
             const distance = this.recent[index];
             const delta = 1 + ((code - 4) % 6) / 2;
-            if ((code & 1) !== 0) return distance + delta;
-            if (distance <= delta) return corrupt("Invalid Brotli short distance");
+            if ((code & 1) !== 0) {return distance + delta;}
+            if (distance <= delta) {return corrupt("Invalid Brotli short distance");}
             return distance - delta;
         }
-        if (code < 16 + direct) return code - 15;
+        if (code < 16 + direct) {return code - 15;}
         const packed = code - direct - 16;
         const high = packed >> postfix;
         const low = packed & (power(postfix) - 1);

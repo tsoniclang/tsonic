@@ -2,7 +2,7 @@
 const overflow = "The result does not fit the type";
 
 export function* checkedIntegers() {
-    for (const signed of [true, false]) for (const width of [8, 16, 32, 64]) {
+    for (const signed of [true, false]) {for (const width of [8, 16, 32, 64]) {
         const type = (signed ? "int" : "uint") + width;
         const source = `import { add, divide, remainder, power } from "common:checked";
 export function safe(a: ${type}, b: ${type}): ${type} { return add(a, b); }
@@ -41,5 +41,5 @@ export function exact(a: ${type}, e: uint32): ${type} { return power(a, e); }`;
         }
         expect("exact", 2n, last, overflow);
         yield { name: type + " checked operations", source, calls };
-    }
+    }}
 }

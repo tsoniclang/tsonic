@@ -19,17 +19,17 @@ import { computeFails } from "../effects/outcome.js";
 
 // Whether no operation can use or break a loan with this slot, as long as the body does not lend the slot itself.
 function silent(slot: Slot, evidence: Evidence): boolean {
-    if (evidence.loanCount(slot.type) !== 0) return false;
-    if (slot.content.owned()) return true;
+    if (evidence.loanCount(slot.type) !== 0) {return false;}
+    if (slot.content.owned()) {return true;}
     return is<InputSlot | CaptureSlot>(slot.role) && !slot.content.mutable() && evidence.form().same(ordinaryForm);
 }
 
 // Whether the rule for loans has anything to do. The receiver of a `@finish` method has to stay whole.
 export function lends(body: Body, evidence: Evidence): boolean {
-    if (evidence.terminal()) return true;
+    if (evidence.terminal()) {return true;}
     for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
         const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
-        if (!silent(slot, evidence)) return true;
+        if (!silent(slot, evidence)) {return true;}
     }
     return false;
 }
@@ -51,8 +51,8 @@ export class Quiet {
         }
         for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {
             const operation = body.rows.operations.at(new Id<OperationRow>(row)).operation;
-            if (is<Borrow>(operation)) this.lend(body, operation.place);
-            else if (is<Pin>(operation)) this.lend(body, operation.place);
+            if (is<Borrow>(operation)) {this.lend(body, operation.place);}
+            else if (is<Pin>(operation)) {this.lend(body, operation.place);}
         }
         for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {
             const id = new Id<OperationRow>(row);
@@ -67,25 +67,25 @@ export class Quiet {
 
     private lend(this: mut<Quiet>, body: Body, place: PlaceId): void {
         const root = body.rows.places.at(place).root;
-        if (is<Id<Slot>>(root)) this.slots.replace(root.position, 0);
+        if (is<Id<Slot>>(root)) {this.slots.replace(root.position, 0);}
     }
 
     private plain(slots: IdList<Slot>): boolean {
         for (let position: uint32 = 0; position < slots.count(); position += 1) {
-            if (this.slots.at(slots.at(position).position) === 0) return false;
+            if (this.slots.at(slots.at(position).position) === 0) {return false;}
         }
         return true;
     }
 
     private apart(body: Body, operation: Operation, inputs: InputRun): boolean {
-        if (is<ClosureBuild>(operation) || !is<Copy | Move | Write | Compute | Build | Parts>(operation)) return false;
+        if (is<ClosureBuild>(operation) || !is<Copy | Move | Write | Compute | Build | Parts>(operation)) {return false;}
         const result = resultOf(operation);
-        if (result !== null && this.slots.at(result.position) === 0) return false;
+        if (result !== null && this.slots.at(result.position) === 0) {return false;}
         for (let position: uint32 = 0; position < inputs.count(); position += 1) {
-            if (this.slots.at(inputs.at(position).slot.position) === 0) return false;
+            if (this.slots.at(inputs.at(position).slot.position) === 0) {return false;}
         }
-        if (is<Parts>(operation)) return this.plain(partSlots(body.rows, operation));
-        if (!is<Write>(operation)) return true;
+        if (is<Parts>(operation)) {return this.plain(partSlots(body.rows, operation));}
+        if (!is<Write>(operation)) {return true;}
         const root = body.rows.places.at(operation.place).root;
         return !is<Id<Slot>>(root) || this.slots.at(root.position) !== 0;
     }

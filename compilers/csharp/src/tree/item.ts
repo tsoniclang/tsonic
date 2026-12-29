@@ -46,9 +46,9 @@ export class Struct {
 }
 
 export function distinct(stem: string, taken: mut<Set<string>>): string {
-    if (taken.add(stem)) return stem;
+    if (taken.add(stem)) {return stem;}
     for (let n: uint32 = 2; ; n += 1) {
         const next = `${stem}_${n}`;
-        if (taken.add(next)) return next;
+        if (taken.add(next)) {return next;}
     }
 }

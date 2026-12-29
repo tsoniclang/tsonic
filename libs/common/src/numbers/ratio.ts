@@ -10,13 +10,13 @@ export class Ratio {
     }
 
     scale2(this: mut<Ratio>, power: int32): void {
-        if (power < 0) this.unit.twos(uint32(-power));
-        else this.value.twos(uint32(power));
+        if (power < 0) {this.unit.twos(uint32(-power));}
+        else {this.value.twos(uint32(power));}
     }
 
     scale10(this: mut<Ratio>, power: int32): void {
-        if (power < 0) this.unit.tens(uint32(-power));
-        else this.value.tens(uint32(power));
+        if (power < 0) {this.unit.tens(uint32(-power));}
+        else {this.value.tens(uint32(power));}
     }
 
     // The normalized ratio is below the radix. Leave just its fractional part.

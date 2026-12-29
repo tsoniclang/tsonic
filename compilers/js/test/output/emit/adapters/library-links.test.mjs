@@ -73,7 +73,7 @@ async function describedProgram(source, text, rules) {
 
 function selected(program, names) {
     const choices = api.createChoices();
-    for (const name of names) api.selectName(choices, position(api, program, "app", "main.ts"), name);
+    for (const name of names) {api.selectName(choices, position(api, program, "app", "main.ts"), name);}
     return prepared(api, program, choices);
 }
 
@@ -96,11 +96,11 @@ test("the link distinguishes absence from a present Unknown holding null", async
     for (const { id } of api.externals(request)) {
         const name = id.split("#")[1], send = name.startsWith("see");
         api.linkFunction(options, id, "function", "./values.mjs", "named", name);
-        if (!send) api.linkValue(options, "same", 0);
+        if (!send) {api.linkValue(options, "same", 0);}
         api.linkValue(options, name.includes("wide") ? "undefined" : "null", 1);
-        if (name.endsWith("1")) api.linkValue(options, "list", 1);
+        if (name.endsWith("1")) {api.linkValue(options, "list", 1);}
         api.linkValue(options, name.endsWith("1") ? "text" : "unknown", 0);
-        if (send) api.linkValue(options, "text", 0);
+        if (send) {api.linkValue(options, "text", 0);}
     }
     const native = `
         export const wide0 = take => take ? null : undefined;
@@ -131,7 +131,7 @@ test("a link must agree with the receiver, input and result it describes", async
         for (const [form, access] of bad) {
             const options = api.createOptions(false);
             api.linkFunction(options, id, form, "./foreign.mjs", access, "take");
-            for (const _ of inputs) api.linkValue(options, "same", 0);
+            for (const _ of inputs) {api.linkValue(options, "same", 0);}
             api.linkValue(options, "same", 0);
             const { project, diagnostic, internal } = api.emitJavaScript(request, options);
             assert.equal(project, null, form);
@@ -157,7 +157,7 @@ test("conversions of one union cannot nest unions or repeat a specific kind", as
     ]) {
         const options = api.createOptions(false);
         api.linkFunction(options, id, "function", "./choice.mjs", "named", "accept");
-        for (const [kind, count] of parts) api.linkValue(options, kind, count);
+        for (const [kind, count] of parts) {api.linkValue(options, kind, count);}
         api.linkValue(options, "same", 0);
         const result = api.emitJavaScript(request, options);
         assert.equal(result.internal, null);

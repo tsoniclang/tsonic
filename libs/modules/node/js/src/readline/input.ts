@@ -15,11 +15,11 @@ export class Input {
     }
 
     resume(): void {
-        if (this.reader.value.ended.value.load()) return;
+        if (this.reader.value.ended.value.load()) {return;}
         const paused = this.reader.value.paused.load();
         this.reader.value.paused.store(false);
         if (this.reader.value.reading.load()) {
-            if (paused) this.reader.value.drained.wake();
+            if (paused) {this.reader.value.drained.wake();}
             return;
         }
         this.reader.value.reading.store(true);

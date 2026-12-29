@@ -23,16 +23,16 @@ function link(options, site) {
     const owner = row.owner ?? parts.join(".");
     const name = member === "constructor" ? "__init__" : key === "same" && site.name === "read" ? "read" : member;
     api.linkFunction(options, site.id, module, owner, row.name ?? name);
-    if (row.trait) api.linkCallback(options, row.input ?? 0, module, row.trait);
+    if (row.trait) {api.linkCallback(options, row.input ?? 0, module, row.trait);}
     api.linkNeeds(options, row.raises ?? false, !!row.trait || !!row.loop, row.state ?? "");
 }
 
 // A description may rename a native class, including the two operands of an operator.
 function struct(name, used) {
-    if (name === "S") return "Cell";
-    if (name === "Stats" && used.has("boundary#point")) return "Point";
-    if (name === "A" && used.has("boundary#Left.constructor")) return "Left";
-    if (name === "B" && used.has("boundary#Right.constructor")) return "Right";
+    if (name === "S") {return "Cell";}
+    if (name === "Stats" && used.has("boundary#point")) {return "Point";}
+    if (name === "A" && used.has("boundary#Left.constructor")) {return "Left";}
+    if (name === "B" && used.has("boundary#Right.constructor")) {return "Right";}
     return name;
 }
 
@@ -42,12 +42,12 @@ const local = new Set(["S", "Deque", "Stats", "Port", "It", "Conn", "A", "B"]);
 export function linkBoundary(program, options) {
     const used = new Set();
     for (const site of api.externals(program)) {
-        if (!site.id.startsWith("boundary#") || used.has(site.id)) continue;
+        if (!site.id.startsWith("boundary#") || used.has(site.id)) {continue;}
         link(options, site);
         used.add(site.id);
     }
     for (const { id, name } of api.externalClasses(program)) {
-        if (!id.startsWith("boundary#") && (!used.size || !local.has(id))) continue;
+        if (!id.startsWith("boundary#") && (!used.size || !local.has(id))) {continue;}
         api.linkClass(options, id, module, struct(name, used));
         used.add(id);
     }
@@ -194,17 +194,17 @@ def callKept(mut loop: Loop, mut saved: Saved) raises Failure -> Int32:
 `;
 
 export function boundaryFiles(files, used) {
-    if (used.size === 0) return files;
+    if (used.size === 0) {return files;}
     let text = ordinary;
     if (used.has("boundary#started")) {
         const types = files.find(file => file.path === "tsonic_types.mojo");
         const [sequence] = types.text.matchAll(/^struct (Sequence_[0-9a-f]+)\b/gm);
         text += started(sequence[1]);
     }
-    if (used.has("boundary#reset")) text += reset;
+    if (used.has("boundary#reset")) {text += reset;}
     const retained = used.has("boundary#keep") || used.has("boundary#callKept");
-    if ([...used].some(id => operations.get(id.slice("boundary#".length))?.trait) || retained) text += invoke + "\n" + callbacks;
-    if ([...used].some(id => !["reset", "record", "notes", "drain", "failClose", "started"].includes(id.slice("boundary#".length)))) text += "\n" + classes;
-    if (retained) text += saved;
+    if ([...used].some(id => operations.get(id.slice("boundary#".length))?.trait) || retained) {text += invoke + "\n" + callbacks;}
+    if ([...used].some(id => !["reset", "record", "notes", "drain", "failClose", "started"].includes(id.slice("boundary#".length)))) {text += "\n" + classes;}
+    if (retained) {text += saved;}
     return [...files, { path: "tsonic_program/boundary.mojo", text }];
 }

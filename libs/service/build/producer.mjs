@@ -19,10 +19,10 @@ const records = {
 
 // Both native consumers and the Rust executable use these common owners.
 function owner(module, name) {
-    if (module === "bridge/child") return "common:child_process/bridge";
-    if (module === "bridge/watch") return "common:fs/bridge";
-    if (module === "process" && ["fileMask", "releaseSignal"].includes(name)) return "common:process/host";
-    if (module === "os" && ["vmPages", "nativeCpus", "networkSnapshot"].includes(name)) return "common:os/host";
+    if (module === "bridge/child") {return "common:child_process/bridge";}
+    if (module === "bridge/watch") {return "common:fs/bridge";}
+    if (module === "process" && ["fileMask", "releaseSignal"].includes(name)) {return "common:process/host";}
+    if (module === "os" && ["vmPages", "nativeCpus", "networkSnapshot"].includes(name)) {return "common:os/host";}
     return "platform:" + module;
 }
 
@@ -54,7 +54,7 @@ export function producerSource(module, names) {
             lines.push('export { watchDescriptor as watchPort } from "common:fs/bridge";');
         } else {
             const path = owner(module, name);
-            if (!groups.has(path)) groups.set(path, []);
+            if (!groups.has(path)) {groups.set(path, []);}
             groups.get(path).push(name);
         }
     }
@@ -67,7 +67,7 @@ export function producerSource(module, names) {
 export function createProducer(directory) {
     mkdirSync(directory);
     for (const path of Object.values(bindings.sources)) {
-        if (!path.startsWith("consumer/")) continue;
+        if (!path.startsWith("consumer/")) {continue;}
         const file = join(directory, path);
         mkdirSync(dirname(file), { recursive: true });
         copyFileSync(join(import.meta.dirname, "../../platform/rust", path), file, constants.COPYFILE_EXCL);

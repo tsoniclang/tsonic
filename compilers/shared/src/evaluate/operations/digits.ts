@@ -120,17 +120,17 @@ function shortest(interval: mut<Interval>): Shortest {
         if (up && digit === 9) {
             digits.append(1);
             point += 1;
-        } else digits.append(up ? digit + 1 : digit);
+        } else {digits.append(up ? digit + 1 : digit);}
         return new Shortest(move(digits), point);
     }
 }
 
 function zeros(output: mut<TextPieces>, count: uint32): void {
-    for (let left = count; left > 0; left -= 1) appendText(output, "0");
+    for (let left = count; left > 0; left -= 1) {appendText(output, "0");}
 }
 
 function some(output: mut<TextPieces>, digits: Uint32Vector, from: uint32, to: uint32): void {
-    for (let position = from; position < to; position += 1) appendScalar(output, zero + digits.at(position));
+    for (let position = from; position < to; position += 1) {appendScalar(output, zero + digits.at(position));}
 }
 
 // The notation of JavaScript.
@@ -139,7 +139,7 @@ function written(output: mut<TextPieces>, digits: Uint32Vector, point: uint32): 
     if (point > shift && point <= shift + 21) {
         const before = point - shift;
         some(output, digits, 0, count < before ? count : before);
-        if (count <= before) zeros(output, before - count);
+        if (count <= before) {zeros(output, before - count);}
         else {
             appendText(output, ".");
             some(output, digits, before, count);
@@ -159,7 +159,7 @@ function written(output: mut<TextPieces>, digits: Uint32Vector, point: uint32): 
     }
     appendText(output, point > shift ? "e+" : "e-");
     const size = digitsOf(wideWord(point > shift ? point - shift - 1 : shift + 1 - point));
-    for (let left = size.count(); left > 0; left -= 1) appendScalar(output, zero + size.at(left - 1));
+    for (let left = size.count(); left > 0; left -= 1) {appendScalar(output, zero + size.at(left - 1));}
 }
 
 function real(bits: NumericBits, domain: NumericDomain): string {
@@ -175,14 +175,14 @@ function real(bits: NumericBits, domain: NumericDomain): string {
     const exponent = (field >> fraction) & largest;
     const above = field & mask;
     const empty = above === 0 && (lowOnly || bits.word3 === 0);
-    if (exponent === largest && !empty) return "NaN";
+    if (exponent === largest && !empty) {return "NaN";}
     let output = createText();
-    if (field >> (size === 16 ? 15 : 31) !== 0) appendText(output, "-");
-    if (exponent === largest) appendText(output, "Infinity");
-    else if (exponent === 0 && empty) appendText(output, "0");
+    if (field >> (size === 16 ? 15 : 31) !== 0) {appendText(output, "-");}
+    if (exponent === largest) {appendText(output, "Infinity");}
+    else if (exponent === 0 && empty) {appendText(output, "0");}
     else {
         let significand = lowOnly ? wideWord(above) : addWide(shiftLeftWide(wideWord(above), 32), wideWord(bits.word3));
-        if (exponent !== 0) significand = addWide(significand, shiftLeftWide(wideWord(1), width));
+        if (exponent !== 0) {significand = addWide(significand, shiftLeftWide(wideWord(1), width));}
         const power: uint32 = exponent === 0 ? 1 : exponent;
         let interval = new Interval(significand, power, bias + width, empty && exponent > 1);
         const number = shortest(interval);
@@ -193,6 +193,6 @@ function real(bits: NumericBits, domain: NumericDomain): string {
 
 // A number as text: whole numbers in full, others with the fewest digits that mean the same number.
 export function numberText(bits: NumericBits, domain: NumericDomain): string {
-    if (!floating(domain)) return whole(bits, domain);
+    if (!floating(domain)) {return whole(bits, domain);}
     return real(bits, domain);
 }

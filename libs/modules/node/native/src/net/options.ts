@@ -15,7 +15,7 @@ async function single(address: Address): Task<Address[]> {
 
 async function resolve(host: string, port: uint16, family: int32, automatic: boolean): Task<Address[]> {
     const addresses = await lookup(host, port, family, false, 0);
-    if (!automatic && addresses.len() > 1) return [addresses[0]];
+    if (!automatic && addresses.len() > 1) {return [addresses[0]];}
     return move(addresses);
 }
 
@@ -41,16 +41,16 @@ export class Destination {
     constructor(options: ConnectOptions) {
         checkPort(options.port);
         const family = options.family ?? 0;
-        if (family !== 0 && family !== 4 && family !== 6) throw new Error("ERR_INVALID_ARG_VALUE: Invalid family");
+        if (family !== 0 && family !== 4 && family !== 6) {throw new Error("ERR_INVALID_ARG_VALUE: Invalid family");}
         this.limit = timeout(options.autoSelectFamilyAttemptTimeout ?? defaultTimeout());
         const localPort = options.localPort ?? 0;
         checkPort(localPort);
         const localText = options.localAddress;
         if (localText !== null || options.localPort !== null) {
             const local = literal(localText ?? (family === 6 ? "::" : "0.0.0.0"), uint16(localPort));
-            if (local === null) throw new Error("ERR_INVALID_IP_ADDRESS: Invalid IP address");
+            if (local === null) {throw new Error("ERR_INVALID_IP_ADDRESS: Invalid IP address");}
             this.local = local;
-        } else this.local = null;
+        } else {this.local = null;}
         this.path = null;
         this.automatic = family === 0 && localText === null && (options.autoSelectFamily ?? defaultFamily());
         this.host = options.host.isEmpty() ? "localhost" : options.host;
@@ -60,7 +60,7 @@ export class Destination {
 
     addresses(): Task<Address[]> {
         const path = this.path;
-        if (path !== null) return single(path);
+        if (path !== null) {return single(path);}
         return resolve(this.host, this.port, this.family, this.automatic);
     }
 }

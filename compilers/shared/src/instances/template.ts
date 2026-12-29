@@ -97,20 +97,20 @@ class Proved implements Codes {
 
 // Whether closed types can answer this test.
 function asks(types: Types, rows: BodyRows, row: Test): boolean {
-    if (row.shape !== null || types.open(rows.places.at(row.place).type)) return true;
-    for (let i: uint32 = 0; i < row.arms.count; i += 1) if (types.open(rows.pool.at(row.arms, i))) return true;
+    if (row.shape !== null || types.open(rows.places.at(row.place).type)) {return true;}
+    for (let i: uint32 = 0; i < row.arms.count; i += 1) {if (types.open(rows.pool.at(row.arms, i))) {return true;}}
     return false;
 }
 
 // Whether closed types can answer a test in these bodies, give a number or prove a calculation. The constants from `first` on belong to them.
 export function varies(types: Types, bodies: List<Body>, constants: Arena<Constant>, first: uint32): boolean {
-    for (let i = first; i < constants.count(); i += 1) if (is<StaticConstant | TypeKeyConstant>(constants.at(new Id<Constant>(i)))) return true;
+    for (let i = first; i < constants.count(); i += 1) {if (is<StaticConstant | TypeKeyConstant>(constants.at(new Id<Constant>(i)))) {return true;}}
     for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
         const rows: borrow<BodyRows> = rowAt(bodies, i).rows;
         for (let j: uint32 = 0; j < rows.operations.count(); j += 1) {
             const op = rows.operations.at(new Id<OperationRow>(j)).operation;
-            if (is<OpenCompute>(op) && op.fails) return true;
-            if (is<Test>(op) ? asks(types, rows, op) : is<Call>(op) && is<EvaluationTarget>(op.target)) return true;
+            if (is<OpenCompute>(op) && op.fails) {return true;}
+            if (is<Test>(op) ? asks(types, rows, op) : is<Call>(op) && is<EvaluationTarget>(op.target)) {return true;}
         }
     }
     return false;
@@ -127,13 +127,13 @@ export class Template {
         let open = false;
         for (let i: uint32 = 0; i < whole.references.constants.count(); i += 1) {
             const row = constants.at(whole.references.constants.at(i));
-            if (is<StaticConstant>(row) && types.kind(row.type).same(kindBoolean)) open = true;
+            if (is<StaticConstant>(row) && types.kind(row.type).same(kindBoolean)) {open = true;}
         }
         for (let i: uint32 = 0; !open && i < whole.count(); i += 1) {
             const rows: borrow<BodyRows> = whole.body(i).rows;
             for (let j: uint32 = 0; !open && j < rows.operations.count(); j += 1) {
                 const op = rows.operations.at(new Id<OperationRow>(j)).operation;
-                if (is<Test>(op) && asks(types, rows, op)) open = true;
+                if (is<Test>(op) && asks(types, rows, op)) {open = true;}
             }
         }
         this.undecided = open;
@@ -144,20 +144,20 @@ export class Template {
     // Uses the verified bodies up. What verification found out about them does not hold for an instance.
     static of(types: Types, input: owned<GroupCode>, constants: Arena<Constant>, range: Range, reports: mut<Reports>): Template | null {
         let closures = new IdList<ClosureKey>();
-        for (let i: uint32 = 1; i < input.count(); i += 1) closures.append(new Id<ClosureKey>(range.closures + i - 1));
+        for (let i: uint32 = 1; i < input.count(); i += 1) {closures.append(new Id<ClosureKey>(range.closures + i - 1));}
         const codes = new Proved(move(input));
         let question = new Unasked();
         const selection = select(question, codes, closures, constants, reports);
-        if (selection === null) return null;
+        if (selection === null) {return null;}
         return new Template(types, selection.part(codes, closures, constants, range.constants), constants, range);
     }
 
     // What an instance contains. Null if it is the whole template, or if the work is refused.
     part<Q extends Question>(question: mut<Q>, constants: Arena<Constant>, reports: mut<Reports>): Part | null {
-        if (!this.undecided) return null;
+        if (!this.undecided) {return null;}
         const whole: borrow<Part> = this.whole;
         const selection = select(question, whole, whole.closures, constants, reports);
-        if (selection === null || !selection.changed) return null;
+        if (selection === null || !selection.changed) {return null;}
         return selection.part(whole, whole.closures, constants, this.range.constants);
     }
 }

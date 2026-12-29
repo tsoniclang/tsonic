@@ -7,14 +7,14 @@ import { accessStrength, choiceStrength, powerStrength, primaryStrength, relatio
 import { floatStrength, integerStrength } from "./numbers.js";
 
 export function strength(row: Expression): uint32 {
-    if (is<Binary>(row)) return row.operator.strength;
-    if (is<Unary>(row)) return row.operator.strength;
-    if (is<Invoke>(row)) return accessStrength;
-    if (is<Take | Member | Subscript | ByteRange | Load>(row)) return accessStrength;
-    if (is<Named>(row)) return choiceStrength;
-    if (is<IntegerLiteral>(row)) return integerStrength(row);
-    if (is<FloatLiteral>(row)) return floatStrength(row);
-    if (is<Choice>(row)) return choiceStrength;
+    if (is<Binary>(row)) {return row.operator.strength;}
+    if (is<Unary>(row)) {return row.operator.strength;}
+    if (is<Invoke>(row)) {return accessStrength;}
+    if (is<Take | Member | Subscript | ByteRange | Load>(row)) {return accessStrength;}
+    if (is<Named>(row)) {return choiceStrength;}
+    if (is<IntegerLiteral>(row)) {return integerStrength(row);}
+    if (is<FloatLiteral>(row)) {return floatStrength(row);}
+    if (is<Choice>(row)) {return choiceStrength;}
     return whole(row);
 }
 

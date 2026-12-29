@@ -90,7 +90,7 @@ export function* writes(count, seed = 1) {
         const place = places[next % places.length], [text, change] = between[pick(between.length)], condition = build(pick(3)), taken = pick(4) !== 0;
         const { x, y, type } = place, test = condition.text(x), then = text(x, y, type);
         const after = states.flatMap(at => condition.run(at).filter(([, yes]) => yes === taken).flatMap(([to]) => change(to)));
-        if (after.length === 0) continue;
+        if (after.length === 0) {continue;}
         const program = last => head + place.head + place.around(branch(test, taken, `${then} ${last}`, ""));
         yield { name: `${place.id} / ${test} / ${taken} / ${then}`, typed: program(`view(${x});`), duty: program(`${x} = new Tx(log);`) + run(place.call),
             possible: after.some(at => at.lost || at.w === "Tx") };

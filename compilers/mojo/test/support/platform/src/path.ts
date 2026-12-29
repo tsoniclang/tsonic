@@ -11,10 +11,10 @@ function reduced(path: string): string {
     const absolute = path.startsWith("/");
     let kept: string[] = [];
     for (const part of path.split("/")) {
-        if (part.isEmpty || part === ".") continue;
-        if (part !== "..") kept.add(part);
-        else if (kept.count > 0 && kept[kept.count - 1] !== "..") kept.pop();
-        else if (!absolute) kept.add("..");
+        if (part.isEmpty || part === ".") {continue;}
+        if (part !== "..") {kept.add(part);}
+        else if (kept.count > 0 && kept[kept.count - 1] !== "..") {kept.pop();}
+        else if (!absolute) {kept.add("..");}
     }
     const text = kept.join("/");
     return absolute ? "/" + text : text.isEmpty ? "." : text;
@@ -23,7 +23,7 @@ function reduced(path: string): string {
 function parts(path: string): string[] {
     const whole = isAbsolute(path) ? path : join(cwd(), path);
     let found: string[] = [];
-    for (const part of reduced(whole).split("/")) if (!part.isEmpty) found.add(part);
+    for (const part of reduced(whole).split("/")) {if (!part.isEmpty) {found.add(part);}}
     return move(found);
 }
 
@@ -43,9 +43,9 @@ export function relative(from: string, to: string): string {
     const left = parts(from);
     const right = parts(to);
     let shared: uint32 = 0;
-    while (shared < left.count && shared < right.count && left[shared] === right[shared]) shared += 1;
+    while (shared < left.count && shared < right.count && left[shared] === right[shared]) {shared += 1;}
     let result: string[] = [];
-    for (let index = shared; index < left.count; index += 1) result.add("..");
-    for (let index = shared; index < right.count; index += 1) result.add(right[index]);
+    for (let index = shared; index < left.count; index += 1) {result.add("..");}
+    for (let index = shared; index < right.count; index += 1) {result.add(right[index]);}
     return result.join("/");
 }

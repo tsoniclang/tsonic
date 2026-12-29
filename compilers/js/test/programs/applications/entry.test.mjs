@@ -24,7 +24,7 @@ async function emit(text, { application = false, dependency = null } = {}) {
     assert.ok(checked.program);
     const options = api.createOptions(false);
     const choices = api.createChoices();
-    if (!application) api.selectName(choices, 0, "run");
+    if (!application) {api.selectName(choices, 0, "run");}
     const { request, issue } = api.prepareJavaScript(checked.program, choices);
     assert.equal(issue, null);
     const emission = api.emitJavaScript(request, options);

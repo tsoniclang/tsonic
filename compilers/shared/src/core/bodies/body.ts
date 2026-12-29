@@ -102,6 +102,6 @@ export class Body {
 
 // Internal row access for readers shared with the builder before it has completed a Body.
 export function bodyRows(body: Body | BodyRows): borrow<BodyRows, body> {
-    if (is<Body>(body)) return body.rows;
+    if (is<Body>(body)) {return body.rows;}
     return body;
 }

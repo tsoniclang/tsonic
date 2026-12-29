@@ -4,7 +4,7 @@ import { threadId } from "node:worker_threads";
 
 export function scalar(n) {
     let sum = 0;
-    for (let i = 0; i < n; i++) sum = (sum + i) | 0;
+    for (let i = 0; i < n; i++) {sum = (sum + i) | 0;}
     return sum;
 }
 
@@ -18,7 +18,7 @@ export function guarded(n) {
     let sum = 0;
     for (let i = 0; i < n; i++) {
         sum += i & 7;
-        if (sum !== (sum | 0)) fault("Overflow", "Add", 321, 339);
+        if (sum !== (sum | 0)) {fault("Overflow", "Add", 321, 339);}
     }
     return sum;
 }
@@ -27,7 +27,7 @@ export function indexed(n, row) {
     let sum = 0;
     for (let i = 0; i < n; i++) {
         const k = i & 7;
-        if (k >= 8) fault("Bounds", "Index", 506, 516);
+        if (k >= 8) {fault("Bounds", "Index", 506, 516);}
         sum = (sum + row[k]) | 0;
     }
     return sum;
@@ -36,7 +36,7 @@ export function indexed(n, row) {
 function bump(counter, by) { counter.value = (counter.value + by) | 0; }
 export function location(n) {
     const counter = {value: 0};
-    for (let i = 0; i < n; i++) bump(counter, i);
+    for (let i = 0; i < n; i++) {bump(counter, i);}
     return counter.value;
 }
 
@@ -45,18 +45,18 @@ class Pair { step(i) { return (i + 2) | 0; } }
 export function specialized(n) {
     const item = new Unit();
     let sum = 0;
-    for (let i = 0; i < n; i++) sum = (sum + item.step(i)) | 0;
+    for (let i = 0; i < n; i++) {sum = (sum + item.step(i)) | 0;}
     return sum;
 }
 export function dispatch(n, first) {
     const item = first ? new Unit() : new Pair();
     let sum = 0;
-    for (let i = 0; i < n; i++) sum = (sum + item.step(i)) | 0;
+    for (let i = 0; i < n; i++) {sum = (sum + item.step(i)) | 0;}
     return sum;
 }
 function fold(n, f) {
     let sum = 0;
-    for (let i = 0; i < n; i++) sum = (sum + f(i)) | 0;
+    for (let i = 0; i < n; i++) {sum = (sum + f(i)) | 0;}
     return sum;
 }
 export function closure(n, delta) { return fold(n, i => (i + delta) | 0); }
@@ -65,7 +65,7 @@ export function cleanup(n) {
     const counter = {value: 0};
     for (let i = 0; i < n; i++) {
         try {
-            if (i === 7) continue;
+            if (i === 7) {continue;}
         } finally {
             counter.value = (counter.value + 1) | 0;
         }
@@ -80,15 +80,15 @@ function cell(initial) {
 }
 export function atomic(n) {
     const x = cell(0);
-    for (let i = 0; i < n; i++) Atomics.store(x, 0, (Atomics.load(x, 0) + 1) | 0);
+    for (let i = 0; i < n; i++) {Atomics.store(x, 0, (Atomics.load(x, 0) + 1) | 0);}
     return Atomics.load(x, 0);
 }
 
 function increment(m, update) {
     for (;;) {
         const owner = Atomics.compareExchange(m.owner, 0, 0, threadId);
-        if (owner === 0) break;
-        if (owner === threadId) throw new Error("LockReentry");
+        if (owner === 0) {break;}
+        if (owner === threadId) {throw new Error("LockReentry");}
         Atomics.wait(m.owner, 0, owner);
     }
     try {
@@ -103,7 +103,7 @@ function increment(m, update) {
 export function locked(n) {
     const buffer = new SharedArrayBuffer(8);
     const m = {owner: new Int32Array(buffer, 0, 1), data: new DataView(buffer, 4)};
-    for (let i = 0; i < n; i++) increment(m, 1);
+    for (let i = 0; i < n; i++) {increment(m, 1);}
     return increment(m, 0);
 }
 
@@ -127,7 +127,7 @@ export function upgrade(n) {
     let sum = 0;
     try {
         for (let i = 0; i < n; i++) {
-            if (h.owners === 0) continue;
+            if (h.owners === 0) {continue;}
             h.owners += 1;
             sum = (sum + closeCopy(h)) | 0;
         }
@@ -179,31 +179,31 @@ export function counted(n) {
     const counts = new Map();
     for (let i = 0; i < n; i++) {
         const key = i & 63, found = counts.get(key);
-        if (found === undefined) counts.set(key, 1);
-        else counts.set(key, (found + 1) | 0);
+        if (found === undefined) {counts.set(key, 1);}
+        else {counts.set(key, (found + 1) | 0);}
     }
     let sum = 0;
-    for (const value of counts.values()) sum = (sum + value) | 0;
+    for (const value of counts.values()) {sum = (sum + value) | 0;}
     return sum;
 }
 
 export function walked(n) {
     const rows = new Map();
-    for (let i = 0; i < 64; i++) rows.set(i, i);
+    for (let i = 0; i < 64; i++) {rows.set(i, i);}
     let sum = 0;
     for (let done = 0; done < n; done += 64) {
-        for (const [key, value] of rows) sum = (sum + (key ^ value ^ done)) | 0;
+        for (const [key, value] of rows) {sum = (sum + (key ^ value ^ done)) | 0;}
     }
     return sum;
 }
 
 export function thinned(n) {
     const rows = new Map();
-    for (let i = 0; i < 4096; i++) rows.set(i, i);
-    for (let i = 0; i < 4096; i++) if ((i & 63) !== 0) rows.delete(i);
+    for (let i = 0; i < 4096; i++) {rows.set(i, i);}
+    for (let i = 0; i < 4096; i++) {if ((i & 63) !== 0) {rows.delete(i);}}
     let sum = 0;
     for (let done = 0; done < n; done += 64) {
-        for (const [key, value] of rows) sum = (sum + (key ^ value ^ done)) | 0;
+        for (const [key, value] of rows) {sum = (sum + (key ^ value ^ done)) | 0;}
     }
     return sum;
 }
@@ -213,8 +213,8 @@ export function collected(n) {
     let twice = 0;
     for (let i = 0; i < n; i++) {
         const key = i & 1023;
-        if (seen.has(key)) twice++;
-        else seen.add(key);
+        if (seen.has(key)) {twice++;}
+        else {seen.add(key);}
     }
     return twice;
 }

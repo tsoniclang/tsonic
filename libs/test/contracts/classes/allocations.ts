@@ -12,6 +12,6 @@ export function mutex(n: uint32): Mutex<uint32> { return new Mutex<uint32>(n); }
 export function table(n: uint32): Map<uint32, uint32> {
     let result = new Map<uint32, uint32>();
     result.reserve(1000);
-    for (let i: uint32 = 0; i < 1000; i += 1) result.set(i, n + i);
+    for (let i: uint32 = 0; i < 1000; i += 1) {result.set(i, n + i);}
     return move(result);
 }

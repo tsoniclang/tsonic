@@ -40,20 +40,20 @@ export function storageProofs(program: Program): List<string> {
             const block = walk.next(code.body).block;
             for (let n: uint32 = 0; n < block.count; n += 1) {
                 const id = code.body.operation(block, n);
-                if (!code.reached(id)) continue;
+                if (!code.reached(id)) {continue;}
                 for (let i: uint32 = 0; i < n; i += 1) {
-                    if (stableArm(code, block, i, n)) appendRow(result, "stable");
+                    if (stableArm(code, block, i, n)) {appendRow(result, "stable");}
                 }
                 const op = code.body.row(id).operation;
-                if (!is<Call>(op)) continue;
+                if (!is<Call>(op)) {continue;}
                 if (jointActivation(code, fillers, id, 0, 0) || jointActivation(code, fillers, id, 0, op.inputs.count)) {
                     throw new Error("An absent or repeated input cannot have a second grant");
                 }
-                if (jointActivation(code, fillers, id, 0, 1)) appendRow(result, "joint");
+                if (jointActivation(code, fillers, id, 0, 1)) {appendRow(result, "joint");}
                 const uses = code.uses(id);
                 for (let i: uint32 = 0; i < uses.count; i += 1) {
                     const use = code.use(code.at(uses, i));
-                    if (wholeBacking(code, use) !== null) appendRow(result, "whole");
+                    if (wholeBacking(code, use) !== null) {appendRow(result, "whole");}
                 }
             }
         }
@@ -64,7 +64,7 @@ export function storageProofs(program: Program): List<string> {
 function kept(code: Verified, all: boolean): List<Retained> {
     let result = createList<Retained>();
     if (all) {
-        for (let i: uint32 = 0; i < code.actionCount(); i += 1) appendRow<Retained>(result, new Id<Action>(i));
+        for (let i: uint32 = 0; i < code.actionCount(); i += 1) {appendRow<Retained>(result, new Id<Action>(i));}
     }
     return move(result);
 }
@@ -76,7 +76,7 @@ export function retainedCount(program: Program, body: uint32, all: boolean): uin
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
         const id = new Id<Action>(i);
-        if (view.work(id) && is<RunEnd>(code.action(id).work)) count += 1;
+        if (view.work(id) && is<RunEnd>(code.action(id).work)) {count += 1;}
     }
     return count;
 }
@@ -90,19 +90,19 @@ function wrong(program: Program, bodies: BodyList, body: uint32, list: List<Reta
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
         const id = new Id<Start>(i);
         const exits = code.exits(id);
-        if (!is<Possible>(code.answer(id)) && exits.count !== 0) return "exit on an impossible start";
+        if (!is<Possible>(code.answer(id)) && exits.count !== 0) {return "exit on an impossible start";}
         let block = outline.count();
         for (let j: uint32 = 0; j < exits.count; j += 1) {
             const index = code.at(exits, j);
             const exit = code.exit(index);
-            if (!exit.start.same(id)) return "another start's exit";
-            if (seen.at(index.position) !== 0) return "an exit twice";
+            if (!exit.start.same(id)) {return "another start's exit";}
+            if (seen.at(index.position) !== 0) {return "an exit twice";}
             seen.replace(index.position, 1);
-            if (outline.scope(exit.scope) > block) return "an outer scope comes first";
+            if (outline.scope(exit.scope) > block) {return "an outer scope comes first";}
             block = outline.scope(exit.scope);
         }
     }
-    for (let i: uint32 = 0; i < seen.count(); i += 1) if (seen.at(i) === 0) return "an exit is missing";
+    for (let i: uint32 = 0; i < seen.count(); i += 1) {if (seen.at(i) === 0) {return "an exit is missing";}}
     return compareStorage(program, code, outline, list, view);
 }
 
@@ -129,22 +129,22 @@ export function individual(program: Program, body: uint32): string | null {
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
         const id = new Id<Action>(i);
         const work = code.action(id).work;
-        if (is<RunEnd>(work) || is<EndRemaining>(work) || is<Lose>(work)) step = id;
+        if (is<RunEnd>(work) || is<EndRemaining>(work) || is<Lose>(work)) {step = id;}
         if (!place && is<RunEnd>(work)) {
             place = true;
             const end = code.release(work.step);
             const byPlace = one(program, bodies, body, end.place);
-            if (byPlace !== null) return byPlace;
+            if (byPlace !== null) {return byPlace;}
             const byType = one(program, bodies, body, end.type);
-            if (byType !== null) return byType;
+            if (byType !== null) {return byType;}
         }
         if (is<EndRemaining>(work)) {
             const bounded = is<Range>(code.remaining(work.parts).live);
-            if (bounded ? range : whole) continue;
-            if (bounded) range = true;
-            else whole = true;
+            if (bounded ? range : whole) {continue;}
+            if (bounded) {range = true;}
+            else {whole = true;}
             const parts = one(program, bodies, body, work.parts);
-            if (parts !== null) return parts;
+            if (parts !== null) {return parts;}
         }
     }
     return step === null ? null : one(program, bodies, body, step);
@@ -185,7 +185,7 @@ export function addLink(links: mut<Links>, id: string): void { appendRow(links.i
 // The links for all external functions of the program.
 export function supply(program: Program, links: Links): Supply {
     let used = new IdList<ExternalKey>();
-    for (let position: uint32 = 0; position < program.rows.externals.count(); position += 1) used.append(new Id<ExternalKey>(position));
+    for (let position: uint32 = 0; position < program.rows.externals.count(); position += 1) {used.append(new Id<ExternalKey>(position));}
     return new Supply(program, used, links.ids);
 }
 export function linkAt(supply: Supply, position: uint32): uint32 | null { return supply.at(position); }
@@ -215,13 +215,13 @@ export function endings(program: Program): List<End> {
         for (let j: uint32 = 0; j < code.actionCount(); j += 1) {
             const id = new Id<Action>(j);
             const work = code.action(id).work;
-            if (!is<RunEnd>(work)) continue;
+            if (!is<RunEnd>(work)) {continue;}
             const step = code.release(work.step);
-            if (!owners.throws(step.type)) continue;
+            if (!owners.throws(step.type)) {continue;}
             const root = code.body.rows.places.at(step.place).root;
-            if (!is<Id<Slot>>(root)) continue;
+            if (!is<Id<Slot>>(root)) {continue;}
             const owner = code.body.rows.slots.at(root).name;
-            if (owner === null || owner.text === null) continue;
+            if (owner === null || owner.text === null) {continue;}
             appendRow(result, new End(name, owner.text, steps.fails(id)));
         }
     }
@@ -250,11 +250,11 @@ export function closedEffects(program: Program): List<Effect> {
 function named(program: Program, file: string, name: string): Selection {
     for (let i: uint32 = 0; i < program.entries(); i += 1) {
         const root = program.entry(i).root;
-        if (program.module(root).name !== file) continue;
+        if (program.module(root).name !== file) {continue;}
         let choices = createList<Choice>();
         appendRow<Choice>(choices, new ByName(root, name));
         let chosen = select(program, choices);
-        if (is<SelectionIssue>(chosen)) throw new Error("Cannot select named entry");
+        if (is<SelectionIssue>(chosen)) {throw new Error("Cannot select named entry");}
         return move(chosen);
     }
     throw new Error("Missing entry module");
@@ -264,7 +264,7 @@ export function selectedBodies(program: Program, file: string, name: string): Li
     const selected = named(program, file, name);
     let result = createList<string>();
     for (let i: uint32 = 0; i < selected.bodies.instances; i += 1) {
-        if (selected.index.body(i)) appendRow(result, program.instance(new Id<InstanceKey>(i)).name);
+        if (selected.index.body(i)) {appendRow(result, program.instance(new Id<InstanceKey>(i)).name);}
     }
     return move(result);
 }
@@ -275,10 +275,10 @@ export function selectedExternals(program: Program, file: string, name: string):
     let seen = zeros(program.types.count());
     for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
         const type = rowAt(selected.demand, i).subject;
-        if (!is<Id<TypeRow>>(type) || seen.at(type.position) !== 0) continue;
+        if (!is<Id<TypeRow>>(type) || seen.at(type.position) !== 0) {continue;}
         seen.replace(type.position, 1);
         const layout = program.classLayout(type);
-        if (layout !== null && layout.form.external !== null) appendRow(result, layout.name);
+        if (layout !== null && layout.form.external !== null) {appendRow(result, layout.name);}
     }
     return move(result);
 }
@@ -301,7 +301,7 @@ export function traversals(program: Program): List<Traversal> {
         const order = written(body, body.root);
         for (let j: uint32 = 0; j < order.count(); j += 1) {
             const op = body.row(order.at(j)).operation;
-            if (!is<Advance>(op)) continue;
+            if (!is<Advance>(op)) {continue;}
             const item = op.item;
             const name = is<Element>(item) ? "Element" : is<Produce>(item) ? "Produce" : "Scalar";
             appendRow(result, new Traversal(row.name, name));
@@ -315,14 +315,14 @@ export function elementChecks(program: Program, name: string): List<boolean> {
     let result = createList<boolean>();
     for (let i: uint32 = 0; i < program.rows.instances.count(); i += 1) {
         const row = program.instance(new Id<InstanceKey>(i));
-        if (row.name !== name) continue;
+        if (row.name !== name) {continue;}
         const body: borrow<Body> = row.code.body;
         const order = written(body, body.root);
         for (let j: uint32 = 0; j < order.count(); j += 1) {
             const id = order.at(j);
-            if (!row.code.reached(id)) continue;
+            if (!row.code.reached(id)) {continue;}
             const op = body.row(id).operation;
-            if (!is<Bound>(op)) continue;
+            if (!is<Bound>(op)) {continue;}
             appendRow(result, op.check(false));
             appendRow(result, op.check(true));
         }
@@ -341,7 +341,7 @@ export function selectedOrigins(program: Program, entry: string): List<string> {
         for (let n: uint32 = 0; n < rows.slots.count(); n += 1) {
             const slot = new Id<Slot>(n);
             const name = rows.slots.at(slot).name;
-            if (name !== null && name.text !== null && name.text === "watched") marks.replace(flow.nodes.slot(i, slot), 1);
+            if (name !== null && name.text !== null && name.text === "watched") {marks.replace(flow.nodes.slot(i, slot), 1);}
         }
     }
     flow.towardsOrigins(marks, zeros(flow.edgeCount()));
@@ -351,8 +351,8 @@ export function selectedOrigins(program: Program, entry: string): List<string> {
         for (let n: uint32 = 0; n < rows.slots.count(); n += 1) {
             const slot = new Id<Slot>(n);
             const name = rows.slots.at(slot).name;
-            if (name === null || name.text === null || marks.at(flow.nodes.slot(i, slot)) === 0) continue;
-            if (name.text === "left" || name.text === "right") appendRow(origins, name.text);
+            if (name === null || name.text === null || marks.at(flow.nodes.slot(i, slot)) === 0) {continue;}
+            if (name.text === "left" || name.text === "right") {appendRow(origins, name.text);}
         }
     }
     return move(origins);
@@ -364,7 +364,7 @@ export function deviceUses(program: Program, entry: string): List<string> {
     for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
         const demand = rowAt(selected.demand, i);
         const id = demand.subject;
-        if (!is<Id<ExternalKey>>(id)) continue;
+        if (!is<Id<ExternalKey>>(id)) {continue;}
         appendRow(result, demand.reason);
         appendRow(result, program.external(id).name);
     }
@@ -377,7 +377,7 @@ export function selectedDevices(program: Program, entry: string): uint32 {
 
 function isOwner(code: Verified, place: Id<Place>): boolean {
     const root = code.body.place(place).root;
-    if (!is<Id<Slot>>(root)) return false;
+    if (!is<Id<Slot>>(root)) {return false;}
     const name = code.body.slot(root).name;
     return name !== null && name.text !== null && name.text === "owner";
 }
@@ -388,25 +388,25 @@ export function pauseOwner(program: Program): List<string> {
     const bodies = new BodyList(program);
     const body = bodies.instance(program.entry(0).instance);
     const code: borrow<Verified> = bodies.code(program, body);
-    if (code.frameRowCount() !== 1) throw new Error("Expected one wait");
+    if (code.frameRowCount() !== 1) {throw new Error("Expected one wait");}
     const frame = code.frameRow(new Id<Frame>(0));
     let result = createList<string>();
     for (let i: uint32 = 0; i < frame.live.count; i += 1) {
         const live = code.livePlace(code.at(frame.live, i));
-        if (live.owner && isOwner(code, live.place)) appendRow(result, "live");
+        if (live.owner && isOwner(code, live.place)) {appendRow(result, "live");}
     }
     const close = code.answer(frame.close);
-    if (!is<Possible>(close)) throw new Error("Expected a close");
+    if (!is<Possible>(close)) {throw new Error("Expected a close");}
     const ordinary = project(program, bodies, body, createList<Retained>());
     const physical = project(program, bodies, body, kept(code, true));
     for (let id = code.route(close.route).first; id !== null; id = code.action(id).then) {
         const work = code.action(id).work;
-        if (!is<RunEnd>(work)) continue;
+        if (!is<RunEnd>(work)) {continue;}
         const end = code.release(work.step);
-        if (!isOwner(code, end.place)) continue;
+        if (!isOwner(code, end.place)) {continue;}
         appendRow(result, end.plain ? "storage" : "cleanup");
-        if (ordinary.work(id)) appendRow(result, "required");
-        if (physical.work(id)) appendRow(result, "retained");
+        if (ordinary.work(id)) {appendRow(result, "required");}
+        if (physical.work(id)) {appendRow(result, "retained");}
     }
     return move(result);
 }
@@ -433,7 +433,7 @@ export function ownerEnds(program: Program): List<Departure> {
     let result = createList<Departure>();
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
         const answer = code.answer(new Id<Start>(i));
-        if (!is<Possible>(answer)) continue;
+        if (!is<Possible>(answer)) {continue;}
         const route = code.route(answer.route);
         const to = route.to;
         const destination = is<Caller>(to) ? "return" : is<CallerError>(to) ? "error" : is<Closer>(to) ? "close"
@@ -441,7 +441,7 @@ export function ownerEnds(program: Program): List<Departure> {
         for (let id = route.first; id !== null; id = code.action(id).then) {
             const action = code.action(id);
             const work = action.work;
-            if (!is<RunEnd>(work) || !isOwner(code, code.release(work.step).place)) continue;
+            if (!is<RunEnd>(work) || !isOwner(code, code.release(work.step).place)) {continue;}
             const failure = action.failure;
             const where = is<Possible>(failure) ? failure.route.position : null;
             appendRow(result, new Departure(i, destination, id.position, where));

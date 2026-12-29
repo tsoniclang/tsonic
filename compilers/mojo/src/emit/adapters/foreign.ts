@@ -30,7 +30,7 @@ import { runtimeExpression } from "./runtime.js";
 export function converted(link: mut<Link>, conversion: uint32, value: ExpressionId, type: TypeId): ExpressionId {
     if (conversion === convertNothing) {
         // A literal has a type of its own in Mojo, with which another overload could fit.
-        if (!literal(link.tree, value) || numeric(link.program.types.kind(type)) === null) return value;
+        if (!literal(link.tree, value) || numeric(link.program.types.kind(type)) === null) {return value;}
         const own = valueType(link, type);
         return ofType(link, own, value);
     }
@@ -64,11 +64,11 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
     let parameters = new IdList<Type>();
     for (let i: uint32 = 0; ; i += 1) {
         const parameter = link.names.functions.parameter(id, i);
-        if (parameter === null) break;
+        if (parameter === null) {break;}
         const type = parameter.type;
         if (parameter.dtype) {
             const domain = numeric(link.program.types.kind(type));
-            if (domain === null) throw new Error("Expected a numeric DType parameter");
+            if (domain === null) {throw new Error("Expected a numeric DType parameter");}
             parameters.append(link.plain(numberKind(domain)));
             continue;
         }
@@ -76,9 +76,9 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
         parameters.append(count === null ? valueType(link, type) : link.plain(new CountName(count)));
     }
     const types = parameters.count() === 0 ? null : link.tree.types.run(parameters);
-    if (object !== null) return link.tree.expressions.add(new Member(object, row.name, types));
+    if (object !== null) {return link.tree.expressions.add(new Member(object, row.name, types));}
     const binding = link.library(row.module, owner ?? row.name);
-    if (owner === null && types !== null) return link.tree.expressions.add(new Specialize(binding, types));
+    if (owner === null && types !== null) {return link.tree.expressions.add(new Specialize(binding, types));}
     const callee = reference(link.tree, binding);
     return owner === null ? callee : link.tree.expressions.add(new Member(callee, row.name, types));
 }
@@ -87,9 +87,9 @@ export function nativeCallee(link: mut<Link>, id: ExternalId, object: Expression
 function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, given: IdList<Expression>, selected: boolean | null): ExpressionId {
     const row = link.names.functions.at(id);
     let inputs = new IdList<Expression>();
-    if ((selected ?? row.needs.looped) && loop !== null) inputs.append(loop);
+    if ((selected ?? row.needs.looped) && loop !== null) {inputs.append(loop);}
     const state = row.needs.state;
-    if (selected === null && state !== null && loop !== null) inputs.append(stateOf(link, loop, row, state));
+    if (selected === null && state !== null && loop !== null) {inputs.append(stateOf(link, loop, row, state));}
     let object: ExpressionId | null = null;
     for (let position: uint32 = 0; position < given.count(); position += 1) {
         const value = given.at(position);
@@ -104,8 +104,8 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
         if (executor !== null) {
             // Fresh jobs already include launch. An entry receives the executor
             // from its native receiver at invocation, never from this call.
-            if (executor.fresh) inputs.append(boundedWorker(link, id, type, value, position));
-            else inputs.append(receiverEntry(link, id, type, value, position));
+            if (executor.fresh) {inputs.append(boundedWorker(link, id, type, value, position));}
+            else {inputs.append(receiverEntry(link, id, type, value, position));}
             continue;
         }
         const grant = rule.bound;
@@ -115,7 +115,7 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
         }
         const conversion = link.names.functions.conversion(row, position);
         const edge = link.names.functions.wrapper(id, position);
-        if (edge === null) inputs.append(converted(link, conversion, value, type));
+        if (edge === null) {inputs.append(converted(link, conversion, value, type));}
         else {
             const binding = link.common(edge);
             const wrap = reference(link.tree, binding);
@@ -124,7 +124,7 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
     }
     const signature = link.program.external(id).signature;
     const callee = nativeCallee(link, id, object);
-    if (signature.content.owned()) return invoke(link.tree, callee, inputs);
+    if (signature.content.owned()) {return invoke(link.tree, callee, inputs);}
     const run = link.tree.expressions.run(inputs);
     return link.tree.expressions.add(new Invoke(callee, run, true));
 }
@@ -137,8 +137,8 @@ export function foreignCall(link: mut<Link>, caller: ExpressionId | null, id: Ex
     const selected = externalExecutor(link, id);
     const loop = selected === null ? caller : callerExecutor(selected, caller);
     const binding = link.names.functions.binding(id);
-    if (is<ArchiveLink>(binding)) return archiveCall(link, id, binding.symbol, given);
-    if (is<RuntimeLink>(binding)) return runtimeExpression(link, loop, id, binding.role, given, place);
+    if (is<ArchiveLink>(binding)) {return archiveCall(link, id, binding.symbol, given);}
+    if (is<RuntimeLink>(binding)) {return runtimeExpression(link, loop, id, binding.role, given, place);}
     const value = calling(link, loop, id, given, selected);
     const number = link.names.frames.answer(id);
     if (number !== null && loop !== null) {
@@ -157,7 +157,7 @@ export function foreignCall(link: mut<Link>, caller: ExpressionId | null, id: Ex
         const sequence = valueType(link, signature.result);
         return ofType(link, sequence, at);
     }
-    if (link.names.functions.conversion(row, signature.inputs.count) === convertNothing) return value;
+    if (link.names.functions.conversion(row, signature.inputs.count) === convertNothing) {return value;}
     const own = valueType(link, signature.result);
     return ofType(link, own, value);
 }

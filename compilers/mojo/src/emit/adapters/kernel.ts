@@ -36,7 +36,7 @@ function provider(link: Link, launch: KernelLaunch): string {
     const code = link.layout.bodies.code(link.program, host.body);
     const operation = code.body.row(launch.operation).operation;
     const target = is<Call>(operation) ? externalOfTarget(operation.target) : null;
-    if (target === null) throw new Error("A launch without a native provider");
+    if (target === null) {throw new Error("A launch without a native provider");}
     return link.names.functions.at(target).module;
 }
 
@@ -97,7 +97,7 @@ function routines(link: mut<Link>, program: Program, layout: Layout, launch: Ker
 function requirements(link: mut<Link>, launch: KernelLaunch, plan: ExpressionId, body: mut<IdList<Statement>>): void {
     for (let i: uint32 = 0; i < rowCount(launch.plan.requirements); i += 1) {
         const feature = rowAt(launch.plan.requirements, i);
-        if (!launch.plan.enabled(link.gpu.answers, feature.guard)) continue;
+        if (!launch.plan.enabled(link.gpu.answers, feature.guard)) {continue;}
         const name = text(link.tree, feature.name);
         const call = method1(link.tree, plan, "require", name);
         body.append(link.tree.addStatement(new Evaluate(call, true)));
@@ -128,15 +128,15 @@ class Submission {
 
     private projected(this: mut<Submission>, link: mut<Link>, fixed: uint32, object: ExpressionId, i: uint32): ExpressionId {
         const id = environment(link.program, fixed);
-        if (id === null) throw new Error("A field of an empty kernel environment");
+        if (id === null) {throw new Error("A field of an empty kernel environment");}
         const slot: Slot = captureSlot(link.program, id, i);
         const held = heldAs(link, slot.type, slot.content);
         const field = member(link.tree, object, captureName(i));
         const source = behind(link.tree, field, held);
         const inner = nested(link.program, fixed, id, i);
-        if (inner !== null) return this.callable(link, inner, source);
+        if (inner !== null) {return this.callable(link, inner, source);}
         const capture = rowAt(this.launch.captures, this.leaf);
-        if (capture.fixed !== fixed || capture.position !== i) throw new Error("Inconsistent device capture order");
+        if (capture.fixed !== fixed || capture.position !== i) {throw new Error("Inconsistent device capture order");}
         const projection = new Projection(this.plan, this.leaf, 0, 0);
         this.leaf += 1;
         return encode(link, this.launch, projection, new Spot(source, capture.type, slot.content));
@@ -144,7 +144,7 @@ class Submission {
 
     private callable(this: mut<Submission>, link: mut<Link>, fixed: uint32, source: ExpressionId): ExpressionId {
         const id = environment(link.program, fixed);
-        if (id === null) return truth(link.tree, false);
+        if (id === null) {return truth(link.tree, false);}
         const raw = member(link.tree, source, objectName);
         const type = environmentType(link, id);
         const pointer = applied(link, runtimeKnown, type, raw);
@@ -161,7 +161,7 @@ class Submission {
     private captures(this: mut<Submission>, link: mut<Link>, inputs: mut<IdList<Expression>>): void {
         const fixed = this.launch.kernel;
         const id = environment(link.program, fixed);
-        if (id === null) return;
+        if (id === null) {return;}
         const self = link.tree.expressions.add(receiver);
         const pointer = member(link.tree, self, "captured");
         const stored = load(link.tree, pointer, true);

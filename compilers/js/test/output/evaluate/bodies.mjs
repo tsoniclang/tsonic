@@ -146,7 +146,7 @@ class Mixed extends Writer {
 
     comparison() {
         const type = this.one(numbers), op = this.one(["===", "!==", "<", "<=", ">", ">="]);
-        if (!this.pick(5)) return "truth=!truth;";
+        if (!this.pick(5)) {return "truth=!truth;";}
         return "const right:" + type + "=" + this.number(type) + ";truth=" + this.operand(type) + op + "right;";
     }
 
@@ -171,21 +171,21 @@ class Mixed extends Writer {
     }
     views() { return "{let e:Edit=new PointRef(p);change(e,i);}note(log,p.y);"; }
     calls() {
-        if (this.index < 2) return "note(log,inspect(p,k));";
+        if (this.index < 2) {return "note(log,inspect(p,k));";}
         return "vint32=body" + this.pick(2) + "(log,l,k,j,i);";
     }
     raises() { return "if(" + this.one(bits) + '===1)throw new Error("raised");'; }
     consumed(available) {
         const owner = available.find(v => v.type === "Owner");
-        if (!owner) return "vint32=consume(new Owner(i),vint32);";
+        if (!owner) {return "vint32=consume(new Owner(i),vint32);";}
         available.splice(available.indexOf(owner), 1);
         return "vint32=consume(move(" + owner.name + "),vint32);";
     }
     owned(available) {
-        if (!available.length) return this.release();
+        if (!available.length) {return this.release();}
         const { type, name } = this.one(available);
         const use = { Owner: ".number", Pair: ".first.number", Two: "[0].number", Seen: ".read(i)", Action: "(j)" };
-        if (type === "Maybe") return "if(" + name + "!==null)note(log," + name + ".number);";
+        if (type === "Maybe") {return "if(" + name + "!==null)note(log," + name + ".number);";}
         return "note(log," + name + use[type] + ");";
     }
     release() {
@@ -197,13 +197,13 @@ class Mixed extends Writer {
         this.count("own " + type);
         const make = () => "new Owner(" + (300 + ++this.tick) + ")";
         let source;
-        if (type === "Owner" || type === "Seen") source = make();
-        if (type === "Pair") source = "{first:" + make() + ",second:" + make() + "}";
-        if (type === "Two") source = "[" + make() + "," + make() + "]";
-        if (type === "Maybe") source = this.pick(3) ? make() : "null";
+        if (type === "Owner" || type === "Seen") {source = make();}
+        if (type === "Pair") {source = "{first:" + make() + ",second:" + make() + "}";}
+        if (type === "Two") {source = "[" + make() + "," + make() + "]";}
+        if (type === "Maybe") {source = this.pick(3) ? make() : "null";}
         const holder = "owner" + this.tick;
         const prefix = type === "Action" ? "const " + holder + "=" + make() + ";" : "";
-        if (type === "Action") source = "move((by:int32):int32=>" + holder + ".number+by)";
+        if (type === "Action") {source = "move((by:int32):int32=>" + holder + ".number+by)";}
         return { name, type, source: prefix + "let " + name + ":" + type + "=" + source + ";" };
     }
 
@@ -220,13 +220,13 @@ export function write(seed, used) {
     const bodies = [common, "type Two=Owner[2]; type Maybe=Owner|null; type Action=(by:int32)=>int32;"];
     for (let index = 0; index < 6; index++) {
         bodies.push(new Mixed(seed * 10 + index, index, used).write());
-        for (let choice = 0; choice < 16; choice++) for (const guarded of [true, false]) {
+        for (let choice = 0; choice < 16; choice++) {for (const guarded of [true, false]) {
             const name = "run" + index + "_" + choice + (guarded ? "" : "_raw");
             const args = bits.map((_, bit) => choice >> bit & 1);
             const call = "const n=body" + index + "(log," + args + ");note(log,n);";
             bodies.push("export function " + name + "():Log{let log=new Log();" +
                 (guarded ? "try{" + call + "}catch{log.stop=1;}" : call) + "return move(log);}");
-        }
+        }}
     }
     return bodies.join("\n");
 }

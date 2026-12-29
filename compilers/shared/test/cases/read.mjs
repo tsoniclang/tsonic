@@ -29,7 +29,7 @@ function moduleOf({ instance, module, logical = module, path = logical, text, by
 
 // A row of `modules` is a module, or a module that is repeated with the position in its texts.
 function rowsOf(row) {
-    if (row.repeat === undefined) return [row];
+    if (row.repeat === undefined) {return [row];}
     return Array.from({ length: row.times }, (_, i) => positioned(row.repeat, i));
 }
 
@@ -39,7 +39,7 @@ function settingsOf(ambient) {
 }
 
 function* ambientOf({ instance, module, names, text }) {
-    if (names.length === 0) yield { instance, specifier: null, path: module, start: 0, end: text.length };
+    if (names.length === 0) {yield { instance, specifier: null, path: module, start: 0, end: text.length };}
     let start = 0;
     for (const specifier of names) {
         start = text.indexOf(JSON.stringify(specifier), start);
@@ -57,16 +57,16 @@ export function readerModules() {
 export function projectOf(content, read) {
     const modules = content.source === undefined ? content.modules.flatMap(rowsOf).map(row => moduleOf(row, read))
         : [moduleOf({ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: content.source }, read)];
-    if (content.boundary) modules.push(moduleOf(boundary));
-    if (content.turn) modules.push(moduleOf({
+    if (content.boundary) {modules.push(moduleOf(boundary));}
+    if (content.turn) {modules.push(moduleOf({
         instance: "app", module: "turn", logical: "turn.ts", path: "src/turn.ts",
         text: `import { attr, native } from "lang:attributes";
 attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }));
 export declare function later(): Task<void>;`,
-    }));
+    }));}
     const maps = content.maps?.slice() ?? [];
     if (content.graph !== undefined) {
-        if (content.graph !== true) complain(content.name, "graph needs true");
+        if (content.graph !== true) {complain(content.name, "graph needs true");}
         for (const file of readerModules()) {
             if (modules.some(row => row.instance === file.instance && row.module === file.module)) {
                 complain(content.name, "duplicate graph module reader/" + file.module);
@@ -87,32 +87,32 @@ export declare function later(): Task<void>;`,
 function checkPlace(name, project, place) {
     const [instance, module] = place.module ?? project.roots[0];
     const text = [...project.modules, ...project.libraries, ...project.settings].find(row => row.instance === instance && row.module === module)?.text;
-    if (typeof text !== "string") complain(name, "a place in a module without text");
-    if (excerpt(text, place.start, place.end) !== place.at) complain(name, "wrong text at " + place.start);
+    if (typeof text !== "string") {complain(name, "a place in a module without text");}
+    if (excerpt(text, place.start, place.end) !== place.at) {complain(name, "wrong text at " + place.start);}
 }
 
 function checkCase(name, content, program) {
-    for (const field of Object.keys(content)) if (!fields.has(field)) complain(name, "unknown field " + field);
-    if (kinds.filter(kind => content[kind] !== undefined).length !== 1) complain(name, "needs one expectation");
-    if ((content.source === undefined) === (content.modules === undefined)) complain(name, "needs a source or modules");
+    for (const field of Object.keys(content)) {if (!fields.has(field)) {complain(name, "unknown field " + field);}}
+    if (kinds.filter(kind => content[kind] !== undefined).length !== 1) {complain(name, "needs one expectation");}
+    if ((content.source === undefined) === (content.modules === undefined)) {complain(name, "needs a source or modules");}
     for (const flag of ["turn", "boundary"]) {
-        if (content[flag] !== undefined && (content[flag] !== true || content.source === undefined)) complain(name, flag + " needs true and a single source");
+        if (content[flag] !== undefined && (content[flag] !== true || content.source === undefined)) {complain(name, flag + " needs true and a single source");}
     }
     for (const dimension of [...content.cuts ?? [], ...Object.keys(content.limits ?? {})]) {
-        if (!Object.hasOwn(limits, dimension)) complain(name, "unknown limit " + dimension);
+        if (!Object.hasOwn(limits, dimension)) {complain(name, "unknown limit " + dimension);}
     }
     if (content.calls !== undefined) {
-        if (content.accepted === undefined || !content.library) complain(name, "calls need an accepted library");
-        if (!Array.isArray(content.calls) || content.calls.length === 0) complain(name, "calls must be a nonempty list");
+        if (content.accepted === undefined || !content.library) {complain(name, "calls need an accepted library");}
+        if (!Array.isArray(content.calls) || content.calls.length === 0) {complain(name, "calls must be a nonempty list");}
     }
     for (const { call, evaluation } of content.calls ?? []) {
-        if (Array.isArray(content.accepted) && !content.accepted.includes(call)) complain(name, "calls " + call + ", which is not in `accepted`");
-        if (evaluation !== undefined && evaluation !== "CONST03" && evaluation !== "CODE03") complain(name, "unknown evaluation code " + evaluation);
+        if (Array.isArray(content.accepted) && !content.accepted.includes(call)) {complain(name, "calls " + call + ", which is not in `accepted`");}
+        if (evaluation !== undefined && evaluation !== "CONST03" && evaluation !== "CODE03") {complain(name, "unknown evaluation code " + evaluation);}
     }
     const project = projectOf(content, program);
     for (const row of content.refused ?? []) {
-        for (const field of Object.keys(row)) if (!details.has(field)) complain(name, "unknown detail " + field);
-        for (const place of [row, ...row.related ?? [], ...row.applications ?? []]) checkPlace(name, project, place);
+        for (const field of Object.keys(row)) {if (!details.has(field)) {complain(name, "unknown detail " + field);}}
+        for (const place of [row, ...row.related ?? [], ...row.applications ?? []]) {checkPlace(name, project, place);}
     }
 }
 
@@ -123,12 +123,12 @@ const plain = text => typeof text === "string" || Array.isArray(text);
 function withPrograms(file, content, readSource, separate) {
     const read = path => readSource(file + "/" + content.name + path + ".ts");
     if (content.modules === undefined) {
-        if (separate && plain(content.source)) complain(content.name, "a program belongs in its file");
+        if (separate && plain(content.source)) {complain(content.name, "a program belongs in its file");}
         return content.source === undefined ? { ...content, source: read("") } : content;
     }
     const keys = new Set(content.modules.map(row => row.instance + "/" + row.module));
     const movable = keys.size > 0 && keys.size === content.modules.length && content.modules.every(row => plain(row.text));
-    if (separate && movable) complain(content.name, "a program belongs in its files");
+    if (separate && movable) {complain(content.name, "a program belongs in its files");}
     const modules = content.modules.map(row => row.text === undefined && row.bytes === undefined && row.repeat === undefined
         ? { ...row, text: read("/" + row.instance + "/" + row.module) } : row);
     return { ...content, modules };
@@ -141,7 +141,7 @@ async function readRules(folder, file, program) {
     const { rules } = JSON.parse(await readFile(new URL(file + ".json", folder), "utf8"));
     function read(written) {
         const name = file + ":" + written.name;
-        if (names.has(name)) complain(name, "second case with this name");
+        if (names.has(name)) {complain(name, "second case with this name");}
         names.add(name);
         const content = withPrograms(file, written, readSource, program !== undefined || folder === corpus);
         if (folder === corpus && content.ambient === undefined) {
@@ -169,7 +169,7 @@ export async function corpusRules(folder = corpus) {
         return text;
     }
     const rules = (await Promise.all(files.map(file => readRules(folder, file, program)))).flat();
-    for (const path of unread) complain(path, "no case has this program");
+    for (const path of unread) {complain(path, "no case has this program");}
     return rules;
 }
 
@@ -177,6 +177,6 @@ export async function corpusRules(folder = corpus) {
 export async function readCases(choices = []) {
     const cases = (await corpusRules()).flatMap(row => row.cases);
     const selected = (name, choice) => name === choice || name.startsWith(choice + ":") || name.startsWith(choice + "/");
-    for (const choice of choices) if (!cases.some(({ name }) => selected(name, choice))) complain(choice, "no such case");
+    for (const choice of choices) {if (!cases.some(({ name }) => selected(name, choice))) {complain(choice, "no such case");}}
     return choices.length === 0 ? cases : cases.filter(({ name }) => choices.some(choice => selected(name, choice)));
 }

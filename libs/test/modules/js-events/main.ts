@@ -2,9 +2,9 @@ import { AddEventListenerOptions, Event, EventInit, EventSubscription, EventTarg
 
 export function main(): void {
     let event = new Event("open");
-    if (event.type !== "open" || event.defaultPrevented()) throw new Error("event");
+    if (event.type !== "open" || event.defaultPrevented()) {throw new Error("event");}
     event.preventDefault();
-    if (event.defaultPrevented()) throw new Error("not cancelable");
+    if (event.defaultPrevented()) {throw new Error("not cancelable");}
 }
 
 // The checker validates these calls without executing host operations.

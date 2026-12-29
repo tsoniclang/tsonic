@@ -52,9 +52,9 @@ function io(out: mut<Writer>, row: Fault): void {
         for (let i: uint32 = 0; i < rowCount(row.cases); i += 1) {
             const arm = rowAt(row.cases, i);
             const group: uint32 = arm.native === "_" ? 2 : startsAt(arm.native, 0, "libc::") ? 0 : 1;
-            if (pass !== group) continue;
+            if (pass !== group) {continue;}
             out.text("        ");
-            if (pass === 2) out.text("_");
+            if (pass === 2) {out.text("_");}
             else {
                 out.text(pass === 0 ? "(_, Some(" : "(std::io::ErrorKind::");
                 out.text(arm.native);

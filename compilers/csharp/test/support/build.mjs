@@ -15,11 +15,11 @@ const profile = out => [...out.runtime].sort().join("/") + (out.files.some(f=>f.
 function scoped(text,space,local=space,sites=false) {
     const scopes = /"(?:[^"\\]|\\.)*"|(?:namespace |global::)Tsonic\.(Runtime|Generated)\b/g;
     return text.replace(scopes,(token,kind,position)=>{
-        if (!kind) return token;
+        if (!kind) {return token;}
         const prefix = token.startsWith("namespace ") ? "namespace " : "global::";
         const rest = text.slice(position+token.length);
-        if (kind==="Generated") return prefix+local;
-        if ((sites && prefix==="namespace ") || rest.startsWith(".M0.SiteBase")) return prefix+local;
+        if (kind==="Generated") {return prefix+local;}
+        if ((sites && prefix==="namespace ") || rest.startsWith(".M0.SiteBase")) {return prefix+local;}
         return prefix+space;
     });
 }
@@ -35,8 +35,8 @@ function stage(cwd,row,group) {
     mkdirSync(folder);
     for (const file of out.files) {
         inspectOutput(file.path,file.text);
-        if (file.path==="generated/Messages.cs") continue;
-        if (!/^generated\/\w+\.cs$/.test(file.path)) throw Error(file.path);
+        if (file.path==="generated/Messages.cs") {continue;}
+        if (!/^generated\/\w+\.cs$/.test(file.path)) {throw Error(file.path);}
         const sites = /^generated\/Sites(?:_\d+)?\.cs$/.test(file.path);
         let source = scoped(file.text,space,local,sites);
         source = source.replace(/^    internal const uint SiteBase = ([^;]+);$/m, (_,base) => {
@@ -53,10 +53,10 @@ function stage(cwd,row,group) {
         writeFileSync(join(folder,file.path.slice(10)),source);
     }
     if (out.files.some(file => file.text.includes("@CaseProvider.")))
-        writeFileSync(join(folder,"CaseProvider.cs"), scoped(provider,space,local));
+        {writeFileSync(join(folder,"CaseProvider.cs"), scoped(provider,space,local));}
     const inputs = row.calls.map(call=>{
         const entries=out.exports.filter(e=>e.name===call.call && (call.instance===undefined || e.instance===call.instance));
-        if(entries.length!==1) throw Error("Ambiguous entry "+row.name);
+        if(entries.length!==1) {throw Error("Ambiguous entry "+row.name);}
         return {owner:owner(entries[0].owner),name:entries[0].method,args:call.with??[]};
     });
     const request = {host:out.host===null?null:owner(out.host),inputs};
@@ -68,22 +68,22 @@ function runtimeFiles(cwd,out,space) {
     const folder=join(cwd,space);
     mkdirSync(folder);
     for(const path of new Set(out.runtime)){
-        if(!/^[\w./-]+\.cs$/.test(path)||path.includes("..")||path.startsWith("/")) throw Error(path);
+        if(!/^[\w./-]+\.cs$/.test(path)||path.includes("..")||path.startsWith("/")) {throw Error(path);}
         const source=readFileSync(join(runtime,path),"utf8");
         const code=scoped(source,space);
         const lookup = path === "Fault.cs" ? "using M0 = global::" + space + ".BatchSites;\n" : "";
         writeFileSync(join(folder,path.replaceAll("/","_")),lookup+code);
     }
     const messages=out.files.find(f=>f.path==="generated/Messages.cs");
-    if(messages)writeFileSync(join(folder,"Messages.cs"),scoped(messages.text,space));
+    if(messages){writeFileSync(join(folder,"Messages.cs"),scoped(messages.text,space));}
 }
 
 function batchSites(cwd,{space,tables}) {
-    if (!tables.length && !existsSync(join(cwd,space,"Fault.cs"))) return;
+    if (!tables.length && !existsSync(join(cwd,space,"Fault.cs"))) {return;}
     const lines = ["namespace "+space+";", "internal static class BatchSites {",
         "    internal static Fault.Site CheckSite(uint id) {"];
     for (const name of tables)
-        lines.push(`        if (id < ${name}.SiteBase + ${name}.SiteCount) return ${name}.CheckSite(id);`);
+        {lines.push(`        if (id < ${name}.SiteBase + ${name}.SiteCount) return ${name}.CheckSite(id);`);}
     lines.push("        throw new global::System.InvalidOperationException();", "    }", "}");
     writeFileSync(join(cwd,space,"BatchSites.cs"),lines.join("\n"));
 }
@@ -92,7 +92,7 @@ function execute(cwd,args,seconds,command="dotnet") {
     const result=spawnSync(command,args,{cwd,encoding:"utf8",timeout:seconds*1000,maxBuffer:48*1024*1024});
     const log=(result.stdout??"")+(result.stderr??"")+(result.error?.message??"");
     writeFileSync(join(cwd,["build","publish"].includes(args[0])?"build.log":"run.log"),log);
-    if(result.status===0 && !result.error)return null;
+    if(result.status===0 && !result.error){return null;}
     const reason=result.signal ? "signal "+result.signal : result.status===null ? "could not run" : "exit "+result.status;
     return reason+"\n"+log;
 }
@@ -114,7 +114,7 @@ function batch(rows,results,generated) {
         row.space=group.space;
         programs.push(stage(cwd,row,group));
     }
-    for (const group of profiles.values()) batchSites(cwd,group);
+    for (const group of profiles.values()) {batchSites(cwd,group);}
     writeFileSync(join(cwd,"Caller.cs"),generated ? direct(programs) : readFileSync(caller));
     writeFileSync(join(cwd,"cases.json"),JSON.stringify(rows.map(({id,name,space})=>({id,name,space}))));
     const log=aot ? execute(cwd,["publish","Example.csproj","-c","Release","-m:1","-o","native",
@@ -124,21 +124,21 @@ function batch(rows,results,generated) {
         const errors=new Map();
         for(const line of log.split("\n")){
             const m=line.match(/\/([RC]\d+)\/[^/]+\.cs\(\d+,\d+\): error (CS\d+): (.*?) \[/);
-            if(m&&!errors.has(m[1]))errors.set(m[1],m[2]+" "+m[3]);
+            if(m&&!errors.has(m[1])){errors.set(m[1],m[2]+" "+m[3]);}
         }
-        if(!errors.size)throw Error(cwd+" "+log.slice(0,600));
+        if(!errors.size){throw Error(cwd+" "+log.slice(0,600));}
         const rest=[];
         for(const row of rows){
             const error=errors.get("C"+row.id)??errors.get(row.space);
-            if(error)results.set(row.id,{cwd,error});
-            else rest.push(row);
+            if(error){results.set(row.id,{cwd,error});}
+            else {rest.push(row);}
         }
-        if(rest.length===rows.length)throw Error("Unattributed errors "+cwd);
-        if(rest.length)batch(rest,results,generated);
+        if(rest.length===rows.length){throw Error("Unattributed errors "+cwd);}
+        if(rest.length){batch(rest,results,generated);}
         return;
     }
     const todo=rows.filter(row=>row.calls.length);
-    for(const row of rows)if(!row.calls.length)results.set(row.id,{cwd,answers:[]});
+    for(const row of rows){if(!row.calls.length){results.set(row.id,{cwd,answers:[]});}}
     while(todo.length){
         const args=todo.map(row=>"C"+row.id);
         const error=aot ? execute(cwd,args,180,join(cwd,"native/Example"))
@@ -165,10 +165,10 @@ export function joined(rows,report,generated=false) {
     while(first<ordered.length){
         const keys=new Set();
         let last=first;
-        while(last<ordered.length && last-first<320 && keys.add(profile(ordered[last].output)).size<=24) last++;
+        while(last<ordered.length && last-first<320 && keys.add(profile(ordered[last].output)).size<=24) {last++;}
         const group=ordered.slice(first,last);
         batch(group,results,generated);
-        for(const row of group)report(row,results.get(row.id));
+        for(const row of group){report(row,results.get(row.id));}
         first=last;
     }
     return results;

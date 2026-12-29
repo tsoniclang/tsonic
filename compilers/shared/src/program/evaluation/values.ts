@@ -57,7 +57,7 @@ export class Values {
 
     value(position: uint32): ConstantId {
         const id = this.ready.lookup(position, 0);
-        if (id === null) throw new Error("Missing private answer");
+        if (id === null) {throw new Error("Missing private answer");}
         return new Id<Constant>(id);
     }
 
@@ -69,7 +69,7 @@ export class Values {
 
     relocate(id: ConstantId): ConstantId {
         const position = this.published.lookup(id.position, 0);
-        if (position === null) throw new Error("Private value in a published one");
+        if (position === null) {throw new Error("Private value in a published one");}
         return new Id<Constant>(position);
     }
 
@@ -93,7 +93,7 @@ export class Values {
     }
 
     publish(this: mut<Values>, bindings: Bindings, headers: Headers, requests: PrivateGroup, source: ProgramRows, target: mut<ProgramRows>): void {
-        if (target.constants.count() !== 0) throw new Error("Expected module values before executable operands");
+        if (target.constants.count() !== 0) {throw new Error("Expected module values before executable operands");}
         const limit = this.end ?? source.constants.count();
         for (let i = this.first; i < limit; i += 1) {
             const end = this.hidden.lookup(i, 0);
@@ -108,10 +108,10 @@ export class Values {
         }
         for (let i: uint32 = 0; i < requests.count(); i += 1) {
             const id = requests.at(i);
-            if (bindings.isPattern(id) || bindings.syntax().outlined(bindings.definition(id))) continue;
+            if (bindings.isPattern(id) || bindings.syntax().outlined(bindings.definition(id))) {continue;}
             const header = headers.at(id);
             const position = this.ready.lookup(i, 0);
-            if (!is<ConstantHeader>(header) || position === null) throw new Error("Missing constant result");
+            if (!is<ConstantHeader>(header) || position === null) {throw new Error("Missing constant result");}
             const value = this.relocate(new Id<Constant>(position));
             target.moduleConstants.append(new ModuleConstant(definition(bindings, id), bindings.parent(id), header.type, value));
         }

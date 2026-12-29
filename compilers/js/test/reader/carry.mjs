@@ -40,7 +40,7 @@ export class Carrier {
     #object(fields, value) {
         const made = {};
         for (const field of fields) {
-            if (!field.optional || (value[field.name] ?? null) !== null) made[field.name] = this.give(field.convert, value[field.name] ?? null);
+            if (!field.optional || (value[field.name] ?? null) !== null) {made[field.name] = this.give(field.convert, value[field.name] ?? null);}
         }
         return made;
     }
@@ -61,10 +61,10 @@ export class Carrier {
     async call(module, text, inputs) {
         const row = this.modules.find(row => row.module === module), items = row.items.flatMap(item => [item, ...(item.members ?? []).map(one => ({ ...one, text: item.name + "." + one.text }))]);
         const found = items.find(item => item.text === text);
-        if (found === undefined) throw new Error("There is no " + text + " in\n" + items.map(item => item.text).join("\n"));
+        if (found === undefined) {throw new Error("There is no " + text + " in\n" + items.map(item => item.text).join("\n"));}
         const { kind, access, name, inputs: forms, result } = this.links.get(found.id), member = kind === "method" || access === null;
         const [self, ...given] = member ? inputs : [null, ...inputs], values = given.flatMap((value, index) => forms[index].kind === "spread" ? this.give(forms[index], value) : [this.give(forms[index], value)]);
-        if (given.length !== forms.length) throw new Error("The number of inputs of " + text);
+        if (given.length !== forms.length) {throw new Error("The number of inputs of " + text);}
         const [holder, key] = member ? [self, name] : await this.#target(access);
         const act = { function: () => holder[key](...values), method: () => holder[key](...values), static: () => holder[key][name](...values),
             new: () => new holder[key](...values), read: () => holder[key], write: () => { holder[key] = values[0]; }, base: () => self };

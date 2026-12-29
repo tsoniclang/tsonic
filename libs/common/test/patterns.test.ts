@@ -76,7 +76,7 @@ test("a mistake has its place and its reason", () => {
     const newer = new Set(["(?i:a)", "(?<a>b)|(?<a>c)", "\\p{sc=Garay}"]);
     checkPatterns(table.map(([text, place, reason]) => [text, false, place, reason]));
     for (const [text] of table) {
-        if (!newer.has(text)) assert.equal(engine(text), false, text);
+        if (!newer.has(text)) {assert.equal(engine(text), false, text);}
     }
 });
 
@@ -104,10 +104,10 @@ test("the reader and the engine agree about patterns from random parts", () => {
     let accepted = 0;
     for (let round = 0; round < 60000; round += 1) {
         let text = "";
-        for (let count = 1 + next(7); count !== 0; count -= 1) text += parts[next(parts.length)]!;
+        for (let count = 1 + next(7); count !== 0; count -= 1) {text += parts[next(parts.length)]!;}
         const valid = engine(text);
         cases.push([text, valid, null, null, true]);
-        if (valid) accepted += 1;
+        if (valid) {accepted += 1;}
     }
     checkPatterns(cases);
     assert.ok(accepted > 5000, "accepted " + accepted);

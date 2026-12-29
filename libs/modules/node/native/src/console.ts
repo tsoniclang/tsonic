@@ -121,7 +121,7 @@ export class Console {
     }
 
     countReset(label: string): void {
-        if (!this.state.reset(label)) emitWarning(missingCounter(label));
+        if (!this.state.reset(label)) {emitWarning(missingCounter(label));}
     }
 
     async group(label: string, ...parts: Slice<string>): Task<void> {
@@ -135,18 +135,18 @@ export class Console {
     }
 
     time(label: string): void {
-        if (!this.state.start(label, processHrtime())) emitWarning(duplicateTimer(label));
+        if (!this.state.start(label, processHrtime())) {emitWarning(duplicateTimer(label));}
     }
 
     private elapsed(label: string, finish: boolean): string | null {
         const value = this.state.elapsed(label, processHrtime(), finish, true);
-        if (value === null) emitWarning(missingTimer(label, finish));
+        if (value === null) {emitWarning(missingTimer(label, finish));}
         return value;
     }
 
     async timeLog(label: string, ...parts: Slice<string>): Task<void> {
         const value = this.elapsed(label, false);
-        if (value === null) return;
+        if (value === null) {return;}
         let content = value.clone();
         if (parts.len() > 0) {
             content += " " + formatConsoleParts(parts[0], parts.slice(1), this.outColors);
@@ -156,12 +156,12 @@ export class Console {
 
     async timeEnd(label: string): Task<void> {
         const content = this.elapsed(label, true);
-        if (content === null) return;
+        if (content === null) {return;}
         await this.deliver(false, indentConsoleText(content, this.state.depth()) + "\n");
     }
 
     async clear(): Task<void> {
-        if (this.terminal) await this.deliver(false, "\u001b[1;1H\u001b[0J");
+        if (this.terminal) {await this.deliver(false, "\u001b[1;1H\u001b[0J");}
     }
 
     private async deliver(isError: boolean, text: string): Task<void> {

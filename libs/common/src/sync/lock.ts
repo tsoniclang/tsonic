@@ -32,7 +32,7 @@ export class MutexGuard<T> implements ThreadBound, MustNotSuspend {
 
     constructor(state: State<T>) {
         // Failure constructs no guard and cannot release an earlier grant.
-        if (!state.lock.enter()) throw new Error("The lock is already held");
+        if (!state.lock.enter()) {throw new Error("The lock is already held");}
         this.state = state;
     }
 

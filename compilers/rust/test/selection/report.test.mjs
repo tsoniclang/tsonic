@@ -59,9 +59,9 @@ test("host failure borrows the selected report and maps each nominal case by ide
     assert.ok(imports.some(([, name]) => name === "Detail"));
     const modules = project.files.filter(f => f.path.endsWith(".rs") && f.path !== "fault.rs");
     for (const [, name] of imports) {
-        for (const file of modules) assert.ok(!file.text.includes("impl crate::tsonic_types::" + name + " {"), file.path);
+        for (const file of modules) {assert.ok(!file.text.includes("impl crate::tsonic_types::" + name + " {"), file.path);}
     }
-    for (const kind of kinds) assert.ok(runtime.includes('=> "' + kind + '"'));
+    for (const kind of kinds) {assert.ok(runtime.includes('=> "' + kind + '"'));}
     assert.match(runtime, /NativeCode::Text\(value\.as_str\(\)\)/);
     assert.match(runtime, /NativeCode::Number\(\*value\)/);
     assert.match(runtime, /None => NativeCode::Absent/);

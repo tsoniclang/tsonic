@@ -67,7 +67,7 @@ test("every storage work cut is sticky and separate from alias or signature admi
         assert.equal(reports.stopped(), true);
         assert.equal(resolveHeaders(bindings, reports), null);
         const issue = reports.limit(new Catalog());
-        if (issue.charge.operation() !== "storage") continue;
+        if (issue.charge.operation() !== "storage") {continue;}
         assert.equal(issue.usage.dimension.name, "work");
         stops.push(issue.charge.extent(0)?.start ?? -1);
     }

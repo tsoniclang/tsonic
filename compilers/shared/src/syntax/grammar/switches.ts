@@ -19,11 +19,11 @@ export function readTest(scanner: mut<Scanner>, events: mut<Completions>, report
     const shape = keyword(scanner, "has");
     const first = events.count();
     const start = scanner.start();
-    if (!scanner.scan(reports)) return false;
-    if (!scanner.kind().same(tokenLess)) return failure(scanner, reports, "Less", "Switch");
-    if (!reports.admitNodes(chargeType, 1, scanner.span()) || !scanner.scan(reports)) return false;
-    if (!readTypeArgument(scanner, events, reports, depth)) return false;
-    if (!scanner.kind().same(tokenGreater)) return failure(scanner, reports, "Greater", "Switch");
+    if (!scanner.scan(reports)) {return false;}
+    if (!scanner.kind().same(tokenLess)) {return failure(scanner, reports, "Less", "Switch");}
+    if (!reports.admitNodes(chargeType, 1, scanner.span()) || !scanner.scan(reports)) {return false;}
+    if (!readTypeArgument(scanner, events, reports, depth)) {return false;}
+    if (!scanner.kind().same(tokenGreater)) {return failure(scanner, reports, "Greater", "Switch");}
     events.close(new CaseTest(shape, new Child(1)), scanner.range(start, scanner.end()), first);
     return scanner.scan(reports);
 }

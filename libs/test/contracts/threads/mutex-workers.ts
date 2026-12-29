@@ -23,5 +23,5 @@ export function main(): void {
         group.spawn(() => deposit(account, 11));
     });
     let held = account.lock();
-    if (held.value.count !== 4000 || held.value.amount !== 22000) throw new Error("lost deposit");
+    if (held.value.count !== 4000 || held.value.amount !== 22000) {throw new Error("lost deposit");}
 }

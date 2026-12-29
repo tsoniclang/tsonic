@@ -118,7 +118,7 @@ export class Pending {
             summaries.effects.declare(!types.kind(waits ? types.argument(given, 0) : given).same(kindNever), waits);
         }
         const graph = new Graph(this, facts, constants, hidden, always);
-        for (let i: uint32 = 0; i < summaries.effects.count(); i += 1) graph.relate(summaries, new Id<Effect>(i));
+        for (let i: uint32 = 0; i < summaries.effects.count(); i += 1) {graph.relate(summaries, new Id<Effect>(i));}
         return solve(move(summaries), graph, reports);
     }
 }
@@ -143,7 +143,7 @@ class Graph implements Bodies {
         for (let i: uint32 = 0; i < pending.count(); i += 1) {
             const bodies: borrow<Projected | null> = rowAt(pending.groups, i);
             const count: uint32 = bodies === null ? 1 : rowCount(bodies.bodies);
-            for (let at: uint32 = 1; at < count; at += 1) homes.replace(pending.firsts.at(i) + at - 1, i + 1);
+            for (let at: uint32 = 1; at < count; at += 1) {homes.replace(pending.firsts.at(i) + at - 1, i + 1);}
         }
         this.homes = move(homes);
     }
@@ -166,7 +166,7 @@ class Graph implements Bodies {
     }
 
     private asking(home: uint32): Asking {
-        if (!this.always) return askEffects;
+        if (!this.always) {return askEffects;}
         return this.pending.varied.at(home) === 0 ? askAlways : askBefore;
     }
 
@@ -180,11 +180,11 @@ class Graph implements Bodies {
         const home = this.home(row);
         const other = this.alias(row);
         if (home === null) {
-            if (other !== null) summaries.relies(id, other);
+            if (other !== null) {summaries.relies(id, other);}
             return;
         }
         const bodies: borrow<Projected | null> = rowAt(this.pending.groups, home);
-        if (bodies === null) return;
+        if (bodies === null) {return;}
         const constants: borrow<Arena<Constant>> = home < this.pending.published ? this.constants : this.hidden;
         const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, id);
         link(summaries, id, rowAt(bodies.bodies, this.place(row, home)), evidence);
@@ -194,9 +194,9 @@ class Graph implements Bodies {
         const home = this.home(row);
         const other = this.alias(row);
         const nothing = new Escaped(false, false);
-        if (home === null) return other === null ? nothing : effects.of(effects.row(other));
+        if (home === null) {return other === null ? nothing : effects.of(effects.row(other));}
         const bodies: borrow<Projected | null> = rowAt(this.pending.groups, home);
-        if (bodies === null) return nothing;
+        if (bodies === null) {return nothing;}
         const constants: borrow<Arena<Constant>> = home < this.pending.published ? this.constants : this.hidden;
         const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, this.name(row));
         return scan(new Course(rowAt(bodies.bodies, this.place(row, home)), effects, evidence, this.asking(home)), reports);

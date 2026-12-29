@@ -135,7 +135,7 @@ function runExecFileSyncBytes(
     const native = buildExecFileSyncOptions(options, command);
     const outcome = spawnSyncProcess(file, args, native, null);
     const { pid, status, signal, stdout, stderr, errorCode } = move(outcome);
-    if (errorCode !== null) throw new Error(errorCode + ": Child process failed");
+    if (errorCode !== null) {throw new Error(errorCode + ": Child process failed");}
     return new ExecFileBytesResult(move(stdout), move(stderr), status, signal);
 }
 

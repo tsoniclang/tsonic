@@ -16,9 +16,9 @@ import { widen } from "../places/unions.js";
 // The present arm borrows a named place or takes the payload of an owned temporary.
 export function retained(rows: TypedRows, subject: ExpressionId, yes: ExpressionId, access: PassingMode): PassingMode | null {
     const form = rows.expressions.at(subject).meaning;
-    if (is<Required>(form)) return access;
-    if (is<Choice>(form)) return access.mutable() && !rows.changes(subject) ? readPassing : access;
-    if (!is<Building | Read | Element | Projection | View>(form)) return null;
+    if (is<Required>(form)) {return access;}
+    if (is<Choice>(form)) {return access.mutable() && !rows.changes(subject) ? readPassing : access;}
+    if (!is<Building | Read | Element | Projection | View>(form)) {return null;}
     const present = rows.expressions.at(yes).meaning;
     return access.mutable() && is<Present>(present) && present.access.writable ? access : readPassing;
 }
@@ -27,11 +27,11 @@ export function retained(rows: TypedRows, subject: ExpressionId, yes: Expression
 export function presentArm(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, fork: Fork,
     values: mut<List<Taken | null>>): Block | null {
     const yes = fork.yes;
-    if (yes === null || !fork.mode.read() || !is<Present>(rows.expressions.at(yes).meaning)) return null;
+    if (yes === null || !fork.mode.read() || !is<Present>(rows.expressions.at(yes).meaning)) {return null;}
     const value = rowAt(values, rowCount(values) - 1);
-    if (!is<Id<Slot>>(value)) return null;
+    if (!is<Id<Slot>>(value)) {return null;}
     const slot = frame.builder.rows.slots.at(value);
-    if (!slot.content.read() || !slot.type.same(row.type)) return null;
+    if (!slot.content.read() || !slot.type.same(row.type)) {return null;}
     frame.arm();
     return fork.arm(frame, row, popRow(values));
 }

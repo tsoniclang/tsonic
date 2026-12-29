@@ -43,10 +43,10 @@ export class Region {
         }
         const op = is<Edge>(site) ? site.operation : is<Suspend>(site) ? site.operation :
             is<Shorten>(site) ? site.call : is<Replace>(site) ? site.write : null;
-        if (op === null || !outline.within(block, op)) return;
+        if (op === null || !outline.within(block, op)) {return;}
         const position = outline.inBlock(op, block);
-        if (position < this.first) this.first = position;
-        if (position >= this.after) this.after = position + 1;
+        if (position < this.first) {this.first = position;}
+        if (position >= this.after) {this.after = position + 1;}
     }
 }
 
@@ -71,9 +71,9 @@ export class Regions {
         for (let i: uint32 = 0; i < code.facts.starts.count(); i += 1) {
             const id = new Id<Start>(i);
             const answer = code.answer(id);
-            if (!is<Possible>(answer)) continue;
+            if (!is<Possible>(answer)) {continue;}
             const first = code.route(answer.route).first;
-            if ((first !== null && actions.suffix(first)) || flags.changes(id).count() !== 0) this.mattersHere.replace(i, 1);
+            if ((first !== null && actions.suffix(first)) || flags.changes(id).count() !== 0) {this.mattersHere.replace(i, 1);}
             this.record(code, outline, index, id, actions);
         }
     }
@@ -83,38 +83,38 @@ export class Regions {
         const site = start.site;
         const exits = code.exits(id);
         let local: ScopeId | null = null;
-        if (is<FailedEnd>(site)) local = code.action(site.action).scope;
-        if (is<Empty>(site)) local = outline.scopeOf(site.block.position);
+        if (is<FailedEnd>(site)) {local = code.action(site.action).scope;}
+        if (is<Empty>(site)) {local = outline.scopeOf(site.block.position);}
         for (let j: uint32 = 0; j < exits.count; j += 1) {
             const exit = code.exit(code.at(exits, j));
-            if (local !== null && local.same(exit.scope)) local = null;
+            if (local !== null && local.same(exit.scope)) {local = null;}
             const first = exit.first;
-            if (first !== null && actions.suffix(first)) this.needed.replace(exit.scope.position, 1);
+            if (first !== null && actions.suffix(first)) {this.needed.replace(exit.scope.position, 1);}
             this.add(code, outline, index, id, exit.scope);
         }
         // A failed end can already be outside the last crossed interval.
         // Its own scope still needs the case that delivers the new error.
-        if (local !== null) this.add(code, outline, index, id, local);
+        if (local !== null) {this.add(code, outline, index, id, local);}
     }
 
     private add(this: mut<Regions>, code: Verified, outline: Outline, index: mut<PairIndex>, id: StartId, scope: ScopeId): void {
         const answer = code.answer(id);
-        if (!is<Possible>(answer)) return;
+        if (!is<Possible>(answer)) {return;}
         const start = code.start(id);
         const site = start.site;
         const at = scope.position;
         const matters = this.matters(id);
         let region = editRow(this.rows, at);
         region.cover(outline, start);
-        if (is<Empty>(site) || (is<Edge>(site) && site.way.same(wayCompleted))) region.exits.append(id);
+        if (is<Empty>(site) || (is<Edge>(site) && site.way.same(wayCompleted))) {region.exits.append(id);}
         include(region.cases, index, at, id, answer);
-        if (matters || is<FailedEnd>(site) || rowCount(region.cases) > 1) this.needed.replace(at, 1);
+        if (matters || is<FailedEnd>(site) || rowCount(region.cases) > 1) {this.needed.replace(at, 1);}
     }
 
     matters(id: StartId): boolean { return this.mattersHere.at(id.position) !== 0; }
 
     at(scope: ScopeId): borrow<Region | null, this> {
-        if (this.needed.at(scope.position) === 0) return this.absent;
+        if (this.needed.at(scope.position) === 0) {return this.absent;}
         return rowAt(this.rows, scope.position);
     }
 }

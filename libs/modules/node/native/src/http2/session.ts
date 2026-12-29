@@ -25,7 +25,7 @@ export function startEngine(server: boolean, maximum: uint32, settings: Settings
     let limit: uint32 = 65535;
     if (settings !== null) {
         setting(fields, 1, settings.headerTableSize);
-        if (settings.enablePush !== null) setting(fields, 2, settings.enablePush ? uint32(1) : uint32(0));
+        if (settings.enablePush !== null) {setting(fields, 2, settings.enablePush ? uint32(1) : uint32(0));}
         setting(fields, 3, settings.maxConcurrentStreams);
         setting(fields, 4, settings.initialWindowSize);
         setting(fields, 5, settings.maxFrameSize);
@@ -71,23 +71,23 @@ export function requestStream(
 function cancelled(): string { return "ERR_HTTP2_PING_CANCEL: Ping cancelled"; }
 
 async function ping(owner: owned<SessionPlatform>, payload: owned<uint8[]>): Task<void> {
-    if (owner.value.closing.load() || owner.value.closed.load()) throw new Error(cancelled());
+    if (owner.value.closing.load() || owner.value.closed.load()) {throw new Error(cancelled());}
     const item = new Rc<Ping>(new Ping(move(payload)));
     {
         let guard = owner.value.pings.lock();
-        if (guard.value.len() >= 10) throw new Error(cancelled());
+        if (guard.value.len() >= 10) {throw new Error(cancelled());}
         nativePing(owner.value.engine, item.value.payload);
         guard.value.push(item.clone());
     }
     owner.value.output.wake();
     while (!item.value.done.load()) {
-        if (owner.value.closed.load()) throw new Error(cancelled());
+        if (owner.value.closed.load()) {throw new Error(cancelled());}
         await owner.value.changed.next();
     }
 }
 
 export function sendPing(owner: SessionPlatform, payload: owned<uint8[] | null>): Task<void> {
-    if (payload === null) return ping(owner.clone(), [0, 0, 0, 0, 0, 0, 0, 0]);
+    if (payload === null) {return ping(owner.clone(), [0, 0, 0, 0, 0, 0, 0, 0]);}
     return ping(owner.clone(), move(payload));
 }
 
@@ -104,16 +104,16 @@ export function acknowledge(owner: SessionPlatform, bytes: uint8[]): void {
 }
 
 export function shutdown(owner: SessionPlatform): void {
-    if (owner.value.closing.load() || owner.value.closed.load()) return;
+    if (owner.value.closing.load() || owner.value.closed.load()) {return;}
     owner.value.closing.store(true);
     nativeGoaway(owner.value.engine);
     owner.value.output.wake();
 }
 
 async function finish(owner: owned<SessionPlatform>): Task<void> {
-    if (owner.value.closed.load()) return;
+    if (owner.value.closed.load()) {return;}
     shutdown(owner);
-    while (!owner.value.closed.load()) await owner.value.changed.next();
+    while (!owner.value.closed.load()) {await owner.value.changed.next();}
     owner.value.check();
 }
 

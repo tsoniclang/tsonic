@@ -38,7 +38,7 @@ const forms = {
     closures: [42, "{ let f = ():void => { n += 1; ", " }; f(); }"],
 };
 
-for (const [name, [depth, head, tail]] of Object.entries(forms)) test("nested source blocks up to the shared limit: " + name, async () => {
+for (const [name, [depth, head, tail]] of Object.entries(forms)) {test("nested source blocks up to the shared limit: " + name, async () => {
     const middle = name === "loops" ? "return n+1;" : "n+=1;";
     const source = size => "export function count(x:boolean):int32 { let n=4;" + head.repeat(size) + middle + tail.repeat(size) + "return n; }";
     const { api } = await run(source(depth));
@@ -49,14 +49,14 @@ for (const [name, [depth, head, tail]] of Object.entries(forms)) test("nested so
     const { program, limit } = target.checkSource(await collect(target, false, [root], {}));
     assert.equal(program, null);
     assert.equal(limit.dimension, "depth");
-});
+});}
 
 const chain = (size, row) => Array.from({ length: size }, (_, i) => row(i + 1)).join("\n");
 
 test("one thousand flat cases return values without nesting the writer", async () => {
     const cases = chain(1000, i => "case " + i + ": return " + (3 * i) + ";");
     const { api, text } = await run("export function choose(x:int32):int32 {switch (x) {" + cases + "default:return -1;}}");
-    for (let i = 1; i <= 1000; ++i) assert.equal(api.choose(i), 3 * i);
+    for (let i = 1; i <= 1000; ++i) {assert.equal(api.choose(i), 3 * i);}
     assert.equal(api.choose(0), -1);
     assert.equal(api.choose(1001), -1);
     assert.equal(text.match(/case \d+:/g)?.length, 1000);
@@ -67,12 +67,12 @@ test("a later test prepares its arguments and can fail only after earlier tests 
     const { api } = await run("export function choose(probe:(x:int32)=>boolean):int32 {" + cases + "return -1;}");
     for (const stop of [1, 45, 90, 91]) {
         const log = [];
-        const probe = i => { log.push(i); if (i > stop) throw Error("too late"); return i === stop; };
+        const probe = i => { log.push(i); if (i > stop) {throw Error("too late");} return i === stop; };
         assert.equal(api.choose(probe), stop <= 90 ? stop : -1);
         assert.deepEqual(log, Array.from({ length: Math.min(90, stop) }, (_, i) => i + 1));
     }
     let calls = 0;
-    assert.throws(() => api.choose(i => { calls++; if (i === 75) throw Error("stop"); return false; }), /stop/);
+    assert.throws(() => api.choose(i => { calls++; if (i === 75) {throw Error("stop");} return false; }), /stop/);
     assert.equal(calls, 75);
 });
 
@@ -88,11 +88,11 @@ test("copy helpers follow 300 nested classes and leave the two values independen
         "export function twice(v:owned<T300>): {left:T300,right:T300} {return {left:copy(v),right:move(v)};}" +
         "export function edit(v:mut<T1>):void { v.inside += 1; }");
     let value = 1;
-    for (let i = 0; i < 300; ++i) value = { inside: value };
+    for (let i = 0; i < 300; ++i) {value = { inside: value };}
     let { left, right } = api.twice(value);
     for (let i = 0; i < 300; ++i) {
         assert.notEqual(left, right);
-        if (i === 299) api.edit([left], 0);
+        if (i === 299) {api.edit([left], 0);}
         left = left.inside;
         right = right.inside;
     }
@@ -111,7 +111,7 @@ test("nested constants reach 256 levels and refuse the next one at its origin", 
     for (const shared of [false, true]) {
         const { api } = await run(constant(256, shared));
         let item = api.get();
-        for (let i = 0; i < 256; ++i) item = item.inside;
+        for (let i = 0; i < 256; ++i) {item = item.inside;}
         assert.equal(item, 7);
         const source = constant(257, shared);
         const request = selected(await checked(source));
@@ -146,7 +146,7 @@ test("long expressions around closures in closures do not add up", async () => {
     const { api } = await run("type Action=(x:int32)=>int32;" + group(10) + group(3));
     let calls = 0;
     const same = value => { calls += 1; return value; };
-    for (let i = 0; i < 38; ++i) assert.equal(api.all10(same, 6), 6);
+    for (let i = 0; i < 38; ++i) {assert.equal(api.all10(same, 6), 6);}
     assert.equal(api.all3(same, 6), 6);
     assert.equal(calls, 383 * 90);
 });

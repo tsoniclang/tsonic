@@ -23,10 +23,10 @@ export function split(this: string, pattern: RegExp): string[] {
     let pieces: string[] = [];
     let first = start(this);
     const last = end(this);
-    if (this === "" && pattern.test(this)) return move(pieces);
+    if (this === "" && pattern.test(this)) {return move(pieces);}
     for (const hit of pattern.findAll(this)) {
-        if (hit.start().compare(last) === 0) break;
-        if (hit.end().compare(first) === 0) continue;
+        if (hit.start().compare(last) === 0) {break;}
+        if (hit.end().compare(first) === 0) {continue;}
         pieces.push(slice(this, first, hit.start()));
         first = hit.end();
     }
@@ -46,7 +46,7 @@ function rewrite(text: string, pattern: RegExp, by: Replacement, all: boolean): 
             default: parts.push(by(hit));
         }
         first = hit.end();
-        if (!all) break;
+        if (!all) {break;}
     }
     parts.push(slice(text, first));
     return join(parts, "");

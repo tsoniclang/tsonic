@@ -10,7 +10,7 @@ export function privateKey(): int64 { return eventOwner().privateKey(); }
 export function removal(registration: owned<Ticket>): () => void {
     return move((): void => {
         const number = registration.detach();
-        if (number !== null) releaseSignal(number);
+        if (number !== null) {releaseSignal(number);}
     });
 }
 

@@ -3,7 +3,7 @@ import { ast } from "lang:ast";
 import { type TypeAst, RecordType } from "common:ast";
 
 function count(t: TypeAst): uint32 {
-    if (!is<RecordType>(t)) throw new Error("Expected a record");
+    if (!is<RecordType>(t)) {throw new Error("Expected a record");}
     return t.fields.len();
 }
 
@@ -18,9 +18,9 @@ export function main(): void {
     for (let i: uint32 = 0; i < 65536; i += 1) {
         state = (state * 25173 + 13849) & 65535;
         const index = state >> 15;
-        if (counts[index] === 2) total += 1;
+        if (counts[index] === 2) {total += 1;}
     }
     const elapsed = hrtime() - begin;
-    if (total !== 32768) throw new Error("Wrong total");
+    if (total !== 32768) {throw new Error("Wrong total");}
     stdout().write(`${elapsed} ${total}\n`);
 }

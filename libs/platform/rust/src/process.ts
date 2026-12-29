@@ -24,14 +24,14 @@ export type TaskInfo = { epochMicros: int64, virtual: int64, resident: int64 };
 
 export function programArguments(): string[] {
     let values: string[] = [];
-    for (const value of args_os().sequence()) values.push(value.as_os_str().to_string_lossy());
+    for (const value of args_os().sequence()) {values.push(value.as_os_str().to_string_lossy());}
     return move(values);
 }
 
 export function executablePath(): string {
     const file = current_exe();
     const path = file.as_path().to_str();
-    if (path === null) throw new Error("Executable path is not valid UTF-8");
+    if (path === null) {throw new Error("Executable path is not valid UTF-8");}
     return path;
 }
 
@@ -46,60 +46,60 @@ export function processNumber(parent: boolean): int32 {
 }
 
 export function identityNumber(user: boolean, effective: boolean): uint32 {
-    if (user) return effective ? unsafe(() => geteuid()) : unsafe(() => getuid());
+    if (user) {return effective ? unsafe(() => geteuid()) : unsafe(() => getuid());}
     return effective ? unsafe(() => getegid()) : unsafe(() => getgid());
 }
 
 export function signalProcess(pid: int32, signal: int32): boolean {
-    if (unsafe(() => kill(pid, signal)) !== 0) throw IoError.last_os_error();
+    if (unsafe(() => kill(pid, signal)) !== 0) {throw IoError.last_os_error();}
     return true;
 }
 
 export function setNumber(user: boolean, effective: boolean, number: uint32): void {
     if (user) {
         if (effective) {
-            if (unsafe(() => seteuid(number)) !== 0) throw IoError.last_os_error();
-        } else if (unsafe(() => setuid(number)) !== 0) throw IoError.last_os_error();
+            if (unsafe(() => seteuid(number)) !== 0) {throw IoError.last_os_error();}
+        } else if (unsafe(() => setuid(number)) !== 0) {throw IoError.last_os_error();}
     } else if (effective) {
-        if (unsafe(() => setegid(number)) !== 0) throw IoError.last_os_error();
-    } else if (unsafe(() => setgid(number)) !== 0) throw IoError.last_os_error();
+        if (unsafe(() => setegid(number)) !== 0) {throw IoError.last_os_error();}
+    } else if (unsafe(() => setgid(number)) !== 0) {throw IoError.last_os_error();}
 }
 
 export function groupNumbers(): uint32[] {
     let groups: uint32[] = [];
     const count = unsafe(() => getgroups(0, groups.slice(0)));
-    if (count < 0) throw IoError.last_os_error();
-    if (count === 0) return move(groups);
+    if (count < 0) {throw IoError.last_os_error();}
+    if (count === 0) {return move(groups);}
     groups.resize(uint32(count), 0);
     const used = unsafe(() => getgroups(count, groups.slice(0)));
-    if (used < 0) throw IoError.last_os_error();
-    if (used > count) throw new Error("Group count exceeds the supplied capacity");
+    if (used < 0) {throw IoError.last_os_error();}
+    if (used > count) {throw new Error("Group count exceeds the supplied capacity");}
     groups.resize(uint32(used), 0);
     return move(groups);
 }
 
 export function setSupplementary(groups: uint32[]): void {
     if (linux()) {
-        if (unsafe(() => setgroups(uint64(groups.len()), groups.slice(0))) !== 0) throw IoError.last_os_error();
+        if (unsafe(() => setgroups(uint64(groups.len()), groups.slice(0))) !== 0) {throw IoError.last_os_error();}
     } else {
-        if (groups.len() > 2147483647) throw new Error("Too many supplementary groups");
-        if (unsafe(() => setgroups(int32(groups.len()), groups.slice(0))) !== 0) throw IoError.last_os_error();
+        if (groups.len() > 2147483647) {throw new Error("Too many supplementary groups");}
+        if (unsafe(() => setgroups(int32(groups.len()), groups.slice(0))) !== 0) {throw IoError.last_os_error();}
     }
 }
 
 export function initializeGroups(user: string, extraGroup: uint32): void {
     const name = cString(user);
     if (linux()) {
-        if (unsafe(() => initgroups(name, extraGroup)) !== 0) throw IoError.last_os_error();
-    } else if (unsafe(() => initgroups(name, int32(extraGroup))) !== 0) throw IoError.last_os_error();
+        if (unsafe(() => initgroups(name, extraGroup)) !== 0) {throw IoError.last_os_error();}
+    } else if (unsafe(() => initgroups(name, int32(extraGroup))) !== 0) {throw IoError.last_os_error();}
 }
 
 export function addressLimit(): int64 | null {
     let limit = unsafe(() => zeroed<rlimit>());
-    if (unsafe(() => getrlimit(RLIMIT_AS, limit)) !== 0) throw IoError.last_os_error();
+    if (unsafe(() => getrlimit(RLIMIT_AS, limit)) !== 0) {throw IoError.last_os_error();}
     const value = limit.rlim_cur;
-    if (value === RLIM_INFINITY) return null;
-    if (value > uint64(9223372036854775807)) throw new Error("EOVERFLOW: Address limit exceeds int64");
+    if (value === RLIM_INFINITY) {return null;}
+    if (value > uint64(9223372036854775807)) {throw new Error("EOVERFLOW: Address limit exceeds int64");}
     return int64(value);
 }
 
@@ -132,11 +132,11 @@ export function resourceNumbers(thread: boolean): Resources {
     }
     let data = unsafe(() => zeroed<rusage>());
     let who = RUSAGE_SELF;
-    if (linux() && thread) who = RUSAGE_THREAD;
-    if (unsafe(() => getrusage(who, data)) !== 0) throw IoError.last_os_error();
+    if (linux() && thread) {who = RUSAGE_THREAD;}
+    if (unsafe(() => getrusage(who, data)) !== 0) {throw IoError.last_os_error();}
     const user = micros(data.ru_utime.tv_sec, int64(data.ru_utime.tv_usec));
     const system = micros(data.ru_stime.tv_sec, int64(data.ru_stime.tv_usec));
-    if (thread) return { user, system, counters: null };
+    if (thread) {return { user, system, counters: null };}
     const peak = linux() ? data.ru_maxrss : data.ru_maxrss / 1024;
     return {
         user, system,
@@ -149,14 +149,14 @@ export function resourceNumbers(thread: boolean): Resources {
 }
 
 export function taskSnapshot(): TaskInfo {
-    if (linux()) throw new Error("Task snapshots require Darwin");
+    if (linux()) {throw new Error("Task snapshots require Darwin");}
     let record: proc_taskallinfo[1] = [unsafe(() => zeroed<proc_taskallinfo>())];
     const bytes = unsafe(() => address<proc_taskallinfo>(record.slice(0))).cast<uint8>();
     const size = int32(size_of<proc_taskallinfo>());
     const pid = int32(id());
     const used = unsafe(() => proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, bytes, size));
-    if (used <= 0) throw IoError.last_os_error();
-    if (used !== size) throw new Error("Incomplete Darwin task information");
+    if (used <= 0) {throw IoError.last_os_error();}
+    if (used !== size) {throw new Error("Incomplete Darwin task information");}
     const data = record[0];
     if (data.ptinfo.pti_virtual_size > uint64(9223372036854775807) || data.ptinfo.pti_resident_size > uint64(9223372036854775807)) {
         throw new Error("EOVERFLOW: Task size exceeds int64");
@@ -173,7 +173,7 @@ export function accountNumber(name: string, user: boolean): uint32 { return reso
 export function statusText(): string { return read_to_string("/proc/self/status"); }
 
 export function changeMask(bits: uint32): uint32 {
-    if (linux()) return unsafe(() => umask(bits));
+    if (linux()) {return unsafe(() => umask(bits));}
     return uint32(unsafe(() => umask(uint16(bits))));
 }
 

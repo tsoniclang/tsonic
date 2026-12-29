@@ -16,10 +16,10 @@ export async function start() {
 export function effectsOf(given) {
     const instances = given.length === 0 ? [{ fails: false, completes: true }] : given;
     const summaries = client.createSummaries(instances.length, known);
-    for (const { completes } of instances) client.declare(summaries, completes, false);
+    for (const { completes } of instances) {client.declare(summaries, completes, false);}
     instances.forEach(({ fails }, instance) => {
         const operations = [{ kind: "set", to: 0 }];
-        if (fails) operations.push({ kind: "throw", error: 0 });
+        if (fails) {operations.push({ kind: "throw", error: 0 });}
         client.giveBody(summaries, instance, build(client, known, { slots: [{ kind: "temporary" }], operations }), known);
     });
     return client.solveAll(summaries);
@@ -30,10 +30,10 @@ export const instances = [{ fails: false, completes: true }, { fails: true, comp
 
 // An operation is its number, the closing brace of a scope is `}` and its operation, a slot is `s`, and field 1 of type 4 is `t4.1`.
 export function label(position) {
-    if (position === most) return "nowhere";
-    if (position < 5000) return String(position);
-    if (position < 10000) return "}" + (position - 5000);
-    if (position < 15000) return "s" + (position - 10000);
+    if (position === most) {return "nowhere";}
+    if (position < 5000) {return String(position);}
+    if (position < 10000) {return "}" + (position - 5000);}
+    if (position < 15000) {return "s" + (position - 10000);}
     return "t" + Math.floor((position - 15000) / 20) + "." + (position - 15000) % 20;
 }
 
@@ -48,7 +48,7 @@ export function check(body, instances = [], work = most) {
         finds.push([code, label(client.foundAt(answer, i)), related].join(" "));
     }
     const result = { answer, stopped: client.stopped(answer), finds: finds.sort(), exits: null };
-    if (!client.accepted(answer)) return result;
+    if (!client.accepted(answer)) {return result;}
     // Compare structural edges first. The execution pass checks every local context.
     const sites = [...exitsOf(answer, body).keys()].map(key => key.split(" ", 3).join(" "));
     result.exits = [...new Set(sites)].sort();
@@ -114,7 +114,7 @@ export function plain(answer, body) {
             const matches = [...exits.keys()].filter(name => name.startsWith(prefix));
             assert.equal(matches.length, 1, "missing or ambiguous exit " + prefix);
             key = matches[0];
-        } else key = prefix + contextKey(context);
+        } else {key = prefix + contextKey(context);}
         assert.ok(exits.has(key), "missing exit " + key);
         unvisited.delete(key);
         return read(exits.get(key));

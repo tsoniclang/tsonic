@@ -15,7 +15,7 @@ import { ReleaseValue } from "../../tree/statement.js";
 
 function location(source: Reference): Reference {
     let result = new Reference(source.slot);
-    for (const member of source.fields) result.fields.add(member);
+    for (const member of source.fields) {result.fields.add(member);}
     return move(result);
 }
 
@@ -49,18 +49,18 @@ function arm(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>
 // A lone hook or a plain shell needs only the call itself.
 function compound(steps: Steps, type: TypeId): boolean {
     const program: borrow<Program> = steps.program;
-    if (!steps.releasing.has(type)) return false;
-    if (tagged(program, type)) return true;
-    if (!ownStruct(program, type)) return false;
+    if (!steps.releasing.has(type)) {return false;}
+    if (tagged(program, type)) {return true;}
+    if (!ownStruct(program, type)) {return false;}
     const cleanup = program.cleanup(type);
     if (is<Cleanup>(cleanup)) {
-        if (cleanup.parts.count !== 0) return true;
-        if (cleanup.hook !== null && storage(steps.shapes, type)) return true;
-    } else if (separate(steps.shapes, type)) return false;
+        if (cleanup.parts.count !== 0) {return true;}
+        if (cleanup.hook !== null && storage(steps.shapes, type)) {return true;}
+    } else if (separate(steps.shapes, type)) {return false;}
     const fields = fieldRun(program, type);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = fieldAt(program, type, i);
-        if (field.content.owned() && steps.releasing.has(field.type)) return true;
+        if (field.content.owned() && steps.releasing.has(field.type)) {return true;}
     }
     return false;
 }
@@ -73,9 +73,9 @@ export function plainWrapper(shapes: Shapes, type: TypeId): boolean {
 
 export function stepRelease(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
     const releasing: borrow<Releasing> = steps.releasing;
-    if (plainWrapper(steps.shapes, type)) return;
+    if (plainWrapper(steps.shapes, type)) {return;}
     if (!place.constant && place.fields.count === 0 && place.slot < routine.slots.count &&
-        (!routine.slots[place.slot].type.listForm.isEmpty || routine.slots[place.slot].type.plainCollection())) return;
+        (!routine.slots[place.slot].type.listForm.isEmpty || routine.slots[place.slot].type.plainCollection())) {return;}
     const target = releasing.group(type);
     if (target === null && !compound(steps, type)) {
         expand(steps, type, place, routine);
@@ -121,17 +121,17 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
             const part = program.part(program.at(cleanup.parts, i));
             if (is<FieldPart>(part)) {
                 let child = location(place);
-                if (identity(program, type)) child.fields.add(new Member("object", type.position));
+                if (identity(program, type)) {child.fields.add(new Member("object", type.position));}
                 child.fields.add(fieldMember(type.position, part.position));
                 stepRelease(steps, part.type, child, routine, group);
-            } else if (is<ArmPart>(part)) arm(steps, part.type, place, routine, group);
+            } else if (is<ArmPart>(part)) {arm(steps, part.type, place, routine, group);}
             // A wrapper with any observable last-owner duty ended above.
             // A plain Shared or Mutex has no countdown or payload action.
-            else if (!is<PayloadPart>(part)) throw new Error("Missing cleanup layout");
+            else if (!is<PayloadPart>(part)) {throw new Error("Missing cleanup layout");}
         }
     }
-    if (is<Cleanup>(cleanup) || group !== null || !separate(steps.shapes, type)) physicalParts(steps, type, place, routine);
-    if (free) routine.add(new ReleaseValue(location(place), null, true));
+    if (is<Cleanup>(cleanup) || group !== null || !separate(steps.shapes, type)) {physicalParts(steps, type, place, routine);}
+    if (free) {routine.add(new ReleaseValue(location(place), null, true));}
 }
 
 // Shared cleanup rows omit parts whose only cost is physical storage.
@@ -143,16 +143,16 @@ function physicalParts(steps: Steps, type: TypeId, place: Reference, routine: mu
     if (tagged(program, type)) {
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
             const child = program.types.member(type, i);
-            if (!is<Cleanup>(program.cleanup(child)) && releasing.has(child)) arm(steps, child, place, routine, group);
+            if (!is<Cleanup>(program.cleanup(child)) && releasing.has(child)) {arm(steps, child, place, routine, group);}
         }
     } else if (ownStruct(program, type)) {
         let i = fieldRun(program, type).count;
         while (i !== 0) {
             i -= 1;
             const field: Field = fieldAt(program, type, i);
-            if (!field.content.owned() || is<Cleanup>(program.cleanup(field.type)) || !releasing.has(field.type)) continue;
+            if (!field.content.owned() || is<Cleanup>(program.cleanup(field.type)) || !releasing.has(field.type)) {continue;}
             let child = location(place);
-            if (identity(program, type)) child.fields.add(new Member("object", type.position));
+            if (identity(program, type)) {child.fields.add(new Member("object", type.position));}
             child.fields.add(fieldMember(type.position, i));
             stepRelease(steps, field.type, child, routine, group);
         }

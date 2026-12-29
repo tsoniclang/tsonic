@@ -29,10 +29,10 @@ function bytes(count: uint32): NumericBits { return new NumericBits(0, 0, 0, cou
 export function checkPacking(bindings: Bindings, tasks: HeaderTasks, attributes: Attributes, reports: mut<Reports>): boolean {
     for (let i: uint32 = 0; i < attributes.count(); i += 1) {
         const request = attributes.at(i);
-        if (request.core === null || !request.core.same(attrPacked)) continue;
+        if (request.core === null || !request.core.same(attrPacked)) {continue;}
         const header = tasks.at(request.declaration);
         const site = bindings.syntax().span(request.site.node);
-        if (is<ClassHeader>(header) && !header.reference && supportsPlain(tasks.types(), header.type, reports, site)) continue;
+        if (is<ClassHeader>(header) && !header.reference && supportsPlain(tasks.types(), header.type, reports, site)) {continue;}
         reports.report(Finding.hinted(issueATTR02, site, bindings.syntax().span(request.subject.node),
             "Use a Plain value class for packed storage"));
         return false;
@@ -43,7 +43,7 @@ export function checkPacking(bindings: Bindings, tasks: HeaderTasks, attributes:
 export function hasPacking(attributes: Attributes): boolean {
     for (let i: uint32 = 0; i < attributes.count(); i += 1) {
         const marker = attributes.at(i).core;
-        if (marker !== null && marker.same(attrPacked)) return true;
+        if (marker !== null && marker.same(attrPacked)) {return true;}
     }
     return false;
 }
@@ -82,7 +82,7 @@ export class PlacementPlanner {
 
     offset(type: TypeId, extent: Extent, position: uint32): NumericBits | null {
         const ordinary = extent.ordinary;
-        if (ordinary !== null) return rowAt(this.ordinary, ordinary).field(position).offset;
+        if (ordinary !== null) {return rowAt(this.ordinary, ordinary).field(position).offset;}
         const plan = this.output.packed(type);
         return plan === null ? null : plan.field(position).offset;
     }
@@ -101,26 +101,26 @@ export class PlacementPlanner {
 
     private array(this: mut<PlacementPlanner>, type: TypeId, site: NodeId, reports: mut<Reports>): Extent | null {
         const count = this.program.types.size(this.program.types.extent(type));
-        if (count === null) return null;
+        if (count === null) {return null;}
         const element = this.program.types.argument(type, 0);
         const part = this.plan(element, site, reports);
-        if (part === null) return null;
+        if (part === null) {return null;}
         const size = arrayBytes(part.size, bytes(count), byteLimit);
-        if (size === null) return this.overflow(site, reports);
+        if (size === null) {return this.overflow(site, reports);}
         return this.remember(type, new Extent(size, part.alignment, part.marked, null));
     }
 
     private cap(type: TypeId, align: boolean): uint32 | null {
         const layout = this.program.classLayout(type);
-        if (layout === null) return null;
+        if (layout === null) {return null;}
         const marker = this.program.attributes.find(layout.origin, align ? attrAlign : attrPacked);
         return marker === null ? null : this.program.attributes.alignment(marker);
     }
 
     private aggregate(this: mut<PlacementPlanner>, type: TypeId, site: NodeId, reports: mut<Reports>): Extent | null {
         const fields = this.program.fieldsOf(type);
-        if (fields === null) return null;
-        if (!reports.admitWork(chargePublication, fields.count, this.bindings.syntax().span(site))) return null;
+        if (fields === null) {return null;}
+        if (!reports.admitWork(chargePublication, fields.count, this.bindings.syntax().span(site))) {return null;}
         const cap = this.cap(type, false);
         const outer = this.cap(type, true);
         let plan = new PackedPlacement(type, cap ?? 0x8000_0000, outer ?? 1, byteLimit);
@@ -131,31 +131,31 @@ export class PlacementPlanner {
             const origin = field.origin;
             const child = origin === null ? site : origin.node;
             const part = this.plan(target, child, reports);
-            if (part === null) return null;
-            if (!plan.place(i, part.size, part.alignment)) return this.overflow(child, reports);
-            if (part.marked) marked = true;
+            if (part === null) {return null;}
+            if (!plan.place(i, part.size, part.alignment)) {return this.overflow(child, reports);}
+            if (part.marked) {marked = true;}
         }
         const size = plan.size();
-        if (size === null) return this.overflow(site, reports);
+        if (size === null) {return this.overflow(site, reports);}
         const extent = new Extent(size, plan.alignment(), marked, cap === null ? rowCount(this.ordinary) : null);
-        if (cap === null) appendRow(this.ordinary, move(plan));
-        else this.output.add(move(plan));
+        if (cap === null) {appendRow(this.ordinary, move(plan));}
+        else {this.output.add(move(plan));}
         return this.remember(type, extent);
     }
 
     plan(this: mut<PlacementPlanner>, type: TypeId, site: NodeId, reports: mut<Reports>): Extent | null {
         const prior = this.byType.lookup(type.position, 0);
-        if (prior !== null) return rowAt(this.extents, prior);
-        if (this.program.types.at(type).open) return null;
+        if (prior !== null) {return rowAt(this.extents, prior);}
+        if (this.program.types.at(type).open) {return null;}
         const kind = this.program.types.kind(type);
         const domain = numeric(kind);
         if (domain !== null) {
             const width = widthOf(domain) / 8;
             return this.remember(type, new Extent(bytes(width), width, false, null));
         }
-        if (kind.same(kindArray)) return this.array(type, site, reports);
-        if (!kind.same(kindRecord) && !kind.same(kindNominal)) return null;
-        if (kind.same(kindNominal) && !this.program.types.bounds.plainBound(this.program.types.nominalOwner(type), null)) return null;
+        if (kind.same(kindArray)) {return this.array(type, site, reports);}
+        if (!kind.same(kindRecord) && !kind.same(kindNominal)) {return null;}
+        if (kind.same(kindNominal) && !this.program.types.bounds.plainBound(this.program.types.nominalOwner(type), null)) {return null;}
         return this.aggregate(type, site, reports);
     }
 
@@ -164,8 +164,8 @@ export class PlacementPlanner {
             const layout: borrow<ClassLayout> = this.program.rows.classes.at(new Id<ClassLayout>(i));
             const type = layout.type;
             const site = layout.origin.node;
-            if (this.program.types.at(type).open || this.cap(type, false) === null) continue;
-            if (this.plan(type, site, reports) !== null) continue;
+            if (this.program.types.at(type).open || this.cap(type, false) === null) {continue;}
+            if (this.plan(type, site, reports) !== null) {continue;}
             if (!reports.stopped() && !reports.hasErrors()) {
                 reports.report(Finding.hinted(issueATTR02, this.bindings.syntax().span(site), null,
                     "Cannot establish the storage of every field of this packed class"));

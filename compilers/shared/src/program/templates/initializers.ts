@@ -20,12 +20,12 @@ function exportedConstants(bindings: Bindings): PairIndex {
         const file = syntax.file(form);
         for (let word: uint32 = 0; word < file.parsed.rows.words.count(); word += 1) {
             const value = bindings.exportedValue(new Id<string>(file.nameBase + word));
-            if (is<ConstantValue>(value)) result.insert(value.owner.position, 0, 0);
-            if (!is<ClassValue>(value)) continue;
+            if (is<ConstantValue>(value)) {result.insert(value.owner.position, 0, 0);}
+            if (!is<ClassValue>(value)) {continue;}
             const owner = value.owner.position;
             for (let next = owner + 1; next < bindings.count() && syntax.belongsTo(next, owner); next += 1) {
                 const data = syntax.production(syntax.definition(next));
-                if (is<ModuleConstant>(data) && !data.restricted) result.insert(next, 0, 0);
+                if (is<ModuleConstant>(data) && !data.restricted) {result.insert(next, 0, 0);}
             }
         }
     }
@@ -64,12 +64,12 @@ export class Initializers {
             const node = bindings.definition(id);
             const whole = bindings.whole(id);
             const part = !whole.same(id);
-            if (bindings.associated(id) !== null) continue;
-            if (!part && !is<ModuleConstant>(syntax.production(node))) continue;
-            if (syntax.outlined(node) && offered.lookup(i, 0) === null) this.passive.insert(i, 0, 0);
-            if (part) this.wholes.insert(i, 0, whole.position);
-            if (bindings.isPattern(id)) patterns.append(id);
-            else this.add(tasks, id);
+            if (bindings.associated(id) !== null) {continue;}
+            if (!part && !is<ModuleConstant>(syntax.production(node))) {continue;}
+            if (syntax.outlined(node) && offered.lookup(i, 0) === null) {this.passive.insert(i, 0, 0);}
+            if (part) {this.wholes.insert(i, 0, whole.position);}
+            if (bindings.isPattern(id)) {patterns.append(id);}
+            else {this.add(tasks, id);}
         }
         for (let i: uint32 = 0; i < patterns.count(); i += 1) {
             const number = this.count();
@@ -103,7 +103,7 @@ export class Initializers {
 
     source(id: DeclarationId): borrow<Source, this> {
         const position = this.positions.lookup(this.key(id), 0);
-        if (position === null) throw new Error("Missing checked initializer");
+        if (position === null) {throw new Error("Missing checked initializer");}
         return this.sources.at(new Id<Source>(position));
     }
 
@@ -112,9 +112,9 @@ export class Initializers {
         const before = reports.findingCount();
         for (let i: uint32 = 0; i < this.count(); i += 1) {
             const id = this.at(i);
-            if (this.whole(i) !== i || !this.has(id) || !this.source(id).rows().awaiting) continue;
+            if (this.whole(i) !== i || !this.has(id) || !this.source(id).rows().awaiting) {continue;}
             request(bindings, headers, id, reports);
-            if (reports.stopped()) return false;
+            if (reports.stopped()) {return false;}
         }
         return reports.findingCount() === before;
     }
@@ -130,7 +130,7 @@ export class Initializers {
         let result = new IdList<Declaration>();
         for (let i: uint32 = 0; i < this.count(); i += 1) {
             const id = this.at(i);
-            if (this.whole(i) === i && this.has(id) && !this.refused(id)) result.append(id);
+            if (this.whole(i) === i && this.has(id) && !this.refused(id)) {result.append(id);}
         }
         return move(result);
     }

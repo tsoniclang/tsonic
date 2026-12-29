@@ -34,7 +34,7 @@ function prepare(text = chain) {
     const answer = (id: HeaderId, reply: PrerequisiteAnswer) => headers.complete(bindings, id, reply, reports);
     const term = (n: number, domain = domainUInt32) => numericTerm(headers.editTypes(), domain, new NumericBits(0, 0, 0, n));
     const publish = () => {
-        if (headers.taskCount()) assert.ok(headers.validate(bindings, reports));
+        if (headers.taskCount()) {assert.ok(headers.validate(bindings, reports));}
         assert.ok(headers.finishDomains(bindings, reports));
         assert.ok(headers.finishStorage(bindings, reports));
         return headers.publish(reports);

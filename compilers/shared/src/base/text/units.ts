@@ -32,12 +32,12 @@ class Rows {
         this.outer.append(outer);
         while (true) {
             const scalar = scalarAt(text, inner);
-            if (scalar === null) return;
+            if (scalar === null) {return;}
             const width = unitWidth(scalar);
             const other = width16(scalar);
             inner += width;
             outer += other;
-            if (width === other) continue;
+            if (width === other) {continue;}
             this.inner.append(inner);
             this.outer.append(outer);
         }
@@ -91,7 +91,7 @@ class Walk {
         let outer: uint32 = 0;
         while (inner < inside && outer < outside) {
             const scalar = scalarAt(text, inner);
-            if (scalar === null) break;
+            if (scalar === null) {break;}
             inner += unitWidth(scalar);
             outer += utf16 ? width16(scalar) : width8(scalar);
         }
@@ -101,13 +101,13 @@ class Walk {
 }
 
 export function toOutside(text: string, offset: uint32, utf16: boolean): Converted {
-    if (usesUtf16() === utf16) return unchanged(text, offset);
+    if (usesUtf16() === utf16) {return unchanged(text, offset);}
     const end = new Walk(text, offset, 0xffff_ffff, utf16);
     return new Converted(end.inner === offset ? end.outer : null, end.inner);
 }
 
 export function toInside(text: string, offset: uint32, utf16: boolean): Converted {
-    if (usesUtf16() === utf16) return unchanged(text, offset);
+    if (usesUtf16() === utf16) {return unchanged(text, offset);}
     const end = new Walk(text, 0xffff_ffff, offset, utf16);
     return new Converted(end.outer === offset ? end.inner : null, end.inner);
 }

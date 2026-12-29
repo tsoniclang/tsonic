@@ -13,8 +13,8 @@ function check(modules, roots, depth = 128, work = 100000000) {
     api.limitSource(project, 20, 1000000, 100000, 100);
     api.limitAnalysis(project, depth, work, 1000);
     api.limitEvaluation(project, 1000000, 128, 1000000);
-    for (const [name, source] of modules) api.addModule(project, "app", name + ".ts", Buffer.from(source + graphImports));
-    for (const root of roots) api.addRoot(project, "app", root + ".ts");
+    for (const [name, source] of modules) {api.addModule(project, "app", name + ".ts", Buffer.from(source + graphImports));}
+    for (const root of roots) {api.addRoot(project, "app", root + ".ts");}
     return api.checkSource(project);
 }
 
@@ -39,7 +39,7 @@ const roots = ["first", "second"];
 // Every order of a few rows.
 function* orders(rows) {
     if (rows.length < 2) { yield rows; return; }
-    for (const [i, row] of rows.entries()) for (const rest of orders(rows.filter((_, k) => k !== i))) yield [row, ...rest];
+    for (const [i, row] of rows.entries()) {for (const rest of orders(rows.filter((_, k) => k !== i))) {yield [row, ...rest];}}
 }
 
 function bodies(program) {
@@ -50,7 +50,7 @@ function bodies(program) {
 test("the order of the modules and the roots changes neither the texts nor the program", () => {
     const wanted = bodies(check(modules, roots).program);
     assert.equal(wanted.filter(([name]) => name === "code").length, 10);
-    for (const list of orders(modules)) for (const entry of orders(roots)) assert.deepEqual(bodies(check(list, entry).program), wanted);
+    for (const list of orders(modules)) {for (const entry of orders(roots)) {assert.deepEqual(bodies(check(list, entry).program), wanted);}}
 });
 
 test("the first finding is the same in every order", () => {
@@ -64,7 +64,7 @@ test("the first finding is the same in every order", () => {
     };
     const wanted = found(wrong, roots);
     assert.ok(wanted.length > 1);
-    for (const list of orders(wrong)) for (const entry of orders(roots)) assert.deepEqual(found(list, entry), wanted);
+    for (const list of orders(wrong)) {for (const entry of orders(roots)) {assert.deepEqual(found(list, entry), wanted);}}
 });
 
 // Each step needs the text of the next one.
@@ -85,8 +85,8 @@ function workOf(source) {
     let [low, high] = [0, 100000000];
     while (high - low > 1) {
         const middle = (low + high) >> 1;
-        if (check([["entry", source]], ["entry"], 128, middle).program) high = middle;
-        else low = middle;
+        if (check([["entry", source]], ["entry"], 128, middle).program) {high = middle;}
+        else {low = middle;}
     }
     return high;
 }

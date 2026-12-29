@@ -30,16 +30,16 @@ export class Math {
         return x < whole ? whole - 1.0 : whole;
     }
     static trunc(x: float64): float64 {
-        if (!(x > -4503599627370496.0 && x < 4503599627370496.0) || x === 0.0) return x;
-        if (x < 0.0 && x > -1.0) return -0.0;
+        if (!(x > -4503599627370496.0 && x < 4503599627370496.0) || x === 0.0) {return x;}
+        if (x < 0.0 && x > -1.0) {return -0.0;}
         return float64(int64(x));
     }
     static round(x: float64): float64 {
         const whole = Math.trunc(x);
-        if (whole === x) return x;
+        if (whole === x) {return x;}
         const fraction = x - whole;
-        if (fraction >= 0.5) return whole + 1.0;
-        if (fraction < -0.5) return whole - 1.0;
+        if (fraction >= 0.5) {return whole + 1.0;}
+        if (fraction < -0.5) {return whole - 1.0;}
         return whole;
     }
     static sign(x: float64): float64 { return x < 0.0 ? -1.0 : x > 0.0 ? 1.0 : x; }
@@ -50,12 +50,12 @@ export class Math {
         let nan = false;
         for (const value of values) {
             const size = Math.abs(value);
-            if (size === 1.0 / 0.0) return size;
-            if (size !== size) nan = true;
-            if (size > scale) scale = size;
+            if (size === 1.0 / 0.0) {return size;}
+            if (size !== size) {nan = true;}
+            if (size > scale) {scale = size;}
         }
-        if (nan) return 0.0 / 0.0;
-        if (scale === 0.0) return 0.0;
+        if (nan) {return 0.0 / 0.0;}
+        if (scale === 0.0) {return 0.0;}
         let sum = 0.0;
         let correction = 0.0;
         for (const value of values) {
@@ -70,22 +70,22 @@ export class Math {
     static min(...values: Slice<float64>): float64 {
         let best = 1.0 / 0.0;
         for (const value of values) {
-            if (value !== value) return value;
-            if (value < best || (value === 0.0 && best === 0.0 && 1.0 / value < 0.0)) best = value;
+            if (value !== value) {return value;}
+            if (value < best || (value === 0.0 && best === 0.0 && 1.0 / value < 0.0)) {best = value;}
         }
         return best;
     }
     static max(...values: Slice<float64>): float64 {
         let best = -1.0 / 0.0;
         for (const value of values) {
-            if (value !== value) return value;
-            if (value > best || (value === 0.0 && best === 0.0 && 1.0 / value > 0.0)) best = value;
+            if (value !== value) {return value;}
+            if (value > best || (value === 0.0 && best === 0.0 && 1.0 / value > 0.0)) {best = value;}
         }
         return best;
     }
     static pow(x: float64, y: float64): float64 {
-        if (y !== y) return y;
-        if ((x === 1.0 || x === -1.0) && Math.abs(y) === 1.0 / 0.0) return 0.0 / 0.0;
+        if (y !== y) {return y;}
+        if ((x === 1.0 || x === -1.0) && Math.abs(y) === 1.0 / 0.0) {return 0.0 / 0.0;}
         return x ** y;
     }
     static exp(x: float64): float64 { return nativeExp(x); }

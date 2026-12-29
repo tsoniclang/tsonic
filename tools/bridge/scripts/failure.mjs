@@ -1,7 +1,7 @@
 // Compiler selection owns the ordered vocabulary. Check that the detached ids
 // address that exact graph before using the plan to encode or restore a failure.
 export function failureLayout(selected) {
-    if (selected === null) return null;
+    if (selected === null) {return null;}
     const { plan, report, detail } = selected;
     if (!Number.isSafeInteger(plan.factory) || plan.factory < 0 ||
         !report.parts.some(part => part.type === detail.id && part.name === "detail")) {
@@ -23,7 +23,7 @@ export function failureLayout(selected) {
         }
         return item.name;
     });
-    if (new Set(names).size !== names.length) throw Error("Ambiguous failure kind");
+    if (new Set(names).size !== names.length) {throw Error("Ambiguous failure kind");}
     const cases = code?.shape.parts.map(part => part.shape.family) ?? [];
     if (cases.length !== 3 || !["int32", "string", "null"].every(family => cases.includes(family))) {
         throw Error("Incompatible native code domain");

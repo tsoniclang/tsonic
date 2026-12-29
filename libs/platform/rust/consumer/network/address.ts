@@ -10,7 +10,7 @@ export function resolveHost(
     const records = lookup(host, port, family, datagram, flags);
     let result: Address[] = [];
     result.reserve(records.len());
-    for (const record of records) result.push(restore(record));
+    for (const record of records) {result.push(restore(record));}
     return move(result);
 }
 

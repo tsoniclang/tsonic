@@ -23,15 +23,15 @@ class List {
     constructor() { this.items = []; }
     find(name: string): uint32 {
         let i: uint32 = 0;
-        while (i < this.items.len() && this.items[i].name !== name) i += 1;
+        while (i < this.items.len() && this.items[i].name !== name) {i += 1;}
         return i;
     }
     remove(this: mut<List>, name: string): uint32 {
         const start = this.find(name);
         let i = start;
         while (i < this.items.len()) {
-            if (this.items[i].name === name) this.items.remove(i);
-            else i += 1;
+            if (this.items[i].name === name) {this.items.remove(i);}
+            else {i += 1;}
         }
         return start;
     }
@@ -49,7 +49,7 @@ export function fieldsOf(form: FormData): Field[] {
     let guard = handle.list.value.lock();
     let snapshot: Field[] = [];
     snapshot.reserve(guard.value.items.len());
-    for (const field of guard.value.items) snapshot.push(field.clone());
+    for (const field of guard.value.items) {snapshot.push(field.clone());}
     return move(snapshot);
 }
 
@@ -116,7 +116,7 @@ export class FormData implements Clone {
     get(name: string): string | null {
         let guard = this.handle.list.value.lock();
         const i = guard.value.find(name);
-        if (i === guard.value.items.len()) return null;
+        if (i === guard.value.items.len()) {return null;}
         const value: borrow<string | Blob> = guard.value.items[i].value;
         return is<string>(value) ? value : null;
     }
@@ -124,7 +124,7 @@ export class FormData implements Clone {
     getBytes(name: string): uint8[] | null {
         let guard = this.handle.list.value.lock();
         const i = guard.value.find(name);
-        if (i === guard.value.items.len()) return null;
+        if (i === guard.value.items.len()) {return null;}
         const value: borrow<string | Blob> = guard.value.items[i].value;
         return is<Blob>(value) ? bytesOf(value) : null;
     }
@@ -133,9 +133,9 @@ export class FormData implements Clone {
         let result: (string | uint8[])[] = [];
         let guard = this.handle.list.value.lock();
         for (const item of guard.value.items) {
-            if (item.name !== name) continue;
-            if (is<string>(item.value)) result.push(item.value);
-            else result.push(bytesOf(item.value));
+            if (item.name !== name) {continue;}
+            if (is<string>(item.value)) {result.push(item.value);}
+            else {result.push(bytesOf(item.value));}
         }
         return move(result);
     }
@@ -154,8 +154,8 @@ export class FormData implements Clone {
         let result: FormDataEntry[] = [];
         let guard = this.handle.list.value.lock();
         for (const item of guard.value.items) {
-            if (is<string>(item.value)) result.push(new FormDataEntry(item.name, item.value, null, null));
-            else result.push(new FormDataEntry(item.name, null, bytesOf(item.value), item.fileName));
+            if (is<string>(item.value)) {result.push(new FormDataEntry(item.name, item.value, null, null));}
+            else {result.push(new FormDataEntry(item.name, null, bytesOf(item.value), item.fileName));}
         }
         return move(result);
     }
@@ -166,6 +166,6 @@ export class FormData implements Clone {
     }
 
     forEach(callback: (entry: FormDataEntry) => void): void {
-        for (const entry of this.entries()) callback(entry);
+        for (const entry of this.entries()) {callback(entry);}
     }
 }

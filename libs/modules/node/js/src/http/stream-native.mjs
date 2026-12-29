@@ -3,9 +3,9 @@ import { abortError } from "./base-native.mjs";
 
 function send(stream, data, end) {
     return new Promise((resolve, reject) => {
-        if (stream.errored) throw coded(stream.errored);
-        if (stream.aborted) throw abortError();
-        if (stream.destroyed) throw premature();
+        if (stream.errored) {throw coded(stream.errored);}
+        if (stream.aborted) {throw abortError();}
+        if (stream.destroyed) {throw premature();}
         if (stream.writableEnded) {
             throw new Error(end ? "ERR_STREAM_ALREADY_FINISHED: already ended" : "ERR_STREAM_WRITE_AFTER_END: write after end");
         }
@@ -13,8 +13,8 @@ function send(stream, data, end) {
             stream.off("error", failed);
             stream.off("close", closed);
             stream.off("abort", aborted);
-            if (error) reject(writeFailure(stream, error));
-            else resolve();
+            if (error) {reject(writeFailure(stream, error));}
+            else {resolve();}
         }
         function failed(error) { done(error); }
         function closed() { done(stream.errored ?? premature()); }
@@ -23,8 +23,8 @@ function send(stream, data, end) {
         stream.on("close", closed);
         stream.on("abort", aborted);
         try {
-            if (end) stream.end(data, done);
-            else stream.write(data, done);
+            if (end) {stream.end(data, done);}
+            else {stream.write(data, done);}
         } catch (error) {
             done(error);
         }

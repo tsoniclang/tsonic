@@ -27,10 +27,10 @@ import { literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 
 export function relation(relation: Relation): BinaryOperator {
-    if (relation.same(relationLess)) return operatorLess;
-    if (relation.same(relationLessEqual)) return operatorLessEqual;
-    if (relation.same(relationGreater)) return operatorGreater;
-    if (relation.same(relationGreaterEqual)) return operatorGreaterEqual;
+    if (relation.same(relationLess)) {return operatorLess;}
+    if (relation.same(relationLessEqual)) {return operatorLessEqual;}
+    if (relation.same(relationGreater)) {return operatorGreater;}
+    if (relation.same(relationGreaterEqual)) {return operatorGreaterEqual;}
     return relation.same(relationEqual) ? operatorEqual : operatorNotEqual;
 }
 
@@ -48,7 +48,7 @@ export function typed(link: mut<Link>, domain: NumericDomain, value: ExpressionI
 export function typedAs(link: mut<Link>, type: Id<Type>, value: ExpressionId): ExpressionId {
     const row = link.tree.expressions.at(value);
     const name = link.tree.types.at(type).name;
-    if (!is<Intrinsic>(name) || !is<IntegerLiteral | FloatLiteral>(row)) return value;
+    if (!is<Intrinsic>(name) || !is<IntegerLiteral | FloatLiteral>(row)) {return value;}
     const callee = link.tree.expressions.add(name);
     return invoke1(link.tree, callee, value);
 }
@@ -64,26 +64,26 @@ function runtime(link: mut<Link>, name: RuntimeName, first: ExpressionId, second
     const callee = reference(link.tree, binding);
     let inputs = new IdList<Expression>();
     inputs.append(first);
-    if (second !== null) inputs.append(second);
-    if (place !== null) inputs.append(place);
+    if (second !== null) {inputs.append(second);}
+    if (place !== null) {inputs.append(place);}
     return invoke(link.tree, callee, inputs);
 }
 
 function symbol(operator: NumericOperator): BinaryOperator {
-    if (operator.same(opAdd)) return operatorAdd;
-    if (operator.same(opSubtract)) return operatorSubtract;
-    if (operator.same(opPower)) return operatorPower;
-    if (operator.same(opMultiply)) return operatorMultiply;
-    if (operator.same(opBitAnd)) return operatorBitAnd;
-    if (operator.same(opBitOr)) return operatorBitOr;
-    if (operator.same(opBitXor)) return operatorBitXor;
+    if (operator.same(opAdd)) {return operatorAdd;}
+    if (operator.same(opSubtract)) {return operatorSubtract;}
+    if (operator.same(opPower)) {return operatorPower;}
+    if (operator.same(opMultiply)) {return operatorMultiply;}
+    if (operator.same(opBitAnd)) {return operatorBitAnd;}
+    if (operator.same(opBitOr)) {return operatorBitOr;}
+    if (operator.same(opBitXor)) {return operatorBitXor;}
     throw new Error("Expected an operator that all numbers have");
 }
 
 function decimalNumber(link: mut<Link>, operation: Arithmetic, left: ExpressionId, right: ExpressionId): ExpressionId {
     const domain = operation.domain;
     if (operation.operator.same(opRemainder)) {
-        if (domain.same(domainFloat16) || domain.same(domainBFloat16)) return runtime(link, runtimeRemainder16, left, right, null);
+        if (domain.same(domainFloat16) || domain.same(domainBFloat16)) {return runtime(link, runtimeRemainder16, left, right, null);}
         return runtime(link, domain.same(domainFloat32) ? runtimeRemainder32 : runtimeRemainder64, left, right, null);
     }
     return operands(link, domain, operation.operator.same(opDivide) ? operatorDivide : symbol(operation.operator), left, right);
@@ -93,18 +93,18 @@ function decimalNumber(link: mut<Link>, operation: Arithmetic, left: ExpressionI
 function divided(link: mut<Link>, operation: Arithmetic, left: ExpressionId, right: ExpressionId, place: ExpressionId | null): ExpressionId {
     const domain = operation.domain;
     const rest = operation.operator.same(opRemainder);
-    if (place === null && !signedInteger(domain)) return operands(link, domain, rest ? operatorModulo : operatorFloorDivide, left, right);
+    if (place === null && !signedInteger(domain)) {return operands(link, domain, rest ? operatorModulo : operatorFloorDivide, left, right);}
     const first = typed(link, domain, left);
-    if (place === null) return runtime(link, rest ? runtimeRemainder : runtimeQuotient, first, right, null);
-    if (rest) return runtime(link, runtimeModulo, first, right, place);
+    if (place === null) {return runtime(link, rest ? runtimeRemainder : runtimeQuotient, first, right, null);}
+    if (rest) {return runtime(link, runtimeModulo, first, right, place);}
     return runtime(link, operation.policy.same(modeChecked) ? runtimeDivideChecked : runtimeDivide, first, right, place);
 }
 
 // Only called for signed integers.
 function unsigned(domain: NumericDomain): NumericDomain {
-    if (domain.same(domainInt8)) return domainUInt8;
-    if (domain.same(domainInt16)) return domainUInt16;
-    if (domain.same(domainInt32)) return domainUInt32;
+    if (domain.same(domainInt8)) {return domainUInt8;}
+    if (domain.same(domainInt16)) {return domainUInt16;}
+    if (domain.same(domainInt32)) {return domainUInt32;}
     return domain.same(domainInt64) ? domainUInt64 : domainUInt128;
 }
 
@@ -129,8 +129,8 @@ function rightShift(link: mut<Link>, domain: NumericDomain, left: ExpressionId, 
 
 function shifted(link: mut<Link>, operation: Arithmetic, left: ExpressionId, right: ExpressionId, place: ExpressionId | null): ExpressionId {
     const domain = operation.domain;
-    if (signedInteger(domain) && operation.operator.same(opShiftRightUnsigned)) return filled(link, operation, left, right, place);
-    if (!operation.operator.same(opShiftLeft)) return rightShift(link, domain, left, right, place);
+    if (signedInteger(domain) && operation.operator.same(opShiftRightUnsigned)) {return filled(link, operation, left, right, place);}
+    if (!operation.operator.same(opShiftLeft)) {return rightShift(link, domain, left, right, place);}
     if (place !== null) {
         const first = typed(link, domain, left);
         return runtime(link, operation.policy.same(modeChecked) ? runtimeLeftChecked : runtimeLeft, first, right, place);
@@ -143,24 +143,24 @@ function shifted(link: mut<Link>, operation: Arithmetic, left: ExpressionId, rig
 // The result of an operation with two operands. `place` is null if it cannot fail.
 export function arithmetic(link: mut<Link>, operation: Arithmetic, left: ExpressionId, right: ExpressionId, place: ExpressionId | null): ExpressionId {
     const operator = operation.operator;
-    if (floating(operation.domain)) return decimalNumber(link, operation, left, right);
+    if (floating(operation.domain)) {return decimalNumber(link, operation, left, right);}
     if (operator.same(opPower)) {
         const base = typed(link, operation.domain, left);
         return runtime(link, place === null ? runtimePower : runtimePowerchecked, base, right, place);
     }
-    if (shift(operator)) return shifted(link, operation, left, right, place);
-    if (operator.same(opDivide) || operator.same(opRemainder)) return divided(link, operation, left, right, place);
-    if (place === null) return operands(link, operation.domain, symbol(operator), left, right);
+    if (shift(operator)) {return shifted(link, operation, left, right, place);}
+    if (operator.same(opDivide) || operator.same(opRemainder)) {return divided(link, operation, left, right, place);}
+    if (place === null) {return operands(link, operation.domain, symbol(operator), left, right);}
     const first = typed(link, operation.domain, left);
     const name = operator.same(opAdd) ? runtimePlus : operator.same(opSubtract) ? runtimeMinus : runtimeTimes;
     return runtime(link, name, first, right, place);
 }
 
 export function single(link: mut<Link>, operation: Unary, operand: ExpressionId, place: ExpressionId | null): ExpressionId {
-    if (operation.operator.same(opPositive)) return operand;
+    if (operation.operator.same(opPositive)) {return operand;}
     const value = typed(link, operation.domain, operand);
-    if (!operation.operator.same(opNegate)) return unary(link.tree, operatorComplement, value);
-    if (place !== null) return runtime(link, runtimeNegative, value, null, place);
+    if (!operation.operator.same(opNegate)) {return unary(link.tree, operatorComplement, value);}
+    if (place !== null) {return runtime(link, runtimeNegative, value, null, place);}
     return unary(link.tree, operatorNegate, value);
 }
 
@@ -174,17 +174,17 @@ export function checked(link: mut<Link>, name: RuntimeName, to: NumericDomain, v
     const callee = link.tree.expressions.add(new Specialize(binding, run));
     let inputs = new IdList<Expression>();
     inputs.append(value);
-    if (place !== null) inputs.append(place);
+    if (place !== null) {inputs.append(place);}
     return invoke(link.tree, callee, inputs);
 }
 
 export function convert(link: mut<Link>, conversion: Convert, operand: ExpressionId, place: ExpressionId | null): ExpressionId {
     const from = conversion.from;
     const to = conversion.to;
-    if (from.same(to)) return operand;
+    if (from.same(to)) {return operand;}
     const value = typed(link, from, operand);
-    if (to.same(domainFloat16)) return runtime(link, runtimeToHalf, value, null, null);
-    if (to.same(domainBFloat16)) return runtime(link, runtimeToBfloat, value, null, null);
-    if (place === null) return converted(link, to, value);
+    if (to.same(domainFloat16)) {return runtime(link, runtimeToHalf, value, null, null);}
+    if (to.same(domainBFloat16)) {return runtime(link, runtimeToBfloat, value, null, null);}
+    if (place === null) {return converted(link, to, value);}
     return checked(link, floating(from) ? runtimeWhole : runtimeNarrow, to, value, place);
 }

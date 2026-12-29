@@ -21,7 +21,7 @@ assert.equal(positionals.length, 2, "Give the repository root and an output dire
 const [root, out] = positionals.map(path => resolve(path));
 const load = (...parts) => import(pathToFileURL(join(root, ...parts)));
 const cases = file => load("compilers/shared", "test/cases", file + ".mjs");
-if (values.saved) assert.ok(values.against, "--saved needs --against OLD");
+if (values.saved) {assert.ok(values.against, "--saved needs --against OLD");}
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const json = value => JSON.stringify(value, (_, v) => typeof v === "bigint" ? String(v) : v);
 const read = file => readFileSync(file, "utf8");
@@ -29,7 +29,7 @@ const write = (file, text) => writeFileSync(file, text, { flag: "wx" });
 
 function firstDifference(old, current) {
     let i = 0;
-    while (i < old.length && old[i] === current[i]) ++i;
+    while (i < old.length && old[i] === current[i]) {++i;}
     const line = old.slice(0, i).split("\n").length;
     const start = i === 0 ? 0 : old.lastIndexOf("\n", i - 1) + 1;
     const excerpt = text => text.slice(Math.max(start, i - 50), i + 100);
@@ -38,8 +38,8 @@ function firstDifference(old, current) {
 
 function previous(folder, baseline) {
     const summary = JSON.parse(read(join(folder, "summary.json")));
-    if (baseline) assert.equal(summary.errors, 0, "Incomplete reference " + folder);
-    else if (summary.errors) process.exitCode = 1;
+    if (baseline) {assert.equal(summary.errors, 0, "Incomplete reference " + folder);}
+    else if (summary.errors) {process.exitCode = 1;}
     const entries = read(join(folder, "index.jsonl"));
     assert.equal(digest(entries), summary.index);
     const rows = entries.trimEnd().split("\n").map(line => JSON.parse(line));
@@ -68,7 +68,7 @@ function compare(folder, counts, name, before, after) {
         report({ path, kind, ...firstDifference(a ?? "", b ?? "") });
     }
     counts.equal += equal.length;
-    if (equal.length) appendFileSync(join(folder, "equal.jsonl"), json({ name, files: equal }) + "\n");
+    if (equal.length) {appendFileSync(join(folder, "equal.jsonl"), json({ name, files: equal }) + "\n");}
     if (json(before?.result) !== json(after?.result)) {
         counts.outcomes++;
         report({ kind: "outcome", before: before?.result, after: after?.result });
@@ -78,23 +78,23 @@ function compare(folder, counts, name, before, after) {
 function compareAll(folder, baseline, candidate) {
     const old = previous(baseline, true), current = previous(candidate, false);
     const counts = { equal: 0, added: 0, removed: 0, changed: 0, outcomes: 0 };
-    for (const file of ["equal.jsonl", "differences.jsonl"]) write(join(folder, file), "");
+    for (const file of ["equal.jsonl", "differences.jsonl"]) {write(join(folder, file), "");}
     for (const [name, row] of current) {
         const before = old.has(name) ? restore(baseline, old.get(name)) : undefined;
         compare(folder, counts, name, before, restore(candidate, row));
         old.delete(name);
     }
-    for (const [name, row] of old) compare(folder, counts, name, restore(baseline, row));
+    for (const [name, row] of old) {compare(folder, counts, name, restore(baseline, row));}
     write(join(folder, "comparison.json"), json(counts) + "\n");
     console.log(folder, counts);
-    if (counts.changed || counts.removed || counts.added || counts.outcomes) process.exitCode = 1;
+    if (counts.changed || counts.removed || counts.added || counts.outcomes) {process.exitCode = 1;}
 }
 
 function recorder(folder) {
     mkdirSync(folder);
     mkdirSync(join(folder, "programs"));
     const index = join(folder, "index.jsonl");
-    for (const file of ["index.jsonl", "exits.jsonl"]) write(join(folder, file), "");
+    for (const file of ["index.jsonl", "exits.jsonl"]) {write(join(folder, file), "");}
     const counts = { programs: 0, files: 0, errors: 0, diagnostics: 0 };
     const names = new Set();
     let id = 0;
@@ -115,16 +115,16 @@ function recorder(folder) {
         names.add(name);
         counts.programs++;
         counts.files += Object.keys(row.hashes).length;
-        if (row.result.error) counts.errors++;
-        if (row.result.diagnostic) counts.diagnostics++;
+        if (row.result.error) {counts.errors++;}
+        if (row.result.diagnostic) {counts.diagnostics++;}
         appendFileSync(index, json({ name, ...row }) + "\n");
-        if (row.exits.length) appendFileSync(join(folder, "exits.jsonl"), json({ name, ...row }) + "\n");
+        if (row.exits.length) {appendFileSync(join(folder, "exits.jsonl"), json({ name, ...row }) + "\n");}
     }
     function finish() {
         assert.ok(counts.files && counts.programs === id, "incomplete capture");
         write(join(folder, "summary.json"), json({ ...counts, index: digest(read(index)) }) + "\n");
         console.log(folder, counts);
-        if (counts.errors) process.exitCode = 1;
+        if (counts.errors) {process.exitCode = 1;}
     }
     return { store, add, finish };
 }
@@ -132,11 +132,11 @@ function recorder(folder) {
 // Keep source with each output. These are conservative search hints for manual review, not a second flow analysis.
 function exits(text) {
     const labels = [];
-    if (/\bfinally\b/.test(text)) labels.push("finally");
-    if (/\bcatch\b/.test(text)) labels.push("catch");
-    if (/\b(?:yield|Sequence|close|started)\b/.test(text)) labels.push("close");
+    if (/\bfinally\b/.test(text)) {labels.push("finally");}
+    if (/\bcatch\b/.test(text)) {labels.push("catch");}
+    if (/\b(?:yield|Sequence|close|started)\b/.test(text)) {labels.push("close");}
     if (/@drop|\b(?:Task|Sequence|release)\b/.test(text) && /\b(?:throw|fail|bad|finally)\b/.test(text))
-        labels.push("possible failing release");
+        {labels.push("possible failing release");}
     return labels;
 }
 
@@ -158,11 +158,11 @@ async function backend(target) {
     const mojo = target === "mojo" ? await support("boundary") : null;
     const rust = target === "rust" ? await support("boundary/links") : null;
     function emit(program, positions) {
-        if (cs) return cs.selected(program, positions, false);
+        if (cs) {return cs.selected(program, positions, false);}
         const options = target === "js" ? api.createOptions(false) : api.createOptions();
-        for (const position of positions) api.selectEntry(options, position);
+        for (const position of positions) {api.selectEntry(options, position);}
         if (mojo) {
-            if (api.externals(program).some(row => row.id === adapter.turn)) adapter.linkTurn(options);
+            if (api.externals(program).some(row => row.id === adapter.turn)) {adapter.linkTurn(options);}
             mojo.linkBoundary(program, options);
             return api.emitMojo(program, options);
         }
@@ -186,8 +186,8 @@ async function backend(target) {
         const positions = [...entries.keys()].filter(i => !calls ||
             (entries[i].root === root && calls.some(row => row.call === entries[i].name)));
         const { project: emitted, diagnostic, internal } = emit(program, positions);
-        if (internal) throw internal.cause;
-        if (emitted) return emitted;
+        if (internal) {throw internal.cause;}
+        if (emitted) {return emitted;}
         return { diagnostic };
     }
     return { prepare, check: project => prepare(project).outcome, output };
@@ -204,7 +204,7 @@ async function shared(engine, log) {
     for (const { name, content } of await readCases()) {
         const { project, program, outcome, differences } = found(engine, content);
         const data = program ? await capture(engine, project, program, content.calls) : record(project, { outcome });
-        if (differences.length) data.result.error = differences;
+        if (differences.length) {data.result.error = differences;}
         log.add(name, log.store(data));
     }
 }
@@ -234,7 +234,7 @@ async function generated(engine, log) {
         const tool = {
             prepare(project) {
                 const checked = engine.prepare(project);
-                if (!checked.program) log.add(name + "/refused/" + refused++, log.store(record(project, { outcome: checked.outcome })));
+                if (!checked.program) {log.add(name + "/refused/" + refused++, log.store(record(project, { outcome: checked.outcome })));}
                 return checked;
             },
             async emit(project, calls, program) {
@@ -242,12 +242,12 @@ async function generated(engine, log) {
             },
         };
         function runAll(rows) {
-            for (const row of rows) log.add(name + "/" + row.name, row.output);
+            for (const row of rows) {log.add(name + "/" + row.name, row.output);}
             console.log(name, rows.length, "emissions,", refused, "refusals");
             throw done;
         }
         try { await generate(tool, { runAll }); }
-        catch (error) { if (error === done) return; throw error; }
+        catch (error) { if (error === done) {return;} throw error; }
         throw Error("No emission batch for " + name);
     }
     const { compareForms } = await generator("forms/programs");
@@ -256,25 +256,25 @@ async function generated(engine, log) {
     for (const [kind, fixture] of [["sequence"], ["task", tasks]]) {
         await group(kind + "/forms", (c, o) => compareForms(c, 40, o, fixture && closing));
         await group(kind + "/releases", (c, o) => compareReleases(c, 80, o, fixture));
-        for (const n of [null, 200]) await group(kind + "/chains/" + (n ?? "default"),
-            (c, o) => compareChains(c, chains, o, fixture, n));
+        for (const n of [null, 200]) {await group(kind + "/chains/" + (n ?? "default"),
+            (c, o) => compareChains(c, chains, o, fixture, n));}
         await group(kind + "/trees", (c, o) => compareTrees(c, 40, o, fixture));
     }
     await group("constants", (await generator("constants")).compareConstants);
     await group("unions", (await generator("unions")).compareUnions);
     const { compareCombinations } = await generator("combinations");
-    for (const thread of [false, true]) await group("combinations/" + thread, (c, o) => compareCombinations(c, thread, o));
+    for (const thread of [false, true]) {await group("combinations/" + thread, (c, o) => compareCombinations(c, thread, o));}
     const { inputs } = await generator("inputs");
-    for (const count of [40, 300]) await group("inputs/" + count, (c, o) => inputs(c, { count, start: 1 }, o));
+    for (const count of [40, 300]) {await group("inputs/" + count, (c, o) => inputs(c, { count, start: 1 }, o));}
     await otherGenerators(group);
 }
 
 async function otherGenerators(group) {
     const { checkConditions, conditions } = await generator("conditions");
     for (const row of conditions({ count: 400, step: 97, first: 0 }))
-        await group("conditions/" + row[0], (c, o) => checkConditions(c, row, o));
+        {await group("conditions/" + row[0], (c, o) => checkConditions(c, row, o));}
     const { groups, runPairs } = await generator("pairs");
-    for (const row of groups({ from: 0 })) await group("pairs/" + row[0], (c, o) => runPairs(c, row, true, o));
+    for (const row of groups({ from: 0 })) {await group("pairs/" + row[0], (c, o) => runPairs(c, row, true, o));}
     const { givenAway } = await generator("given-away");
     await group("given-away", (c, o) => givenAway(c, 8, o));
     const { numberBounds } = await generator("number-bounds");
@@ -351,21 +351,21 @@ async function install(folder, target, provider) {
     // Source checkouts omit the native binaries that prepack adds. Only the compiler inputs are needed.
     for (const path of ["package.json", ...files]) {
         if (existsSync(join(provider, path)))
-            cpSync(join(provider, path), join(folder, "node_modules", name, path), { recursive: true });
+            {cpSync(join(provider, path), join(folder, "node_modules", name, path), { recursive: true });}
     }
-    if (target === "rust") rustClient(folder, id);
-    if (target === "csharp") csharpClient(folder, id);
+    if (target === "rust") {rustClient(folder, id);}
+    if (target === "csharp") {csharpClient(folder, id);}
 }
 
 function libraryRoot(name) {
-    if (name === "globals") return join(root, "libs/modules/js");
-    if (name === "node") return join(root, "libs/modules/node");
+    if (name === "globals") {return join(root, "libs/modules/js");}
+    if (name === "node") {return join(root, "libs/modules/node");}
     return join(root, "libs/packages", name);
 }
 
 function libraryCases(name) {
     const source = join(libraryRoot(name), "test/cases");
-    if (name === "simd") return ["lanes.ts", "values.ts"].map(file => [file, read(join(root, "libs/packages/simd/test", file))]);
+    if (name === "simd") {return ["lanes.ts", "values.ts"].map(file => [file, read(join(root, "libs/packages/simd/test", file))]);}
     return readdirSync(source, { recursive: true }).filter(file => file.endsWith(".ts")).sort()
         .map(file => [file, read(join(source, file))]);
 }
@@ -375,7 +375,7 @@ function emitClient(folder, target, command, source) {
     try {
         execFileSync(process.execPath, [command, "build"], { cwd: folder, stdio: "pipe", timeout: 180000 });
     } catch (error) {
-        if (error.signal || error.status === null) throw error;
+        if (error.signal || error.status === null) {throw error;}
         return { error: String(error.stderr) + String(error.stdout) };
     }
     const output = join(folder, "out", target);
@@ -396,12 +396,12 @@ async function libraries(target, log, folder) {
         const config = JSON.parse(read(join(provider, "tsonic.json")));
         const programs = libraryCases(name), supported = config.targets.includes(target);
         assert.ok(programs.length);
-        if (supported) await install(client, target, provider);
+        if (supported) {await install(client, target, provider);}
         const arena = name === "pointers" ? read(join(provider, "test/arena.ts")) : null;
-        if (supported && arena) write(join(client, "src/arena.ts"), arena);
+        if (supported && arena) {write(join(client, "src/arena.ts"), arena);}
         for (const [path, text] of programs) {
             const modules = [{ path: "src/main.ts", text }];
-            if (arena) modules.push({ path: "src/arena.ts", text: arena });
+            if (arena) {modules.push({ path: "src/arena.ts", text: arena });}
             const result = supported ? emitClient(client, target, command, text) : { unsupported: config.targets };
             log.add(name + "/" + path, log.store(record({ modules }, result)));
         }
@@ -410,7 +410,7 @@ async function libraries(target, log, folder) {
 }
 
 function selected(value, choices) {
-    if (value === undefined) return choices;
+    if (value === undefined) {return choices;}
     assert.ok(choices.includes(value), "Expected one of " + choices.join(", "));
     return [value];
 }
@@ -428,10 +428,10 @@ for (const target of selected(values.target, ["js", "mojo", "rust", "csharp"])) 
             continue;
         }
         const log = recorder(folder);
-        if (set === "libraries") await libraries(target, log, folder);
-        if (set === "shared") await shared(engine, log);
-        if (set === "generated") await generated(engine, log);
+        if (set === "libraries") {await libraries(target, log, folder);}
+        if (set === "shared") {await shared(engine, log);}
+        if (set === "generated") {await generated(engine, log);}
         log.finish();
-        if (baseline) compareAll(folder, baseline, folder);
+        if (baseline) {compareAll(folder, baseline, folder);}
     }
 }

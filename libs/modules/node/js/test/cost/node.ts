@@ -16,7 +16,7 @@ async function stream(): Task<uint32> {
     let total: uint32 = 0;
     while (true) {
         const chunk = await input.read();
-        if (chunk === null) break;
+        if (chunk === null) {break;}
         total += chunk.len();
         await output.write(move(chunk));
     }
@@ -32,7 +32,7 @@ function events(): uint32 {
     const a = emitter.on("message", move((n: uint32): void => { left.value.store(left.value.load() + n); }));
     const b = emitter.on("message", move((n: uint32): void => { right.value.store(right.value.load() + n); }));
     for (let i: uint32 = 0; i < 200000; i += 1) {
-        if (!emitter.emit("message", i % 7)) throw new Error("listener");
+        if (!emitter.emit("message", i % 7)) {throw new Error("listener");}
     }
     a.close();
     b.close();
@@ -44,12 +44,12 @@ function paths(name: string): uint32 {
     for (let i: uint32 = 0; i < 50000; i += 1) {
         if (name === "path") {
             const path = normalize("/srv/site/../public//assets/./style.css");
-            if (path !== "/srv/public/assets/style.css") throw new Error(path);
+            if (path !== "/srv/public/assets/style.css") {throw new Error(path);}
             total += path.byteCount();
         } else {
             const url = new URL("https://example.org/docs/../guide/start?section=1#top");
             const path = url.pathname();
-            if (url.hostname() !== "example.org" || path !== "/guide/start") throw new Error(path);
+            if (url.hostname() !== "example.org" || path !== "/guide/start") {throw new Error(path);}
             total += path.byteCount();
         }
     }
@@ -67,8 +67,8 @@ function digest(input: Slice<uint8>, keyed: boolean): uint32 {
             let mac = createHmac("sha256", key);
             mac.update(input);
             value = mac.digest("hex");
-        } else value = hash("sha256", input);
-        if (value !== expected) throw new Error("digest");
+        } else {value = hash("sha256", input);}
+        if (value !== expected) {throw new Error("digest");}
         total += value.byteCount();
     }
     return total;
@@ -92,24 +92,24 @@ export async function bench(name: string): Task<void> {
     } else if (name === "walk") {
         for (let i: uint32 = 0; i < 128; i += 1) {
             const names = readdirSync("tree", options);
-            if (names.len() !== 264) throw new Error("entry count");
-            for (const path of names) total += path.byteCount();
+            if (names.len() !== 264) {throw new Error("entry count");}
+            for (const path of names) {total += path.byteCount();}
         }
     } else if (name === "buffer") {
         for (let i: uint32 = 0; i < 1000; i += 1) {
             const bytes = Buffer.from(text, "utf8");
-            if (bytes.len() !== data.len() || bytes[i] !== data[i]) throw new Error("buffer");
+            if (bytes.len() !== data.len() || bytes[i] !== data[i]) {throw new Error("buffer");}
             total += bytes.len();
         }
     } else if (name === "gzip") {
         for (let i: uint32 = 0; i < 1000; i += 1) {
             const bytes = gzipSync(data);
-            if (bytes[0] !== 31 || bytes[1] !== 139) throw new Error("gzip");
+            if (bytes[0] !== 31 || bytes[1] !== 139) {throw new Error("gzip");}
             total += bytes.len();
         }
-    } else if (name === "hash" || name === "hmac") total = digest(data, name === "hmac");
-    else if (name === "events") total = events();
-    else if (name === "path" || name === "url") total = paths(name);
-    else throw new Error("unknown case");
+    } else if (name === "hash" || name === "hmac") {total = digest(data, name === "hmac");}
+    else if (name === "events") {total = events();}
+    else if (name === "path" || name === "url") {total = paths(name);}
+    else {throw new Error("unknown case");}
     stdout().write(`${hrtime() - start} ${total}\n`);
 }

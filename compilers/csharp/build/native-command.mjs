@@ -11,7 +11,7 @@ async function generated(folder) {
     const out = join(folder,"out/csharp");
     const tree = new Map();
     for (const file of (await readdir(out,{recursive:true,withFileTypes:true}))) {
-        if (!file.isFile()) continue;
+        if (!file.isFile()) {continue;}
         const path = join(file.parentPath,file.name);
         tree.set(path.slice(out.length + 1),await readFile(path));
     }
@@ -22,7 +22,7 @@ async function generated(folder) {
 function compare(expected, actual) {
     assert.deepEqual([...actual.keys()].sort(),[...expected.keys()].sort());
     for (const [name,bytes] of actual) {
-        if (!bytes.equals(expected.get(name))) throw new Error("Generation differs at " + name);
+        if (!bytes.equals(expected.get(name))) {throw new Error("Generation differs at " + name);}
     }
 }
 
@@ -55,8 +55,8 @@ async function build(bootstrap, provider, destination) {
             cwd,stdio:"inherit",env:{...process.env,TSONIC_CSHARP_RUNTIME:runtime}
         });
         const actual = await generated(cwd);
-        if (expected) compare(expected,actual);
-        else expected = actual;
+        if (expected) {compare(expected,actual);}
+        else {expected = actual;}
         const install = join(destination,"install-" + round);
         command = [await publish(cwd,install,runtime)];
     }
@@ -64,5 +64,5 @@ async function build(bootstrap, provider, destination) {
 }
 
 const [bootstrap,provider,destination] = process.argv.slice(2);
-if (!destination) throw new Error("Expected JS bootstrap entry, node-csharp and a fresh destination");
+if (!destination) {throw new Error("Expected JS bootstrap entry, node-csharp and a fresh destination");}
 await build(await realpath(bootstrap),await realpath(provider),resolve(destination));

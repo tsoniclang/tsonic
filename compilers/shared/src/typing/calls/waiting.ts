@@ -28,9 +28,9 @@ function arrowAt(context: Context, node: NodeId): ArrowSite | null {
     let arrow = site;
     let moving = false;
     if (is<Call>(data)) {
-        if (data.inputs.count !== 1 || data.typeArguments !== null) return null;
+        if (data.inputs.count !== 1 || data.typeArguments !== null) {return null;}
         const target = context.bindings.callTarget(site);
-        if (!is<CoreDeclaration>(target) || !target.isMoveOperation()) return null;
+        if (!is<CoreDeclaration>(target) || !target.isMoveOperation()) {return null;}
         arrow = ungroup(syntax, syntax.child(site, data.inputs.first));
         moving = true;
     }
@@ -45,23 +45,23 @@ export function waitingArrow(context: Context, node: NodeId): ArrowSite | null {
 
 export function waiting(context: Context, target: PartialCall | Overloads, invocation: Invocation, position: uint32): Waiting | null {
     const syntax = context.bindings.syntax();
-    if (position === 0 && invocation.base !== null) return null;
+    if (position === 0 && invocation.base !== null) {return null;}
     // The operator has already put each typed operand on the stack, including a refused destination.
     const operator = invocation.operator;
-    if (operator !== null && (position === 0 ? operator.left : operator.right) !== null) return null;
+    if (operator !== null && (position === 0 ? operator.left : operator.right) !== null) {return null;}
     const node = invocation.argument(context.bindings, position);
     const number = writtenNumber(syntax, node);
-    if (number !== null) return number;
+    if (number !== null) {return number;}
     if (is<ArrayLiteral>(syntax.production(ungroup(syntax, node)))) {
-        if (!is<Call | Construct>(syntax.production(invocation.call))) return null;
+        if (!is<Call | Construct>(syntax.production(invocation.call))) {return null;}
         const known = is<PartialCall>(target) && !context.headers.types().open(invocation.place(context, target, position).type);
         return known ? null : new ArraySite(node);
     }
     const site = arrowAt(context, node);
-    if (site === null) return null;
+    if (site === null) {return null;}
     // An overload can have more inputs than an arrow whose parts are all written.
-    if (!is<PartialCall>(target)) return site;
+    if (!is<PartialCall>(target)) {return site;}
     const input = invocation.place(context, target, position).type;
-    if (!context.headers.types().open(input)) return null;
+    if (!context.headers.types().open(input)) {return null;}
     return complete(context, site.arrow) && !hasLonger(context, site.arrow, input) ? null : site;
 }

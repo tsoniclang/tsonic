@@ -22,7 +22,7 @@ export function requestError(error) {
 
 export function headerPairsOf(headers) {
     const result = [];
-    for (const [name, value] of headers) result.push({ name, value });
+    for (const [name, value] of headers) {result.push({ name, value });}
     return result;
 }
 
@@ -46,7 +46,7 @@ export function bodyStream(wrapper) {
 }
 
 export function beginBody(wrapper, kind) {
-    if (wrapper.canceled) throw cancellationError(wrapper);
+    if (wrapper.canceled) {throw cancellationError(wrapper);}
     if (wrapper.used && !(kind === "chunk" && wrapper.consumer === "chunk")) {
         throw new Error("ERR_BODY_USED: The body has already been used");
     }
@@ -55,7 +55,7 @@ export function beginBody(wrapper, kind) {
 }
 
 export function cancelWrapper(wrapper, message) {
-    if (wrapper.canceled) return;
+    if (wrapper.canceled) {return;}
     wrapper.canceled = true;
     wrapper.cancelMessage = message;
     wrapper.used = true;
@@ -70,8 +70,8 @@ export function cancelWrapper(wrapper, message) {
 }
 
 export async function readChunkFrom(wrapper) {
-    if (wrapper.canceled) throw cancellationError(wrapper);
-    if (wrapper.eof) return { done: true, value: null };
+    if (wrapper.canceled) {throw cancellationError(wrapper);}
+    if (wrapper.eof) {return { done: true, value: null };}
     if (wrapper.reader === null) {
         const stream = bodyStream(wrapper);
         if (stream === null) {
@@ -84,10 +84,10 @@ export async function readChunkFrom(wrapper) {
     try {
         result = await wrapper.reader.read();
     } catch (error) {
-        if (wrapper.canceled) throw cancellationError(wrapper);
+        if (wrapper.canceled) {throw cancellationError(wrapper);}
         throw new Error(errorText(error, "Body read failed"));
     }
-    if (wrapper.canceled) throw cancellationError(wrapper);
+    if (wrapper.canceled) {throw cancellationError(wrapper);}
     if (result.done) {
         wrapper.eof = true;
         return { done: true, value: null };
@@ -99,11 +99,11 @@ export async function* bodyIterable(wrapper) {
     try {
         for (;;) {
             const chunk = await readChunkFrom(wrapper);
-            if (chunk.done) return;
+            if (chunk.done) {return;}
             yield chunk.value;
         }
     } finally {
-        if (!wrapper.eof) cancelWrapper(wrapper, "");
+        if (!wrapper.eof) {cancelWrapper(wrapper, "");}
     }
 }
 
@@ -113,7 +113,7 @@ export async function readAllFrom(wrapper) {
     let total = 0;
     for (;;) {
         const result = await readChunkFrom(wrapper);
-        if (result.done) break;
+        if (result.done) {break;}
         chunks.push(result.value);
         total += result.value.length;
     }

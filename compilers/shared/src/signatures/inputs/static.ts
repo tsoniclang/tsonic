@@ -24,13 +24,13 @@ export function staticLiteral(syntax: Syntax, types: mut<Types>, node: NodeId, d
         return types.kind(domain).same(kindBoolean) ? types.constant(truth(form.same(staticTrueArgument))) : null;
     }
     const kind = numeric(types.kind(domain));
-    if (kind === null || floating(kind)) return null;
+    if (kind === null || floating(kind)) {return null;}
     const negative = is<NegativeArgument>(form);
     const text = is<NegativeArgument>(form) ? form.magnitude.of(node) : node;
     const span = syntax.span(text);
-    if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return null;
+    if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) {return null;}
     let literal = new Literal(false);
-    if (!readLiteral(literal, syntax.fileOf(text).parsed.unit().text(), span.start(), span.end())) return null;
+    if (!readLiteral(literal, syntax.fileOf(text).parsed.unit().text(), span.start(), span.end())) {return null;}
     const bits = encodeLiteral(literal, negative, kind);
     return bits === null ? null : types.constant(Scalar.number(kind, bits));
 }

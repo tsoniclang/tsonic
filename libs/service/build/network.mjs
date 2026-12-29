@@ -1,6 +1,6 @@
 // Add these roots to the Rust project. Only the package builder uses the other fields.
 export function network({ resolution = false, sockets = false }) {
-    if (!resolution && !sockets) throw Error("Choose resolution, sockets or both");
+    if (!resolution && !sockets) {throw Error("Choose resolution, sockets or both");}
     const roots = {};
     const sources = { "network/types": "src/network/types.ts", "bridge/values": "src/bridge/values.ts" };
     const readers = {};

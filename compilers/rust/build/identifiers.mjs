@@ -1,7 +1,7 @@
 // Rust uses XID_Start and XID_Continue. Tsonic source identifiers use different sets.
 import { writeFile } from "node:fs/promises";
 const { rangesOf, version } = await import(new URL("../scripts/unicode.mjs", import.meta.resolve("@tsonic/host/build")));
-if (process.versions.unicode !== version || version !== "17.0") throw Error("Review Rust identifier tables");
+if (process.versions.unicode !== version || version !== "17.0") {throw Error("Review Rust identifier tables");}
 
 function table(property) {
     const check = property === "unstable" ? { test: c => c.normalize("NFC") !== c } : new RegExp("\\p{" + property + "}", "u");
@@ -21,22 +21,22 @@ const code = c => digits(c.codePointAt(0));
 const starters = new Set(), tails = new Set(), marks = [];
 const ordered = s => s.normalize("NFD") === s;
 for (let n = 0; n <= 0x10ffff; ++n) {
-    if (n >= 0xac00 && n <= 0xd7a3) continue; // Hangul is algorithmic.
+    if (n >= 0xac00 && n <= 0xd7a3) {continue;} // Hangul is algorithmic.
     const c = String.fromCodePoint(n);
-    if (!/\p{XID_Continue}/u.test(c) || c.normalize("NFC") !== c) continue;
+    if (!/\p{XID_Continue}/u.test(c) || c.normalize("NFC") !== c) {continue;}
     const d = [...c.normalize("NFD")];
     if (d.length > 1) {
         starters.add(d[0]);
         starters.add(c);
-        for (const mark of d.slice(1)) tails.add(mark);
+        for (const mark of d.slice(1)) {tails.add(mark);}
     }
     // Class 240 before a mark or class 1 after it detects every nonzero class.
-    if (/\p{Mark}/u.test(c) && d.length === 1 && (!ordered("\u0345" + c) || !ordered(c + "\u0334"))) marks.push(c);
+    if (/\p{Mark}/u.test(c) && d.length === 1 && (!ordered("\u0345" + c) || !ordered(c + "\u0334"))) {marks.push(c);}
 }
 const order = new Map();
 let rank = 0, prior;
 for (const mark of marks.sort((a, b) => !ordered(a + b) ? 1 : !ordered(b + a) ? -1 : 0)) {
-    if (!prior || !ordered(mark + prior)) ++rank;
+    if (!prior || !ordered(mark + prior)) {++rank;}
     order.set(mark, rank);
     prior = mark;
 }
@@ -44,7 +44,7 @@ const classes = marks.map(c => code(c) + digits(order.get(c), 2)).sort().join(""
 let pairs = "", offsets = "";
 for (const first of [...starters].sort((a,b) => a.codePointAt(0) - b.codePointAt(0))) {
     const second = [...tails].filter(c => (first + c).normalize("NFC") !== first + c).map(code);
-    if (!second.length) continue;
+    if (!second.length) {continue;}
     offsets += code(first) + digits(pairs.length) + digits(second.length, 2);
     pairs += second.join("");
 }

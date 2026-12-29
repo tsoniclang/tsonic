@@ -45,13 +45,13 @@ export class OutputModules {
         this.rows = createList<OutputModule>();
         this.positions = zeros(count);
         let groups = zeros(count);
-        for (let i: uint32 = 0; i < order.homes.count(); i += 1) groups.replace(order.homes.at(i).position, 1);
+        for (let i: uint32 = 0; i < order.homes.count(); i += 1) {groups.replace(order.homes.at(i).position, 1);}
         for (let i: uint32 = 0; i < order.constants.count(); i += 1) {
-            if (order.constants.at(i) !== 0) groups.replace(program.constant(new Id<ModuleConstantKey>(i)).module.position, 1);
+            if (order.constants.at(i) !== 0) {groups.replace(program.constant(new Id<ModuleConstantKey>(i)).module.position, 1);}
         }
         for (let position: uint32 = 0; position < structs.count(); position += 1) {
             const module = structs.row(position).module;
-            if (module !== null) groups.replace(module.position, 1);
+            if (module !== null) {groups.replace(module.position, 1);}
         }
         // A structural alias has no generated type of its own. Keep its messages with the source module.
         let aliases = new IdList<Attribute>();
@@ -59,20 +59,20 @@ export class OutputModules {
             const id = rowAt(order.selection.attributes, i);
             const row = program.attributes.at(id);
             const marker = row.core;
-            if (marker === null || !marker.same(attrDeprecated)) continue;
-            if (!row.place.same(attrRecord) && !(row.place.same(attrField) && row.member !== "")) continue;
+            if (marker === null || !marker.same(attrDeprecated)) {continue;}
+            if (!row.place.same(attrRecord) && !(row.place.same(attrField) && row.member !== "")) {continue;}
             groups.replace(program.site(row.subject).module.position, 1);
             aliases.append(new Id<Attribute>(id));
         }
         // A file cannot have the name of a folder beside it.
         let known = new TextIndex(0xffff_fff0);
         for (let position: uint32 = 0; position < count; position += 1) {
-            if (groups.at(position) === 0) continue;
+            if (groups.at(position) === 0) {continue;}
             const row = program.module(new Id<ModuleKey>(position));
             folders(known, pathOf(row.packageInstance, row.name));
         }
         for (let position: uint32 = 0; position < count; position += 1) {
-            if (groups.at(position) === 0) continue;
+            if (groups.at(position) === 0) {continue;}
             const id = new Id<ModuleKey>(position);
             const row = program.module(id);
             const file = rowCount(this.rows);
@@ -90,20 +90,20 @@ export class OutputModules {
 
     private members(this: mut<OutputModules>, program: Program, order: OutputOrder): void {
         for (let i: uint32 = 0; i < program.instances(); i += 1) {
-            if (!order.selection.index.body(i)) continue;
+            if (!order.selection.index.body(i)) {continue;}
             const id = new Id<InstanceKey>(i);
             const file = this.position(program.instance(id).module);
             editRow(this.rows, file).functions.append(id);
         }
         for (let i: uint32 = 0; i < order.constants.count(); i += 1) {
-            if (order.constants.at(i) === 0) continue;
+            if (order.constants.at(i) === 0) {continue;}
             const id = new Id<ModuleConstantKey>(i);
             const file = this.position(program.constant(id).module);
             editRow(this.rows, file).constants.append(id);
         }
         for (let position: uint32 = 0; position < order.bodies.count(); position += 1) {
             const body = order.bodies.at(position);
-            if (body < program.instances()) continue;
+            if (body < program.instances()) {continue;}
             const file = this.position(order.homes.at(position));
             editRow(this.rows, file).closures.append(new Id<ClosureKey>(body - program.instances()));
         }
@@ -114,7 +114,7 @@ export class OutputModules {
 
     private position(module: ModuleId): uint32 {
         const position = this.positions.at(module.position);
-        if (position === 0) throw new Error("A module without output");
+        if (position === 0) {throw new Error("A module without output");}
         return position - 1;
     }
 
@@ -123,7 +123,7 @@ export class OutputModules {
 
 function freePath(known: mut<TextIndex>, wanted: string): string {
     let path = wanted;
-    for (let number: uint32 = 1; known.lookup(path) !== null; number += 1) path = concat(concat(wanted, "_"), decimal(number));
+    for (let number: uint32 = 1; known.lookup(path) !== null; number += 1) {path = concat(concat(wanted, "_"), decimal(number));}
     known.intern(path);
     return path;
 }

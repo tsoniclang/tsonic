@@ -19,7 +19,7 @@ export function sound(context: Context, left: TypedExpression, right: TypedExpre
     const first = types.kind(left.type).same(kindString);
     const other = first ? right : left;
     const kind = types.kind(other.type);
-    if (kind.same(kindString) || kind.same(kindChar) || kind.same(kindNever)) return true;
+    if (kind.same(kindString) || kind.same(kindChar) || kind.same(kindNever)) {return true;}
     invalidOperand(context, other, term(context, types.existingPrimitive(kindString)), first ? left.node : right.node, reports);
     return false;
 }
@@ -45,7 +45,7 @@ export function woven(context: Context, rows: mut<TypedRows>, node: NodeId, part
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
         const value: TypedExpression = rows.expressions.at(parts.at(position));
         const kind = types.kind(value.type);
-        if (is<Faulty>(value.meaning)) valid = false;
+        if (is<Faulty>(value.meaning)) {valid = false;}
         else if (!kind.numeric() && !kind.same(kindString) && !kind.same(kindBoolean) && !kind.same(kindChar) && !kind.same(kindNever)) {
             invalidOperand(context, value, "Scalar", null, reports);
             valid = false;

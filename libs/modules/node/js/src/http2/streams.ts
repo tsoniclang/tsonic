@@ -177,9 +177,9 @@ export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamSt
             let ticket: WaitTicket;
             {
                 let guard = state.value.lock();
-                if (guard.value.headers !== null) return headersFromNative(guard.value.headers);
+                if (guard.value.headers !== null) {return headersFromNative(guard.value.headers);}
                 const failure = guard.value.failure;
-                if (failure !== null) throw new Error(failure);
+                if (failure !== null) {throw new Error(failure);}
                 ticket = guard.value.waiters.add();
             }
             try {

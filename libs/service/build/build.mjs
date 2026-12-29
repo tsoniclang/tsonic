@@ -11,8 +11,8 @@ const json = file => JSON.parse(readFileSync(file, "utf8"));
 const copy = (source, destination) => cpSync(source, destination, { recursive: true, force: false, errorOnExist: true });
 
 function machine() {
-    if (process.platform === "linux" && process.arch === "x64") return "linux";
-    if (process.platform === "darwin" && process.arch === "arm64") return "macos";
+    if (process.platform === "linux" && process.arch === "x64") {return "linux";}
+    if (process.platform === "darwin" && process.arch === "arm64") {return "macos";}
     throw Error("The platform service requires Linux x64 or macOS arm64");
 }
 
@@ -34,8 +34,8 @@ function install(producer, rust, stageBackend) {
         }
         mkdirSync(folder);
         const files = ["package.json", "tsonic.json", "src"];
-        if (name === "platform-rust") files.push("Cargo.toml", "Cargo.lock");
-        for (const file of files) copy(join(source, file), join(folder, file));
+        if (name === "platform-rust") {files.push("Cargo.toml", "Cargo.lock");}
+        for (const file of files) {copy(join(source, file), join(folder, file));}
     }
     return join(packages, "platform-rust");
 }
@@ -69,6 +69,6 @@ export async function buildService(checkout, destination) {
 }
 
 if (import.meta.main) {
-    if (process.argv.length !== 4) throw Error("Usage: node service/build.mjs RUST_DIRECTORY NEW_DIRECTORY");
+    if (process.argv.length !== 4) {throw Error("Usage: node service/build.mjs RUST_DIRECTORY NEW_DIRECTORY");}
     console.log(JSON.stringify(await buildService(process.argv[2], process.argv[3])));
 }

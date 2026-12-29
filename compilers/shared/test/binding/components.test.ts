@@ -13,7 +13,7 @@ test("all three-unit dependency graphs group exactly the mutually reachable modu
         const rows = keys.map((key, from) => {
             const lines = ["export type Flag = boolean;"];
             for (const [to, dependency] of keys.entries()) {
-                if (!edge(from, to)) continue;
+                if (!edge(from, to)) {continue;}
                 lines.push('import type { Flag as Flag' + to + ' } from "./' + dependency.module + '.js";');
             }
             return { key, bytes: lines.join("\n"), logical: key.module + ".ts" };
@@ -36,12 +36,12 @@ test("all three-unit dependency graphs group exactly the mutually reachable modu
         assert.equal(syntax.file(defaults).parsed.unit().key().module, "lang:defaults");
         assert.equal(order.get(defaults), 0);
         for (const [from, source] of order) {
-            if (from === defaults) continue;
+            if (from === defaults) {continue;}
             assert.ok(source > 0);
             for (const [to, target] of order) {
-                if (to === defaults) continue;
+                if (to === defaults) {continue;}
                 assert.equal(source === target, reaches(from, to) && reaches(to, from), "cycle " + mask);
-                if (edge(from, to)) assert.ok(target <= source, "order " + mask);
+                if (edge(from, to)) {assert.ok(target <= source, "order " + mask);}
             }
         }
     }

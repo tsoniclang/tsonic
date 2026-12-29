@@ -90,7 +90,7 @@ export class Lists {
 
     private link(this: mut<Lists>, step: Id<ListStep>, rest: ListId): ListId {
         const known = this.longer.lookup(step.position, rest.position);
-        if (known !== null) return new Id<ListRow>(known);
+        if (known !== null) {return new Id<ListRow>(known);}
         const list = this.rows.add(new ListRow(step, rest));
         this.longer.insert(step.position, rest.position, list.position);
         return list;
@@ -115,7 +115,7 @@ export class Lists {
     }
 
     fork(this: mut<Lists>, flag: SubjectId, first: ListId, second: ListId): ListId {
-        if (first.same(second)) return first;
+        if (first.same(second)) {return first;}
         const fresh = this.flags.count();
         const seen = this.flags.insert(flag.position, first.position, fresh);
         const pair = seen === null ? fresh : seen;
@@ -126,8 +126,8 @@ export class Lists {
 
     // All steps of the first list, and then the second list.
     append(this: mut<Lists>, first: ListId, rest: ListId): ListId {
-        if (first.same(noReleases())) return rest;
-        if (rest.same(noReleases())) return first;
+        if (first.same(noReleases())) {return rest;}
+        if (rest.same(noReleases())) {return first;}
         let steps = new IdList<ListStep>();
         let at: ListRow = this.rows.at(first);
         while (at.step !== null && at.rest !== null) {

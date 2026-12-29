@@ -71,15 +71,15 @@ export class Plan implements Entries {
     // `path` is that of the file for all targets, from the package.
     entry(this: mut<Plan>, path: TextValue, name: string): void {
         const module = moduleIn(this.source, path.text);
-        if (module === null) this.strays.add(path.at);
-        else this.entries.add(new Entry(module, path.at, name));
+        if (module === null) {this.strays.add(path.at);}
+        else {this.entries.add(new Entry(module, path.at, name));}
     }
 
     // The selected output system. Portable targets leave this open.
     system(this: mut<Plan>, name: string): void {
-        if (name !== "linux" && name !== "macos") throw new Error("Expected linux or macos");
+        if (name !== "linux" && name !== "macos") {throw new Error("Expected linux or macos");}
         const linux = name === "linux";
-        if (this.linux !== null && this.linux !== linux) throw new Error("Multiple target systems");
+        if (this.linux !== null && this.linux !== linux) {throw new Error("Multiple target systems");}
         this.linux = linux;
     }
 
@@ -92,7 +92,7 @@ export class Plan implements Entries {
     }
 
     private paths(instance: string): borrow<PackagePaths, this> {
-        if (!this.packages.has(instance)) throw new Error(`Unknown package instance ${instance}`);
+        if (!this.packages.has(instance)) {throw new Error(`Unknown package instance ${instance}`);}
         return this.packages[instance];
     }
 

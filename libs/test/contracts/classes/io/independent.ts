@@ -6,5 +6,5 @@ class Lease<T> {
 export function main(): void {
     const bytes: uint8[] = [1, 2, 3];
     const held = new Lease<uint8[]>(bytes);
-    if (held.file()[1] !== 2) throw new Error("Loan");
+    if (held.file()[1] !== 2) {throw new Error("Loan");}
 }

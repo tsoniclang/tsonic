@@ -31,27 +31,27 @@ function hiddenInputs(folder, internal = []) {
     const available = new Set();
     const inputs = new Map();
     function types(node, into, reverse) {
-        if (!node) return;
+        if (!node) {return;}
         // Callback inputs flow the other way. For example a library can
         // supply a value to an observer without returning it to its caller.
         if (ts.isFunctionTypeNode(node)) {
-            for (const p of node.parameters) types(p.type, reverse, into);
+            for (const p of node.parameters) {types(p.type, reverse, into);}
             types(node.type, into, reverse);
             return;
         }
         if (ts.isTypeReferenceNode(node)) {
             const symbol = resolve(checker.getSymbolAtLocation(node.typeName));
             const nominal = ts.SymbolFlags.Class | ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias;
-            if (symbol?.declarations?.length && (symbol.flags & nominal)) into.add(symbol);
+            if (symbol?.declarations?.length && (symbol.flags & nominal)) {into.add(symbol);}
         }
         ts.forEachChild(node, child => types(child, into, reverse));
     }
     function signature(decl) {
-        if (decl.modifiers?.some(m => m.kind === ts.SyntaxKind.PrivateKeyword)) return;
+        if (decl.modifiers?.some(m => m.kind === ts.SyntaxKind.PrivateKeyword)) {return;}
         const needed = new Set();
         types(decl.type, available, needed);
         for (const p of decl.parameters ?? []) {
-            if (p.name.getText() === "this") continue;
+            if (p.name.getText() === "this") {continue;}
             types(p.type, needed, available);
         }
         if (needed.size) {
@@ -61,19 +61,19 @@ function hiddenInputs(folder, internal = []) {
     }
     for (const path of paths) {
         const module = checker.getSymbolAtLocation(project.getSourceFile(path));
-        if (!module) continue;
+        if (!module) {continue;}
         for (const exported of checker.getExportsOfModule(module)) {
             const symbol = resolve(exported);
             available.add(symbol);
             for (const decl of symbol.declarations ?? []) {
-                if (ts.isClassDeclaration(decl) || ts.isInterfaceDeclaration(decl)) decl.members.forEach(signature);
-                else signature(decl);
+                if (ts.isClassDeclaration(decl) || ts.isInterfaceDeclaration(decl)) {decl.members.forEach(signature);}
+                else {signature(decl);}
             }
         }
     }
     const hidden = new Set();
     for (const [key, needed] of inputs) {
-        if ([...needed].some(type => !available.has(type))) hidden.add(key);
+        if ([...needed].some(type => !available.has(type))) {hidden.add(key);}
     }
     return hidden;
 }
@@ -91,8 +91,8 @@ async function uses(root, clients) {
         const project = await collect(api, true, [main], { source, library, others });
         const program = accepted(api, project);
         for (const { indirect, ...use } of api.clientUses(program, main.instance)) {
-            if (use.instance !== name) continue;
-            if (indirect && !hidden.has(use.module + ":" + use.start)) continue;
+            if (use.instance !== name) {continue;}
+            if (indirect && !hidden.has(use.module + ":" + use.start)) {continue;}
             found.set(JSON.stringify(use), use);
         }
     }

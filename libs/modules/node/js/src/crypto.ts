@@ -101,7 +101,7 @@ export function pbkdf2Sync(password: Slice<uint8>, salt: Slice<uint8>, iteration
 }
 
 function checkSize(count: uint32): void {
-    if (count > 2147483647) throw new Error("ERR_OUT_OF_RANGE: random byte length");
+    if (count > 2147483647) {throw new Error("ERR_OUT_OF_RANGE: random byte length");}
 }
 
 export function randomBytes(count: uint32): uint8[] {
@@ -125,6 +125,6 @@ export function randomUUID(): string { return uuidText(); }
 export function randomInt(max: uint32): uint32 { return randomInt(0, max); }
 
 export function randomInt(min: uint32, max: uint32): uint32 {
-    if (min >= max) throw new Error("ERR_OUT_OF_RANGE: empty random range");
+    if (min >= max) {throw new Error("ERR_OUT_OF_RANGE: empty random range");}
     return integer(min, max);
 }

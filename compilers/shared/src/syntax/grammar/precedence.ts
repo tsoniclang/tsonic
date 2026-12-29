@@ -54,57 +54,57 @@ export function matches(operation: Operation, delimiter: Delimiter): boolean {
 }
 
 export function binary(kind: Terminal): BinaryOperator | null {
-    if (kind.same(tokenPlus)) return binaryAdd;
-    if (kind.same(tokenMinus)) return binarySubtract;
-    if (kind.same(tokenStar)) return binaryMultiply;
-    if (kind.same(tokenSlash)) return binaryDivide;
-    if (kind.same(tokenPercent)) return binaryRemainder;
-    if (kind.same(tokenPower)) return binaryPower;
-    if (kind.same(tokenPipe)) return binaryBitOr;
-    if (kind.same(tokenAmp)) return binaryBitAnd;
-    if (kind.same(tokenXor)) return binaryBitXor;
-    if (kind.same(tokenShiftLeft)) return binaryShiftLeft;
-    if (kind.same(tokenShiftRight)) return binaryShiftRight;
-    if (kind.same(tokenShiftRightUnsigned)) return binaryShiftRightUnsigned;
-    if (kind.same(tokenLess)) return binaryLess;
-    if (kind.same(tokenLessEqual)) return binaryLessEqual;
-    if (kind.same(tokenGreater)) return binaryGreater;
-    if (kind.same(tokenGreaterEqual)) return binaryGreaterEqual;
-    if (kind.same(tokenEqual)) return binaryStrictEqual;
-    if (kind.same(tokenNotEqual)) return binaryStrictNotEqual;
-    if (kind.same(tokenAnd)) return binaryLogicalAnd;
-    if (kind.same(tokenOr)) return binaryLogicalOr;
-    if (kind.same(tokenCoalesce)) return binaryCoalesce;
+    if (kind.same(tokenPlus)) {return binaryAdd;}
+    if (kind.same(tokenMinus)) {return binarySubtract;}
+    if (kind.same(tokenStar)) {return binaryMultiply;}
+    if (kind.same(tokenSlash)) {return binaryDivide;}
+    if (kind.same(tokenPercent)) {return binaryRemainder;}
+    if (kind.same(tokenPower)) {return binaryPower;}
+    if (kind.same(tokenPipe)) {return binaryBitOr;}
+    if (kind.same(tokenAmp)) {return binaryBitAnd;}
+    if (kind.same(tokenXor)) {return binaryBitXor;}
+    if (kind.same(tokenShiftLeft)) {return binaryShiftLeft;}
+    if (kind.same(tokenShiftRight)) {return binaryShiftRight;}
+    if (kind.same(tokenShiftRightUnsigned)) {return binaryShiftRightUnsigned;}
+    if (kind.same(tokenLess)) {return binaryLess;}
+    if (kind.same(tokenLessEqual)) {return binaryLessEqual;}
+    if (kind.same(tokenGreater)) {return binaryGreater;}
+    if (kind.same(tokenGreaterEqual)) {return binaryGreaterEqual;}
+    if (kind.same(tokenEqual)) {return binaryStrictEqual;}
+    if (kind.same(tokenNotEqual)) {return binaryStrictNotEqual;}
+    if (kind.same(tokenAnd)) {return binaryLogicalAnd;}
+    if (kind.same(tokenOr)) {return binaryLogicalOr;}
+    if (kind.same(tokenCoalesce)) {return binaryCoalesce;}
     return null;
 }
 
 export function priority(form: Operation): uint32 {
-    if (is<CallHead>(form)) return 0;
-    if (is<ArrowHead | AssignmentOperator>(form)) return 1;
-    if (is<Delimiter>(form)) return form.same(openConditional) ? 1 : 0;
-    if (is<UnaryOperator>(form)) return form.same(unaryGroupedExpression) ? 0 : 12;
-    if (form.same(binaryCoalesce) || form.same(binaryLogicalOr)) return 2;
-    if (form.same(binaryLogicalAnd)) return 3;
-    if (form.same(binaryBitOr)) return 4;
-    if (form.same(binaryBitXor)) return 5;
-    if (form.same(binaryBitAnd)) return 6;
-    if (form.same(binaryStrictEqual) || form.same(binaryStrictNotEqual)) return 7;
-    if (form.same(binaryLess) || form.same(binaryLessEqual) || form.same(binaryGreater) || form.same(binaryGreaterEqual)) return 8;
-    if (form.same(binaryShiftLeft) || form.same(binaryShiftRight) || form.same(binaryShiftRightUnsigned)) return 9;
-    if (form.same(binaryAdd) || form.same(binarySubtract)) return 10;
-    if (form.same(binaryMultiply) || form.same(binaryDivide) || form.same(binaryRemainder)) return 11;
-    if (form.same(binaryPower)) return 13;
+    if (is<CallHead>(form)) {return 0;}
+    if (is<ArrowHead | AssignmentOperator>(form)) {return 1;}
+    if (is<Delimiter>(form)) {return form.same(openConditional) ? 1 : 0;}
+    if (is<UnaryOperator>(form)) {return form.same(unaryGroupedExpression) ? 0 : 12;}
+    if (form.same(binaryCoalesce) || form.same(binaryLogicalOr)) {return 2;}
+    if (form.same(binaryLogicalAnd)) {return 3;}
+    if (form.same(binaryBitOr)) {return 4;}
+    if (form.same(binaryBitXor)) {return 5;}
+    if (form.same(binaryBitAnd)) {return 6;}
+    if (form.same(binaryStrictEqual) || form.same(binaryStrictNotEqual)) {return 7;}
+    if (form.same(binaryLess) || form.same(binaryLessEqual) || form.same(binaryGreater) || form.same(binaryGreaterEqual)) {return 8;}
+    if (form.same(binaryShiftLeft) || form.same(binaryShiftRight) || form.same(binaryShiftRightUnsigned)) {return 9;}
+    if (form.same(binaryAdd) || form.same(binarySubtract)) {return 10;}
+    if (form.same(binaryMultiply) || form.same(binaryDivide) || form.same(binaryRemainder)) {return 11;}
+    if (form.same(binaryPower)) {return 13;}
     throw new Error("Expected expression operator");
 }
 
 export function prefix(scanner: Scanner): UnaryOperator | null {
-    if (keyword(scanner, "await")) return unaryAwait;
+    if (keyword(scanner, "await")) {return unaryAwait;}
     const kind = scanner.kind();
-    if (kind.same(tokenLParen)) return unaryGroupedExpression;
-    if (kind.same(tokenBang)) return unaryLogicalNot;
-    if (kind.same(tokenTilde)) return unaryComplement;
-    if (kind.same(tokenPlus)) return unaryPlus;
-    if (kind.same(tokenMinus)) return unaryMinus;
+    if (kind.same(tokenLParen)) {return unaryGroupedExpression;}
+    if (kind.same(tokenBang)) {return unaryLogicalNot;}
+    if (kind.same(tokenTilde)) {return unaryComplement;}
+    if (kind.same(tokenPlus)) {return unaryPlus;}
+    if (kind.same(tokenMinus)) {return unaryMinus;}
     return null;
 }
 
@@ -122,6 +122,6 @@ export function signedPower(top: Operation, next: BinaryOperator): boolean {
 }
 
 export function mixedCoalescing(top: Operation, next: BinaryOperator): boolean {
-    if (!is<BinaryOperator>(top)) return false;
+    if (!is<BinaryOperator>(top)) {return false;}
     return (top.same(binaryCoalesce) && logical(next)) || (next.same(binaryCoalesce) && logical(top));
 }

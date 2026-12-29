@@ -15,7 +15,7 @@ const later = (line: string) => line.endsWith("// not built");
 
 function kindsOf(text: string): string[] | null {
     const unit = unitOf(text), reports = reportsFor(unit), file = parseModule(unit, reports);
-    if (file === null || reports.errorCount() !== 0) return null;
+    if (file === null || reports.errorCount() !== 0) {return null;}
     const tree = syntaxFor(file), root = tree.file(0).root(), found = [tree.kind(root)], open = [root];
     for (let node = open.pop(); node !== undefined; node = open.pop()) {
         for (let slot = 0; slot < tree.childCount(node); slot += 1) {

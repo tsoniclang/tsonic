@@ -14,19 +14,19 @@ function bytes(text: string): uint8[] {
     for (const character of text) {
         const c = character.code;
         const nibble = c <= 57 ? c - 48 : c - 87;
-        if (first) high = nibble << 4;
-        else result.push(uint8(high | nibble));
+        if (first) {high = nibble << 4;}
+        else {result.push(uint8(high | nibble));}
         first = !first;
     }
-    if (!first) throw new Error("Odd hex length");
+    if (!first) {throw new Error("Odd hex length");}
     return move(result);
 }
 
 function check(label: string, value: Slice<uint8>, hex: string): void {
     const expected = bytes(hex);
-    if (value.len() !== expected.len()) throw new Error(label + " length");
+    if (value.len() !== expected.len()) {throw new Error(label + " length");}
     for (let i: uint32 = 0; i < value.len(); i += 1) {
-        if (value[i] !== expected[i]) throw new Error(label);
+        if (value[i] !== expected[i]) {throw new Error(label);}
     }
 }
 
@@ -131,7 +131,7 @@ function derivations(): void {
     try { const value = mac("unknown", key, salt); } catch (e) { caught += 1; }
     try { const value = hkdf("unknown", key, salt, info, 0); } catch (e) { caught += 1; }
     try { const value = pbkdf2("unknown", key, salt, 1, 0); } catch (e) { caught += 1; }
-    if (caught !== 6) throw new Error("invalid input");
+    if (caught !== 6) {throw new Error("invalid input");}
     check("HKDF empty", hkdf("sha256", key, salt, info, 0), "");
     check("PBKDF2 empty", pbkdf2("sha256", key, salt, 1, 0), "");
 }
@@ -142,8 +142,8 @@ function comparison(): void {
     const first: uint8[] = [255, 1, 2, 3];
     const last: uint8[] = [0, 1, 2, 255];
     const empty: uint8[] = [];
-    if (!timingSafeEqual(empty, empty) || !timingSafeEqual(left, same)) throw new Error("equal");
-    if (timingSafeEqual(left, first) || timingSafeEqual(left, last)) throw new Error("different");
+    if (!timingSafeEqual(empty, empty) || !timingSafeEqual(left, same)) {throw new Error("equal");}
+    if (timingSafeEqual(left, first) || timingSafeEqual(left, last)) {throw new Error("different");}
     try { const value = timingSafeEqual(left, empty); }
     catch (e) { return; }
     throw new Error("different lengths");
@@ -195,17 +195,17 @@ function branchVectors(): void {
 // Fill a partial block, process a run of complete blocks and retain a new tail.
 function windows(): void {
     let input: uint8[] = [];
-    for (let i: uint32 = 0; i < 773; i += 1) input.push(uint8((i * 31) & 255));
+    for (let i: uint32 = 0; i < 773; i += 1) {input.push(uint8((i * 31) & 255));}
     for (const name of ["md5", "sha1", "sha256", "sha384", "sha512"]) {
         let state = new Engine(name);
         state.update(input.slice(1, 14));
         state.update(input.slice(14, 772));
         let other = state.copy();
         const expected = digest(name, input.slice(1, 772));
-        if (!timingSafeEqual(state.digest(), expected)) throw new Error(name + " window");
+        if (!timingSafeEqual(state.digest(), expected)) {throw new Error(name + " window");}
         other.update(input.slice(772, 773));
-        if (!timingSafeEqual(other.digest(), digest(name, input.slice(1, 773)))) throw new Error(name + " tail");
-        if (!timingSafeEqual(state.digest(), expected)) throw new Error(name + " snapshot");
+        if (!timingSafeEqual(other.digest(), digest(name, input.slice(1, 773)))) {throw new Error(name + " tail");}
+        if (!timingSafeEqual(state.digest(), expected)) {throw new Error(name + " snapshot");}
     }
 }
 
@@ -227,7 +227,7 @@ export function main(): void {
     check("fixed parts", value.digest(), abc);
     let million = new Sha256();
     let chunk = new uint8[1000]();
-    for (let i: uint32 = 0; i < 1000; i += 1) chunk[i] = 97;
-    for (let i: uint32 = 0; i < 1000; i += 1) million.update(chunk);
+    for (let i: uint32 = 0; i < 1000; i += 1) {chunk[i] = 97;}
+    for (let i: uint32 = 0; i < 1000; i += 1) {million.update(chunk);}
     check("million", million.digest(), "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
 }

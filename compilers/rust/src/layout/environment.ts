@@ -24,7 +24,7 @@ export function walks(program: Program, releasing: Releasing, id: ClosureId): bo
     const body: borrow<Body> = program.closure(id).code.body;
     for (let i: uint32 = 0; i < body.captures.count; i += 1) {
         const slot = body.slot(body.at(body.captures, i));
-        if (slot.content.owned() && releasing.group(slot.type) !== null) return true;
+        if (slot.content.owned() && releasing.group(slot.type) !== null) {return true;}
     }
     return false;
 }
@@ -38,22 +38,22 @@ const checked: uint32 = 3;
 function representation(program: Program, selected: Selection, type: TypeId, owner: Releasing, driver: boolean): uint32 {
     const once = program.callableOnce(type);
     let form: uint32 = simple;
-    if (!once && (selected.contents.group(type) !== null || !ordinary(program, type))) return 0;
+    if (!once && (selected.contents.group(type) !== null || !ordinary(program, type))) {return 0;}
     const parts: borrow<TypeContents> = selected.contents;
     for (let cursor = parts.first(type); cursor !== 0; cursor = parts.next(cursor)) {
         const edge = parts.edge(cursor);
         const path = edge.path;
-        if (!is<CapturePart>(path) || !selected.index.body(selected.bodies.closure(path.closure))) continue;
-        if (once) return checked;
+        if (!is<CapturePart>(path) || !selected.index.body(selected.bodies.closure(path.closure))) {continue;}
+        if (once) {return checked;}
         const body = program.closure(path.closure).form;
         const kind = program.types.kind(edge.type);
         const access = edge.access;
-        if (body.waits || body.yields || access === null) return 0;
+        if (body.waits || body.yields || access === null) {return 0;}
         const scalar = kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean);
-        if (access.read() && scalar) continue;
-        if (!access.owned() || owner.group(edge.type) !== null || parts.containsLoan(edge.type)) return 0;
-        if (!driver && (parts.finish(edge.type) || owner.has(edge.type))) return 0;
-        if (owner.has(edge.type)) form = checked;
+        if (access.read() && scalar) {continue;}
+        if (!access.owned() || owner.group(edge.type) !== null || parts.containsLoan(edge.type)) {return 0;}
+        if (!driver && (parts.finish(edge.type) || owner.has(edge.type))) {return 0;}
+        if (owner.has(edge.type)) {form = checked;}
     }
     return form;
 }
@@ -83,7 +83,7 @@ export class Environments {
 
     inherited(type: TypeId): boolean {
         for (let i: uint32 = 0; i < this.views.count(); i += 1) {
-            if (this.views.rightAt(i) === type.position) return true;
+            if (this.views.rightAt(i) === type.position) {return true;}
         }
         return false;
     }
@@ -95,7 +95,7 @@ export class Environments {
             const parent = this.views.leftAt(i);
             const child = this.views.rightAt(i);
             for (let j: uint32 = 0; j < this.views.count(); j += 1) {
-                if (this.views.leftAt(j) !== child) continue;
+                if (this.views.leftAt(j) !== child) {continue;}
                 const source = this.views.rightAt(j);
                 this.views.insert(parent, source, 0);
             }
@@ -115,26 +115,26 @@ export class Environments {
         this.shared = zeros(selected.bodies.count);
         for (let i: uint32 = 0; i < program.values(); i += 1) {
             const id = new Id<Constant>(i);
-            if (!selected.index.constant(id)) continue;
+            if (!selected.index.constant(id)) {continue;}
             const value = program.value(id);
-            if (is<CallableConstant>(value) && is<Id<ExternalKey>>(value.target)) this.stored.replace(value.type.position, handle);
+            if (is<CallableConstant>(value) && is<Id<ExternalKey>>(value.target)) {this.stored.replace(value.type.position, handle);}
         }
         // One arrow can have both a stored producer and a local one
         // whose capture changes. They must agree on the receiver.
         for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
-            if (!selected.index.body(i)) continue;
+            if (!selected.index.body(i)) {continue;}
             const code = selected.bodies.code(program, i);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const op = code.body.row(id).operation;
                 if (is<Widen>(op) && !op.from.same(op.to)) {
                     const to = program.types.kind(op.to);
                     const from = program.types.kind(op.from);
-                    if (to.same(kindCallable) && from.same(kindCallable)) this.suppliers.insert(op.to.position, op.from.position, 1);
-                    if (to.same(kindInterface) && from.same(kindInterface)) this.views.insert(op.to.position, op.from.position, 1);
+                    if (to.same(kindCallable) && from.same(kindCallable)) {this.suppliers.insert(op.to.position, op.from.position, 1);}
+                    if (to.same(kindInterface) && from.same(kindInterface)) {this.views.insert(op.to.position, op.from.position, 1);}
                 }
                 if (is<ClosureBuild>(op) && op.exclusive) {
                     const type = program.closure(op.body).type;
-                    if (!program.callableOnce(type)) this.stored.replace(type.position, handle);
+                    if (!program.callableOnce(type)) {this.stored.replace(type.position, handle);}
                 }
             }
         }
@@ -142,9 +142,9 @@ export class Environments {
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
             const row = rowAt(selected.demand, i);
             const type = row.subject;
-            if (!is<Id<TypeRow>>(type) || row.reason !== "Type" || !program.types.kind(type).same(kindCallable)) continue;
+            if (!is<Id<TypeRow>>(type) || row.reason !== "Type" || !program.types.kind(type).same(kindCallable)) {continue;}
             const qualified = program.threadQualified(type, sendable) || program.threadQualified(type, shareable);
-            if (!qualified && !program.callableOnce(type) && selected.outside.crosses(type)) continue;
+            if (!qualified && !program.callableOnce(type) && selected.outside.crosses(type)) {continue;}
             this.include(program, selected, type, representation(program, selected, type, releasing, qualified));
         }
     }
@@ -160,14 +160,14 @@ export class Environments {
     }
 
     private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId, form: uint32): void {
-        if (form === 0 || this.stored.at(type.position) !== 0) return;
+        if (form === 0 || this.stored.at(type.position) !== 0) {return;}
         this.stored.replace(type.position, form);
         const parts: borrow<TypeContents> = selected.contents;
         for (let cursor = parts.first(type); cursor !== 0; cursor = parts.next(cursor)) {
             const path = parts.edge(cursor).path;
-            if (!is<CapturePart>(path)) continue;
+            if (!is<CapturePart>(path)) {continue;}
             const body = selected.bodies.closure(path.closure);
-            if (this.shared.at(body) !== checked) this.shared.replace(body, form);
+            if (this.shared.at(body) !== checked) {this.shared.replace(body, form);}
         }
     }
 

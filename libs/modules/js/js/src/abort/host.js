@@ -2,7 +2,7 @@ import { keep } from "../subscriptions/kept.mjs";
 // Owns the JavaScript natives for AbortController, AbortSignal and abort listener tokens.
 
 export function nativeAbortSignalReason(signal) {
-    if (!signal.aborted) return null;
+    if (!signal.aborted) {return null;}
     const reason = signal.reason;
     return typeof reason === "string" ? reason : reason.name;
 }
@@ -20,7 +20,7 @@ export function nativeAbortSignalOnAbort(signal, listener) {
 }
 
 export function nativeAbortListenerRemove(token) {
-    if (token.signal === null) return;
+    if (token.signal === null) {return;}
     token.signal.removeEventListener("abort", token.handler);
     token.signal = null;
     token.handler = null;

@@ -13,9 +13,9 @@ export async function readCase(name) { return JSON.parse(await readFile(file(nam
 
 // A name selects a case or a whole group.
 export function selected(names, choices) {
-    if (choices.length === 0) return names;
+    if (choices.length === 0) {return names;}
     for (const choice of choices) {
-        if (!names.some(name => name === choice || name.startsWith(choice + "/"))) throw new Error("No such case: " + choice);
+        if (!names.some(name => name === choice || name.startsWith(choice + "/"))) {throw new Error("No such case: " + choice);}
     }
     return names.filter(name => choices.some(choice => name === choice || name.startsWith(choice + "/")));
 }

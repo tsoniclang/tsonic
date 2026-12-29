@@ -17,11 +17,11 @@ function snapshot(root, separate, prefix = "") {
     for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
         const path = prefix + entry.name;
         if (entry.isDirectory()) {
-            if (separate(path)) continue;
-            if (entry.name === "node_modules" || entry.name === ".pixi") continue;
-            if (!prefix && [".analysis", ".temp", "dist", "target"].includes(path)) continue;
+            if (separate(path)) {continue;}
+            if (entry.name === "node_modules" || entry.name === ".pixi") {continue;}
+            if (!prefix && [".analysis", ".temp", "dist", "target"].includes(path)) {continue;}
             files.push(...snapshot(root, separate, path + "/"));
-        } else if (nativeSource(path)) files.push(path);
+        } else if (nativeSource(path)) {files.push(path);}
     }
     return files;
 }
@@ -30,7 +30,7 @@ function paths(root, separate) {
     const repository = resolve(import.meta.dirname, "../../../..");
     const local = relative(repository, root).replaceAll("\\", "/");
     const component = /^(?:libs(?:\/modules\/(?:js|node)\/(?:js|native))?|compilers\/(?:js|csharp|mojo|rust))$/.test(local);
-    if (!existsSync(join(component ? repository : root, ".git"))) return snapshot(root, separate);
+    if (!existsSync(join(component ? repository : root, ".git"))) {return snapshot(root, separate);}
     // Include new files before git add. A tracked file remains visible even if ignored later.
     const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
@@ -43,7 +43,7 @@ export function nativeFiles(root, separate = () => false) {
         assert.ok(lstatSync(file).isFile(), path + " must be a regular file");
         const bytes = readFileSync(file);
         let lines = bytes.length > 0 && bytes.at(-1) !== 10 ? 1 : 0;
-        for (const byte of bytes) if (byte === 10) lines += 1;
+        for (const byte of bytes) {if (byte === 10) {lines += 1;}}
         return [path, lines, createHash("sha256").update(bytes).digest("hex")];
     });
 }

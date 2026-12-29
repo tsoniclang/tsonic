@@ -28,7 +28,7 @@ test("a Node description is local to each importing package", context => {
     assert.equal(rows.length, 2);
     assert.notEqual(rows[0].instance, rows[1].instance);
     assert.notEqual(rows[0].content, rows[1].content);
-    for (const row of rows) assert.equal(row.module, "node:fs");
+    for (const row of rows) {assert.equal(row.module, "node:fs");}
 });
 
 test("two packages with one name are two libraries, also with one version", context => {

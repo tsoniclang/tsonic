@@ -32,11 +32,11 @@ export class Closures {
         let local = zeros(code.body.operationCount());
         for (let i: uint32 = 0; i < local.count(); i += 1) {
             const id = new Id<OperationRow>(i);
-            if (!code.reached(id)) continue;
+            if (!code.reached(id)) {continue;}
             const row = code.body.row(id).operation;
-            if (!is<ClosureBuild>(row) || row.captures.count === 0 || !frame.uses.stays.inside(program, id)) continue;
-            if (frame.layout.environments.transferred(frame.uses.body, row.result.position)) continue;
-            if (frame.layout.environments.typed(code.body.slot(row.result).type)) continue;
+            if (!is<ClosureBuild>(row) || row.captures.count === 0 || !frame.uses.stays.inside(program, id)) {continue;}
+            if (frame.layout.environments.transferred(frame.uses.body, row.result.position)) {continue;}
+            if (frame.layout.environments.typed(code.body.slot(row.result).type)) {continue;}
             const name = tree.bindings.add(new Binding(0, "capture", false, null));
             const environment = new Type(environmentName(row.body), null, null, null);
             statements.append(tree.addStatement(new Storage(new Parameter(name, environment), false)));
@@ -48,9 +48,9 @@ export class Closures {
     make(tree: mut<Tree>, program: Program, code: Verified, operation: OperationId): Assign | null {
         const frame = this.frame;
         const row = code.body.row(operation).operation;
-        if (!is<ClosureBuild>(row)) return null;
+        if (!is<ClosureBuild>(row)) {return null;}
         const body = program.closure(row.body);
-        if (row.captures.count !== body.code.body.captures.count) return null;
+        if (row.captures.count !== body.code.body.captures.count) {return null;}
         const id = body.type;
         const selection: borrow<Selection> = frame.layout.selection;
         const selected = selection.bodies.closure(row.body);
@@ -62,13 +62,13 @@ export class Closures {
         const form = native ? new ArrowForm(!job, carrier, false, false, false) : frame.layout.arrow(program, id);
         const arity = new Arity(body.signature.inputs.count, valueExecutor(selection, id), bodyExecutor(selection, selected));
         const value = new FunctionValue(arrowPath(id), closureName(row.body), arity, effect, form);
-        if (row.captures.count === 0) return new Assign(frame.name(row.result), tree.expressions.add(value));
-        if (!job && form.typed && !form.bound && !form.once) tree.usage.store(value.alias);
+        if (row.captures.count === 0) {return new Assign(frame.name(row.result), tree.expressions.add(value));}
+        if (!job && form.typed && !form.bound && !form.once) {tree.usage.store(value.alias);}
         let fields = new IdList<Initializer>();
         for (let i: uint32 = 0; i < row.captures.count; i += 1) {
             const field = code.body.capture(code.body.at(row.captures, i));
             const input = taken(tree, frame, program, field.value);
-            if (input === null) return null;
+            if (input === null) {return null;}
             const slot = body.code.body.slot(body.code.body.at(body.code.body.captures, i));
             const capturedJob = frame.layout.environments.job(selected, body.code.body.at(body.code.body.captures, i).position);
             const loan = (job || capturedJob) && pointer(program, slot.type, slot.content, frame.layout);

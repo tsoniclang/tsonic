@@ -109,7 +109,7 @@ test("unions: widening, tests, payloads and narrower unions", () => {
 });
 
 test("a union is converted to one that has the active arm", () => {
-    for (const held of ["number", "text", "absence"]) for (const loan of [true, false]) {
+    for (const held of ["number", "text", "absence"]) {for (const loan of [true, false]) {
         const program = new Program(), { int32, text, absence, truth } = program, to = program.union(int32, absence), other = program.union(int32, text, absence);
         const known = { number: [int32, program.number(4)], text: [text, program.textValue("x")], absence: [absence, program.absent()] }[held];
         const run = () => result(program, truth, code => {
@@ -119,9 +119,9 @@ test("a union is converted to one that has the active arm", () => {
             const made = code.widen(code.temporary(to, content), other, value);
             return code.testArm(code.temporary(truth), loan ? [made, target(to)] : [made], known[0]);
         });
-        if (held === "text") assert.throws(run, /not in the new union/);
-        else assert.equal(run(), true);
-    }
+        if (held === "text") {assert.throws(run, /not in the new union/);}
+        else {assert.equal(run(), true);}
+    }}
 });
 
 test("a loan that is widened shows its referent as the arm", () => {
@@ -231,7 +231,7 @@ test("the zero of each type, and an array without one", () => {
         const program = new Program(), union = text ? program.union(program.text, program.absence) : program.union(program.truth, program.text), two = program.array(union, 2), name = program[first];
         assert.equal(result(program, program.truth, code => {
             const it = text ? code.fill(code.temporary(two)) : code.local(union);
-            if (!text) code.writeConstant([it], program.aggregate(union, [program.textValue("x")]));
+            if (!text) {code.writeConstant([it], program.aggregate(union, [program.textValue("x")]));}
             return code.testArm(code.temporary(program.truth), text ? [it, fixed(program.number(1, "uint32"), union)] : [it], name);
         }), true);
     }
@@ -263,8 +263,8 @@ test("a constant has the lists of its inner arrays, dense or filled", () => {
         code.write([it], code.fill(code.temporary(outer)));
         for (const position of [7, 2, 13, 4, 11]) {
             const value = values[position], made = code.temporary(inner);
-            if (Array.isArray(value)) code.items(made, value.map(number => ({ constant: program.number(number) })));
-            else code.copy(made, code.constantPlace(program.constant("list" + position, inner, list(value.filled)), inner));
+            if (Array.isArray(value)) {code.items(made, value.map(number => ({ constant: program.number(number) })));}
+            else {code.copy(made, code.constantPlace(program.constant("list" + position, inner, list(value.filled)), inner));}
             code.write([it, at(position)], code.widen(code.temporary(maybe), inner, made));
         }
         return [it];
@@ -314,7 +314,7 @@ test("a loan of a union can be copied, and the zero of a constant has an arm and
 });
 
 test("only the arm that is active can be used, also as a smaller union", () => {
-    for (const used of ["number", "text", "absence", "small", "other", "none"]) for (const held of ["memory", "constant"]) {
+    for (const used of ["number", "text", "absence", "small", "other", "none"]) {for (const held of ["memory", "constant"]) {
         const program = new Program(), { int32, text, absence } = program, small = program.union(int32, absence), other = program.union(text, absence), large = program.union(int32, text, absence);
         const type = { number: int32, text, absence, small, other, none: small }[used], it = program.constant("known", large, program.aggregate(large, [used === "none" ? program.absent() : program.number(4)]));
         // `none` is an absence that is reached through the smaller union.
@@ -326,13 +326,13 @@ test("only the arm that is active can be used, also as a smaller union", () => {
             code.copy(code.temporary(type === small ? last : type), [...root, ...steps]);
             return slot(code, int32, 1);
         });
-        if (["number", "small", "none"].includes(used)) assert.equal(run(), 1);
-        else assert.throws(run, /arm is not active/, used);
-    }
+        if (["number", "small", "none"].includes(used)) {assert.equal(run(), 1);}
+        else {assert.throws(run, /arm is not active/, used);}
+    }}
 });
 
 test("an index outside of an object is an error of the compiler", () => {
-    for (const filled of [true, false]) for (const [index, fits] of [[2, true], [3, false], [4, false]]) {
+    for (const filled of [true, false]) {for (const [index, fits] of [[2, true], [3, false], [4, false]]) {
         const program = new Program(), { int32 } = program, three = program.array(int32, 3);
         const run = () => result(program, int32, code => {
             const it = filled ? code.fill(code.temporary(three)) : code.items(code.temporary(three), [0, 0, 0].map(value => ({ constant: program.number(value) })));
@@ -340,9 +340,9 @@ test("an index outside of an object is an error of the compiler", () => {
             const behind = code.items(code.temporary(three), [1, 2, 3].map(value => ({ constant: program.number(value) })));
             return code.compute(code.temporary(int32), "Add", [it, fixed(program.number(index, "uint32"), int32)], [behind, fixed(program.number(0, "uint32"), int32)]);
         });
-        if (fits) assert.equal(run(), 1);
-        else assert.throws(run, /No such/, String(index));
-    }
+        if (fits) {assert.equal(run(), 1);}
+        else {assert.throws(run, /No such/, String(index));}
+    }}
 });
 
 test("each operand can be a module constant that is needed first", () => {

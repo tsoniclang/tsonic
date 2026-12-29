@@ -105,7 +105,7 @@ function shortNames(config: ParseArgsOptionsConfig): Map<string, string> {
             if (short.offset16(short.end()) !== 1) {
                 throw new Error("ERR_INVALID_ARG_VALUE: A short option name must be one character");
             }
-            if (!byShort.containsKey(short)) byShort.set(short, name);
+            if (!byShort.containsKey(short)) {byShort.set(short, name);}
         }
     }
     return move(byShort);
@@ -136,7 +136,7 @@ function longOption(
         recordValue(values, name, value, multiple);
     } else if (needsValue) {
         recordValue(values, name, followingValue(args, index, strict, "--" + name), multiple);
-        if (index + 1 < args.len()) return index + 2;
+        if (index + 1 < args.len()) {return index + 2;}
     } else {
         recordValue(values, name, "true", multiple);
     }
@@ -155,11 +155,11 @@ function shortOptions(
     let pos = nextPosition(arg, arg.textStart());
     while (true) {
         const after = pos.next();
-        if (after === null) break;
+        if (after === null) {break;}
         const ch = arg.slice(pos, after);
         const name = byShort.get(ch);
         if (name === null) {
-            if (strict) throw new Error("ERR_PARSE_ARGS_UNKNOWN_OPTION: Unknown option '-" + ch + "'");
+            if (strict) {throw new Error("ERR_PARSE_ARGS_UNKNOWN_OPTION: Unknown option '-" + ch + "'");}
             recordValue(values, ch, "true", false);
         } else {
             const option = config.options[name];
@@ -169,7 +169,7 @@ function shortOptions(
                     recordValue(values, name, arg.slice(after, arg.end()), multiple);
                 } else {
                     recordValue(values, name, followingValue(args, index, strict, "-" + ch), multiple);
-                    if (index + 1 < args.len()) return index + 2;
+                    if (index + 1 < args.len()) {return index + 2;}
                 }
                 break;
             }
@@ -182,7 +182,7 @@ function shortOptions(
 
 function followingValue(args: Slice<string>, index: uint32, strict: boolean, flag: string): string {
     if (index + 1 >= args.len()) {
-        if (!strict) return "true";
+        if (!strict) {return "true";}
         throw new Error("ERR_PARSE_ARGS_INVALID_OPTION_VALUE: Missing argument for " + flag);
     }
     const value = args[index + 1];

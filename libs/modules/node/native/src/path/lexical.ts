@@ -4,9 +4,9 @@ import { ParsedPath } from "./parts";
 
 // The extension of a last part, with its point.
 export function extensionOf(name: string): string {
-    if (name === "..") return "";
+    if (name === "..") {return "";}
     const dot = name.findLast(".");
-    if (dot === null || dot.compare(name.textStart()) === 0) return "";
+    if (dot === null || dot.compare(name.textStart()) === 0) {return "";}
     return name.slice(dot);
 }
 
@@ -16,11 +16,11 @@ export function formatted(path: ParsedPath, separator: string): string {
     let base = path.base;
     if (base.isEmpty()) {
         let ext = path.ext;
-        if (!ext.isEmpty() && !ext.startsWith(".")) ext = "." + ext;
+        if (!ext.isEmpty() && !ext.startsWith(".")) {ext = "." + ext;}
         base = path.name + ext;
     }
-    if (dir.isEmpty()) return base;
-    if (dir === path.root) return dir + base;
+    if (dir.isEmpty()) {return base;}
+    if (dir === path.root) {return dir + base;}
     return dir + separator + base;
 }
 
@@ -28,18 +28,18 @@ export function formatted(path: ParsedPath, separator: string): string {
 export function reduced(path: string, above: boolean, rooted: boolean, trailing: boolean): string {
     let kept: string[] = [];
     for (const part of path.split("/")) {
-        if (part.isEmpty() || part === ".") continue;
+        if (part.isEmpty() || part === ".") {continue;}
         if (part === "..") {
             if (kept.len() !== 0 && kept[kept.len() - 1] !== "..") {
                 kept.pop();
                 continue;
             }
-            if (!above) continue;
+            if (!above) {continue;}
         }
         kept.push(part);
     }
     const root = rooted ? "/" : "";
-    if (kept.len() === 0) return root;
+    if (kept.len() === 0) {return root;}
     const joined = kept.join("/");
     return root + joined + (trailing ? "/" : "");
 }
@@ -47,10 +47,10 @@ export function reduced(path: string, above: boolean, rooted: boolean, trailing:
 // Node keeps trailing separators when a longer suffix matches the whole component.
 export function withoutSuffix(path: string, start: Position, end: Position, suffix: string): string {
     const name = path.slice(start, end);
-    if (suffix.isEmpty()) return name;
-    if (suffix === path) return "";
-    if (name === suffix) return name;
-    if (name.endsWith(suffix)) return name.slice(name.textStart(), name.findLast(suffix) ?? name.textEnd());
-    if (suffix.endsWith(name) && suffix.byteCount() <= path.byteCount()) return path.slice(start);
+    if (suffix.isEmpty()) {return name;}
+    if (suffix === path) {return "";}
+    if (name === suffix) {return name;}
+    if (name.endsWith(suffix)) {return name.slice(name.textStart(), name.findLast(suffix) ?? name.textEnd());}
+    if (suffix.endsWith(name) && suffix.byteCount() <= path.byteCount()) {return path.slice(start);}
     return name;
 }

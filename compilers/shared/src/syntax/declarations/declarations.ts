@@ -41,22 +41,22 @@ class Parser {
     parse(this: owned<Parser>, unit: owned<UnitSource>, reports: mut<Reports>): FileTree | null {
         let builder = new SyntaxBuilder();
         let complete = true;
-        if (!this.scanner.scan(reports)) return null;
+        if (!this.scanner.scan(reports)) {return null;}
         while (!this.scanner.kind().same(tokenEnd)) {
             if (!this.declaration(builder, reports)) {
-                if (reports.stopped()) return null;
+                if (reports.stopped()) {return null;}
                 complete = false;
-                if (!this.recover(reports)) break;
+                if (!this.recover(reports)) {break;}
             }
         }
-        if (reports.stopped()) return null;
+        if (reports.stopped()) {return null;}
         return builder.finish(move(unit), complete, reports);
     }
 
     private typeHead(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
         if (builtin(this.scanner) !== null) {
             const issue = Finding.expectedName(issueSYN05, this.scanner.span(), null, "BindingName", this.scanner.spelling());
-            if (reports.report(move(issue))) this.scanner.scan(reports);
+            if (reports.report(move(issue))) {this.scanner.scan(reports);}
             return false;
         }
         return binding(this.scanner, events, reports);
@@ -65,11 +65,11 @@ class Parser {
     private alias(this: mut<Parser>, builder: mut<SyntaxBuilder>, start: uint32, exported: boolean, reports: mut<Reports>): boolean {
         let events = new Completions();
         const name = events.nextChild(0);
-        if (!this.typeHead(events, reports)) return false;
+        if (!this.typeHead(events, reports)) {return false;}
         const types = this.scanner.kind().same(tokenLess) ? events.nextChild(0) : null;
-        if (types !== null && !typeParameters(this.scanner, events, true, reports)) return false;
-        if (!this.scanner.kind().same(tokenAssign)) return failure(this.scanner, reports, "Assign", "TypeAlias");
-        if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "TypeAlias", 0)) return false;
+        if (types !== null && !typeParameters(this.scanner, events, true, reports)) {return false;}
+        if (!this.scanner.kind().same(tokenAssign)) {return failure(this.scanner, reports, "Assign", "TypeAlias");}
+        if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "TypeAlias", 0)) {return false;}
         const terminated = this.scanner.kind().same(tokenSemicolon);
         if (!terminated && !this.scanner.kind().same(tokenEnd) && !this.scanner.lineBefore()) {
             return failure(this.scanner, reports, "Semicolon", "TypeAlias");
@@ -77,22 +77,22 @@ class Parser {
         const end = terminated ? this.scanner.end() : events.lastEnd();
         const data = new TypeAlias(name, types, new Children(events, 0).last(), exported);
         events.close(data, this.scanner.range(start, end), 0);
-        if (!builder.appendItem(move(events), reports)) return false;
+        if (!builder.appendItem(move(events), reports)) {return false;}
         return !terminated || this.scanner.scan(reports);
     }
 
     private implementations(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
         const first = events.count();
         const start = this.scanner.start();
-        if (!reports.admitNodes(chargeClass, 1, this.scanner.span())) return false;
+        if (!reports.admitNodes(chargeClass, 1, this.scanner.span())) {return false;}
         while (true) {
-            if (!this.scanner.scan(reports)) return false;
+            if (!this.scanner.scan(reports)) {return false;}
             if (!this.scanner.kind().same(tokenWord) || reserved(this.scanner) || builtin(this.scanner) !== null) {
                 return failure(this.scanner, reports, "Type", "Class");
             }
-            if (!reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
-            if (!readBound(this.scanner, events, reports, "Constraint", 0)) return false;
-            if (!this.scanner.kind().same(tokenComma)) break;
+            if (!reports.admitNodes(chargeType, 1, this.scanner.span())) {return false;}
+            if (!readBound(this.scanner, events, reports, "Constraint", 0)) {return false;}
+            if (!this.scanner.kind().same(tokenComma)) {break;}
         }
         const end = events.lastEnd();
         const data = sequence(new Children(events, first), sequenceImplements);
@@ -111,40 +111,40 @@ class Parser {
             decorator = events.nextChild(0);
             let reader = new Members(this.scanner, false, this.headers);
             const site = reader.decorator(events, reports);
-            if (site === null) return false;
+            if (site === null) {return false;}
             if (!exported && this.scanner.kind().same(tokenExport)) {
                 exported = true;
-                if (!this.scanner.scan(reports)) return false;
+                if (!this.scanner.scan(reports)) {return false;}
             }
             if (this.scanner.kind().same(tokenAt)) {
                 reports.report(Finding.plain(issueBIND01, this.scanner.span(), site));
                 return false;
             }
-            if (!keyword(this.scanner, "class")) return unsupported(this.scanner, reports, "Decorator");
+            if (!keyword(this.scanner, "class")) {return unsupported(this.scanner, reports, "Decorator");}
         }
-        if (!this.scanner.scan(reports)) return false;
-        if (contract && this.scanner.lineBefore()) return failure(this.scanner, reports, "BindingName", "Interface");
+        if (!this.scanner.scan(reports)) {return false;}
+        if (contract && this.scanner.lineBefore()) {return failure(this.scanner, reports, "BindingName", "Interface");}
         const name = events.nextChild(0);
-        if (!this.typeHead(events, reports)) return false;
+        if (!this.typeHead(events, reports)) {return false;}
         const types = this.scanner.kind().same(tokenLess) ? events.nextChild(0) : null;
-        if (types !== null && !typeParameters(this.scanner, events, true, reports)) return false;
+        if (types !== null && !typeParameters(this.scanner, events, true, reports)) {return false;}
         const claims = !contract && keyword(this.scanner, "implements") ? events.nextChild(0) : null;
-        if (claims !== null && !this.implementations(events, reports)) return false;
+        if (claims !== null && !this.implementations(events, reports)) {return false;}
         const head = new ContractHeader(decorator, name, types, claims);
         const first = events.rootCount();
-        if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, reports, "LBrace", form);
-        if (!this.scanner.scan(reports)) return false;
+        if (!this.scanner.kind().same(tokenLBrace)) {return failure(this.scanner, reports, "LBrace", form);}
+        if (!this.scanner.scan(reports)) {return false;}
         while (!this.scanner.kind().same(tokenRBrace)) {
             const token = this.scanner.kind();
             const marked = token.same(tokenLBracket) || (!contract && (token.same(tokenAt) || token.same(tokenStar)));
             if (!marked && !word(token)) {
-                if (!this.scanner.kind().same(tokenEnd)) return unsupported(this.scanner, reports, form);
+                if (!this.scanner.kind().same(tokenEnd)) {return unsupported(this.scanner, reports, form);}
                 return failure(this.scanner, reports, "RBrace", form);
             }
             let members = new Members(this.scanner, external, this.headers);
             if (contract) {
-                if (!members.requirement(events, reports)) return false;
-            } else if (!members.member(events, reports)) return false;
+                if (!members.requirement(events, reports)) {return false;}
+            } else if (!members.member(events, reports)) {return false;}
         }
         const members = new Children(events, 0).from(first);
         const data = new Contract(contract ? contractInterface : external ? contractExternalClass : contractClass, head, members, exported);
@@ -154,7 +154,7 @@ class Parser {
 
     // The name of the module directive can be imported under another name.
     private directive(this: mut<Parser>): boolean {
-        if (!this.scanner.kind().same(tokenWord)) return false;
+        if (!this.scanner.kind().same(tokenWord)) {return false;}
         const start = this.scanner.bookmark();
         const call = this.scanner.preview() && (this.scanner.kind().same(tokenLParen) || this.scanner.kind().same(tokenDot));
         this.scanner.restore(start);
@@ -164,26 +164,26 @@ class Parser {
     private declaration(this: mut<Parser>, builder: mut<SyntaxBuilder>, reports: mut<Reports>): boolean {
         const start = this.scanner.start();
         if (keyword(this.scanner, "import")) {
-            if (!this.scanner.scan(reports)) return false;
+            if (!this.scanner.scan(reports)) {return false;}
             const types = keyword(this.scanner, "type");
-            if (types && !this.scanner.scan(reports)) return false;
+            if (types && !this.scanner.scan(reports)) {return false;}
             return readModuleList(this.scanner, builder, start, types ? moduleTypeImport : moduleImport, reports);
         }
         if (this.directive()) {
             let events = new Completions();
-            if (!readDirective(this.scanner, events, reports)) return false;
+            if (!readDirective(this.scanner, events, reports)) {return false;}
             const root = events.at(events.count() - 1);
             if (!is<Call>(root.data)) {
                 reports.report(Finding.plain(issueATTR01, root.span, null));
                 return false;
             }
-            if (!builder.appendItem(move(events), reports)) return false;
-            if (this.scanner.kind().same(tokenSemicolon)) return this.scanner.scan(reports);
+            if (!builder.appendItem(move(events), reports)) {return false;}
+            if (this.scanner.kind().same(tokenSemicolon)) {return this.scanner.scan(reports);}
             return this.scanner.lineBefore() || this.scanner.kind().same(tokenEnd)
                 || failure(this.scanner, reports, "Semicolon", "Declaration");
         }
         const exported = this.scanner.kind().same(tokenExport);
-        if (exported && !this.scanner.scan(reports)) return false;
+        if (exported && !this.scanner.scan(reports)) {return false;}
         if (keyword(this.scanner, "interface") || keyword(this.scanner, "class") || this.scanner.kind().same(tokenAt)) {
             return this.aggregate(builder, start, exported, false, reports);
         }
@@ -192,12 +192,12 @@ class Parser {
             return readConstant(this.scanner, events, start, exported, reports) && builder.appendItem(move(events), reports);
         }
         const types = keyword(this.scanner, "type");
-        if (types && !this.scanner.scan(reports)) return false;
+        if (types && !this.scanner.scan(reports)) {return false;}
         if (exported && (this.scanner.kind().same(tokenLBrace) || this.scanner.kind().same(tokenStar))) {
             return readModuleList(this.scanner, builder, start, types ? moduleTypeExport : moduleExportList, reports);
         }
         if (types) {
-            if (this.scanner.lineBefore()) return failure(this.scanner, reports, "BindingName", "Declaration");
+            if (this.scanner.lineBefore()) {return failure(this.scanner, reports, "BindingName", "Declaration");}
             return this.alias(builder, start, exported, reports);
         }
         return this.functionItem(builder, start, exported, reports);
@@ -208,27 +208,27 @@ class Parser {
         const external = keyword(this.scanner, "declare");
         let mark: Span | null = null;
         if (external || keyword(this.scanner, "async")) {
-            if (!external) mark = this.scanner.span();
-            if (!this.scanner.scan(reports)) return false;
-            if (this.scanner.lineBefore()) return failure(this.scanner, reports, "Function", "Declaration");
+            if (!external) {mark = this.scanner.span();}
+            if (!this.scanner.scan(reports)) {return false;}
+            if (this.scanner.lineBefore()) {return failure(this.scanner, reports, "Function", "Declaration");}
         }
-        if (external && keyword(this.scanner, "class")) return this.aggregate(builder, start, exported, true, reports);
+        if (external && keyword(this.scanner, "class")) {return this.aggregate(builder, start, exported, true, reports);}
         if (!this.scanner.kind().same(tokenFunction)) {
-            if (!this.scanner.kind().same(tokenEnd)) return unsupported(this.scanner, reports, "Declaration");
+            if (!this.scanner.kind().same(tokenEnd)) {return unsupported(this.scanner, reports, "Declaration");}
             return failure(this.scanner, reports, "Function", "Declaration");
         }
-        if (!this.scanner.scan(reports)) return false;
+        if (!this.scanner.scan(reports)) {return false;}
         const star = !external && this.scanner.kind().same(tokenStar) ? this.scanner.span() : null;
-        if (star !== null && !this.scanner.scan(reports)) return false;
+        if (star !== null && !this.scanner.scan(reports)) {return false;}
         const modifier = mark === null && star === null ? null : new FunctionModifier(mark, star);
         let events = new Completions();
         const name = this.scanner.span();
-        if (!binding(this.scanner, events, reports)) return false;
+        if (!binding(this.scanner, events, reports)) {return false;}
         let reader = new Members(this.scanner, external, this.headers);
         if (!reader.callable(routineFunction, new Opening(start, 0, plain, exported, modifier), name, events, reports)) {
             return false;
         }
-        if (!builder.appendItem(move(events), reports)) return false;
+        if (!builder.appendItem(move(events), reports)) {return false;}
         return (external && !this.scanner.kind().same(tokenSemicolon)) || this.scanner.scan(reports);
     }
 
@@ -236,9 +236,9 @@ class Parser {
     private beginsItem(this: mut<Parser>): boolean {
         const kind = this.scanner.kind();
         if (kind.same(tokenExport) || kind.same(tokenFunction) || kind.same(tokenAt) || keyword(this.scanner, "const")
-            || keyword(this.scanner, "import") || keyword(this.scanner, "class")) return true;
+            || keyword(this.scanner, "import") || keyword(this.scanner, "class")) {return true;}
         if (!keyword(this.scanner, "type") && !keyword(this.scanner, "interface") && !keyword(this.scanner, "async")
-            && !keyword(this.scanner, "declare")) return false;
+            && !keyword(this.scanner, "declare")) {return false;}
         const next = this.scanner.followingWord();
         return next !== null && !next.lineBefore && word(next.terminal);
     }
@@ -250,21 +250,21 @@ class Parser {
         let skim = new Skim(false);
         while (!this.scanner.kind().same(tokenEnd)) {
             if (this.scanner.braces === 0) {
-                if (this.beginsItem()) return true;
-                if (this.scanner.kind().same(tokenSemicolon)) return this.scanner.scan(reports);
+                if (this.beginsItem()) {return true;}
+                if (this.scanner.kind().same(tokenSemicolon)) {return this.scanner.scan(reports);}
             }
             skim.pass(this.scanner);
-            if (!this.scanner.scan(reports)) return false;
+            if (!this.scanner.scan(reports)) {return false;}
         }
         return false;
     }
 }
 
 export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null {
-    if (!reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0))) return null;
+    if (!reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0))) {return null;}
     let cursor = new SourceCursor(unit.text());
     const rows = new Parser(unit, cursor).parse(move(unit), reports);
-    if (rows === null) return null;
-    while (cursor.read() !== null) continue;
+    if (rows === null) {return null;}
+    while (cursor.read() !== null) {continue;}
     return new ParsedFile(move(rows), move(cursor));
 }

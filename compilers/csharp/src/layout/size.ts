@@ -36,8 +36,8 @@ class Measure implements ImplicitlyCopyable {
     }
 
     child(program: Program): TypeId | null {
-        if (this.extent !== null) return program.types.argument(this.type, 0);
-        if (this.union) return program.types.member(this.type, this.next);
+        if (this.extent !== null) {return program.types.argument(this.type, 0);}
+        if (this.union) {return program.types.member(this.type, this.next);}
         const field: Field = fieldAt(program, this.type, this.next);
         return field.content.owned() ? field.type : null;
     }
@@ -46,7 +46,7 @@ class Measure implements ImplicitlyCopyable {
 // A missing count has not been visited. One marks an unfinished shape.
 // Completed counts start at two to distinguish an empty product.
 function measure(program: Program, root: TypeId, flags: mut<Uint32Vector>, sizes: mut<Uint32Vector>, stack: mut<Measure[]>): void {
-    if (sizes.at(root.position) !== 0) return;
+    if (sizes.at(root.position) !== 0) {return;}
     sizes.replace(root.position, 1);
     stack.add(new Measure(program, root));
     while (stack.count !== 0) {
@@ -54,7 +54,7 @@ function measure(program: Program, root: TypeId, flags: mut<Uint32Vector>, sizes
         const current = stack[top];
         const index = current.type.position;
         if (current.next === current.count || current.places > inlinePlaces) {
-            if (current.places > inlinePlaces) flags.replace(index, 2);
+            if (current.places > inlinePlaces) {flags.replace(index, 2);}
             const size: uint32 = flags.at(index) !== 0 ? 0 : current.places;
             sizes.replace(index, size + 2);
             stack.pop();
@@ -74,10 +74,10 @@ function measure(program: Program, root: TypeId, flags: mut<Uint32Vector>, sizes
                 let cut = index;
                 for (let i = stack.count; i > 0; i -= 1) {
                     if (stack[i - 1].extent !== null) { cut = stack[i - 1].type.position; break; }
-                    if (stack[i - 1].type.same(child)) break;
+                    if (stack[i - 1].type.same(child)) {break;}
                 }
                 flags.replace(cut, 1);
-            } else if (saved > 3) stack[top].places += (current.extent ?? 1) * (saved - 3);
+            } else if (saved > 3) {stack[top].places += (current.extent ?? 1) * (saved - 3);}
         }
         stack[top].next += 1;
     }
@@ -88,13 +88,13 @@ function measure(program: Program, root: TypeId, flags: mut<Uint32Vector>, sizes
 // Keep the ownership cycle decision in the shared contents table.
 function recursiveContainer(program: Program, selected: Selection, type: TypeId): boolean {
     const group = selected.contents.group(type);
-    if (group === null || identity(program, type)) return false;
+    if (group === null || identity(program, type)) {return false;}
     for (let e = selected.contents.first(type); e !== 0; e = selected.contents.next(e)) {
         const field = selected.contents.edge(e);
-        if (!field.owned) continue;
+        if (!field.owned) {continue;}
         const next = selected.contents.group(field.type);
-        if (next === null || next !== group) continue;
-        if (!ownStruct(program, field.type) && !program.types.kind(field.type).same(kindUnion)) return true;
+        if (next === null || next !== group) {continue;}
+        if (!ownStruct(program, field.type) && !program.types.kind(field.type).same(kindUnion)) {return true;}
     }
     return false;
 }
@@ -105,7 +105,7 @@ function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vec
     let origins = zeros(selected.loans.nodes.count());
     let arrays = new Map<uint32, uint32>();
     for (let b: uint32 = 0; b < selected.bodies.count; b += 1) {
-        if (!selected.index.body(b)) continue;
+        if (!selected.index.body(b)) {continue;}
         const code = selected.bodies.code(program, b);
         const form = selected.bodies.form(program, b);
         for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
@@ -113,17 +113,17 @@ function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vec
             const entry = code.body.slot(slot);
             const kind = program.types.kind(entry.type);
             const node = selected.loans.nodes.slot(b, slot);
-            if (kind.same(kindArray)) arrays.set(node, entry.type.position);
-            if (!kind.same(kindSlice)) continue;
-            if (addressed.elements.has(program.types.argument(entry.type, 0).position)) origins.replace(node, 1);
-            if (form.waits || form.yields || is<CaptureSlot>(entry.role) || isResult(entry)) origins.replace(node, 1);
+            if (kind.same(kindArray)) {arrays.set(node, entry.type.position);}
+            if (!kind.same(kindSlice)) {continue;}
+            if (addressed.elements.has(program.types.argument(entry.type, 0).position)) {origins.replace(node, 1);}
+            if (form.waits || form.yields || is<CaptureSlot>(entry.role) || isResult(entry)) {origins.replace(node, 1);}
             for (let edge = selected.loans.firstFrom(node); edge !== 0; edge = selected.loans.nextFrom(edge)) {
-                if (selected.loans.edge(edge - 1).to >= selected.loans.nodes.outside) origins.replace(node, 1);
+                if (selected.loans.edge(edge - 1).to >= selected.loans.nodes.outside) {origins.replace(node, 1);}
             }
         }
     }
     selected.loans.towardsOrigins(origins, zeros(selected.loans.edgeCount()));
-    for (const row of arrays) if (origins.at(row.key) !== 0) flags.replace(row.value, 1);
+    for (const row of arrays) {if (origins.at(row.key) !== 0) {flags.replace(row.value, 1);}}
 }
 
 // A selection owns exactly one table for its checked program. The
@@ -148,19 +148,19 @@ export class ShapeTable {
         let sizes = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            if (program.types.open(type)) continue;
+            if (program.types.open(type)) {continue;}
             const kind = program.types.kind(type);
-            if (platformOwner(program, type)) platform.replace(i, 1);
-            if ((ownStruct(program, type) || kind.same(kindUnion)) && recursiveContainer(program, selected, type)) flags.replace(i, 1);
+            if (platformOwner(program, type)) {platform.replace(i, 1);}
+            if ((ownStruct(program, type) || kind.same(kindUnion)) && recursiveContainer(program, selected, type)) {flags.replace(i, 1);}
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            if (program.types.open(type)) continue;
+            if (program.types.open(type)) {continue;}
             const kind = program.types.kind(type);
-            if (ownStruct(program, type) || kind.same(kindUnion) || kind.same(kindArray)) measure(program, type, flags, sizes, pending);
+            if (ownStruct(program, type) || kind.same(kindUnion) || kind.same(kindArray)) {measure(program, type, flags, sizes, pending);}
         }
         // Size-based indirection would break the physical stride.
-        for (const id of this.addressed.inline) if (flags.at(id) === 2) flags.replace(id, 0);
+        for (const id of this.addressed.inline) {if (flags.at(id) === 2) {flags.replace(id, 0);}}
         selected.contents.owned().spread(platform);
         this.platformEnd = move(platform);
         this.placement = move(flags);

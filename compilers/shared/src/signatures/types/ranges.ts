@@ -39,14 +39,14 @@ function partOnly(kind: Production): boolean {
         return kind.role.same(bindingNameRole) || kind.role.same(receiverNameRole) || kind.role.same(memberNameRole)
             || kind.role.same(typeHeadName);
     }
-    if (is<TypeSequence>(kind)) return kind.role.same(sequenceRecordField);
+    if (is<TypeSequence>(kind)) {return kind.role.same(sequenceRecordField);}
     return is<StaticAtom>(kind) && (kind.same(staticMagnitude) || kind.same(openExtent));
 }
 
 // The type that a local or a new array has in the source.
 function writtenType(syntax: Syntax, node: NodeId, self: TypeId | null): WrittenRange | null {
     const form = syntax.production(node);
-    if (is<ArrayType>(form)) return WrittenRange.argument(syntax, node, self, false, true);
+    if (is<ArrayType>(form)) {return WrittenRange.argument(syntax, node, self, false, true);}
     const annotation = is<Uninitialized>(form) ? form.annotation.of(node)
         : is<Local>(form) && form.annotation !== null ? form.annotation.of(node)
         : is<CaseTest>(form) ? form.type.of(node) : null;
@@ -82,7 +82,7 @@ export class Ranges {
     }
 
     private position(site: NodeId, local: boolean): ValuePosition {
-        if (!local) return inputPosition;
+        if (!local) {return inputPosition;}
         return this.annotations.loans.access(site).value() ? storagePosition : lentPosition;
     }
 
@@ -94,7 +94,7 @@ export class Ranges {
         const pattern = written.pattern(syntax);
         const behind: uint32 = pattern === null ? 0 : syntax.subtreeEnd(pattern);
         for (let after = written.end; after > start; after -= 1) {
-            if (pattern !== null && after === behind) after = pattern.position;
+            if (pattern !== null && after === behind) {after = pattern.position;}
             const extent = bindings.beforeExtent(after);
             if (extent !== null && extent >= start) {
                 after = extent + 1;
@@ -102,46 +102,46 @@ export class Ranges {
             }
             const node = new Id<Node>(after - 1);
             const kind = syntax.production(node);
-            if (bindings.originTerm(node) || partOnly(kind)) continue;
+            if (bindings.originTerm(node) || partOnly(kind)) {continue;}
             const input = bindings.extentArgument(node) ? extentInput : this.kinds.staticBinder(node) ?? bindings.staticInput(node);
             if (input !== null) {
-                if (this.annotations.get(node) !== null) continue;
+                if (this.annotations.get(node) !== null) {continue;}
                 if (bindings.wildcardOwner(node) !== null) {
                     this.annotations.assign(node, types.wildcard());
                     continue;
                 }
                 const named = is<Identifier>(kind) && kind.role.same(typeNameRole);
                 const target = named ? bindings.typeTarget(node) : null;
-                if (named && target === null && bindings.inputSource(node) === null) continue;
+                if (named && target === null && bindings.inputSource(node) === null) {continue;}
                 const domain = this.annotations.inputDomain(types, input);
                 const term = domain === null ? null
                     : isStaticLiteral(syntax, node) ? staticLiteral(syntax, types, node, domain, reports)
                     : target !== null && is<TypeBinder>(target) ? this.annotations.get(typeSource(target).site) : null;
-                if (reports.stopped()) return false;
-                if (term !== null && sameTypeId(types.staticDomain(term), domain)) this.annotations.assign(node, term);
+                if (reports.stopped()) {return false;}
+                if (term !== null && sameTypeId(types.staticDomain(term), domain)) {this.annotations.assign(node, term);}
                 else if (term !== null && types.staticDomain(term) !== null) {
                     const fitted = fit(types, term, domain, syntax.span(node), reports);
-                    if (fitted !== null) this.annotations.assign(node, fitted);
+                    if (fitted !== null) {this.annotations.assign(node, fitted);}
                 }
                 else if (!reports.report(Finding.plain(issueKIND03,
-                    syntax.span(node), input.binder === null ? null : syntax.span(input.binder)))) return false;
+                    syntax.span(node), input.binder === null ? null : syntax.span(input.binder)))) {return false;}
                 continue;
             }
             if (isStaticLiteral(syntax, node)) {
                 if ((direct === null || direct.position !== node.position) && !reports.report(Finding.plain(issueKIND03,
-                    syntax.span(node), null))) return false;
+                    syntax.span(node), null))) {return false;}
                 continue;
             }
             if ((is<Primitive>(kind) && kind.same(primitiveSelfType))) {
-                if (written.self !== null) this.annotations.assign(node, written.self);
-                else if (!reports.report(Finding.plain(issueSIG09, syntax.span(node), null))) return false;
+                if (written.self !== null) {this.annotations.assign(node, written.self);}
+                else if (!reports.report(Finding.plain(issueSIG09, syntax.span(node), null))) {return false;}
                 continue;
             }
             const type = (is<Identifier>(kind) && kind.role.same(typeNameRole)) || is<TypeApplication>(kind)
                 ? this.named(bindings, types, node, direct, reports)
                 : this.translate(bindings, node, types, reports);
-            if (reports.stopped()) return false;
-            if (type !== null) this.annotations.assign(node, type);
+            if (reports.stopped()) {return false;}
+            if (type !== null) {this.annotations.assign(node, type);}
         }
         return this.check(bindings, types, written, reports);
     }
@@ -155,7 +155,7 @@ export class Ranges {
             if (type !== null && (role.local() || types.kind(type).same(kindVariable))) {
                 const position = this.position(site, role.local());
                 this.substitutions.requirements().value(types, type, position, reports, syntax.span(site));
-                if (reports.stopped()) return false;
+                if (reports.stopped()) {return false;}
             }
         }
         return true;
@@ -165,9 +165,9 @@ export class Ranges {
         written: WrittenRange, reports: mut<Reports>): boolean {
         const first = this.requests.inputs.count();
         let preparation = new Preparation(bindings, this.annotations, this.kinds);
-        if (!preparation.prepare(written, types, this.requests.inputs, reports)) return false;
+        if (!preparation.prepare(written, types, this.requests.inputs, reports)) {return false;}
         const count = this.requests.inputs.count() - first;
-        if (count === 0) return this.form(bindings, types, written, reports);
+        if (count === 0) {return this.form(bindings, types, written, reports);}
         this.requests.delay(written, first, count);
         return true;
     }
@@ -181,15 +181,15 @@ export class Ranges {
         for (let slot: uint32 = 0; slot < arrow.parameters.count; slot += 1) {
             const parameter = syntax.child(arrow.node, arrow.parameters.first + slot);
             const data = syntax.production(parameter);
-            if (!is<Parameter>(data)) throw new Error("Expected arrow parameter");
+            if (!is<Parameter>(data)) {throw new Error("Expected arrow parameter");}
             if (data.annotation !== null && !this.resolveRange(bindings, types,
-                new WrittenRange(parameter.position, syntax.subtreeEnd(parameter), self, null, role), reports)) return false;
+                new WrittenRange(parameter.position, syntax.subtreeEnd(parameter), self, null, role), reports)) {return false;}
             const name = data.name.of(parameter);
             if (hasParts(syntax, name) && !this.bodyAnnotations(bindings, id, types,
-                new WrittenRange(name.position, syntax.subtreeEnd(name), self, null, null), reports)) return false;
+                new WrittenRange(name.position, syntax.subtreeEnd(name), self, null, null), reports)) {return false;}
         }
         const result = arrow.result;
-        if (result === null) return true;
+        if (result === null) {return true;}
         this.annotations.loans.authorize(bindings, result, true);
         return this.resolveRange(bindings, types, new WrittenRange(result.position, syntax.subtreeEnd(result), self, null, role), reports);
     }
@@ -197,7 +197,7 @@ export class Ranges {
     // The class that a type parameter stands for in a text of `code`.
     private classBehind(types: Types, binder: NodeId): DeclarationId | null {
         const type = this.annotations.get(binder);
-        if (type === null || types.kind(type).same(kindVariable) || types.constructorArity(type) === 0) return null;
+        if (type === null || types.kind(type).same(kindVariable) || types.constructorArity(type) === 0) {return null;}
         return types.constructorInfo(type).declaration;
     }
 
@@ -213,34 +213,34 @@ export class Ranges {
             const form = syntax.production(target);
             if (is<Call>(form) && form.typeArguments !== null) {
                 const value = bindings.callTarget(target);
-                if (is<CoreDeclaration>(value) && value.isPatternOperation()) pattern = form.typeArguments.of(target);
+                if (is<CoreDeclaration>(value) && value.isPatternOperation()) {pattern = form.typeArguments.of(target);}
             }
             if (is<Arrow>(form)) {
                 const inputs = new ArrowInputs(target, form.parameters, form.annotation === null ? null : form.annotation.of(target), self, argumentRole);
-                if (!this.arrowTypes(bindings, id, types, inputs, reports)) return false;
+                if (!this.arrowTypes(bindings, id, types, inputs, reports)) {return false;}
                 position = form.body.of(target).position - 1;
                 continue;
             }
             const written = writtenType(syntax, target, self);
             if (written !== null) {
-                if (!this.resolveRange(bindings, types, written, reports)) return false;
+                if (!this.resolveRange(bindings, types, written, reports)) {return false;}
                 position = written.end - 1;
                 continue;
             }
-            if (!is<TypeSequence>(form)) continue;
+            if (!is<TypeSequence>(form)) {continue;}
             if (!form.role.same(sequenceTypeArguments) && (!form.role.same(sequenceConstructorTarget)
-                || syntax.childCount(target) < 2)) continue;
+                || syntax.childCount(target) < 2)) {continue;}
             if (form.role.same(sequenceConstructorTarget)) {
                 const value = bindings.expressionValue(id, syntax.child(target, 0));
                 const declared = is<ClassValue>(value) ? value.owner : is<BinderValue>(value) ? this.classBehind(types, value.site) : null;
-                if (declared !== null && !this.kinds.expect(syntax, types, target, declared, reports)) return false;
+                if (declared !== null && !this.kinds.expect(syntax, types, target, declared, reports)) {return false;}
             }
             const first: uint32 = form.role.same(sequenceTypeArguments) ? 0 : 1;
             for (let slot: uint32 = first; slot < syntax.childCount(target); slot += 1) {
                 const argument = syntax.child(target, slot);
                 const written = WrittenRange.argument(syntax, argument, self, pattern !== null && pattern.same(target),
                     form.role.same(sequenceConstructorTarget));
-                if (!this.resolveRange(bindings, types, written, reports)) return false;
+                if (!this.resolveRange(bindings, types, written, reports)) {return false;}
                 position = written.end - 1;
             }
         }
@@ -258,13 +258,13 @@ export class Ranges {
         for (let slot: uint32 = inputs === null ? 0 : inputs.count; slot > 0 && inputs !== null; slot -= 1) {
             const input = syntax.child(definition, inputs.first + slot - 1);
             const pattern = syntax.child(input, 0);
-            if (!hasParts(syntax, pattern)) continue;
+            if (!hasParts(syntax, pattern)) {continue;}
             const behind = new WrittenRange(syntax.subtreeEnd(input), last, self, null, null);
-            if (behind.root.position < last && !this.resolveRange(bindings, types, behind, reports)) return false;
+            if (behind.root.position < last && !this.resolveRange(bindings, types, behind, reports)) {return false;}
             last = input.position;
-            if (!this.resolveRange(bindings, types, new WrittenRange(last, syntax.subtreeEnd(input), self, null, null), reports)) return false;
+            if (!this.resolveRange(bindings, types, new WrittenRange(last, syntax.subtreeEnd(input), self, null, null), reports)) {return false;}
             const defaults = new WrittenRange(pattern.position, syntax.subtreeEnd(pattern), self, null, null);
-            if (!this.bodyAnnotations(bindings, id, types, defaults, reports)) return false;
+            if (!this.bodyAnnotations(bindings, id, types, defaults, reports)) {return false;}
         }
         return whole.root.position >= last || this.resolveRange(bindings, types,
             new WrittenRange(whole.root.position, last, self, null, null), reports);
@@ -284,19 +284,19 @@ export class Ranges {
         const end = body === null ? bindings.extent(id) : body.position;
         const inputs = inputRange(syntax, definition);
         let start = end;
-        if (is<TypeAlias>(kind)) start = kind.target.of(definition).position;
+        if (is<TypeAlias>(kind)) {start = kind.target.of(definition).position;}
         if (is<Routine>(kind) && kind.result !== null) {
             const result = kind.result.of(definition);
             this.annotations.loans.authorize(bindings, result, true);
             start = result.position;
         }
-        if (inputs !== null && inputs.count !== 0) start = syntax.child(definition, inputs.first).position;
-        if (receiver !== null) start = receiver.position;
+        if (inputs !== null && inputs.count !== 0) {start = syntax.child(definition, inputs.first).position;}
+        if (receiver !== null) {start = receiver.position;}
         const whole = new WrittenRange(start, end, self, null, null);
-        if (!this.inputRanges(bindings, id, types, whole, reports)) return false;
+        if (!this.inputRanges(bindings, id, types, whole, reports)) {return false;}
         const actual = receiver === null ? self : this.annotations.get(receiver);
         if (receiver !== null && parent !== null && self !== null) {
-            if (actual === null) return false;
+            if (actual === null) {return false;}
             if (!actual.same(self) && !restrictedReceiver(types, id, self, actual)) {
                 reports.report(Finding.plain(issueSIG07, syntax.span(receiver), syntax.span(bindings.nameNode(parent))));
                 return false;
@@ -310,11 +310,11 @@ export class Ranges {
 // The outer declaration stays fixed. A method parameter can stand in an argument position of that class.
 function restrictedReceiver(types: Types, method: DeclarationId, self: TypeId, actual: TypeId): boolean {
     if (!types.kind(self).same(kindNominal) || !types.kind(actual).same(kindNominal)
-        || !types.nominalOwner(self).same(types.nominalOwner(actual))) return false;
+        || !types.nominalOwner(self).same(types.nominalOwner(actual))) {return false;}
     for (let slot: uint32 = 0; slot < types.argumentCount(self); slot += 1) {
         const term = types.argument(actual, slot);
-        if (term.same(types.argument(self, slot))) continue;
-        if (!types.kind(term).same(kindVariable) || !types.variable(term).declaration.same(method)) return false;
+        if (term.same(types.argument(self, slot))) {continue;}
+        if (!types.kind(term).same(kindVariable) || !types.variable(term).declaration.same(method)) {return false;}
     }
     return true;
 }

@@ -10,10 +10,10 @@ import { packageModules } from "./modules.mjs";
 function bitConversions(widths, target) {
     const csharp = target === "csharp";
     const lines = [];
-    if (target) lines.push(csharp ? 'import { BitConverter } from "System";' : 'import { bitcast } from "std.memory";');
+    if (target) {lines.push(csharp ? 'import { BitConverter } from "System";' : 'import { bitcast } from "std.memory";');}
     function emit(signature, cast) {
-        if (!target) lines.push("export declare function " + signature + ";");
-        else lines.push("", "export function " + signature + " {", "    return " + cast + "(value);", "}");
+        if (!target) {lines.push("export declare function " + signature + ";");}
+        else {lines.push("", "export function " + signature + " {", "    return " + cast + "(value);", "}");}
     }
     for (const bits of widths) {
         const from = bits === "32" ? "UInt32BitsToSingle" : "UInt64BitsToDouble";
@@ -32,7 +32,7 @@ function document(object) {
 function packageFiles(shared, bits, options) {
     const { consumerPackage, version, provider, archives, consumers, archiveKey, support } = options;
     const directory = "src/" + support + "/";
-    if (bits.size) shared.set(directory + "bits.ts", bitConversions(bits, null));
+    if (bits.size) {shared.set(directory + "bits.ts", bitConversions(bits, null));}
     const internal = [...shared.keys()].filter(path => path.startsWith(directory) && path.endsWith(".ts"))
         .map(path => path.slice(4, -3)).concat(options.internal ?? []).sort();
     if (bits.size) {
@@ -56,11 +56,11 @@ export function generateSource(source, manifest, inputs) {
     const facts = project(shared, operations, info, settings);
     const bits = readers(shared, operations, info, resources, modules);
     packageFiles(shared, bits, settings);
-    for (const [file, source] of shared) files.set("package/" + file, source);
+    for (const [file, source] of shared) {files.set("package/" + file, source);}
     return { files, shared, facts, issues, archive: options.archive, operations };
 }
 
 export function generateDetached(records, manifest, inputs) {
-    if (manifest.start !== "lib.rs") throw Error("Expected the writer's library root");
+    if (manifest.start !== "lib.rs") {throw Error("Expected the writer's library root");}
     return generateSource(detachedSource(records), manifest, inputs);
 }

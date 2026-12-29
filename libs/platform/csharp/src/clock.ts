@@ -13,7 +13,7 @@ function wallClock(): int64 {
 }
 
 export function now(real: boolean): int64 {
-    if (real) return wallClock();
+    if (real) {return wallClock();}
     const ticks = Stopwatch.GetTimestamp();
     const frequency = Stopwatch.Frequency();
     const seconds = ticks / frequency;

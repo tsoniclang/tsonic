@@ -47,14 +47,14 @@ function detached(program, operations) {
     const ids = new Set(aliases.map(row => row.type));
     ids.add(failurePlan.report);
     for (const row of operations) {
-        for (const arg of row.inputs) ids.add(arg.type);
+        for (const arg of row.inputs) {ids.add(arg.type);}
         ids.add(row.result.type);
     }
     const shapes = [];
     for (const id of ids) {
         const shape = api.checkedShape(program, id);
         shapes.push(shape);
-        for (const part of shape.parts) ids.add(part.type);
+        for (const part of shape.parts) {ids.add(part.type);}
     }
     return JSON.parse(JSON.stringify({ operations, shapes, failurePlan, aliases }));
 }
@@ -64,7 +64,7 @@ function emit(program, operations, extra = {}) {
     api.selectReport(opts, source.instance, source.module, source.factory);
     for (const [i, row] of operations.entries()) {
         const names = settings.targets.rust.exports["src/" + row.module] ?? extra[row.module];
-        if (row.instance === options.instance && names?.includes(row.name)) api.selectEntry(opts, i);
+        if (row.instance === options.instance && names?.includes(row.name)) {api.selectEntry(opts, i);}
     }
     const result = api.emitRust(program, opts);
     assert(result.project, JSON.stringify(result.diagnostic));
@@ -146,7 +146,7 @@ function checkPrivatePaths() {
     assert.equal(types.length, 4);
     for (const target of options.consumers) {
         const implementation = shared.get("src/wire2/bits." + target + ".ts");
-        for (const line of types) assert(implementation.includes(line.replace("declare ", "").slice(0, -1) + " {"));
+        for (const line of types) {assert(implementation.includes(line.replace("declare ", "").slice(0, -1) + " {"));}
     }
 }
 checkPrivatePaths();
@@ -190,7 +190,7 @@ async function checkClient(output, main, modules, denied = false) {
     api.limitAnalysis(project, 1000, 3000000, 1000);
     api.limitEvaluation(project, 100000, 100, 500000);
     for (const [path, text] of output.shared) {
-        if (!path.endsWith(".ts")) continue;
+        if (!path.endsWith(".ts")) {continue;}
         const module = path.slice(4);
         api.addModule(project, "sample", module, Buffer.from(text));
         api.addRoot(project, "sample", module);
@@ -238,7 +238,7 @@ export function close(port: Permit): void {}`;
     await checkClient(output, run, ["lease"]);
     const copied = head + "export function duplicate(): int32 { const x = open(1); return inspect(copy(x)); }";
     await checkClient(output, copied, ["lease"], !implicit);
-    if (implicit) return;
+    if (implicit) {return;}
     const manual = 'import { close, open } from "sample:lease"; export function end(): void { close(open(1)); }';
     await checkClient(output, manual, ["lease"], true);
 }

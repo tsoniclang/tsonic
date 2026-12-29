@@ -10,7 +10,7 @@ function executed(action) {
         const { stop, counted, items, longCount, longs, floatCount, floats } = action();
         return [stop, ...items.slice(0, counted), "longs", ...longs.slice(0, longCount), "floats", ...floats.slice(0, floatCount)];
     } catch (error) {
-        if (error.category === undefined && error.message !== "raised") throw error;
+        if (error.category === undefined && error.message !== "raised") {throw error;}
         return "escaped: " + (error.category ?? "Throw");
     }
 }
@@ -43,7 +43,7 @@ test("random bodies give the same events, values and faults in the compiler and 
     t.diagnostic([...outcomes].join(" "));
     t.diagnostic([...kinds].join(" "));
     if (programs >= 60) {
-        for (const kind of ["produced", "caught", "escaped: Overflow", "escaped: Throw"]) assert.ok(outcomes.get(kind) > 0, kind);
+        for (const kind of ["produced", "caught", "escaped: Overflow", "escaped: Throw"]) {assert.ok(outcomes.get(kind) > 0, kind);}
         assert.equal(outcomes.get("caught"), [...outcomes].filter(([kind]) => kind.startsWith("escaped:")).reduce((n, [, count]) => n + count, 0));
     }
 });

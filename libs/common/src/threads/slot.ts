@@ -19,7 +19,7 @@ function retire<T>(id: Allocation<Header, T>): void {
 
 function initialize<T extends Clone>(entry: owned<Reservation<Header, T>>, make: owned<() => T>): T {
     const live = entry.current();
-    if (live !== null) return unsafe(() => live.value()).clone();
+    if (live !== null) {return unsafe(() => live.value()).clone();}
 
     // All throwing construction precedes publication. An uncommitted
     // reservation resets the entry and wakes contenders on either failure.
@@ -36,7 +36,7 @@ export function slot<T extends Send & Sync>(scope: ProcessScope, make: owned<() 
     const key = typeid<T>();
     const entry = unsafe(() => reserve<Header, Arc<T>>(scope, key));
     const live = entry.current();
-    if (live !== null) return unsafe(() => live.value()).clone();
+    if (live !== null) {return unsafe(() => live.value()).clone();}
     const owner = new Arc<T>(make());
     const id = unsafe(() => new Allocation<Header, Arc<T>>(new Header(), move(owner)));
     // No retirement job. A detached reader may have acquired this address

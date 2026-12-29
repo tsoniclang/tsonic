@@ -42,16 +42,16 @@ function programOf(name) {
     const lines = [], checks = [];
     unions.forEach((from, source) => unions.forEach((to, target) => {
         const both = from.filter(arm => to.includes(arm));
-        if (both.length === 0) return;
+        if (both.length === 0) {return;}
         const whole = both.length === from.length;
         const inside = text => whole ? text : `if (${condition(both, "v")}) { ${text} } return 0;`;
         const own = `f${source}_${target}`;
         if (name === "result") {
             lines.push(`function r${own}(v: U${source}): U${target} { ${whole ? "return v;" : `if (${condition(both, "v")}) return v; return make${target}(0);`} }`,
                 `export function ${own}(kind: int32): int32 { return code${target}(r${own}(make${source}(kind))); }`);
-        } else lines.push(`export function ${own}(kind: int32): int32 { return g${own}(make${source}(kind), kind); }`,
-            `function g${own}(v: U${source}, n: int32): int32 { ${inside(uses[name](target))} }`);
-        for (const arm of both) checks.push([own, arm, codes[arm]]);
+        } else {lines.push(`export function ${own}(kind: int32): int32 { return g${own}(make${source}(kind), kind); }`,
+            `function g${own}(v: U${source}, n: int32): int32 { ${inside(uses[name](target))} }`);}
+        for (const arm of both) {checks.push([own, arm, codes[arm]]);}
     }));
     return example(name, common + lines.join("\n"), checks);
 }

@@ -49,9 +49,9 @@ export function nativeHandler(link: Link, operation: Call): boolean {
 // A call of a function of a Mojo library or of a native file.
 export function libraryCall(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call): void {
     const target = operation.target;
-    if (!is<Id<ExternalKey>>(target)) throw new Error("Expected a function of a library");
+    if (!is<Id<ExternalKey>>(target)) {throw new Error("Expected a function of a library");}
     const translates = frame.link.names.functions.translates(target);
-    if (translates) frame.beginHandler();
+    if (translates) {frame.beginHandler();}
     let given = new IdList<Expression>();
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const value = input(frame, source, operation, position);
@@ -62,9 +62,9 @@ export function libraryCall(frame: mut<Frame>, source: Source, variables: Variab
     const value = foreignCall(frame.link, frame.loop, target, given, at);
     // A loan returned by a library is the place itself.
     const result = operation.result;
-    if (result === null || !source.completes(id)) frame.statement(new Evaluate(value, true));
-    else give(frame, source, variables, result, new Result(value, false));
-    if (!translates) return;
+    if (result === null || !source.completes(id)) {frame.statement(new Evaluate(value, true));}
+    else {give(frame, source, variables, result, new Result(value, false));}
+    if (!translates) {return;}
     const body = frame.endHandler();
     const statement = caught(frame.link, body, at);
     frame.statement(statement);

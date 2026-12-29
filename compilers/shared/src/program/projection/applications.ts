@@ -23,7 +23,7 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 export function generatedHeader(headers: mut<Headers>, result: TypeId, copy: ResultBindingId | null): CallableHeader {
     let types = headers.editTypes();
     let inputs = new ParameterList();
-    if (copy !== null) inputs.append(result, readPassing);
+    if (copy !== null) {inputs.append(result, readPassing);}
     const binding = copy ?? types.ownedBinding();
     const signature = types.callable(inputs, result, binding);
     return new CallableHeader(signature, null, result, null, null);
@@ -43,20 +43,20 @@ export function selectedKey(target: Selected, quotes: NodeId | null): InstanceKe
 // Rebind the already selected callable. The arguments here belong to the caller.
 export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): Specialization | null {
     let inputs = new IdList<TypeRow>();
-    for (let i: uint32 = 0; i < key.actuals.count; i += 1) inputs.append(headers.types().argument(key.actuals, i));
+    for (let i: uint32 = 0; i < key.actuals.count; i += 1) {inputs.append(headers.types().argument(key.actuals, i));}
     const bound = new Application(key.declaration(), key.owner).bind(headers, inputs, site, reports);
-    if (bound === null || headers.types().calculation(key.declaration(), 0) === null) return bound;
+    if (bound === null || headers.types().calculation(key.declaration(), 0) === null) {return bound;}
     inputs.clear();
     for (let i: uint32 = 0; ; i += 1) {
         const term = headers.types().calculation(key.declaration(), i);
-        if (term === null) break;
+        if (term === null) {break;}
         const value = headers.calculated(term.site, key.owner, key.actuals.domain);
-        if (value === null) break;
+        if (value === null) {break;}
         const fitted = fit(headers.editTypes(), value, term.domain, site, reports);
-        if (fitted === null) return null;
+        if (fitted === null) {return null;}
         inputs.append(fitted);
     }
-    if (inputs.count() === 0) return bound;
+    if (inputs.count() === 0) {return bound;}
     const locals = headers.editTypes().bodyEnvironment(key.declaration(), inputs);
     return new Specialization(bound.enclosing, bound.callable, locals);
 }
@@ -64,15 +64,15 @@ export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, report
 // An interface slot needs the substituted types to complete their layouts before it can finish the result.
 export function appliedHeader(bindings: Bindings, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
     const header = headers.at(key.declaration());
-    if (!is<CallableHeader>(header)) throw new Error("Missing callable of a selected key");
-    if (key.actuals.count === 0 && (key.owner === null || headers.types().argumentCount(key.owner) === 0)) return header;
+    if (!is<CallableHeader>(header)) {throw new Error("Missing callable of a selected key");}
+    if (key.actuals.count === 0 && (key.owner === null || headers.types().argumentCount(key.owner) === 0)) {return header;}
     const application = bind(headers, key, site, reports);
     return application === null ? null : application.signature(bindings, headers, header, site, reports);
 }
 
 export function signature(bindings: Bindings, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
     const selected = appliedHeader(bindings, headers, key, site, reports);
-    if (selected === null) return null;
+    if (selected === null) {return null;}
     return headers.resultContract(selected, selected.receiver === null ? key.owner : null, site, reports);
 }
 
@@ -84,9 +84,9 @@ function closedTypes(headers: mut<Headers>, context: Specialization, quotes: Quo
     }
     let map = new ClosedTypes();
     for (let i: uint32 = 0; i < types.count(); i += 1) {
-        if (map.has(types.at(i))) continue;
+        if (map.has(types.at(i))) {continue;}
         const type = context.project(headers, types.at(i), site, reports);
-        if (type === null) return null;
+        if (type === null) {return null;}
         map.add(types.at(i), type);
     }
     return move(map);
@@ -97,22 +97,22 @@ export function project(headers: mut<Headers>, context: Specialization, key: Ins
     reports: mut<Reports>): InstanceKey | null {
     const receiver = key.owner;
     const owner = receiver === null ? null : context.project(headers, receiver, site, reports);
-    if (receiver !== null && owner === null) return null;
+    if (receiver !== null && owner === null) {return null;}
     let inputs = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < key.actuals.count; i += 1) {
         const template = headers.types().argument(key.actuals, i);
         const type = context.project(headers, template, site, reports);
-        if (type === null) return null;
+        if (type === null) {return null;}
         inputs.append(type);
     }
     const application = new Application(key.declaration(), owner).bind(headers, inputs, site, reports);
-    if (application === null) return null;
+    if (application === null) {return null;}
     const place = key.quotes;
     const actuals = application.actuals();
     if (place !== null && headers.types().quoted.find(place, owner, actuals) === null) {
         const quotes = headers.types().quoted.at(place, receiver, key.actuals);
         const map = closedTypes(headers, context, quotes, site, reports);
-        if (map === null) return null;
+        if (map === null) {return null;}
         let types = headers.editTypes();
         types.quoted.close(owner, actuals, quotes, map);
     }
@@ -149,12 +149,12 @@ export class Methods implements Projection {
         const chosen = this.headers.scalarCalls().selected(target.head, target.signature, domain);
         const application = new InstanceKey(chosen.declaration, chosen.owner, chosen.actuals, null);
         const key = project(this.headers, this.context, application, this.site, reports);
-        if (key === null) return null;
+        if (key === null) {return null;}
         const actual = appliedHeader(this.bindings, this.headers, key, this.site, reports);
-        if (actual === null) return null;
+        if (actual === null) {return null;}
         const expected = this.apply(target.signature, reports);
-        if (expected === null) return null;
-        if (!actual.signature.same(expected)) throw new Error("Closed scalar signature differs from its proof");
+        if (expected === null) {return null;}
+        if (!actual.signature.same(expected)) {throw new Error("Closed scalar signature differs from its proof");}
         return key;
     }
 
@@ -163,15 +163,15 @@ export class Methods implements Projection {
         if (this.headers.scalarCalls().parameters(target.head, target.signature) !== null) {
             return this.scalar(target, wanted, reports);
         }
-        if (this.headers.types().kind(receiver).same(kindInterface)) return new SlotTarget(slotOf(this.bindings, target.requirement));
+        if (this.headers.types().kind(receiver).same(kindInterface)) {return new SlotTarget(slotOf(this.bindings, target.requirement));}
         const bound = this.headers.bound(target.head);
         const claim = this.headers.witness(receiver, bound.environment.owner, wanted, this.site, reports);
         if (claim === null) {
-            if (reports.stopped()) return null;
+            if (reports.stopped()) {return null;}
             throw new Error("Missing implementation claim for an applied requirement");
         }
         const method = this.headers.implementation(claim, target.requirement);
-        if (method === null) throw new Error("Unproved interface member");
+        if (method === null) {throw new Error("Unproved interface member");}
         const applied = new Application(method, receiver).bind(this.headers, actuals, this.site, reports);
         return applied === null ? null : new InstanceKey(method, receiver, applied.actuals(), null);
     }

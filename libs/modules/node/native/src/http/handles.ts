@@ -33,7 +33,7 @@ class Slot<F> {
 
     active(): Listeners<F> {
         let guard = this.slot.lock();
-        if (guard.value !== null) return guard.value.clone();
+        if (guard.value !== null) {return guard.value.clone();}
         const list = new Listeners<F>();
         guard.value = list.clone();
         return move(list);
@@ -42,23 +42,23 @@ class Slot<F> {
 
 export function fire(slot: Slot<() => void>): void {
     const list = slot.current();
-    if (list !== null) notify(list);
+    if (list !== null) {notify(list);}
 }
 
 export function report(slot: Slot<(error: Error) => void>, error: Error): void {
     const list = slot.current();
-    if (list !== null) emitError(list, error);
+    if (list !== null) {emitError(list, error);}
 }
 
 export function notify(list: Listeners<() => void>): void {
     for (const entry of list.snapshot()) {
-        if (entry.value.id.load() !== 0) entry.value.handler();
+        if (entry.value.id.load() !== 0) {entry.value.handler();}
     }
 }
 
 export function headersOf(fields: Header[]): Headers {
     let result = new Headers();
-    for (const entry of fields) result.append(entry.name, entry.value);
+    for (const entry of fields) {result.append(entry.name, entry.value);}
     return move(result);
 }
 
@@ -118,43 +118,43 @@ export class Exchange {
 
     failureOrClosed(): Error {
         let guard = this.failure.lock();
-        if (guard.value !== null) return new Error(guard.value.clone());
+        if (guard.value !== null) {return new Error(guard.value.clone());}
         return premature();
     }
 
     complete(): void {
-        if (this.received.load() && this.ended.load()) this.end(true, false);
+        if (this.received.load() && this.ended.load()) {this.end(true, false);}
     }
 
     end(success: boolean, upgrade: boolean): void {
-        if (this.closed.load()) return;
+        if (this.closed.load()) {return;}
         this.closed.store(true);
         this.idle.stop();
         this.request.stop();
-        if (this.lease !== null) this.lease.value.end(success && this.persistent.load(), upgrade);
+        if (this.lease !== null) {this.lease.value.end(success && this.persistent.load(), upgrade);}
         else if (!success && !upgrade) {
             const wire = this.wire();
-            if (wire !== null) wire.abort();
+            if (wire !== null) {wire.abort();}
         }
         this.changed.wake();
         fire(this.close);
     }
 
     reject(error: Error): void {
-        if (this.closed.load()) return;
+        if (this.closed.load()) {return;}
         {
             let guard = this.failure.lock();
-            if (guard.value === null) guard.value = error.message.clone();
+            if (guard.value === null) {guard.value = error.message.clone();}
         }
         // Only a server still needs its wire to send an error response.
         this.end(false, this.lease === null);
     }
 
     fail(error: Error): void {
-        if (this.closed.load()) return;
+        if (this.closed.load()) {return;}
         {
             let guard = this.failure.lock();
-            if (guard.value !== null) return;
+            if (guard.value !== null) {return;}
             guard.value = error.message.clone();
         }
         try { report(this.errors, error); }
@@ -165,7 +165,7 @@ export class Exchange {
 
 export async function finished(exchange: owned<Rc<Exchange>>): Task<void> {
     while (!exchange.value.ended.load()) {
-        if (exchange.value.closed.load()) throw exchange.value.failureOrClosed();
+        if (exchange.value.closed.load()) {throw exchange.value.failureOrClosed();}
         await exchange.value.changed.next();
     }
 }
@@ -174,7 +174,7 @@ export function setIdle(exchange: Rc<Exchange>, delay: uint32): void {
     const owner = exchange.downgrade();
     exchange.value.idle.set(delay, move((): void => {
         const live = owner.upgrade();
-        if (live !== null && !live.value.closed.load()) fire(live.value.timeout);
+        if (live !== null && !live.value.closed.load()) {fire(live.value.timeout);}
     }));
 }
 
@@ -220,17 +220,17 @@ export class Input {
     }
 
     finish(): void {
-        if (this.exchange.value.received.load() || !this.done()) return;
+        if (this.exchange.value.received.load() || !this.done()) {return;}
         this.exchange.value.received.store(true);
         this.exchange.value.request.stop();
-        if (this.exchange.value.lease !== null && !this.reusable()) this.exchange.value.persistent.store(false);
+        if (this.exchange.value.lease !== null && !this.reusable()) {this.exchange.value.persistent.store(false);}
         this.exchange.value.changed.wake();
         this.exchange.value.complete();
         fire(this.closed);
     }
 
     abort(): void {
-        if (this.done() || this.exchange.value.closed.load()) return;
+        if (this.done() || this.exchange.value.closed.load()) {return;}
         this.exchange.value.end(false, false);
         fire(this.aborted);
         fire(this.closed);

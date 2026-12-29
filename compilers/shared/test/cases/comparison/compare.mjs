@@ -10,7 +10,7 @@ function placeOf(project, { module = project.roots[0], start, end, text = null, 
 }
 
 function shown(project, row) {
-    if (row === undefined) return "nothing";
+    if (row === undefined) {return "nothing";}
     const [instance, module] = row.module ?? project.roots[0];
     const text = [...project.modules, ...project.libraries ?? []].find(unit => unit.instance === instance && unit.module === module)?.text ?? "";
     return row.code + " at " + row.start + "-" + row.end + " " + show(excerpt(text, row.start, row.end)) + (row.text === undefined ? "" : " with " + show(row.text));
@@ -23,9 +23,9 @@ function compareDiagnostic(project, expected, found, position) {
     }
     const differences = [];
     const wanted = (expected.related ?? []).map(row => placeOf(project, row)), related = found.related.map(row => placeOf(project, row));
-    if (!same(wanted, related)) differences.push(at + "related " + show(wanted) + " expected, " + show(related) + " found");
+    if (!same(wanted, related)) {differences.push(at + "related " + show(wanted) + " expected, " + show(related) + " found");}
     const calls = (expected.applications ?? []).map(row => placeOf(project, row)), ways = (found.applications ?? []).map(row => placeOf(project, row));
-    if (!same(calls, ways)) differences.push(at + "applications " + show(calls) + " expected, " + show(ways) + " found");
+    if (!same(calls, ways)) {differences.push(at + "applications " + show(calls) + " expected, " + show(ways) + " found");}
     for (const detail of ["expected", "actual", "expectedSource", "actualSource", "spelling", "production", "reason"]) {
         if (expected[detail] !== undefined && !same(expected[detail], found[detail])) {
             differences.push(at + detail + " " + show(expected[detail]) + " expected, " + show(found[detail]) + " found");
@@ -58,7 +58,7 @@ export function compare(project, content, outcome) {
 }
 
 export function compareCalls(expected, found) {
-    if (!Array.isArray(found) || found.length !== expected.length) return [expected.length + " call results expected, found " + (found?.length ?? "none")];
+    if (!Array.isArray(found) || found.length !== expected.length) {return [expected.length + " call results expected, found " + (found?.length ?? "none")];}
     return expected.flatMap(({ call, with: inputs = [], gives, throws }, i) => {
         const wanted = gives !== undefined ? { gives } : throws !== undefined ? { throws } : {};
         return same(wanted, found[i]) ? [] : ["call " + (i + 1) + " " + call + "(" + inputs.map(show).join(", ") + ") " + show(wanted) + " expected, " + show(found[i]) + " found"];

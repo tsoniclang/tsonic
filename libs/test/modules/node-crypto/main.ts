@@ -7,7 +7,7 @@ import {
 export function main(): void {
     const id = randomUUID();
     const bytes = randomBytes(16);
-    if (id.byteCount() !== 36 || bytes.len() !== 16) throw new Error("random");
+    if (id.byteCount() !== 36 || bytes.len() !== 16) {throw new Error("random");}
 }
 
 // The checker validates these calls without executing host operations.

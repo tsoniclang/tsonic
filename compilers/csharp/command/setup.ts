@@ -29,7 +29,7 @@ function block(asynchronous: boolean, dependencies: boolean, fresh: boolean): st
         lines.add("  " + asyncLine);
         lines.add("</PropertyGroup>");
     }
-    if (dependencies) lines.add("<ItemGroup>\n  " + exclude + "\n</ItemGroup>");
+    if (dependencies) {lines.add("<ItemGroup>\n  " + exclude + "\n</ItemGroup>");}
     return lines.join("\n");
 }
 
@@ -42,15 +42,15 @@ export function setup(library: boolean): string {
 export function projectsAt(folder: string): string[] {
     let projects: string[] = [];
     for (const name of readdirSync(folder)) {
-        if (name.endsWith(".csproj") && isFile(join(folder, name))) projects.add(join(folder, name));
+        if (name.endsWith(".csproj") && isFile(join(folder, name))) {projects.add(join(folder, name));}
     }
     return move(projects);
 }
 
 export function projectPath(folder: string, library: boolean): string {
     const projects = projectsAt(folder);
-    if (projects.count === 0) throw new Error("Set up the .NET project.\n" + setup(library) + "\n" + handbook);
-    if (projects.count !== 1) throw new Error("Keep one .csproj at the package root. " + handbook);
+    if (projects.count === 0) {throw new Error("Set up the .NET project.\n" + setup(library) + "\n" + handbook);}
+    if (projects.count !== 1) {throw new Error("Keep one .csproj at the package root. " + handbook);}
     return projects[0];
 }
 
@@ -59,7 +59,7 @@ export function projectCode(message: string): string {
 }
 
 export function projectIssue(message: string): string {
-    if (message.contains(handbook)) return message;
+    if (message.contains(handbook)) {return message;}
     const host = projectCode(message) === "CSHARP_VERSION" ?
         " Host " + platform() + "-" + arch() + ". Select .NET 11 on linux-x64 or darwin-arm64." : "";
     const repair = message === "Missing TargetFramework" ?
@@ -78,9 +78,9 @@ export function projectReady(folder: string, library: boolean, providers: mut<Pr
         return false;
     }
     const sdk = providers.sdk;
-    if (sdk === null) throw new Error("Missing SDK evaluation");
+    if (sdk === null) {throw new Error("Missing SDK evaluation");}
     const repair = block(!sdk.asynchronous, !sdk.dependency.isEmpty, false);
-    if (repair.isEmpty) return true;
+    if (repair.isEmpty) {return true;}
     const detail = sdk.dependency.isEmpty ? "" : " Compile includes " + sdk.dependency + ".";
     output.refuse("CSHARP_PROJECT", path + " has missing or overridden settings." + detail +
         "\nSet these values after the last override.\n" + repair + "\n" + handbook);

@@ -32,27 +32,27 @@ class Child {
     }
 
     finished(this: mut<Child>): boolean {
-        if (this.status === null) this.status = collect(this.pid, false);
+        if (this.status === null) {this.status = collect(this.pid, false);}
         return this.status !== null;
     }
 
     signal(this: mut<Child>, number: int32): boolean {
-        if (this.finished()) return false;
+        if (this.finished()) {return false;}
         return sendSignal(this.pid, number);
     }
 
     take(this: mut<Child>): int32 {
-        if (this.taken) throw new Error("ECHILD: Already collected");
-        if (!this.finished()) throw new Error("EAGAIN: Child is still running");
+        if (this.taken) {throw new Error("ECHILD: Already collected");}
+        if (!this.finished()) {throw new Error("EAGAIN: Child is still running");}
         const result = this.status;
-        if (result === null) throw new Error("ECHILD: Missing child status");
+        if (result === null) {throw new Error("ECHILD: Missing child status");}
         this.taken = true;
         return result;
     }
 
     @drop
     release(this: mut<Child>): void {
-        if (this.status !== null) return;
+        if (this.status !== null) {return;}
         const pid = this.pid;
         try {
             spawn(() => reapAbandoned(pid));
@@ -82,7 +82,7 @@ export class Handle {
 
 function environmentPair(entry: string): { name: string, value: string } {
     const split = entry.find("=");
-    if (split === null) throw new Error("EINVAL: Invalid environment entry");
+    if (split === null) {throw new Error("EINVAL: Invalid environment entry");}
     return { name: entry.slice(entry.start(), split), value: entry.slice(split.next() ?? entry.end()) };
 }
 

@@ -13,5 +13,5 @@ class Counter implements ThreadBound {
 }
 export function main(): void {
     const c = new Counter();
-    if (c.bump() !== 0 || c.bump() !== 1) throw new Error("Lost count");
+    if (c.bump() !== 0 || c.bump() !== 1) {throw new Error("Lost count");}
 }

@@ -30,9 +30,9 @@ export function startChild(plan: owned<Plan>): Launch {
         stdin, stdout, stderr, detached, channel
     });
     files.push(new SafeFileHandle(int64(exit), true));
-    if (input !== null) files.push(new SafeFileHandle(int64(input), true));
-    if (output !== null) files.push(new SafeFileHandle(int64(output), true));
-    if (error !== null) files.push(new SafeFileHandle(int64(error), true));
+    if (input !== null) {files.push(new SafeFileHandle(int64(input), true));}
+    if (output !== null) {files.push(new SafeFileHandle(int64(output), true));}
+    if (error !== null) {files.push(new SafeFileHandle(int64(error), true));}
     install(files, ports);
     const afterInput: uint32 = input === null ? 1 : 2;
     return {

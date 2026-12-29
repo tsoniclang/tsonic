@@ -14,7 +14,7 @@ class Storage {
 class Grant implements MustNotSuspend, ThreadBound {
     private readonly data: borrow<Storage, data>;
     constructor(data: Storage) {
-        if (compareExchange<boolean, 1, 0>(data.held, false, true)) throw new Error("Busy");
+        if (compareExchange<boolean, 1, 0>(data.held, false, true)) {throw new Error("Busy");}
         this.data = data;
     }
     [operators.deref](this: Grant): borrow<uint32, this> {
@@ -29,5 +29,5 @@ export function main(): void {
     const state = new Storage();
     { let grant = new Grant(state); grant.value += 1; }
     const again = new Grant(state);
-    if (again.value !== 1) throw new Error("Lease");
+    if (again.value !== 1) {throw new Error("Lease");}
 }

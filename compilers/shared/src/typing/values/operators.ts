@@ -27,44 +27,44 @@ import { operandMismatch, term } from "../places/findings.js";
 const mixedPower = "The exponent is a uint32 for an integer and a float for a float. Name only one of the two kinds in the bound.";
 
 export function binaryOperator(operator: BinaryOperator): NumericOperator | null {
-    if (operator.same(binaryAdd)) return opAdd;
-    if (operator.same(binarySubtract)) return opSubtract;
-    if (operator.same(binaryMultiply)) return opMultiply;
-    if (operator.same(binaryDivide)) return opDivide;
-    if (operator.same(binaryRemainder)) return opRemainder;
-    if (operator.same(binaryPower)) return opPower;
-    if (operator.same(binaryBitAnd)) return opBitAnd;
-    if (operator.same(binaryBitOr)) return opBitOr;
-    if (operator.same(binaryBitXor)) return opBitXor;
-    if (operator.same(binaryShiftLeft)) return opShiftLeft;
-    if (operator.same(binaryShiftRight)) return opShiftRight;
-    if (operator.same(binaryShiftRightUnsigned)) return opShiftRightUnsigned;
-    if (operator.same(binaryLess)) return opLess;
-    if (operator.same(binaryLessEqual)) return opLessEqual;
-    if (operator.same(binaryGreater)) return opGreater;
-    if (operator.same(binaryGreaterEqual)) return opGreaterEqual;
+    if (operator.same(binaryAdd)) {return opAdd;}
+    if (operator.same(binarySubtract)) {return opSubtract;}
+    if (operator.same(binaryMultiply)) {return opMultiply;}
+    if (operator.same(binaryDivide)) {return opDivide;}
+    if (operator.same(binaryRemainder)) {return opRemainder;}
+    if (operator.same(binaryPower)) {return opPower;}
+    if (operator.same(binaryBitAnd)) {return opBitAnd;}
+    if (operator.same(binaryBitOr)) {return opBitOr;}
+    if (operator.same(binaryBitXor)) {return opBitXor;}
+    if (operator.same(binaryShiftLeft)) {return opShiftLeft;}
+    if (operator.same(binaryShiftRight)) {return opShiftRight;}
+    if (operator.same(binaryShiftRightUnsigned)) {return opShiftRightUnsigned;}
+    if (operator.same(binaryLess)) {return opLess;}
+    if (operator.same(binaryLessEqual)) {return opLessEqual;}
+    if (operator.same(binaryGreater)) {return opGreater;}
+    if (operator.same(binaryGreaterEqual)) {return opGreaterEqual;}
     return null;
 }
 
 export function unaryOperator(operator: UnaryOperator): NumericOperator | null {
-    if (operator.same(unaryPlus)) return opPositive;
-    if (operator.same(unaryMinus)) return opNegate;
-    if (operator.same(unaryComplement)) return opComplement;
+    if (operator.same(unaryPlus)) {return opPositive;}
+    if (operator.same(unaryMinus)) {return opNegate;}
+    if (operator.same(unaryComplement)) {return opComplement;}
     return null;
 }
 
 export function orderedRelation(operator: NumericOperator): Relation | null {
-    if (operator.same(opLess)) return relationLess;
-    if (operator.same(opLessEqual)) return relationLessEqual;
-    if (operator.same(opGreater)) return relationGreater;
-    if (operator.same(opGreaterEqual)) return relationGreaterEqual;
+    if (operator.same(opLess)) {return relationLess;}
+    if (operator.same(opLessEqual)) {return relationLessEqual;}
+    if (operator.same(opGreater)) {return relationGreater;}
+    if (operator.same(opGreaterEqual)) {return relationGreaterEqual;}
     return null;
 }
 
 // What stands behind the operator: a count for a shift and for the power of an integer, otherwise a value of the same type.
 export function secondType(types: Types, operator: NumericOperator, first: TypeId): TypeId {
-    if (shift(operator)) return types.existingPrimitive(kindUInt32);
-    if (!operator.same(opPower)) return first;
+    if (shift(operator)) {return types.existingPrimitive(kindUInt32);}
+    if (!operator.same(opPower)) {return first;}
     const set = types.numbers(first);
     return set !== null && set.first(false) !== null ? first : types.existingPrimitive(kindUInt32);
 }
@@ -89,9 +89,9 @@ export function shiftInRange(context: Context, operation: SelectedOperation, row
 
 // Whether the operation can fail with what is known about its operands. A value of a type parameter is never known.
 export function canFail(types: Types, operation: SelectedOperation, right: NumericBits | null): boolean {
-    if (is<NumericOperation>(operation)) return arithmeticFails(operation, right);
+    if (is<NumericOperation>(operation)) {return arithmeticFails(operation, right);}
     const set = types.numbers(operation.type);
-    if (set === null) throw new Error("Expected numeric types");
+    if (set === null) {throw new Error("Expected numeric types");}
     return operation.fails(set, right);
 }
 
@@ -103,9 +103,9 @@ export function arithmetic(context: Context, request: ArithmeticRequest, left: T
     const operator = request.operator;
     let type = left.type;
     if (first.same(kindNever)) {
-        if (right !== null && !shift(operator) && !operator.same(opPower)) type = right.type;
+        if (right !== null && !shift(operator) && !operator.same(opPower)) {type = right.type;}
         const expected = request.expected;
-        if (types.numbers(type) === null && expected !== null && !comparison(operator)) type = expected;
+        if (types.numbers(type) === null && expected !== null && !comparison(operator)) {type = expected;}
     }
     const set = types.numbers(type);
     const wrong = set === null || !integerOnly(operator) ? null : set.first(false);
@@ -130,6 +130,6 @@ export function arithmetic(context: Context, request: ArithmeticRequest, left: T
         }
     }
     const domain = numeric(types.kind(type));
-    if (domain === null) return new OpenOperation(operator, type);
+    if (domain === null) {return new OpenOperation(operator, type);}
     return NumericOperation.select(operator, domain);
 }

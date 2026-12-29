@@ -31,7 +31,7 @@ import type { Variables } from "../slots/variable.js";
 // Indexed(1, viewobject(xs), UInt32(len(xs))): a slice behind an interface. It has no object that could be named.
 function sliceView(frame: mut<Frame>, source: Source, operation: InterfaceBuild, type: TypeId, concrete: TypeId): ExpressionId {
     const given = operation.value;
-    if (is<Id<Constant>>(given)) throw new Error("A slice is no constant");
+    if (is<Id<Constant>>(given)) {throw new Error("A slice is no constant");}
     const place = slotValue(frame, source, given);
     const form = contentType(frame.link, concrete, readPassing);
     const kept = frame.keep(place, form);
@@ -74,7 +74,7 @@ export function view(frame: mut<Frame>, source: Source, variables: Variables, op
 function nobody(frame: mut<Frame>, source: Source, id: OperationId, operation: Call): ExpressionId {
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const given = source.code.body.taken(source.code.body.at(operation.inputs, position));
-        if (is<Id<Constant>>(given)) continue;
+        if (is<Id<Constant>>(given)) {continue;}
         const row = source.slot(given);
         const value = passed(frame, source, given, row.type, row.content);
         const gone = row.content.owned() && !plainType(source.program, row.type);
@@ -92,7 +92,7 @@ function nobody(frame: mut<Frame>, source: Source, id: OperationId, operation: C
 // shape.call_2(loop, a)
 export function viewCall(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call): void {
     const target = operation.target;
-    if (!is<SlotTarget>(target)) throw new Error("Expected a call through an interface");
+    if (!is<SlotTarget>(target)) {throw new Error("Expected a call through an interface");}
     const type = inputType(source, operation, 0);
     if (!frame.link.layout.outside.gives(type) && rowCount(frame.link.names.callables.of(type)) === 0) {
         const never = nobody(frame, source, id, operation);

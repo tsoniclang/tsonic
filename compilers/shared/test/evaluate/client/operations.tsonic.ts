@@ -57,7 +57,7 @@ export function opens(draft: mut<Draft>): void { draft.starts.append(draft.opera
 export function ends(draft: mut<Draft>): void {
     const start = draft.starts.pop();
     let inside = new IdList<OperationRow>();
-    for (let position = start; position < draft.operations.count(); position += 1) inside.append(draft.operations.at(position));
+    for (let position = start; position < draft.operations.count(); position += 1) {inside.append(draft.operations.at(position));}
     draft.operations.truncate(start);
     const block = draft.code.block(inside);
     draft.firsts.append(block.first);
@@ -95,35 +95,35 @@ export function breaks(draft: mut<Draft>, mark: uint32): void { add(draft, new L
 export function continues(draft: mut<Draft>, mark: uint32): void { add(draft, new Leave(new ContinueExit(new Id<LoopMark>(mark)))); }
 
 function operator(name: string): NumericOperator {
-    if (name === "Add") return opAdd;
-    if (name === "Subtract") return opSubtract;
-    if (name === "Multiply") return opMultiply;
-    if (name === "Divide") return opDivide;
-    if (name === "Remainder") return opRemainder;
-    if (name === "BitAnd") return opBitAnd;
-    if (name === "BitOr") return opBitOr;
-    if (name === "BitXor") return opBitXor;
-    if (name === "ShiftLeft") return opShiftLeft;
-    if (name === "ShiftRight") return opShiftRight;
-    if (name === "ShiftRightUnsigned") return opShiftRightUnsigned;
-    if (name === "Power") return opPower;
-    if (name === "Negate") return opNegate;
-    if (name === "Positive") return opPositive;
-    if (name === "Complement") return opComplement;
+    if (name === "Add") {return opAdd;}
+    if (name === "Subtract") {return opSubtract;}
+    if (name === "Multiply") {return opMultiply;}
+    if (name === "Divide") {return opDivide;}
+    if (name === "Remainder") {return opRemainder;}
+    if (name === "BitAnd") {return opBitAnd;}
+    if (name === "BitOr") {return opBitOr;}
+    if (name === "BitXor") {return opBitXor;}
+    if (name === "ShiftLeft") {return opShiftLeft;}
+    if (name === "ShiftRight") {return opShiftRight;}
+    if (name === "ShiftRightUnsigned") {return opShiftRightUnsigned;}
+    if (name === "Power") {return opPower;}
+    if (name === "Negate") {return opNegate;}
+    if (name === "Positive") {return opPositive;}
+    if (name === "Complement") {return opComplement;}
     throw new Error("Unknown operator");
 }
 function relation(name: string): Relation {
-    if (name === "equal") return relationEqual;
-    if (name === "not equal") return relationNotEqual;
-    if (name === "less") return relationLess;
-    if (name === "less or equal") return relationLessEqual;
-    if (name === "greater") return relationGreater;
-    if (name === "greater or equal") return relationGreaterEqual;
+    if (name === "equal") {return relationEqual;}
+    if (name === "not equal") {return relationNotEqual;}
+    if (name === "less") {return relationLess;}
+    if (name === "less or equal") {return relationLessEqual;}
+    if (name === "greater") {return relationGreater;}
+    if (name === "greater or equal") {return relationGreaterEqual;}
     throw new Error("Unknown relation");
 }
 function subject(name: string): CompareSubject {
-    if (name === "truth") return compareTruth;
-    if (name === "text") return compareText;
+    if (name === "truth") {return compareTruth;}
+    if (name === "text") {return compareText;}
     return name === "identity" ? compareIdentity : domain(name);
 }
 export function computes(draft: mut<Draft>, result: uint32, name: string, type: string): void {
@@ -184,10 +184,10 @@ export function callsConstant(draft: mut<Draft>, result: uint32, callee: uint32)
     calls(draft, result, new ValueTarget(new Id<Constant>(callee), null, false));
 }
 function builtIn(name: string): BuiltIn {
-    if (name === "init") return builtWordInit;
-    if (name === "load") return builtLoad;
-    if (name === "compare exchange") return builtCompareExchange;
-    if (name === "store") return builtStore;
+    if (name === "init") {return builtWordInit;}
+    if (name === "load") {return builtLoad;}
+    if (name === "compare exchange") {return builtCompareExchange;}
+    if (name === "store") {return builtStore;}
     throw new Error("Unknown operation");
 }
 export function callsBuiltIn(draft: mut<Draft>, result: uint32, name: string, type: uint32): void {
@@ -229,35 +229,35 @@ export function shows(draft: mut<Draft>, result: uint32, delivery: uint32, value
 }
 
 function instruction(name: string, clone: uint32): MachineOp {
-    if (name === "allocate") return new Storage(new Allocate());
-    if (name === "capacity") return new Storage(new Capacity());
-    if (name === "put") return new Storage(new Put());
-    if (name === "read") return new Storage(new Read());
-    if (name === "edit") return new Storage(new Edit());
-    if (name === "take") return new Storage(new Take());
-    if (name === "end") return new Storage(new End());
-    if (name === "slide") return new Storage(new Slide());
-    if (name === "transfer") return new Storage(new Transfer());
-    if (name === "free") return new Storage(new Free());
-    if (name === "enclose") return new Interior(new Enclose());
-    if (name === "open") return new Interior(new Open());
-    if (name === "access") return new Interior(new Access());
-    if (name === "inspect") return new Interior(new Inspect());
-    if (name === "exclusive") return new Interior(new Exclusive());
-    if (name === "init") return new Atomic(new Init(), null, null);
-    if (name === "load") return new Atomic(new Load(), acquire, null);
-    if (name === "store") return new Atomic(new Store(), release, null);
-    if (name === "exchange") return new Atomic(new Exchange(), relaxed, null);
-    if (name === "cas") return new Atomic(new CompareExchange(), acquireRelease, acquire);
-    if (name === "add") return new Atomic(new FetchAdd(), sequential, null);
-    if (name === "len") return new ListAction(new Len(), null);
-    if (name === "clear") return new ListAction(new Clear(), null);
-    if (name === "push") return new ListAction(new Push(), null);
-    if (name === "remove") return new ListAction(new Remove(), null);
-    if (name === "resize") return new ListAction(new Resize(), clone === 0 ? null : new Id<InstanceKey>(clone - 1));
-    if (name === "part") return new SliceAction(new Part());
-    if (name === "partMut") return new SliceAction(new PartToChange());
-    if (name === "replace") return new ReplaceValue();
+    if (name === "allocate") {return new Storage(new Allocate());}
+    if (name === "capacity") {return new Storage(new Capacity());}
+    if (name === "put") {return new Storage(new Put());}
+    if (name === "read") {return new Storage(new Read());}
+    if (name === "edit") {return new Storage(new Edit());}
+    if (name === "take") {return new Storage(new Take());}
+    if (name === "end") {return new Storage(new End());}
+    if (name === "slide") {return new Storage(new Slide());}
+    if (name === "transfer") {return new Storage(new Transfer());}
+    if (name === "free") {return new Storage(new Free());}
+    if (name === "enclose") {return new Interior(new Enclose());}
+    if (name === "open") {return new Interior(new Open());}
+    if (name === "access") {return new Interior(new Access());}
+    if (name === "inspect") {return new Interior(new Inspect());}
+    if (name === "exclusive") {return new Interior(new Exclusive());}
+    if (name === "init") {return new Atomic(new Init(), null, null);}
+    if (name === "load") {return new Atomic(new Load(), acquire, null);}
+    if (name === "store") {return new Atomic(new Store(), release, null);}
+    if (name === "exchange") {return new Atomic(new Exchange(), relaxed, null);}
+    if (name === "cas") {return new Atomic(new CompareExchange(), acquireRelease, acquire);}
+    if (name === "add") {return new Atomic(new FetchAdd(), sequential, null);}
+    if (name === "len") {return new ListAction(new Len(), null);}
+    if (name === "clear") {return new ListAction(new Clear(), null);}
+    if (name === "push") {return new ListAction(new Push(), null);}
+    if (name === "remove") {return new ListAction(new Remove(), null);}
+    if (name === "resize") {return new ListAction(new Resize(), clone === 0 ? null : new Id<InstanceKey>(clone - 1));}
+    if (name === "part") {return new SliceAction(new Part());}
+    if (name === "partMut") {return new SliceAction(new PartToChange());}
+    if (name === "replace") {return new ReplaceValue();}
     throw new Error("Unknown machine operation");
 }
 

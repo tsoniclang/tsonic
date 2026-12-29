@@ -16,15 +16,15 @@ export async function engine() {
     for (const {module, name, parameters, result} of JSON.parse(readFileSync(manifest, "utf8")).exports) {
         if (!/^module[0-9]+\.mjs$/.test(module) || result !== "Direct" ||
             parameters.some(kind => kind !== "Direct" && kind !== "Location"))
-            throw Error("Unexpected compiler entry convention " + name);
+            {throw Error("Unexpected compiler entry convention " + name);}
         const unit = await import(pathToFileURL(join(dirname(manifest), module)));
         const fn = unit[name];
-        if (Object.hasOwn(api, name) || typeof fn !== "function") throw Error("Invalid compiler export " + name);
+        if (Object.hasOwn(api, name) || typeof fn !== "function") {throw Error("Invalid compiler export " + name);}
         api[name] = !parameters.includes("Location") ? fn : (...args) => {
             const inputs = [];
             for (let i = 0; i < parameters.length; ++i) {
-                if (parameters[i] === "Location") inputs.push(args, i);
-                else inputs.push(args[i]);
+                if (parameters[i] === "Location") {inputs.push(args, i);}
+                else {inputs.push(args[i]);}
             }
             return fn(...inputs);
         };
@@ -38,7 +38,7 @@ export function adapter(api) {
         options.identity = "case";
         options.internalOnly = internalOnly;
         for (const id of api.externalIds(program)) {
-            if (!id.startsWith("boundary#") && id !== "turn#later") continue;
+            if (!id.startsWith("boundary#") && id !== "turn#later") {continue;}
             const name = id.split("#")[1].split("(")[0].split(".").at(-1);
             api.supplySerialSource(program, options, id, "CaseProvider", name);
         }
@@ -46,12 +46,12 @@ export function adapter(api) {
     }
     function selected(program, positions, internalOnly = true) {
         const options = optionsFor(program, internalOnly);
-        for (const position of positions) api.selectEntry(options, position);
+        for (const position of positions) {api.selectEntry(options, position);}
         return api.emitCSharp(program, options);
     }
     function emit(program, root, names) {
         const options = optionsFor(program, false);
-        for (const name of names) api.selectNamed(options, root, name);
+        for (const name of names) {api.selectNamed(options, root, name);}
         const { project, diagnostic } = api.emitCSharp(program, options);
         return diagnostic === null ? project : { failed: diagnostic.code + " " + diagnostic.message };
     }
@@ -62,8 +62,8 @@ export function runAll(rows) {
     const indexed = rows.map((row,id)=>({ ...row,id }));
     const failures = [];
     const results = joined(indexed, (row,result)=>{
-        if (result.error) failures.push(row.name + " " + result.error + " in " + result.cwd);
+        if (result.error) {failures.push(row.name + " " + result.error + " in " + result.cwd);}
     });
-    if (failures.length) throw Error(failures.join("\n"));
+    if (failures.length) {throw Error(failures.join("\n"));}
     return indexed.map(row=>results.get(row.id).answers);
 }

@@ -53,8 +53,8 @@ export function permitsStore(order: Order): boolean {
 export function permitsUpdate(order: Order): boolean { return order.code <= sequential.code; }
 
 function permits(load: boolean, store: boolean, order: Order): boolean {
-    if (load) return permitsLoad(order);
-    if (store) return permitsStore(order);
+    if (load) {return permitsLoad(order);}
+    if (store) {return permitsStore(order);}
     return permitsUpdate(order);
 }
 
@@ -76,8 +76,8 @@ function refused(load: boolean, store: boolean, input: uint32, actual: Order): O
     appendText(text, input === 2 ? "failure order " : "memory order ");
     let seen = false;
     for (let code: uint32 = 0; code <= sequential.code; code += 1) {
-        if (!permits(load, store, new MemoryOrder(code))) continue;
-        if (seen) appendText(text, ", ");
+        if (!permits(load, store, new MemoryOrder(code))) {continue;}
+        if (seen) {appendText(text, ", ");}
         appendNumber(text, code);
         seen = true;
     }

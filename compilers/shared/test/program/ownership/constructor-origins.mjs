@@ -49,7 +49,7 @@ export function checkConstructorOrigins(check, accepted) {
 
     function source(text, code, site) {
         const result = check({ "entry.ts": text });
-        if (!code) return accepted(result);
+        if (!code) {return accepted(result);}
         assert.equal(result.program, null, text);
         assert.deepEqual(result.diagnostics.map(d => d.code), [code], text);
         if (site) {

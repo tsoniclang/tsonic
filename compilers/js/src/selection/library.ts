@@ -57,20 +57,20 @@ export const accessMember = new LinkAccess("member");
 export const accessObject = new LinkAccess("object");
 
 export function formOf(text: string): LinkForm {
-    if (text === formNative.label) return formNative;
-    if (text === formNativeNew.label) return formNativeNew;
-    if (text === formFunction.label) return formFunction;
-    if (text === formNew.label) return formNew;
-    if (text === formRead.label) return formRead;
-    if (text === formWrite.label) return formWrite;
-    if (text === formMake.label) return formMake;
+    if (text === formNative.label) {return formNative;}
+    if (text === formNativeNew.label) {return formNativeNew;}
+    if (text === formFunction.label) {return formFunction;}
+    if (text === formNew.label) {return formNew;}
+    if (text === formRead.label) {return formRead;}
+    if (text === formWrite.label) {return formWrite;}
+    if (text === formMake.label) {return formMake;}
     throw unknown("form of a link", text);
 }
 
 export function accessOf(text: string): LinkAccess {
-    if (text === accessNamed.label) return accessNamed;
-    if (text === accessMember.label) return accessMember;
-    if (text === accessObject.label) return accessObject;
+    if (text === accessNamed.label) {return accessNamed;}
+    if (text === accessMember.label) {return accessMember;}
+    if (text === accessObject.label) {return accessObject;}
     throw unknown("access of a link", text);
 }
 
@@ -179,13 +179,13 @@ export class SuppliedLinks {
     // The last function is a static one of the class that it names.
     inside(this: mut<SuppliedLinks>, name: string): void {
         const count = rowCount(this.functions);
-        if (count === 0) throw new Error("A static function without a link");
+        if (count === 0) {throw new Error("A static function without a link");}
         const last: FunctionLink = rowAt(this.functions, count - 1);
         replaceRow(this.functions, count - 1, new FunctionLink(last.id, last.form, last.target, name, last.owner));
     }
 
     convert(this: mut<SuppliedLinks>, conversion: Conversion): void {
-        if (this.owners.count() === 0) throw new Error("A conversion without a function or field");
+        if (this.owners.count() === 0) {throw new Error("A conversion without a function or field");}
         appendRow(this.conversions, conversion);
     }
 
@@ -195,7 +195,7 @@ export class SuppliedLinks {
     }
 
     field(this: mut<SuppliedLinks>, name: string, optional: boolean, fixed: Fixed | null): void {
-        if (rowCount(this.objects) === 0) throw new Error("A field without a class");
+        if (rowCount(this.objects) === 0) {throw new Error("A field without a class");}
         const owner = this.begin();
         appendRow(this.fields, new FieldLink(name, optional, fixed, owner));
     }
@@ -207,7 +207,7 @@ export function places(program: Program, external: External): uint32 {
     let result: uint32 = replaceable(program.types, signature.result, signature.content.local()) ? 1 : 0;
     for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
         const input = program.input(program.at(signature.inputs, position));
-        if (replaceable(program.types, input.type, input.content.local())) result += 1;
+        if (replaceable(program.types, input.type, input.content.local())) {result += 1;}
     }
     return result;
 }
@@ -229,7 +229,7 @@ export class FunctionLinks {
         this.rows = createList<FunctionLink>();
         this.conversions = new Conversions();
         this.owners = new Uint32Vector(0xffff_ffff);
-        for (let position: uint32 = 0; position < supplied.owners.count(); position += 1) this.owners.append(supplied.owners.at(position));
+        for (let position: uint32 = 0; position < supplied.owners.count(); position += 1) {this.owners.append(supplied.owners.at(position));}
         for (let position: uint32 = 0; position < rowCount(supplied.conversions); position += 1) {
             this.conversions.add(rowAt(supplied.conversions, position));
         }
@@ -245,7 +245,7 @@ export class FunctionLinks {
         this.starts = new Uint32Vector(0xffff_ffff);
         for (let position: uint32 = 0; position < rowCount(supplied.objects); position += 1) {
             const known = this.objects.intern(rowAt(supplied.objects, position));
-            if (known === null || known !== position) throw new Error("A class of plain data that is linked twice");
+            if (known === null || known !== position) {throw new Error("A class of plain data that is linked twice");}
             this.starts.append(supplied.starts.at(position));
         }
         this.starts.append(rowCount(supplied.fields));
@@ -255,21 +255,21 @@ export class FunctionLinks {
 
     at(external: ExternalId): FunctionLink {
         const position = this.positions.at(external.position);
-        if (position === 0) throw new Error("A function without a body that was not found before");
+        if (position === 0) {throw new Error("A function without a body that was not found before");}
         return rowAt(this.rows, position - 1);
     }
 
     // Whether the output uses the export itself, without a function of its own.
     direct(program: Program, id: ExternalId): boolean {
         const link = this.at(id);
-        if (!link.form.same(formNative) || !link.target.access.same(accessNamed) || link.member !== null) return false;
+        if (!link.form.same(formNative) || !link.target.access.same(accessNamed) || link.member !== null) {return false;}
         const external = program.external(id);
-        if (external.rules.effects.mayFail) return false;
+        if (external.rules.effects.mayFail) {return false;}
         const signature = external.signature;
-        if (this.native.changes(signature.result) && !replaceable(program.types, signature.result, signature.content.local())) return false;
+        if (this.native.changes(signature.result) && !replaceable(program.types, signature.result, signature.content.local())) {return false;}
         for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
             const input = program.input(program.at(signature.inputs, position));
-            if (this.native.changes(input.type) && !replaceable(program.types, input.type, input.content.local())) return false;
+            if (this.native.changes(input.type) && !replaceable(program.types, input.type, input.content.local())) {return false;}
         }
         return true;
     }
@@ -279,7 +279,7 @@ export class FunctionLinks {
     // The class of plain data with this id.
     object(id: string | null): ObjectLink {
         const position = id === null ? null : this.objects.lookup(id);
-        if (position === null) throw new Error("A class of plain data without a link");
+        if (position === null) {throw new Error("A class of plain data without a link");}
         return new ObjectLink(this.starts.at(position), this.starts.at(position + 1));
     }
 
@@ -293,55 +293,55 @@ export class FunctionLinks {
 
     // Check data classes on demand. A class may hold another value of the same type.
     private fieldsFit(program: Program, shapes: Shapes, type: TypeId, check: mut<ConversionCheck>): boolean {
-        if (!shapes.closed(type)) return false;
+        if (!shapes.closed(type)) {return false;}
         const shape = shapes.at(type);
-        if (!is<ObjectShape>(shape)) return false;
+        if (!is<ObjectShape>(shape)) {return false;}
         const id = shape.external();
-        if (id === null || this.objects.lookup(id) === null) return false;
+        if (id === null || this.objects.lookup(id) === null) {return false;}
         const link = this.object(id);
         let visible: uint32 = 0;
         for (let i = link.first; i < link.last; i += 1) {
             const supplied = this.field(i);
-            if (supplied.fixed === null) visible += 1;
+            if (supplied.fixed === null) {visible += 1;}
         }
-        if (visible !== shape.fields.count) return false;
+        if (visible !== shape.fields.count) {return false;}
         for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
             const field = program.field(program.at(shape.fields, i));
             let matched = false;
             for (let j = link.first; j < link.last; j += 1) {
                 const supplied = this.field(j);
-                if (supplied.name !== field.name) continue;
-                if (matched || supplied.fixed !== null) return false;
+                if (supplied.name !== field.name) {continue;}
+                if (matched || supplied.fixed !== null) {return false;}
                 matched = true;
                 const payload = supplied.optional ? present(program, field.type) : field.type;
                 check.add(payload, this.first(supplied.owner));
             }
-            if (!matched) return false;
+            if (!matched) {return false;}
         }
         return true;
     }
 
     fits(program: Program, shapes: Shapes, external: External, link: FunctionLink, check: mut<ConversionCheck>): boolean {
-        if (link.form.native) return true;
+        if (link.form.native) {return true;}
         const signature = external.signature;
-        if (link.form.same(formMake)) check.object(signature.result);
+        if (link.form.same(formMake)) {check.object(signature.result);}
         else {
             let at = this.first(link.owner);
             for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
-                if (i === 0 && link.target.access.same(accessObject)) continue;
+                if (i === 0 && link.target.access.same(accessObject)) {continue;}
                 const type = program.input(program.at(signature.inputs, i)).type;
                 if (this.conversions.at(at).kind.same(convertSpread)) {
-                    if (i + 1 !== signature.inputs.count || !shapes.closed(type)) return false;
-                    if (!check.elements(shapes.at(type), at)) return false;
-                } else check.add(type, at);
+                    if (i + 1 !== signature.inputs.count || !shapes.closed(type)) {return false;}
+                    if (!check.elements(shapes.at(type), at)) {return false;}
+                } else {check.add(type, at);}
                 at = this.conversions.after(at);
             }
             check.add(signature.result, at);
         }
         while (check.fits(program, shapes, this.conversions)) {
-            if (check.data.count() === 0) return true;
+            if (check.data.count() === 0) {return true;}
             const data = check.data.pop();
-            if (!this.fieldsFit(program, shapes, data, check)) return false;
+            if (!this.fieldsFit(program, shapes, data, check)) {return false;}
         }
         return false;
     }
@@ -356,13 +356,13 @@ function wanted(program: Program, external: External, link: FunctionLink): uint3
     const access = link.target.access;
     const object = access.same(accessObject);
     // The output makes plain data itself, so its constructor has no first input.
-    if (link.form.same(formMake)) return object && link.member === null && places(program, external) === 0 ? 0 : null;
-    if (object && (count === 0 || link.member !== null)) return null;
-    if (link.form.native) return 0;
-    if (places(program, external) !== 0) return null;
+    if (link.form.same(formMake)) {return object && link.member === null && places(program, external) === 0 ? 0 : null;}
+    if (object && (count === 0 || link.member !== null)) {return null;}
+    if (link.form.native) {return 0;}
+    if (places(program, external) !== 0) {return null;}
     const inputs = object ? count - 1 : count;
-    if (link.form.same(formRead)) return inputs === 0 ? 1 : null;
-    if (link.form.same(formWrite)) return inputs === 1 && (object || access.same(accessMember)) ? 2 : null;
+    if (link.form.same(formRead)) {return inputs === 0 ? 1 : null;}
+    if (link.form.same(formWrite)) {return inputs === 1 && (object || access.same(accessMember)) ? 2 : null;}
     return inputs + 1;
 }
 
@@ -372,14 +372,14 @@ function lendsTask(program: Program, external: External, native: NativeValues): 
     const signature = external.signature;
     for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
         const input = program.input(program.at(signature.inputs, position));
-        if (!input.content.owned() && !input.content.mutable() && native.holdsTask(input.type)) return true;
+        if (!input.content.owned() && !input.content.mutable() && native.holdsTask(input.type)) {return true;}
     }
     return false;
 }
 
 export function runtimeProblem(foreign: boolean, key: string | null): string | null {
-    if (foreign) return "JavaScript cannot call a foreign archive";
-    if (key === null || allocatesResult(key) || provided(key) !== null) return null;
+    if (foreign) {return "JavaScript cannot call a foreign archive";}
+    if (key === null || allocatesResult(key) || provided(key) !== null) {return null;}
     return concat("No JavaScript runtime operation for ", key);
 }
 
@@ -388,7 +388,7 @@ export function selectLinks(request: JavaScriptRequest, shapes: Shapes, supplied
     const program: borrow<Program> = request.program;
     const used: borrow<IdList<ExternalKey>> = request.externals;
     let ids = createList<string>();
-    for (let position: uint32 = 0; position < rowCount(supplied.functions); position += 1) appendRow(ids, rowAt(supplied.functions, position).id);
+    for (let position: uint32 = 0; position < rowCount(supplied.functions); position += 1) {appendRow(ids, rowAt(supplied.functions, position).id);}
     const supply = new Supply(program, used, ids);
     let links = new FunctionLinks(program, shapes, supplied);
     let check = new ConversionCheck(program.types.count());
@@ -397,20 +397,20 @@ export function selectLinks(request: JavaScriptRequest, shapes: Shapes, supplied
         const external = program.external(id);
         const effects = external.rules.effects;
         const unsupported = runtimeProblem(effects.foreign !== null, effects.runtime);
-        if (unsupported !== null) return providerRefusal(request, position, unsupported);
-        if (effects.runtime !== null) continue;
+        if (unsupported !== null) {return providerRefusal(request, position, unsupported);}
+        if (effects.runtime !== null) {continue;}
         const found = supply.at(position);
         let problem: string | null = null;
-        if (found === null) problem = " has no JavaScript provider";
-        else if (supply.repeated(position)) problem = " has two links";
+        if (found === null) {problem = " has no JavaScript provider";}
+        else if (supply.repeated(position)) {problem = " has two links";}
         else {
             const link = rowAt(supplied.functions, found);
             const count = wanted(program, external, link);
             if (count === null || !links.add(id, supplied, found, count) || !links.fits(program, shapes, external, link, check)) {
                 problem = " has a link that does not fit its inputs";
-            } else if (link.form.native && lendsTask(program, external, links.native)) problem = " gets a task that it does not own";
+            } else if (link.form.native && lendsTask(program, external, links.native)) {problem = " gets a task that it does not own";}
         }
-        if (problem === null) continue;
+        if (problem === null) {continue;}
         return providerRefusal(request, position, concat(external.name, problem));
     }
     return move(links);

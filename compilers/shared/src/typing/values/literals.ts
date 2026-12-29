@@ -44,12 +44,12 @@ export function writtenNumber(syntax: Syntax, node: NodeId): WrittenNumber | nul
     while (true) {
         const data = syntax.production(current);
         if (is<Literal>(data)) {
-            if (!data.same(integerLiteral) && !data.same(floatLiteral) && !data.same(stepLiteral)) return null;
+            if (!data.same(integerLiteral) && !data.same(floatLiteral) && !data.same(stepLiteral)) {return null;}
             return new WrittenNumber(current, data.same(floatLiteral), negative);
         }
-        if (!is<Unary>(data)) return null;
-        if (data.operator.same(unaryMinus)) negative = !negative;
-        else if (!data.operator.same(unaryGroupedExpression) && !data.operator.same(unaryPlus)) return null;
+        if (!is<Unary>(data)) {return null;}
+        if (data.operator.same(unaryMinus)) {negative = !negative;}
+        else if (!data.operator.same(unaryGroupedExpression) && !data.operator.same(unaryPlus)) {return null;}
         current = data.operand.of(current);
     }
 }
@@ -96,29 +96,29 @@ class Candidate {
         let ambiguous = false;
         if (destination !== null && kind.same(kindUnion)) {
             const count = types.alternativeCount(destination);
-            if (!reports.admitWork(chargeAlternatives, count, site)) return null;
+            if (!reports.admitWork(chargeAlternatives, count, site)) {return null;}
             for (let index: uint32 = 0; index < count; index += 1) {
                 const place = types.alternative(destination, index);
                 const domain = numeric(types.kind(place));
                 const open = domain === null ? this.open(types, place) : null;
-                if (is<NumericDomain>(open) && member === null) member = open;
+                if (is<NumericDomain>(open) && member === null) {member = open;}
                 let result: Scalar | OpenNumber | null = is<OpenNumber>(open) ? open : null;
-                if (domain !== null) result = fit(this.value, this.written, domain);
-                if (result === null) continue;
-                if (domain !== null && domain.same(preferred)) return result;
-                if (selected === null) selected = result;
-                else ambiguous = true;
+                if (domain !== null) {result = fit(this.value, this.written, domain);}
+                if (result === null) {continue;}
+                if (domain !== null && domain.same(preferred)) {return result;}
+                if (selected === null) {selected = result;}
+                else {ambiguous = true;}
             }
         } else {
             const domain = numeric(kind);
-            if (domain !== null) selected = fit(this.value, this.written, domain);
+            if (domain !== null) {selected = fit(this.value, this.written, domain);}
             else if (destination !== null) {
                 const open = this.open(types, destination);
-                if (is<OpenNumber>(open)) selected = open;
-                else member = open;
+                if (is<OpenNumber>(open)) {selected = open;}
+                else {member = open;}
             }
         }
-        if (selected !== null && !ambiguous) return selected;
+        if (selected !== null && !ambiguous) {return selected;}
         return new Unfit(ambiguous ? issueNUM02 : issueNUM01, this.written.floating ? "Float" : "Integer", ambiguous ? null : member);
     }
 }
@@ -127,9 +127,9 @@ class Candidate {
 export function fitNumber(syntax: Syntax, types: Types, node: NodeId, destination: TypeId | null,
     reports: mut<Reports>): Scalar | OpenNumber | Unfit | null {
     const written = writtenNumber(syntax, node);
-    if (written === null) return null;
+    if (written === null) {return null;}
     const span = syntax.span(written.token);
-    if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return null;
+    if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) {return null;}
     const data = syntax.production(written.token);
     const step = is<Literal>(data) && data.same(stepLiteral);
     let magnitude = step ? Magnitude.one() : new Magnitude(written.floating);
@@ -160,8 +160,8 @@ export class LiteralInput implements ImplicitlyCopyable {
         const mark = reports.beginTrial();
         const value = fitNumber(syntax, types, this.node, this.destination.type, reports);
         reports.discardTrial(mark);
-        if (reports.stopped()) return null;
-        if (is<OpenNumber>(value)) return rows.expression(this.node, value.type, value);
+        if (reports.stopped()) {return null;}
+        if (is<OpenNumber>(value)) {return rows.expression(this.node, value.type, value);}
         if (!is<Scalar>(value)) {
             this.destination.rejectLiteral(context, this.node, this.number.floating, reports);
             return null;

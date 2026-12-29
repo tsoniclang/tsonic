@@ -34,7 +34,7 @@ export class Unknown implements ThreadBound, Clone {
     static from(x: float64): Unknown { return new Unknown(x); }
 
     [operators.clone](this: Unknown): Unknown {
-        if (is<Handle>(this.value)) return Unknown.from(this.value);
+        if (is<Handle>(this.value)) {return Unknown.from(this.value);}
         return new Unknown(this.value);
     }
 
@@ -46,9 +46,9 @@ export class Unknown implements ThreadBound, Clone {
 
     asNumber<N extends Numeric>(): N | null {
         const target: N = 0;
-        if (is<int128>(this.value)) return project(this.value, target);
-        if (is<uint128>(this.value)) return project(this.value, target);
-        if (is<float64>(this.value)) return project(this.value, target);
+        if (is<int128>(this.value)) {return project(this.value, target);}
+        if (is<uint128>(this.value)) {return project(this.value, target);}
+        if (is<float64>(this.value)) {return project(this.value, target);}
         return null;
     }
 }

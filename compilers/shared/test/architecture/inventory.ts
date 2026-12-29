@@ -186,7 +186,7 @@ function layer(path: string): string {
 }
 
 export function allowed(file: string, target: string): boolean {
-    if (file === target || target === "index.ts") return false;
-    if (target.startsWith("node:")) return false;
+    if (file === target || target === "index.ts") {return false;}
+    if (target.startsWith("node:")) {return false;}
     return layers.get(layer(file))?.includes(layer(target)) ?? false;
 }

@@ -29,11 +29,11 @@ function address(program: Program, rows: Body, place: Place, target: Field, borr
             for (let j: uint32 = 0; j < step.fields.count; j += 1) {
                 const member = rows.member(rows.at(step.fields, j));
                 const position = member.position;
-                if (member.member.same(target.type) && position !== null && position === target.index) return true;
+                if (member.member.same(target.type) && position !== null && position === target.index) {return true;}
             }
         }
         if (is<FieldStep>(step) && owner.same(target.type) && step.position === target.index) {
-            if (borrowing || i + 1 < place.steps.count) return true;
+            if (borrowing || i + 1 < place.steps.count) {return true;}
         }
         owner = step.type;
     }
@@ -48,12 +48,12 @@ export function needsAddress(program: Program, bodies: BodyList, tree: Tree, typ
         const rows: borrow<Body> = bodies.code(program, method.method).body;
         for (let i: uint32 = 0; i < rows.placeCount(); i += 1) {
             const place = rows.place(new Id<Place>(i));
-            if (address(program, rows, place, target, false)) return true;
+            if (address(program, rows, place, target, false)) {return true;}
         }
         const code: borrow<Verified> = bodies.code(program, method.method);
         for (let i = code.nextReached(0); i !== null; i = code.nextReached(i.position + 1)) {
             const op: Operation = rows.row(i).operation;
-            if (is<Borrow>(op) && address(program, rows, rows.place(op.place), target, true)) return true;
+            if (is<Borrow>(op) && address(program, rows, rows.place(op.place), target, true)) {return true;}
         }
     }
     return false;

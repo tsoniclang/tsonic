@@ -13,18 +13,18 @@ function texts(): void {
     for (let i: uint32 = 1; i <= 2; i += 1) {
         let fails: int32 = 0;
         try { exchangeRow(rows, i, "new"); } catch (e) {
-            if (e.message !== "Invalid list position") throw move(e);
+            if (e.message !== "Invalid list position") {throw move(e);}
             fails += 1;
         }
         try { replaceRow(rows, i, "other"); } catch (e) {
-            if (e.message !== "Invalid list position") throw move(e);
+            if (e.message !== "Invalid list position") {throw move(e);}
             fails += 1;
         }
-        if (fails !== 2 || rowCount(rows) !== 1 || rowAt(rows, 0) !== "first") throw new Error("changed text");
+        if (fails !== 2 || rowCount(rows) !== 1 || rowAt(rows, 0) !== "first") {throw new Error("changed text");}
     }
-    if (exchangeRow(rows, 0, "next") !== "first") throw new Error("wrong old text");
+    if (exchangeRow(rows, 0, "next") !== "first") {throw new Error("wrong old text");}
     replaceRow(rows, 0, "last");
-    if (rowAt(rows, 0) !== "last") throw new Error("wrong new text");
+    if (rowAt(rows, 0) !== "last") {throw new Error("wrong new text");}
 }
 
 function items(): void {
@@ -33,17 +33,17 @@ function items(): void {
     for (let i: uint32 = 1; i <= 2; i += 1) {
         let fails: int32 = 0;
         try { exchangeRow(rows, i, new Item(i === 1 ? 2 : 4)); } catch (e) {
-            if (e.message !== "Invalid list position") throw move(e);
+            if (e.message !== "Invalid list position") {throw move(e);}
             fails += 1;
         }
         try { replaceRow(rows, i, new Item(i === 1 ? 3 : 5)); } catch (e) {
-            if (e.message !== "Invalid list position") throw move(e);
+            if (e.message !== "Invalid list position") {throw move(e);}
             fails += 1;
         }
-        if (fails !== 2 || rowCount(rows) !== 1 || rowAt(rows, 0).n !== 1) throw new Error("changed owner");
+        if (fails !== 2 || rowCount(rows) !== 1 || rowAt(rows, 0).n !== 1) {throw new Error("changed owner");}
     }
     replaceRow(rows, 0, new Item(6));
-    if (rowAt(rows, 0).n !== 6) throw new Error("wrong new owner");
+    if (rowAt(rows, 0).n !== 6) {throw new Error("wrong new owner");}
 }
 
 export function main(): void { texts(); items(); }

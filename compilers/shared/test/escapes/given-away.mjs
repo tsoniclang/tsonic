@@ -39,7 +39,7 @@ export function needed(text) {
     while (pending.length > 0) {
         const part = pending.pop();
         for (const [position, name] of names.entries()) {
-            if (found.has(position) || !new RegExp(`\\b${name}\\b`).test(part)) continue;
+            if (found.has(position) || !new RegExp(`\\b${name}\\b`).test(part)) {continue;}
             found.add(position);
             pending.push(local[position]);
         }
@@ -148,19 +148,19 @@ function* sample(every) {
     const seen = new Set(), missing = new Map();
     for (const [a, place] of places.entries()) {
         const applicable = place.whole === undefined ? uses : [...uses, ...around];
-        for (const [b, way] of ways.entries()) for (const [c, use] of applicable.entries()) {
-            if (place.any && !ofAny.has(use[0])) continue;
+        for (const [b, way] of ways.entries()) {for (const [c, use] of applicable.entries()) {
+            if (place.any && !ofAny.has(use[0])) {continue;}
             const row = { place, way, use, at: c >= uses.length ? place.whole : place.p };
             const chosen = (a + 3 * b + 5 * c) % every === 0;
-            if (chosen) yield row;
-            if (every !== 8) continue;
+            if (chosen) {yield row;}
+            if (every !== 8) {continue;}
             for (const pair of [`p${a}w${b}`, `p${a}u${c}`, `w${b}u${c}`]) {
                 if (chosen) {
                     seen.add(pair);
                     missing.delete(pair);
-                } else if (!seen.has(pair) && !missing.has(pair)) missing.set(pair, row);
+                } else if (!seen.has(pair) && !missing.has(pair)) {missing.set(pair, row);}
             }
-        }
+        }}
     }
     yield* new Set(missing.values());
 }
@@ -170,9 +170,9 @@ export function* programs(every = 1, wait = false) {
         const lines = fill => {
             const middle = place.any ? write(at, "GIVE", fill) : write(at, give(place.p), fill);
             const body = place.write(place.any ? any(middle).replace("GIVE", give(place.p)) : middle);
-            if (place.task && wait) return [body[0], body[1],
+            if (place.task && wait) {return [body[0], body[1],
                 `export async function run(c: boolean): Task<int32> { ${startLog()} try { await later(c); } catch { countOf(log.value.n); } return released(); }`,
-            ].join("\n");
+            ].join("\n");}
             return [...body, ...run].join("\n");
         };
         const text = lines => [...needed(lines), lines].join("\n"), right = lines(`${place.p} = make(log);`);
@@ -193,7 +193,7 @@ export function* sources(size, every, wait = false) {
             rows = [];
         }
     }
-    if (rows.length > 0) yield all();
+    if (rows.length > 0) {yield all();}
 }
 
 export const releasedOnce = count => count > 0;

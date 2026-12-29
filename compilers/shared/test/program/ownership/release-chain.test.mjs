@@ -19,14 +19,14 @@ function chain(count) {
 function workOf(project) {
     const passes = (work) => {
         const { program, limit } = api.checkSource(build(api, { ...project, limits: { ...project.limits, work } }));
-        if (program === null) assert.equal(limit?.dimension, "work");
+        if (program === null) {assert.equal(limit?.dimension, "work");}
         return program !== null;
     };
     let low = 0, high = 1 << 24;
     assert.ok(passes(high));
     while (low < high) {
         const work = (low + high) >>> 1;
-        if (passes(work)) high = work; else low = work + 1;
+        if (passes(work)) {high = work;} else {low = work + 1;}
     }
     return low;
 }

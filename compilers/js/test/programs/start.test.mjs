@@ -44,7 +44,7 @@ for (const worker of [false, true]) {
         const said = text => text.split("\n").filter(line => line === "Error: own");
         assert.deepEqual([first.stdout, ...others.map(row => row.stdout)], ["1\n", "1\n", "2\n1\n", "1\n"]);
         assert.equal(said(first.stderr).length, 1);
-        for (const { stderr } of others) assert.deepEqual(said(stderr), said(first.stderr));
+        for (const { stderr } of others) {assert.deepEqual(said(stderr), said(first.stderr));}
     });
 
     test("an uncaught language error has the specified line and exit code" + where, () => {
@@ -74,7 +74,7 @@ for (const { name, source, trace, code, error } of shutdown) {
         build(cwd);
         const result = run(cwd, ["out/start.mjs"], { status: code });
         assert.equal(readFileSync(join(cwd, "trace"), "utf8"), trace);
-        if (error) assert.equal(result.stderr.split("\n").filter(line => line === error).length, 1, result.stderr);
+        if (error) {assert.equal(result.stderr.split("\n").filter(line => line === error).length, 1, result.stderr);}
     });
 }
 

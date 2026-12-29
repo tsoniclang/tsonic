@@ -28,7 +28,7 @@ function choose(program: Program): Selection {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const result = select(program, choices);
-    if (is<SelectionIssue>(result)) throw new Error(result.reason);
+    if (is<SelectionIssue>(result)) {throw new Error(result.reason);}
     return move(result);
 }
 
@@ -37,14 +37,14 @@ function ending(program: owned<Program>): string {
     const code = selected.bodies.code(program, 0);
     const ticket = code.body.slot(code.body.at(code.body.inputs, 0)).type;
     const end = new Releasing(program, selected, zeros(program.types.count()));
-    if (end.group(ticket) !== null) return "unexpected group";
-    if (!end.has(ticket)) return "inactive";
-    if (end.throws(ticket) !== end.hookThrows(ticket)) return "wrong hook effect";
+    if (end.group(ticket) !== null) {return "unexpected group";}
+    if (!end.has(ticket)) {return "inactive";}
+    if (end.throws(ticket) !== end.hookThrows(ticket)) {return "wrong hook effect";}
     return end.throws(ticket) ? "throws" : "active";
 }
 
 export function ticketEnd(fails: boolean): string {
-    if (fails) return ending(failingTicketProgram());
+    if (fails) {return ending(failingTicketProgram());}
     return ending(ticketProgram());
 }
 
@@ -70,10 +70,10 @@ export function nativeEnds(): boolean {
     const selected = choose(program);
     let own = zeros(program.types.count());
     const empty = new Releasing(program, selected, own);
-    if (empty.has(plain) || empty.has(tickets) || empty.has(list)) return false;
+    if (empty.has(plain) || empty.has(tickets) || empty.has(list)) {return false;}
     own.replace(t.ticket.position, 1);
     const native = new Releasing(program, selected, own);
-    if (!native.has(t.ticket) || !native.has(tickets) || native.has(plain) || native.has(list)) return false;
+    if (!native.has(t.ticket) || !native.has(tickets) || native.has(plain) || native.has(list)) {return false;}
     own.replace(plain.position, 1);
     const stored = new Releasing(program, selected, own);
     return stored.has(plain) && stored.has(list) && stored.has(tickets);

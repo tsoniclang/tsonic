@@ -36,13 +36,13 @@ export function deviceResult(frame: mut<Frame>, source: Source, id: OperationId,
 
 function calculation(operation: Arithmetic): RuntimeName {
     const op = operation.operator;
-    if (op.same(opAdd)) return runtimeTryplus;
-    if (op.same(opSubtract)) return runtimeTryminus;
-    if (op.same(opMultiply)) return runtimeTrytimes;
-    if (op.same(opPower)) return runtimeTrypower;
-    if (op.same(opShiftLeft)) return operation.policy.same(modeChecked) ? runtimeTryleftchecked : runtimeTryleft;
-    if (op.same(opShiftRight)) return runtimeTryright;
-    if (op.same(opShiftRightUnsigned)) return runtimeTrylogical;
+    if (op.same(opAdd)) {return runtimeTryplus;}
+    if (op.same(opSubtract)) {return runtimeTryminus;}
+    if (op.same(opMultiply)) {return runtimeTrytimes;}
+    if (op.same(opPower)) {return runtimeTrypower;}
+    if (op.same(opShiftLeft)) {return operation.policy.same(modeChecked) ? runtimeTryleftchecked : runtimeTryleft;}
+    if (op.same(opShiftRight)) {return runtimeTryright;}
+    if (op.same(opShiftRightUnsigned)) {return runtimeTrylogical;}
     throw new Error("Expected checked arithmetic or a shift");
 }
 

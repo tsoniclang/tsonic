@@ -23,7 +23,7 @@ test("type and as are contextual names; only a modifier creates a type-only item
             assert.equal(syntax.role(entry), kind, text);
             assert.equal(syntax.childCount(entry), alias === null ? 1 : 2);
             assert.equal(syntax.spelling(syntax.child(entry, 0)), name);
-            if (alias !== null) assert.equal(syntax.spelling(syntax.child(entry, 1)), alias);
+            if (alias !== null) {assert.equal(syntax.spelling(syntax.child(entry, 1)), alias);}
             const range = syntax.span(entry);
             assert.equal(text.slice(range.start(), range.end()), clause);
             assert.equal(syntax.file(0).parsed.pathCount(), 1);

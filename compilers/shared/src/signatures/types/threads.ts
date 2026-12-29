@@ -49,12 +49,12 @@ export class ThreadNeeds {
     }
 
     same(other: ThreadNeeds): boolean {
-        if (!this.stated || !other.stated) return true;
-        if (this.possible !== other.possible) return false;
-        if (!this.possible) return true;
-        if (this.required.count() !== other.required.count()) return false;
+        if (!this.stated || !other.stated) {return true;}
+        if (this.possible !== other.possible) {return false;}
+        if (!this.possible) {return true;}
+        if (this.required.count() !== other.required.count()) {return false;}
         for (let row: uint32 = 0; row < this.required.count(); row += 1) {
-            if (other.required.lookup(this.required.leftAt(row), this.required.rightAt(row)) === null) return false;
+            if (other.required.lookup(this.required.leftAt(row), this.required.rightAt(row)) === null) {return false;}
         }
         return true;
     }
@@ -192,12 +192,12 @@ class Derivation {
     // Structural claims include hidden native content even when no field names it.
     private hidden(this: mut<Derivation>, types: Types, demand: Demand, reports: mut<Reports>, site: Span): boolean {
         const count = types.argumentCount(demand.type);
-        if (!reports.admitWork(chargeRelation, count, site)) return false;
+        if (!reports.admitWork(chargeRelation, count, site)) {return false;}
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const storage = types.hiddenArgument(demand.type, slot);
-            if (storage === null || !storage.present()) continue;
+            if (storage === null || !storage.present()) {continue;}
             const part = types.argument(demand.type, slot);
-            if (!types.kind(part).same(kindVoid)) this.demand(demand.receiver, part, demand.capability);
+            if (!types.kind(part).same(kindVoid)) {this.demand(demand.receiver, part, demand.capability);}
         }
         return true;
     }
@@ -208,10 +208,10 @@ class Derivation {
         const syntax: borrow<Syntax> = bounds.syntax;
         const annotations: borrow<Annotations> = bounds.annotations;
         const target = types.nominalOwner(demand.type);
-        if (types.bounds.threadBoundClass(target)) return false;
+        if (types.bounds.threadBoundClass(target)) {return false;}
         const promise: borrow<ThreadPromise | null> = types.bounds.promise(target, demand.capability);
         if (promise !== null) {
-            if (!reports.admitWork(chargeRelation, promise.count(), site)) return false;
+            if (!reports.admitWork(chargeRelation, promise.count(), site)) {return false;}
             for (let i: uint32 = 0; i < promise.count(); i += 1) {
                 this.demand(demand.receiver, types.argument(demand.type, promise.parameter(i)), promise.capability(i));
             }
@@ -224,8 +224,8 @@ class Derivation {
             return true;
         }
         const stated = crosses(syntax, syntax.definition(target.position), demand.capability);
-        if (stated !== null) return stated;
-        if (externalClass(contract) && !this.hidden(types, demand, reports, site)) return false;
+        if (stated !== null) {return stated;}
+        if (externalClass(contract) && !this.hidden(types, demand, reports, site)) {return false;}
         const slot = rowCount(this.classes);
         const previous = this.known.insert(target.position, key(demand.capability), slot);
         if (previous === null) {
@@ -233,23 +233,23 @@ class Derivation {
             appendRow(this.classes, new Requirements(target));
             for (let member = target.position + 1; member < syntax.definitionCount()
                 && syntax.belongsTo(member, target.position); member += 1) {
-                if (!reports.admitWork(chargeRelation, 1, site)) return false;
+                if (!reports.admitWork(chargeRelation, 1, site)) {return false;}
                 const field = syntax.definition(member);
                 const data = syntax.production(field);
                 if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && (demand.capability.send
                     || annotations.receiverAccess(syntax, field).read())) {
                     methods.append(new Id<Declaration>(member));
                 }
-                if (!is<Field>(data)) continue;
+                if (!is<Field>(data)) {continue;}
                 const type = annotations.get(field);
-                if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, data.annotation.of(field)))) return false;
+                if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, data.annotation.of(field)))) {return false;}
                 this.demand(next, type, demand.capability);
             }
         }
         const position = previous ?? slot;
         let schema = editRow(this.classes, position);
         const count = rowCount(schema.inputs);
-        if (!reports.admitWork(chargeRelation, count, site)) return false;
+        if (!reports.admitWork(chargeRelation, count, site)) {return false;}
         appendRow(schema.callers, demand);
         for (let index: uint32 = 0; index < count; index += 1) {
             const input: Input = rowAt(rowAt(this.classes, position).inputs, index);
@@ -265,10 +265,10 @@ class Derivation {
             return types.bounds.threadBound(variable.declaration, variable.position, demand.capability);
         }
         // A legal argument of the open root already satisfies its declared bounds.
-        if (demand.receiver.position === 0 && types.bounds.threadBound(variable.declaration, variable.position, demand.capability)) return true;
-        if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) return true;
+        if (demand.receiver.position === 0 && types.bounds.threadBound(variable.declaration, variable.position, demand.capability)) {return true;}
+        if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) {return true;}
         const count = rowCount(owner.callers);
-        if (!reports.admitWork(chargeRelation, count, site)) return false;
+        if (!reports.admitWork(chargeRelation, count, site)) {return false;}
         const input = new Input(variable.position, demand.capability);
         appendRow(owner.inputs, input);
         for (let index: uint32 = 0; index < count; index += 1) {
@@ -284,35 +284,35 @@ class Derivation {
         appendRow(this.classes, new Requirements(this.open));
         this.demand(root.receiver, root.type, root.capability);
         while (rowCount(this.pending) !== 0) {
-            if (!reports.admitWork(chargeRelation, 1, site)) return false;
+            if (!reports.admitWork(chargeRelation, 1, site)) {return false;}
             const demand = popRow(this.pending);
             const type = demand.type;
             const receiver = demand.receiver;
             const capability = demand.capability;
             const kind = types.kind(type);
             if (kind.same(kindNominal)) {
-                if (!this.project(bounds, demand, methods, reports, site)) return false;
+                if (!this.project(bounds, demand, methods, reports, site)) {return false;}
             } else if (kind.same(kindVariable)) {
-                if (!this.need(types, demand, reports, site)) return false;
+                if (!this.need(types, demand, reports, site)) {return false;}
             } else if (kind.same(kindUnion) || kind.same(kindRecord)) {
                 const count = types.partCount(type);
-                if (!reports.admitWork(chargeRelation, count, site)) return false;
+                if (!reports.admitWork(chargeRelation, count, site)) {return false;}
                 for (let index: uint32 = 0; index < count; index += 1) {
                     const read = kind.same(kindRecord) && types.fieldAccess(type, index).read();
                     this.demand(receiver, types.part(type, index), read ? shareable : capability);
                 }
             } else if (kind.same(kindArray)) {
-                if (!types.emptyExtent(types.extent(type))) this.demand(receiver, types.argument(type, 0), capability);
+                if (!types.emptyExtent(types.extent(type))) {this.demand(receiver, types.argument(type, 0), capability);}
             } else if (lengthVaries(kind) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
-                if (kind.same(kindUnsafeCell) && !capability.send) return false;
+                if (kind.same(kindUnsafeCell) && !capability.send) {return false;}
                 this.demand(receiver, types.argument(type, 0), capability);
             }
             else if (kind.same(kindCallable) || kind.same(kindInterface)) {
-                if (!types.threadQualified(type, capability)) return false;
+                if (!types.threadQualified(type, capability)) {return false;}
             } else if (produces(kind) || kind.same(kindSelf) || kind.same(kindWildcard)
                 || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)) {
                 return false;
-            } else if (!free(kind)) throw new Error("Missing thread transfer rule for this kind of type");
+            } else if (!free(kind)) {throw new Error("Missing thread transfer rule for this kind of type");}
         }
         return true;
     }

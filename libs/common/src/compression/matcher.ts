@@ -37,7 +37,7 @@ export class Matcher {
     }
 
     private remember(this: mut<Matcher>, byte: uint8, key: uint32 | null): void {
-        if (key !== null) this.last[key] = this.position;
+        if (key !== null) {this.last[key] = this.position;}
         this.history.put(byte);
         this.position += 1;
     }
@@ -47,37 +47,37 @@ export class Matcher {
         let at: uint32 = dictionary.len() > size ? dictionary.len() - size : 0;
         while (at < dictionary.len()) {
             let index: uint32 | null = null;
-            if (dictionary.len() - at >= 3) index = this.key(dictionary[at], dictionary[at + 1], dictionary[at + 2]);
+            if (dictionary.len() - at >= 3) {index = this.key(dictionary[at], dictionary[at + 1], dictionary[at + 2]);}
             this.remember(dictionary[at], index);
             at += 1;
         }
     }
 
     private index(input: Input): uint32 | null {
-        if (input.left() < 3) return null;
+        if (input.left() < 3) {return null;}
         return this.key(input.at(0), input.at(1), input.at(2));
     }
 
     candidate(input: Input): uint32 {
-        if (this.strategy === 2 || this.history.available() === 0) return 0;
-        if (this.strategy === 3) return 1;
+        if (this.strategy === 2 || this.history.available() === 0) {return 0;}
+        if (this.strategy === 3) {return 1;}
         const index = this.index(input);
-        if (index === null) return 0;
+        if (index === null) {return 0;}
         const at = this.last[index];
-        if (at === 0 || this.position - at > uint64(this.history.available())) return 0;
+        if (at === 0 || this.position - at > uint64(this.history.available())) {return 0;}
         return uint32(this.position - at);
     }
 
     length(input: Input, distance: uint32): uint32 {
-        if (distance === 0) return 0;
+        if (distance === 0) {return 0;}
         const limit = input.left() < this.limit ? input.left() : this.limit;
         let i: uint32 = 0;
         while (i < limit) {
             const prior = i < distance ? this.history.previous(distance - i) : input.at(i - distance);
-            if (prior !== input.at(i)) break;
+            if (prior !== input.at(i)) {break;}
             i += 1;
         }
-        if (i < 3 || (this.strategy === 1 && i <= 5)) return 0;
+        if (i < 3 || (this.strategy === 1 && i <= 5)) {return 0;}
         return i;
     }
 

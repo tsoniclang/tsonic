@@ -76,8 +76,8 @@ function messageSink(
 }
 
 export function setBufferSize(socket: NodeDgramSocket, send: boolean, size: uint32): void {
-    if (send) socket.setSendBufferSize(float64(size));
-    else socket.setRecvBufferSize(float64(size));
+    if (send) {socket.setSendBufferSize(float64(size));}
+    else {socket.setRecvBufferSize(float64(size));}
 }
 
 export function bufferSize(socket: NodeDgramSocket, send: boolean): uint32 {
@@ -93,8 +93,8 @@ export function queueCount(socket: NodeDgramSocket): uint32 {
 }
 
 export function reference(socket: NodeDgramSocket, enabled: boolean): void {
-    if (enabled) socket.ref();
-    else socket.unref();
+    if (enabled) {socket.ref();}
+    else {socket.unref();}
 }
 
 export function listenMessage(socket: NodeDgramSocket, handler: owned<(message: owned<uint8[]>, info: owned<RemoteInfo>) => Task<void>>): origins<EventSubscription, handler> {
@@ -124,7 +124,7 @@ export function listenClose(socket: NodeDgramSocket, handler: owned<() => void>)
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 

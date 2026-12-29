@@ -16,7 +16,7 @@ function fieldOrder(members) {
     for (const line of members) {
         const field = line.match(/^(\w+): (?:static )?(?:readonly )?(\w+): /);
         if (field) {
-            if (!fields.has(field[1])) fields.set(field[1], []);
+            if (!fields.has(field[1])) {fields.set(field[1], []);}
             fields.get(field[1]).push(field[2]);
         }
     }
@@ -45,12 +45,12 @@ function forward(names, path, origin, add) {
 
 function exportsOf(folder, path, parents = []) {
     const module = join(folder, path);
-    if (modules.has(module)) return modules.get(module);
+    if (modules.has(module)) {return modules.get(module);}
     assert(!parents.includes(path), "Cyclic re-export in " + path);
     const text = readFileSync(join(folder, "src", path + ".ts"), "utf8");
     const found = new Map();
     function add(name, signatures) {
-        if (!found.has(name)) found.set(name, []);
+        if (!found.has(name)) {found.set(name, []);}
         found.get(name).push(...signatures);
     }
     function declaration(name, text, start = null, slot = null) {
@@ -80,7 +80,7 @@ function exportsOf(folder, path, parents = []) {
         const open = source.indexOf("{");
         assert(open > 0, path + " missing declaration body for " + name);
         declaration(name, plain(source.slice(0, open)), kind === "function" ? index : null);
-        if (kind === "function") continue;
+        if (kind === "function") {continue;}
         const end = source.indexOf("\n}", open);
         assert(end > open, path + " missing class end for " + name);
         const body = source.slice(open + 1, end);
@@ -88,7 +88,7 @@ function exportsOf(folder, path, parents = []) {
         const at = text.length - source.length + open + 1;
         for (const match of body.matchAll(/^ {4}(?:@drop\r?\n {4})?(?!\s|\}|\)|private |\/\/|@)([^{;]+)[{;]/gm)) {
             const header = name + ": " + plain(match[1]);
-            if (kind === "interface") declaration(name, header, text.length - source.length + "interface ".length, slot++);
+            if (kind === "interface") {declaration(name, header, text.length - source.length + "interface ".length, slot++);}
             else {
                 const field = match[1].match(/^((?:(?:public|readonly) )*)\w+: /);
                 declaration(name, header, at + match.index + 4 + (field?.[1].length ?? 0));
@@ -119,9 +119,9 @@ for (const path of pages) {
 }
 // The promise module has the same public declarations, checked independently.
 for (const [name, entries] of listed) {
-    if (entries.length !== 1) continue;
+    if (entries.length !== 1) {continue;}
     const forwarded = entries[0].match(/^\* from "node:([^"]+)"$/);
-    if (!forwarded) continue;
+    if (!forwarded) {continue;}
     assert(listed.has(forwarded[1]) && name !== forwarded[1], "Unknown forwarding source " + entries[0]);
     listed.set(name, listed.get(forwarded[1]));
 }
@@ -136,21 +136,21 @@ for (const name of [...listed.keys()].sort()) {
     assert.deepEqual(fieldOrder(own), fieldOrder(wanted), name + " public field order");
     assert.equal(new Set(own).size, own.length, name + " duplicate public signature");
     assert.equal(new Set(wanted).size, wanted.length, name + " duplicate documented signature");
-    for (const row of own) assert(wanted.includes(row), "node:" + name + " only in src: " + row);
-    for (const row of wanted) assert(own.includes(row), "node:" + name + " missing signature: " + row);
+    for (const row of own) {assert(wanted.includes(row), "node:" + name + " only in src: " + row);}
+    for (const row of wanted) {assert(own.includes(row), "node:" + name + " missing signature: " + row);}
 }
-for (const name of exported.keys()) assert(listed.has(name), "Unexpected module node:" + name);
+for (const name of exported.keys()) {assert(listed.has(name), "Unexpected module node:" + name);}
 console.log(`${[...listed.values()].flat().length} exports and members, 0 differences`);
 
 // Multiple names for one declaration share a use.
 export function checkUses(rows) {
     const declarations = new Map();
     for (const path of listed.keys()) {
-        for (const row of publicRows(root, path)) if (row.id !== null) declarations.set(row.id, row);
+        for (const row of publicRows(root, path)) {if (row.id !== null) {declarations.set(row.id, row);}}
     }
     const used = new Set(rows.filter(row => row.instance === installed.name).map(row => key(row.module, row.start, row.slot)));
     const missing = [...declarations.values()].filter(row => !used.has(row.id));
     console.log(`${declarations.size - missing.length} of ${declarations.size} public declarations used`);
-    for (const row of missing) console.error(row.file + " unused declaration: " + row.signature);
+    for (const row of missing) {console.error(row.file + " unused declaration: " + row.signature);}
     assert.equal(missing.length, 0, "Uncovered public declarations");
 }

@@ -52,9 +52,9 @@ export class JavaScript implements Target {
         options.test = plan.test;
         let choices = createChoices();
         const failure: borrow<FailurePlan | null> = plan.failure;
-        if (failure !== null) choices.report.plan(failure);
+        if (failure !== null) {choices.report.plan(failure);}
         if (plan.entries.count === 0 && program.main === null) {
-            for (let i: uint32 = 0; i < program.entries(); i += 1) selectEntry(choices, i);
+            for (let i: uint32 = 0; i < program.entries(); i += 1) {selectEntry(choices, i);}
         }
         for (const entry of plan.entries) {
             const root = rootOf(program, entry.module);
@@ -67,13 +67,13 @@ export class JavaScript implements Target {
             if (at !== null && at < plan.entries.count) {
                 const entry: borrow<Entry> = plan.entries[at];
                 output.refuse("JS_EXPORT", `${issue.reason} concrete function export ${entry.name} in ${entry.module}`);
-            } else output.refuse("JS_EXPORT", issue.reason);
+            } else {output.refuse("JS_EXPORT", issue.reason);}
             return;
         }
         const request: borrow<JavaScriptRequest | null> = preparation.request;
-        if (request === null) throw new Error("Missing prepared selection");
+        if (request === null) {throw new Error("Missing prepared selection");}
         link(request, plan, options, this.reader, output);
-        if (output.refusals.count > 0) return;
+        if (output.refusals.count > 0) {return;}
         const emission = emitJavaScript(request, options);
         const internal: borrow<InternalError | null> = emission.internal;
         if (internal !== null) {
@@ -83,16 +83,16 @@ export class JavaScript implements Target {
         const refused = emission.diagnostic;
         if (refused !== null) {
             const site = refused.site;
-            if (site === null) output.refuse(refused.code, refused.message);
+            if (site === null) {output.refuse(refused.code, refused.message);}
             else {
                 output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
                 const related = refused.related;
-                if (related !== null && related.instance === site.instance && related.source === site.source) output.relate(related.start);
+                if (related !== null && related.instance === site.instance && related.source === site.source) {output.relate(related.start);}
             }
             return;
         }
         const project: borrow<JavaScriptProject | null> = emission.project;
-        if (project !== null) write(project, output, plan.output);
+        if (project !== null) {write(project, output, plan.output);}
     }
 
     setup(): string {
@@ -126,14 +126,14 @@ function write(project: JavaScriptProject, output: mut<Output>, folder: string):
     }
     output.text("manifest.json", manifestText(project, program()));
     const launcher = project.launcher;
-    if (launcher !== null) output.next(commandLine(["node", pathArgument(shown(folder) + "/" + launcher)]));
+    if (launcher !== null) {output.next(commandLine(["node", pathArgument(shown(folder) + "/" + launcher)]));}
 }
 
 // The position in the program of a module of the package itself.
 function rootOf(program: Program, module: string): uint32 {
     for (let position: uint32 = 0; position < program.modules(); position += 1) {
         const row = program.module(new Id<ModuleKey>(position));
-        if (row.packageInstance === "project" && row.name === module) return position;
+        if (row.packageInstance === "project" && row.name === module) {return position;}
     }
     throw new Error(`The program has no module ${module}`);
 }

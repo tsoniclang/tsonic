@@ -40,7 +40,7 @@ export class ScalarCall implements ImplicitlyCopyable {
     // A fractional operand of an integer conversion is a float before it is truncated.
     input(context: Context, node: NodeId): TypeId | null {
         const written = writtenNumber(context.bindings.syntax(), node);
-        if (written === null) return null;
+        if (written === null) {return null;}
         const source = written.floating && !floating(this.target) ? domainFloat64 : this.target;
         return context.headers.types().existingPrimitive(new Kind(source));
     }
@@ -90,7 +90,7 @@ export class CharacterCall implements ImplicitlyCopyable {
         const written = syntax.production(node);
         if (is<TextLiteral>(written)) {
             const literal = oneCharacter(written.text);
-            if (literal !== null) return rows.expression(this.site, result, literal);
+            if (literal !== null) {return rows.expression(this.site, result, literal);}
         } else if (types.kind(value.type).same(kindUInt32)) {
             const known = rows.known.constant(rows.expressions, operand);
             if (!is<Scalar>(known)) {
@@ -100,7 +100,7 @@ export class CharacterCall implements ImplicitlyCopyable {
                 return rows.expression(this.site, result, call);
             }
             const code = known.bits.word3;
-            if (scalarValue(code)) return rows.expression(this.site, result, Scalar.character(code));
+            if (scalarValue(code)) {return rows.expression(this.site, result, Scalar.character(code));}
         }
         reports.report(Finding.plain(issueTEXT01, syntax.span(node), null));
         return null;

@@ -21,7 +21,7 @@ function check(body, expected = null) {
         const source = header + body;
         const excerpt = site => source.slice(site.start, site.end);
         assert.deepEqual(diagnostics.map(d => [d.code, excerpt(d.site), ...d.related.map(excerpt)]), expected);
-    } else if (expected !== null) assert.ok(diagnostics.some(d => d.code === expected), details);
+    } else if (expected !== null) {assert.ok(diagnostics.some(d => d.code === expected), details);}
 }
 test("project a substituted loan field", () => check(`
 export function read(x: Item): int32 { const entry = pair(x); return entry.key.n + entry.value.n; }`));

@@ -42,48 +42,48 @@ export class Classes {
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
             const demand = rowAt(selected.demand, i);
             const subject = demand.subject;
-            if (demand.reason === "Link" && is<Id<InstanceKey>>(subject)) free.replace(subject.position, 1);
+            if (demand.reason === "Link" && is<Id<InstanceKey>>(subject)) {free.replace(subject.position, 1);}
         }
         for (let i: uint32 = 0; i < program.values(); i += 1) {
             const id = new Id<Constant>(i);
-            if (!selected.index.constant(id)) continue;
+            if (!selected.index.constant(id)) {continue;}
             const value = program.value(id);
-            if (is<AggregateConstant>(value)) plain.replace(value.type.position, 1);
-            if (is<CallableConstant>(value) && is<Id<InstanceKey>>(value.target)) free.replace(value.target.position, 1);
+            if (is<AggregateConstant>(value)) {plain.replace(value.type.position, 1);}
+            if (is<CallableConstant>(value) && is<Id<InstanceKey>>(value.target)) {free.replace(value.target.position, 1);}
         }
         for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
-            if (!selected.index.body(i)) continue;
+            if (!selected.index.body(i)) {continue;}
             const receiver = selected.bodies.form(program, i).receiver;
             const code = selected.bodies.code(program, i);
             for (let op = code.nextReached(0); op !== null; op = code.nextReached(op.position + 1)) {
                 const row = code.body.row(op).operation;
-                if (!is<Begin>(row)) continue;
+                if (!is<Begin>(row)) {continue;}
                 const type = row.type;
                 if (receiver === null || !receiver.same(row.result) || this.constructors.at(type.position) !== 0) {
                     plain.replace(type.position, 1);
                     continue;
                 }
                 const shown = program.classLayout(type);
-                if (shown === null || shown.form.category !== null || selected.outside.crosses(type)) continue;
+                if (shown === null || shown.form.category !== null || selected.outside.crosses(type)) {continue;}
                 for (let k: uint32 = 0; k < shown.fields.count; k += 1) {
-                    if (program.field(program.at(shown.fields, k)).name === "constructor") plain.replace(type.position, 1);
+                    if (program.field(program.at(shown.fields, k)).name === "constructor") {plain.replace(type.position, 1);}
                 }
                 this.constructors.replace(type.position, i + 1);
             }
         }
-        for (let i: uint32 = 0; i < plain.count(); i += 1) if (plain.at(i) !== 0) this.constructors.replace(i, 0);
+        for (let i: uint32 = 0; i < plain.count(); i += 1) {if (plain.at(i) !== 0) {this.constructors.replace(i, 0);}}
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (!selected.index.body(i) || free.at(i) !== 0) continue;
+            if (!selected.index.body(i) || free.at(i) !== 0) {continue;}
             const id = new Id<InstanceKey>(i);
             const row = program.instance(id);
             const owner = row.application.owner;
-            if (owner === null || !row.signature.receiver || selected.index.entry(id) || reserved(row.name)) continue;
+            if (owner === null || !row.signature.receiver || selected.index.entry(id) || reserved(row.name)) {continue;}
             const made = this.maker(owner);
-            if (made === null || !program.instance(made).module.same(row.module)) continue;
+            if (made === null || !program.instance(made).module.same(row.module)) {continue;}
             const input = program.input(program.at(row.signature.inputs, 0));
-            if (!input.type.same(owner) || input.content.owned() || (input.content.mutable() && !inputs.at(program, id, 0))) continue;
+            if (!input.type.same(owner) || input.content.owned() || (input.content.mutable() && !inputs.at(program, id, 0))) {continue;}
             const cleanup = program.cleanup(owner);
-            if (is<Cleanup>(cleanup) && cleanup.hook !== null && cleanup.hook.same(id)) continue;
+            if (is<Cleanup>(cleanup) && cleanup.hook !== null && cleanup.hook.same(id)) {continue;}
             this.add(program, owner, id);
         }
         this.interfaces(program, selected, releasing);
@@ -98,30 +98,30 @@ export class Classes {
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
             const use = rowAt(selected.demand, i);
             const delivery = use.subject;
-            if (use.reason !== "Owned" || !is<Id<DeliveryKey>>(delivery)) continue;
+            if (use.reason !== "Owned" || !is<Id<DeliveryKey>>(delivery)) {continue;}
             const owned = program.delivery(delivery);
-            if (releasing.has(owned.concrete)) table.replace(owned.seen.position, 1);
+            if (releasing.has(owned.concrete)) {table.replace(owned.seen.position, 1);}
         }
         for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
             const id = new Id<DeliveryKey>(i);
-            if (!selected.index.delivery(id)) continue;
+            if (!selected.index.delivery(id)) {continue;}
             const row = program.delivery(id);
             const seen = row.seen;
             const index = seen.position;
             const prior = this.delivery(seen);
-            if (prior === null) this.deliveries.replace(index, i + 1);
-            if (selected.outside.crosses(seen)) table.replace(index, 1);
+            if (prior === null) {this.deliveries.replace(index, i + 1);}
+            if (selected.outside.crosses(seen)) {table.replace(index, 1);}
             for (let k: uint32 = 0; k < row.functions.count; k += 1) {
                 const member = program.at(row.functions, k);
                 const signature = program.instance(member).signature;
                 const receiver = program.input(program.at(signature.inputs, 0));
-                if (receiver.content.mutable() || !signature.receiver) table.replace(index, 1);
+                if (receiver.content.mutable() || !signature.receiver) {table.replace(index, 1);}
                 // A single free body is callable without another module link.
-                if (!this.method(member.position) && program.modules() !== 1) table.replace(index, 1);
+                if (!this.method(member.position) && program.modules() !== 1) {table.replace(index, 1);}
                 if (prior !== null) {
                     const other = program.at(program.delivery(prior).functions, k);
                     if (!this.method(other.position) || !this.method(member.position)
-                        || this.name(program, other) !== this.name(program, member)) table.replace(index, 1);
+                        || this.name(program, other) !== this.name(program, member)) {table.replace(index, 1);}
                 }
                 connected.connect(index, base + member.position);
                 connected.connect(base + member.position, index);
@@ -129,16 +129,16 @@ export class Classes {
         }
         connected.spread(table);
         for (let i: uint32 = 0; i < base; i += 1) {
-            if (table.at(i) !== 0) this.deliveries.replace(i, 0);
+            if (table.at(i) !== 0) {this.deliveries.replace(i, 0);}
             let cursor = this.heads.at(i);
             let previous: uint32 = 0;
             while (cursor !== 0) {
                 const next = this.after(cursor);
-                if (table.at(base + cursor - 1) === 0) previous = cursor;
+                if (table.at(base + cursor - 1) === 0) {previous = cursor;}
                 else {
                     this.suffix.replace(cursor - 1, 0);
-                    if (previous === 0) this.heads.replace(i, next);
-                    else this.next.replace(previous - 1, next);
+                    if (previous === 0) {this.heads.replace(i, next);}
+                    else {this.next.replace(previous - 1, next);}
                 }
                 cursor = next;
             }
@@ -172,22 +172,22 @@ export class Classes {
 
     private taken(program: Program, owner: TypeId, name: string): boolean {
         const row = program.classLayout(owner);
-        if (row === null) return true;
+        if (row === null) {return true;}
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
             const field = program.field(program.at(row.fields, i));
-            if (field.name === name) return true;
+            if (field.name === name) {return true;}
         }
         for (let cursor = this.first(owner); cursor !== 0; cursor = this.after(cursor)) {
-            if (this.name(program, new Id<InstanceKey>(cursor - 1)) === name) return true;
+            if (this.name(program, new Id<InstanceKey>(cursor - 1)) === name) {return true;}
         }
         return false;
     }
 
     private add(this: mut<Classes>, program: Program, owner: TypeId, id: InstanceId): void {
         const row = program.classLayout(owner);
-        if (row === null) return;
+        if (row === null) {return;}
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-            if (program.field(program.at(row.fields, i)).content.mutable()) return;
+            if (program.field(program.at(row.fields, i)).content.mutable()) {return;}
         }
         this.suffix.replace(id.position, 1);
         while (this.taken(program, owner, this.name(program, id))) {

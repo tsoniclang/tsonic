@@ -10,7 +10,7 @@ test("every program of the corpus has a text for each instance and answers about
     const api = await compileClient("test/program/ownership/loans.tsonic.ts", { roots: ["src/index.ts"] });
     let programs = 0;
     for (const { name, content } of await readCases()) {
-        if (content.accepted === undefined) continue;
+        if (content.accepted === undefined) {continue;}
         const { program } = api.checkSource(build(api, projectOf(content)));
         assert.ok(program, name);
         programs += 1;
@@ -23,9 +23,9 @@ test("every program of the corpus has a text for each instance and answers about
                 const uses = api.lastUses(program, sources, body);
                 const operations = api.lastOperations(program, sources, body);
                 assert.equal(api.size(operations), api.size(uses));
-                for (const slot of range(api.slotCount(program, body))) api.refers(sources, slot, slot);
+                for (const slot of range(api.slotCount(program, body))) {api.refers(sources, slot, slot);}
             }
-            for (const type of range(api.typeCount(program))) assert.notEqual(api.typeText(program, type), "");
+            for (const type of range(api.typeCount(program))) {assert.notEqual(api.typeText(program, type), "");}
         } catch (error) {
             throw new Error(name, { cause: error });
         }
@@ -81,11 +81,11 @@ test("client uses distinguish direct declarations and calls made inside their li
     assert.deepEqual([...diagnostics].map(row => [row.code, row.site.start]), []);
     const selected = new Set(), indirect = new Set(), slots = [];
     for (const row of api.clientUses(program, "app")) {
-        if (row.instance !== "lib") continue;
+        if (row.instance !== "lib") {continue;}
         assert.equal(row.module, "values.ts");
         const line = text.slice(0, row.start).split("\n").length;
-        if (row.slot !== null) slots.push([line, row.slot, row.indirect]);
-        else (row.indirect ? indirect : selected).add(line);
+        if (row.slot !== null) {slots.push([line, row.slot, row.indirect]);}
+        else {(row.indirect ? indirect : selected).add(line);}
     }
     assert.deepEqual(slots, [[12, 0, false]]);
     assert.deepEqual(selected, new Set([1, 4, 6, 7, 8, 10, 16]));

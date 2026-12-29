@@ -36,8 +36,8 @@ export function nativeFormFromPublic(form: FormData): NativeFormData {
 
 function blobOf(value: Blob | File): NativeBlob {
     let target = new FetchInput<NativeBlob>();
-    if (is<File>(value)) value.blob().prepare(target);
-    else value.prepare(target);
+    if (is<File>(value)) {value.blob().prepare(target);}
+    else {value.prepare(target);}
     return target.get();
 }
 
@@ -104,7 +104,7 @@ export class FormData implements Clone {
     get(name: string): string | null {
         const metas = nativeFormDataEntries(this.handle);
         for (let i: uint32 = 0; i < metas.len(); i += 1) {
-            if (metas[i].name === name) return metas[i].text;
+            if (metas[i].name === name) {return metas[i].text;}
         }
         return null;
     }
@@ -113,7 +113,7 @@ export class FormData implements Clone {
         const metas = nativeFormDataEntries(this.handle);
         for (let i: uint32 = 0; i < metas.len(); i += 1) {
             if (metas[i].name === name) {
-                if (metas[i].text === null) return nativeFormDataBytesAt(this.handle, i);
+                if (metas[i].text === null) {return nativeFormDataBytesAt(this.handle, i);}
                 return null;
             }
         }
@@ -125,7 +125,7 @@ export class FormData implements Clone {
         const metas = nativeFormDataEntries(this.handle);
         for (let i: uint32 = 0; i < metas.len(); i += 1) {
             const meta = metas[i];
-            if (meta.name !== name) continue;
+            if (meta.name !== name) {continue;}
             if (meta.text !== null) {
                 let item: string | uint8[] = meta.text;
                 result.push(move(item));
@@ -139,7 +139,7 @@ export class FormData implements Clone {
 
     has(name: string): boolean {
         for (const meta of nativeFormDataEntries(this.handle)) {
-            if (meta.name === name) return true;
+            if (meta.name === name) {return true;}
         }
         return false;
     }
@@ -168,7 +168,7 @@ export class FormData implements Clone {
     }
 
     forEach(callback: (entry: FormDataEntry) => void): void {
-        for (const entry of this.entries()) callback(entry);
+        for (const entry of this.entries()) {callback(entry);}
     }
 }
 
@@ -183,6 +183,6 @@ function readFormMeta(item: HostFormMeta_Object): FormMeta {
 function readFormMetaList(items: HostFormMeta_Object[]): FormMeta[] {
     let result: FormMeta[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readFormMeta(item));
+    for (const item of items) {result.push(readFormMeta(item));}
     return move(result);
 }

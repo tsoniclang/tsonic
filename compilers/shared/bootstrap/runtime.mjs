@@ -15,7 +15,7 @@ export async function runtime(archive) {
     for (const [path, hash] of Object.entries(approved.files)) {
         const source = path === "platform.mjs" ? new URL("node.mjs", import.meta.url) : join(archive,path);
         const bytes = await readFile(source);
-        if (digest(bytes) !== hash) throw Error("Unexpected provider bytes " + path);
+        if (digest(bytes) !== hash) {throw Error("Unexpected provider bytes " + path);}
         await writeFile(join(directory,path),bytes,{flag:"wx"});
         files.set(path, bytes);
     }

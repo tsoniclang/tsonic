@@ -34,12 +34,12 @@ function cargo(label, args, env, limit) {
         const timer = setTimeout(() => {
             expired = true;
             try { process.kill(-child.pid, "SIGKILL"); }
-            catch (error) { if (error.code !== "ESRCH") reject(error); }
+            catch (error) { if (error.code !== "ESRCH") {reject(error);} }
         }, limit);
         child.once("error", error => { clearTimeout(timer); reject(error); });
         child.once("close", (code, signal) => {
             clearTimeout(timer);
-            if (!expired && code === 0) return resolve(out);
+            if (!expired && code === 0) {return resolve(out);}
             const reason = expired ? "timeout after " + limit + " ms" : signal ?? "exit " + code;
             reject(new Error(label + " " + reason + "\n" + out + err));
         });
@@ -97,7 +97,7 @@ async function interpret(model, env, context) {
     const results = await Promise.allSettled(groups.map((tests, i) =>
         run(model + " part " + (i + 1), command, settings, tests)));
     const errors = results.filter(r => r.status === "rejected").map(r => r.reason);
-    if (errors.length) throw new Error(errors.map(e => e.stack).join("\n"));
+    if (errors.length) {throw new Error(errors.map(e => e.stack).join("\n"));}
     const passed = results.flatMap(r => r.value);
     assert.deepEqual([...host, ...leak, ...passed].sort(), names.toSorted(), "runtime test results");
     context.diagnostic(model + " " + (passed.length + leak.length) + " interpreted, " + host.length + " native");
@@ -106,7 +106,7 @@ async function interpret(model, env, context) {
 test("runtime unit tests", async context => {
     const model = process.env.TSONIC_RUST_RUNTIME_MIRI;
     const env = { ...process.env, CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? ".temp/runtime" };
-    if (model) return interpret(model, env, context);
+    if (model) {return interpret(model, env, context);}
     await cargo("native", ["test", "--offline", "--jobs", "1", "--manifest-path", "runtime/Cargo.toml",
         "--", "--test-threads=1"], env, 120_000);
 });
@@ -125,10 +125,10 @@ function* sample() {
     for (let i = 0; i < 299948;) {
         bytes.writeUInt32LE(next(), 0);
         let top = next();
-        if (i < 200000) top = ((1068 + (top >>> 29)) << 20) | (top & 0xfffff);
+        if (i < 200000) {top = ((1068 + (top >>> 29)) << 20) | (top & 0xfffff);}
         bytes.writeUInt32LE(top, 4);
         const n = bytes.readDoubleLE();
-        if (!Number.isFinite(n)) continue;
+        if (!Number.isFinite(n)) {continue;}
         yield [bytes.readBigUInt64LE().toString(16), Object.is(n, -0) ? "-0" : String(n)];
         i++;
     }

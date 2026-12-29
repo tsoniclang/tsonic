@@ -24,9 +24,9 @@ export function scoped(draft: mut<Draft>, mark: uint32): void {
 }
 export function protects(draft: mut<Draft>, error: uint32, pending: uint32): void {
     let finalizer: Finalizer | null = null;
-    if (pending !== 0) finalizer = new Finalizer(slotAt(pending - 1), lastBlock(draft));
+    if (pending !== 0) {finalizer = new Finalizer(slotAt(pending - 1), lastBlock(draft));}
     let handler: Handler | null = null;
-    if (error !== 0) handler = new Handler(slotAt(error - 1), lastBlock(draft));
+    if (error !== 0) {handler = new Handler(slotAt(error - 1), lastBlock(draft));}
     const body = lastBlock(draft);
     add(draft, new Protect(body, handler, finalizer));
 }

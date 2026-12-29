@@ -24,14 +24,14 @@ function check(project, expected) {
     const result = api.checkSource(project);
     const codes = result.diagnostics.map(d => d.code);
     const details = JSON.stringify([result.issue, result.limit, result.diagnostics]);
-    if (!expected) assert.ok(result.program, details);
+    if (!expected) {assert.ok(result.program, details);}
     else {
         assert.equal(result.program, null);
         if (expected === "invalid") {
             assert.equal(result.issue?.code, "IN10", details);
             assert.equal(result.issue.field, "EXTERNAL02", details);
-        } else if (expected === "refused") assert.ok(codes.length, details);
-        else assert.ok(codes.includes(expected), details);
+        } else if (expected === "refused") {assert.ok(codes.length, details);}
+        else {assert.ok(codes.includes(expected), details);}
     }
 }
 
@@ -66,7 +66,7 @@ test("capabilities keep declaration identity across aliases and ordinary moves n
         ["lang:defaults"], { "caps.ts": 'export type { Copy as D } from "lang:capabilities";' }));
     check(begin('export function take<T>(x: owned<T>): T { return move(x); }'));
     for (const name of ["Movable", "Copyable", "ImplicitlyCopyable", "Sendable", "Shareable"])
-        check(begin(`import type { ${name} } from "lang:capabilities"; export function run():void {}`), "LINK03");
+        {check(begin(`import type { ${name} } from "lang:capabilities"; export function run():void {}`), "LINK03");}
     check(begin('import { replace as swap } from "lang:storage"; export function take(x: mut<int32>):int32 { return swap(x, 0); }'));
     check(begin('import { replace } from "lang:ownership";'), "LINK03");
 });
@@ -138,7 +138,7 @@ test("a reader can expose only a fixed static value of its declaring type", () =
     check(mode(source + "export function f(): M {return M.Create();}"), "BODY05");
     check(mode(source + "export const c: M = M.Create;"), "refused");
     const unused = source + "export function f(x: M): void {}";
-    for (const effect of [{ fails: true }, { thread: "program" }, { reenters: true }]) check(mode(unused, effect), "invalid");
+    for (const effect of [{ fails: true }, { thread: "program" }, { reenters: true }]) {check(mode(unused, effect), "invalid");}
     for (const signature of ["static Create(): int32;", "static Create(x: int32): Mode;", "Create(): Mode;"]) {
         check(mode(unused, {}, signature), "invalid");
     }
@@ -528,7 +528,7 @@ test("a free declaration may select a public static native provider", () => {
 test("storage describes hidden class arguments only", () => {
     const source = `attr(native({category:"owner",release:"platform",types:[{takes:"any",storage:"pending"}]}));
         export declare class Box<T> {}`;
-    for (const mode of ["stored", "pending", "absent"]) contract(source.replace("pending", mode));
+    for (const mode of ["stored", "pending", "absent"]) {contract(source.replace("pending", mode));}
     contract(source.replace("pending", "unknown"), "ATTR03");
     contract(source.replace("Box<T> {}", "Box<T> { private value:T; }"), "EXTERNAL02");
     contract(source.replace("Box<T>", "Box<N extends comptime<uint32>>"), "EXTERNAL02");

@@ -35,7 +35,7 @@ export function observe(open, inputs, assert) {
             for (const item of items.slice(0, stop)) {
                 assert.deepEqual(iterator.next(), { done: false, value: item }, label);
             }
-            if (stop === items.length) assert.deepEqual(iterator.next(), done, label);
+            if (stop === items.length) {assert.deepEqual(iterator.next(), done, label);}
             assert.deepEqual(iterator.return(), done, label);
             assert.deepEqual(iterator.return(), done, label);
             assert.deepEqual(iterator.next(), done, label);

@@ -8,5 +8,5 @@ class Alarm {
 }
 export function main(): void {
     const timer = new Alarm();
-    if (!timer.close() || timer.fire() || !timer.cancelled()) throw new Error("Fire");
+    if (!timer.close() || timer.fire() || !timer.cancelled()) {throw new Error("Fire");}
 }

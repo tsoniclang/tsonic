@@ -40,14 +40,14 @@ function install(folder, target) {
     const paths = {};
     for (const [pkg, path] of sources) {
         const source = join(home, path);
-        if (!existsSync(join(source, "src"))) continue;
+        if (!existsSync(join(source, "src"))) {continue;}
         declarations(source, join(modules, "@tsonic", pkg, "types"));
         const config = join(source, "tsonic.json");
-        if (!existsSync(config)) continue;
+        if (!existsSync(config)) {continue;}
         const { name } = JSON.parse(readFileSync(config, "utf8"));
-        if (!name) continue;
+        if (!name) {continue;}
         const base = "./node_modules/@tsonic/" + pkg;
-        if (!name.endsWith(":")) paths[name] = [base + "/types/index.d.ts", base + "/src/index.ts"];
+        if (!name.endsWith(":")) {paths[name] = [base + "/types/index.d.ts", base + "/src/index.ts"];}
         paths[name + (name.endsWith(":") ? "*" : "/*")] = [base + "/types/*", base + "/src/*"];
     }
     paths["*"] = ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"];
@@ -59,17 +59,17 @@ function examples(folder, target) {
     const groups = new Map();
     const pattern = /^```ts\b(.*)\n([^]*?)^```/gm;
     for (const page of readdirSync(book, {recursive: true}).sort()) {
-        if (!page.endsWith(".md")) continue;
+        if (!page.endsWith(".md")) {continue;}
         const text = readFileSync(join(book, page), "utf8");
         for (const match of text.matchAll(pattern)) {
             const [, header, body] = match;
             const attr = name => new RegExp(name + '=["\']([^"\']+)["\']').exec(header)?.[1];
-            if ((attr("target") ?? "js") !== target) continue;
+            if ((attr("target") ?? "js") !== target) {continue;}
             const key = page + "#" + (attr("project") ?? match.index);
-            if (!groups.has(key)) groups.set(key, {id: groups.size, kind: "example"});
+            if (!groups.has(key)) {groups.set(key, {id: groups.size, kind: "example"});}
             const group = groups.get(key);
-            if (attr("refused")) group.kind = "refusal";
-            if (header.includes("sketch")) group.kind = "sketch";
+            if (attr("refused")) {group.kind = "refusal";}
+            if (header.includes("sketch")) {group.kind = "sketch";}
             const name = attr("file") ?? "example.ts";
             assert.ok(!name.split("/").includes("..") && /^[\w./-]+$/.test(name));
             const path = join(folder, "src", String(group.id), name);
@@ -93,7 +93,7 @@ function report(program, files, output, errors, probe) {
         const kind = errors.includes(d) ? "config" : !name ? "global"
             : name === probe || name.includes("/launcher/types/") || name.includes("/node_modules/tsonic/types/")
                 ? "launcher" : source?.group.kind ?? "library";
-        if (kind === "example") failed.add(name);
+        if (kind === "example") {failed.add(name);}
         totals[kind]++;
         findings.push({kind, file: source?.page ?? name, line: line + (source?.line ?? 1), code: d.code, message});
     }
@@ -111,7 +111,7 @@ test("editor declarations cover handbook sources", () => {
     for (const target of ["js", "mojo"]) {
         const folder = mkdtempSync(join(temporary, "editor-" + target + "-"));
         const files = examples(folder, target);
-        if (!files.size) continue;
+        if (!files.size) {continue;}
         const paths = install(folder, target);
         const config = join(folder, "tsconfig.json");
         const data = settings(target, paths);
@@ -131,7 +131,7 @@ async function consume(p: Promise<number>): Promise<void> {
 `);
         const program = ts.createProgram([...files.keys(), probe], parsed.options);
         const errors = report(program, files, join(folder, "diagnostics.json"), parsed.errors, probe);
-        for (const error of errors) failures.push({target, ...error});
+        for (const error of errors) {failures.push({target, ...error});}
         count += files.size;
     }
     assert.ok(count > 0);

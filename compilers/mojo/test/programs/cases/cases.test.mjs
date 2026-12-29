@@ -23,7 +23,7 @@ test("the output of every shared case gives the results of its calls", async con
             "app/entry.mojo:21:15: warning: Use Counter",
         ]],
     ]);
-    for (const name of warnings.keys()) assert.ok(cases.some(row => row.name === name), name);
+    for (const name of warnings.keys()) {assert.ok(cases.some(row => row.name === name), name);}
     const { ran, wrong } = await runCalls(compiler(), cases, { runAll: rows => runAll(rows, warnings) });
     context.diagnostic(ran + " cases ran");
     assert.equal(wrong.length, 0, wrong.map(text => JSON.stringify(text) + ",").join("\n"));
@@ -58,7 +58,7 @@ test("every accepted case with an entry has an output, and Mojo accepts those th
     for await (const { name, projects, hold, linked, failed } of emittedCases()) {
         if (failed !== undefined) { wrong.push(name + ": " + failed); continue; }
         counts[projects.length === 0 ? "without an entry" : linked ? "with links that stand in" : "emitted"] += 1;
-        if (!linked && hold.length > 0) rows.push({ name, projects: hold });
+        if (!linked && hold.length > 0) {rows.push({ name, projects: hold });}
     }
     const built = refusals(rows);
     context.diagnostic(Object.entries(counts).map(([name, count]) => count + " " + name).join(", ") + ", " + built.count + " selections with uncalled entries built");
@@ -249,11 +249,11 @@ test("a branch inside nested loops resumes with both counters and the accumulate
     ];
     const { projects } = projectsOf({ source, library: true, turn: true, accepted: ["run"] });
     const text = projects.flatMap(project => project.files.map(file => file.text)).join("\n");
-    for (const field of ["total", "outer", "inner"]) assert.match(text, new RegExp("var " + field + ": Keep\\[Int32\\]"));
+    for (const field of ["total", "outer", "inner"]) {assert.match(text, new RegExp("var " + field + ": Keep\\[Int32\\]"));}
     const waits = [...text.matchAll(/if waits\(\w+\.base\.head, (\d+)\):\s+return stepwaits/g)].map(match => match[1]);
     assert.equal(new Set(waits).size, 2);
     assert.equal(waits.length, 2);
-    for (const point of waits) assert.match(text, new RegExp("resume == " + point + "\\b"));
+    for (const point of waits) {assert.match(text, new RegExp("resume == " + point + "\\b"));}
     const calls = [{ call: "run", gives: 42 }];
     const row = { name: "nested loops", content: { source, calls, turn: true, library: true, accepted: ["run"] } };
     const { ran, wrong } = await runCalls(compiler(), [row], { runAll });

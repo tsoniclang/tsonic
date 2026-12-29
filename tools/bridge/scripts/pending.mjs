@@ -72,19 +72,19 @@ export function cancel(owner, operations) {
 
 // Zero means no owners. A null bound needs variable rollback storage.
 export function ownerCount(type) {
-    if (type.kind === "resource") return 1;
+    if (type.kind === "resource") {return 1;}
     if (type.item) {
         const count = ownerCount(type.item);
-        if (type.kind === "list") return count === 0 ? 0 : null;
-        if (type.kind === "fixed" && count !== null) return type.extent * count;
+        if (type.kind === "list") {return count === 0 ? 0 : null;}
+        if (type.kind === "fixed" && count !== null) {return type.extent * count;}
         return count;
     }
     const parts = type.fields ?? type.cases;
-    if (!parts) return 0;
+    if (!parts) {return 0;}
     let total = 0;
     for (const { value } of parts) {
         const count = value ? ownerCount(value) : 0;
-        if (count === null) return null;
+        if (count === null) {return null;}
         total = type.cases ? Math.max(total, count) : total + count;
     }
     return total;

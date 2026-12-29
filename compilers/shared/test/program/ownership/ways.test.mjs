@@ -48,7 +48,7 @@ test("each function without a body has the one link with its id, and two or none
     const positions = new Map(range(api.externalCount(program)).map(row => [api.externalName(program, row), row]));
     const links = api.links();
     const id = name => "source:app/native.ts#" + source.indexOf("export declare function " + name);
-    for (const text of ["other", id("two"), id("one"), id("two")]) api.addLink(links, text);
+    for (const text of ["other", id("two"), id("one"), id("two")]) {api.addLink(links, text);}
     const supply = api.supply(program, links), found = name => [api.linkAt(supply, positions.get(name)), api.linkedTwice(supply, positions.get(name))];
     assert.deepEqual(["one", "two", "three"].map(found), [[2, false], [1, true], [null, false]]);
 });
@@ -65,7 +65,7 @@ export function run(flag: boolean, task: owned<Task<void>>): int32 {
 }
 `);
     for (const body of range(api.bodyCount(program))) {
-        for (const all of [false, true]) assert.equal(api.wrongIn(program, body, all), null);
+        for (const all of [false, true]) {assert.equal(api.wrongIn(program, body, all), null);}
         assert.equal(api.individual(program, body), null);
     }
 });
@@ -86,7 +86,7 @@ export function f(x: owned<Task<int32>>, y: owned<int32[]>): void { new C(move(x
     for (const source of [fromInput, fromLocal, fromCall]) {
         const program = compile(source);
         for (const body of range(api.bodyCount(program))) {
-            for (const all of [false, true]) assert.equal(api.wrongIn(program, body, all), null);
+            for (const all of [false, true]) {assert.equal(api.wrongIn(program, body, all), null);}
             assert.equal(api.individual(program, body), null);
         }
     }
@@ -108,7 +108,7 @@ export function run(flag: boolean, t: owned<Task<void>>): int32 {
     assert.ok(api.bodyCount(program) >= 2);
     for (const body of range(api.bodyCount(program))) {
         assert.equal(api.individual(program, body), null);
-        for (const all of [false, true]) assert.equal(api.wrongIn(program, body, all), null);
+        for (const all of [false, true]) {assert.equal(api.wrongIn(program, body, all), null);}
         for (const past of [api.pastType, api.pastPlace, api.pastParts, api.pastAction]) {
             assert.throws(() => past(program, body), /retained/i);
         }
@@ -119,17 +119,17 @@ test("in every shared case the projection preserves every departure with and wit
     const wrong = [];
     let bodies = 0;
     for (const { name, content } of await readCases()) {
-        if (content.accepted === undefined) continue;
+        if (content.accepted === undefined) {continue;}
         const { program } = api.checkSource(build(api, projectOf(content)));
         assert.ok(program, name);
         for (const body of range(api.bodyCount(program))) {
             for (const all of [false, true]) {
                 const text = api.wrongIn(program, body, all);
-                if (text !== null) wrong.push(`${name} ${body} ${all}: ${text}`);
+                if (text !== null) {wrong.push(`${name} ${body} ${all}: ${text}`);}
                 bodies += 1;
             }
             const individual = api.individual(program, body);
-            if (individual !== null) wrong.push(`${name} ${body} individual: ${individual}`);
+            if (individual !== null) {wrong.push(`${name} ${body} individual: ${individual}`);}
         }
     }
     assert.deepEqual(wrong.slice(0, 20), []);
@@ -165,11 +165,11 @@ function checkFailureCase(api, [name, owner, fails, body, helper = ""]) {
     const check = (body, variable, failing) => {
         const observed = ends.filter(row => row.body === body && row.owner === variable);
         assert.ok(observed.length > 0, name + " " + body + " " + variable);
-        for (const row of observed) assert.equal(row.fails, failing, name + " " + variable);
+        for (const row of observed) {assert.equal(row.fails, failing, name + " " + variable);}
     };
     check(name === "input" ? "take" : "first", owner, fails);
-    if (second) check("second", "g", true);
-    if (name === "choice") for (const variable of ["a", "b"]) check("first", variable, false);
+    if (second) {check("second", "g", true);}
+    if (name === "choice") {for (const variable of ["a", "b"]) {check("first", variable, false);}}
 }
 
 // Inspect the compiler's release edges here. Immediate cleanup of the waiting task is observed on Mojo.
@@ -286,7 +286,7 @@ class Bag {
     assert.deepEqual([...api.traversals(program)].filter(t => t.body === "run").map(t => t.item),
         ["Element", "Scalar", "Produce"]);
     const names = selected(program, "run");
-    for (const method of ["iterate", "next"]) assert.ok(names.includes(method), method);
+    for (const method of ["iterate", "next"]) {assert.ok(names.includes(method), method);}
 });
 
 test("an unselected signature alone does not demand its native class", () => {
@@ -436,7 +436,7 @@ test("closed bodies with redirected inputs lose access", async () => {
             const body = closeBody(client, types, { slots, operations });
             const places = body.rows.places.rows;
             assert.notDeepEqual(places[second].root, places[0].root);
-            if (damage) places[second].root = places[0].root;
+            if (damage) {places[second].root = places[0].root;}
             const answer = client.check(body, effects, client.answersFor(" ".repeat(20000), types, ""), 0xffff_ffff);
             assert.equal(client.stopped(answer), false);
             assert.equal(client.accepted(answer), !damage);
@@ -465,7 +465,7 @@ test("a growing prefix of owners has just one published release per owner", () =
 
 function checkedEnds(source) {
     const program = compile(source);
-    for (const body of range(api.bodyCount(program))) assert.equal(api.wrongIn(program, body, true), null);
+    for (const body of range(api.bodyCount(program))) {assert.equal(api.wrongIn(program, body, true), null);}
     return [...api.ownerEnds(program)];
 }
 

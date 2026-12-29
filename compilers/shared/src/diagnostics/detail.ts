@@ -85,16 +85,16 @@ export class Difference implements ImplicitlyCopyable {
 
 // A program can build a long message. Only read as far as the end of the part we show.
 function messageOf(text: string): string {
-    if (unitLength(text) <= 120) return text;
+    if (unitLength(text) <= 120) {return text;}
     let offset: uint32 = 0;
     let prefix = createText();
     for (let count: uint32 = 0; count < 120; count += 1) {
         const scalar = scalarAt(text, offset);
-        if (scalar === null) return text;
+        if (scalar === null) {return text;}
         appendScalar(prefix, scalar);
         offset += unitWidth(scalar);
     }
-    if (scalarAt(text, offset) === null) return text;
+    if (scalarAt(text, offset) === null) {return text;}
     appendText(prefix, "…");
     return finishText(prefix);
 }
@@ -184,33 +184,33 @@ export type Detail = DiagnosticCode | Reference | ExpectedName | Wanted | Differ
 function unsupportedCode(failure: Unsupported): DiagnosticCode { return failure.code; }
 
 export function diagnosticCode(detail: Detail): DiagnosticCode {
-    if (is<DiagnosticCode>(detail)) return detail;
-    if (is<Reference>(detail)) return detail.code;
-    if (is<ExpectedName>(detail)) return detail.code;
-    if (is<Wanted>(detail)) return detail.code;
-    if (is<Difference>(detail)) return detail.code;
-    if (is<FaultReport>(detail)) return detail.code;
-    if (is<Decorator>(detail)) return detail.code;
-    if (is<Unavailable>(detail)) return detail.code;
-    if (is<Advice>(detail)) return detail.code;
-    if (is<Missing>(detail)) return detail.code;
+    if (is<DiagnosticCode>(detail)) {return detail;}
+    if (is<Reference>(detail)) {return detail.code;}
+    if (is<ExpectedName>(detail)) {return detail.code;}
+    if (is<Wanted>(detail)) {return detail.code;}
+    if (is<Difference>(detail)) {return detail.code;}
+    if (is<FaultReport>(detail)) {return detail.code;}
+    if (is<Decorator>(detail)) {return detail.code;}
+    if (is<Unavailable>(detail)) {return detail.code;}
+    if (is<Advice>(detail)) {return detail.code;}
+    if (is<Missing>(detail)) {return detail.code;}
     return unsupportedCode(detail);
 }
 
 function expectation(detail: Detail): Expected | null {
-    if (is<Wanted>(detail)) return detail.expected;
-    if (is<ExpectedName>(detail)) return detail.expected;
-    if (is<Difference>(detail)) return detail.expected;
-    if (is<Advice>(detail)) return detail.expected;
+    if (is<Wanted>(detail)) {return detail.expected;}
+    if (is<ExpectedName>(detail)) {return detail.expected;}
+    if (is<Difference>(detail)) {return detail.expected;}
+    if (is<Advice>(detail)) {return detail.expected;}
     return null;
 }
 
 function finding(detail: Detail): Actual | null {
-    if (is<Missing>(detail)) return detail.receiver;
-    if (is<Difference>(detail)) return detail.actual;
-    if (is<Advice>(detail)) return detail.actual;
-    if (is<Unsupported>(detail)) return detail.actual;
-    if (is<FaultReport>(detail)) return detail.fault;
+    if (is<Missing>(detail)) {return detail.receiver;}
+    if (is<Difference>(detail)) {return detail.actual;}
+    if (is<Advice>(detail)) {return detail.actual;}
+    if (is<Unsupported>(detail)) {return detail.actual;}
+    if (is<FaultReport>(detail)) {return detail.fault;}
     return null;
 }
 
@@ -236,24 +236,24 @@ export function actualSource(detail: Detail): string | null {
 }
 
 export function productionName(detail: Detail): Production | null {
-    if (is<Decorator>(detail)) return "Decorator";
-    if (is<Unsupported>(detail)) return detail.production;
+    if (is<Decorator>(detail)) {return "Decorator";}
+    if (is<Unsupported>(detail)) {return detail.production;}
     return null;
 }
 
 export function suppliedReason(detail: Detail): string | null {
-    if (is<FaultReport>(detail)) return detail.message;
-    if (is<Advice>(detail)) return detail.reason;
-    if (is<Unsupported>(detail)) return detail.reason;
-    if (is<Missing>(detail)) return detail.reason;
+    if (is<FaultReport>(detail)) {return detail.message;}
+    if (is<Advice>(detail)) {return detail.reason;}
+    if (is<Unsupported>(detail)) {return detail.reason;}
+    if (is<Missing>(detail)) {return detail.reason;}
     return is<Unavailable>(detail) ? detail.reason : null;
 }
 
 export function writtenName(detail: Detail): string | null {
-    if (is<Reference>(detail)) return detail.spelling;
-    if (is<Unavailable>(detail)) return detail.spelling;
-    if (is<ExpectedName>(detail)) return detail.spelling;
-    if (is<Missing>(detail)) return detail.spelling;
-    if (is<Decorator>(detail)) return detail.spelling;
+    if (is<Reference>(detail)) {return detail.spelling;}
+    if (is<Unavailable>(detail)) {return detail.spelling;}
+    if (is<ExpectedName>(detail)) {return detail.spelling;}
+    if (is<Missing>(detail)) {return detail.spelling;}
+    if (is<Decorator>(detail)) {return detail.spelling;}
     return null;
 }

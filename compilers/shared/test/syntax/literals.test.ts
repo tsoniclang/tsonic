@@ -46,7 +46,7 @@ test("radix and decimal token boundaries do not round or evaluate the number", (
         literal(value, "Float");
     }
     for (const invalid of ["00", "09", "0_1", "01.2", "1__2", "1_", "1_.2", "1._2", "1e_2", "1e+", "1e-0_",
-        "1e2e3", "0x", "0x_1", "0b102", "0b1_", "0o8", "0x1n", "32n", "1a", "12é"]) malformed(invalid, "SYN08");
+        "1e2e3", "0x", "0x_1", "0b102", "0b1_", "0o8", "0x1n", "32n", "1a", "12é"]) {malformed(invalid, "SYN08");}
 });
 
 test("quoted text has scalar values, with original ranges including escapes", () => {
@@ -58,8 +58,8 @@ test("quoted text has scalar values, with original ranges including escapes", ()
     assert.equal(literal('"\\uD83D\\uDE00"', "String"), "😀");
     assert.equal(literal("'ab\\\r\ncd\\\nef\\\u2028g\\\rh\\\u2029i'", "String"), "abcdefghi");
     for (const invalid of ["'\\uD800'", "'\\uDC00'", "'\\uD800b\\uDC00'", "'\\u{}'", "'\\u{110000}'",
-        "'\\xZ0'", "'\\1'", "'\\08'", "'\\u12'"]) malformed(invalid, "SYN10");
-    for (const unterminated of ["'", "'open", '"tail\\']) malformed(unterminated, "SYN09");
+        "'\\xZ0'", "'\\1'", "'\\08'", "'\\u12'"]) {malformed(invalid, "SYN10");}
+    for (const unterminated of ["'", "'open", '"tail\\']) {malformed(unterminated, "SYN09");}
     const { scanner, reports, cursor } = scan("'abc\\\r\ndef' next");
     assert.equal(scanner.stringValue(), "abcdef");
     assert.equal(scanner.scan(reports), true);
@@ -90,7 +90,7 @@ test("angles remain splittable, and unary signs are separate except in the expon
     const actual: TokenKind[] = [];
     for (const kind of expected) {
         actual.push(tokenName(scanner.kind()));
-        if (kind !== "End") assert.equal(scanner.scan(reports), true);
+        if (kind !== "End") {assert.equal(scanner.scan(reports), true);}
     }
     assert.deepEqual(actual, expected);
     assert.equal(reports.errorCount(), 0);

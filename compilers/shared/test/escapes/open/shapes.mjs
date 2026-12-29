@@ -110,12 +110,12 @@ const caller = (call, t, x, waits) => `export ${waits ? "async " : ""}function r
 
 export function* programs(every = 1, from = 0, fixture) {
     let count = 0;
-    for (const shape of shapes) for (const gate of shape.body.includes("HOLD") ? gates : [gates[0]]) for (const guard of guards) for (const t of types) for (const x of types) {
+    for (const shape of shapes) {for (const gate of shape.body.includes("HOLD") ? gates : [gates[0]]) {for (const guard of guards) {for (const t of types) {for (const x of types) {
         count += 1;
-        if (count % every !== from) continue;
+        if (count % every !== from) {continue;}
         const waits = shape.waits && fixture;
         const { text, call } = textOf(shape, gate, guard, waits), template = `${marked(head(fixture))}${marked(text)}\n`;
         yield { name: [shape.name, gate[0], guard[0], t, x].join(" / "), template, generic: template + marked(caller(call(t, x), t, x, waits)),
             written: `${marked(head(fixture))}${twin(text, t, x)}\n${twin(caller(call(t, x), t, x, waits), t, x)}` };
-    }
+    }}}}}
 }

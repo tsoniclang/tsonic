@@ -71,7 +71,7 @@ export class Types {
 export function createTypes(): Types { return new Types(); }
 
 export function modeOf(content: string): PassingMode {
-    if (content === "read") return readPassing;
+    if (content === "read") {return readPassing;}
     return content === "mut" ? mutablePassing : ownedPassing;
 }
 
@@ -80,7 +80,7 @@ export function originPromise(result: uint32, input: uint32, source: uint32 | nu
 }
 
 export function addPromise(types: mut<Types>, instance: uint32, promise: OriginPromise): void {
-    while (rowCount(types.promises) <= instance) appendRow(types.promises, createList<OriginPromise>());
+    while (rowCount(types.promises) <= instance) {appendRow(types.promises, createList<OriginPromise>());}
     let rows: mut<List<OriginPromise>> = editRow(types.promises, instance);
     appendRow(rows, promise);
 }
@@ -106,7 +106,7 @@ class Way {
         this.access = access;
         this.cleanup = cleanup;
         this.steps = new IdList<Member>();
-        for (let position: uint32 = 0; position < steps.count(); position += 1) this.steps.append(steps.at(position));
+        for (let position: uint32 = 0; position < steps.count(); position += 1) {this.steps.append(steps.at(position));}
     }
 }
 
@@ -117,14 +117,14 @@ function ways(types: Types, type: TypeId, steps: mut<IdList<Member>>, cleanup: b
         const member = rowAt(shape.fields, position);
         if (shape.array) {
             let inside = createList<Way>();
-            if (member.content.owned()) ways(types, member.type, steps, hook, inside);
+            if (member.content.owned()) {ways(types, member.type, steps, hook, inside);}
             const mode = member.content.owned() ? ownedPassing : member.content;
-            if (!member.content.owned() || rowCount(inside) !== 0) appendRow(found, new Way(mode, hook, steps));
+            if (!member.content.owned() || rowCount(inside) !== 0) {appendRow(found, new Way(mode, hook, steps));}
             return;
         }
         steps.append(new Id<Member>(position));
-        if (member.content.owned()) ways(types, member.type, steps, hook, found);
-        else appendRow(found, new Way(member.content, hook, steps));
+        if (member.content.owned()) {ways(types, member.type, steps, hook, found);}
+        else {appendRow(found, new Way(member.content, hook, steps));}
         steps.pop();
     }
 }
@@ -254,7 +254,7 @@ export class Answers implements Evidence, SourceIndex {
     }
 
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
-        if (!is<Id<InstanceKey>>(target)) throw new Error("No promises");
+        if (!is<Id<InstanceKey>>(target)) {throw new Error("No promises");}
         return rowAt(rowAt(this.types.promises, target.position), position);
     }
 
@@ -273,12 +273,12 @@ export class Answers implements Evidence, SourceIndex {
         for (let position: uint32 = 0; position < rowCount(shape.fields); position += 1) {
             const member = rowAt(shape.fields, position);
             const part = this.placing(member.type, seen);
-            if (part.behind || (part.holds && !member.content.owned())) behind = true;
-            if (!member.content.owned()) continue;
-            if (!part.holds) continue;
+            if (part.behind || (part.holds && !member.content.owned())) {behind = true;}
+            if (!member.content.owned()) {continue;}
+            if (!part.holds) {continue;}
             holds = true;
             nested = true;
-            if (part.lasts || this.lasting(outer)) lasts = true;
+            if (part.lasts || this.lasting(outer)) {lasts = true;}
         }
         return new Placing(holds, lasts, nested, behind, 1);
     }

@@ -45,8 +45,8 @@ async function upload(
         await move(work);
         progress.sent();
     } catch (error) {
-        if (progress.fail(move(error))) connection.abort();
-        else connection.retire();
+        if (progress.fail(move(error))) {connection.abort();}
+        else {connection.retire();}
     }
 }
 
@@ -65,11 +65,11 @@ async function exchange(
         const received = await readResponse(connection.clone(), method, null, progress.clone());
         const { decoder, head: final } = move(received);
         const reader = new Body(connection, move(decoder), move(writer), progress, persistent);
-        if (reader.ready()) reader.finish();
+        if (reader.ready()) {reader.finish();}
         success = true;
         return new Response(move(final), move(reader));
     } finally {
-        if (!success) connection.abort();
+        if (!success) {connection.abort();}
     }
 }
 

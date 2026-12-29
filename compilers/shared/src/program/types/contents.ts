@@ -16,21 +16,21 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList
         const count = layouts.fieldCount(headers, type);
         for (let position: uint32 = 0; position < count; position += 1) {
             const field = layouts.field(headers, type, position);
-            if (field.content.owned()) found.append(field.type);
+            if (field.content.owned()) {found.append(field.type);}
         }
         for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) {
             const storage = types.hiddenArgument(type, slot);
-            if (storage === null || !storage.present()) continue;
+            if (storage === null || !storage.present()) {continue;}
             const part = types.argument(type, slot);
-            if (!types.kind(part).same(kindVoid)) found.append(part);
+            if (!types.kind(part).same(kindVoid)) {found.append(part);}
         }
     } else if (kind.same(kindUnion)) {
         const count = types.alternativeCount(type);
-        for (let position: uint32 = 0; position < count; position += 1) found.append(types.alternative(type, position));
+        for (let position: uint32 = 0; position < count; position += 1) {found.append(types.alternative(type, position));}
     } else if (kind.same(kindArray)) {
-        if (!types.emptyExtent(types.extent(type))) found.append(types.argument(type, 0));
+        if (!types.emptyExtent(types.extent(type))) {found.append(types.argument(type, 0));}
     } else if (grows(kind) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
-        for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) found.append(types.argument(type, slot));
+        for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) {found.append(types.argument(type, slot));}
     } else if (kind.same(kindWord) || produces(kind)) {
         found.append(types.argument(type, 0));
     }
@@ -49,7 +49,7 @@ export class Contents {
         for (let next: uint32 = 0; next < this.types.count(); next += 1) {
             const found = inside(headers, layouts, this.types.at(next));
             for (let position: uint32 = 0; position < found.count(); position += 1) {
-                if (!owing || layouts.owes(headers, found.at(position))) this.add(found.at(position));
+                if (!owing || layouts.owes(headers, found.at(position))) {this.add(found.at(position));}
             }
         }
     }
@@ -58,6 +58,6 @@ export class Contents {
     at(position: uint32): TypeId { return this.types.at(position); }
 
     private add(this: mut<Contents>, type: TypeId): void {
-        if (this.seen.insert(type.position, 0, 0) === null) this.types.append(type);
+        if (this.seen.insert(type.position, 0, 0) === null) {this.types.append(type);}
     }
 }

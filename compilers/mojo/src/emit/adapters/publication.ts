@@ -29,13 +29,13 @@ export function workerName(result: TypeId): string { return concat("drive_worker
 
 export function firstWorker(link: Link, index: uint32): boolean {
     const type = link.names.functions.workers.at(index);
-    for (let i: uint32 = 0; i < index; i += 1) if (type.same(link.names.functions.workers.at(i))) return false;
+    for (let i: uint32 = 0; i < index; i += 1) {if (type.same(link.names.functions.workers.at(i))) {return false;}}
     return true;
 }
 
 function offset(link: Link, result: TypeId): uint32 {
     for (let i: uint32 = 0; i < link.names.functions.workers.count(); i += 1) {
-        if (result.same(link.names.functions.workers.at(i))) return link.names.frames.count() + 3 + i;
+        if (result.same(link.names.functions.workers.at(i))) {return link.names.frames.count() + 3 + i;}
     }
     throw new Error("Missing worker supplier");
 }
@@ -81,9 +81,9 @@ function field(link: mut<Link>, name: string): ExpressionId {
 
 function publish(link: mut<Link>, report: ExpressionId, body: mut<IdList<Statement>>): void {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) throw new Error("Posting requires an executor");
+    if (plan === null) {throw new Error("Posting requires an executor");}
     const id = plan.post;
-    if (link.layout.looped(link.layout.bodies.instance(id))) throw new Error("A cross-thread post cannot borrow the owner loop");
+    if (link.layout.looped(link.layout.bodies.instance(id))) {throw new Error("A cross-thread post cannot borrow the owner loop");}
     let action = new IdList<Statement>();
     const cell = field(link, "cell");
     const slot = publication(link, cell);
@@ -145,7 +145,7 @@ function finishJob(link: mut<Link>, result: TypeId): Method {
 
 function writeJob(link: mut<Link>, result: TypeId, work: Id<Type>, number: uint32): Id<Binding> {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) throw new Error("Missing common port");
+    if (plan === null) {throw new Error("Missing common port");}
     const portId = plan.portType;
     const port = valueType(link, portId);
     const cell = cellType(link, result);
@@ -180,7 +180,7 @@ function locations(link: mut<Link>, loop: ExpressionId): ExpressionId {
 
 function startWork(link: mut<Link>, result: TypeId, work: Id<Type>, job: Id<Binding>, number: uint32): Id<Binding> {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) throw new Error("Missing worker admission");
+    if (plan === null) {throw new Error("Missing worker admission");}
     const portId = plan.port;
     let inputs = new IdList<Parameter>();
     const loop = loopParameter(link, inputs);
@@ -255,8 +255,8 @@ function consume(link: mut<Link>, result: TypeId, loop: ExpressionId, key: Expre
     const answer = method1(link.tree, ready, "open", place);
     const inner = link.program.types.argument(result, 0);
     const value = delivery(link, inner, answer);
-    if (link.program.types.kind(inner).same(kindVoid)) add(link, takeResult, new Evaluate(value, false));
-    else saveValue(link, result, loop, key, value, takeResult);
+    if (link.program.types.kind(inner).same(kindVoid)) {add(link, takeResult, new Evaluate(value, false));}
+    else {saveValue(link, result, loop, key, value, takeResult);}
     let failed = new IdList<Statement>();
     const caught = link.tree.bindings.add(new Binding("worker_error"));
     const problem = reference(link.tree, caught);
@@ -272,7 +272,7 @@ function consume(link: mut<Link>, result: TypeId, loop: ExpressionId, key: Expre
 
 function pauseWorker(link: mut<Link>, result: TypeId, loop: ExpressionId, key: ExpressionId, cell: ExpressionId, place: ExpressionId, body: mut<IdList<Statement>>): void {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) throw new Error("Missing worker claim");
+    if (plan === null) {throw new Error("Missing worker claim");}
     const id = plan.worker;
     const type = cellType(link, result);
     const optional = typeOf1(link, intrinsicOptional, type);
@@ -337,7 +337,7 @@ function driveWorker(link: mut<Link>, result: TypeId): void {
 
 export function writeWorkers(link: mut<Link>): void {
     for (let i: uint32 = 0; i < link.names.functions.workers.count(); i += 1) {
-        if (!firstWorker(link, i)) continue;
+        if (!firstWorker(link, i)) {continue;}
         const type = link.names.functions.workers.at(i);
         driveWorker(link, type);
     }

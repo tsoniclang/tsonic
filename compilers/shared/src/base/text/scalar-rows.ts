@@ -8,7 +8,7 @@ export function numberAt(rows: string, start: uint32, count: uint32): uint32 {
     let value: uint32 = 0;
     for (let position = start; position < start + count; position += 1) {
         const digit = scalarAt(rows, position);
-        if (digit === null) throw new Error("A table of characters ends too early");
+        if (digit === null) {throw new Error("A table of characters ends too early");}
         value = value * 36 + (digit < 0x3a ? digit - 0x30 : digit - 0x57);
     }
     return value;
@@ -20,8 +20,8 @@ export function rowOf(rows: string, width: uint32, scalar: uint32): uint32 | nul
     let high = unitLength(rows) / width;
     while (low < high) {
         const middle = (low + high) / 2;
-        if (numberAt(rows, middle * width, 4) <= scalar) low = middle + 1;
-        else high = middle;
+        if (numberAt(rows, middle * width, 4) <= scalar) {low = middle + 1;}
+        else {high = middle;}
     }
     return low === 0 ? null : (low - 1) * width;
 }

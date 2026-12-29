@@ -12,9 +12,9 @@ export function packageOf(file) {
             if (relative(folder, file).startsWith("node-types" + sep)) {
                 return { folder, name: name ?? "application", version: version ?? "0.0.0" };
             }
-            if (name !== undefined && version !== undefined) return { folder, name, version };
+            if (name !== undefined && version !== undefined) {return { folder, name, version };}
         }
-        if (folder === dirname(folder)) return null;
+        if (folder === dirname(folder)) {return null;}
     }
 }
 
@@ -26,7 +26,7 @@ export function typeOf(file, inputs) {
             inputs?.add(path);
             return JSON.parse(readFileSync(path)).type;
         }
-        if (folder === dirname(folder)) return undefined;
+        if (folder === dirname(folder)) {return undefined;}
     }
 }
 
@@ -38,7 +38,7 @@ export const instanceOf = ({ name, version, place }) => name + "@" + version + (
 
 // The first folder upwards that is there. The output is not, before the first build.
 export function present(folder) {
-    while (!existsSync(folder)) folder = dirname(folder);
+    while (!existsSync(folder)) {folder = dirname(folder);}
     return folder;
 }
 
@@ -58,14 +58,14 @@ export function query(script, input, folder) {
     delete env.NODE_OPTIONS;
     const { error, status, stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", script],
         { cwd: present(folder), env, input: JSON.stringify(input), encoding: "utf8", maxBuffer: 2 ** 26 });
-    if (error !== undefined) throw error;
-    if (status !== 0) throw new Error("Node could not look up the native files.\n" + stderr);
+    if (error !== undefined) {throw error;}
+    if (status !== 0) {throw new Error("Node could not look up the native files.\n" + stderr);}
     return JSON.parse(stdout);
 }
 
 // A URL from Node can also point to a missing file or a directory.
 export function executable(url) {
-    if (!url?.startsWith("file:")) return null;
+    if (!url?.startsWith("file:")) {return null;}
     const file = fileURLToPath(url);
     return statSync(file, { throwIfNoEntry: false })?.isFile() ? realpathSync(file) : null;
 }

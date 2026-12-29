@@ -11,38 +11,38 @@ function* statementsOf(id, { inputs = [], result = [], types = [], receiver, ...
         const { symbol, archive, ...other } = whole.foreign;
         yield ["stateFact", id, "whole", 0, "foreignSymbol", symbol ?? ""];
         yield ["stateFact", id, "whole", 0, "foreignArchive", archive ?? ""];
-        for (const key of Object.keys(other)) yield ["stateFact", id, "whole", 0, "foreign." + key, ""];
+        for (const key of Object.keys(other)) {yield ["stateFact", id, "whole", 0, "foreign." + key, ""];}
     }
-    for (const site of whole.markerSite ?? []) yield ["stateFact", id, "whole", 0, "markerSite", site];
-    for (const field of whole.markerNamed ?? []) yield ["stateFact", id, "whole", 0, "markerNamed", field];
-    if (whole.markerRepeatable !== undefined) yield ["stateFact", id, "whole", 0, "markerRepeatable", word(whole.markerRepeatable)];
-    for (const name of wholeFacts) if (whole[name] !== undefined) yield ["stateFact", id, "whole", 0, name, word(whole[name])];
+    for (const site of whole.markerSite ?? []) {yield ["stateFact", id, "whole", 0, "markerSite", site];}
+    for (const field of whole.markerNamed ?? []) {yield ["stateFact", id, "whole", 0, "markerNamed", field];}
+    if (whole.markerRepeatable !== undefined) {yield ["stateFact", id, "whole", 0, "markerRepeatable", word(whole.markerRepeatable)];}
+    for (const name of wholeFacts) {if (whole[name] !== undefined) {yield ["stateFact", id, "whole", 0, name, word(whole[name])];}}
     for (const [i, type] of types.entries()) {
-        for (const key of ["takes", "storage"]) if (type[key] !== undefined) yield ["stateFact", id, "type", i, key, type[key]];
+        for (const key of ["takes", "storage"]) {if (type[key] !== undefined) {yield ["stateFact", id, "type", i, key, type[key]];}}
     }
-    if (whole.requires !== undefined) yield ["stateRequires", id, "whole", 0, ...condition(whole.requires)];
-    if (whole.thread !== undefined) yield ["stateThread", id, ...typeof whole.thread === "string" ? [whole.thread, 0] : ["input", whole.thread.input]];
+    if (whole.requires !== undefined) {yield ["stateRequires", id, "whole", 0, ...condition(whole.requires)];}
+    if (whole.thread !== undefined) {yield ["stateThread", id, ...typeof whole.thread === "string" ? [whole.thread, 0] : ["input", whole.thread.input]];}
     for (const [subject, position, input] of [...receiver === undefined ? [] : [["receiver", 0, receiver]], ...inputs.map((input, i) => ["input", i, input]),
         ...result.map((place, i) => ["result", i, place])]) {
         for (const name of ["keeps", "escapes", "accepts", "region", "executor"]) {
-            if (input[name] !== undefined) yield ["stateFact", id, subject, position, name, word(input[name])];
+            if (input[name] !== undefined) {yield ["stateFact", id, subject, position, name, word(input[name])];}
         }
-        if (input.byteCount !== undefined) yield ["stateFact", id, subject, position, "byteCount", String(input.byteCount)];
-        if (input.writes !== undefined) yield ["stateWrites", id, subject, position, ...input.writes];
-        if (input.requires !== undefined) yield ["stateRequires", id, subject, position, ...condition(input.requires)];
-        for (const how of input.calls?.length === 0 ? ["never"] : input.calls ?? []) yield ["stateCalls", id, subject, position, how];
+        if (input.byteCount !== undefined) {yield ["stateFact", id, subject, position, "byteCount", String(input.byteCount)];}
+        if (input.writes !== undefined) {yield ["stateWrites", id, subject, position, ...input.writes];}
+        if (input.requires !== undefined) {yield ["stateRequires", id, subject, position, ...condition(input.requires)];}
+        for (const how of input.calls?.length === 0 ? ["never"] : input.calls ?? []) {yield ["stateCalls", id, subject, position, how];}
         yield* valuesOf(id, position, input.values ?? []);
     }
 }
 
 function* valuesOf(id, position, values) {
     const names = { string: "stateText", number: "stateNumber", boolean: "stateTruth" };
-    for (const value of values) yield [names[typeof value], id, position, value];
+    for (const value of values) {yield [names[typeof value], id, position, value];}
 }
 
 export function state(api, project, rows) {
     for (const [name, ...values] of rows) {
-        if (name === "stateNumber" && typeof values[2] === "number") values[2] = String(values[2]);
+        if (name === "stateNumber" && typeof values[2] === "number") {values[2] = String(values[2]);}
         api[name](project, ...values);
     }
 }
@@ -57,21 +57,21 @@ export function textOf(items) {
 export function describe(api, project, { instance, module, native, content, items = [], refers = [], passes = [], omitted = [] }) {
     api.describeModule(project, instance, module, native, content);
     for (const { id, name, native: known = name, text, members } of items) {
-        if (members === undefined) api.declareItem(project, id, name, known, text);
-        else api.declareType(project, id, name, known, text);
-        for (const row of members ?? []) api.declareMember(project, row.id, row.native ?? row.id, row.text);
+        if (members === undefined) {api.declareItem(project, id, name, known, text);}
+        else {api.declareType(project, id, name, known, text);}
+        for (const row of members ?? []) {api.declareMember(project, row.id, row.native ?? row.id, row.text);}
     }
-    for (const [name, id] of refers) api.referTo(project, name, id);
-    for (const [name, id] of passes) api.passOn(project, name, id);
-    for (const { id, owner = null, name, count = null, reason } of omitted) api.omitItem(project, id, owner, name, count, reason);
+    for (const [name, id] of refers) {api.referTo(project, name, id);}
+    for (const [name, id] of passes) {api.passOn(project, name, id);}
+    for (const { id, owner = null, name, count = null, reason } of omitted) {api.omitItem(project, id, owner, name, count, reason);}
     for (const { id, inputs = [] } of omitted) {
         for (const { at, type, kinds = [], values = [] } of inputs) {
-            if (type !== undefined) api.omittedInput(project, id, at, type);
-            for (const kind of kinds) api.omittedKind(project, id, at, kind);
+            if (type !== undefined) {api.omittedInput(project, id, at, type);}
+            for (const kind of kinds) {api.omittedKind(project, id, at, kind);}
             state(api, project, valuesOf(id, at, values));
         }
     }
-    for (const { id, facts = {} } of items.flatMap(item => [item, ...item.members ?? []])) stateFacts(api, project, id, facts);
+    for (const { id, facts = {} } of items.flatMap(item => [item, ...item.members ?? []])) {stateFacts(api, project, id, facts);}
 }
 
 // The parts of a list between commas that are in no bracket.
@@ -79,10 +79,10 @@ function split(text) {
     const parts = [""];
     let depth = 0;
     for (const [i, char] of [...text].entries()) {
-        if ("<([{".includes(char)) depth += 1;
-        else if (")]}".includes(char) || (char === ">" && text[i - 1] !== "=")) depth -= 1;
-        if (char === "," && depth === 0) parts.push("");
-        else parts[parts.length - 1] += char;
+        if ("<([{".includes(char)) {depth += 1;}
+        else if (")]}".includes(char) || (char === ">" && text[i - 1] !== "=")) {depth -= 1;}
+        if (char === "," && depth === 0) {parts.push("");}
+        else {parts[parts.length - 1] += char;}
     }
     return parts.map(part => part.trim()).filter(part => part !== "");
 }
@@ -90,15 +90,15 @@ function split(text) {
 function closing(text, open) {
     let depth = 0;
     for (let i = open; i < text.length; i += 1) {
-        if (text[i] === "(") depth += 1;
-        else if (text[i] === ")" && (depth -= 1) === 0) return i;
+        if (text[i] === "(") {depth += 1;}
+        else if (text[i] === ")" && (depth -= 1) === 0) {return i;}
     }
     throw Error("No end of the inputs in " + text);
 }
 
 function declarationAt(text, start) {
     const declaration = /^export declare function (\w+)[^;]*;/.exec(text.slice(start));
-    if (declaration === null) throw Error("No function without a body at " + start);
+    if (declaration === null) {throw Error("No function without a body at " + start);}
     const generic = /^export declare function \w+(<[^(]*>)?\(/.exec(declaration[0]);
     const open = generic[0].length - 1, end = closing(declaration[0], open);
     const inputs = split(declaration[0].slice(open + 1, end)).map(input => {
@@ -113,7 +113,7 @@ function declarationAt(text, start) {
 // The loan of an input is a part of the result if the result names it, or if it names no origin and this is the only input.
 function escapes(result, name, alone, carriers) {
     const loan = /\b(?:borrow|mut|origins)<[^]*>/.exec(result);
-    if (loan === null) return alone && carriers.some(open => new RegExp("\\b" + open + "\\b").test(result)) ? "result" : "no";
+    if (loan === null) {return alone && carriers.some(open => new RegExp("\\b" + open + "\\b").test(result)) ? "result" : "no";}
     const [, ...origins] = split(loan[0].slice(loan[0].indexOf("<") + 1, -1));
     return origins.includes(name) || (origins.length === 0 && alone) ? "result" : "no";
 }
@@ -122,13 +122,13 @@ function inputFacts({ name, type }, row, { mayFail, result, alone, carriers }) {
     const { normal = "None", failure = "None", retained = false, callback = "Never", condition: required = "None", obligation = null } = row;
     const words = { None: "none", Contents: "contents", Replace: "replace" };
     const facts = { escapes: escapes(result, name, alone, carriers) };
-    if (type.startsWith("mut<") || normal !== "None" || failure !== "None") facts.writes = [words[normal], words[failure]];
-    if (type.startsWith("owned<") || retained) facts.keeps = retained;
+    if (type.startsWith("mut<") || normal !== "None" || failure !== "None") {facts.writes = [words[normal], words[failure]];}
+    if (type.startsWith("owned<") || retained) {facts.keeps = retained;}
     if (type.includes("=>") || callback !== "Never") {
         facts.calls = callback === "Never" ? [] : callback === "Retained" ? ["later", "repeated"] : ["during", "repeated"];
         facts.accepts = mayFail && callback === "DuringCall" ? "passes" : "native";
     }
-    if (required !== "None") facts.requires = required === "Residual" ? { text: obligation } : "minimum";
+    if (required !== "None") {facts.requires = required === "Residual" ? { text: obligation } : "minimum";}
     return facts;
 }
 
@@ -152,8 +152,8 @@ export function namedOf(prefix, text, operations) {
 // Convert the catalog's ordered input rows at the declaration that owns them.
 // The current compiler receives exactly this text, with no second facts input.
 function literal(value) {
-    if (Array.isArray(value)) return "[" + value.map(literal).join(", ") + "]";
-    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) {return "[" + value.map(literal).join(", ") + "]";}
+    if (value === null || typeof value !== "object") {return JSON.stringify(value);}
     return "{ " + Object.entries(value).filter(([, item]) => item !== undefined).map(([key, item]) => key + ": " + literal(item)).join(", ") + " }";
 }
 
@@ -167,15 +167,15 @@ function attribute({ facts, parameters, members = [] }) {
     if (facts) {
         const { inputs = [], ...whole } = facts;
         for (const key of ["receiver", "result", "types"]) {
-            if (whole[key] && !Object.keys(whole[key]).length) delete whole[key];
+            if (whole[key] && !Object.keys(whole[key]).length) {delete whole[key];}
         }
         for (const [i, input] of inputs.entries()) {
-            if (!input || !Object.keys(input).length) continue;
+            if (!input || !Object.keys(input).length) {continue;}
             fields.push(parameters[i].name + ": native(" + literal(input) + ")");
         }
         args.push("native(" + literal(whole) + ")");
     }
-    if (fields.length) args.push("{ " + fields.join(", ") + " }");
+    if (fields.length) {args.push("{ " + fields.join(", ") + " }");}
     return args;
 }
 

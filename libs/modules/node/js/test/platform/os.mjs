@@ -37,17 +37,17 @@ export function main(): void {
     const total = totalmem();
     const before = [total, freemem(), uptime(), ...loadavg()];
     return { source, expected: entries + interfaces, compare(output) {
-        if (!output.startsWith(entries)) return "OS constants differ in names, values or order";
-        if (!output.slice(entries.length).startsWith(interfaces)) return "Network interface inventory differs from Node";
+        if (!output.startsWith(entries)) {return "OS constants differ in names, values or order";}
+        if (!output.slice(entries.length).startsWith(interfaces)) {return "Network interface inventory differs from Node";}
         const readings = output.slice(entries.length + interfaces.length).trim().split(" ").map(Number);
         const after = [total, freemem(), uptime(), ...loadavg()];
         // The process can run between different load samples, and the build can free memory.
         const tolerance = [0, Math.max(2 ** 28, total / 20), 0.1, 2, 1, 1];
-        if (readings.length !== before.length) return "Missing OS readings";
+        if (readings.length !== before.length) {return "Missing OS readings";}
         for (const [i, value] of readings.entries()) {
             const low = Math.min(before[i], after[i]) - tolerance[i];
             const high = Math.max(before[i], after[i]) + tolerance[i];
-            if (!(value >= 0 && value >= low && value <= high)) return `OS value ${i} is ${value} outside [${low}, ${high}]`;
+            if (!(value >= 0 && value >= low && value <= high)) {return `OS value ${i} is ${value} outside [${low}, ${high}]`;}
         }
         return null;
     } };

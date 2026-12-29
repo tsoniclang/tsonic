@@ -64,7 +64,7 @@ export async function prepare(group) {
     }
     assert.deepEqual(Object.keys(hand).sort(), names.toSorted());
     assert.deepEqual(Object.keys(built).sort(), names.toSorted());
-    for (const key of Object.keys(raw)) assert.ok(Object.hasOwn(hand, key), key);
+    for (const key of Object.keys(raw)) {assert.ok(Object.hasOwn(hand, key), key);}
     const clocks = group === "waits"
         ? [await import(pathToFileURL(join(cwd, "clock.mjs"))), await import("./waits/clock.mjs")] : [];
     return { built, hand, raw, files, clocks };
@@ -81,7 +81,7 @@ async function collect(group, name, side, file) {
     const module = await import(file);
     const fn = (side === "raw" ? module.raw : module)[name];
     const results = [];
-    for (let i = 0; i < rounds; i++) results.push(await sample(fn, groups[group][name]));
+    for (let i = 0; i < rounds; i++) {results.push(await sample(fn, groups[group][name]));}
     process.stdout.write(serialize(results));
 }
 
@@ -96,7 +96,7 @@ function measure(pair, group, name) {
     const answer = results[0][0].value;
     for (const samples of results) {
         assert.equal(samples.length, rounds);
-        for (const { value } of samples) assert.equal(value, answer, name);
+        for (const { value } of samples) {assert.equal(value, answer, name);}
     }
     const times = results.map(samples => samples.map(sample => sample.ms));
     const [tsonic, checked, raw = checked] = times.map(samples => Math.min(...samples));
@@ -113,7 +113,7 @@ async function run(selection) {
         for (const name of Object.keys(groups[group])) {
             const row = measure(pair, group, name);
             console.log(JSON.stringify({ group, ...row }));
-            if (row.ratio > row.limit) failures.push(name);
+            if (row.ratio > row.limit) {failures.push(name);}
         }
     }
     assert.deepEqual(failures, [], "Over the time limit: " + failures.join(", "));
@@ -121,6 +121,6 @@ async function run(selection) {
 
 if (import.meta.main) {
     const selection = process.argv.slice(2);
-    if (selection[0] === "sample") await collect(...selection.slice(1));
-    else await run(selection.length ? selection : Object.keys(groups));
+    if (selection[0] === "sample") {await collect(...selection.slice(1));}
+    else {await run(selection.length ? selection : Object.keys(groups));}
 }

@@ -14,22 +14,22 @@ async function deliver(
     const controller = new ReadableStreamDefaultController(output);
     while (true) {
         const chunk = codec.next();
-        if (chunk === null) return;
-        if (await demand(output.clone(), null, true) === null) throw new Error("The transform has ended");
+        if (chunk === null) {return;}
+        if (await demand(output.clone(), null, true) === null) {throw new Error("The transform has ended");}
         controller.enqueue(move(chunk));
     }
 }
 
 function webFormat(name: string): Format {
-    if (name === "gzip") return new Gzip();
-    if (name === "deflate") return new Deflate();
-    if (name === "deflate-raw") return new Raw();
+    if (name === "gzip") {return new Gzip();}
+    if (name === "deflate") {return new Deflate();}
+    if (name === "deflate-raw") {return new Raw();}
     throw new Error("ERR_INVALID_ARG_VALUE: Unsupported compression format: " + name);
 }
 
 function responseFormat(name: string, first: uint8): Format {
-    if (name === "br") return new Brotli();
-    if (name === "deflate" && (first & 15) !== 8) return new Raw();
+    if (name === "br") {return new Brotli();}
+    if (name === "deflate" && (first & 15) !== 8) {return new Raw();}
     return webFormat(name);
 }
 

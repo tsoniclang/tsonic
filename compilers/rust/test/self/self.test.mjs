@@ -16,7 +16,7 @@ const skip = native && bootstrap ? false : "requires native and bootstrap compil
 function run(binary, cwd, command) {
     const [file, ...args] = binary;
     const env = { ...process.env };
-    if (file !== process.execPath) env.PATH = join(cwd, "empty-path");
+    if (file !== process.execPath) {env.PATH = join(cwd, "empty-path");}
     const result = spawnSync(file, [...args, command], { cwd, env, encoding: "utf8", timeout: 60000 });
     assert.ifError(result.error);
     assert.equal(result.signal, null, result.stderr);
@@ -72,13 +72,13 @@ test("the native compiler needs no Node and agrees at the nesting limit", { skip
     const first = project(), second = project();
     for (const depth of [128, 129]) {
         const source = 'export function main():void{const x:int32=' + "(".repeat(depth) + "1" + ")".repeat(depth) + ";}";
-        for (const dir of [first, second]) writeFileSync(join(dir, "src/main.ts"), source);
+        for (const dir of [first, second]) {writeFileSync(join(dir, "src/main.ts"), source);}
         for (const command of ["check", "build"]) {
             const expected = run([process.execPath, resolve(bootstrap)], first, command);
             assert.equal(expected.status, depth === 128 ? 0 : 1, expected.errors);
             const actual = run([resolve(native)], second, command);
             assert.deepEqual(actual, expected);
-            if (depth === 128 && command === "build") equalOutput(join(first, "out/rust"), join(second, "out/rust"));
+            if (depth === 128 && command === "build") {equalOutput(join(first, "out/rust"), join(second, "out/rust"));}
         }
     }
 });

@@ -85,9 +85,9 @@ export class Supports {
 
     // The cells of all loans that must not be broken when it is used.
     needs(this: mut<Supports>, id: SupportId): SetId<Region> {
-        if (this.ways.count() <= id.position) this.ways.extend(id.position + 1);
+        if (this.ways.count() <= id.position) {this.ways.extend(id.position + 1);}
         const known = this.ways.at(id.position);
-        if (known !== 0) return new Id<IdSet<Region>>(known - 1);
+        if (known !== 0) {return new Id<IdSet<Region>>(known - 1);}
         let all = noMembers<Region>();
         for (let position: uint32 = 0; position < this.entryCount(id); position += 1) {
             const entry = this.entryAt(id, position);
@@ -106,9 +106,9 @@ export class Supports {
         const cut = row.status.cut;
         const status = key(this.grants, grant === null ? 0 : grant.position + 1, cut === null ? 0 : cut.position + 1);
         let access: uint32 = row.access.changes ? 1 : 0;
-        if (row.access.pins) access += 2;
-        if (row.access.cleans) access += 4;
-        if (row.status.suspended) access += 8;
+        if (row.access.pins) {access += 2;}
+        if (row.access.cleans) {access += 4;}
+        if (row.status.suspended) {access += 8;}
         const right = key(this.rights, status, access);
         const found = this.identities.insert(source, right, this.entryRows.count());
         return found === null ? this.entryRows.add(row) : new Id<Entry>(found);
@@ -116,7 +116,7 @@ export class Supports {
 
     cleans(id: SupportId): boolean {
         for (let position: uint32 = 0; position < this.entryCount(id); position += 1) {
-            if (this.entryAt(id, position).access.cleans) return true;
+            if (this.entryAt(id, position).access.cleans) {return true;}
         }
         return false;
     }
@@ -138,9 +138,9 @@ export class Supports {
     }
 
     private waiting(this: mut<Supports>, id: SupportId, waits: SetId<Crossing>): SupportId {
-        if (waits.same(noMembers<Crossing>())) return id;
+        if (waits.same(noMembers<Crossing>())) {return id;}
         const prior = this.pending.insert(id.position, waits.position, this.rows.count());
-        if (prior !== null) return new Id<Support>(prior);
+        if (prior !== null) {return new Id<Support>(prior);}
         const row = this.at(id);
         return this.rows.add(new Support(row.entries, row.breaks, waits));
     }
@@ -174,7 +174,7 @@ export class Supports {
     // change the order or coalesce entries, so never select on the new ids.
     conflicts(this: mut<Supports>, id: SupportId, selected: IdList<Entry>, by: OperationId): SupportId {
         let cuts = new PairIndex();
-        for (let i: uint32 = 0; i < selected.count(); i += 1) cuts.insert(selected.at(i).position, 0, 0);
+        for (let i: uint32 = 0; i < selected.count(); i += 1) {cuts.insert(selected.at(i).position, 0, 0);}
         let result = noSupport();
         for (let i: uint32 = 0; i < this.entryCount(id); i += 1) {
             const entry = this.entryId(id, i);
@@ -188,7 +188,7 @@ export class Supports {
 
     // Ignore witnesses only to trace the cause of a diagnostic.
     whole(this: mut<Supports>, id: SupportId): SupportId {
-        if (!this.at(id).broken()) return id;
+        if (!this.at(id).broken()) {return id;}
         let result = noSupport();
         for (let i: uint32 = 0; i < this.entryCount(id); i += 1) {
             const row = this.entryAt(id, i);
@@ -200,7 +200,7 @@ export class Supports {
     }
 
     union(this: mut<Supports>, left: SupportId, right: SupportId): SupportId {
-        if (left.same(right)) return left;
+        if (left.same(right)) {return left;}
         const first = this.at(left);
         const second = this.at(right);
         const entries = this.entries.union(first.entries, second.entries);

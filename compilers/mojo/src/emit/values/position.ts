@@ -14,9 +14,9 @@ import type { Link } from "../frame/link.js";
 import { typeOf2 } from "../types/typing.js";
 
 export function positionType(link: mut<Link>, paths: Paths): Id<Type> {
-    if (paths.wide()) return link.plain(intrinsicUInt64);
+    if (paths.wide()) {return link.plain(intrinsicUInt64);}
     const word = link.plain(intrinsicUInt32);
-    if (paths.depth < 2) return word;
+    if (paths.depth < 2) {return word;}
     const width = link.plain(new CountName(paths.depth + 1));
     return typeOf2(link, intrinsicArray, word, width);
 }
@@ -32,34 +32,34 @@ function word(link: mut<Link>, value: ExpressionId): ExpressionId {
 }
 
 export function positionTag(link: mut<Link>, paths: Paths, saved: ExpressionId): ExpressionId {
-    if (paths.depth > 1) return component(link, saved, 0);
-    if (!paths.wide()) return saved;
+    if (paths.depth > 1) {return component(link, saved, 0);}
+    if (!paths.wide()) {return saved;}
     const bits = integer(link.tree, 32);
     const tag = binary(link.tree, operatorShiftRight, saved, bits);
     return word(link, tag);
 }
 
 export function positionIndex(link: mut<Link>, paths: Paths, saved: ExpressionId, at: uint32): ExpressionId {
-    if (paths.depth > 1) return component(link, saved, at + 1);
-    if (!paths.wide()) return saved;
+    if (paths.depth > 1) {return component(link, saved, at + 1);}
+    if (!paths.wide()) {return saved;}
     const mask = integer(link.tree, 0xffff_ffff);
     const key = binary(link.tree, operatorBitAnd, saved, mask);
     return word(link, key);
 }
 
 export function encodePosition(link: mut<Link>, paths: Paths, tag: ExpressionId, keys: IdList<Expression>): ExpressionId {
-    if (paths.depth === 0) return tag;
+    if (paths.depth === 0) {return tag;}
     if (paths.depth > 1) {
         let parts = new IdList<Expression>();
         parts.append(tag);
         for (let i: uint32 = 0; i < paths.depth; i += 1) {
-            if (i < keys.count()) parts.append(keys.at(i));
-            else parts.append(integer(link.tree, 0));
+            if (i < keys.count()) {parts.append(keys.at(i));}
+            else {parts.append(integer(link.tree, 0));}
         }
         return list(link.tree, parts);
     }
     const index = keys.count() === 0 ? integer(link.tree, 0) : keys.at(0);
-    if (!paths.wide()) return index;
+    if (!paths.wide()) {return index;}
     const width = link.tree.expressions.add(intrinsicUInt64);
     const high = invoke1(link.tree, width, tag);
     const bits = integer(link.tree, 32);
@@ -75,9 +75,9 @@ export function forwardPosition(link: mut<Link>, body: uint32, exit: OperationId
     const inner = link.names.elements.positions.returns.paths(producer);
     let same = outer.depth === inner.depth && outer.count === inner.count;
     for (let i: uint32 = 0; same && i < inner.count; i += 1) {
-        if (link.names.elements.positions.returns.tag(body, exit, i) !== i) same = false;
+        if (link.names.elements.positions.returns.tag(body, exit, i) !== i) {same = false;}
     }
-    if (same) return saved;
+    if (same) {return saved;}
     const key = positionTag(link, inner, saved);
     const last = link.names.elements.positions.returns.tag(body, exit, inner.count - 1);
     let tag = integer(link.tree, last);
@@ -89,6 +89,6 @@ export function forwardPosition(link: mut<Link>, body: uint32, exit: OperationId
         tag = link.tree.expressions.add(new Choice(yes, number, tag));
     }
     let keys = new IdList<Expression>();
-    for (let i: uint32 = 0; i < inner.depth; i += 1) keys.append(positionIndex(link, inner, saved, i));
+    for (let i: uint32 = 0; i < inner.depth; i += 1) {keys.append(positionIndex(link, inner, saved, i));}
     return encodePosition(link, outer, tag, keys);
 }

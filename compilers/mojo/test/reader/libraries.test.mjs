@@ -10,10 +10,10 @@ import { builtBy, command, folder, placed, run } from "../support/command.mjs";
 const acme = { name: "acme", version: "1.4.2", mojo: "test/reader/acme" };
 
 // The third build belongs to a user who removes the checks of Mojo. The list has to hold there too.
-for (const options of [["-O0"], ["-O3"], ["-O3", "-D", "ASSERT=none"]]) test("each form, errors with their text, and the standard list with " + options.join(" "), () => {
+for (const options of [["-O0"], ["-O3"], ["-O3", "-D", "ASSERT=none"]]) {test("each form, errors with their text, and the standard list with " + options.join(" "), () => {
     const { code, errors } = builtBy(placed("forms" + options.join(""), "test/reader/forms", [acme]), options);
     assert.equal(code, 0, errors);
-});
+});}
 
 function findings(name, text) {
     const at = placed(name, "test/reader/forms", [acme]);
@@ -42,17 +42,17 @@ test("the frontend accepts every declaration of `std`", context => {
     function collect(row, prefix) {
         const path = row.name === "__init__" ? prefix : [prefix, row.name].filter(Boolean).join(".");
         for (const fn of row.functions ?? []) {
-            if (!modules.has(path)) modules.set(path, new Set());
+            if (!modules.has(path)) {modules.set(path, new Set());}
             modules.get(path).add(fn.name);
         }
-        for (const child of [...row.modules ?? [], ...row.packages ?? []]) collect(child, path);
+        for (const child of [...row.modules ?? [], ...row.packages ?? []]) {collect(child, path);}
     }
     collect(JSON.parse(doc).decl, "");
     const lines = [], spellings = new Map();
     for (const [module, names] of modules) {
         let line = "import { ";
         for (const name of names) {
-            if (line !== "import { ") line += ", ";
+            if (line !== "import { ") {line += ", ";}
             spellings.set(`${lines.length + 1}:${line.length + 1}`, name);
             line += name + " as fn" + spellings.size;
         }
@@ -182,11 +182,11 @@ for (const [name, row, reason] of [
     ["open", { returns: { type: "List[Bool" } }, /no form/],
     ["tail", { returns: { type: "List[Bool]?" } }, /no form/],
     ["result", { returns: { type: "Custom" } }, /no form/],
-]) test("an omitted declaration explains " + name, () => {
+]) {test("an omitted declaration explains " + name, () => {
     const { code, errors } = recorded(name, moduleOf([signature("test", row)]), use("test", row.args ? "1" : ""));
     assert.equal(code, 1, errors);
     assert.match(errors, reason);
-});
+});}
 
 test("identical omitted overloads retain distinct identities", () => {
     const row = signature("test", { async: true });
@@ -241,7 +241,7 @@ export declare function ${name}(): void;
         for (const word of ["check", "build"]) {
             const { code, errors } = run(at, word);
             assert.equal(code, names.length ? 1 : 0, errors);
-            if (!names.length) continue;
+            if (!names.length) {continue;}
             assert.equal(errors.match(/MOJO_LINK/g)?.length, 1, errors);
             assert.match(errors, /^src\/main\.ts:4:5 MOJO_LINK /);
             assert.ok(errors.includes(names[0] + ".mojo"), errors);
@@ -264,12 +264,12 @@ for (const [name, text, reason] of [
     ["colon", '{"a" 1}', /no JSON/],
     ["key", '{0:true}', /field is a text/],
     ["object", '[]', /no object/]
-]) test("invalid tool output reports the faulty package and reason for " + name, () => {
+]) {test("invalid tool output reports the faulty package and reason for " + name, () => {
     const { code, errors } = recorded("invalid-" + name, text, use("run"));
     assert.equal(code, 1, errors);
     assert.match(errors, /Mojo cannot read .*acme/);
     assert.match(errors, reason);
-});
+});}
 
 test("a native Mojo source package without a pixi record keeps its unversioned name", () => {
     const at = placed("unversioned", "test/reader/forms", []);
@@ -300,13 +300,13 @@ for (const [name, declaration, implementation, call, reason] of [
     ["state", "int32[]", "mut extra: Int32, value: List[Int32]", "check([1]);", /another check/],
     ["record", "{ x: int32 }", "value: Int32", "check({ x: 1 });", /one of its types has no form/],
     ["origin", "Slice<int32>", "value: MutSpan[Int32, MutUnsafeAnyOrigin]", "const xs: int32[] = [1]; check(xs);", /another check/],
-]) test("the native input rejects a mismatched " + name, () => {
+]) {test("the native input rejects a mismatched " + name, () => {
     const at = nativeInput(name, declaration, "def check(" + implementation + "):\n    pass", call);
     const { code, errors } = run(at, "check");
     assert.equal(code, 1, errors);
     assert.match(errors, /MOJO_LINK/);
     assert.match(errors, reason);
-});
+});}
 
 for (const [name, form] of [["inferred", "_"], ["explicit", "ImmUnsafeAnyOrigin"]]) {
     test("a read slice matches an immutable span with " + name + " origin", () => {
@@ -336,12 +336,12 @@ for (const [name, from, to, reason] of [
     ["receiver", "def total(self)", "def total(mut self)", /another total/],
     ["result convention", "def parse(text: String) raises -> Int32:\n    return Int32(atol(text))", "def parse(text: String) -> ref[text] String:\n    return text", /another parse/],
     ["result", "def largest() -> UInt32:\n        return UInt32.max", "def largest() -> UInt64:\n        return UInt64.max", /another largest/],
-]) test("a native declaration must match its " + name, () => {
+]) {test("a native declaration must match its " + name, () => {
     const at = placed("native-decl-" + name, "test/command/natives", [greeter], "src/clock.mojo", text => text.replace(from, to));
     const { code, errors } = run(at, "check");
     assert.equal(code, 1, errors);
     assert.match(errors, reason);
-});
+});}
 
 test("a method can consume another instance of Self", () => {
     const at = placed("consumed", "test/command/natives", [greeter], "src/clock.mojo", text =>
@@ -386,7 +386,7 @@ for (const [name, parameters, type] of [
     ["alias", "", "MutSpan[Int32, _]"],
     ["fixed", "", "Span[Int32, ImmStaticOrigin]"],
     ["mutable", "[o: MutOrigin, //]", "Span[Int32, o]"],
-]) test("an imported span cannot supply a read overload with origin " + name, () => {
+]) {test("an imported span cannot supply a read overload with origin " + name, () => {
     const at = placed("origin-" + name, "test/reader/forms", [acme]);
     const body = name === "fixed" ? "print(value[0])" : "value[0] = 7";
     writeFileSync(join(at, ".pixi/envs/default/lib/mojo/acme/change.mojo"),
@@ -402,7 +402,7 @@ for (const [name, parameters, type] of [
     const { code, errors } = run(at, "check");
     assert.equal(code, 1, errors);
     assert.match(errors, /no form in Tsonic/);
-});
+});}
 
 test("a package accepts read spans with inferred, declared and explicit origins", () => {
     const at = placed("origin-read", "test/reader/forms", [acme]);

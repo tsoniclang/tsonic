@@ -20,7 +20,7 @@ import { Grant } from "../places/transfers.js";
 
 function nativeError(context: Context, type: TypeId): boolean {
     const types = context.headers.types();
-    if (!types.kind(type).same(kindNominal) || types.open(type)) return false;
+    if (!types.kind(type).same(kindNominal) || types.open(type)) {return false;}
     const rule = ruleOf(context.bindings, types.nominalOwner(type));
     return rule !== null && rule.nativeError;
 }
@@ -30,10 +30,10 @@ export function thrown(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     const type = errorType(context);
     const source = data.expression.of(node);
     const id = checkExpression(context, rows, new Request(source, type, false), reports);
-    if (id === null) return null;
+    if (id === null) {return null;}
     const value: TypedExpression = rows.expressions.at(id);
     if (nativeError(context, value.type)) {
-        if (!Grant.binding(ownedPassing, value.type).accepts(context, rows, value, reports)) return null;
+        if (!Grant.binding(ownedPassing, value.type).accepts(context, rows, value, reports)) {return null;}
         return new Throw(rows.expression(node, type, new ErrorValue(id, true)));
     }
     if (Grant.binding(ownedPassing, type).accepts(context, rows, value, reports)) {
@@ -46,7 +46,7 @@ export function thrown(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
 export function errorName(context: Context, rows: mut<TypedRows>, site: NodeId, type: TypeId): LocalId {
     const syntax = context.bindings.syntax();
     const data = syntax.production(site);
-    if (!is<Parameter>(data)) throw new Error("Expected the name of an error");
+    if (!is<Parameter>(data)) {throw new Error("Expected the name of an error");}
     const name = data.name.of(site);
     return rows.locals.declare(site, new Local(name, spelling(syntax, name), type, ownedPassing, true));
 }

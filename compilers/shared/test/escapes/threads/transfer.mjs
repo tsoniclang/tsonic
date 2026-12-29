@@ -101,9 +101,9 @@ const there = (value, way) => way[0] === "result of a function" ? !value.id.star
 
 // Every value in every container by every way. Of the pairs of containers, each has some of the values and ways.
 export function* programs() {
-    for (const value of held) for (const container of containers) for (const way of ways) if (there(value, way)) yield row(value, container, way);
-    for (const [first, container] of pairs.entries()) for (const [second, value] of held.entries()) {
+    for (const value of held) {for (const container of containers) {for (const way of ways) {if (there(value, way)) {yield row(value, container, way);}}}}
+    for (const [first, container] of pairs.entries()) {for (const [second, value] of held.entries()) {
         const way = ways[(first + second * 5) % ways.length];
-        if ((first + second) % 3 === 0 && there(value, way)) yield row(value, container, way);
-    }
+        if ((first + second) % 3 === 0 && there(value, way)) {yield row(value, container, way);}
+    }}
 }

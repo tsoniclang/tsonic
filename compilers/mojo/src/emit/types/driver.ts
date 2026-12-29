@@ -111,20 +111,20 @@ function resume(link: mut<Link>, driver: Driver, type: Id<Type>, fresh: Expressi
 }
 
 function target(link: mut<Link>, id: InstanceId, loop: ExpressionId, inputs: mut<IdList<Expression>>): ExpressionId {
-    if (link.layout.looped(link.layout.bodies.instance(id))) inputs.append(loop);
+    if (link.layout.looped(link.layout.bodies.instance(id))) {inputs.append(loop);}
     const binding = link.instance(id);
     return reference(link.tree, binding);
 }
 
 export function writeDriver(link: mut<Link>, driver: Driver, type: Id<Type>, fresh: ExpressionId): void {
-    if (driver.waiting) suspended(link, driver, type, fresh);
-    else resume(link, driver, type, fresh);
+    if (driver.waiting) {suspended(link, driver, type, fresh);}
+    else {resume(link, driver, type, fresh);}
     writeStart(link, driver);
 }
 
 export function writeStart(link: mut<Link>, driver: Driver): void {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) throw new Error("Missing checked executor for main");
+    if (plan === null) {throw new Error("Missing checked executor for main");}
     const enter = plan.enter;
     const run = plan.run;
     const poll = plan.resumeType;

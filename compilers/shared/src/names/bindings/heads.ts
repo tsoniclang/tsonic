@@ -43,7 +43,7 @@ export class Heads {
 
     declareNamedType(this: mut<Heads>, name: NameId, binding: DeclaredType): DeclaredType | null {
         const prior = this.types.at(name);
-        if (prior !== null) return prior;
+        if (prior !== null) {return prior;}
         this.types.exchange(name, binding);
         return null;
     }
@@ -59,29 +59,29 @@ export class Heads {
         const data = syntax.production(syntax.definition(id.position));
         const prior = this.values.at(name);
         if (prior !== null) {
-            if (!is<Family>(prior) || !is<Routine>(data)) return firstSource(prior);
+            if (!is<Family>(prior) || !is<Routine>(data)) {return firstSource(prior);}
             const extended = this.families.extend(prior, id);
             this.values.exchange(name, extended);
-        } else if (is<Contract>(data)) this.values.exchange(name, new ClassValue(id));
-        else if (is<ModuleConstant>(data) || is<PartName>(data)) this.values.exchange(name, new ConstantValue(id));
-        else this.values.exchange(name, Family.single(id));
+        } else if (is<Contract>(data)) {this.values.exchange(name, new ClassValue(id));}
+        else if (is<ModuleConstant>(data) || is<PartName>(data)) {this.values.exchange(name, new ConstantValue(id));}
+        else {this.values.exchange(name, Family.single(id));}
         return null;
     }
 
     private visible(this: mut<Heads>, syntax: Syntax, value: SourceValue): SourceValue | null {
-        if (is<ClassValue>(value)) return exported(syntax, syntax.definition(value.owner.position)) ? value : null;
-        if (is<ConstantValue>(value)) return exported(syntax, syntax.definition(value.owner.position)) ? value : null;
+        if (is<ClassValue>(value)) {return exported(syntax, syntax.definition(value.owner.position)) ? value : null;}
+        if (is<ConstantValue>(value)) {return exported(syntax, syntax.definition(value.owner.position)) ? value : null;}
         let count: uint32 = 0;
         for (let slot: uint32 = 0; slot < value.count(); slot += 1) {
             const id = this.families.at(value, slot);
-            if (exported(syntax, syntax.definition(id.position))) count += 1;
+            if (exported(syntax, syntax.definition(id.position))) {count += 1;}
         }
-        if (count === 0) return null;
-        if (count === value.count()) return value;
+        if (count === 0) {return null;}
+        if (count === value.count()) {return value;}
         let subset: Family | null = null;
         for (let slot: uint32 = 0; slot < value.count(); slot += 1) {
             const id = this.families.at(value, slot);
-            if (!exported(syntax, syntax.definition(id.position))) continue;
+            if (!exported(syntax, syntax.definition(id.position))) {continue;}
             subset = subset === null ? Family.single(id) : this.families.extend(subset, id);
         }
         return subset;
@@ -107,7 +107,7 @@ export class Heads {
 
     definition(syntax: Syntax, name: NameId): NodeId | null {
         const type = this.namedType(name);
-        if (type !== null) return type.site;
+        if (type !== null) {return type.site;}
         const first = firstSource(this.value(name, false));
         return first === null ? null : syntax.definition(first.position);
     }

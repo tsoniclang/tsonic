@@ -28,10 +28,10 @@ export function behind(body: Body | BodyRows, id: PlaceId): SlotId | null {
     const rows = bodyRows(body);
     const place = rows.places.at(id);
     const root = place.root;
-    if (!is<Id<Slot>>(root) || place.steps.count === 0) return null;
+    if (!is<Id<Slot>>(root) || place.steps.count === 0) {return null;}
     for (let position: uint32 = 0; position < place.steps.count; position += 1) {
         const step: Step = rows.steps.at(rows.pool.at(place.steps, position));
-        if (is<TargetStep>(step) !== (position === 0)) return null;
+        if (is<TargetStep>(step) !== (position === 0)) {return null;}
     }
     return root;
 }
@@ -55,22 +55,22 @@ export class Fillers {
         this.rows = rows;
         this.sources = zeros(rows.slots.count());
         for (let position: uint32 = 0; position < rows.slots.count(); position += 1) {
-            if (is<InputSlot | CaptureSlot>(rows.slots.at(new Id<Slot>(position)).role)) this.sources.replace(position, initial);
+            if (is<InputSlot | CaptureSlot>(rows.slots.at(new Id<Slot>(position)).role)) {this.sources.replace(position, initial);}
         }
-        for (let row: uint32 = 0; row < rows.operations.count(); row += 1) this.read(new Id<OperationRow>(row));
+        for (let row: uint32 = 0; row < rows.operations.count(); row += 1) {this.read(new Id<OperationRow>(row));}
     }
 
     private read(this: mut<Fillers>, id: Id<OperationRow>): void {
         const operation = this.rows.operations.at(id).operation;
         if (is<Parts>(operation)) {
             const slots = partSlots(this.rows, operation);
-            for (let position: uint32 = 0; position < slots.count(); position += 1) this.fill(slots.at(position), id);
+            for (let position: uint32 = 0; position < slots.count(); position += 1) {this.fill(slots.at(position), id);}
             return;
         }
         const lent = is<Borrow>(operation) && operation.access.mutable() ? wholeSlot(this.rows, operation.place) : null;
-        if (lent !== null) this.sources.replace(lent.position, several);
+        if (lent !== null) {this.sources.replace(lent.position, several);}
         const slot = filled(this.rows, operation);
-        if (slot !== null) this.fill(slot, id);
+        if (slot !== null) {this.fill(slot, id);}
     }
 
     private fill(this: mut<Fillers>, slot: SlotId, by: Id<OperationRow>): void {
@@ -103,9 +103,9 @@ export class Fillers {
         let at = slot;
         for (let step: uint32 = 0; step < this.sources.count(); step += 1) {
             const operation = this.only(at);
-            if (is<Borrow>(operation)) return operation;
+            if (is<Borrow>(operation)) {return operation;}
             const value = is<Write>(operation) ? operation.value : null;
-            if (!is<Id<Slot>>(value) || !isTemporary(this.rows.slots.at(value))) return null;
+            if (!is<Id<Slot>>(value) || !isTemporary(this.rows.slots.at(value))) {return null;}
             at = value;
         }
         return null;
@@ -123,15 +123,15 @@ export class Fillers {
     // that does not wait, one that the operation takes, and one that it writes through.
     begins(operation: Operation, inputs: InputRun, places: mut<IdList<Place>>): void {
         places.clear();
-        if (is<Borrow>(operation) && operation.access.mutable() && !this.waits(operation.result)) this.add(operation.place, places);
+        if (is<Borrow>(operation) && operation.access.mutable() && !this.waits(operation.result)) {this.add(operation.place, places);}
         for (let position: uint32 = 0; position < inputs.count(); position += 1) {
             const input = inputs.at(position);
             const loan = input.taken ? this.waitingLoan(input.slot) : null;
-            if (loan !== null) this.add(loan.place, places);
+            if (loan !== null) {this.add(loan.place, places);}
         }
-        if (!is<Write>(operation)) return;
+        if (!is<Write>(operation)) {return;}
         const loan = behind(this.rows, operation.place);
-        if (loan !== null && this.waits(loan)) this.add(operation.place, places);
+        if (loan !== null && this.waits(loan)) {this.add(operation.place, places);}
     }
 
     // A waiting loan can be lent on. Then the place is the one that it refers to.
@@ -140,7 +140,7 @@ export class Fillers {
         for (let step: uint32 = 0; step < this.sources.count(); step += 1) {
             const slot = behind(this.rows, at);
             const loan = slot === null ? null : this.waitingLoan(slot);
-            if (loan === null) break;
+            if (loan === null) {break;}
             at = loan.place;
         }
         places.append(at);
@@ -149,18 +149,18 @@ export class Fillers {
 
 function fromPlace(rows: BodyRows, place: PlaceId): PlaceRoot | null {
     const row = rows.places.at(place);
-    if (row.steps.count === 1) return behind(rows, place);
-    if (row.steps.count !== 0) return null;
+    if (row.steps.count === 1) {return behind(rows, place);}
+    if (row.steps.count !== 0) {return null;}
     return row.root;
 }
 
 // One transfer step. Both unique and multiple supplier queries use these same edges.
 export function functionInput(rows: BodyRows, op: Operation): Taken | ModuleConstantId | null {
-    if (is<Write>(op)) return op.value;
-    if (is<Widen>(op)) return op.value;
-    if (is<Borrow>(op)) return fromPlace(rows, op.place);
-    if (is<Move>(op)) return fromPlace(rows, op.place);
-    if (is<Copy>(op)) return fromPlace(rows, op.place);
+    if (is<Write>(op)) {return op.value;}
+    if (is<Widen>(op)) {return op.value;}
+    if (is<Borrow>(op)) {return fromPlace(rows, op.place);}
+    if (is<Move>(op)) {return fromPlace(rows, op.place);}
+    if (is<Copy>(op)) {return fromPlace(rows, op.place);}
     return null;
 }
 
@@ -168,11 +168,11 @@ export function functionInput(rows: BodyRows, op: Operation): Taken | ModuleCons
 export function functionOrigin(rows: BodyRows, fillers: Fillers, value: Taken): Taken | ModuleConstantId | OperationId | null {
     let at: Taken | ModuleConstantId | null = value;
     for (let step: uint32 = 0; at !== null && step <= rows.slots.count(); step += 1) {
-        if (!is<Id<Slot>>(at)) return at;
+        if (!is<Id<Slot>>(at)) {return at;}
         const source = fillers.source(at);
-        if (source === null) return fillers.original(at) ? at : null;
+        if (source === null) {return fillers.original(at) ? at : null;}
         const op = rows.operations.at(source).operation;
-        if (is<ClosureBuild>(op)) return source;
+        if (is<ClosureBuild>(op)) {return source;}
         at = functionInput(rows, op);
     }
     return null;

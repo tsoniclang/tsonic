@@ -4,13 +4,13 @@ export class Natural {
 
     constructor(value: uint64) {
         this.words = [];
-        if (value !== 0) this.words.push(uint32(value));
-        if (value >> 32 !== 0) this.words.push(uint32(value >> 32));
+        if (value !== 0) {this.words.push(uint32(value));}
+        if (value >> 32 !== 0) {this.words.push(uint32(value >> 32));}
     }
 
     length(): uint32 {
         const count = this.words.len();
-        if (count === 0) return 0;
+        if (count === 0) {return 0;}
         let bits = (count - 1) * 32;
         let top = this.words[count - 1];
         while (top !== 0) {
@@ -22,12 +22,12 @@ export class Natural {
 
     compare(other: Natural): int32 {
         let i = this.words.len();
-        if (i < other.words.len()) return -1;
-        if (i > other.words.len()) return 1;
+        if (i < other.words.len()) {return -1;}
+        if (i > other.words.len()) {return 1;}
         while (i !== 0) {
             i -= 1;
-            if (this.words[i] < other.words[i]) return -1;
-            if (this.words[i] > other.words[i]) return 1;
+            if (this.words[i] < other.words[i]) {return -1;}
+            if (this.words[i] > other.words[i]) {return 1;}
         }
         return 0;
     }
@@ -39,7 +39,7 @@ export class Natural {
             this.words[i] = uint32(product);
             carry = product >> 32;
         }
-        if (carry !== 0) this.words.push(uint32(carry));
+        if (carry !== 0) {this.words.push(uint32(carry));}
     }
 
     twos(this: mut<Natural>, power: uint32): void {
@@ -48,7 +48,7 @@ export class Natural {
             this.multiply(0x80000000, 0);
             n -= 31;
         }
-        if (n !== 0) this.multiply(uint32(1) << n, 0);
+        if (n !== 0) {this.multiply(uint32(1) << n, 0);}
     }
 
     tens(this: mut<Natural>, power: uint32): void {
@@ -70,9 +70,9 @@ export class Natural {
     add(this: mut<Natural>, other: Natural): void {
         let carry: uint64 = 0;
         for (let i: uint32 = 0; i < other.words.len() || carry !== 0; i += 1) {
-            if (i === this.words.len()) this.words.push(0);
+            if (i === this.words.len()) {this.words.push(0);}
             let sum = uint64(this.words[i]) + carry;
-            if (i < other.words.len()) sum += uint64(other.words[i]);
+            if (i < other.words.len()) {sum += uint64(other.words[i]);}
             this.words[i] = uint32(sum);
             carry = sum >> 32;
         }
@@ -82,7 +82,7 @@ export class Natural {
     subtract(this: mut<Natural>, other: Natural): void {
         let debt: uint64 = 0;
         for (let i: uint32 = 0; i < other.words.len() || debt !== 0; i += 1) {
-            if (i < other.words.len()) debt += uint64(other.words[i]);
+            if (i < other.words.len()) {debt += uint64(other.words[i]);}
             const value = uint64(this.words[i]);
             this.words[i] = uint32(value - debt);
             debt = value < debt ? 1 : 0;

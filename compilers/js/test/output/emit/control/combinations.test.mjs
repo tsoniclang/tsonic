@@ -26,6 +26,6 @@ if (isMainThread) {
 } else {
     const { callAll } = await import(new URL("../test/cases/emitted.mjs", import.meta.resolve("@tsonic/host/build")));
     const answers = [];
-    for (const { calls, folder, exports } of workerData) answers.push((await callAll({ folder, exports }, calls)).calls);
+    for (const { calls, folder, exports } of workerData) {answers.push((await callAll({ folder, exports }, calls)).calls);}
     parentPort.postMessage(answers);
 }

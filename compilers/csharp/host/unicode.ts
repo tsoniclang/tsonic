@@ -8,12 +8,12 @@ export class TextPieces {
 export function createText(): TextPieces { return new TextPieces(); }
 
 export function appendText(output: mut<TextPieces>, part: string): void {
-    if (part !== "") output.parts.add(part);
+    if (part !== "") {output.parts.add(part);}
 }
 
 export function appendScalar(output: mut<TextPieces>, scalar: uint32): void {
     const text = string.fromCode(scalar);
-    if (text === null) throw new Error("Expected a Unicode scalar");
+    if (text === null) {throw new Error("Expected a Unicode scalar");}
     output.parts.add(text);
 }
 

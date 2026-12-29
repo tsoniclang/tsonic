@@ -4,7 +4,7 @@ import { compile, sandbox } from "./project.mjs";
 
 // A package that is a module with one file, or one with its own files. `manifest` is what its package.json has besides the name.
 function filesOf({ types, code, manifest, files }) {
-    if (files !== undefined) return { manifest, files };
+    if (files !== undefined) {return { manifest, files };}
     return { manifest: { type: "module", exports: { types: "./index.d.ts", default: "./index.js" } }, files: { "index.d.ts": types, "index.js": code } };
 }
 

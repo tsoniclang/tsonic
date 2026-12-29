@@ -18,8 +18,8 @@ assert.deepEqual(log.splice(0), ["end"]);
 const receiver = {
     word: "ok",
     send: owned(function (depth) {
-        if (depth) this.send(depth - 1);
-        else this.send.end();
+        if (depth) {this.send(depth - 1);}
+        else {this.send.end();}
         log.push(depth);
         return this.word;
     })
@@ -47,7 +47,7 @@ assert.deepEqual(log.splice(0), ["failed release"]);
 
 const completion = Promise.withResolvers();
 const both = owned(async success => {
-    if (success) return completion.promise;
+    if (success) {return completion.promise;}
     throw new Error("async error");
 });
 const waiting = both(true);

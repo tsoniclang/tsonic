@@ -28,7 +28,7 @@ export function expectDefaults(bindings: Bindings, order: List<TypeStep>, types:
         const id = bindings.declarationAt(position);
         const list = typeParameters(syntax, bindings.definition(id));
         for (let slot: uint32 = 0; list !== null && slot < syntax.childCount(list); slot += 1) {
-            if (defaultOf(syntax, syntax.child(list, slot)) !== null) types.bounds.expectDefault(id, slot);
+            if (defaultOf(syntax, syntax.child(list, slot)) !== null) {types.bounds.expectDefault(id, slot);}
         }
     }
     for (let position: uint32 = 0; position < rowCount(order); position += 1) {
@@ -37,7 +37,7 @@ export function expectDefaults(bindings: Bindings, order: List<TypeStep>, types:
         for (let slot: uint32 = 0; list !== null && slot < syntax.childCount(list); slot += 1) {
             const binder = syntax.child(list, slot);
             const written = defaultOf(syntax, binder);
-            if (written !== null) types.layouts.declareDefault(binder, written);
+            if (written !== null) {types.layouts.declareDefault(binder, written);}
         }
     }
 }
@@ -48,7 +48,7 @@ function tooEarly(bindings: Bindings, id: DeclarationId, slot: uint32, written: 
     for (let position = written.position; position < end; position += 1) {
         const name = new Id<Node>(position);
         const target = bindings.sourceType(name);
-        if (is<TypeBinder>(target) && target.declaration.owner.same(id) && target.position >= slot) return name;
+        if (is<TypeBinder>(target) && target.declaration.owner.same(id) && target.position >= slot) {return name;}
     }
     return null;
 }
@@ -57,7 +57,7 @@ function tooEarly(bindings: Bindings, id: DeclarationId, slot: uint32, written: 
 function takesConstructor(bindings: Bindings, binder: NodeId): boolean {
     const syntax = bindings.syntax();
     const data = syntax.production(binder);
-    if (!is<TypeParameter>(data) || data.bounds.count !== 1) return false;
+    if (!is<TypeParameter>(data) || data.bounds.count !== 1) {return false;}
     const role = bindings.coreType(headOf(syntax, syntax.child(binder, data.bounds.first)));
     return role !== null && role.isConstructorBound();
 }
@@ -73,14 +73,14 @@ export function formDefaults(bindings: Bindings, id: DeclarationId, types: mut<T
         const binder = syntax.child(list, slot);
         const written = defaultOf(syntax, binder);
         if (written === null) {
-            if (before !== null && !reports.report(Finding.hinted(issueKIND01, syntax.span(binder), syntax.span(before), lastOnes))) return false;
+            if (before !== null && !reports.report(Finding.hinted(issueKIND01, syntax.span(binder), syntax.span(before), lastOnes))) {return false;}
         } else {
             before = binder;
             const early = tooEarly(bindings, id, slot, written);
             if (early !== null || takesConstructor(bindings, binder)) {
                 const advice = early === null ? constructorDefault : onlyBefore;
-                if (!reports.report(Finding.hinted(issueKIND01, syntax.span(early ?? written), syntax.span(binder), advice))) return false;
-            } else if (!formation.defaultType(bindings, binder, own, types, reports) && reports.stopped()) return false;
+                if (!reports.report(Finding.hinted(issueKIND01, syntax.span(early ?? written), syntax.span(binder), advice))) {return false;}
+            } else if (!formation.defaultType(bindings, binder, own, types, reports) && reports.stopped()) {return false;}
         }
         own.append(types.parameter(id, slot));
     }

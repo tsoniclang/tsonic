@@ -12,22 +12,22 @@ import { RemoteInfo } from "./state";
 
 export function notify(list: Listeners<() => void>): void {
     for (const entry of list.snapshot()) {
-        if (entry.value.id.load() !== 0) entry.value.handler();
+        if (entry.value.id.load() !== 0) {entry.value.handler();}
     }
 }
 
 function deliverPacket(owner: Weak<Endpoint>, packet: Packet, data: mut<uint8[]>): void {
     const endpoint = owner.upgrade();
-    if (endpoint === null || endpoint.value.closed.load()) return;
+    if (endpoint === null || endpoint.value.closed.load()) {return;}
     const entries = endpoint.value.messages.snapshot();
-    if (entries.len() === 0) return;
+    if (entries.len() === 0) {return;}
     const source = info(packet.source);
     const size = packet.count;
     data.resize(size, 0);
     let received = replace(data, []);
     for (let i: uint32 = 0; i < entries.len(); i += 1) {
-        if (endpoint.value.closed.load()) return;
-        if (entries[i].value.id.load() === 0) continue;
+        if (endpoint.value.closed.load()) {return;}
+        if (entries[i].value.id.load() === 0) {continue;}
         const remote = new RemoteInfo(source.address, source.family, source.port, size);
         const errors = endpoint.value.errors.clone();
         try {
@@ -42,7 +42,7 @@ function deliverPacket(owner: Weak<Endpoint>, packet: Packet, data: mut<uint8[]>
 
 function report(owner: Weak<Endpoint>, error: Error): void {
     const endpoint = owner.upgrade();
-    if (endpoint !== null) emitError(endpoint.value.errors, error);
+    if (endpoint !== null) {emitError(endpoint.value.errors, error);}
 }
 
 function active(owner: Weak<Endpoint>, socket: Port): boolean {
@@ -55,7 +55,7 @@ async function receive(owner: owned<Weak<Endpoint>>, socket: Port): Task<void> {
     let data: uint8[] = [];
     while (active(owner, socket)) {
         try {
-            if (data.len() === 0) data.resize(65535, 0);
+            if (data.len() === 0) {data.resize(65535, 0);}
             const packet = receivePacket(socket, data);
             if (packet === null) {
                 count = 0;
@@ -64,9 +64,9 @@ async function receive(owner: owned<Weak<Endpoint>>, socket: Port): Task<void> {
             }
             deliverPacket(owner, packet, data);
         } catch (error) {
-            if (!active(owner, socket)) return;
+            if (!active(owner, socket)) {return;}
             const detail = hostFailure(error);
-            if (detail === null || !is<ConnectionRefused>(detail.kind)) throw move(error);
+            if (detail === null || !is<ConnectionRefused>(detail.kind)) {throw move(error);}
             report(owner, error);
         }
         count += 1;

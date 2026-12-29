@@ -22,7 +22,7 @@ export function networkSnapshot(): Interfaces {
     let indices = new Map<string, uint32>();
     const rows = snapshot((name: string): uint32 => {
         const previous = indices.get(name);
-        if (previous !== null) return previous;
+        if (previous !== null) {return previous;}
         const owner = names.len();
         indices.set(name, owner);
         names.push(name);

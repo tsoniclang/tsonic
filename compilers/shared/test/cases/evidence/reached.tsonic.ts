@@ -30,13 +30,13 @@ import { StaticCalculation, type TypeRow } from "../../../src/types/rows/type-ro
 // Reopen the input modules with the compiler's own discovery and parser. Published programs retain origins, not syntax.
 function source(project: mut<SourceProject>): Syntax {
     let progress = project.finish();
-    if (progress === null || progress.failed()) throw new Error("Expected a complete project");
+    if (progress === null || progress.failed()) {throw new Error("Expected a complete project");}
     let closure = new Closure();
     const items = progress.collection.admitted.take();
-    if (progress.reports === null) throw new Error("Missing reports");
+    if (progress.reports === null) {throw new Error("Missing reports");}
     const syntax = progress.collection.discovery.close(progress.collection.admitted.catalog, progress.collection.admitted.paths,
         closure, move(items), progress.reports);
-    if (syntax === null) throw new Error("Missing syntax");
+    if (syntax === null) {throw new Error("Missing syntax");}
     return move(syntax);
 }
 
@@ -58,16 +58,16 @@ export class Observations {
 
 // An arrow has a body of its own. Only a call of that body can give evidence for its statements.
 function statements(found: mut<Observations>, syntax: Syntax, node: NodeId): void {
-    if (node.position >= syntax.count()) return;
+    if (node.position >= syntax.count()) {return;}
     const owner = syntax.production(node);
     const root = is<Arrow>(owner) ? owner.body.of(node) : bodyOf(syntax, node);
-    if (root === null) return;
+    if (root === null) {return;}
     const end = syntax.subtreeEnd(root);
     let position = root.position;
     while (position < end) {
         const id = new Id<Node>(position);
         const row = syntax.production(id);
-        if (is<Arrow>(row)) position = syntax.subtreeEnd(id);
+        if (is<Arrow>(row)) {position = syntax.subtreeEnd(id);}
         else {
             appendRow<Production>(found.statements, row);
             position += 1;
@@ -81,22 +81,22 @@ function collectTypes(found: mut<Observations>, program: Program, pending: mut<I
     let seen = zeros(types.count());
     while (pending.count() !== 0) {
         const id = pending.pop();
-        if (seen.at(id.position) !== 0) continue;
+        if (seen.at(id.position) !== 0) {continue;}
         seen.replace(id.position, 1);
-        if (types.open(id)) throw new Error("Open type in a closed body");
+        if (types.open(id)) {throw new Error("Open type in a closed body");}
         const kind = types.kind(id);
-        if (kind.same(kindStaticValue) || kind.same(kindTypeConstructor)) continue;
+        if (kind.same(kindStaticValue) || kind.same(kindTypeConstructor)) {continue;}
         appendRow(found.types, types.at(id));
         if (kind.same(kindCallable)) {
             pending.append(types.resultType(id));
-            for (let i: uint32 = 0; i < types.parameterCount(id); i += 1) pending.append(types.parameterType(id, i));
+            for (let i: uint32 = 0; i < types.parameterCount(id); i += 1) {pending.append(types.parameterType(id, i));}
         } else if (types.applied(id)) {
-            for (let i: uint32 = 0; i < types.argumentCount(id); i += 1) pending.append(types.argument(id, i));
+            for (let i: uint32 = 0; i < types.argumentCount(id); i += 1) {pending.append(types.argument(id, i));}
         } else {
-            for (let i: uint32 = 0; i < types.partCount(id); i += 1) pending.append(types.part(id, i));
+            for (let i: uint32 = 0; i < types.partCount(id); i += 1) {pending.append(types.part(id, i));}
         }
         const layout = program.rows.classLayout(id);
-        if (layout === null) continue;
+        if (layout === null) {continue;}
         for (let i: uint32 = 0; i < layout.fields.count; i += 1) {
             pending.append(program.rows.fields.at(program.rows.pool.at(layout.fields, i)).type);
         }
@@ -107,7 +107,7 @@ function collectTypes(found: mut<Observations>, program: Program, pending: mut<I
 export function observeOpenSize(program: Program): void {
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const id = new Id<TypeRow>(i);
-        if (!is<StaticCalculation>(program.types.at(id).shape)) continue;
+        if (!is<StaticCalculation>(program.types.at(id).shape)) {continue;}
         let found = new Observations();
         let pending = new IdList<TypeRow>();
         pending.append(id);
@@ -124,7 +124,7 @@ export function observe(program: Program, project: mut<SourceProject>, entry: ui
     let found = new Observations();
     let pending = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < bodies.count; i += 1) {
-        if (reached.at(i) === 0) continue;
+        if (reached.at(i) === 0) {continue;}
         if (i < bodies.instances) {
             const row = program.rows.instances.at(new Id<InstanceKey>(i));
             statements(found, syntax, row.origin.node);
@@ -140,11 +140,11 @@ export function observe(program: Program, project: mut<SourceProject>, entry: ui
         for (let j: uint32 = 0; j < order.count(); j += 1) {
             const op = rows.operations.at(order.at(j)).operation;
             appendRow(found.operations, op);
-            if (is<Leave>(op)) appendRow(found.exits, op.exit);
-            if (is<Convert>(op)) appendRow(found.conversions, op.rule.label);
+            if (is<Leave>(op)) {appendRow(found.exits, op.exit);}
+            if (is<Convert>(op)) {appendRow(found.conversions, op.rule.label);}
         }
-        for (let j: uint32 = 0; j < rows.slots.count(); j += 1) pending.append(rows.slots.at(new Id<Slot>(j)).type);
-        for (let j: uint32 = 0; j < rows.places.count(); j += 1) pending.append(rows.places.at(new Id<Place>(j)).type);
+        for (let j: uint32 = 0; j < rows.slots.count(); j += 1) {pending.append(rows.slots.at(new Id<Slot>(j)).type);}
+        for (let j: uint32 = 0; j < rows.places.count(); j += 1) {pending.append(rows.places.at(new Id<Place>(j)).type);}
     }
     collectTypes(found, program, pending);
     return move(found);

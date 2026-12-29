@@ -10,9 +10,9 @@ import {
 } from "node:fs";
 
 export function main(): void {
-    if (!existsSync("package.json")) throw new Error("exists");
+    if (!existsSync("package.json")) {throw new Error("exists");}
     const bytes = readFileSync("package.json");
-    if (bytes.len() === 0 || !statSync("package.json").isFile()) throw new Error("read");
+    if (bytes.len() === 0 || !statSync("package.json").isFile()) {throw new Error("read");}
 }
 
 // The checker validates these calls without executing host operations.

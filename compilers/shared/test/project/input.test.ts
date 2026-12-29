@@ -16,14 +16,14 @@ const wrongNumbers = [-1, 1.1, Infinity, NaN, 0x100000000];
 // One round from the beginning. The project itself does not change.
 function admit(project: SourceProject, problems: Problems) {
     const limits = admitLimits(project.input, problems);
-    if (limits === null) return null;
+    if (limits === null) {return null;}
     const admitted = new Admitted();
     return admitted.admit(project.input, true, problems, new Reports(limits, new Counter(budgetWork, limits.analysis.work))) ? admitted : null;
 }
 
 function accept(project: SourceProject) {
     const result = admit(project, new Problems());
-    if (result === null) throw new Error("admission failed");
+    if (result === null) {throw new Error("admission failed");}
     return result.catalog;
 }
 
@@ -35,10 +35,10 @@ function refused(project: SourceProject, problems = new Problems()) {
 
 function issueOf(project: SourceProject) {
     const { issue, limit } = refused(project).issue();
-    if (issue === null || limit !== null) assert.fail("the input is not invalid");
+    if (issue === null || limit !== null) {assert.fail("the input is not invalid");}
     const check = Check.invalid(issue);
     assert.deepEqual([check.program, check.diagnostics.length, check.limit], [null, 0, null]);
-    if (check.issue === null) assert.fail("no issue");
+    if (check.issue === null) {assert.fail("no issue");}
     return { ...check.issue };
 }
 
@@ -49,10 +49,10 @@ function invalid(project: SourceProject, code: string, field: string, key: Modul
 
 function limitOf(problems: Problems) {
     const { issue, limit } = problems.issue();
-    if (limit === null || issue !== null) assert.fail("no limit was reached");
+    if (limit === null || issue !== null) {assert.fail("no limit was reached");}
     const check = Check.limited(limit);
     assert.deepEqual([check.program, check.diagnostics.length, check.issue], [null, 0, null]);
-    if (check.limit === null) assert.fail("no limit");
+    if (check.limit === null) {assert.fail("no limit");}
     return { ...check.limit, trail: check.limit.trail.map(row => ({ ...row })) };
 }
 
@@ -65,7 +65,7 @@ test("an application has one root, a library at least one, and the flag is a tru
     const two = projectOf([root(), root()], [main]);
     invalid(two, "IN01", "root");
     const application = createProject(true);
-    for (const _ of [0, 1]) addRoot(application, "app", "entry");
+    for (const _ of [0, 1]) {addRoot(application, "app", "entry");}
     invalid(application, "IN01", "root");
     invalid(projectOf(new ModuleKey("", "entry", 0), [main]), "IN01", "root");
     invalid(projectOf([root(), new ModuleKey("app", "\ud800", 0)], [main, main]), "IN01", "root");
@@ -77,7 +77,7 @@ test("an application has one root, a library at least one, and the flag is a tru
 test("a single root comes before the limits, several roots after them and after the number of modules", () => {
     const make = (keys: readonly ModuleKey[]) => {
         const project = createProject(false);
-        for (const key of keys) addRoot(project, key.instance, key.module);
+        for (const key of keys) {addRoot(project, key.instance, key.module);}
         addModule(project, "app", "entry", encoder.encode(""));
         return project;
     };
@@ -229,7 +229,7 @@ test("each statement has a known name and value, and belongs to its subject", ()
         ...[["keeps", "yes"], ["escapes", "no"], ["escapes", "result"], ["accepts", "native"], ["accepts", "passes"], ["accepts", "no"]].map(([fact = "", value = ""]) =>
             (project: SourceProject) => { stateFact(project, "a", "input", 0, fact, value); }),
         ...["none", "contents", "replace"].map(word => (project: SourceProject) => { stateWrites(project, "a", "input", 0, word, "none"); }),
-        ...["input", "result"].map(subject => (project: SourceProject) => { for (const how of ["during", "later", "repeated", "foreign", "overlapping"]) stateCalls(project, "a", subject, 0, how); }),
+        ...["input", "result"].map(subject => (project: SourceProject) => { for (const how of ["during", "later", "repeated", "foreign", "overlapping"]) {stateCalls(project, "a", subject, 0, how);} }),
         project => { stateCalls(project, "a", "input", 0, "never"); stateCalls(project, "a", "input", 1, "never"); stateCalls(project, "a", "input", 2, "during"); },
         project => { stateFact(project, "a", "result", 7, "accepts", "native"); },
         ...["plain", "any"].map(value => (project: SourceProject) => { stateFact(project, "a", "type", 1, "takes", value); }),
@@ -241,7 +241,7 @@ test("each statement has a known name and value, and belongs to its subject", ()
         project => { stateNumber(project, "a", 0, "1"); stateNumber(project, "a", 0, "2"); },
         project => { stateTruth(project, "a", 0, true); stateTruth(project, "a", 0, false); },
     ];
-    for (const state of good) assert.equal(accept(named(state)).count(), 2);
+    for (const state of good) {assert.equal(accept(named(state)).count(), 2);}
     const bad: [string, (project: SourceProject) => void][] = [
         ["fails", project => { stateFact(project, "a", "whole", 0, "fails", "maybe"); }],
         ["fails", project => { stateFact(project, "a", "input", 0, "fails", "no"); }],
@@ -271,7 +271,7 @@ test("each statement has a known name and value, and belongs to its subject", ()
         ["fails", project => { stateFact(project, "a", "whole", 0, "fails", "no"); stateFact(project, "a", "whole", 0, "fails", "yes"); }],
         ["thread", project => { stateThread(project, "a", "any", 0); stateThread(project, "a", "program", 0); }],
     ];
-    for (const [field, state] of bad) wrongItem(named(state), field, "a");
+    for (const [field, state] of bad) {wrongItem(named(state), field, "a");}
     wrongItem(named(project => { stateFact(project, "c", "whole", 0, "fails", "no"); }), "id", "c", null);
 });
 
@@ -316,9 +316,9 @@ test("a described module is a source of the project and its text counts", () => 
 
 test("only a launch input creates a private module and only applications start through it", () => {
     const driver = new ModuleKey("lib", "driver", 0);
-    for (const application of [true, false]) for (const launch of [true, false]) for (const jobs of [true, false]) {
+    for (const application of [true, false]) {for (const launch of [true, false]) {for (const jobs of [true, false]) {
         const project = projectOf(application ? root() : [root()], [main, { key: driver, bytes: "" }]);
-        if (launch) addDriver(project, "launch", driver.instance, driver.module, "drive");
+        if (launch) {addDriver(project, "launch", driver.instance, driver.module, "drive");}
         if (jobs) {
             describeModule(project, "jobs", "work", "work", "1");
             declareItem(project, "work", "run", "run", "export declare function run(job:owned<once<()=>void> & Send>):void;");
@@ -327,22 +327,22 @@ test("only a launch input creates a private module and only applications start t
         const admitted = admit(project, new Problems());
         assert.ok(admitted);
         const source = admitted.wrappers;
-        if (!launch) assert.equal(source, null);
+        if (!launch) {assert.equal(source, null);}
         else {
             assert.equal(source?.registration.module, "driver");
             assert.equal(source?.start, application);
             assert.equal(source?.launch, "drive");
         }
-    }
+    }}}
 });
 
 test("an executor input needs a launch input in either order", () => {
     const key = root();
     for (const slots of [["executor"], ["executor", "launch"], ["launch", "executor"]]) {
         const project = projectOf(key, [main]);
-        for (const slot of slots) addDriver(project, slot, key.instance, key.module, slot);
-        if (slots.length === 1) invalid(project, "IN10", "driver", key);
-        else assert.equal(accept(project).count(), 2);
+        for (const slot of slots) {addDriver(project, slot, key.instance, key.module, slot);}
+        if (slots.length === 1) {invalid(project, "IN10", "driver", key);}
+        else {assert.equal(accept(project).count(), 2);}
     }
 });
 
@@ -375,7 +375,7 @@ test("a member follows its class, and a class has facts of its own", () => {
         ["identity", "S", project => { stateFact(project, "S", "whole", 0, "identity", "maybe"); }],
         ["owner", "o", project => { omitItem(project, "o", "T", "m", 1, "no form"); }],
     ];
-    for (const [field, id, state, key] of bad) wrongItem(library(state), field, id, key ?? files);
+    for (const [field, id, state, key] of bad) {wrongItem(library(state), field, id, key ?? files);}
     const first = projectOf(root(), [main], {});
     describeModule(first, "sys", "files", "Files", "1");
     member(first);
@@ -385,8 +385,8 @@ test("a member follows its class, and a class has facts of its own", () => {
 test("every row of an answer is paid before it is read", () => {
     const state = (project: SourceProject) => { stateFact(project, "a", "whole", 0, "fails", "maybe"); };
     const enough = [0, 1, 2, 3, 4, 5, 6, 7, 8].find(work => refused(named(state, { work })).issue().limit === null);
-    if (enough === undefined) assert.fail("no limit is enough");
-    for (let work = 0; work < enough; work += 1) assert.equal(limitOf(refused(named(state, { work }))).dimension, "work");
+    if (enough === undefined) {assert.fail("no limit is enough");}
+    for (let work = 0; work < enough; work += 1) {assert.equal(limitOf(refused(named(state, { work }))).dimension, "work");}
     wrongItem(named(state, { work: enough }), "fails", "a");
 });
 

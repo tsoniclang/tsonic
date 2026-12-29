@@ -20,34 +20,34 @@ class Branch implements Clone {
 
     open(): boolean {
         const state = this.weak.upgrade();
-        if (state === null) return false;
+        if (state === null) {return false;}
         let guard = state.value.lock();
         return !guard.value.ending;
     }
 
     wants(): boolean {
         const state = this.weak.upgrade();
-        if (state === null) return false;
+        if (state === null) {return false;}
         let guard = state.value.lock();
         return guard.value.wants();
     }
 
     enqueue(chunk: owned<uint8[]>): void {
         const state = this.weak.upgrade();
-        if (state === null) return;
+        if (state === null) {return;}
         let guard = state.value.lock();
-        if (guard.value.ending) return;
+        if (guard.value.ending) {return;}
         guard.value.queue.push(move(chunk));
         guard.value.notify();
     }
 
     close(error: string | null): void {
         const state = this.weak.upgrade();
-        if (state === null) return;
+        if (state === null) {return;}
         let guard = state.value.lock();
-        if (error === null) guard.value.close();
-        else if (guard.value.cancelled !== null) guard.value.cancelError = error;
-        else guard.value.fail(error);
+        if (error === null) {guard.value.close();}
+        else if (guard.value.cancelled !== null) {guard.value.cancelError = error;}
+        else {guard.value.fail(error);}
         guard.value.running = false;
         guard.value.notify();
     }
@@ -65,15 +65,15 @@ class Pair implements Monitor, Clone {
     }
 
     ended(): boolean { return !this.left.open() && !this.right.open(); }
-    check(): void { if (this.ended()) throw new Error("Both branches ended"); }
+    check(): void { if (this.ended()) {throw new Error("Both branches ended");} }
     changed(): Waiters { return this.wake.clone(); }
     wants(): boolean { return this.left.wants() || this.right.wants(); }
 
     send(chunk: owned<uint8[]>): void {
         if (this.left.open()) {
-            if (this.right.open()) this.right.enqueue([...chunk]);
+            if (this.right.open()) {this.right.enqueue([...chunk]);}
             this.left.enqueue(move(chunk));
-        } else this.right.enqueue(move(chunk));
+        } else {this.right.enqueue(move(chunk));}
     }
 }
 
@@ -88,16 +88,16 @@ async function split(
                 continue;
             }
             const item = await take(reader.clone(), null, pair.clone());
-            if (item.done) return;
+            if (item.done) {return;}
             const { done, value } = move(item);
-            if (value !== null) pair.send(move(value));
+            if (value !== null) {pair.send(move(value));}
         }
         await cancelRead(reader.source.clone(), reader.id, "Both branches ended");
     } catch (error) {
         if (pair.ended()) {
             try { await cancelRead(reader.source.clone(), reader.id, error.message); }
             catch (problem) { failure = problem.message; }
-        } else failure = error.message;
+        } else {failure = error.message;}
     } finally {
         reader.release();
         pair.left.close(failure);

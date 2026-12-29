@@ -15,7 +15,7 @@ function input(module, text, declarations = {}) {
 function checked(text, ...files) {
     const source = { modules: [input("entry", text), ...files], roots: [["app", "entry"]], library: true, maps: [], limits };
     const result = api.checkSource(build(api, source));
-    if (!result.program) throw Error(JSON.stringify(outcomeOf(api, result)).slice(0, 500));
+    if (!result.program) {throw Error(JSON.stringify(outcomeOf(api, result)).slice(0, 500));}
     return result.program;
 }
 
@@ -33,7 +33,7 @@ function emit(program, options, missing) {
         assert.equal(diagnostic?.code, "MOJO_LINK");
         assert.match(diagnostic.message, missing);
         assert.equal(project, null);
-    } else assert.equal(diagnostic, null, diagnostic?.message);
+    } else {assert.equal(diagnostic, null, diagnostic?.message);}
     return project;
 }
 
@@ -112,7 +112,7 @@ test("selected entries omit unrelated native and local function values", () => {
         'export function run(): int32 { return 1; }'
     ].join("\n"), input("edge", "export declare function tick(): int32;", { tick: facts() }));
     const project = emit(program, select(program));
-    for (const file of project.files) assert.doesNotMatch(file.text, /^def two\(|^from native import tick/m);
+    for (const file of project.files) {assert.doesNotMatch(file.text, /^def two\(|^from native import tick/m);}
     emit(program, select(program, "other"), /No link for edge#tick/);
 });
 
@@ -149,11 +149,11 @@ for (const [type, preface, accepted, rejected, message] of [
     ["Point", point, ["Copyable"], ["ImplicitlyCopyable", "Identifiable"], "Point"],
     ["{ x: string }", "", [], ["Identifiable"], "a type of the program"],
     ["Error", "", [], ["Identifiable"], "Failure"],
-]) test("native parameter traits for " + type, () => {
+]) {test("native parameter traits for " + type, () => {
     const program = generic(type, preface);
-    for (const trait of accepted) bound(program, trait);
-    for (const trait of rejected) bound(program, trait, new RegExp("inspect requires " + trait + " for " + message));
-});
+    for (const trait of accepted) {bound(program, trait);}
+    for (const trait of rejected) {bound(program, trait, new RegExp("inspect requires " + trait + " for " + message));}
+});}
 
 test("a result, an optional payload and invalid bound paths", () => {
     const program = generic("int32 | null");
@@ -309,7 +309,7 @@ test("the native type's own declared traits participate in bounds", () => {
         api.linkClass(options, "edge#Key", "native", "Key");
         api.linkParameter(options, 0, 0, [0], "Identifiable");
         api.linkParameter(options, 0, 0, [0], "Drawable");
-        if (named) api.linkTrait(options, "edge#Key", "Drawable");
+        if (named) {api.linkTrait(options, "edge#Key", "Drawable");}
         emit(program, options, named ? undefined : /requires Drawable for Key/);
     }
 });
@@ -379,8 +379,8 @@ test("a repeated request names its position and root without blaming the exporte
         for (const byId of [true, false]) {
             const options = api.createOptions();
             api.selectName(options, root, name);
-            if (byId) api.selectEntry(options, 0);
-            else api.selectName(options, root, name);
+            if (byId) {api.selectEntry(options, 0);}
+            else {api.selectName(options, root, name);}
             const { project, diagnostic } = api.emitMojo(program, options);
             assert.equal(project, null);
             assert.equal(diagnostic.code, "MOJO_EXPORT");
@@ -398,7 +398,7 @@ test("unselected attributes do not constrain the selected symbols", () => {
 });
 
 test("a selection index from outside the program must fit a uint32", () => {
-    for (const index of [-1, 2 ** 32, 1.5]) assert.throws(() => api.selectEntry(api.createOptions(), index), /Invalid position/);
+    for (const index of [-1, 2 ** 32, 1.5]) {assert.throws(() => api.selectEntry(api.createOptions(), index), /Invalid position/);}
 });
 
 test("a described marker without a Mojo implementation is refused at its use", async () => {
@@ -453,7 +453,7 @@ for (const [reason, marker, body] of [
     ["non-scalar ABI", 'cname("read_text")', "export function run(x:string):string { return x; }"],
     ["escaping error", 'cname("fail")', 'export function run():void { throw new Error("failed"); }'],
     ["record alias", "align(64)", "type Pair = { x:int32 }; export function run(pair:Pair):int32 { return pair.x; }"],
-]) test("a Mojo attribute refusal names the marker site for " + reason, () => {
+]) {test("a Mojo attribute refusal names the marker site for " + reason, () => {
     const source = "attr(" + marker + ");\n" + body;
     const program = checked(source);
     const { project, diagnostic } = api.emitMojo(program, select(program));
@@ -461,7 +461,7 @@ for (const [reason, marker, body] of [
     assert.equal(diagnostic?.code, "MOJO_ATTRIBUTE");
     assert.equal(diagnostic.site.start, source.indexOf(marker));
     assert.ok(diagnostic.message.includes("Mojo") && diagnostic.message.includes(marker.split("(")[0]));
-});
+});}
 
 test("a union can store a field with a larger alignment than its words", () => {
     const program = checked([

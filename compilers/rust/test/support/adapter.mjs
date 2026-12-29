@@ -11,7 +11,7 @@ export function sourceProject(application) {
 
 export function emit(program, root, names) {
     const options = api.createOptions();
-    for (const name of names) api.selectNamedEntry(options, root, name);
+    for (const name of names) {api.selectNamedEntry(options, root, name);}
     const { project, diagnostic } = selected(program, options);
     return diagnostic === null ? project : { failed: diagnostic.code + " " + diagnostic.message };
 }

@@ -28,7 +28,7 @@ async function* read(lease: owned<Lease>): AsyncSequence<uint8[]> {
     try {
         while (true) {
             const bytes = await lease.cursor.next();
-            if (bytes === null) return;
+            if (bytes === null) {return;}
             yield move(bytes);
         }
     } finally {
@@ -76,7 +76,7 @@ async function produce(source: owned<AsyncSequence<uint8[]>>, pull: owned<Pull>)
             }
             pull.ready.wake();
             await pull.request.wait();
-            if (pull.closed.value.load()) break;
+            if (pull.closed.value.load()) {break;}
         }
     } catch (error) {
         let guard = pull.reply.value.lock();
@@ -91,12 +91,12 @@ async function receive(pull: owned<Pull>): Task<uint8[] | null> {
         let guard = pull.reply.value.lock();
         source = replace(guard.value.source, null);
     }
-    if (source !== null) background(produce(move(source), pull.clone()));
-    else pull.request.wake();
+    if (source !== null) {background(produce(move(source), pull.clone()));}
+    else {pull.request.wake();}
     await pull.ready.wait();
     let guard = pull.reply.value.lock();
     const problem = replace(guard.value.failure, null);
-    if (problem !== null) throw move(problem);
+    if (problem !== null) {throw move(problem);}
     return replace(guard.value.data, null);
 }
 

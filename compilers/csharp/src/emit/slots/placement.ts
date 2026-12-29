@@ -19,7 +19,7 @@ import type { Plan } from "./plan.js";
 export function location(plan: Plan, id: OperationId): Line {
     const site = plan.program.site(plan.code.body.row(id).origin);
     const module = plan.program.module(site.module);
-    if (module.language()) return new Line("", 1, 1, id.position);
+    if (module.language()) {return new Line("", 1, 1, id.position);}
     const root = plan.sourceRoot;
     const path = root.isEmpty ? "" : module.path.startsWith("/") ? module.path : root + module.path;
     const position = plan.program.position(site.module, site.start);
@@ -28,11 +28,11 @@ export function location(plan: Plan, id: OperationId): Line {
 
 export function predicate(plan: Plan, id: OperationId, choice: Choose): Expression | null {
     const at = plan.placement.tests.get(id.position);
-    if (at === null) return operand(plan.shapes, plan.code.body, choice.test);
+    if (at === null) {return operand(plan.shapes, plan.code.body, choice.test);}
     const op = plan.code.body.row(at).operation;
-    if (is<Write>(op)) return taken(plan.shapes, op.value);
+    if (is<Write>(op)) {return taken(plan.shapes, op.value);}
     const result = transfer(plan.shapes, plan.code, at, op, plan.placement.copies);
-    if (result === null) return null;
+    if (result === null) {return null;}
     const { value } = move(result);
     return move(value);
 }
@@ -41,8 +41,8 @@ export function predicate(plan: Plan, id: OperationId, choice: Choose): Expressi
 // when its only failing path is enabled by the target's test setting.
 function checks(plan: Plan, id: OperationId, value: Expression): boolean {
     const op = plan.code.body.row(id).operation;
-    if (is<Bound>(op)) return op.check(plan.test);
-    if (is<Split>(op)) return op.fails;
+    if (is<Bound>(op)) {return op.check(plan.test);}
+    if (is<Split>(op)) {return op.fails;}
     if (is<Call>(op)) {
         const target = op.target;
         if (is<MachineTarget>(target)) {
@@ -51,8 +51,8 @@ function checks(plan: Plan, id: OperationId, value: Expression): boolean {
         }
         return is<BuiltInTarget>(target) && target.operation.fails(op.inputs.count);
     }
-    if (is<Cast>(value)) return value.exact;
-    if (is<Binary>(value)) return value.exact || value.position;
+    if (is<Cast>(value)) {return value.exact;}
+    if (is<Binary>(value)) {return value.exact || value.position;}
     return is<NumericCall>(value) && is<Arithmetic>(op) && !(op.operator.same(opPower) && floating(op.domain));
 }
 
@@ -62,7 +62,7 @@ export function emitValue(plan: Plan, id: OperationId, routine: mut<Routine>, it
         item.target = new Reference(home);
         item.install = isResult(plan.code.body.slot(new Id<Slot>(home)));
     }
-    if (is<Invoke>(item.value)) item.value.operation = id.position;
+    if (is<Invoke>(item.value)) {item.value.operation = id.position;}
     item.fails = plan.code.fails(id);
     if (checks(plan, id, item.value)) {
         item.site = routine.sites.count;

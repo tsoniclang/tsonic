@@ -12,7 +12,7 @@ async function ended(value: int32): Task<int32> { return value; }
 // Every task has ended when it is waited for, so nothing goes through the loop.
 async function many(): Task<int32> {
     let sum: int32 = 0;
-    for (let i: int32 = 0; i < 1_000_000; i += 1) sum = sum % 1000 + await ended(i % 7);
+    for (let i: int32 = 0; i < 1_000_000; i += 1) {sum = sum % 1000 + await ended(i % 7);}
     return sum;
 }
 
@@ -57,10 +57,10 @@ function* names(): Sequence<string> {
 }
 
 async function loops(): Task<void> {
-    for await (const step of steps(3)) print(`step ${step}`);
-    for await (const step of steps(100)) if (step === 4) break;
-    for (const name of names()) print(name);
-    for (const name of names()) break;
+    for await (const step of steps(3)) {print(`step ${step}`);}
+    for await (const step of steps(100)) {if (step === 4) {break;}}
+    for (const name of names()) {print(name);}
+    for (const name of names()) {break;}
     const unused = names();
 }
 

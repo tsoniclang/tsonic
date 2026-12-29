@@ -139,7 +139,7 @@ test("a project that was collected in steps is the project that was given at onc
     const outcome = (ask, limits, order) => {
         const project = start(main, limits);
         for (const position of order) {
-            if (ask) api.wantedModules(project);
+            if (ask) {api.wantedModules(project);}
             add(project, ...files[position]);
         }
         const { program, limit, issue, diagnostics } = api.checkSource(project);
@@ -151,7 +151,7 @@ test("a project that was collected in steps is the project that was given at onc
     for (const dimension of ["nodes", "work"]) {
         let least = 0;
         for (let step = 4096; step >= 1; step /= 2) {
-            if (outcome(false, { [dimension]: least + step }, [0, 1])[0] === dimension) least += step;
+            if (outcome(false, { [dimension]: least + step }, [0, 1])[0] === dimension) {least += step;}
         }
         for (const ask of [true, false]) {
             for (const order of [[0, 1], [1, 0]]) {
@@ -176,7 +176,7 @@ test("the compiler answers reserved names before asking for libraries", () => {
         assert.deepEqual(codes(api.checkSource(one)), [["LINK07", "main.ts", name, reason]]);
         for (const early of [false, true]) {
             const project = start(source(name));
-            if (!early) assert.equal(stateOf(project), "complete");
+            if (!early) {assert.equal(stateOf(project), "complete");}
             map(project, name);
             assert.deepEqual(refusedInput(project), ["IN10", "answer", "z.ts"]);
         }
@@ -213,8 +213,8 @@ test("a refused library has the reason of the caller, and a question without an 
     assert.deepEqual(codes(result), [["LINK07", "main.ts", "x:one", "no library has it"], ["LINK07", "main.ts", "x:two", null],
         ["LINK01", "main.ts", "./three", null], ["LINK01", "main.ts", "./four", null]]);
     const complete = start(text);
-    for (const name of ["x:one", "x:two"]) api.answerUnknown(complete, "app", name, "none");
-    for (const path of ["three.ts", "four.ts"]) api.answerMissing(complete, "app", path);
+    for (const name of ["x:one", "x:two"]) {api.answerUnknown(complete, "app", name, "none");}
+    for (const path of ["three.ts", "four.ts"]) {api.answerMissing(complete, "app", path);}
     assert.equal(stateOf(complete), "complete", "everything is answered; the check reports the answers");
     assert.equal(api.checkSource(complete).diagnostics.length, 4);
 });
@@ -255,7 +255,7 @@ test("an answer is final, and what the first question fixed cannot change", () =
     const other = project => { api.addModule(project, "app", "again", Buffer.from("")); api.nameModule(project, "a.ts", "a.ts", "a.ts"); };
     const mapped = project => api.mapModule(project, "app", "x:b", "app", "main.ts");
     const late = ["IN10", "answer", null];
-    for (const [first, second] of [[missing, missing], [unknown, unknown], [found, missing], [mapped, unknown]]) assert.deepEqual(twice(first, second), late);
+    for (const [first, second] of [[missing, missing], [unknown, unknown], [found, missing], [mapped, unknown]]) {assert.deepEqual(twice(first, second), late);}
     assert.deepEqual(twice(missing, found), ["IN10", "answer", "a.ts"]);
     assert.deepEqual(twice(found, other), ["IN10", "answer", "again"]);
     assert.deepEqual(twice(unknown, mapped), ["IN10", "answer", "main.ts"]);
@@ -274,7 +274,7 @@ test("only a module for one target imports another one", () => {
         const project = start('import { a } from "./a"; export function main(): void { a(); }');
         add(project, "a.ts", 'import { b } from "./b"; export function a(): void { b(); }');
         add(project, "b.ts", "export function b(): void {}");
-        for (const path of restricted) api.restrictModule(project, "app", path);
+        for (const path of restricted) {api.restrictModule(project, "app", path);}
         return codes(api.checkSource(project));
     };
     assert.deepEqual(outcome(), []);
@@ -318,12 +318,12 @@ test("the first native description closes file mappings, even in a single batch"
         const p = start('import {x} from "misc"; export function f():void { x(); }');
         add(p, "misc", "export function x():void {}", "lib");
         const map = () => api.mapModule(p, "app", "misc", "lib", "misc");
-        if (!late) map();
+        if (!late) {map();}
         api.describeModule(p, "lib", "math", "math", "v");
         api.describeModule(p, "lib", "other", "other", "v");
-        if (late) map();
-        if (late) assert.deepEqual(refusedInput(p), ["IN10", "mapping", "misc"]);
-        else assert.ok(api.checkSource(p).program);
+        if (late) {map();}
+        if (late) {assert.deepEqual(refusedInput(p), ["IN10", "mapping", "misc"]);}
+        else {assert.ok(api.checkSource(p).program);}
     }
 });
 
@@ -370,7 +370,7 @@ test("native imports have a single canonical address per installation and exact 
     api.nativeEnding(project, ".cs");
     assert.deepEqual(open(project), ["app ./native/items.cs: a b"]);
     api.describeModule(project, "imported", "items", "native/items.cs", "1");
-    for (const name of ["a", "b"]) api.declareItem(project, name, name, name, `export const ${name}: int32 = 3;`);
+    for (const name of ["a", "b"]) {api.declareItem(project, name, name, name, `export const ${name}: int32 = 3;`);}
     api.mapModule(project, "app", "./native/items.cs", "imported", "items");
     const result = api.checkSource(project);
     assert.ok(result.program, JSON.stringify([result.issue, codes(result)]));

@@ -42,13 +42,13 @@ export function probes(group, source) {
     const rows = [];
     for (const [, waits, name, type] of exported) {
         const args = groups[group][name];
-        if (!args) throw new Error("Missing inputs for " + name);
-        if (rows.some(row => row.name === name)) throw new Error("Duplicate pair " + name);
+        if (!args) {throw new Error("Missing inputs for " + name);}
+        if (rows.some(row => row.name === name)) {throw new Error("Duplicate pair " + name);}
         const method = name[0].toUpperCase() + name.slice(1);
         let generated = `return ${waits ? "await " : ""}${name}(${args});`;
         const sequence = group === "waits" && name !== "nested" && name !== "items";
         let hand = `Hand.${method}(${args})`;
-        if (waits) hand = sequence ? `Complete(${hand})` : hand + ".GetAwaiter().GetResult()";
+        if (waits) {hand = sequence ? `Complete(${hand})` : hand + ".GetAwaiter().GetResult()";}
         let result = type;
         if (type.endsWith("[]")) {
             result = "uint32";
@@ -65,6 +65,6 @@ export function probes(group, source) {
         rows.push({ name, hand, sequence, turns, sum, waits: !!waits, run: (waits ? "await " : "") + call + ";",
             definition: `${waits ?? ""}function ${call}: ${result} { ${generated} }` });
     }
-    if (rows.length !== Object.keys(groups[group]).length) throw new Error("Incomplete cost pairs in " + group);
+    if (rows.length !== Object.keys(groups[group]).length) {throw new Error("Incomplete cost pairs in " + group);}
     return rows;
 }

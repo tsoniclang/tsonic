@@ -133,13 +133,13 @@ export function parseIPv6(text: string): IPv6Address | null {
     const zoneParts = body.split("%");
     if (zoneParts.len() === 2) {
         const zone = zoneParts[1];
-        if (zone.isEmpty()) return null;
+        if (zone.isEmpty()) {return null;}
         for (const character of zone) {
             const code = character.code;
-            if (code === 45 || code === 46 || code === 58) continue;
-            if (code >= 48 && code <= 57) continue;
-            if (code >= 65 && code <= 90) continue;
-            if (code >= 97 && code <= 122) continue;
+            if (code === 45 || code === 46 || code === 58) {continue;}
+            if (code >= 48 && code <= 57) {continue;}
+            if (code >= 65 && code <= 90) {continue;}
+            if (code >= 97 && code <= 122) {continue;}
             return null;
         }
         body = zoneParts[0];
@@ -188,13 +188,13 @@ export function parseIPv6(text: string): IPv6Address | null {
 }
 
 function hexGroup(group: uint32): string {
-    if (group === 0) return "0";
+    if (group === 0) {return "0";}
     let value = group;
     let text = "";
     while (value !== 0) {
         const digit = value & 15;
         const character = fromCode(digit < 10 ? 48 + digit : 87 + digit);
-        if (character === null) throw new Error("An IPv6 digit must be ASCII");
+        if (character === null) {throw new Error("An IPv6 digit must be ASCII");}
         text = character + text;
         value = value >> 4;
     }
@@ -229,7 +229,7 @@ export function formatIPv6(address: IPv6Address): string {
             text += "::";
             i += longest - 1;
         } else {
-            if (i !== 0 && i !== start + longest) text += ":";
+            if (i !== 0 && i !== start + longest) {text += ":";}
             text += hexGroup(words[i]);
         }
     }

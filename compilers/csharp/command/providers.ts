@@ -54,7 +54,7 @@ export class Providers {
 
     private sourceProject(project: string): boolean {
         const folder = dirname(project);
-        for (const root of this.roots) if (folder === root) return true;
+        for (const root of this.roots) {if (folder === root) {return true;}}
         return false;
     }
 
@@ -64,15 +64,15 @@ export class Providers {
             const edge = this.pending[i];
             const project = edge.path;
             const key = edge.framework + ":" + project;
-            if (this.parts.has(key)) continue;
+            if (this.parts.has(key)) {continue;}
             let files: string[] = [];
             let references: ProjectReference[] = [];
             const selected = selectedPack(project, files, references, edge.framework, this.inputs);
             if (metadata !== null && !this.sourceProject(project)) {
                 const origin = metadata.projects.get(project);
-                if (origin === null) throw new Error("Missing " + project + " in " + metadata.manifest + ". Run dotnet restore");
+                if (origin === null) {throw new Error("Missing " + project + " in " + metadata.manifest + ". Run dotnet restore");}
                 images.add(new Reference(projectImage(selected.evaluation), origin, "compile"));
-                for (const path of files) this.inputs.add(path);
+                for (const path of files) {this.inputs.add(path);}
             }
             this.scope(key, selected, references, move(files));
         }
@@ -81,12 +81,12 @@ export class Providers {
 
     imports(this: mut<Providers>, inputs: mut<Inputs>): void {
         for (const edge of this.pending) {
-            if (!inputs.projects.has(edge.path)) throw new Error("Missing " + edge.path + " in " + inputs.manifest + ". Run dotnet restore");
+            if (!inputs.projects.has(edge.path)) {throw new Error("Missing " + edge.path + " in " + inputs.manifest + ". Run dotnet restore");}
         }
         const images = this.expand(inputs);
-        for (const file of images) inputs.files.add(file);
+        for (const file of images) {inputs.files.add(file);}
         this.inputs.add(inputs.manifest);
-        for (const file of inputs.files) this.inputs.add(file.path);
+        for (const file of inputs.files) {this.inputs.add(file.path);}
     }
 
     dependencies(this: mut<Providers>): void {
@@ -95,11 +95,11 @@ export class Providers {
 
     select(this: mut<Providers>, project: string): Project {
         const cached = this.sdk;
-        if (cached !== null) return cached;
+        if (cached !== null) {return cached;}
         let references: ProjectReference[] = [];
         let parts: string[] = [];
         const selected = selectedPack(project, parts, references, null, this.inputs);
-        if (framework(selected.root).count === 0) throw new Error("Expected SDK reference assemblies in " + selected.root);
+        if (framework(selected.root).count === 0) {throw new Error("Expected SDK reference assemblies in " + selected.root);}
         const path = realpathSync(project);
         this.scope(targetFramework + ":" + path, selected, references, move(parts));
         this.sdk = selected;
@@ -109,9 +109,9 @@ export class Providers {
     source(this: mut<Providers>, path: string): void {
         let folder = "";
         for (const root of this.roots) {
-            if (holds(root, path) && (folder.isEmpty || holds(folder, root))) folder = root;
+            if (holds(root, path) && (folder.isEmpty || holds(folder, root))) {folder = root;}
         }
-        if (folder.isEmpty) return;
+        if (folder.isEmpty) {return;}
         const file = join(folder, "package.json");
         const info = jsonOf(readFileSync(file, "utf8"));
         this.inputs.add(file);
@@ -122,6 +122,6 @@ export class Providers {
 
 function remember(identities: mut<Map<string, string>>, key: string, file: string): void {
     const hash = content(readFileSync(file));
-    if (identities.has(key) && identities[key] !== hash) throw new Error("Conflicting provider inputs for " + key);
+    if (identities.has(key) && identities[key] !== hash) {throw new Error("Conflicting provider inputs for " + key);}
     identities.set(key, hash);
 }

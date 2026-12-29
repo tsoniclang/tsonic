@@ -7,7 +7,7 @@ export const {
 
 function aggregate(operation, values) {
     const block = 4096;
-    if (values.length <= block) return operation(...values);
+    if (values.length <= block) {return operation(...values);}
     let result = operation(...values.slice(0, block));
     for (let at = block; at < values.length; at += block) {
         result = operation(result, ...values.slice(at, at + block));

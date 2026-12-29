@@ -28,7 +28,7 @@ test("compare exchange admits exactly the independent load orders", () => {
     const variants = [""];
     for (const success of orders) {
         variants.push(", " + success);
-        for (const failure of ["Relaxed", "Acquire", "SeqCst"]) variants.push(", " + success + ", " + failure);
+        for (const failure of ["Relaxed", "Acquire", "SeqCst"]) {variants.push(", " + success + ", " + failure);}
     }
     probe(atomic + `export function run(a: Atomic<uint32>): void {
         ${variants.map(args => "a.compareExchange(1, 2" + args + ");").join("\n")}

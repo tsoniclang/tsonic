@@ -24,15 +24,15 @@ class Destination implements Sink {
 
     start(): Task<void> { return done(); }
     write(chunk: owned<uint8[]>, controller: WritableStreamDefaultController): Task<void> {
-        if (this.sink.write !== null) return this.sink.write(move(chunk), controller);
+        if (this.sink.write !== null) {return this.sink.write(move(chunk), controller);}
         return done();
     }
     close(): Task<void> {
-        if (this.sink.close !== null) return this.sink.close();
+        if (this.sink.close !== null) {return this.sink.close();}
         return done();
     }
     abort(reason: string): Task<void> {
-        if (this.sink.abort !== null) return this.sink.abort(reason);
+        if (this.sink.abort !== null) {return this.sink.abort(reason);}
         return done();
     }
     fail(reason: string): void {}
@@ -43,12 +43,12 @@ async function take(handle: owned<NativeWritableStreamDefaultController>): Task<
         let wait: Task<void>;
         {
             let guard = handle.state.value.lock();
-            if (guard.value.error !== null) return null;
+            if (guard.value.error !== null) {return null;}
             if (!guard.value.queue.isEmpty()) {
                 guard.value.writing = true;
                 return guard.value.queue.take();
             }
-            if (guard.value.closing) return null;
+            if (guard.value.closing) {return null;}
             wait = guard.value.changed.next();
         }
         await move(wait);
@@ -71,7 +71,7 @@ function finish(handle: NativeWritableStreamDefaultController): void {
 
 function failure(handle: NativeWritableStreamDefaultController, reason: string, aborting: boolean): void {
     let guard = handle.state.value.lock();
-    if (aborting) guard.value.abortError = reason;
+    if (aborting) {guard.value.abortError = reason;}
     guard.value.fail(reason);
 }
 
@@ -82,7 +82,7 @@ async function run(handle: owned<NativeWritableStreamDefaultController>, sink: o
         await sink.start();
         while (true) {
             const chunk = await take(handle.clone());
-            if (chunk === null) break;
+            if (chunk === null) {break;}
             await sink.write(move(chunk), controller);
             accepted(handle);
         }
@@ -92,9 +92,9 @@ async function run(handle: owned<NativeWritableStreamDefaultController>, sink: o
             error = guard.value.error;
             aborting = guard.value.abortReason !== null;
         }
-        if (error === null) await sink.close();
-        else if (aborting) await sink.abort(error);
-        else sink.fail(error);
+        if (error === null) {await sink.close();}
+        else if (aborting) {await sink.abort(error);}
+        else {sink.fail(error);}
     } catch (error) {
         failure(handle, error.message, aborting);
         sink.fail(error.message);

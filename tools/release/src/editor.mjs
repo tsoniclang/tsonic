@@ -13,7 +13,7 @@ function isPublic(row) {
 function overloads(rows) {
     const groups = new Map();
     for (const row of rows) {
-        if (!ts.isFunctionDeclaration(row) && !ts.isMethodDeclaration(row) && !ts.isConstructorDeclaration(row)) continue;
+        if (!ts.isFunctionDeclaration(row) && !ts.isMethodDeclaration(row) && !ts.isConstructorDeclaration(row)) {continue;}
         const key = spelling(row);
         const group = groups.get(key) ?? { count: 0, hasPublic: false };
         group.count++;
@@ -38,7 +38,7 @@ function prepare(file, source) {
     function visit(node, groups) {
         if (ts.isClassDeclaration(node)) {
             const methods = overloads(node.members);
-            for (const member of node.members) visit(member, methods);
+            for (const member of node.members) {visit(member, methods);}
             return;
         }
         if (ts.isTypeReferenceNode(node) && node.typeArguments?.length > 1 &&
@@ -58,26 +58,26 @@ function prepare(file, source) {
                     throw Error(file + " needs an explicit result for " + spelling(node));
                 }
                 const async = node.modifiers?.find(m => m.kind === ts.SyntaxKind.AsyncKeyword);
-                if (async) edit(async.getStart(), async.end, "");
-                if (node.asteriskToken) edit(node.asteriskToken.getStart(), node.asteriskToken.end, "");
+                if (async) {edit(async.getStart(), async.end, "");}
+                if (node.asteriskToken) {edit(node.asteriskToken.getStart(), node.asteriskToken.end, "");}
                 if (ts.isFunctionDeclaration(node)) {
                     const keyword = node.getChildren().find(n => n.kind === ts.SyntaxKind.FunctionKeyword);
                     edit(keyword.getStart(), keyword.getStart(), "declare ");
                 }
                 for (const input of node.parameters) {
                     if (input.initializer) {
-                        if (!input.type) throw Error(file + " needs an explicit parameter type");
+                        if (!input.type) {throw Error(file + " needs an explicit parameter type");}
                         edit(input.name.end, input.name.end, "?");
                         edit(input.type.end, input.end, "");
                     }
                 }
                 edit(node.body.getStart(), node.body.end, ";");
             }
-            for (const input of node.parameters) if (input.type) visit(input.type, groups);
-            if (node.type) visit(node.type, groups);
+            for (const input of node.parameters) {if (input.type) {visit(input.type, groups);}}
+            if (node.type) {visit(node.type, groups);}
             return;
         }
-        if (!ts.isBlock(node)) ts.forEachChild(node, child => visit(child, groups));
+        if (!ts.isBlock(node)) {ts.forEachChild(node, child => visit(child, groups));}
     }
     visit(tree, top);
     for (const {start, end, value} of edits.sort((a,b) => b.start - a.start)) {
@@ -89,14 +89,14 @@ function prepare(file, source) {
 export function declarations(folder, out = join(folder, "types")) {
     const rootDir = resolve(folder, "src");
     const files = readdirSync(rootDir, {recursive: true}).filter(name => name.endsWith(".ts")).sort();
-    if (!files.length) throw Error("Missing Tsonic sources in " + rootDir);
+    if (!files.length) {throw Error("Missing Tsonic sources in " + rootDir);}
     const outputs = new Map();
     const sources = new Map();
     for (const name of files) {
         const path = join(rootDir, name);
         const text = readFileSync(path, "utf8");
-        if (name.endsWith(".d.ts")) outputs.set(name, text);
-        else sources.set(path, prepare(path, text));
+        if (name.endsWith(".d.ts")) {outputs.set(name, text);}
+        else {sources.set(path, prepare(path, text));}
     }
     const options = {
         rootDir, outDir: resolve(out), declaration: true, emitDeclarationOnly: true,
@@ -114,9 +114,9 @@ export function declarations(folder, out = join(folder, "types")) {
     for (const file of files) {
         const name = file.endsWith(".d.ts") ? file : file.slice(0, -3) + ".d.ts";
         const text = outputs.get(name);
-        if (!text) throw Error("Missing declaration for " + file);
+        if (!text) {throw Error("Missing declaration for " + file);}
         const tree = ts.createSourceFile(name, text, ts.ScriptTarget.Latest);
-        if (tree.parseDiagnostics.length) throw Error(ts.formatDiagnostics(tree.parseDiagnostics, host));
+        if (tree.parseDiagnostics.length) {throw Error(ts.formatDiagnostics(tree.parseDiagnostics, host));}
     }
     for (const [name, text] of outputs) {
         const file = join(out, name);
@@ -126,6 +126,6 @@ export function declarations(folder, out = join(folder, "types")) {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-    if (process.argv.length !== 3) throw Error("Usage: node tools/release/src/editor.mjs PACKAGE");
+    if (process.argv.length !== 3) {throw Error("Usage: node tools/release/src/editor.mjs PACKAGE");}
     declarations(resolve(process.argv[2]));
 }

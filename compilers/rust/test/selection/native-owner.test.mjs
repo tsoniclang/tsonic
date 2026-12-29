@@ -44,7 +44,7 @@ function networkProject() {
     api.linkClass(options, "edge#NetworkRow", "std::sync::Once");
     for (const [name, values] of [["networkSnapshot", ["direct"]], ["inspect", ["&", "direct"]], ["consume", ["vec(direct)", "direct"]]]) {
         api.linkFunction(options, "edge#" + name, "native::" + name);
-        for (const value of values) api.linkValue(options, value);
+        for (const value of values) {api.linkValue(options, value);}
         api.linkNeeds(options, "none", null, null, "safe");
     }
     const { project, diagnostic } = api.emitRust(result.program, options);
@@ -100,10 +100,10 @@ function deque(source, { fixed = false, borrowed = false } = {}) {
         { id: "push", text: `push(this: mut<Deque${generic}>, item: owned<${item}>): void;`,
             facts: { ...call, inputs: [{ keeps: true }], receiver: { escapes: "no", writes: ["contents", "none"] } } },
     ];
-    if (!fixed) members.push({ id: "pop", text: "pop(this: mut<Deque<T>>): T | null;",
-        facts: { ...call, receiver: { escapes: "result", writes: ["contents", "none"] } } });
+    if (!fixed) {members.push({ id: "pop", text: "pop(this: mut<Deque<T>>): T | null;",
+        facts: { ...call, receiver: { escapes: "result", writes: ["contents", "none"] } } });}
     const facts = { category: "owner", release: "platform" };
-    if (!fixed) facts.types = [{ takes: "any" }];
+    if (!fixed) {facts.types = [{ takes: "any" }];}
     const items = [
         { id: "Deque", name: "Deque", text: "export declare class Deque" + generic, facts,
             members: borrowed ? members.slice(0, 1) : members },
@@ -121,7 +121,7 @@ function deque(source, { fixed = false, borrowed = false } = {}) {
     for (const [name, values] of [["make", ["direct"]], ["push", ["&mut", "direct", "direct"]],
         ["pop", ["&mut", "option(direct)"]], ["note", ["direct", "direct"]]]) {
         api.linkFunction(options, name, "crate::provider::" + name);
-        for (const value of values) api.linkValue(options, value);
+        for (const value of values) {api.linkValue(options, value);}
         api.linkNeeds(options, "none", null, null, "safe");
     }
     return api.emitRust(checked.program, options);

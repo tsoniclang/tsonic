@@ -24,8 +24,8 @@ export class Log {
         const { int32, uint32 } = this.program, at = code.temporary(uint32), one = { constant: this.program.number(1, "uint32") };
         code.copy(at, [...log, field(0, uint32)]);
         const place = [...log, field(1, this.items), element(at, int32)];
-        if (typeof value === "number") code.writeConstant(place, this.program.number(value));
-        else code.write(place, code.copy(code.temporary(int32), value));
+        if (typeof value === "number") {code.writeConstant(place, this.program.number(value));}
+        else {code.write(place, code.copy(code.temporary(int32), value));}
         code.write([...log, field(0, uint32)], code.compute(code.temporary(uint32), "Add", [at], one, { type: "uint32" }));
     }
     // An empty list in a local variable.
@@ -57,7 +57,7 @@ export class Log {
         write(code, [log]);
         code.leave(out, code.move(code.temporary(this.type), [log]));
         const value = program.value(code.done("events", out), limits);
-        if (!Array.isArray(value)) return value;
+        if (!Array.isArray(value)) {return value;}
         const [count, items] = value, list = items.filled ? Array.from({ length: count }, (_, at) => items.filled[at] ?? 0) : items;
         return list.slice(0, count);
     }

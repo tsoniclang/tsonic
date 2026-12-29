@@ -40,7 +40,7 @@ export class InterfaceHandle implements Clone {
 
     query(query: string): void {
         this.input.value.reader.value.answer();
-        if (this.isClosed()) return;
+        if (this.isClosed()) {return;}
         const editor = this.input.value.reader.value.editor.clone();
         const prior = editor.getPrompt();
         editor.setPrompt(query);
@@ -78,7 +78,7 @@ export class InterfaceHandle implements Clone {
     pause(): void { this.input.value.pause(); }
 
     prompt(preserveCursor: boolean): void {
-        if (this.isClosed()) return;
+        if (this.isClosed()) {return;}
         this.input.value.reader.value.editor.prompt(preserveCursor);
         this.input.value.reader.value.render();
         this.resume();
@@ -94,8 +94,8 @@ export class InterfaceHandle implements Clone {
         this.input.value.reader.value.checkOpen(false);
         const lines = this.input.value.reader.value.editor.write(data);
         this.input.value.reader.value.deliver(move(lines));
-        if (!this.input.value.reader.value.wantsInput()) this.pause();
-        else this.resume();
+        if (!this.input.value.reader.value.wantsInput()) {this.pause();}
+        else {this.resume();}
     }
 }
 
@@ -116,12 +116,12 @@ async function question(handle: owned<InterfaceHandle>, query: owned<string>): T
         await result.value.signal.wait();
         let guard = result.value.line.lock();
         const line = guard.value;
-        if (line !== null) return line.clone();
+        if (line !== null) {return line.clone();}
         let queue = reader.value.queue.lock();
         throw new Error(queue.value.error ?? CLOSE_MESSAGE);
     } finally {
         reader.value.cancel(id);
-        if (!reader.value.wantsInput()) handle.pause();
+        if (!reader.value.wantsInput()) {handle.pause();}
     }
 }
 
@@ -129,8 +129,8 @@ async function* lineSequence(guard: owned<LineGuard>): AsyncSequence<string> {
     const reader = guard.handle.input.value.reader.clone();
     while (true) {
         const line = reader.value.take();
-        if (line !== null) yield line;
-        else if (reader.value.ended.value.load()) return;
-        else await reader.value.available.wait();
+        if (line !== null) {yield line;}
+        else if (reader.value.ended.value.load()) {return;}
+        else {await reader.value.available.wait();}
     }
 }

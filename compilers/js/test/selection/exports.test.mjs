@@ -179,8 +179,8 @@ test("an alias selected by name and id is refused on the second request in eithe
     for (const byName of [true, false]) {
         const choices = api.createChoices();
         for (const name of [byName, !byName]) {
-            if (name) api.selectName(choices, entries[id].root, "g");
-            else api.selectEntry(choices, id);
+            if (name) {api.selectName(choices, entries[id].root, "g");}
+            else {api.selectEntry(choices, id);}
         }
         const { request, issue } = api.prepareJavaScript(program, choices);
         assert.equal(request, null);

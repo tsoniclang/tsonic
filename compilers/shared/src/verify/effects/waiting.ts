@@ -36,26 +36,26 @@ export class Passage implements ImplicitlyCopyable {
 
 function exitOf(body: Body, id: OperationId): Exit {
     const operation = body.row(id).operation;
-    if (!is<Leave>(operation)) throw new Error("Only a leave has this edge");
+    if (!is<Leave>(operation)) {throw new Error("Only a leave has this edge");}
     return operation.exit;
 }
 
 export function passage(body: Body, edge: Edge, closing: boolean): Passage {
-    if (!edge.way.same(wayLeft)) return new Passage(edge, null, closing || edge.way.same(wayClosed), false);
+    if (!edge.way.same(wayLeft)) {return new Passage(edge, null, closing || edge.way.same(wayClosed), false);}
     return new Passage(edge, exitOf(body, edge.operation), closing, false);
 }
 
 // The finalizer and the outgoing route describe the same written transfer.
 export function leaveReason(body: Body, id: OperationId, error: SlotId | null): Reason {
     const exit = exitOf(body, id);
-    if (is<BreakExit>(exit)) return new Breaking(exit.loop);
-    if (is<ContinueExit>(exit)) return new Continuing(exit.loop);
+    if (is<BreakExit>(exit)) {return new Breaking(exit.loop);}
+    if (is<ContinueExit>(exit)) {return new Continuing(exit.loop);}
     if (is<ThrowExit>(exit)) {
-        if (error === null) throw new Error("Waiting throw without failure");
+        if (error === null) {throw new Error("Waiting throw without failure");}
         return new Raising(error);
     }
     const value = exit.value;
-    if (value === null) return new Returning(new Void());
+    if (value === null) {return new Returning(new Void());}
     // Inferred result arms can still differ during the template walk.
     const result = body.slot(value);
     return new Returning(new Value(value, result.type, result.content));
@@ -100,7 +100,7 @@ export class Wait implements ImplicitlyCopyable {
 
     caller(): uint32 {
         const caller = this.recording.point;
-        if (caller === null) throw new Error("Finalizer without a caller");
+        if (caller === null) {throw new Error("Finalizer without a caller");}
         return caller;
     }
 }
@@ -125,7 +125,7 @@ export class Arrival {
 // but join their return edges at the one outward continuation of this transfer.
 export function gather(all: mut<List<Wait>>, guard: uint32, start: uint32): List<Arrival> {
     let later = createList<Wait>();
-    while (rowCount(all) > start) appendRow(later, popRow(all));
+    while (rowCount(all) > start) {appendRow(later, popRow(all));}
     let result = createList<Arrival>();
     let entries = new PairIndex();
     while (rowCount(later) !== 0) {
@@ -136,8 +136,8 @@ export function gather(all: mut<List<Wait>>, guard: uint32, start: uint32): List
         }
         const caller = wait.caller();
         const prior = entries.insert(wait.local, wait.state, rowCount(result));
-        if (prior === null) appendRow(result, new Arrival(wait));
-        else editRow(result, prior).callers.append(caller);
+        if (prior === null) {appendRow(result, new Arrival(wait));}
+        else {editRow(result, prior).callers.append(caller);}
     }
     return move(result);
 }

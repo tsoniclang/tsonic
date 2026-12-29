@@ -17,13 +17,13 @@ export const suffix = row => row.os + "-" + row.cpu;
 
 export function select(os, cpu, libc) {
     const host = hosts.find(row => row.os === os && row.cpu === cpu && row.libc === libc);
-    if (host) return host;
+    if (host) {return host;}
     const label = row => suffix(row) + (row.os === "linux" ? " " + (row.libc ?? "unknown libc") : "");
     throw new Error("Unsupported host " + label({ os, cpu, libc }) + ". Supported hosts: " + hosts.map(label).join(", ") + ".");
 }
 
 export function machine() {
-    if (process.platform !== "linux") return select(process.platform, process.arch);
+    if (process.platform !== "linux") {return select(process.platform, process.arch);}
     const report = process.report.getReport();
     const libc = report.header.glibcVersionRuntime ? "glibc" : report.sharedObjects.some(name => name.includes("musl")) ? "musl" : undefined;
     return select(process.platform, process.arch, libc);
@@ -39,14 +39,14 @@ export function installed(start, name) {
         try {
             folder = realpathSync(path);
         } catch (error) {
-            if (error.code !== "ENOENT") throw error;
+            if (error.code !== "ENOENT") {throw error;}
         }
         if (folder) {
             const data = manifest(folder);
-            if (data.name !== name) throw new Error("Expected " + name + " in " + folder + ".");
+            if (data.name !== name) {throw new Error("Expected " + name + " in " + folder + ".");}
             return { folder, data };
         }
-        if (dirname(here) === here) return null;
+        if (dirname(here) === here) {return null;}
     }
 }
 
@@ -109,7 +109,7 @@ export function executable(backend, host) {
         throw new Error(name + " must export ./compiler.");
     }
     const path = join(binary.folder, entry);
-    if (!statSync(path).isFile()) throw new Error("Expected an executable file at " + path + ".");
+    if (!statSync(path).isFile()) {throw new Error("Expected an executable file at " + path + ".");}
     accessSync(path, constants.X_OK);
     return path;
 }
@@ -124,7 +124,7 @@ function start(path, args) {
         });
         child.once("error", reject);
         child.once("close", (code, signal) => {
-            for (const detach of signals) detach();
+            for (const detach of signals) {detach();}
             resolve({ code, signal });
         });
     });
@@ -150,7 +150,7 @@ if (import.meta.main) {
         const folder = import.meta.dirname;
         const backend = { folder, data: manifest(folder) };
         const key = backend.data.tsonic?.target;
-        if (!targets.has(key)) throw new Error("Unknown backend target for " + backend.data.name + ".");
+        if (!targets.has(key)) {throw new Error("Unknown backend target for " + backend.data.name + ".");}
         const path = executable(backend, machine());
         runtimeFor(backend, key);
         await run([path], process.argv.slice(2));

@@ -13,7 +13,7 @@ class Owners {
         program.cleanup(this.maybe, [["arm", owner]]);
         this.list = program.list(owner);
         this.array = program.array(owner, 3);
-        for (const type of [this.list, this.array]) program.cleanup(type, [["elements", owner]]);
+        for (const type of [this.list, this.array]) {program.cleanup(type, [["elements", owner]]);}
         this.triple = program.record("Triple", { a: owner, b: owner, c: owner });
         program.cleanup(this.triple, [[2, owner], [1, owner], [0, owner]]);
     }
@@ -68,7 +68,7 @@ test("a failure after the parts were taken releases what is still in their slots
             const name = code.local(log.owner);
             code.scope(() => {
                 const parts = code.unpack(owners.record(code, place), [0, 1, 2].map(() => code.temporary(log.owner)));
-                if (moved >= 0) code.write([name], parts[moved]);
+                if (moved >= 0) {code.write([name], parts[moved]);}
                 code.compute(code.temporary(program.int32), "Divide", 1, 0);
             });
         }), () => log.note(code, place, 8))), expected);

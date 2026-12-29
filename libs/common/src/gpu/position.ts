@@ -26,7 +26,7 @@ export function down(lane: uint32, width: uint32, offset: uint32): uint32 {
 export function swap(lane: uint32, mask: uint32): uint32 { return lane ^ mask; }
 
 export function participant(mask: uint64, width: uint32, source: uint32): boolean {
-    if (source >= width) return false;
+    if (source >= width) {return false;}
     const bit: uint64 = 1;
     return (mask & (bit << source)) !== 0;
 }

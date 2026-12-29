@@ -13,7 +13,7 @@ export function domainToASCII(domain: string): string {
     const input = cleaned(domain, false);
     let end: uint32 = 0;
     while (end < input.len() && input[end] !== char("/").code && input[end] !== char("\\").code &&
-        input[end] !== char("?").code && input[end] !== char("#").code) end += 1;
+        input[end] !== char("?").code && input[end] !== char("#").code) {end += 1;}
     return parseHost(input.slice(0, end), false) ?? "";
 }
 
@@ -59,8 +59,8 @@ function stripHostnameBrackets(hostname: string): string {
 export function fileURLToPath(url: string): string { return fileURLToPath(new URL(url)); }
 
 export function fileURLToPath(url: URL): string {
-    if (url.protocol() !== "file:") throw new Error("ERR_INVALID_URL_SCHEME: The URL must be of scheme file");
-    if (!url.hostname().isEmpty()) throw new Error("ERR_INVALID_FILE_URL_HOST: File URL host must be localhost or empty");
+    if (url.protocol() !== "file:") {throw new Error("ERR_INVALID_URL_SCHEME: The URL must be of scheme file");}
+    if (!url.hostname().isEmpty()) {throw new Error("ERR_INVALID_FILE_URL_HOST: File URL host must be localhost or empty");}
     const path = url.pathname();
     if (path.contains("%2f") || path.contains("%2F")) {
         throw new Error("ERR_INVALID_FILE_URL_PATH: File URL path must not include encoded / characters");
@@ -73,10 +73,10 @@ export function pathToFileURL(path: string): URL {
     let out: uint8[] = [];
     for (const b of absolute.toBytes()) {
         if (b <= 0x20 || b === 0x22 || b === 0x23 || b === 0x25 || b === 0x3C || b === 0x3E || b === 0x3F ||
-            (b >= 0x5B && b <= 0x5E) || b === 0x60 || b >= 0x7B) addEscape(out, b);
-        else out.push(b);
+            (b >= 0x5B && b <= 0x5E) || b === 0x60 || b >= 0x7B) {addEscape(out, b);}
+        else {out.push(b);}
     }
-    if (path.endsWith("/") && !absolute.endsWith("/")) out.push(0x2F);
+    if (path.endsWith("/") && !absolute.endsWith("/")) {out.push(0x2F);}
     return new URL("file://" + textOfBytes(out));
 }
 

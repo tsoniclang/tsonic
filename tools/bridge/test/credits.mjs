@@ -32,7 +32,7 @@ function bind(handle, symbols) {
     const call = (name, bytes, status) => {
         const reply = Buffer.alloc(24);
         assert.equal(fn(name)(bytes, BigInt(bytes.length), reply, 24n), status);
-        if (status !== 2) return reply;
+        if (status !== 2) {return reply;}
         const length = reply.readBigUInt64LE(16);
         assert(length < 4096n);
         const failure = Buffer.alloc(Number(length));
@@ -160,7 +160,7 @@ function race(file, key, settings) {
         const worker = new Worker(new URL(import.meta.url), { workerData: { file, key, settings } });
         worker.once("message", accept);
         worker.once("error", reject);
-        worker.once("exit", code => { if (code) reject(Error("Worker stopped " + code)); });
+        worker.once("exit", code => { if (code) {reject(Error("Worker stopped " + code));} });
     });
 }
 
@@ -183,7 +183,7 @@ if (!isMainThread && workerData?.key) {
     using handle = open(file, symbols);
     const out = Buffer.alloc(24);
     const status = bind(handle, symbols).fn("retire")(Buffer.from(key), 16n, out, 24n);
-    if (status === 2) assert.equal(handle.functions[symbols.release](out.readBigUInt64LE(), out.readBigUInt64LE(8)), 0);
+    if (status === 2) {assert.equal(handle.functions[symbols.release](out.readBigUInt64LE(), out.readBigUInt64LE(8)), 0);}
     parentPort.postMessage(status);
 } else if (import.meta.main) {
     const [, , file, identity = "@example/vendor", version = "1.0.0"] = process.argv;

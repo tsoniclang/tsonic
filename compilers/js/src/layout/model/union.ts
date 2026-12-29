@@ -15,14 +15,14 @@ export class Tags {
         this.last = 0;
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            if (shapes.closed(type) && shapes.tagged(type)) this.union(program, shapes, type);
+            if (shapes.closed(type) && shapes.tagged(type)) {this.union(program, shapes, type);}
         }
     }
 
     private union(this: mut<Tags>, program: Program, shapes: Shapes, type: TypeId): void {
         for (let position: uint32 = 0; position < program.types.alternativeCount(type); position += 1) {
             const arm = program.types.alternative(type, position);
-            if (shapes.form(arm).same(formNull) || this.numbers.at(arm.position) !== 0) continue;
+            if (shapes.form(arm).same(formNull) || this.numbers.at(arm.position) !== 0) {continue;}
             this.last += 1;
             const tag = this.last;
             this.numbers.replace(arm.position, tag);

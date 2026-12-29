@@ -18,10 +18,10 @@ function configure(options, settings, peerMaxConcurrentStreams) {
     if (settings !== null) {
         options.settings = {};
         for (const [name, value] of Object.entries(settings)) {
-            if (value !== null) options.settings[name] = value;
+            if (value !== null) {options.settings[name] = value;}
         }
     }
-    if (peerMaxConcurrentStreams !== null) options.peerMaxConcurrentStreams = peerMaxConcurrentStreams;
+    if (peerMaxConcurrentStreams !== null) {options.peerMaxConcurrentStreams = peerMaxConcurrentStreams;}
     return options;
 }
 
@@ -36,7 +36,7 @@ export function connectNode(authority, settings, peers) {
         if (url.protocol === "https:" || url.protocol === "wss:") {
             throw new Error("ERR_TLS_UNAVAILABLE: TLS is not part of the library");
         }
-        if (url.protocol !== "http:") throw new Error("ERR_INVALID_PROTOCOL: HTTP/2 requires HTTP");
+        if (url.protocol !== "http:") {throw new Error("ERR_INVALID_PROTOCOL: HTTP/2 requires HTTP");}
         return nodeConnect(url, configure({}, settings, peers));
     } catch (error) { throw coded(error); }
 }

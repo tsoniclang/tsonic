@@ -10,12 +10,12 @@ import type { Frame } from "./frame.js";
 
 export function building(frame: Frame): SlotId {
     const object = frame.object;
-    if (object === null) throw new Error("No object under construction");
+    if (object === null) {throw new Error("No object under construction");}
     return object;
 }
 
 export function begin(frame: mut<Frame>, node: NodeId): void {
-    if (!frame.output.constructing) return;
+    if (!frame.output.constructing) {return;}
     const start = new Begin(building(frame), frame.output.type);
     frame.emit(new Origin(node, roleWritten), start);
 }

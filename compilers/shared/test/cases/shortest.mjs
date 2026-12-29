@@ -37,18 +37,18 @@ function digitsOf(form, size) {
         };
         const twice = 2n * (scaled - down * unit), up1 = down + 1n;
         const first = twice > unit || (twice === unit && down % 2n === 1n) ? up1 : down, second = first === down ? up1 : down;
-        if (fits(first)) return { digits: String(first), last };
-        if (fits(second)) return { digits: String(second), last };
+        if (fits(first)) {return { digits: String(first), last };}
+        if (fits(second)) {return { digits: String(second), last };}
     }
 }
 
 // The notation of JavaScript.
 export function shortestText(form, value) {
-    if (value === 0) return Object.is(value, -0) ? "-0" : "0";
+    if (value === 0) {return Object.is(value, -0) ? "-0" : "0";}
     const { digits, last } = digitsOf(form, Math.abs(value)), text = digits.replace(/0+$/, ""), sign = value < 0 ? "-" : "";
     const point = digits.length + last, count = text.length;
-    if (point > 21 || point < -5) return `${sign}${text[0]}${count > 1 ? "." + text.slice(1) : ""}e${point > 0 ? "+" : "-"}${Math.abs(point - 1)}`;
-    if (point <= 0) return `${sign}0.${"0".repeat(-point)}${text}`;
+    if (point > 21 || point < -5) {return `${sign}${text[0]}${count > 1 ? "." + text.slice(1) : ""}e${point > 0 ? "+" : "-"}${Math.abs(point - 1)}`;}
+    if (point <= 0) {return `${sign}0.${"0".repeat(-point)}${text}`;}
     return sign + (count <= point ? text.padEnd(point, "0") : `${text.slice(0, point)}.${text.slice(point)}`);
 }
 
@@ -61,7 +61,7 @@ export function* halves(form, count) {
             const least = 2 ** (fraction - step), odd = 2 ** -(places + 1);
             for (let i = 0; i < count; i += 1) {
                 const value = (Math.floor(least / odd / 2) + Math.floor(least / odd / 2 / count) * i) * 2 * odd + odd;
-                if (value >= least && value < 2 * least && numberOf(form, bitsOf(form, value)) === value) yield value;
+                if (value >= least && value < 2 * least && numberOf(form, bitsOf(form, value)) === value) {yield value;}
             }
         }
     }

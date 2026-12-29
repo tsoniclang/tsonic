@@ -19,13 +19,13 @@ function inventory() {
     function add(parent, target, ok) {
         const row = parent + " -> " + target;
         listed.add(row);
-        if (!ok) rejected.add(row);
+        if (!ok) {rejected.add(row);}
     }
     return { add, listed, rejected };
 }
 
 function report(context, rows) {
-    for (const edge of [...rows.listed].sort()) context.diagnostic(edge);
+    for (const edge of [...rows.listed].sort()) {context.diagnostic(edge);}
     assert.deepEqual([...rows.rejected].sort(), [], "dependency outside lowering section 9");
 }
 
@@ -33,7 +33,7 @@ function dependencies(row, add) {
     const edges = new Set();
     for (const section of sections) {
         // An installed dependency does not bring the tools used in its own development.
-        if (section === "devDependencies" && !own.has(row.name)) continue;
+        if (section === "devDependencies" && !own.has(row.name)) {continue;}
         for (const [name, version] of Object.entries(row[section] ?? {})) {
             const source = row.name + " " + section;
             add(source, name + "@" + version, own.has(name) && !/^(?:npm:|https?:|git)/.test(version));
@@ -53,31 +53,31 @@ function locked(lock, add) {
         const target = row.link ? lock.packages[row.resolved] : row;
         const name = path.includes("node_modules/") ? path.split("node_modules/").at(-1) : row.name;
         add("lock " + (path || "."), target?.name ?? name, own.has(name) && target?.name === name);
-        if (!row.link) dependencies({ ...row, name }, add);
-        else if (!target || !row.resolved.startsWith("../")) add(path, "unverified package link", false);
+        if (!row.link) {dependencies({ ...row, name }, add);}
+        else if (!target || !row.resolved.startsWith("../")) {add(path, "unverified package link", false);}
     }
 }
 
 function locate(root, name) {
     for (let dir = root; ; dir = dirname(dir)) {
         const candidate = join(dir, "node_modules", name, "package.json");
-        if (existsSync(candidate)) return candidate;
-        if (dir === dirname(dir)) return null;
+        if (existsSync(candidate)) {return candidate;}
+        if (dir === dirname(dir)) {return null;}
     }
 }
 
 async function installed(root, seen, add) {
     const path = await realpath(join(root, "package.json"));
-    if (seen.has(path)) return;
+    if (seen.has(path)) {return;}
     seen.add(path);
     const pkg = await manifest(path);
     const lock = join(dirname(path), "package-lock.json");
-    if (own.has(pkg.name) && existsSync(lock)) locked(await manifest(lock), add);
+    if (own.has(pkg.name) && existsSync(lock)) {locked(await manifest(lock), add);}
     for (const name of dependencies(pkg, add)) {
         const found = locate(dirname(path), name);
         if (!found) {
             // A dev-only link may live in a different checkout. Its declared edge is still checked.
-            if (pkg.dependencies?.[name] && !pkg.optionalDependencies?.[name]) add(pkg.name, "missing " + name, false);
+            if (pkg.dependencies?.[name] && !pkg.optionalDependencies?.[name]) {add(pkg.name, "missing " + name, false);}
             continue;
         }
         const dep = await manifest(found);
@@ -91,7 +91,7 @@ function imports(source, area, add) {
     for (const [, from, modules] of source.matchAll(statement)) {
         for (const module of from ? [from] : modules.split(",")) {
             const name = module.trim().split(/\s+/)[0];
-            if (name.startsWith(".")) continue;
+            if (name.startsWith(".")) {continue;}
             const root = name.split(".")[0];
             add(area, name, ["std", "tsonic_runtime", "tsonic_program", "tsonic_frames", "tsonic_types"].includes(root));
         }
@@ -101,7 +101,7 @@ function imports(source, area, add) {
 // Parse import and re-export entries with the Node module parser. Do not
 // execute any of these modules, including untrusted fixture text.
 function javascript(files, area, add) {
-    if (!files.length) return;
+    if (!files.length) {return;}
     const reader = `
         import { SourceTextModule } from "node:vm";
         import { readFileSync } from "node:fs";
@@ -116,7 +116,7 @@ function javascript(files, area, add) {
     const args = ["--experimental-vm-modules", "--no-warnings", "--input-type=module", "-e", reader];
     const listed = execFileSync(process.execPath, args, { input: JSON.stringify(files), encoding: "utf8" });
     for (const name of JSON.parse(listed)) {
-        if (name.startsWith("./") || name.startsWith("../")) continue;
+        if (name.startsWith("./") || name.startsWith("../")) {continue;}
         add(area, name, isBuiltin(name) || own.has(name.split("/").slice(0, 2).join("/")));
     }
 }
@@ -124,7 +124,7 @@ function javascript(files, area, add) {
 function pixi(source, area, add) {
     let section;
     for (const line of source.split("\n").map(s => s.trim())) {
-        if (!line || line.startsWith("#")) continue;
+        if (!line || line.startsWith("#")) {continue;}
         if (line.startsWith("[")) {
             section = line;
             add(area, section, section === "[dependencies]");
@@ -138,8 +138,8 @@ function pixi(source, area, add) {
 async function sources(path, area, add) {
     const files = [];
     for (const name of await readdir(path, { recursive: true })) {
-        if (name.endsWith(".mojo")) imports(await read(join(path, name)), area, add);
-        if (/\.m?js$/.test(name)) files.push({ path: join(path, name) });
+        if (name.endsWith(".mojo")) {imports(await read(join(path, name)), area, add);}
+        if (/\.m?js$/.test(name)) {files.push({ path: join(path, name) });}
     }
     javascript(files, area, add);
 }
@@ -177,15 +177,15 @@ test("a generated project depends only on our modules and standard modules", con
     const rows = inventory();
     const source = "export async function run(x: int32): Task<int32> { return x; }";
     for (const project of projectsOf({ source, library: true }).projects) {
-        for (const file of project.files) if (file.path.endsWith(".mojo")) imports(file.text, "output", rows.add);
+        for (const file of project.files) {if (file.path.endsWith(".mojo")) {imports(file.text, "output", rows.add);}}
     }
     report(context, rows);
 });
 
 test("library dependencies and native module imports", async context => {
     const base = process.env.TSONIC_MOJO_PACKAGES;
-    if (process.env.TSONIC_MOJO_RELEASE) assert.ok(base, "supply the library trees");
-    if (!base) return context.skip("no separate library tree supplied");
+    if (process.env.TSONIC_MOJO_RELEASE) {assert.ok(base, "supply the library trees");}
+    if (!base) {return context.skip("no separate library tree supplied");}
     const rows = inventory();
     for (const { name, manifest: packaged } of await packagePaths(base)) {
         const path = join(base, name);
@@ -196,9 +196,9 @@ test("library dependencies and native module imports", async context => {
             rows.add("library", area, own.has(area));
             dependencies(pkg, rows.add);
         }
-        if (existsSync(join(path, "package-lock.json"))) locked(await manifest(join(path, "package-lock.json")), rows.add);
+        if (existsSync(join(path, "package-lock.json"))) {locked(await manifest(join(path, "package-lock.json")), rows.add);}
         const native = join(path, "pixi.toml");
-        if (existsSync(native)) pixi(await read(native), area, rows.add);
+        if (existsSync(native)) {pixi(await read(native), area, rows.add);}
         await sources(join(path, "src"), area, rows.add);
     }
     report(context, rows);

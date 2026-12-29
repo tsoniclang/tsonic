@@ -35,24 +35,24 @@ build    checks the package and writes the output
 
 // `null` if the words have another form.
 export function requestOf(words: Slice<string>): Request | null {
-    if (words.count === 0) return null;
+    if (words.count === 0) {return null;}
     const command = words[0];
     const alone = words.count === 1;
-    if (command === "help" || command === "--help" || command === "--version") return alone ? new Request(command, null, defaultFindings, false) : null;
-    if (command !== "new" && command !== "check" && command !== "build") return null;
-    if (alone) return new Request(command, null, defaultFindings, false);
+    if (command === "help" || command === "--help" || command === "--version") {return alone ? new Request(command, null, defaultFindings, false) : null;}
+    if (command !== "new" && command !== "check" && command !== "build") {return null;}
+    if (alone) {return new Request(command, null, defaultFindings, false);}
     if (command === "new") {
         return words.count === 3 && words[1] === "--library" ? new Request(command, words[2], defaultFindings, false) : null;
     }
     let test = false;
     let count: uint32 | null = null;
     for (let i: uint32 = 1; i < words.count; i += 1) {
-        if (words[i] === "--test" && !test) test = true;
+        if (words[i] === "--test" && !test) {test = true;}
         else if (words[i] === "--diagnostics" && count === null && i + 1 < words.count) {
             i += 1;
             count = uint32.parse(words[i]);
-            if (count === null || count === 0) return null;
-        } else return null;
+            if (count === null || count === 0) {return null;}
+        } else {return null;}
     }
     return new Request(command, null, count ?? defaultFindings, test);
 }

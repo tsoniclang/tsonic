@@ -40,11 +40,11 @@ const node = (kind, ...parts) => ({ kind, parts });
 export const textOf = part => typeof part === "string" ? part : part.parts.map(textOf).join("");
 
 const either = (one, two) => {
-    if (one === null || two === null) return one ?? two;
+    if (one === null || two === null) {return one ?? two;}
     return new Map([...one].filter(([name]) => two.has(name)).map(([name, arms]) => [name, arms | two.get(name)]));
 };
 const only = (env, x, arms) => {
-    if (env === null || (env.get(x) & arms) === 0 || (env.get(x) & gone) !== 0) return null;
+    if (env === null || (env.get(x) & arms) === 0 || (env.get(x) & gone) !== 0) {return null;}
     return new Map(env).set(x, env.get(x) & arms);
 };
 
@@ -63,7 +63,7 @@ function declaration(bodies, env, own, say) {
 
 function assignment(bodies, env, out, say) {
     const x = bodies.one([...env.keys()]);
-    if (bodies.careful()) bodies.finish(env, x, out);
+    if (bodies.careful()) {bodies.finish(env, x, out);}
     const [text, arms] = bodies.value(env, x);
     say(`${x} = ${text};`);
     return env.set(x, arms);
@@ -96,14 +96,14 @@ class Bodies {
     value(env, self) {
         const { generic, fresh, lent } = this.how, d = this.digit(), others = fresh || lent ? [] : this.here(env).filter(x => x !== self);
         // Without places there is nothing that has to be finished either.
-        if (this.how.at.length === 0) return [this.pick(4) === 0 ? `new Bad(${d})` : `new K(${d})`, k];
+        if (this.how.at.length === 0) {return [this.pick(4) === 0 ? `new Bad(${d})` : `new K(${d})`, k];}
         const kind = this.pick(12);
-        if (kind < 2) return ["null", nothing];
-        if (kind < 4) return lent ? ["one.clone()", tx] : generic ? ["given.pop()", tx | nothing] : [`new Tx(${d})`, tx];
-        if (kind < 6) return [`new K(${d})`, k];
-        if (kind < 7) return [`new P(${d})`, p];
-        if (kind < 9 && this.flags < 5) return generic ? [`some(${this.flag()}, ${this.flag()}, ${d})`, all & ~tx] : [`made(${this.flag()}, ${this.flag()}, ${d})`, all];
-        if (others.length === 0) return [`new K(${d})`, k];
+        if (kind < 2) {return ["null", nothing];}
+        if (kind < 4) {return lent ? ["one.clone()", tx] : generic ? ["given.pop()", tx | nothing] : [`new Tx(${d})`, tx];}
+        if (kind < 6) {return [`new K(${d})`, k];}
+        if (kind < 7) {return [`new P(${d})`, p];}
+        if (kind < 9 && this.flags < 5) {return generic ? [`some(${this.flag()}, ${this.flag()}, ${d})`, all & ~tx] : [`made(${this.flag()}, ${this.flag()}, ${d})`, all];}
+        if (others.length === 0) {return [`new K(${d})`, k];}
         const x = this.one(others), arms = env.get(x);
         env.set(x, gone);
         return this.pick(3) === 0 ? [`pass<${this.how.type}>(move(${x}))`, all] : [`move(${x})`, arms];
@@ -112,18 +112,18 @@ class Bodies {
     // Finishes what is in the place, if that is needed.
     finish(env, x, out) {
         const arms = env.get(x);
-        if ((arms & gone) !== 0 || (arms & tx) === 0 || this.how.lent || this.how.fresh && x.startsWith("this.")) return;
+        if ((arms & gone) !== 0 || (arms & tx) === 0 || this.how.lent || this.how.fresh && x.startsWith("this.")) {return;}
         env.set(x, arms & ~tx | gone);
-        if (this.how.generic) out.push(node("statement", `if (!is<K | P>(${x})) { if (${x} !== null) taken.push(move(${x})); }`));
-        else out.push(node("statement", this.pick(4) === 0 ? `put(move(${x}));` : `if (is<Tx>(${x})) move(${x}).end();`));
+        if (this.how.generic) {out.push(node("statement", `if (!is<K | P>(${x})) { if (${x} !== null) taken.push(move(${x})); }`));}
+        else {out.push(node("statement", this.pick(4) === 0 ? `put(move(${x}));` : `if (is<Tx>(${x})) move(${x}).end();`));}
     }
 
-    settle(env, out) { for (const x of [...env.keys()]) if (this.careful()) this.finish(env, x, out); }
+    settle(env, out) { for (const x of [...env.keys()]) {if (this.careful()) {this.finish(env, x, out);}} }
 
     // A condition, and the arms that are possible on both ways. `leaf` is one test in it, taken alone.
     condition(env, depth) {
         const kind = this.pick(depth > 0 ? 10 : 4), here = this.here(env);
-        if (here.length === 0 || kind === 3 && this.flags < 6) return { text: node("condition", this.flag()), ways: at => [at, at], leaf: null };
+        if (here.length === 0 || kind === 3 && this.flags < 6) {return { text: node("condition", this.flag()), ways: at => [at, at], leaf: null };}
         if (kind < 4) {
             const x = this.one(here), [name, arms] = this.one(this.arms), not = this.pick(2) === 0;
             const text = name === "null" ? `${x} ${not ? "!==" : "==="} null` : `${not ? "!" : ""}is<${name}>(${x})`;
@@ -131,7 +131,7 @@ class Bodies {
             return { text: node("condition", text), ways, leaf: ways };
         }
         const one = this.condition(env, depth - 1);
-        if (kind === 4) return { text: node("condition", "!(", one.text, ")"), ways: at => one.ways(at).reverse(), leaf: one.leaf };
+        if (kind === 4) {return { text: node("condition", "!(", one.text, ")"), ways: at => one.ways(at).reverse(), leaf: one.leaf };}
         const two = this.condition(env, depth - 1), leaf = this.pick(2) === 0 ? one.leaf ?? two.leaf : two.leaf ?? one.leaf;
         if (kind === 5 && this.flags < 6) {
             const ways = at => { const [a, b] = [one.ways(at), two.ways(at)]; return [either(a[0], b[0]), either(a[1], b[1])]; };
@@ -148,9 +148,9 @@ class Bodies {
     // Both ways of a condition. Sometimes it believes that one test decides alone. Then only the condition is wrong with the program.
     ways(env, condition) {
         const right = condition.ways(env);
-        if (condition.leaf === null || this.pick(3) !== 0) return right;
+        if (condition.leaf === null || this.pick(3) !== 0) {return right;}
         const other = condition.leaf(env), side = this.pick(2);
-        if (right[side] !== null && other[side] !== null) right[side] = other[side];
+        if (right[side] !== null && other[side] !== null) {right[side] = other[side];}
         return right;
     }
 
@@ -163,8 +163,8 @@ class Bodies {
             env = this.statement(env, depth, how, out, own);
         }
         if (env !== null) {
-            for (const x of own) if (this.careful()) this.finish(env, x, out);
-            for (const x of own) env.delete(x);
+            for (const x of own) {if (this.careful()) {this.finish(env, x, out);}}
+            for (const x of own) {env.delete(x);}
         }
         return [node("block", "{ ", ...out.flatMap(row => [row, " "]), "}"), env];
     }
@@ -173,11 +173,11 @@ class Bodies {
         const here = this.here(env), inner = depth > 0, kind = this.regions && (env.size === 0 || this.pick(2) === 0) ? this.one(leaving) : this.pick(36);
         const say = (...parts) => { out.push(node("statement", ...parts)); return env; };
         const arm = (at, to = how) => at === null ? [node("block", "{ }"), null] : this.block(at, depth - 1, to);
-        if (kind < 2 && this.locals < 4) return declaration(this, env, own, say);
-        if (kind < 8 && env.size > 0) return assignment(this, env, out, say);
+        if (kind < 2 && this.locals < 4) {return declaration(this, env, own, say);}
+        if (kind < 8 && env.size > 0) {return assignment(this, env, out, say);}
         if (kind < 14 && inner && (here.length > 0 || env.size === 0)) {
             const condition = this.condition(env, this.pick(3)), loop = this.pick(6) === 0, [yes, no] = this.ways(env, condition);
-            if (yes === null || no === null) return env;
+            if (yes === null || no === null) {return env;}
             if (loop) {
                 const i = `i${this.digit()}`, [body, end] = arm(yes, { ...how, loop: true });
                 say(`for (let ${i} = 0; ${i} < 3 && `, condition.text, `; ${i} += 1) `, body);
@@ -187,22 +187,22 @@ class Bodies {
             say("if (", condition.text, ") ", first, ...second === null ? [] : [node("optional", " else ", second)]);
             return either(one, two);
         }
-        if (kind < 17 && inner && here.length > 0) return this.choice(env, this.one(here), arm, say);
-        if (kind < 20 && inner) return this.region(env, depth, how, say);
+        if (kind < 17 && inner && here.length > 0) {return this.choice(env, this.one(here), arm, say);}
+        if (kind < 20 && inner) {return this.region(env, depth, how, say);}
         if (kind < 22 && inner) {
             const i = `i${this.digit()}`, each = this.pick(2) === 0;
-            if (each) this.settle(env, out);
+            if (each) {this.settle(env, out);}
             const [body, end] = arm(env, { ...how, loop: true });
             say(each ? `for (const ${i} of items(${this.digit()})) ` : `for (let ${i} = 0; ${i} < 2; ${i} += 1) `, body);
             return either(env, end);
         }
         if (kind === 22 && here.length > 0) {
             const x = this.one(here);
-            if (this.pick(2) === 0) return say(`look<${this.how.type}>(${x});`);
+            if (this.pick(2) === 0) {return say(`look<${this.how.type}>(${x});`);}
             say(`touch<${this.how.type}>(${x});`);
             return env.set(x, all);
         }
-        if (kind === 23) return say(`const o${this.digit()} = new K(${this.digits});`);
+        if (kind === 23) {return say(`const o${this.digit()} = new K(${this.digits});`);}
         if (kind === 24 && this.how.waits !== undefined && !how.last) {
             this.settle(env, out);
             return say(this.how.waits === "yield" ? this.one([`yield ${this.digit()};`, `yield* items(${this.digit()});`]) : this.flags < 6 ? `await later(${this.flag()}, ${this.digit()});` : "await none();");
@@ -210,18 +210,18 @@ class Bodies {
         if (kind < 28) {
             // Everything that can fail, also at the end of the scope.
             this.settle(env, out);
-            if (kind === 25) return say(this.pick(2) === 0 ? `const t${this.digit()} = start();` : `const b${this.digit()} = new Bad(${this.digits});`);
+            if (kind === 25) {return say(this.pick(2) === 0 ? `const t${this.digit()} = start();` : `const b${this.digit()} = new Bad(${this.digits});`);}
             if (kind === 26 && inner) { say(`throw new Error("${this.digit()}");`); return null; }
             return this.flags < 6 ? say(`maybe(${this.flag()}, ${this.digit()});`) : say(`record(${this.digit()});`);
         }
-        if (kind < 31 && inner) return this.leave(env, how, out, say);
+        if (kind < 31 && inner) {return this.leave(env, how, out, say);}
         if (kind === 31 && inner) {
             const [body, end] = arm(env);
             say(body);
             return end;
         }
-        if (kind === 36 && inner && this.how.leaves !== undefined && !how.last) return this.waiting(env, depth, how, say);
-        if (here.length > 0) this.finish(env, this.one(here), out);
+        if (kind === 36 && inner && this.how.leaves !== undefined && !how.last) {return this.waiting(env, depth, how, say);}
+        if (here.length > 0) {this.finish(env, this.one(here), out);}
         return env;
     }
 
@@ -249,10 +249,10 @@ class Bodies {
     choice(env, x, arm, say) {
         const left = names.filter(([, bit]) => (env.get(x) & bit) !== 0), parts = [];
         let end = null;
-        if (left.length < 2) return env;
+        if (left.length < 2) {return env;}
         left.sort(() => this.pick(3) - 1);
         // Nothing can ask for `T`.
-        if (this.how.generic) left.sort((a, b) => (a[1] === tx ? 1 : 0) - (b[1] === tx ? 1 : 0));
+        if (this.how.generic) {left.sort((a, b) => (a[1] === tx ? 1 : 0) - (b[1] === tx ? 1 : 0));}
         while (left.length > 0) {
             const group = left.splice(0, 1 + this.pick(2)), arms = group.reduce((sum, [, bit]) => sum | bit, 0);
             const rest = left.length === 0 && (this.how.generic || this.pick(2) === 0);
@@ -285,7 +285,7 @@ class Bodies {
 
     leave(env, how, out, say) {
         if (how.loop && this.pick(2) === 0) { say(this.one(["break;", "continue;"])); return null; }
-        if (this.how.leaves === undefined || how.last && !how.leaves) return env;
+        if (this.how.leaves === undefined || how.last && !how.leaves) {return env;}
         const [text] = this.how.leaves === "value" ? this.value(env, null) : [""];
         this.settle(env, out);
         say(`return${text === "" ? "" : ` ${text}`};`);
@@ -385,11 +385,11 @@ export function* programs(count, seed = 1, wanted = forms, fixture) {
         if (end !== null && !place.fresh) {
             const last = [];
             if (form === "object") {
-                for (const x of place.at) if ((end.get(x) & gone) !== 0) last.push(node("statement", `${x} = null;`));
-            } else bodies.settle(end, last);
+                for (const x of place.at) {if ((end.get(x) & gone) !== 0) {last.push(node("statement", `${x} = null;`));}}
+            } else {bodies.settle(end, last);}
             body.parts.splice(-1, 0, ...last.flatMap(row => [row, " "]));
         }
-        if (bodies.flags > 6) continue;
+        if (bodies.flags > 6) {continue;}
         done += 1;
         yield made(form, bodies, body, first);
     }
@@ -397,15 +397,15 @@ export function* programs(count, seed = 1, wanted = forms, fixture) {
 
 // Programs with less in them: without a statement, with the inside of one in its place, or with a part of a condition.
 function* smaller(part) {
-    if (typeof part === "string") return;
+    if (typeof part === "string") {return;}
     for (const [at, inner] of part.parts.entries()) {
-        if (typeof inner === "string") continue;
+        if (typeof inner === "string") {continue;}
         const put = (...rows) => node(part.kind, ...part.parts.slice(0, at), ...rows, ...part.parts.slice(at + 1));
-        if (inner.kind === "statement" || inner.kind === "optional") yield put();
+        if (inner.kind === "statement" || inner.kind === "optional") {yield put();}
         const blocks = row => row.parts.flatMap(next => typeof next === "string" ? [] : next.kind === "block" ? [next] : next.kind === "optional" ? blocks(next) : []);
-        if (inner.kind === "statement") for (const block of blocks(inner)) yield put(...block.parts.slice(1, -1));
-        if (inner.kind === "condition") for (const next of inner.parts) if (typeof next !== "string") yield put(next);
-        for (const next of smaller(inner)) yield put(next);
+        if (inner.kind === "statement") {for (const block of blocks(inner)) {yield put(...block.parts.slice(1, -1));}}
+        if (inner.kind === "condition") {for (const next of inner.parts) {if (typeof next !== "string") {yield put(next);}}}
+        for (const next of smaller(inner)) {yield put(next);}
     }
 }
 
@@ -416,7 +416,7 @@ export async function least(program, same) {
         again = false;
         for (const body of smaller(best.body)) {
             const next = best.with(body);
-            if (!await same(next)) continue;
+            if (!await same(next)) {continue;}
             best = next;
             again = true;
             break;

@@ -33,7 +33,7 @@ export class Storage {
 
     private known(table: Uint32Vector, slot: SlotId): ExpressionId {
         const position = table.at(slot.position);
-        if (position === 0) throw new Error("The slot has no storage yet");
+        if (position === 0) {throw new Error("The slot has no storage yet");}
         return new Id<Expression>(position - 1);
     }
 }

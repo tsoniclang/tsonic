@@ -9,7 +9,7 @@ export function statFile(fd: int32): int64[8] {
     // All-zero stat is valid on both targets. fstat writes at most one
     // complete record and retains no address. Only read it after success.
     let info = unsafe(() => zeroed<stat>());
-    if (unsafe(() => fstat(fd, info)) !== 0) throw IoError.last_os_error();
+    if (unsafe(() => fstat(fd, info)) !== 0) {throw IoError.last_os_error();}
     return [
         int64(info.st_mode), int64(info.st_size), int64(info.st_mtime), int64(info.st_mtime_nsec),
         int64(info.st_dev), int64(info.st_ino), int64(info.st_atime), int64(info.st_atime_nsec)
@@ -35,6 +35,6 @@ export function writeAt(fd: int32, data: Slice<uint8>, position: int64): uint32 
 function numberOf(fd: int32): int32 { return fd; }
 
 export function waitReady(fds: Slice<int32>, writing: Slice<boolean>, milliseconds: int32): uint32[] {
-    if (fds.len() === 0 || writing.len() !== fds.len()) throw new Error("Invalid poll set");
+    if (fds.len() === 0 || writing.len() !== fds.len()) {throw new Error("Invalid poll set");}
     return wait(fds, numberOf, writing, milliseconds);
 }

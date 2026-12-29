@@ -57,7 +57,7 @@ export function storeType(link: mut<Link>, inside: Id<Type>, keeps: boolean): Id
 
 // The origin of a loan: the wildcard, and in a struct its parameter.
 export function origin(link: mut<Link>, change: boolean): Id<Type> {
-    if (link.inside) return link.plain(change ? originChange : originRead);
+    if (link.inside) {return link.plain(change ? originChange : originRead);}
     return link.plain(change ? intrinsicChange : intrinsicRead);
 }
 
@@ -69,9 +69,9 @@ export function wildcard(link: Link, type: Id<Type>): boolean {
 export function usesOrigin(link: Link, type: Id<Type>, change: boolean): boolean {
     const row = link.tree.types.at(type);
     const name = row.name;
-    if (is<Intrinsic>(name) && name.name === (change ? intrinsicChange.name : intrinsicRead.name)) return true;
+    if (is<Intrinsic>(name) && name.name === (change ? intrinsicChange.name : intrinsicRead.name)) {return true;}
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        if (usesOrigin(link, link.tree.types.item(row.inputs, i), change)) return true;
+        if (usesOrigin(link, link.tree.types.item(row.inputs, i), change)) {return true;}
     }
     return false;
 }
@@ -110,10 +110,10 @@ function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId): Id<Ty
 export function valueType(link: mut<Link>, type: TypeId): Id<Type> {
     if (link.gpu.device !== null) {
         const projected = link.gpu.forms.lookup(type.position, 0);
-        if (projected !== null) return new Id<Type>(projected);
+        if (projected !== null) {return new Id<Type>(projected);}
     }
     const known = link.knownType(type, formValue);
-    if (known !== null) return known;
+    if (known !== null) {return known;}
     const result = made(link, type);
     link.setType(type, formValue, result);
     return result;
@@ -133,15 +133,15 @@ export function workerResult(link: mut<Link>, type: TypeId): Id<Type> {
 
 function made(link: mut<Link>, type: TypeId): Id<Type> {
     const carrier = link.program.types.carrier(type);
-    if (carrier !== null) return carrierType(link, carrier);
+    if (carrier !== null) {return carrierType(link, carrier);}
     const name = typeName(link.program, type);
-    if (name !== null) return is<RuntimeName>(name) ? link.runtimeType(name) : link.plain(name);
+    if (name !== null) {return is<RuntimeName>(name) ? link.runtimeType(name) : link.plain(name);}
     const arm = onlyArm(link.program, type);
     if (arm !== null) {
         const inside = armType(link, arm);
         return typeOf1(link, intrinsicOptional, inside);
     }
-    if (ownStruct(link.program, type)) return structType(link, type);
+    if (ownStruct(link.program, type)) {return structType(link, type);}
     if (foreignClassName(link.program, type) !== null) {
         const layout: borrow<ClassLayout | null> = link.program.classLayout(type);
         if (layout !== null && (layout.form.runtime ?? "") === "thread.handle") {
@@ -172,22 +172,22 @@ function made(link: mut<Link>, type: TypeId): Id<Type> {
 }
 
 function container(link: mut<Link>, type: TypeId, kind: Kind): Id<Type> {
-    if (kind.same(kindCallable) || kind.same(kindInterface)) return structType(link, type);
+    if (kind.same(kindCallable) || kind.same(kindInterface)) {return structType(link, type);}
     if (kind.same(kindSequence)) {
         const binding = link.struct(type);
         return link.plain(binding);
     }
-    if (kind.same(kindArray)) return arrayType(link, type);
+    if (kind.same(kindArray)) {return arrayType(link, type);}
     const first = link.program.types.argument(type, 0);
     const inside = valueType(link, first);
-    if (kind.same(kindList)) return typeOf1(link, intrinsicList, inside);
+    if (kind.same(kindList)) {return typeOf1(link, intrinsicList, inside);}
     return resource(link, kind, inside);
 }
 
 function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
     const element = link.program.types.argument(type, 0);
     const size = link.program.types.size(link.program.types.extent(type));
-    if (size === null) throw new Error("An array without a number of elements");
+    if (size === null) {throw new Error("An array without a number of elements");}
     const count = link.plain(new CountName(size));
     // Mojo refuses a struct with an array of itself, also if the array has no element.
     const itself = size === 0 && link.layout.releasing.group(type) !== null;
@@ -203,16 +203,16 @@ function resource(link: mut<Link>, kind: Kind, inside: Id<Type>): Id<Type> {
         }
         return runtime1(link, runtimeTask, inside);
     }
-    if (kind.same(kindAsyncSequence)) return runtime1(link, runtimeAsyncSequence, inside);
+    if (kind.same(kindAsyncSequence)) {return runtime1(link, runtimeAsyncSequence, inside);}
     throw new Error("A type without a form in Mojo");
 }
 
 // The type of a loan everywhere except in an input.
 export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     // A device pointer targets the projected value. Do not share its type with a loan from the host.
-    if (link.gpu.device !== null && link.gpu.forms.lookup(type.position, 0) !== null) return lent(link, type, change);
+    if (link.gpu.device !== null && link.gpu.forms.lookup(type.position, 0) !== null) {return lent(link, type, change);}
     const known = link.knownType(type, change ? formChange : formRead);
-    if (known !== null) return known;
+    if (known !== null) {return known;}
     const result = lent(link, type, change);
     link.setType(type, change ? formChange : formRead, result);
     return result;
@@ -220,7 +220,7 @@ export function loanType(link: mut<Link>, type: TypeId, change: boolean): Id<Typ
 
 function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
     const form = loanForm(link.program, type, change);
-    if (form.same(loanValue)) return valueType(link, type);
+    if (form.same(loanValue)) {return valueType(link, type);}
     const from = origin(link, change);
     if (form.same(loanView)) {
         const item = link.program.types.argument(type, 0);
@@ -239,22 +239,22 @@ function lent(link: mut<Link>, type: TypeId, change: boolean): Id<Type> {
             return typeOf1(link, binding, from);
         }
     }
-    if (form.same(loanUnion)) return runtime1(link, runtimeUnionLoan, from);
-    if (form.same(loanWide)) return runtime1(link, runtimeWideLoan, from);
+    if (form.same(loanUnion)) {return runtime1(link, runtimeUnionLoan, from);}
+    if (form.same(loanWide)) {return runtime1(link, runtimeWideLoan, from);}
     const target = valueType(link, type);
     return typeOf2(link, intrinsicPointer, target, from);
 }
 
 // The type of what is in a slot, a field, a capture or a result.
 export function contentType(link: mut<Link>, type: TypeId, content: PassingMode): Id<Type> {
-    if (content.owned() || link.gpu.registerRead(type, content)) return valueType(link, type);
+    if (content.owned() || link.gpu.registerRead(type, content)) {return valueType(link, type);}
     return loanType(link, type, content.mutable());
 }
 
 // How an input is passed.
 export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): SignatureInput {
-    if (content.owned()) return new SignatureInput(conventionOwn, valueType(link, type));
-    if (link.gpu.registerRead(type, content)) return new SignatureInput(conventionRead, valueType(link, type));
+    if (content.owned()) {return new SignatureInput(conventionOwn, valueType(link, type));}
+    if (link.gpu.registerRead(type, content)) {return new SignatureInput(conventionRead, valueType(link, type));}
     const change = content.mutable();
     const form = loanForm(link.program, type, change);
     if (form.whole || (!change && link.layout.loans.cell(type))) {
@@ -264,19 +264,19 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
         return new SignatureInput(view ? conventionOwn : conventionRead, loanType(link, type, change));
     }
     let convention: Convention = change ? conventionChange : conventionRead;
-    if (!change && link.layout.loans.keeps(type)) convention = conventionPlace;
+    if (!change && link.layout.loans.keeps(type)) {convention = conventionPlace;}
     return new SignatureInput(convention, valueType(link, type));
 }
 
 export function loopInput(link: mut<Link>): SignatureInput {
     const executor = link.layout.selected.driver.executor;
-    if (executor !== null) return new SignatureInput(conventionRead, valueType(link, executor));
+    if (executor !== null) {return new SignatureInput(conventionRead, valueType(link, executor));}
     return new SignatureInput(conventionChange, link.runtimeType(runtimeLoop));
 }
 
 // Null for a function that gives nothing.
 export function resultType(link: mut<Link>, type: TypeId, owned: boolean, change: boolean): Id<Type> | null {
-    if (link.program.types.kind(type).same(kindVoid)) return null;
+    if (link.program.types.kind(type).same(kindVoid)) {return null;}
     return owned ? valueType(link, type) : loanType(link, type, change);
 }
 

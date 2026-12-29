@@ -103,7 +103,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
 
     arity(): uint32 {
         const meaning = this.meaning;
-        if (!is<Library>(meaning)) throw new Error("Expected library declaration");
+        if (!is<Library>(meaning)) {throw new Error("Expected library declaration");}
         return meaning.arity();
     }
 
@@ -179,31 +179,31 @@ export class CoreDeclaration implements ImplicitlyCopyable {
 }
 
 export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | null {
-    if (binding === null) return null;
+    if (binding === null) {return null;}
     const meaning = binding.meaning;
-    if (is<Decoration | CoreMarker | Primitive>(meaning)) return null;
-    if (is<Operation>(meaning) && !binding.isCharacter() && !meaning.same(comptimeOperation)) return null;
+    if (is<Decoration | CoreMarker | Primitive>(meaning)) {return null;}
+    if (is<Operation>(meaning) && !binding.isCharacter() && !meaning.same(comptimeOperation)) {return null;}
     return binding;
 }
 
 export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | null {
-    if (binding === null) return null;
+    if (binding === null) {return null;}
     const meaning = binding.meaning;
-    if (binding.isQuotedAccess()) return binding;
-    if (is<Library>(meaning)) return meaning.constructible() ? binding : null;
+    if (binding.isQuotedAccess()) {return binding;}
+    if (is<Library>(meaning)) {return meaning.constructible() ? binding : null;}
     return is<Qualifier>(meaning) || binding.isCapability() ? null : binding;
 }
 
 function spelling(meaning: Meaning): string {
-    if (is<NumericDomain>(meaning)) return meaning.name();
-    if (is<Library>(meaning)) return meaning.name();
-    if (is<Primitive>(meaning)) return meaning.name;
-    if (is<Operation>(meaning)) return meaning.name;
-    if (is<CoreMarker>(meaning)) return meaning.name;
-    if (is<Qualifier>(meaning)) return meaning.name;
-    if (is<Decoration>(meaning)) return meaning.name;
-    if (is<TransferCapability>(meaning)) return meaning.name;
-    if (is<PlainCapability>(meaning)) return meaning.name;
+    if (is<NumericDomain>(meaning)) {return meaning.name();}
+    if (is<Library>(meaning)) {return meaning.name();}
+    if (is<Primitive>(meaning)) {return meaning.name;}
+    if (is<Operation>(meaning)) {return meaning.name;}
+    if (is<CoreMarker>(meaning)) {return meaning.name;}
+    if (is<Qualifier>(meaning)) {return meaning.name;}
+    if (is<Decoration>(meaning)) {return meaning.name;}
+    if (is<TransferCapability>(meaning)) {return meaning.name;}
+    if (is<PlainCapability>(meaning)) {return meaning.name;}
     return meaning.name;
 }
 
@@ -312,7 +312,7 @@ export class CoreCatalog {
     private declare(this: mut<CoreCatalog>, meaning: Meaning, home: string): void {
         const name = spelling(meaning);
         const slot = this.names.intern(name);
-        if (slot === null || slot !== this.declarations.count()) throw new Error("Duplicate core declaration");
+        if (slot === null || slot !== this.declarations.count()) {throw new Error("Duplicate core declaration");}
         this.declarations.add(new CoreDeclaration(new Id<CoreDeclaration>(slot), name, meaning, home));
     }
 

@@ -47,7 +47,7 @@ export class Fields {
 
     assemble(tree: mut<Tree>, program: Program, frame: Frame, open: Begin, out: mut<IdList<Statement>>): void {
         const count = rowCount(this.parts);
-        if (count === 0) throw new Error("Missing construction inputs");
+        if (count === 0) {throw new Error("Missing construction inputs");}
         const last = rowAt(this.parts, count - 1).position;
         let fields = new IdList<Initializer>();
         let step: uint32 = 0;
@@ -69,6 +69,6 @@ export class Fields {
         const object = new ObjectValue(frame.layout.structs.path(open.type), tree.initializers.run(fields), identity(program, open.type));
         const result = tree.expressions.add(object);
         out.append(tree.addStatement(new Assign(frame.name(open.result), result)));
-        for (let i = step; i < this.work.count(); i += 1) out.append(this.work.at(i));
+        for (let i = step; i < this.work.count(); i += 1) {out.append(this.work.at(i));}
     }
 }

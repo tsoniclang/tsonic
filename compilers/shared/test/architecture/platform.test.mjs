@@ -240,7 +240,7 @@ function wideCases() {
     const cases = [];
     function wide(n) {
         const words = [];
-        for (let m = n < 0n ? -n : n; m; m >>= 32n) words.push(Number(m % base));
+        for (let m = n < 0n ? -n : n; m; m >>= 32n) {words.push(Number(m % base));}
         return `new Wide([${words.join(",")}], ${n < 0n})`;
     }
     for (const [a, b] of [

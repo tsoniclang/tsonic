@@ -29,16 +29,16 @@ export async function commandSources() {
     const frontend = await portable(), sources = new Map();
     const modules = new Set(frontend.spec.modules.map(row => row.source));
     const add = (path, bytes, native = null) => sources.set(path, { text: placed(path, bytes.toString()), native });
-    for (const { path, bytes } of frontend.files) add("frontend/" + path, bytes, modules.has(path) ? platform : null);
+    for (const { path, bytes } of frontend.files) {add("frontend/" + path, bytes, modules.has(path) ? platform : null);}
     await backendSources((path, bytes, external) => add("backend/" + path, bytes, external ? platform : null), () => {});
     for (const path of (await readdir(shared, { recursive: true })).map(slashed)) {
-        if (path.endsWith(".ts")) add("command/" + path, await readFile(join(shared, path)));
+        if (path.endsWith(".ts")) {add("command/" + path, await readFile(join(shared, path)));}
     }
-    for (const [folder, directory] of [["command", "command"], ["libraries", "reader"]]) for (const name of (await readdir(join(root, directory))).filter(name => name.endsWith(".ts"))) {
+    for (const [folder, directory] of [["command", "command"], ["libraries", "reader"]]) {for (const name of (await readdir(join(root, directory))).filter(name => name.endsWith(".ts"))) {
         const file = join(root, directory, name);
         const path = "backend/" + folder + "/" + name;
         add(path, await readFile(file), hosts.get(path) ?? null);
-    }
+    }}
     return sources;
 }
 
@@ -55,7 +55,7 @@ export async function nativeSources() {
     bodies.set("backend/libraries/bytes.ts", await readFile(join(root, "host/backend/bytes.ts"), "utf8"));
     for (const [path, body] of bodies) {
         const addition = path === "frontend/platform/units.ts" || path === "frontend/platform/bitcast.ts";
-        if (files.has(path) === addition) throw Error("Unexpected compiler module " + path);
+        if (files.has(path) === addition) {throw Error("Unexpected compiler module " + path);}
         files.set(path, { text: placed(path, body), native: null });
     }
     return files;
@@ -83,20 +83,20 @@ export async function commandPackage(directory, reader = null) {
     if (reader !== null) {
         const host = "backend/command/host-command.ts";
         const projection = "backend/command/reader.ts";
-        if (sources.has(host) || sources.has(projection)) throw new Error("Duplicate service command module");
+        if (sources.has(host) || sources.has(projection)) {throw new Error("Duplicate service command module");}
         const entry = await readFile(new URL("./host-command.ts", import.meta.url), "utf8");
         sources.set(host, { text: placed(host, entry), native: null });
         sources.set(projection, { text: placed(projection, await readFile(reader, "utf8")), native: null });
         main = "src/" + host;
     }
     await forNode(write, output);
-    for (const [path, { text }] of sources) await write("src/" + path, text);
+    for (const [path, { text }] of sources) {await write("src/" + path, text);}
     const settings = { main, autoImport: ["lang:all"], targets: ["js"] };
     await write("tsonic.json", JSON.stringify(settings) + "\n");
     return { output, sources, settings };
 }
 
 if (import.meta.main) {
-    if (process.argv.length !== 3) throw new Error("Usage: node build/command-package.mjs NEW_DIRECTORY");
+    if (process.argv.length !== 3) {throw new Error("Usage: node build/command-package.mjs NEW_DIRECTORY");}
     await commandPackage(resolve(process.argv[2]));
 }

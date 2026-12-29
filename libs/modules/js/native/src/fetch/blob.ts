@@ -28,7 +28,7 @@ class ByteRange implements Clone {
 }
 
 async function* chunks(range: owned<ByteRange>): AsyncSequence<uint8[]> {
-    if (range.start !== range.end) yield range.bytes();
+    if (range.start !== range.end) {yield range.bytes();}
 }
 
 export class Blob implements Clone {

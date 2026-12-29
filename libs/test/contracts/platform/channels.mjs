@@ -87,7 +87,7 @@ function take(functions, names, ticket, expected) {
         live = false;
         assert.equal(functions[names.finish](slot, turn), 3);
     } finally {
-        if (live) assert.equal(functions[names.release](slot, turn), 0);
+        if (live) {assert.equal(functions[names.release](slot, turn), 0);}
     }
 }
 
@@ -127,7 +127,7 @@ function receiveFile(entry, port, calls, claim, commit) {
         unavailable();
         assert.equal((commit ? calls.finish : calls.release)(slot, turn), 0);
         pending = false;
-        if (!commit) return unavailable();
+        if (!commit) {return unavailable();}
         try {
             const stat = Buffer.alloc(64);
             assert.equal(entry("fs", "statFile")(key, 16n, stat, 64n), 0);
@@ -136,7 +136,7 @@ function receiveFile(entry, port, calls, claim, commit) {
             calls.close(key);
         }
     } finally {
-        if (pending) assert.equal(calls.release(slot, turn), 0);
+        if (pending) {assert.equal(calls.release(slot, turn), 0);}
     }
 }
 

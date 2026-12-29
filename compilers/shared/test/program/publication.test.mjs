@@ -279,7 +279,7 @@ test("P3 a wait in a finalizer keeps just the loans needed on each arrival", () 
         const loans = facts.live.rows.filter(row => row.supports.count > 0);
         assert.equal(facts.frames.rows.length, 2);
         assert.deepEqual(loans.map(row => row.supports.count), [1, 1]);
-        for (const row of loans) row.supports.count = 0;
+        for (const row of loans) {row.supports.count = 0;}
     });
     damage(program, "both", (_, facts) => {
         // Keep both backing slots, the holder and the union. Exchange just the arrivals.

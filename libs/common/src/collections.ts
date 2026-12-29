@@ -20,7 +20,7 @@ export class Map<K extends Key, V> {
 
     get<U extends NonNull>(this: Map<K, U>, key: K): borrow<U | null, this> {
         const link = this.rows.find(key);
-        if (link === null) return null;
+        if (link === null) {return null;}
         return this.rows.row(link).value;
     }
 

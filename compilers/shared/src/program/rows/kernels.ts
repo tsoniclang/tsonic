@@ -132,7 +132,7 @@ export class Kernels {
     fixed(environment: uint32, slot: SlotId): uint32 | null {
         for (let key = environment; key !== 0; ) {
             const binding = rowAt(this.bindings, key - 1);
-            if (binding.slot.same(slot)) return binding.fixed;
+            if (binding.slot.same(slot)) {return binding.fixed;}
             key = binding.rest;
         }
         return null;

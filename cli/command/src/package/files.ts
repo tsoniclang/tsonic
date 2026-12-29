@@ -49,12 +49,12 @@ export function withoutEnding(path: string): string { return between(path, "", e
 
 // The module that the file of a target stands for, or `null` for the path of an ordinary module.
 export function original(settings: Settings, path: string): Stand | null {
-    if (!path.endsWith(ending)) return null;
+    if (!path.endsWith(ending)) {return null;}
     const name = withoutEnding(path);
     for (const target of settings.targets.names) {
         const parts = replaced(settings.layout.files, "{target}", target).split("{path}");
         const module = between(name, parts[0], parts[1]);
-        if (module !== null) return new Stand(module + ending, target);
+        if (module !== null) {return new Stand(module + ending, target);}
     }
     return null;
 }
@@ -73,13 +73,13 @@ export class Located {
 }
 
 export function locate(owner: Package, module: string, target: string): Located | null {
-    if (!module.endsWith(ending) || original(owner.settings, module) !== null) return null;
+    if (!module.endsWith(ending) || original(owner.settings, module) !== null) {return null;}
     const folder = owner.sources();
     const common = join(folder, module);
-    if (declaration(common)) return null;
+    if (declaration(common)) {return null;}
     const own = join(folder, patterned(owner.settings.layout.files, target, withoutEnding(module)) + ending);
     const present = isFile(common);
-    if (!isFile(own)) return present ? new Located(common, false, null) : null;
+    if (!isFile(own)) {return present ? new Located(common, false, null) : null;}
     return new Located(own, true, present ? common : null);
 }
 
@@ -96,9 +96,9 @@ export function checkInternal(owner: Package, findings: mut<Findings>): void {
         const module = row.text + ending;
         let present = original(settings, module) === null && isFile(join(owner.sources(), module));
         for (const target of settings.targets.names) {
-            if (isFile(join(owner.sources(), patterned(settings.layout.files, target, row.text)) + ending)) present = true;
+            if (isFile(join(owner.sources(), patterned(settings.layout.files, target, row.text)) + ending)) {present = true;}
         }
-        if (!present) findings.at(settings.file, "SET03", row.at, `There is no file for the module ${module}.`);
+        if (!present) {findings.at(settings.file, "SET03", row.at, `There is no file for the module ${module}.`);}
     }
 }
 
@@ -110,19 +110,19 @@ export function modulesOf(owner: Package, target: string): string[] {
     const written = join(owner.folder, owner.settings.layout.output);
     while (true) {
         const folder = folders.pop();
-        if (folder === null) return move(modules);
+        if (folder === null) {return move(modules);}
         for (const name of readdirSync(join(owner.sources(), folder))) {
             const local = joined(folder, name);
             const path = join(owner.sources(), local);
             if (isFolder(path)) {
-                if (name !== "node_modules" && !name.startsWith(".") && path !== written) folders.add(local);
+                if (name !== "node_modules" && !name.startsWith(".") && path !== written) {folders.add(local);}
                 continue;
             }
-            if (!name.endsWith(ending) || declaration(path)) continue;
+            if (!name.endsWith(ending) || declaration(path)) {continue;}
             const stand = original(owner.settings, local);
-            if (stand !== null && stand.target !== target) continue;
+            if (stand !== null && stand.target !== target) {continue;}
             const module = stand === null ? local : stand.module;
-            if (known.add(module)) modules.add(module);
+            if (known.add(module)) {modules.add(module);}
         }
     }
 }

@@ -20,6 +20,6 @@ export class Case {
 export function include(cases: mut<List<Case>>, index: mut<PairIndex>, scope: uint32, start: StartId, answer: Possible): void {
     const at = rowCount(cases);
     const saved = index.insert(scope, answer.route.position, at);
-    if (saved === null) appendRow(cases, new Case(at, answer));
+    if (saved === null) {appendRow(cases, new Case(at, answer));}
     editRow(cases, saved ?? at).starts.append(start);
 }

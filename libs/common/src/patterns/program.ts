@@ -167,10 +167,10 @@ export class Pattern {
 export function groupIndex(names: Slice<Name>, count: uint32, key: string | uint32): uint32 {
     switch (key) {
         case is<uint32>:
-            if (key <= count) return key;
+            if (key <= count) {return key;}
         case is<string>:
             for (const entry of names) {
-                if (entry.key === key) return entry.index;
+                if (entry.key === key) {return entry.index;}
             }
     }
     throw new Error("The pattern has no such group");

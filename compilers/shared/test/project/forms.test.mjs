@@ -27,7 +27,7 @@ test("a file for all targets needs a module with the same logical path", () => {
     assert.notEqual(check(project => { add(project, "p.ts", "p.ts", text, true); add(project, "p.t.ts", "p.ts", text); }).program, null);
     const other = check(project => { add(project, "p.t.ts", "p.ts", text); add(project, "q.ts", "q.ts", text, true); });
     assert.deepEqual(other.issue, ["IN10", "form"]);
-    const second = check(project => { for (const name of ["p.ts", "o.ts"]) add(project, name, "p.ts", text, true); add(project, "p.t.ts", "p.ts", text); });
+    const second = check(project => { for (const name of ["p.ts", "o.ts"]) {add(project, name, "p.ts", text, true);} add(project, "p.t.ts", "p.ts", text); });
     assert.deepEqual(second.issue, ["IN10", "form"]);
 });
 

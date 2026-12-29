@@ -11,7 +11,7 @@ function numbers(segment) {
         assert.notEqual(digit, -1, "no digit: " + letter);
         value |= BigInt(digit & 31) << shift;
         shift += 5n;
-        if (digit >= 32) continue;
+        if (digit >= 32) {continue;}
         found.push(Number(value & 1n ? -(value >> 1n) : value >> 1n));
         value = shift = 0n;
     }
@@ -29,7 +29,7 @@ export function decoded(mappings) {
             assert.ok(parts.length === 1 || parts.length === 4, segment);
             assert.ok(at + parts[0] >= at, "a segment before the last one");
             at += parts[0];
-            if (parts.length === 1) return { column: at, source: null };
+            if (parts.length === 1) {return { column: at, source: null };}
             index += parts[1];
             assert.ok(index >= 0);
             line += parts[2];

@@ -52,11 +52,11 @@ export class JavaScriptRequest {
                 this.externals.append(id);
                 this.providerUses.append(i);
             } else if (row.reason === "Code") {
-                if (is<Id<InstanceKey>>(id)) this.bodies.append(selection.bodies.instance(id));
-                if (is<Id<ClosureKey>>(id)) this.bodies.append(selection.bodies.closure(id));
+                if (is<Id<InstanceKey>>(id)) {this.bodies.append(selection.bodies.instance(id));}
+                if (is<Id<ClosureKey>>(id)) {this.bodies.append(selection.bodies.closure(id));}
             } else if (row.reason === "Link") {
-                if (is<Id<InstanceKey>>(id)) this.linkedInstances.replace(id.position, 1);
-                if (is<Id<ModuleConstantKey>>(id)) this.linkedConstants.replace(id.position, 1);
+                if (is<Id<InstanceKey>>(id)) {this.linkedInstances.replace(id.position, 1);}
+                if (is<Id<ModuleConstantKey>>(id)) {this.linkedConstants.replace(id.position, 1);}
             }
         }
         let report = new Report();
@@ -82,7 +82,7 @@ export class PreparationIssue implements ImplicitlyCopyable {
 export function prepare(program: Program, choices: JavaScriptChoices): origins<JavaScriptRequest | PreparationIssue, program> {
     const providers = reportProviders(program, choices.report.factory);
     const answer = selectWithProviders(program, choices.rows, providers);
-    if (is<ProviderIssue>(answer)) return new PreparationIssue(null, answer.reason);
-    if (is<SelectionIssue>(answer)) return new PreparationIssue(answer.position, answer.reason);
+    if (is<ProviderIssue>(answer)) {return new PreparationIssue(null, answer.reason);}
+    if (is<SelectionIssue>(answer)) {return new PreparationIssue(answer.position, answer.reason);}
     return new JavaScriptRequest(program, move(answer), choices.report);
 }

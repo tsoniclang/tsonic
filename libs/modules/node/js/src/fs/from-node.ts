@@ -29,7 +29,7 @@ export function toStats(found: NodeStats): Stats {
 
 export function toDirent(entry: NodeDirent): Dirent {
     const name = entry.name();
-    if (!is<string>(name)) throw new Error("ERR_INVALID_ARG_TYPE: A UTF-8 directory entry must have a text name");
+    if (!is<string>(name)) {throw new Error("ERR_INVALID_ARG_TYPE: A UTF-8 directory entry must have a text name");}
     return new Dirent(
         name, entry.parentPath(), entry.isFile(), entry.isDirectory(),
         entry.isSymbolicLink(), entry.isFIFO(), entry.isSocket(),
@@ -59,7 +59,7 @@ export function toDirents(records: NodeDirent[]): Dirent[] {
 }
 
 export function validateMode(mode: uint32): void {
-    if (mode > 2147483647) throw new Error("ERR_OUT_OF_RANGE: The mode must fit a signed 32-bit integer");
+    if (mode > 2147483647) {throw new Error("ERR_OUT_OF_RANGE: The mode must fit a signed 32-bit integer");}
 }
 
 export function validateLength(length: int64): void {

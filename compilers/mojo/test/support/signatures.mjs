@@ -77,7 +77,7 @@ for (const [kind, type, needs, held] of kinds) {
     for (const [place, library] of places) {
         const source = needs + library(type, held ? `origins<${type}, x>` : type);
         const name = `${kind} as ${place}`;
-        if (kind === "slice" && !lent.test(place)) refusedSignatures.push({ name, source, expected: rejected(place, source) });
-        else signatures.push({ name, source });
+        if (kind === "slice" && !lent.test(place)) {refusedSignatures.push({ name, source, expected: rejected(place, source) });}
+        else {signatures.push({ name, source });}
     }
 }

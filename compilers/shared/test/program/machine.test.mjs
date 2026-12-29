@@ -21,7 +21,7 @@ const names = [
 ];
 
 test("each closed machine action has a valid call and rejects missing or extra operands", () => {
-    for (const [index, name] of names.entries()) assert.equal(client.validFixture(index), true, name);
+    for (const [index, name] of names.entries()) {assert.equal(client.validFixture(index), true, name);}
     assert.equal(client.validFixture(names.length), false);
 });
 
@@ -44,6 +44,6 @@ test("driver references stay in their own tables and a raw obligation needs no e
 });
 
 test("an element end selects the hook, its external and the executor of the caller", () => {
-    for (const name of ["End", "Clear", "Resize", "Cell"]) assert.equal(client.endDemand(name), 7, name);
-    for (const name of ["Take", "Transfer"]) assert.equal(client.endDemand(name), 0, name);
+    for (const name of ["End", "Clear", "Resize", "Cell"]) {assert.equal(client.endDemand(name), 7, name);}
+    for (const name of ["Take", "Transfer"]) {assert.equal(client.endDemand(name), 0, name);}
 });

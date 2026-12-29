@@ -68,14 +68,14 @@ export class Relocation {
 
     type(id: TypeId): TypeId {
         const result = this.types.lookup(id.position, 0);
-        if (result === null) throw new Error("Missing type projection");
+        if (result === null) {throw new Error("Missing type projection");}
         return new Id<TypeRow>(result);
     }
 
     // From the position of the `ast` parameter to the row.
     quotation(id: QuotationId): QuotationId {
         const first = this.quotes;
-        if (first === null) throw new Error("Missing arrows of an instance");
+        if (first === null) {throw new Error("Missing arrows of an instance");}
         return new Id<Quotation>(first.position + id.position);
     }
 
@@ -87,13 +87,13 @@ export class Relocation {
 
     instance(id: InstanceId): InstanceId {
         const result = this.targets.lookup(id.position, 0);
-        if (result === null) throw new Error("Missing application projection");
+        if (result === null) {throw new Error("Missing application projection");}
         return new Id<InstanceKey>(result);
     }
 
     external(id: ExternalId): ExternalId {
         const result = this.externals.lookup(id.position, 0);
-        if (result === null) throw new Error("Missing external operation");
+        if (result === null) {throw new Error("Missing external operation");}
         return new Id<ExternalKey>(result);
     }
 
@@ -109,8 +109,8 @@ export class Relocation {
     }
 
     supply(this: mut<Relocation>, target: EvaluationTarget, answer: ConstantId | ModuleConstantId): void {
-        if (is<Id<ModuleConstantKey>>(answer)) this.answers.insert(target.fragment.position, 1, answer.position);
-        else this.answers.insert(target.fragment.position, 0, answer.position);
+        if (is<Id<ModuleConstantKey>>(answer)) {this.answers.insert(target.fragment.position, 1, answer.position);}
+        else {this.answers.insert(target.fragment.position, 0, answer.position);}
     }
 
     // Whether the function of this `code` is there already.
@@ -126,15 +126,15 @@ export class Relocation {
     answer(target: EvaluationTarget): ConstantId | ModuleConstantId | null {
         const node = target.fragment.position;
         const known = this.answers.lookup(node, 0);
-        if (known !== null) return new Id<Constant>(known);
+        if (known !== null) {return new Id<Constant>(known);}
         const pending = this.answers.lookup(node, 1);
-        if (pending === null && target.made) return null;
-        if (pending === null) throw new Error("Missing result of a required expression");
+        if (pending === null && target.made) {return null;}
+        if (pending === null) {throw new Error("Missing result of a required expression");}
         return new Id<ModuleConstantKey>(pending);
     }
 
     private remember(this: mut<Relocation>, position: uint32, owner: uint32, bits: NumericBits): void {
-        if (this.numbers.insert(position, owner, rowCount(this.bits)) === null) appendRow(this.bits, bits);
+        if (this.numbers.insert(position, owner, rowCount(this.bits)) === null) {appendRow(this.bits, bits);}
     }
 
     private remembered(position: uint32, owner: uint32): NumericBits | null {
@@ -152,7 +152,7 @@ export class Relocation {
     constantValue(id: ModuleConstantId): NumericBits | null { return this.remembered(id.position, ofModule); }
 
     captured(this: mut<Relocation>, arrow: ClosureId, position: uint32, bits: NumericBits): void {
-        if (this.captures.insert(arrow.position, position, rowCount(this.bits)) === null) appendRow(this.bits, bits);
+        if (this.captures.insert(arrow.position, position, rowCount(this.bits)) === null) {appendRow(this.bits, bits);}
     }
 
     captureValue(position: uint32): NumericBits | null {
@@ -163,7 +163,7 @@ export class Relocation {
 
     private constant(id: ConstantId): ConstantId {
         const result = this.constants.lookup(id.position, 0);
-        if (result === null) throw new Error("Constant outside of the instance");
+        if (result === null) {throw new Error("Constant outside of the instance");}
         return new Id<Constant>(result);
     }
 
@@ -172,13 +172,13 @@ export class Relocation {
             const made = this.answers.lookup(id.fragment.position, 2);
             return made === null ? id : new Id<InstanceKey>(made);
         }
-        if (is<Id<ClosureKey>>(id)) return this.closure(id);
+        if (is<Id<ClosureKey>>(id)) {return this.closure(id);}
         return this.declared(id);
     }
 
     closure(id: ClosureId): ClosureId {
         const result = this.closures.lookup(id.position, 0);
-        if (result === null) throw new Error("Arrow outside of the instance");
+        if (result === null) {throw new Error("Arrow outside of the instance");}
         return new Id<ClosureKey>(result);
     }
 
@@ -187,18 +187,18 @@ export class Relocation {
 
     // Resolve pending order terms through the template's ordinary type projection.
     projectOrder(types: Types, value: OrderArgument): MemoryOrder {
-        if (is<MemoryOrder>(value)) return value;
+        if (is<MemoryOrder>(value)) {return value;}
         return new MemoryOrder(types.staticValue(this.type(value)).bits.word3);
     }
 
     copy(type: TypeId): InstanceId | null {
         const entry = this.copies.lookup(type.position, 0);
-        if (entry === null) throw new Error("Unresolved explicit copy");
+        if (entry === null) {throw new Error("Unresolved explicit copy");}
         return entry === 0 ? null : new Id<InstanceKey>(entry - 1);
     }
 
     target(types: Types, target: Target): Target {
-        if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) return this.declared(target);
+        if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) {return this.declared(target);}
         if (is<MachineTarget>(target)) {
             const op = target.operation;
             const view = target.view;
@@ -219,8 +219,8 @@ export class Relocation {
             const known = target.known;
             return new ValueTarget(this.taken(target.callee), known === null ? null : this.known(known), target.exclusive);
         }
-        if (is<RequirementTarget>(target)) return this.witnesses.at(target);
-        if (is<EvaluationTarget>(target)) throw new Error("Unresolved open call");
+        if (is<RequirementTarget>(target)) {return this.witnesses.at(target);}
+        if (is<EvaluationTarget>(target)) {throw new Error("Unresolved open call");}
         return target;
     }
 
@@ -228,23 +228,23 @@ export class Relocation {
         if (is<TypeKeyConstant>(row)) {
             const type = this.type(row.type);
             const subject = this.type(row.subject);
-            if (types.open(subject)) throw new Error("Unresolved type identity");
+            if (types.open(subject)) {throw new Error("Unresolved type identity");}
             return new ScalarConstant(type, Scalar.typeKey(subject.position));
         }
         if (is<StaticConstant>(row)) {
             const term = this.type(row.term);
             const type = this.type(row.type);
             const domain = types.staticDomain(term);
-            if (domain === null || !domain.same(type) || types.open(term)) throw new Error("Unresolved static operand");
+            if (domain === null || !domain.same(type) || types.open(term)) {throw new Error("Unresolved static operand");}
             return new ScalarConstant(type, types.staticValue(term));
         }
         if (is<OpenNumber>(row)) {
             const type = this.type(row.type);
             return new ScalarConstant(type, row.value(types.numericDomain(type)));
         }
-        if (is<TextConstant>(row)) return row;
-        if (is<ScalarConstant>(row)) return new ScalarConstant(this.type(row.type), row.value);
-        if (is<AbsentConstant>(row)) return new AbsentConstant(this.type(row.type));
+        if (is<TextConstant>(row)) {return row;}
+        if (is<ScalarConstant>(row)) {return new ScalarConstant(this.type(row.type), row.value);}
+        if (is<AbsentConstant>(row)) {return new AbsentConstant(this.type(row.type));}
         if (is<CallableConstant>(row)) {
             return new CallableConstant(this.type(row.type), this.declared(row.target));
         }

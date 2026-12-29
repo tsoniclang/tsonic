@@ -9,7 +9,7 @@ import test from "node:test";
 function invoke(cwd, action, status) {
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const result = spawnSync(process.execPath, [entry, action], { cwd, encoding: "utf8" });
-    if (result.error) throw result.error;
+    if (result.error) {throw result.error;}
     const report = result.stdout + result.stderr;
     assert.equal(result.status, status, report);
     return report;
@@ -418,9 +418,9 @@ test("the SDK chooses compatible targets for ordinary project references", () =>
         writeFileSync(join(folder, name + ".csproj"), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
             <${tag}>${targets}</${tag}></PropertyGroup></Project>`);
         references.push(`<ProjectReference Include="node_modules/${name}/${name}.csproj"/>`);
-        if (name === "both") writeFileSync(join(folder, "Stamp.cs"), `#if NET11_0
+        if (name === "both") {writeFileSync(join(folder, "Stamp.cs"), `#if NET11_0
 public static class stamp { public struct Stamp { public int value; } }
-#endif`);
+#endif`);}
     }
     writeFileSync(app, readFileSync(app, "utf8").replace("</ItemGroup>", references.join("\n") + "</ItemGroup>"));
     writeFileSync(join(cwd, "src/stamp.ts"), `import { attr, native } from "lang:attributes";

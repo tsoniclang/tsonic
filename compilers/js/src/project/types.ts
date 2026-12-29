@@ -71,8 +71,8 @@ export class Declaration {
 }
 
 export function property(out: mut<Writer>, name: string): void {
-    if (memberName(name)) out.text(name);
-    else quote(out, name);
+    if (memberName(name)) {out.text(name);}
+    else {quote(out, name);}
 }
 
 export class PublicTypes {
@@ -95,7 +95,7 @@ export class PublicTypes {
         let queue = new IdList<TypeRow>();
         for (let i: uint32 = 0; i < rowCount(selection.entries); i += 1) {
             const entry = rowAt(selection.entries, i);
-            if (!entry.root.same(root)) continue;
+            if (!entry.root.same(root)) {continue;}
             const signature = program.instance(entry.instance).signature;
             this.visit(queue, signature.result);
             for (let j: uint32 = 0; j < signature.inputs.count; j += 1) {
@@ -104,23 +104,23 @@ export class PublicTypes {
         }
         for (let i: uint32 = 0; i < program.aliases(); i += 1) {
             const row = program.alias(i);
-            if (!row.root.same(root)) continue;
-            if (!aliasName(row.name)) this.indirect.intern(row.name);
+            if (!row.root.same(root)) {continue;}
+            if (!aliasName(row.name)) {this.indirect.intern(row.name);}
             this.visit(queue, row.type);
         }
         for (let i: uint32 = 0; i < queue.count(); i += 1) {
             for (let at = selection.contents.first(queue.at(i)); at !== 0; at = selection.contents.next(at)) {
                 const part = selection.contents.edge(at);
                 // Dispatch objects and environments are private to the module.
-                if (part.exposure && !is<CapturePart | ImplementationPart>(part.path)) this.visit(queue, part.type);
+                if (part.exposure && !is<CapturePart | ImplementationPart>(part.path)) {this.visit(queue, part.type);}
             }
         }
     }
 
     private visit(this: mut<PublicTypes>, queue: mut<IdList<TypeRow>>, type: TypeId): void {
         const before = this.references.at(type.position);
-        if (before === 0) queue.append(type);
-        if (before < 2) this.references.replace(type.position, before + 1);
+        if (before === 0) {queue.append(type);}
+        if (before < 2) {this.references.replace(type.position, before + 1);}
     }
 
     local(prefix: string, name: string): string {
@@ -130,15 +130,15 @@ export class PublicTypes {
 
     write(d: mut<Declaration>, type: TypeId): void {
         const alias = this.names.alias(type);
-        if (alias === null) this.unnamed(d, type);
-        else if (alias.root.same(this.root)) d.out.text(this.local(d.prefix, alias.name));
+        if (alias === null) {this.unnamed(d, type);}
+        else if (alias.root.same(this.root)) {d.out.text(this.local(d.prefix, alias.name));}
         else if (memberName(alias.name)) {
             const home = this.modules.at(this.modules.position(alias.root));
             d.out.text("import(\"./");
             d.out.text(home.stem);
             d.out.text(".js\").");
             d.out.text(alias.name);
-        } else this.unnamed(d, type);
+        } else {this.unnamed(d, type);}
     }
 
     // Repeated objects have one definition. Queue nested compound types
@@ -152,16 +152,16 @@ export class PublicTypes {
     }
 
     private compound(type: TypeId): boolean {
-        if (this.program.types.kind(type).same(kindRecord)) return true;
-        if (!this.layout.shapes.closed(type)) return false;
+        if (this.program.types.kind(type).same(kindRecord)) {return true;}
+        if (!this.layout.shapes.closed(type)) {return false;}
         const shape = this.layout.shapes.at(type);
         // Union alternatives are already flat. Keep a choice of simple
         // scalar values inline even if several signatures spell it.
         if (is<UnionShape>(shape)) {
             for (let i: uint32 = 0; i < shape.count; i += 1) {
                 const member = this.program.types.alternative(type, i);
-                if (!this.layout.shapes.closed(member)) return true;
-                if (!is<PlainShape | NumberShape>(this.layout.shapes.at(member))) return true;
+                if (!this.layout.shapes.closed(member)) {return true;}
+                if (!is<PlainShape | NumberShape>(this.layout.shapes.at(member))) {return true;}
             }
             return false;
         }
@@ -197,52 +197,52 @@ export class PublicTypes {
 
     private shape(d: mut<Declaration>, type: TypeId): void {
         const kind = this.program.types.kind(type);
-        if (kind.same(kindVoid)) d.out.text("void");
-        else if (kind.same(kindNever)) d.out.text("never");
-        else if (kind.same(kindError)) d.out.text("globalThis.Error");
-        else if (kind.same(kindRecord)) this.record(d, type);
-        else if (!this.layout.shapes.closed(type)) throw new Error("Missing layout for a selected type");
-        else this.closed(d, type);
+        if (kind.same(kindVoid)) {d.out.text("void");}
+        else if (kind.same(kindNever)) {d.out.text("never");}
+        else if (kind.same(kindError)) {d.out.text("globalThis.Error");}
+        else if (kind.same(kindRecord)) {this.record(d, type);}
+        else if (!this.layout.shapes.closed(type)) {throw new Error("Missing layout for a selected type");}
+        else {this.closed(d, type);}
     }
 
     private closed(d: mut<Declaration>, type: TypeId): void {
         const shape = this.layout.shapes.at(type);
-        if (is<NumberShape>(shape)) d.out.text(wide(shape.domain) ? "bigint" : "number");
-        else if (is<PlainShape>(shape) && !shape.form.same(formObject)) d.out.text(shape.form.label);
+        if (is<NumberShape>(shape)) {d.out.text(wide(shape.domain) ? "bigint" : "number");}
+        else if (is<PlainShape>(shape) && !shape.form.same(formObject)) {d.out.text(shape.form.label);}
         else if (is<ObjectShape>(shape)) {
-            if (opaque(this.program, this.layout, shape)) this.handle(d, type);
-            else this.object(d, shape);
+            if (opaque(this.program, this.layout, shape)) {this.handle(d, type);}
+            else {this.object(d, shape);}
         }
         else if (is<UnionShape>(shape)) {
-            if (shape.tagged) d.out.text("unknown /* internal tagged union */");
+            if (shape.tagged) {d.out.text("unknown /* internal tagged union */");}
             else {
                 for (let i: uint32 = 0; i < shape.count; i += 1) {
-                    if (i !== 0) d.out.text(" | ");
+                    if (i !== 0) {d.out.text(" | ");}
                     this.write(d, this.program.types.alternative(type, i));
                 }
             }
-        } else if (is<FunctionShape>(shape)) this.callback(d, type);
-        else if (is<ViewShape>(shape)) this.view(d, type);
-        else if (is<ResourceShape>(shape)) this.resource(d, shape);
+        } else if (is<FunctionShape>(shape)) {this.callback(d, type);}
+        else if (is<ViewShape>(shape)) {this.view(d, type);}
+        else if (is<ResourceShape>(shape)) {this.resource(d, shape);}
         else if (is<ArrayShape>(shape)) {
-            if (shape.half) d.out.text("globalThis.Float16Array");
-            else this.storage(d, shape.element, shape.packed);
+            if (shape.half) {d.out.text("globalThis.Float16Array");}
+            else {this.storage(d, shape.element, shape.packed);}
             d.out.text(" & { readonly length: ");
             d.out.text(decimal(shape.length));
             d.out.text(" }");
         } else if (is<ListShape>(shape)) {
-            if (shape.packed) d.out.text("{ data: globalThis.Uint8Array; count: number }");
-            else this.storage(d, shape.element, false);
+            if (shape.packed) {d.out.text("{ data: globalThis.Uint8Array; count: number }");}
+            else {this.storage(d, shape.element, false);}
         } else if (is<SliceShape>(shape)) {
             d.out.text("{ data: ");
             this.storage(d, shape.element, shape.packed);
-            if (this.program.types.kind(shape.element).same(kindFloat16)) d.out.text(" | globalThis.Float16Array");
+            if (this.program.types.kind(shape.element).same(kindFloat16)) {d.out.text(" | globalThis.Float16Array");}
             d.out.text("; start: number; count: number }");
-        } else this.handle(d, type);
+        } else {this.handle(d, type);}
     }
 
     private storage(d: mut<Declaration>, type: TypeId, packed: boolean): void {
-        if (packed) d.out.text("globalThis.Uint8Array");
+        if (packed) {d.out.text("globalThis.Uint8Array");}
         else {
             d.out.text("globalThis.Array<");
             this.write(d, type);
@@ -268,13 +268,13 @@ export class PublicTypes {
         for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
             const id = this.program.at(shape.fields, i);
             const field = this.program.field(id);
-            if (field.restricted) continue;
-            if (field.frozen) d.out.text("readonly ");
+            if (field.restricted) {continue;}
+            if (field.frozen) {d.out.text("readonly ");}
             property(d.out, field.name);
             d.out.text(": ");
             if (replaceable(this.program.types, field.type, field.content.local())) {
                 d.out.text("unknown /* borrowed field storage */");
-            } else this.write(d, field.type);
+            } else {this.write(d, field.type);}
             d.out.text("; ");
         }
         d.out.text("}");
@@ -312,11 +312,11 @@ export class PublicTypes {
         const types: borrow<Types> = this.program.types;
         let first = true;
         for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
-            if (!replaceable(types, types.parameterType(type, i), types.parameterAccess(type, i).local())) continue;
+            if (!replaceable(types, types.parameterType(type, i), types.parameterAccess(type, i).local())) {continue;}
             d.key(i, first);
             first = false;
         }
-        if (!first) d.out.text(">");
+        if (!first) {d.out.text(">");}
     }
 
     private callback(d: mut<Declaration>, type: TypeId): void {
@@ -328,17 +328,17 @@ export class PublicTypes {
         for (let i: uint32 = 0; i < count; i += 1) {
             const input = types.parameterType(type, i);
             const place = replaceable(types, input, types.parameterAccess(type, i).local());
-            if (i !== 0) d.out.text(", ");
+            if (i !== 0) {d.out.text(", ");}
             d.out.text("arg");
             d.out.text(decimal(i));
             d.out.text(": ");
-            if (place) this.location(d, input, i);
-            else this.write(d, input);
+            if (place) {this.location(d, input, i);}
+            else {this.write(d, input);}
         }
         const result = types.resultType(type);
         const place = replaceable(types, result, types.resultBinding(type).access);
         if (place) {
-            if (count !== 0) d.out.text(", ");
+            if (count !== 0) {d.out.text(", ");}
             d.out.text("keys: (string | number | null)[]");
             d.out.text(") => object)");
         } else {
@@ -351,8 +351,8 @@ export class PublicTypes {
     // Share one symbol across roots. Its literal value distinguishes closed instances, including generic ones.
     private handle(d: mut<Declaration>, type: TypeId): void {
         const shape = this.program.types.at(type).shape;
-        if (is<ClassType>(shape)) this.brand(d, type, this.program.name(shape.declaration));
-        else d.out.text("unknown /* opaque JavaScript value */");
+        if (is<ClassType>(shape)) {this.brand(d, type, this.program.name(shape.declaration));}
+        else {d.out.text("unknown /* opaque JavaScript value */");}
     }
 
     private brand(d: mut<Declaration>, type: TypeId, name: string): void {
@@ -380,7 +380,7 @@ export class PublicTypes {
 
     private view(d: mut<Declaration>, type: TypeId): void {
         const shape = this.program.types.at(type).shape;
-        if (is<InterfaceType>(shape)) this.brand(d, type, this.program.name(shape.declaration));
-        else d.out.text("unknown /* unavailable interface */");
+        if (is<InterfaceType>(shape)) {this.brand(d, type, this.program.name(shape.declaration));}
+        else {d.out.text("unknown /* unavailable interface */");}
     }
 }

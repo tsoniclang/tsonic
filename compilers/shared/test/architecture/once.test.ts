@@ -22,8 +22,8 @@ const held = new Map([
 function owner(node: ts.Node): string {
     const parts: string[] = [];
     for (let up: ts.Node | undefined = node; up; up = up.parent) {
-        if (ts.isConstructorDeclaration(up)) parts.unshift("constructor");
-        else if ((ts.isMethodDeclaration(up) || ts.isFunctionDeclaration(up) || ts.isClassDeclaration(up)) && up.name) parts.unshift(up.name.getText());
+        if (ts.isConstructorDeclaration(up)) {parts.unshift("constructor");}
+        else if ((ts.isMethodDeclaration(up) || ts.isFunctionDeclaration(up) || ts.isClassDeclaration(up)) && up.name) {parts.unshift(up.name.getText());}
     }
     return parts.join(".");
 }
@@ -34,7 +34,7 @@ function asking(name: string, source: string): Set<string> {
     function visit(node: ts.Node): void {
         if (ts.isCallExpression(node) || ts.isPropertyAccessExpression(node)) {
             const text = node.getText(), place = owner(node);
-            if (asks.some(row => row.test(text)) || held.get(place.split(".")[0] ?? "") === text.replace(/^this\.(?=inputs)/, "")) found.add(place);
+            if (asks.some(row => row.test(text)) || held.get(place.split(".")[0] ?? "") === text.replace(/^this\.(?=inputs)/, "")) {found.add(place);}
         }
         ts.forEachChild(node, visit);
     }
@@ -46,7 +46,7 @@ test("a check that runs once over the project has a decision for the functions o
     const found = new Set<string>();
     for (const folder of folders) {
         for (const file of readdirSync("src/" + folder, { encoding: "utf8", recursive: true }).filter(name => name.endsWith(".ts"))) {
-            for (const name of asking(file, readFileSync("src/" + folder + "/" + file, "utf8"))) found.add(name);
+            for (const name of asking(file, readFileSync("src/" + folder + "/" + file, "utf8"))) {found.add(name);}
         }
     }
     const section = design.split("\n## ").find(part => part.startsWith("10. "));

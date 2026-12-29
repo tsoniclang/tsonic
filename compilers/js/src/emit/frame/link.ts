@@ -178,7 +178,7 @@ export class Link {
     from(this: mut<Link>, program: Program, origin: Origin): void {
         const site = program.site(origin);
         const module = site.module.same(this.id) ? this.module : program.module(site.module);
-        if (module.language()) return this.tree.from(0);
+        if (module.language()) {return this.tree.from(0);}
         const position = program.position(site.module, site.start);
         const number = this.tree.mark(new Mark(module.path, position.line, position.column));
         this.tree.from(number);
@@ -189,7 +189,7 @@ export class Link {
 
     // Remembers that the module cannot be written.
     refuse(this: mut<Link>, message: string): void {
-        if (this.problem !== null) return;
+        if (this.problem !== null) {return;}
         this.problem = message;
         this.problemAt = this.current;
     }
@@ -197,7 +197,7 @@ export class Link {
     refusal(program: Program): Refusal | null {
         const message = this.problem;
         const item = this.problemAt;
-        if (message === null) return null;
+        if (message === null) {return null;}
         const site = item === null ? null : siteOf(program, itemOrigin(program, item));
         const refusal = new Refusal(codeLimit, message, site);
         return is<Id<InstanceKey>>(item) ? inInstance(program, item, refusal) : refusal;
@@ -205,14 +205,14 @@ export class Link {
 
     private use(this: mut<Link>, name: string, link: ImportLink | null): Id<Binding> {
         const binding = this.declare(name);
-        if (link !== null) appendRow(this.imports, new Import(link.specifier, link.name, binding));
+        if (link !== null) {appendRow(this.imports, new Import(link.specifier, link.name, binding));}
         return binding;
     }
 
     runtime(this: mut<Link>, needed: RuntimeFunction): Id<Binding> {
         const position = this.runtimeNames.intern(needed.name);
-        if (position === null) throw new Error("Too many runtime functions");
-        if (position < this.runtimeBindings.count()) return this.runtimeBindings.at(position);
+        if (position === null) {throw new Error("Too many runtime functions");}
+        if (position < this.runtimeBindings.count()) {return this.runtimeBindings.at(position);}
         const binding = this.declare(needed.name);
         this.runtimeBindings.append(binding);
         appendRow(this.runtimeFiles, needed.file);
@@ -253,7 +253,7 @@ export class Link {
     // The package and the source path, for the failures of the language.
     site(this: mut<Link>): Id<Binding> {
         const known = this.siteBinding;
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const binding = this.declare("site");
         this.siteBinding = binding;
         let fields = new IdList<FieldValue>();
@@ -272,8 +272,8 @@ export class Link {
         const flags = concat(concat("dg", value.flags.ignoresCase ? "i" : ""),
             concat(value.flags.everyLine ? "m" : "", value.flags.dotAll ? "su" : "u"));
         const position = this.patternNames.intern(concat(concat(flags, "/"), value.text));
-        if (position === null) throw new Error("Too many patterns");
-        if (position < this.patternBindings.count()) return this.patternBindings.at(position);
+        if (position === null) {throw new Error("Too many patterns");}
+        if (position < this.patternBindings.count()) {return this.patternBindings.at(position);}
         const binding = this.declare("pattern");
         this.patternBindings.append(binding);
         const literal = this.tree.expressions.add(new PatternLiteral(value.text, flags));
@@ -284,7 +284,7 @@ export class Link {
     // The binding of a function of the program.
     instance(this: mut<Link>, program: Program, id: InstanceId): Id<Binding> {
         const known = this.instances.at(id.position);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const link = this.links.instance(this.id, id);
         const row = program.instance(id);
         const type = row.form.receiver === null ? null : program.classLayout(row.signature.result);
@@ -297,8 +297,8 @@ export class Link {
     library(this: mut<Link>, target: LibraryExport, wanted: string): Id<Binding> {
         const name = target.access.same(accessNamed) ? target.name : "default";
         const position = this.libraryNames.intern(concat(concat(name, "\n"), target.specifier));
-        if (position === null) throw new Error("Too many imports");
-        if (position < this.libraryBindings.count()) return this.libraryBindings.at(position);
+        if (position === null) {throw new Error("Too many imports");}
+        if (position < this.libraryBindings.count()) {return this.libraryBindings.at(position);}
         const binding = this.use(wanted, new ImportLink(target.specifier, name));
         this.libraryBindings.append(binding);
         return binding;
@@ -307,7 +307,7 @@ export class Link {
     // The binding of a function without a body: the export of a native file, or the function that `emit/library` writes.
     external(this: mut<Link>, program: Program, id: ExternalId): Id<Binding> {
         const known = this.externals.at(id.position);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const key = program.external(id).rules.effects.runtime;
         if (key !== null) {
             if (allocatesResult(key)) {
@@ -316,7 +316,7 @@ export class Link {
                 return binding;
             }
             const operation = provided(key);
-            if (operation === null) throw new Error("Missing selected runtime operation");
+            if (operation === null) {throw new Error("Missing selected runtime operation");}
             return this.runtime(operation);
         }
         const link = this.links.functions.at(id);
@@ -333,7 +333,7 @@ export class Link {
 
     constantBinding(this: mut<Link>, program: Program, id: ModuleConstantId): Id<Binding> {
         const known = this.constants.at(id.position);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const link = this.links.constant(this.id, id);
         const binding = this.use(constantName(program, id), link);
         this.constants.add(id.position, binding);
@@ -349,7 +349,7 @@ export class Link {
     // The function that copies a value of the type. `emit/helper` writes it, and everything below.
     copy(this: mut<Link>, type: TypeId): Id<Binding> {
         const known = this.copies.at(type.position);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const binding = this.declare("copy");
         this.copies.request(type.position, binding, this.current);
         return binding;
@@ -358,7 +358,7 @@ export class Link {
     // The function that releases a value of the type.
     release(this: mut<Link>, type: TypeId): Id<Binding> {
         const known = this.releases.at(type.position);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const binding = this.declare("release");
         this.releases.request(type.position, binding, this.current);
         return binding;
@@ -367,7 +367,7 @@ export class Link {
     // The function that releases a value of the type and leaves what comes back to its group in the list of pending work.
     step(this: mut<Link>, type: TypeId): Id<Binding> {
         const known = this.steps.at(type.position);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const binding = this.declare("step");
         this.steps.request(type.position, binding, this.current);
         return binding;
@@ -376,7 +376,7 @@ export class Link {
     // The constructor of the interface values of a class.
     view(this: mut<Link>, id: DeliveryId, name: string): Id<Binding> {
         const known = this.views.at(id.position);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const binding = this.declare(name);
         this.views.request(id.position, binding, this.current);
         return binding;
@@ -385,7 +385,7 @@ export class Link {
     // The function that makes an object for a library from plain data.
     object(this: mut<Link>, type: TypeId): Id<Binding> {
         const known = this.objects.at(type.position);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const binding = this.declare("give");
         this.objects.request(type.position, binding, this.current);
         return binding;
@@ -394,17 +394,17 @@ export class Link {
     // The function that converts a record on its way to a native file, or from one.
     record(this: mut<Link>, type: TypeId, taking: boolean): Id<Binding> {
         const known = taking ? this.received.at(type.position) : this.given.at(type.position);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const binding = this.declare(taking ? "receive" : "give");
-        if (taking) this.received.request(type.position, binding, this.current);
-        else this.given.request(type.position, binding, this.current);
+        if (taking) {this.received.request(type.position, binding, this.current);}
+        else {this.given.request(type.position, binding, this.current);}
         return binding;
     }
 
     // An object that all uses of a constant share.
     value(this: mut<Link>, id: ConstantId): Id<Binding> {
         const known = this.values.at(id.position);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const binding = this.declare("constant");
         this.values.request(id.position, binding, this.current);
         return binding;
@@ -412,7 +412,7 @@ export class Link {
 
     // The next request is written now.
     private start<Row>(this: mut<Link>, request: Request | null): Id<Row> | null {
-        if (request === null) return null;
+        if (request === null) {return null;}
         this.current = request.item;
         this.tree.from(0);
         this.subject = null;
@@ -461,14 +461,14 @@ export class Link {
 
     // The runtime files that the module imports.
     needs(files: mut<RuntimeFiles>): void {
-        for (let position: uint32 = 0; position < rowCount(this.runtimeFiles); position += 1) files.use(rowAt(this.runtimeFiles, position));
+        for (let position: uint32 = 0; position < rowCount(this.runtimeFiles); position += 1) {files.use(rowAt(this.runtimeFiles, position));}
     }
 
     // The whole module: imports first, then everything else in the order in which it was added.
     finish(this: mut<Link>): void {
         // Keep first-request order and append bindings to each request.
         const count = rowCount(this.imports);
-        if (count === 1) this.tree.items.add(rowAt(this.imports, 0));
+        if (count === 1) {this.tree.items.add(rowAt(this.imports, 0));}
         if (count > 1) {
             let modules = new TextIndex(count);
             let heads = zeros(count);
@@ -476,14 +476,14 @@ export class Link {
             let next = zeros(count);
             for (let i: uint32 = 0; i < count; i += 1) {
                 const group = modules.intern(rowAt(this.imports, i).specifier);
-                if (group === null) throw new Error("Missing import group");
+                if (group === null) {throw new Error("Missing import group");}
                 const tail = tails.at(group);
-                if (tail === 0) heads.replace(group, i + 1);
-                else next.replace(tail - 1, i + 1);
+                if (tail === 0) {heads.replace(group, i + 1);}
+                else {next.replace(tail - 1, i + 1);}
                 tails.replace(group, i + 1);
             }
             for (let group: uint32 = 0; group < modules.count(); group += 1) {
-                for (let at = heads.at(group); at !== 0; at = next.at(at - 1)) this.tree.items.add(rowAt(this.imports, at - 1));
+                for (let at = heads.at(group); at !== 0; at = next.at(at - 1)) {this.tree.items.add(rowAt(this.imports, at - 1));}
             }
         }
         for (let position: uint32 = 0; position < rowCount(this.items); position += 1) {

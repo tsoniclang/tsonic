@@ -21,7 +21,7 @@ class Ticket<T> implements Copy {
     }
 
     releaseWeak(): void {
-        if (!this.state().weak.release()) return;
+        if (!this.state().weak.release()) {return;}
         // Storage is free before the returned header ends in ets.
         const retired = unsafe(() => this.address.release());
     }
@@ -57,13 +57,13 @@ export class Arc<T> implements Clone, Unsafe<Send, Send<T>, Sync<T>>, Unsafe<Syn
     }
 
     static upgrade<T>(claim: Ticket<T>): Arc<T> | null {
-        if (!claim.state().strong.upgrade()) return null;
+        if (!claim.state().strong.upgrade()) {return null;}
         return new Arc<T>(claim);
     }
 
     @drop release(this: mut<Arc<T>>): void {
         const state = this.claim.state();
-        if (!state.strong.release()) return;
+        if (!state.strong.release()) {return;}
         // No read loan remains. Keep the implicit weak claim through
         // recursive destruction and relinquish it on either exit.
         try {

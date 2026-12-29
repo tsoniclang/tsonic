@@ -40,10 +40,10 @@ class HeadText {
         const text = this.parts.join("");
         const length = text.characterCount();
         checkSize(length, headLimit);
-        if (length === text.byteCount()) return text.toBytes();
+        if (length === text.byteCount()) {return text.toBytes();}
         let bytes: uint8[] = [];
         bytes.reserve(length);
-        for (const code of text) bytes.push(uint8(code.code));
+        for (const code of text) {bytes.push(uint8(code.code));}
         return move(bytes);
     }
 }
@@ -69,7 +69,7 @@ function headBytes(
 ): uint8[] {
     let head = new HeadText(line, fields.len());
     for (const entry of fields) {
-        if (reply !== null && !reply.keep && entry.name.toLowercase() === "connection") continue;
+        if (reply !== null && !reply.keep && entry.name.toLowercase() === "connection") {continue;}
         head.field(entry.name, entry.value);
     }
     if (reply !== null) {
@@ -77,8 +77,8 @@ function headBytes(
             head.field("content-length", `${reply.size ?? 0}`);
         }
         if (reply.date !== null) {
-            if (!format.date) head.field("date", reply.date);
-            if (!reply.keep) head.field("connection", "close");
+            if (!format.date) {head.field("date", reply.date);}
+            if (!reply.keep) {head.field("connection", "close");}
             else if (!format.connection) {
                 head.field("connection", "keep-alive");
                 if (reply.timeout > 0 && !format.keepAlive) {
@@ -87,7 +87,7 @@ function headBytes(
             }
         }
     }
-    if (chunked && !format.chunked) head.field("Transfer-Encoding", "chunked");
+    if (chunked && !format.chunked) {head.field("Transfer-Encoding", "chunked");}
     return head.bytes();
 }
 
@@ -152,21 +152,21 @@ export class Payload {
     }
 
     piece(this: mut<Payload>, bytes: owned<uint8[]>): uint8[] {
-        if (this.ended) throw new Error("ERR_STREAM_WRITE_AFTER_END: HTTP output ended");
+        if (this.ended) {throw new Error("ERR_STREAM_WRITE_AFTER_END: HTTP output ended");}
         if (this.bounded) {
-            if (this.remaining < uint64(bytes.len())) throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too many bytes");
+            if (this.remaining < uint64(bytes.len())) {throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too many bytes");}
             this.remaining -= uint64(bytes.len());
         }
-        if (bytes.len() > 0 && this.chunked) return chunk(bytes);
+        if (bytes.len() > 0 && this.chunked) {return chunk(bytes);}
         return move(bytes);
     }
 
     end(this: mut<Payload>, trailers: Header[]): uint8[] {
-        if (this.ended) throw new Error("ERR_STREAM_WRITE_AFTER_END: HTTP output ended");
+        if (this.ended) {throw new Error("ERR_STREAM_WRITE_AFTER_END: HTTP output ended");}
         this.ended = true;
-        if (this.remaining !== 0) throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too few bytes");
-        if (!this.chunked) return [];
-        for (const entry of trailers) checkTrailer(entry.name);
+        if (this.remaining !== 0) {throw new Error("ERR_HTTP_CONTENT_LENGTH_MISMATCH: Too few bytes");}
+        if (!this.chunked) {return [];}
+        for (const entry of trailers) {checkTrailer(entry.name);}
         return headBytes("0", trailers, new Format(trailers), null, false);
     }
 }
@@ -177,9 +177,9 @@ export async function send(
     let payload = new Payload(chunked, length);
     if (source !== null) {
         for await (const bytes of move(source)) {
-            if (bytes.len() > 0) await connection.upload(payload.piece(move(bytes)));
+            if (bytes.len() > 0) {await connection.upload(payload.piece(move(bytes)));}
         }
     }
     const tail = payload.end([]);
-    if (tail.len() > 0) await connection.upload(move(tail));
+    if (tail.len() > 0) {await connection.upload(move(tail));}
 }

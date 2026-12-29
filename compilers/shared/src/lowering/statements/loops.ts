@@ -16,7 +16,7 @@ export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop
     const scope = frame.builder.scope();
     frame.begin(scope, loop);
     const value = expression(frame, rows, id);
-    if (frame.stopped()) return;
+    if (frame.stopped()) {return;}
     const test = predicate(frame, rows, id, value);
     if (test !== null) {
         frame.arm();
@@ -31,6 +31,6 @@ export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop
 export function jump(frame: mut<Frame>, node: NodeId, breaking: boolean, passed: uint32): void {
     const loop = frame.loopBehind(passed);
     const origin = new Origin(node, roleWritten);
-    if (breaking) frame.emit(origin, new Leave(new BreakExit(loop)));
-    else frame.emit(origin, new Leave(new ContinueExit(loop)));
+    if (breaking) {frame.emit(origin, new Leave(new BreakExit(loop)));}
+    else {frame.emit(origin, new Leave(new ContinueExit(loop)));}
 }

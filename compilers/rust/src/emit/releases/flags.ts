@@ -51,7 +51,7 @@ export class Flags {
             const edge = this.code.change(changes.at(i));
             const action = this.set(tree, edge.flag, edge.value);
             const unless = edge.unless;
-            if (unless === null) out.append(action);
+            if (unless === null) {out.append(action);}
             else {
                 let updates = new IdList<Statement>();
                 updates.append(action);

@@ -57,7 +57,7 @@ function build(bad: boolean): void {
 function released(bad: boolean): string { ${caught("build(bad);")} }
 export function run(): string { return \`\${released(false)};\${released(true)}\`; }`);
     const order = Array.from({ length: count }, (_, at) => ({ id: at + 1, bad: places.includes(at + 1) }));
-    if (fields[1] === "hook") order.reverse();
+    if (fields[1] === "hook") {order.reverse();}
     const gives = `${expected(order.map(row => ({ ...row, bad: false })))};${expected(order)}`;
     return { name: title, source, ...fixture.modules, boundary: true, calls: [{ call: "run", gives }] };
 }
@@ -66,7 +66,7 @@ export function run(): string { return \`\${released(false)};\${released(true)}\
 export async function compareChains(compiler, selected, options, fixture = sequences, links = null) {
     assert.ok(links === null || links > 0 && links % 4 === 0);
     function* programs() {
-        for (const item of selected) yield chain(item, fixture, links);
+        for (const item of selected) {yield chain(item, fixture, links);}
     }
     const { counts } = await runSet(compiler, programs(), options);
     return counts;
@@ -97,7 +97,7 @@ export async function compareTrees(compiler, size, options, fixture = sequences)
         const fields = mixed(["hook", "wait", ...mixed(Object.keys(ways)).slice(0, 4)]), rows = [];
         while (rows.length < 6) {
             const one = tree(r, fields, 2, { next: 0 });
-            if (one.order.length < 60) rows.push(one);
+            if (one.order.length < 60) {rows.push(one);}
         }
         several += rows.filter(({ order }) => order.filter(row => row.bad).length > 1).length;
         const text = program(fixture, fields, rows.map((row, at) => `function run${at}(): string { ${caught(`const node = ${row.text};`)} }`).join("\n")
@@ -105,7 +105,7 @@ export async function compareTrees(compiler, size, options, fixture = sequences)
         const gives = rows.map(row => expected(row.order)).join(";");
         cases.push({ name: "tree " + seed, source: text, ...fixture.modules, boundary: true, calls: [{ call: "run", gives }] });
     }
-    if (size >= 24) assert.ok(several > 40, `${several} values with several errors`);
+    if (size >= 24) {assert.ok(several > 40, `${several} values with several errors`);}
     const { counts } = await runSet(compiler, cases, options);
     return { first: 1, last: size, several, ...counts };
 }

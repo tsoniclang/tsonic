@@ -28,7 +28,7 @@ function namesFor(api, content, names) {
     for (const name of new Set(names)) {
         const entry = entries.findIndex(row => row.root === root && row.name === name);
         assert.notEqual(entry, -1, "No entry " + name);
-        for (const form of api.forms(api.observe(program, build(api, project), entry))) found.add(form);
+        for (const form of api.forms(api.observe(program, build(api, project), entry))) {found.add(form);}
     }
     return found;
 }
@@ -84,7 +84,7 @@ async function check(names) {
     const seen = new Set();
     for (const { name, content } of cases) {
         try {
-            for (const form of namesFor(api, content, content.calls.map(call => call.call))) seen.add(form);
+            for (const form of namesFor(api, content, content.calls.map(call => call.call))) {seen.add(form);}
         } catch (cause) {
             throw new Error("Cannot observe " + name, { cause });
         }
@@ -93,4 +93,4 @@ async function check(names) {
     console.log(seen.size + " forms observed in " + cases.length + " called cases");
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await check(JSON.parse(readFileSync(0, "utf8")));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {await check(JSON.parse(readFileSync(0, "utf8")));}

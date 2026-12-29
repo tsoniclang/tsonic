@@ -4,7 +4,7 @@ function cors(): (n: int32, next: owned<() => void>) => void {
 }
 
 function all(calls: owned<(() => void)[]>): void {
-    for (const call of calls) call();
+    for (const call of calls) {call();}
 }
 
 function nested(): (a: () => void) => (b: owned<() => void>) => void {

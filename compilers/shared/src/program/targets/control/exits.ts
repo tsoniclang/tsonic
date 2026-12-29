@@ -17,23 +17,23 @@ import type { Selection } from "../selection/selection.js";
 export type Retained = TypeId | PlaceId | RemainingPartsId | ActionId;
 
 function position(id: Retained): uint32 {
-    if (is<Id<TypeRow>>(id)) return id.position;
-    if (is<Id<Place>>(id)) return id.position;
-    if (is<Id<RemainingParts>>(id)) return id.position;
+    if (is<Id<TypeRow>>(id)) {return id.position;}
+    if (is<Id<Place>>(id)) {return id.position;}
+    if (is<Id<RemainingParts>>(id)) {return id.position;}
     return id.position;
 }
 
 function domain(id: Retained): uint32 {
-    if (is<Id<TypeRow>>(id)) return 0;
-    if (is<Id<Place>>(id)) return 1;
+    if (is<Id<TypeRow>>(id)) {return 0;}
+    if (is<Id<Place>>(id)) {return 1;}
     return is<Id<RemainingParts>>(id) ? 2 : 3;
 }
 
 // Only an end with a type-level effect lost from this selection can be shortened.
 function ended(code: Verified, work: Work): TypeId | null {
-    if (is<RunEnd>(work)) return code.facts.releases.at(work.step).type;
-    if (is<EndRemaining>(work)) return code.body.slot(code.remaining(work.parts).source).type;
-    if (!is<Lose>(work)) return null;
+    if (is<RunEnd>(work)) {return code.facts.releases.at(work.step).type;}
+    if (is<EndRemaining>(work)) {return code.body.slot(code.remaining(work.parts).source).type;}
+    if (!is<Lose>(work)) {return null;}
     const result = work.result;
     return is<Value>(result) && result.mode.owned() ? result.type : null;
 }
@@ -47,7 +47,7 @@ class Storage {
             const id = rowAt(kept, i);
             const count = is<Id<TypeRow>>(id) ? program.types.count() : is<Id<Place>>(id) ? code.body.placeCount()
                 : is<Id<RemainingParts>>(id) ? code.remainingCount() : code.actionCount();
-            if (position(id) >= count) invalidRange("Invalid retained id");
+            if (position(id) >= count) {invalidRange("Invalid retained id");}
             this.keys.insert(domain(id), position(id), 1);
         }
     }
@@ -55,11 +55,11 @@ class Storage {
     has(id: Retained): boolean { return this.keys.lookup(domain(id), position(id)) !== null; }
 
     needed(program: Program, code: Verified, id: ActionId, work: Work, omitted: boolean): boolean {
-        if (is<Install>(work)) return true;
+        if (is<Install>(work)) {return true;}
         if (is<RunEnd>(work)) {
             const step = code.facts.releases.at(work.step);
-            if (this.has(id) || this.has(step.type) || this.has(step.place)) return true;
-            if (step.plain || omitted) return false;
+            if (this.has(id) || this.has(step.type) || this.has(step.place)) {return true;}
+            if (step.plain || omitted) {return false;}
             const supplier = code.end(step.place);
             return supplier === null || supplier.closure !== null;
         }
@@ -68,7 +68,7 @@ class Storage {
             const type = code.body.slot(parts.source).type;
             return this.has(id) || this.has(work.parts) || this.has(type) || (!omitted && is<Cleanup>(program.cleanup(type)));
         }
-        if (!is<Lose>(work)) return false;
+        if (!is<Lose>(work)) {return false;}
         const result = work.result;
         return is<Value>(result) && result.mode.owned()
             && (this.has(id) || this.has(result.type) || (!omitted && is<Cleanup>(program.cleanup(result.type))));
@@ -96,8 +96,8 @@ export class Actions {
             const type = selected === null ? null : ended(code, action.work);
             const omitted = selected !== null && type !== null && selected.contents.visible(type) && !selected.ends.visible(type);
             const total = selected !== null && type !== null && selected.contents.throws(type) && !selected.ends.throws(type);
-            if (is<Possible>(action.failure) && !total) this.failing.replace(i, 1);
-            if (this.fails(id) || storage.needed(program, code, id, action.work, omitted)) this.needed.replace(i, 1);
+            if (is<Possible>(action.failure) && !total) {this.failing.replace(i, 1);}
+            if (this.fails(id) || storage.needed(program, code, id, action.work, omitted)) {this.needed.replace(i, 1);}
             this.connect(graph, code, id);
         }
         for (let i: uint32 = 0; i < code.facts.changes.count(); i += 1) {
@@ -105,8 +105,8 @@ export class Actions {
             const guard = change.unless;
             const at = change.at;
             const from = n + n + change.flag.position;
-            if (guard !== null) graph.connect(from, n + n + guard.position);
-            if (is<Id<Action>>(at)) graph.connect(from, n + at.position);
+            if (guard !== null) {graph.connect(from, n + n + guard.position);}
+            if (is<Id<Action>>(at)) {graph.connect(from, n + at.position);}
         }
         graph.spread(this.needed);
     }
@@ -118,21 +118,21 @@ export class Actions {
         const n = this.n;
         graph.connect(at, n + at);
         const next = action.then;
-        if (next !== null) graph.connect(n + next.position, n + at);
+        if (next !== null) {graph.connect(n + next.position, n + at);}
         if (is<RunEnd>(work)) {
             const when = code.facts.releases.at(work.step).when;
-            if (is<ByFlag>(when)) graph.connect(at, n + n + when.flag.position);
+            if (is<ByFlag>(when)) {graph.connect(at, n + n + when.flag.position);}
         } else if (is<Select>(work)) {
             const yes = work.yes;
             const no = work.no;
-            if (yes !== null) graph.connect(n + yes.position, at);
-            if (no !== null) graph.connect(n + no.position, at);
+            if (yes !== null) {graph.connect(n + yes.position, at);}
+            if (no !== null) {graph.connect(n + no.position, at);}
             graph.connect(at, n + n + work.flag.position);
         }
     }
 
     private index(id: ActionId): uint32 {
-        if (id.position >= this.n) invalidRange("Action outside the projected body");
+        if (id.position >= this.n) {invalidRange("Action outside the projected body");}
         return id.position;
     }
 

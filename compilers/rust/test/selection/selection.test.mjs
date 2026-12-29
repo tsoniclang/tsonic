@@ -46,7 +46,7 @@ test("a missing conversion blames the use and a wrong path or effect blames the 
     for (const [path, count, error] of [["native::tick", 0, "none"], ["tick()", 1, "none"], ["tick", 1, "failure"]]) {
         const { program, options, use } = example();
         api.linkFunction(options, "edge#tick", path);
-        if (count) api.linkValue(options, "direct");
+        if (count) {api.linkValue(options, "direct");}
         api.linkNeeds(options, error, null, null, "safe");
         const { diagnostic, project } = api.emitRust(program, options);
         assert.equal(project, null);
@@ -82,7 +82,7 @@ test("a Rust string conversion keeps ordinary errors at the external boundary", 
 test("duplicate and unfinished links fail only for selected declarations", () => {
     for (const count of [0, 2]) {
         const { program, options, use } = example();
-        if (!count) api.linkFunction(options, "edge#tick", "native::tick");
+        if (!count) {api.linkFunction(options, "edge#tick", "native::tick");}
         for (let i = 0; i < count; i++) {
             api.linkFunction(options, "edge#tick", "native::tick");
             api.linkValue(options, "direct");
@@ -105,7 +105,7 @@ function nativeExample(declaration, entryText, name, conversions, future) {
     const options = api.createOptions();
     api.selectEntry(options, 0);
     api.linkFunction(options, "edge#" + name, "native::" + name);
-    for (const conversion of conversions) api.linkValue(options, conversion);
+    for (const conversion of conversions) {api.linkValue(options, conversion);}
     api.linkNeeds(options, "none", future && !future.iterator ? "none" : null, future?.close ?? null, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
@@ -263,7 +263,7 @@ test("qualified trait paths allow exactly one member and no expression", () => {
         if (name === path) {
             assert.equal(diagnostic, null);
             assert.ok(project.files.some(row => row.text.includes(path + "()")));
-        } else assert.equal(diagnostic.code, "RUST_LINK");
+        } else {assert.equal(diagnostic.code, "RUST_LINK");}
     }
 });
 
@@ -423,7 +423,7 @@ test("a synchronous native registration needs a loop through its callers", () =>
     for (const registration of [true, false]) {
         const { program, options } = example();
         api.linkFunction(options, "edge#tick", "native::tick");
-        if (registration) api.linkLoop(options, 0);
+        if (registration) {api.linkLoop(options, 0);}
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", null, null, "safe");
         const { project, diagnostic } = api.emitRust(program, options);
@@ -513,7 +513,7 @@ test("Rust paths use XID identifiers and advance over complete scalars", () => {
         if (valid) {
             assert.equal(diagnostic, null);
             assert.ok(project.files.some(row => row.text.includes(path + "()")));
-        } else assert.equal(diagnostic.code, "RUST_LINK");
+        } else {assert.equal(diagnostic.code, "RUST_LINK");}
     }
 });
 
@@ -561,7 +561,7 @@ test("selection keeps dense marks distinct from their program positions", () => 
     const entries = api.programEntries(checked.program);
     const choose = (...names) => {
         const options = api.createOptions();
-        for (const name of names) api.selectEntry(options, entries.findIndex(entry => entry.name === name));
+        for (const name of names) {api.selectEntry(options, entries.findIndex(entry => entry.name === name));}
         return api.emitRust(checked.program, options);
     };
     const { project, diagnostic } = choose("selected");

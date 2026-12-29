@@ -184,9 +184,9 @@ checkTargetFiles(root, [
 function platformSources(folder, headers, bodies) {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
         const path = join(folder, entry.name);
-        if (entry.isDirectory()) platformSources(path, headers, bodies);
-        else if (entry.name.endsWith(".ts")) headers.push(path);
-        else if (/\.(?:js|mjs|cjs|cs|csx|rs|mojo|🔥|c|h)$/i.test(entry.name)) bodies.push(path);
+        if (entry.isDirectory()) {platformSources(path, headers, bodies);}
+        else if (entry.name.endsWith(".ts")) {headers.push(path);}
+        else if (/\.(?:js|mjs|cjs|cs|csx|rs|mojo|🔥|c|h)$/i.test(entry.name)) {bodies.push(path);}
     }
 }
 
@@ -198,13 +198,13 @@ function checkHeaders(target, ts) {
     for (const path of headers) {
         const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
         for (const item of source.statements) {
-            if (!ts.isImportDeclaration(item) || !ts.isStringLiteral(item.moduleSpecifier)) continue;
+            if (!ts.isImportDeclaration(item) || !ts.isStringLiteral(item.moduleSpecifier)) {continue;}
             const clause = item.importClause;
-            if (!clause || clause.isTypeOnly) continue;
+            if (!clause || clause.isTypeOnly) {continue;}
             const group = clause.namedBindings;
-            if (!clause.name && (!group || (ts.isNamedImports(group) && !group.elements.some(e => !e.isTypeOnly)))) continue;
+            if (!clause.name && (!group || (ts.isNamedImports(group) && !group.elements.some(e => !e.isTypeOnly)))) {continue;}
             const from = item.moduleSpecifier.text;
-            if (from.startsWith("./") || from.startsWith("../")) imports.add(resolve(dirname(path), from));
+            if (from.startsWith("./") || from.startsWith("../")) {imports.add(resolve(dirname(path), from));}
         }
     }
     for (const path of bodies) {
@@ -218,7 +218,7 @@ function checkHeaders(target, ts) {
 }
 
 const ts = createRequire(join(compiler, "package.json"))("typescript");
-for (const target of ["js", "rust", "mojo", "csharp"]) checkHeaders(target, ts);
+for (const target of ["js", "rust", "mojo", "csharp"]) {checkHeaders(target, ts);}
 checkNativeFiles(root, approved, remaining);
 if (process.argv.includes("--publish")) {
     const folder = process.cwd();

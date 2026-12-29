@@ -86,7 +86,7 @@ function statfsNative(path: string): StatFsRecord {
     return readStatFsRecord(jsStatfsNative(path));
 }
 function globOptionsNative(pattern: string, cwd: string | null, exclude: string[] | null): string[] {
-    if (exclude === null) return jsGlobOptionsNative(pattern, cwd);
+    if (exclude === null) {return jsGlobOptionsNative(pattern, cwd);}
     return jsGlobOptionsNative(pattern, cwd, exclude);
 }
 
@@ -345,7 +345,7 @@ function* direntSequence(path: owned<string>): Sequence<Dirent> {
     try {
         while (true) {
             const entry = directory.readSync();
-            if (entry === null) break;
+            if (entry === null) {break;}
             yield toDirent(entry);
         }
     } finally {

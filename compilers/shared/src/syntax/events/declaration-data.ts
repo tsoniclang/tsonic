@@ -22,15 +22,15 @@ export const plain = new Prefix(0, null, false, false);
 
 export function parameters(parts: Children, prefix: Prefix, types: Child | null, receiver: Child | null): Parameters {
     let first = prefix.slot + 1;
-    if (types !== null) first += 1;
-    if (receiver !== null) first += 1;
+    if (types !== null) {first += 1;}
+    if (receiver !== null) {first += 1;}
     return new Parameters(types, receiver, parts.from(first));
 }
 
 export function constructorMember(parts: Children, prefix: Prefix, external: boolean): Constructor {
     const name = prefix.slot;
     const inputs = parts.count - name - 1;
-    if (external) return new Constructor(parts.at(name), new Siblings(name + 1, inputs), null, prefix.restricted);
+    if (external) {return new Constructor(parts.at(name), new Siblings(name + 1, inputs), null, prefix.restricted);}
     return new Constructor(parts.at(name), new Siblings(name + 1, inputs - 1), parts.last(), prefix.restricted);
 }
 

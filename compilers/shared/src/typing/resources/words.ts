@@ -16,12 +16,12 @@ import { writtenType } from "../inputs/static.js";
 import { ResourceUse } from "./resources.js";
 
 function operation(primitive: Primitive): BuiltIn {
-    if (primitive.same(primInit)) return builtWordInit;
-    if (primitive.same(primLoad)) return builtLoad;
-    if (primitive.same(primStore)) return builtStore;
-    if (primitive.same(primExchange)) return builtAtomicExchange;
-    if (primitive.same(primCompareExchange)) return builtCompareExchange;
-    if (primitive.same(primFetchAdd)) return builtFetchAdd;
+    if (primitive.same(primInit)) {return builtWordInit;}
+    if (primitive.same(primLoad)) {return builtLoad;}
+    if (primitive.same(primStore)) {return builtStore;}
+    if (primitive.same(primExchange)) {return builtAtomicExchange;}
+    if (primitive.same(primCompareExchange)) {return builtCompareExchange;}
+    if (primitive.same(primFetchAdd)) {return builtFetchAdd;}
     throw new Error("Unknown Word operation");
 }
 
@@ -47,12 +47,12 @@ export function wordCall(context: mut<Context>, list: NodeId, head: NodeId, prim
     const op = operation(primitive);
     const site = syntax.child(list, 0);
     const element = writtenType(context, site, head, null, reports);
-    if (element === null) return null;
-    if (op.same(builtWordInit)) return wordInit(context, site, element, reports);
+    if (element === null) {return null;}
+    if (op.same(builtWordInit)) {return wordInit(context, site, element, reports);}
     const word = wordType(context, site, element, op.same(builtFetchAdd), reports);
-    if (word === null) return null;
+    if (word === null) {return null;}
     const orders = wordOrders(context, op, head, list, reports);
-    if (orders === null) return null;
+    if (orders === null) {return null;}
     const result = op.same(builtStore) ? context.headers.types().existingPrimitive(kindVoid) : element;
     return ResourceUse.word(op, word, element, result, orders);
 }

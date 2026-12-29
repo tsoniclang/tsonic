@@ -52,7 +52,7 @@ function nested(way: int32): int32 {
             }
         }
         mark = new Mark("third");
-        if (way === 3) throw new Error("thrown");
+        if (way === 3) {throw new Error("thrown");}
         return 3;
     } finally {
         print("outer");
@@ -66,8 +66,8 @@ function rounds(): void {
         try {
             index += 1;
             mark = new Mark(`round ${index}`);
-            if (index === 1) continue;
-            if (index === 2) break;
+            if (index === 1) {continue;}
+            if (index === 2) {break;}
         } finally {
             print("round");
         }

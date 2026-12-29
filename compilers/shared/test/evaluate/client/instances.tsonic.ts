@@ -64,26 +64,26 @@ class Records implements Shapes {
 
     field(type: TypeId, name: string, content: TypeId): uint32 | null {
         const layout = this.rows.classLayout(type);
-        if (layout === null) return null;
+        if (layout === null) {return null;}
         for (let position: uint32 = 0; position < layout.fields.count; position += 1) {
             const field = this.rows.fields.at(this.rows.pool.at(layout.fields, position));
-            if (field.name === name && field.type.same(content)) return position;
+            if (field.name === name && field.type.same(content)) {return position;}
         }
         return null;
     }
 
     nameAt(type: TypeId, position: uint32): string {
         const layout = this.rows.classLayout(type);
-        if (layout === null) throw new Error("The type has no fields");
+        if (layout === null) {throw new Error("The type has no fields");}
         return this.rows.fields.at(this.rows.pool.at(layout.fields, position)).name;
     }
 
     fits(type: TypeId, shape: TypeId): boolean {
         const layout = this.rows.classLayout(shape);
-        if (layout === null) throw new Error("The shape has no fields");
+        if (layout === null) {throw new Error("The shape has no fields");}
         for (let position: uint32 = 0; position < layout.fields.count; position += 1) {
             const field = this.rows.fields.at(this.rows.pool.at(layout.fields, position));
-            if (this.field(type, field.name, field.type) === null) return false;
+            if (this.field(type, field.name, field.type) === null) {return false;}
         }
         return true;
     }
@@ -110,12 +110,12 @@ class Asked implements Question {
     // These programs have no second test of a place, so nothing is said about the members that are left.
     test(this: mut<Asked>, rows: BodyRows, row: Test, _left: TypeId | null, _reports: mut<Reports>): Division | null {
         const asked = row.shape;
-        if (asked === null) return new Division(undecided, null, null);
+        if (asked === null) {return new Division(undecided, null, null);}
         const type = this.map.type(rows.places.at(row.place).type);
         const count: uint32 = this.types.kind(type).same(kindUnion) ? this.types.alternativeCount(type) : 1;
         let fitting: uint32 = 0;
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (this.records.fits(this.member(type, i), this.map.type(asked))) fitting += 1;
+            if (this.records.fits(this.member(type, i), this.map.type(asked))) {fitting += 1;}
         }
         return new Division(fitting === 0 ? surelyFalse : fitting === count ? surelyTrue : undecided, null, null);
     }
@@ -140,7 +140,7 @@ function contained(question: mut<Asked>, template: Body, constants: Arena<Consta
     }
     let reports = createReports();
     const kept = active(question, template, ways, constants, reports);
-    if (kept === null) throw new Error("The limit is reached");
+    if (kept === null) {throw new Error("The limit is reached");}
     const uses = new Uses(template, kept);
     let selected = new Ways();
     kept.project(ways, selected);
@@ -149,12 +149,12 @@ function contained(question: mut<Asked>, template: Body, constants: Arena<Consta
 
 function relocation(builder: Builder, projection: Projection): Relocation {
     let map = new Relocation();
-    for (let constant: uint32 = 0; constant < builder.rows.constants.count(); constant += 1) map.constants.insert(constant, 0, constant);
+    for (let constant: uint32 = 0; constant < builder.rows.constants.count(); constant += 1) {map.constants.insert(constant, 0, constant);}
     for (let position: uint32 = 0; position < projection.from.count(); position += 1) {
         map.types.insert(projection.from.at(position).position, 0, projection.to.at(position).position);
     }
-    for (let type: uint32 = 0; type < builder.types.count(); type += 1) map.types.insert(type, 0, type);
-    for (let instance: uint32 = 0; instance < builder.rows.instances.count(); instance += 1) map.targets.insert(instance, 0, instance);
+    for (let type: uint32 = 0; type < builder.types.count(); type += 1) {map.types.insert(type, 0, type);}
+    for (let instance: uint32 = 0; instance < builder.rows.instances.count(); instance += 1) {map.targets.insert(instance, 0, instance);}
     return move(map);
 }
 
@@ -169,14 +169,14 @@ export function applied(builder: mut<Builder>, draft: owned<Draft>, projection: 
     const left = contained(question, template, builder.rows.constants);
     let selected = new Ways();
     const body = substitute(new SharedFields(builder.types, records), left.body, map, left.ways, selected);
-    if (selected.count() !== body.operationCount()) throw new Error("Mismatched selected ways");
+    if (selected.count() !== body.operationCount()) {throw new Error("Mismatched selected ways");}
     let inputs = new IdList<Input>();
     for (let position: uint32 = 0; position < body.inputs.count; position += 1) {
         const slot: Slot = body.rows.slots.at(body.rows.pool.at(body.inputs, position));
         inputs.append(builder.rows.inputs.add(new Input(slot.type, slot.content)));
     }
     const given = body.result;
-    if (given === null) throw new Error("An instance of a test has a result");
+    if (given === null) {throw new Error("An instance of a test has a result");}
     const run = builder.rows.pool.run(inputs);
     const signature = new CallSignature(run, false, given.type, given.content, builder.types.ownedBinding());
     const position = builder.rows.instances.count();

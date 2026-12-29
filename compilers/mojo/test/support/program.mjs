@@ -26,24 +26,24 @@ export function checkedProgram(source, { library = false, functions = [] } = {})
         return { instance: "app", module, logical: file, path: file, bytes: Buffer.from(text), text, ...named.length > 0 && { named } };
     });
     const result = api.checkSource(build(api, { modules, roots: [["app", "main"]], library, maps: [], limits }));
-    if (result.program === null) throw new Error(JSON.stringify(outcomeOf(api, result), null, 1));
+    if (result.program === null) {throw new Error(JSON.stringify(outcomeOf(api, result), null, 1));}
     return result.program;
 }
 
 export function compileFolder(source, { library = false, functions = [] } = {}) {
     const program = checkedProgram(source, { library, functions });
     const options = api.createOptions();
-    if (library) api.programEntries(program).forEach((_, position) => api.selectEntry(options, position));
+    if (library) {api.programEntries(program).forEach((_, position) => api.selectEntry(options, position));}
     for (const { id, source, name } of api.externals(program)) {
         const { link, looped } = functions.find(row => row.facts ? row.id === id : row.module === source && row.name === name);
         api.linkFunction(options, id, ...link);
         api.linkNeeds(options, false, looped, "");
     }
     const { project, diagnostic } = api.emitMojo(program, options);
-    if (diagnostic !== null) throw new Error(diagnostic.code + " " + diagnostic.message);
+    if (diagnostic !== null) {throw new Error(diagnostic.code + " " + diagnostic.message);}
     const out = scratch("program");
-    for (const { path, text } of project.files) write(out, path, text);
+    for (const { path, text } of project.files) {write(out, path, text);}
     cpSync(runtime, join(out, "tsonic_runtime"), { recursive: true });
-    for (const file of readdirSync(source)) if (file.endsWith(".mojo")) cpSync(join(source, file), join(out, file));
+    for (const file of readdirSync(source)) {if (file.endsWith(".mojo")) {cpSync(join(source, file), join(out, file));}}
     return { folder: out, ...project };
 }

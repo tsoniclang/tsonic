@@ -23,10 +23,10 @@ const asksMore = "It does not take every type that can be given to it here. Its 
 
 // The first missing capability, also checked for arguments to a type constructor.
 function unmet(bindings: Bindings, headers: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): DiagnosticCode | null {
-    if (!permitsValue(headers.types(), filled.parameter, filled.actual, reports, site)) return issueBOUND01;
+    if (!permitsValue(headers.types(), filled.parameter, filled.actual, reports, site)) {return issueBOUND01;}
     const input = new ThreadInput(filled.actual, site);
-    if (!headers.permitsThreads(bindings.syntax(), filled.parameter, input, reports)) return issueSEND01;
-    if (headers.missing(filled, site, reports) !== null || reports.stopped()) return issueBOUND01;
+    if (!headers.permitsThreads(bindings.syntax(), filled.parameter, input, reports)) {return issueSEND01;}
+    if (headers.missing(filled, site, reports) !== null || reports.stopped()) {return issueBOUND01;}
     return meetsShape(bindings, headers, filled, site, reports) ? null : issueBOUND01;
 }
 
@@ -47,14 +47,14 @@ function misfit(bindings: Bindings, headers: mut<Headers>, use: GivenConstructor
     const given = use.type;
     const asked = use.parameter;
     const count = headers.types().constructorArity(given);
-    if (count === 0) return null;
+    if (count === 0) {return null;}
     const open = headers.types().kind(given).same(kindVariable);
     const parameter = open ? headers.types().variable(given) : null;
-    if (parameter !== null && !headers.types().bounds.hasEntries(parameter.declaration, parameter.position)) return null;
+    if (parameter !== null && !headers.types().bounds.hasEntries(parameter.declaration, parameter.position)) {return null;}
     const owner = parameter === null ? headers.types().constructorInfo(given).declaration : parameter.declaration;
     const list = typeParameters(bindings.syntax(), bindings.definition(owner));
-    if (list === null) throw new Error("Missing type parameters");
-    if (!reports.admitWork(chargeConformance, count, site)) return null;
+    if (list === null) {throw new Error("Missing type parameters");}
+    if (!reports.admitWork(chargeConformance, count, site)) {return null;}
     let hidden = new IdList<TypeRow>();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const position = headers.types().bounds.entry(asked.declaration, asked.position, slot);
@@ -64,8 +64,8 @@ function misfit(bindings: Bindings, headers: mut<Headers>, use: GivenConstructor
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const position = parameter === null ? slot : headers.types().bounds.entry(owner, parameter.position, slot);
         const filled = new Filled(new Variable(owner, position, false), hidden.at(slot), scope, null);
-        if (unmet(bindings, headers, filled, site, reports) === null) continue;
-        if (reports.stopped()) return null;
+        if (unmet(bindings, headers, filled, site, reports) === null) {continue;}
+        if (reports.stopped()) {return null;}
         const bound = headers.missing(filled, site, reports);
         return bound ?? bindings.syntax().child(list, parameter === null ? slot : parameter.position);
     }
@@ -76,8 +76,8 @@ function misfit(bindings: Bindings, headers: mut<Headers>, use: GivenConstructor
 export function takesAll(bindings: Bindings, headers: mut<Headers>, use: GivenConstructor, site: NodeId, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     const unmet = misfit(bindings, headers, use, syntax.span(site), reports);
-    if (reports.stopped()) return false;
-    if (unmet === null) return true;
+    if (reports.stopped()) {return false;}
+    if (unmet === null) {return true;}
     reports.report(Finding.hinted(issueKIND02.diagnostic, syntax.span(site), syntax.span(unmet), asksMore));
     return false;
 }
@@ -86,20 +86,20 @@ function checkUse(bindings: Bindings, headers: mut<Headers>, use: ConstructorUse
     const syntax = bindings.syntax();
     const owner = use.parameter.declaration;
     const list = entriesOf(syntax, use.binder);
-    if (list === null) throw new Error("Missing entries");
+    if (list === null) {throw new Error("Missing entries");}
     const count = syntax.childCount(list);
-    if (syntax.childCount(use.target) !== count + 1) return true;
-    if (!reports.admitWork(chargeConformance, count, syntax.span(use.target))) return false;
+    if (syntax.childCount(use.target) !== count + 1) {return true;}
+    if (!reports.admitWork(chargeConformance, count, syntax.span(use.target))) {return false;}
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const node = syntax.child(use.target, slot + 1);
         const actual = headers.typeAt(node);
-        if (actual === null || headers.types().kind(actual).same(kindWildcard) || headers.types().kind(actual).same(kindVoid)) continue;
+        if (actual === null || headers.types().kind(actual).same(kindWildcard) || headers.types().kind(actual).same(kindVoid)) {continue;}
         const position = headers.types().bounds.entry(owner, use.parameter.position, slot);
         const filled = new Filled(new Variable(owner, position, false), actual, null, null);
         const code = unmet(bindings, headers, filled, syntax.span(node), reports);
-        if (code === null) continue;
+        if (code === null) {continue;}
         if (reports.stopped()
-            || !reports.report(Finding.plain(code, syntax.span(node), syntax.span(syntax.child(list, slot))))) return false;
+            || !reports.report(Finding.plain(code, syntax.span(node), syntax.span(syntax.child(list, slot))))) {return false;}
     }
     return true;
 }
@@ -112,18 +112,18 @@ export function checkConstructors(bindings: Bindings, headers: mut<Headers>, app
     for (let index: uint32 = 0; index < rowCount(applications); index += 1) {
         const application = rowAt(applications, index);
         if (is<ConstructorUse>(application)) {
-            if (!checkUse(bindings, headers, application, reports)) return false;
+            if (!checkUse(bindings, headers, application, reports)) {return false;}
             continue;
         }
         const owner = application.owner;
         for (let slot = application.first(); slot < application.last(syntax); slot += 1) {
             const arity = headers.types().bounds.binderArity(owner, slot);
-            if (arity === 0) continue;
+            if (arity === 0) {continue;}
             const node = application.site(syntax, slot);
             const given = headers.typeAt(node);
-            if (given === null || headers.types().constructorArity(given) !== arity) continue;
+            if (given === null || headers.types().constructorArity(given) !== arity) {continue;}
             const use = new GivenConstructor(given, new Variable(owner, slot, false));
-            if (!takesAll(bindings, headers, use, node, reports) && reports.stopped()) return false;
+            if (!takesAll(bindings, headers, use, node, reports) && reports.stopped()) {return false;}
         }
     }
     return true;

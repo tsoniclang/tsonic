@@ -9,7 +9,7 @@ export class Arena implements Allocator<uint32> {
     private words: uint32;
 
     constructor(words: uint32) {
-        if (words === 0) throw new Error("Missing position word");
+        if (words === 0) {throw new Error("Missing position word");}
         this.words = words;
         this.heap = new Heap<uint32>();
         this.first = this.heap.allocate(words);
@@ -22,7 +22,7 @@ export class Arena implements Allocator<uint32> {
 
     allocate(count: uint32): Pointer<uint32> {
         const start = this.used();
-        if (count > this.words - start) throw new Error("Arena full");
+        if (count > this.words - start) {throw new Error("Arena full");}
         unsafe(() => this.first.write(start + count));
         return unsafe(() => this.first.offset(int64(start)));
     }

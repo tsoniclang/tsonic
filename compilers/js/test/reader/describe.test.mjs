@@ -77,8 +77,8 @@ test("the reader answers each name with its module or a reason", () => {
         reader.name(member);
     }
     reader.read(at);
-    while (reader.next()) steps.push(reader.word() === "found" ? [reader.word(), reader.number(0), reader.text(1), reader.text(2)] :
-        reader.word() === "missing" ? [reader.word(), reader.number(0), reader.text(1)] : [reader.word(), reader.text(0), reader.form(1) === "text" ? reader.text(1) : null]);
+    while (reader.next()) {steps.push(reader.word() === "found" ? [reader.word(), reader.number(0), reader.text(1), reader.text(2)] :
+        reader.word() === "missing" ? [reader.word(), reader.number(0), reader.text(1)] : [reader.word(), reader.text(0), reader.form(1) === "text" ? reader.text(1) : null]);}
     const [, instance, module] = steps.find(([word]) => word === "module");
     assert.deepEqual(steps.slice(-2), [["found", 0, instance, module], ["missing", 1, "No installed package provides the name none. A package does with the name none in its package.json, or in its tsonic.json if it is written in Tsonic."]]);
 });
@@ -90,9 +90,9 @@ function linked(modules, change = () => {}, loads = () => true) {
     change(sites);
     const rows = [], findings = [], names = new Map(sites.map(row => [row.id, row.name]));
     for (const [word, ...values] of linkSteps(sites, modules, { loads, contentOf })) {
-        if (word === "refuse") findings.push(values[0].replace(/of \S+/, "of it"));
-        else if (word === "value" || word === "static") rows.at(-1).push(word === "value" ? values.join(" ") : "static " + values[0]);
-        else rows.push(word === "function" ? [names.get(values[0]) ?? values[0], ...values.slice(1)] : [word, ...values]);
+        if (word === "refuse") {findings.push(values[0].replace(/of \S+/, "of it"));}
+        else if (word === "value" || word === "static") {rows.at(-1).push(word === "value" ? values.join(" ") : "static " + values[0]);}
+        else {rows.push(word === "function" ? [names.get(values[0]) ?? values[0], ...values.slice(1)] : [word, ...values]);}
     }
     return { calls: rows, findings };
 }
@@ -154,13 +154,13 @@ test("one hoisted declaration cannot authorize another executable or subpath", (
     mkdirSync(types, { recursive: true });
     writeFileSync(join(types, "package.json"), JSON.stringify({ name: "@types/p", version: "1.0.0",
         exports: { ".": "./index.d.ts", "./feature": "./feature.d.ts", "./alias": "./alias.d.ts" } }));
-    for (const name of ["index", "feature"]) writeFileSync(join(types, name + ".d.ts"), "export declare function f(): string;");
+    for (const name of ["index", "feature"]) {writeFileSync(join(types, name + ".d.ts"), "export declare function f(): string;");}
     for (const [folder, version] of [[root, "1.0.0"], [dependency, "2.0.0"]]) {
         const pkg = join(folder, "node_modules/p");
         mkdirSync(pkg, { recursive: true });
         writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "p", version, type: "module",
             exports: { ".": "./index.js", "./feature": "./feature.js", "./alias": "./alias.js" } }));
-        for (const name of ["index", "feature"]) writeFileSync(join(pkg, name + ".js"), 'throw new Error("must not run"); export function f() {}');
+        for (const name of ["index", "feature"]) {writeFileSync(join(pkg, name + ".js"), 'throw new Error("must not run"); export function f() {}');}
         symlinkSync(join(root, "node_modules/p/feature.js"), join(pkg, "alias.js"));
     }
     writeFileSync(join(types, "alias.d.ts"), "export declare function f(): string;");
@@ -179,7 +179,7 @@ test("one hoisted declaration cannot authorize another executable or subpath", (
         reader.site(id, instance, module, "f");
         reader.link(output);
         const steps = reader.steps();
-        if (steps[0][0] !== "refuse") assert.ok(steps.some(([word, file]) => word === "inputFile" && file.endsWith(".d.ts")));
+        if (steps[0][0] !== "refuse") {assert.ok(steps.some(([word, file]) => word === "inputFile" && file.endsWith(".d.ts")));}
         return steps.map(([word]) => word).filter(word => word !== "inputFile");
     }
     for (const name of ["p", "p/feature"]) {

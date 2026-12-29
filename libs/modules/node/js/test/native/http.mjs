@@ -37,7 +37,7 @@ message.emit("aborted");
 message.emit("error", new Error("read failed"));
 response.emit("error", new Error("write failed"));
 assert.deepEqual(callbacks, ["read", "write", "aborted", "read failed", "write failed"]);
-for (const remove of [abort, inputTimeout, outputTimeout, inputError, outputError]) remove();
+for (const remove of [abort, inputTimeout, outputTimeout, inputError, outputError]) {remove();}
 for (const event of ["close", "abort"]) {
     const pending = sendText(response, "pending", false);
     response.emit(event);

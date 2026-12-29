@@ -37,12 +37,12 @@ class Applying {
         for (let i: uint32 = 0; i < rowCount(targets); i += 1) {
             const target = rowAt(targets, i);
             // Nothing that runs here can come to another `code`.
-            if (!target.made) this.add(target.fragment);
+            if (!target.made) {this.add(target.fragment);}
         }
     }
 
     add(this: mut<Applying>, site: NodeId): void {
-        if (this.sites.insert(site.position, 0, 0) === null) this.pending.append(site);
+        if (this.sites.insert(site.position, 0, 0) === null) {this.pending.append(site);}
     }
 
     // A required value has a body of its own, which can ask for others.
@@ -52,7 +52,7 @@ class Applying {
         for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
-            if (!is<Required>(row.meaning) || this.sites.lookup(row.node.position, 0) === null) continue;
+            if (!is<Required>(row.meaning) || this.sites.lookup(row.node.position, 0) === null) {continue;}
             appendRow(result, new WrittenRequest(syntax, rows, body, id));
         }
         let next = body + 1;
@@ -70,7 +70,7 @@ class Applying {
         for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
             const input = rowAt(selected, order.at(i));
             const type = this.context.project(headers, input.type, application.site, reports);
-            if (type === null) return false;
+            if (type === null) {return false;}
             inputs.add(group, application, input.node, type);
         }
         return true;
@@ -105,17 +105,17 @@ export class Activations {
     private operands(this: mut<Activations>, headers: mut<Headers>, source: Source, reports: mut<Reports>): boolean {
         while (this.next < this.inputs.end()) {
             const origin = this.inputs.at(this.next).origin;
-            if (!origin.owner.same(source.declaration)) break;
+            if (!origin.owner.same(source.declaration)) {break;}
             this.next += 1;
             origin.lower(headers, this.search.demand, source.rows(), this.search.constants, reports);
-            if (reports.stopped()) return false;
+            if (reports.stopped()) {return false;}
         }
         return true;
     }
 
     // An initializer or a question. False if the work is refused, here and in the other operations.
     fragment(this: mut<Activations>, headers: mut<Headers>, source: Source, reports: mut<Reports>): boolean {
-        if (!this.operands(headers, source, reports)) return false;
+        if (!this.operands(headers, source, reports)) {return false;}
         source.translate(headers, this.search.demand, this.search.constants, reports);
         return !reports.stopped();
     }
@@ -130,11 +130,11 @@ export class Activations {
         const application = applying.application;
         while (true) {
             const node = applying.next();
-            if (node === null) break;
+            if (node === null) {break;}
             const inner = this.search.requests(headers, templates, application, node, reports);
-            if (reports.stopped()) return false;
+            if (reports.stopped()) {return false;}
             // What is wrong in this one is found again by the group.
-            if (inner !== null) applying.ask(inner);
+            if (inner !== null) {applying.ask(inner);}
         }
         return applying.reserve(headers, group, this.applied, templates.sources.at(application.key.declaration()).rows(), reports);
     }
@@ -144,7 +144,7 @@ export class Activations {
         const application = new Applied(this.search.demand.key(position), this.search.demand.requested(position));
         const context = bind(headers, application.key, application.site, reports);
         const requests = context === null ? null : this.search.requests(headers, templates, application, null, reports);
-        if (context === null || requests === null) return;
+        if (context === null || requests === null) {return;}
         let applying = new Applying(application, context);
         applying.ask(requests);
         this.reserve(headers, group, templates, applying, reports);
@@ -154,9 +154,9 @@ export class Activations {
     private text(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, waiting: Waiting,
         reports: mut<Reports>): boolean {
         const applied = waiting.application;
-        if (applied === null) return this.operands(headers, templates.sources.at(waiting.owner), reports);
+        if (applied === null) {return this.operands(headers, templates.sources.at(waiting.owner), reports);}
         const context = bind(headers, applied.key, applied.site, reports);
-        if (context === null) return false;
+        if (context === null) {return false;}
         let applying = new Applying(applied, context);
         applying.add(waiting.place);
         return this.reserve(headers, group, templates, applying, reports);
@@ -166,7 +166,7 @@ export class Activations {
     texts(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, waiting: List<Waiting>,
         reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {
-            if (!this.text(headers, group, templates, rowAt(waiting, i), reports)) return false;
+            if (!this.text(headers, group, templates, rowAt(waiting, i), reports)) {return false;}
         }
         return true;
     }
@@ -174,7 +174,7 @@ export class Activations {
     expand(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: mut<Templates>, reports: mut<Reports>): boolean {
         while (true) {
             const position = this.search.next(headers, templates, reports);
-            if (position === null) break;
+            if (position === null) {break;}
             this.apply(headers, group, templates, position, reports);
         }
         return !reports.stopped();
@@ -187,7 +187,7 @@ export class Activations {
             const row = rowAt(earlier, i);
             this.search.demand.review(row.key, row.site, reports);
         }
-        while (this.expand(headers, group, templates, reports)) if (!this.search.answer(headers, reports)) break;
+        while (this.expand(headers, group, templates, reports)) {if (!this.search.answer(headers, reports)) {break;}}
         return !reports.stopped();
     }
 }

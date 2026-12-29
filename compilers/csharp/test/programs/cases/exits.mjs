@@ -23,12 +23,12 @@ function exits(kind, action, depth, caught, bad) {
     const fails = bad || action === "throw";
     if (caught) {
         body = `try { ${body} } catch (error) { note(4); }`;
-        if (fails) trace.push(4);
+        if (fails) {trace.push(4);}
     }
     if (action === "continue" || action === "break")
-        body = `for (let i: int32 = 0; i < 1; i += 1) { ${body} }`;
+        {body = `for (let i: int32 = 0; i < 1; i += 1) { ${body} }`;}
     trace.push(5);
-    if (fails && !caught) trace.push(6);
+    if (fails && !caught) {trace.push(6);}
     const drive = iterator ? "for (const n of work()) {}" : async ? "await work();" : "work();";
     const source = `${prelude}
 ${async ? 'import { later } from "./turn";' : ""}
@@ -46,10 +46,10 @@ export ${async ? "async " : ""}function run(): ${async ? "Task<int32[]>" : "int3
 
 export function* exitCases() {
     for (const kind of ["ordinary","async","generator"])
-        for (const action of ["return","break","continue","throw"])
-            for (const depth of [1,2])
-                for (const caught of [false,true])
-                    for (const bad of [false,true]) yield exits(kind,action,depth,caught,bad);
+        {for (const action of ["return","break","continue","throw"])
+            {for (const depth of [1,2])
+                {for (const caught of [false,true])
+                    {for (const bad of [false,true]) {yield exits(kind,action,depth,caught,bad);}}}}}
 
     // On bounds failure the list still owns the item at the inner catch.
     // On success the discarded result fails during release before that catch.

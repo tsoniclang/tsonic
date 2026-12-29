@@ -49,11 +49,11 @@ test("a case with a text added gives the same results", () => {
 function output(program, positions) {
     const options = api.createOptions(false);
     const choices = api.createChoices();
-    for (const position of positions) api.selectEntry(choices, position);
+    for (const position of positions) {api.selectEntry(choices, position);}
     const { request, issue } = api.prepareJavaScript(program, choices);
     if (issue !== null) {
         // The extra export check can ask for no entries or for different overloads of one name.
-        if (issue.reason === "NoLibraryEntry") assert.equal(positions.length, 0);
+        if (issue.reason === "NoLibraryEntry") {assert.equal(positions.length, 0);}
         else {
             assert.equal(issue.reason, "Repeated");
             assert.ok(positions.length > 1);
@@ -118,11 +118,11 @@ for (const [name, [entry, others, start, related]] of taskLosses) {
                 assert.equal(names.length, others.length + 1);
                 for (const i of positions) {
                     const single = output(program, [i]);
-                    if (entries[i].name === entry) loss(single);
+                    if (entries[i].name === entry) {loss(single);}
                     else {
                         assert.equal(single.diagnostic, null);
                         assert.ok(single.project.files.length > 0);
-                        for (const file of single.project.files) parsed(file.text);
+                        for (const file of single.project.files) {parsed(file.text);}
                     }
                 }
                 return output(program, positions);
@@ -141,8 +141,8 @@ test("the other accepted cases have parseable output for every exported function
         emit: output,
         single: ({ separate, diagnostic }) => separate || diagnostic?.code === "JS_EXPORT",
         check({ project, diagnostic }) {
-            if (diagnostic !== null) return diagnostic.message;
-            for (const file of project.files) parsed(file.text);
+            if (diagnostic !== null) {return diagnostic.message;}
+            for (const file of project.files) {parsed(file.text);}
             return null;
         },
     });

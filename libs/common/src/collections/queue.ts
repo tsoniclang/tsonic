@@ -25,10 +25,10 @@ export class Queue<T> {
     }
 
     drain(this: mut<Queue<T>>): T[] {
-        if (this.ready.len() === 0) return replace(this.incoming, []);
+        if (this.ready.len() === 0) {return replace(this.incoming, []);}
         let result: T[] = [];
         result.reserve(this.len());
-        while (this.hasValue()) result.push(this.take());
+        while (this.hasValue()) {result.push(this.take());}
         return move(result);
     }
 

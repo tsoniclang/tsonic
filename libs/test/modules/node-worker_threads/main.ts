@@ -4,7 +4,7 @@ import {
 } from "node:worker_threads";
 
 export function main(): void {
-    if (!isMainThread() || threadId() !== 0) throw new Error("main");
+    if (!isMainThread() || threadId() !== 0) {throw new Error("main");}
 }
 
 // The checker validates these calls without executing host operations.

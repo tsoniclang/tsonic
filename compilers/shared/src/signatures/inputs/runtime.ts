@@ -27,15 +27,15 @@ function vectorOperation(key: string): boolean {
 }
 
 function nominal(bindings: Bindings, types: Types, type: TypeId, key: string): boolean {
-    if (!types.kind(type).same(kindNominal)) return false;
+    if (!types.kind(type).same(kindNominal)) {return false;}
     const rule = ruleOf(bindings, types.nominalOwner(type));
     return rule !== null && (rule.runtime ?? "") === key;
 }
 
 function callback(types: Types, type: TypeId, inputs: uint32): boolean {
-    if (!types.kind(type).same(kindCallable) || types.parameterCount(type) !== inputs) return false;
+    if (!types.kind(type).same(kindCallable) || types.parameterCount(type) !== inputs) {return false;}
     const result = types.resultBinding(type);
-    if (!result.access.value() || result.count() !== 0) return false;
+    if (!result.access.value() || result.count() !== 0) {return false;}
     return inputs === 0 || types.parameterAccess(type, 0).owned();
 }
 
@@ -50,21 +50,21 @@ export function action(types: Types, type: TypeId): boolean {
 
 function detail(types: Types, type: TypeId, text: boolean): boolean {
     const count: uint32 = text ? 3 : 2;
-    if (!types.kind(type).same(kindUnion) || types.alternativeCount(type) !== count) return false;
+    if (!types.kind(type).same(kindUnion) || types.alternativeCount(type) !== count) {return false;}
     for (let i: uint32 = 0; i < types.alternativeCount(type); i += 1) {
         const kind = types.kind(types.alternative(type, i));
-        if (kind.same(kindAbsence)) continue;
-        if (text ? !kind.same(kindInt32) && !kind.same(kindString) : !kind.same(kindUInt32)) return false;
+        if (kind.same(kindAbsence)) {continue;}
+        if (text ? !kind.same(kindInt32) && !kind.same(kindString) : !kind.same(kindUInt32)) {return false;}
     }
     return true;
 }
 
 export function registration(types: Types, type: TypeId): boolean {
-    if (!callback(types, type, 1) || !types.kind(types.resultType(type)).same(kindVoid)) return false;
+    if (!callback(types, type, 1) || !types.kind(types.resultType(type)).same(kindVoid)) {return false;}
     const resume = types.parameterType(type, 0);
-    if (!callback(types, resume, 1) || !types.kind(types.resultType(resume)).same(kindVoid)) return false;
+    if (!callback(types, resume, 1) || !types.kind(types.resultType(resume)).same(kindVoid)) {return false;}
     const error = types.parameterType(resume, 0);
-    if (!types.kind(error).same(kindUnion) || types.alternativeCount(error) !== 2) return false;
+    if (!types.kind(error).same(kindUnion) || types.alternativeCount(error) !== 2) {return false;}
     const left = types.kind(types.alternative(error, 0));
     const right = types.kind(types.alternative(error, 1));
     return (left.same(kindAbsence) && right.same(kindError)) || (left.same(kindError) && right.same(kindAbsence));
@@ -81,15 +81,15 @@ function calls(item: Item, slot: uint32, time: CallTime): boolean {
     let keeps = true;
     for (let i: uint32 = 0; i < item.count(); i += 1) {
         const row = item.at(i);
-        if (!row.subject.same(subjectInput) || row.position !== slot) continue;
+        if (!row.subject.same(subjectInput) || row.position !== slot) {continue;}
         const fact = row.fact;
-        if (is<Keeps>(fact)) keeps = fact.possible;
-        else if (is<Accepts>(fact)) handled = fact.errors && !fact.kernel && !fact.passes;
+        if (is<Keeps>(fact)) {keeps = fact.possible;}
+        else if (is<Accepts>(fact)) {handled = fact.errors && !fact.kernel && !fact.passes;}
         else if (is<CallTime>(fact)) {
-            if (fact.same(calledDuring)) entered = true;
-            else if (fact.same(calledLater)) deferred = true;
-            else if (fact.same(calledRepeated)) repeated = true;
-            else return false;
+            if (fact.same(calledDuring)) {entered = true;}
+            else if (fact.same(calledLater)) {deferred = true;}
+            else if (fact.same(calledRepeated)) {repeated = true;}
+            else {return false;}
         }
     }
     return handled && entered === during && deferred === later && keeps === later
@@ -116,7 +116,7 @@ export class RuntimeSignature implements ImplicitlyCopyable {
     }
 
     private parameter(types: Types, type: TypeId, slot: uint32): boolean {
-        if (!types.kind(type).same(kindVariable)) return false;
+        if (!types.kind(type).same(kindVariable)) {return false;}
         const binder = types.variable(type);
         return binder.declaration.same(this.declaration) && binder.position === slot;
     }
@@ -144,72 +144,72 @@ export class RuntimeSignature implements ImplicitlyCopyable {
     }
 
     private vector(bindings: Bindings, types: Types, key: string, count: uint32): boolean {
-        if (types.bounds.numbers(this.declaration, 0) === null || count === 0) return false;
+        if (types.bounds.numbers(this.declaration, 0) === null || count === 0) {return false;}
         const first = types.parameterType(this.type, 0);
-        if (key === "simd.pack") return count === 1 && this.array(types, first) && this.packed(bindings, types, this.result);
-        if (key === "simd.lanes") return count === 1 && this.packed(bindings, types, first) && this.array(types, this.result);
-        if (key === "simd.store") return count === 3 && this.packed(bindings, types, first)
+        if (key === "simd.pack") {return count === 1 && this.array(types, first) && this.packed(bindings, types, this.result);}
+        if (key === "simd.lanes") {return count === 1 && this.packed(bindings, types, first) && this.array(types, this.result);}
+        if (key === "simd.store") {return count === 3 && this.packed(bindings, types, first)
             && this.range(types, types.parameterType(this.type, 1), kindSlice) && this.input(types, 2, kindUInt32)
-            && types.kind(this.result).same(kindVoid);
-        if (count !== 2 || !this.range(types, first, kindSlice) || !this.array(types, this.result)) return false;
-        if (key === "simd.load") return this.input(types, 1, kindUInt32);
+            && types.kind(this.result).same(kindVoid);}
+        if (count !== 2 || !this.range(types, first, kindSlice) || !this.array(types, this.result)) {return false;}
+        if (key === "simd.load") {return this.input(types, 1, kindUInt32);}
         const positions = types.parameterType(this.type, 1);
         return key === "simd.gather" && types.kind(positions).same(kindArray)
             && types.kind(types.argument(positions, 0)).same(kindUInt32) && this.parameter(types, types.extent(positions), 1);
     }
 
     private memory(bindings: Bindings, types: Types, key: string, count: uint32): boolean {
-        if (this.arity === 0 || !types.bounds.plainBound(this.declaration, 0)) return false;
+        if (this.arity === 0 || !types.bounds.plainBound(this.declaration, 0)) {return false;}
         if (this.arity === 2) {
             const width = types.bounds.binderDomain(this.declaration, 1);
-            if (width === null || !types.kind(width).same(kindUInt32)) return false;
-            if (key === "memory.array") return count === 0 && this.array(types, this.result);
+            if (width === null || !types.kind(width).same(kindUInt32)) {return false;}
+            if (key === "memory.array") {return count === 0 && this.array(types, this.result);}
             return this.vector(bindings, types, key, count);
         }
-        if (this.arity !== 1 || count === 0) return false;
-        if (key === "memory.list") return count === 1 && this.input(types, 0, kindUInt32) && this.range(types, this.result, kindList);
+        if (this.arity !== 1 || count === 0) {return false;}
+        if (key === "memory.list") {return count === 1 && this.input(types, 0, kindUInt32) && this.range(types, this.result, kindList);}
         const first = types.parameterType(this.type, 0);
-        if (key === "pointer.address") return count === 1 && this.range(types, first, kindSlice) && this.address(bindings, types, this.result);
+        if (key === "pointer.address") {return count === 1 && this.range(types, first, kindSlice) && this.address(bindings, types, this.result);}
         return key === "pointer.copyPrefix" && count === 3 && types.kind(this.result).same(kindVoid)
             && this.address(bindings, types, first) && first.same(types.parameterType(this.type, 1)) && this.input(types, 2, kindUInt32);
     }
 
     private launch(bindings: Bindings, types: Types, count: uint32, item: Item): boolean {
         const result = this.result;
-        if (count !== 3 || !types.kind(result).same(kindVoid)) return false;
+        if (count !== 3 || !types.kind(result).same(kindVoid)) {return false;}
         const queue = types.parameterType(this.type, 0);
-        if (!types.kind(queue).same(kindNominal)) return false;
+        if (!types.kind(queue).same(kindNominal)) {return false;}
         const rule = ruleOf(bindings, types.nominalOwner(queue));
-        if (rule === null || !rule.handle() || !rule.identity || rule.runtime !== null) return false;
+        if (rule === null || !rule.handle() || !rule.identity || rule.runtime !== null) {return false;}
         const kernel = types.parameterType(this.type, 2);
         if (!types.kind(kernel).same(kindCallable) || types.parameterCount(kernel) !== 1
             || !types.parameterAccess(kernel, 0).read() || !types.kind(types.resultType(kernel)).same(kindVoid)
-            || !nominal(bindings, types, types.parameterType(kernel, 0), "gpu.at")) return false;
+            || !nominal(bindings, types, types.parameterType(kernel, 0), "gpu.at")) {return false;}
         for (let i: uint32 = 0; i < item.count(); i += 1) {
             const row = item.at(i);
             const fact = row.fact;
-            if (row.subject.same(subjectInput) && row.position === 2 && is<Accepts>(fact) && fact.kernel) return true;
+            if (row.subject.same(subjectInput) && row.position === 2 && is<Accepts>(fact) && fact.kernel) {return true;}
         }
         return false;
     }
 
     private operation(bindings: Bindings, types: Types, key: string, count: uint32, item: Item): boolean {
         const result = this.result;
-        if (this.arity !== 0) return false;
-        if (key === "failure.claim") return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindBoolean);
-        if (key === "failure.host") return count === 4 && detail(types, types.parameterType(this.type, 0), false)
+        if (this.arity !== 0) {return false;}
+        if (key === "failure.claim") {return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindBoolean);}
+        if (key === "failure.host") {return count === 4 && detail(types, types.parameterType(this.type, 0), false)
             && detail(types, types.parameterType(this.type, 1), true) && this.input(types, 2, kindString)
-            && this.input(types, 3, kindString) && types.kind(result).same(kindNever);
-        if (key === "target.linux") return count === 0 && types.kind(result).same(kindBoolean);
-        if (key === "gpu.launch") return this.launch(bindings, types, count, item);
-        if (count === 0) return false;
+            && this.input(types, 3, kindString) && types.kind(result).same(kindNever);}
+        if (key === "target.linux") {return count === 0 && types.kind(result).same(kindBoolean);}
+        if (key === "gpu.launch") {return this.launch(bindings, types, count, item);}
+        if (count === 0) {return false;}
         const first = types.parameterType(this.type, 0);
-        if (key === "task.uncaught") return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindVoid);
+        if (key === "task.uncaught") {return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindVoid);}
         if (key === "task.suspend") {
             if ((count !== 2 && count !== 3) || !task(types, result) || !registration(types, first)
                 || !action(types, types.parameterType(this.type, 1)) || !calls(item, 0, calledDuring)
-                || !calls(item, 1, calledLater)) return false;
-            if (count === 2) return true;
+                || !calls(item, 1, calledLater)) {return false;}
+            if (count === 2) {return true;}
             const query = types.parameterType(this.type, 2);
             return liveQuestion(types, query) && calls(item, 2, calledRepeated);
         }
@@ -218,22 +218,22 @@ export class RuntimeSignature implements ImplicitlyCopyable {
 
     matches(bindings: Bindings, types: Types, owner: TypeId | null, receiver: PassingMode | null, item: Item): boolean {
         const key = this.key;
-        if (!access(key, types, this.type)) return false;
+        if (!access(key, types, this.type)) {return false;}
         const count = types.parameterCount(this.type);
         if (owner !== null) {
-            if (key === "pointer.cast") return count === 0 && receiver !== null && receiver.read()
+            if (key === "pointer.cast") {return count === 0 && receiver !== null && receiver.read()
                 && this.arity === 1 && types.bounds.plainBound(this.declaration, 0) && types.bounds.numbers(this.declaration, 0) === null
                 && nominal(bindings, types, owner, "pointer.Pointer") && this.address(bindings, types, this.result)
-                && types.nominalOwner(owner).same(types.nominalOwner(this.result));
+                && types.nominalOwner(owner).same(types.nominalOwner(this.result));}
             if (this.arity !== 0 || receiver === null || !receiver.read() || !nominal(bindings, types, owner, "pointer.Pointer")
-                || types.argumentCount(owner) !== 1) return false;
+                || types.argumentCount(owner) !== 1) {return false;}
             const element = types.argument(owner, 0);
-            if (key === "pointer.offset") return count === 1 && this.input(types, 0, kindInt64) && this.result.same(owner);
-            if (key === "pointer.read") return count === 0 && this.result.same(element);
+            if (key === "pointer.offset") {return count === 1 && this.input(types, 0, kindInt64) && this.result.same(owner);}
+            if (key === "pointer.read") {return count === 0 && this.result.same(element);}
             return key === "pointer.write" && count === 1 && types.parameterType(this.type, 0).same(element)
                 && types.kind(this.result).same(kindVoid);
         }
-        if (receiver !== null) return false;
+        if (receiver !== null) {return false;}
         if (vectorOperation(key) || unfilled(key) || pointer(key)) {
             return this.memory(bindings, types, key, count);
         }
@@ -244,14 +244,14 @@ export class RuntimeSignature implements ImplicitlyCopyable {
 // Check the modes even when the element happens to be implicitly copyable.
 function access(key: string, types: Types, signature: TypeId): boolean {
     const result = types.resultBinding(signature);
-    if (!result.access.value() || result.count() !== 0) return false;
+    if (!result.access.value() || result.count() !== 0) {return false;}
     const take = key === "task.suspend" || key === "task.uncaught";
     for (let index: uint32 = 0; index < types.parameterCount(signature); index += 1) {
         const mode = types.parameterAccess(signature, index);
-        if (key === "pointer.address" && index === 0 && mode.read()) continue;
+        if (key === "pointer.address" && index === 0 && mode.read()) {continue;}
         const change = (index === 0 && (key === "failure.claim" || key === "pointer.address"))
             || (index === 1 && key === "simd.store");
-        if (take ? !mode.owned() : change ? !mode.mutable() : !mode.read()) return false;
+        if (take ? !mode.owned() : change ? !mode.mutable() : !mode.read()) {return false;}
     }
     return true;
 }
@@ -262,14 +262,14 @@ export function callbackContexts(types: Types, head: ExternalHead, item: Item): 
     for (let i: uint32 = 0; i < item.count(); i += 1) {
         const row = item.at(i);
         const fact = row.fact;
-        if (!is<CallbackExecutor>(fact)) continue;
+        if (!is<CallbackExecutor>(fact)) {continue;}
         const slot = row.position;
-        if (slot >= types.parameterCount(head.signature) || !types.parameterAccess(head.signature, slot).owned()) return false;
+        if (slot >= types.parameterCount(head.signature) || !types.parameterAccess(head.signature, slot).owned()) {return false;}
         const type = types.parameterType(head.signature, slot);
-        if (!action(types, type) || !types.callableOnce(type)) return false;
+        if (!action(types, type) || !types.callableOnce(type)) {return false;}
         const contract = types.at(type).contract;
-        if (fact.fresh ? contract === null || !contract.sends : head.receiver === null || !head.receiver.read()) return false;
-        if (!contextFacts(item, slot, fact.fresh)) return false;
+        if (fact.fresh ? contract === null || !contract.sends : head.receiver === null || !head.receiver.read()) {return false;}
+        if (!contextFacts(item, slot, fact.fresh)) {return false;}
     }
     return true;
 }
@@ -281,14 +281,14 @@ function contextFacts(item: Item, slot: uint32, fresh: boolean): boolean {
     let foreign = false;
     for (let i: uint32 = 0; i < item.count(); i += 1) {
         const row = item.at(i);
-        if (row.position !== slot || !row.subject.same(subjectInput)) continue;
+        if (row.position !== slot || !row.subject.same(subjectInput)) {continue;}
         const fact = row.fact;
-        if (is<Keeps>(fact)) keeps = fact.possible === fresh;
-        else if (is<Accepts>(fact)) accepts = fact.errors && !fact.kernel && fact.passes !== fresh;
+        if (is<Keeps>(fact)) {keeps = fact.possible === fresh;}
+        else if (is<Accepts>(fact)) {accepts = fact.errors && !fact.kernel && fact.passes !== fresh;}
         else if (is<CallTime>(fact)) {
-            if (fact.same(calledForeign)) foreign = true;
-            else if (fact.same(fresh ? calledLater : calledDuring)) time = true;
-            else return false;
+            if (fact.same(calledForeign)) {foreign = true;}
+            else if (fact.same(fresh ? calledLater : calledDuring)) {time = true;}
+            else {return false;}
         }
     }
     return keeps && accepts && time && foreign === fresh;
@@ -302,10 +302,10 @@ export function runtimeEffects(key: string, effects: OperationRule, reenters: bo
     const fails = stops || key === "memory.list" || key === "gpu.launch" || key === "task.suspend";
     const nested = key === "task.suspend" || key === "task.uncaught";
     if (reenters === null || reenters !== nested || independent !== effects.independent || fails !== effects.mayFail
-        || unsafe !== (effects.condition !== null) || (effects.ends !== null && effects.ends === stops)) return false;
+        || unsafe !== (effects.condition !== null) || (effects.ends !== null && effects.ends === stops)) {return false;}
     const device = effects.device;
     if (key === "simd.pack" || key === "simd.lanes") {
-        if (device === null || (device.role ?? "") !== "uniform") return false;
-    } else if (device !== null) return false;
+        if (device === null || (device.role ?? "") !== "uniform") {return false;}
+    } else if (device !== null) {return false;}
     return key !== "task.suspend" || (effects.executionMayFail && effects.closeMayFail);
 }

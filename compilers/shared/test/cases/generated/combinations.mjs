@@ -20,7 +20,7 @@ function expected(place, choice, split) {
         case "thread": return ordinary([choice]);
         case "yield":
         case "await": {
-            if (place === "yield" && choice === 1) return { gives: [8], log: split ? occurrence(1) : [11, 31, 41] };
+            if (place === "yield" && choice === 1) {return { gives: [8], log: split ? occurrence(1) : [11, 31, 41] };}
             const sum = split ? 3 : 1;
             const log = split ? [...occurrence(1), 8, ...occurrence(2)] : [11, 8, 21, 31, 41];
             return { gives: place === "yield" ? [8, sum] : sum, log };
@@ -100,7 +100,7 @@ catch { ${two} } finally { ${stage(holder, "3")} }`);
         case "await": {
             const wait = (place === "await" ? "await later();" : "yield 8;") + " note(8);";
             const body = split ? one + "\n" + wait + "\n" + two : stage(holder, "1", wait);
-            if (place === "await") return `export async function run(): Task<int32> { ${setup} ${body} return total; }`;
+            if (place === "await") {return `export async function run(): Task<int32> { ${setup} ${body} return total; }`;}
             return `function* stream(): Sequence<int32> { ${setup} ${body} yield total; }
 export function run(choice: int32): int32[] {
     let values: int32[] = [];
@@ -120,7 +120,7 @@ export function run(choice: int32): int32[] {
 export function combinations(thread) {
     const rows = [];
     for (const place of places) {
-        if (thread !== (place === "thread")) continue;
+        if (thread !== (place === "thread")) {continue;}
         for (const holder of holders) {
             const name = holder + " / " + place, turn = place === "await" || place === "task";
             const prefix = (turn ? 'import { later } from "./turn";\n' : "") + common + "\n" + (holder === "guard" ? guard + "\n" : "");

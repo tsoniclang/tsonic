@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), parts = process.argv.slice(2);
 const platform = parts[0] === "--platform";
-if (platform) parts.shift();
+if (platform) {parts.shift();}
 // Both runners launch Node fixtures with this executable, including a native program as their parent.
 process.env.TSONIC_TEST_NODE = process.execPath;
 const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
@@ -24,13 +24,13 @@ const inventory = readdirSync(cases, { recursive: true }).filter(name => name.en
 const generatedPaths = ["path/many.ts", "path/windows.ts"];
 const os = "os/platform.ts";
 const units = ["path/units.ts", "path/units-windows.ts"];
-if (platform) inventory.push(...units);
-else inventory.push(...generatedPaths, os, ...processCases.keys());
-if (new Set(inventory).size !== inventory.length) throw new Error("Duplicate client name");
-for (const part of parts) if (!inventory.some(name => name.includes(part))) throw new Error("Unknown client filter " + part);
+if (platform) {inventory.push(...units);}
+else {inventory.push(...generatedPaths, os, ...processCases.keys());}
+if (new Set(inventory).size !== inventory.length) {throw new Error("Duplicate client name");}
+for (const part of parts) {if (!inventory.some(name => name.includes(part))) {throw new Error("Unknown client filter " + part);}}
 const names = inventory.filter(name => !parts.length || parts.some(part => name.includes(part)));
 const driver = process.env.TSONIC_DRIVER;
-if (Boolean(driver) !== Boolean(process.env.TSONIC_PROVIDER)) throw new Error("Specify TSONIC_DRIVER and TSONIC_PROVIDER together");
+if (Boolean(driver) !== Boolean(process.env.TSONIC_PROVIDER)) {throw new Error("Specify TSONIC_DRIVER and TSONIC_PROVIDER together");}
 const clients = !parts.length && !platform ? [] : null;
 const runClient = driver ? (await import(pathToFileURL(resolve(driver)))).runClient : runJavaScript;
 
@@ -48,31 +48,31 @@ async function runJavaScript(folder, provider, name) {
     writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*", [globals]: "*" } }));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     const built = await run(compiler, folder);
-    if (!built.ok) return { ...built, code: "build" };
+    if (!built.ok) {return { ...built, code: "build" };}
     const command = [process.execPath];
-    if (platform && name === "stream-limits.ts") command.push("--import", pathToFileURL(join(cases, "stream-limits.mjs")).href);
+    if (platform && name === "stream-limits.ts") {command.push("--import", pathToFileURL(join(cases, "stream-limits.mjs")).href);}
     command.push("out/js/start.mjs");
     const result = await run(command, folder);
     return { ...result, ok: typeof result.code === "number", command };
 }
 
 async function repeat(name, folder, command, wanted) {
-    if (process.platform !== "linux") return null;
+    if (process.platform !== "linux") {return null;}
     const program = command.map(word => "'" + word.replaceAll("'", "'\\''") + "'").join(" ");
     if (name === "worker_threads/final.ts" && JSON.parse(readFileSync(join(provider, "package.json"), "utf8")).name === "@tsonic/node-mojo") {
         for (let attempt = 2; attempt <= 200; attempt++) {
             const again = await run(command, folder);
-            if (!again.ok || again.errors) return `run ${attempt} exit ${again.signal ?? again.code} ${again.errors}`;
-            if (again.output !== wanted) return `run ${attempt} ${difference(wanted, again.output)}`;
+            if (!again.ok || again.errors) {return `run ${attempt} exit ${again.signal ?? again.code} ${again.errors}`;}
+            if (again.output !== wanted) {return `run ${attempt} ${difference(wanted, again.output)}`;}
         }
     }
     if (name === "process/status-exit.ts") {
         const child = await run(["sh", "-c", 'ulimit -c 0 && exec "$@"', "abort", ...command, "abort"], folder);
-        if (child.signal !== "SIGABRT") return "expected SIGABRT, received " + child.signal + child.errors;
+        if (child.signal !== "SIGABRT") {return "expected SIGABRT, received " + child.signal + child.errors;}
         for (const mode of ["raw", "nested"]) {
             const inspect = `saved=$(stty -g) && ${program} ${mode} && test "$saved" = "$(stty -g)"`;
             const terminal = await run(["script", "-qefc", inspect, "/dev/null"], folder);
-            if (!terminal.ok) return mode + " terminal not restored " + terminal.output + terminal.errors;
+            if (!terminal.ok) {return mode + " terminal not restored " + terminal.output + terminal.errors;}
         }
     }
     if (name === "tty/standard.ts") {
@@ -98,29 +98,29 @@ async function check(name, folder, endpoint) {
     mkdirSync(join(folder, "src"), { recursive: true });
     const generated = units.includes(name) ? suffixCase(name === units[1], Boolean(driver)) :
         name === os ? osCase() : generatedPaths.includes(name) ? pathCase(name === generatedPaths[1], folder) : processCases.get(name);
-    if (generated) writeFileSync(join(folder, "src/main.ts"), generated.source);
+    if (generated) {writeFileSync(join(folder, "src/main.ts"), generated.source);}
     else if (endpoint) {
         const program = readFileSync(join(cases, name), "utf8").replace("127.0.0.1:0", endpoint);
         writeFileSync(join(folder, "src/main.ts"), program);
-    } else copyFileSync(join(cases, name), join(folder, "src/main.ts"));
-    if (name.startsWith("child_process/")) copyFileSync(join(root, "test/platform/echo.mjs"), join(folder, "echo.mjs"));
+    } else {copyFileSync(join(cases, name), join(folder, "src/main.ts"));}
+    if (name.startsWith("child_process/")) {copyFileSync(join(root, "test/platform/echo.mjs"), join(folder, "echo.mjs"));}
     const { ok, code, output, errors, command } = await runClient(folder, provider, name);
-    if (!ok) return output + errors + "exit " + code;
+    if (!ok) {return output + errors + "exit " + code;}
     const wanted = generated?.expected ?? readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
-    if (code !== (generated?.code ?? 0)) return output + errors + "exit " + code;
+    if (code !== (generated?.code ?? 0)) {return output + errors + "exit " + code;}
     const extra = await repeat(name, folder, command, wanted);
-    if (extra !== null) return extra;
-    if (generated?.error && !errors.includes(generated.error)) return "expected " + generated.error + ", received " + errors;
-    if (name === "dns/missing.ts" && errors) process.stderr.write(errors);
+    if (extra !== null) {return extra;}
+    if (generated?.error && !errors.includes(generated.error)) {return "expected " + generated.error + ", received " + errors;}
+    if (name === "dns/missing.ts" && errors) {process.stderr.write(errors);}
     if (name === "process/handles.ts" && errors !== "independent diagnostic\n") {
         return "Expected diagnostic after ending a stderr wrapper, received " + JSON.stringify(errors);
     }
-    if (generated?.compare) return generated.compare(output);
+    if (generated?.compare) {return generated.compare(output);}
     if (name === "console/default.ts") {
         const diagnostic = "Assertion failed: free a\nwarn w\nerror e\nTrace: trace t\n";
-        if (errors !== diagnostic) return "stderr " + difference(diagnostic, errors);
+        if (errors !== diagnostic) {return "stderr " + difference(diagnostic, errors);}
         const timed = /^running: (\d+\.\d{3})ms part one\nrunning: (\d+\.\d{3})ms\n/.exec(output);
-        if (!timed || Number(timed[2]) < Number(timed[1])) return "invalid timer output " + output;
+        if (!timed || Number(timed[2]) < Number(timed[1])) {return "invalid timer output " + output;}
         const fixed = output.slice(timed[0].length);
         return fixed === wanted ? null : difference(wanted, fixed);
     }
@@ -128,7 +128,7 @@ async function check(name, folder, endpoint) {
     if (existsSync(warning)) {
         const actual = [...errors.matchAll(/\b(\w+Warning):/g)].map(match => match[1]).join("\n") + "\n";
         const expected = readFileSync(warning, "utf8");
-        if (expected !== actual) return "warnings " + difference(expected, actual);
+        if (expected !== actual) {return "warnings " + difference(expected, actual);}
     }
     return output === wanted ? null : difference(wanted, output);
 }
@@ -142,8 +142,8 @@ async function worker() {
         try {
             const folder = join(work, name.replace(/[/.]/g, "-"));
             const reason = await check(name, folder);
-            if (reason !== null) failed.push(`FAIL ${name}\n${reason}`);
-            else clients?.push(readFileSync(join(folder, "src/main.ts"), "utf8"));
+            if (reason !== null) {failed.push(`FAIL ${name}\n${reason}`);}
+            else {clients?.push(readFileSync(join(folder, "src/main.ts"), "utf8"));}
         } catch (error) {
             failed.push(`FAIL ${name}\n${error.message}`);
         }
@@ -154,7 +154,7 @@ try {
 } finally {
     rmSync(work, { recursive: true });
 }
-for (const text of failed.sort()) console.log(text);
+for (const text of failed.sort()) {console.log(text);}
 console.log(`${names.length - failed.length} of ${names.length} cases passed`);
 process.exitCode = failed.length === 0 && names.length > 0 ? 0 : 1;
 

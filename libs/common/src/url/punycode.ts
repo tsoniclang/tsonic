@@ -12,8 +12,8 @@ function adapt(delta: uint64, size: uint64, initial: boolean): uint64 {
 }
 
 function threshold(k: uint64, bias: uint64): uint64 {
-    if (k <= bias) return 1;
-    if (k >= bias + 26) return 26;
+    if (k <= bias) {return 1;}
+    if (k >= bias + 26) {return 26;}
     return k - bias;
 }
 
@@ -36,22 +36,22 @@ function write(bytes: mut<uint8[]>, value: uint64, bias: uint64): void {
 
 export function encode(label: string): string {
     let bytes: uint8[] = [];
-    for (const c of label) if (c.code < 128) bytes.push(uint8(c.code));
+    for (const c of label) {if (c.code < 128) {bytes.push(uint8(c.code));}}
     const basic = uint64(bytes.len());
     let done = basic;
     const total = uint64(label.characterCount());
-    if (done === total) return label;
-    if (basic !== 0) bytes.push(45);
+    if (done === total) {return label;}
+    if (basic !== 0) {bytes.push(45);}
     let bias: uint64 = 72;
     let delta: uint64 = 0;
     let next: uint32 = 128;
     while (done < total) {
         let least: uint32 = 0x110000;
-        for (const c of label) if (c.code >= next && c.code < least) least = c.code;
+        for (const c of label) {if (c.code >= next && c.code < least) {least = c.code;}}
         delta += uint64(least - next) * (done + 1);
         next = least;
         for (const c of label) {
-            if (c.code < next) delta += 1;
+            if (c.code < next) {delta += 1;}
             if (c.code === next) {
                 write(bytes, delta, bias);
                 bias = adapt(delta, done + 1, done === basic);
@@ -66,8 +66,8 @@ export function encode(label: string): string {
 }
 
 function digit(code: uint32): uint64 {
-    if (code >= 97 && code <= 122) return uint64(code - 97);
-    if (code >= 48 && code <= 57) return uint64(code - 22);
+    if (code >= 97 && code <= 122) {return uint64(code - 97);}
+    if (code >= 48 && code <= 57) {return uint64(code - 22);}
     return 36;
 }
 
@@ -76,14 +76,14 @@ export function decode(payload: string): string | null {
     const delimiter = payload.findLast("-");
     let at = payload.start();
     if (delimiter !== null) {
-        if (delimiter.compare(at) === 0) return null;
+        if (delimiter.compare(at) === 0) {return null;}
         for (const c of payload.slice(at, delimiter)) {
-            if (c.code >= 128) return null;
+            if (c.code >= 128) {return null;}
             values.push(c.code);
         }
         at = delimiter.next() ?? payload.end();
     }
-    if (at.compare(payload.end()) === 0) return null;
+    if (at.compare(payload.end()) === 0) {return null;}
     let bias: uint64 = 72;
     let next: uint64 = 128;
     let i: uint64 = 0;
@@ -94,22 +94,22 @@ export function decode(payload: string): string | null {
         let weight: uint64 = 1;
         for (let k: uint64 = 36; ; k += 36) {
             const value = digit(at.code() ?? 0);
-            if (value === 36 || i > limit || value > (limit - i) / weight) return null;
+            if (value === 36 || i > limit || value > (limit - i) / weight) {return null;}
             i += value * weight;
             at = at.next() ?? payload.end();
             const t = threshold(k, bias);
-            if (value < t) break;
-            if (weight > 0xffffffffffffffff / (36 - t)) return null;
+            if (value < t) {break;}
+            if (weight > 0xffffffffffffffff / (36 - t)) {return null;}
             weight *= 36 - t;
         }
         bias = adapt(i - start, size, start === 0);
         next += i / size;
-        if (next >= 0xd800 && next <= 0xdfff) return null;
+        if (next >= 0xd800 && next <= 0xdfff) {return null;}
         i %= size;
         values.insert(uint32(i), uint32(next));
         i += 1;
     }
     let parts: string[] = [];
-    for (const c of values) parts.push(fromCode(c) ?? "");
+    for (const c of values) {parts.push(fromCode(c) ?? "");}
     return parts.join("");
 }

@@ -37,14 +37,14 @@ test("generated modules keep their structure and their names", () => {
 test("every pair of operators keeps its grouping", () => {
     const texts = [];
     const [a, b, c] = [1, 2, 3].map(integer);
-    for (const outer of binary) for (const inner of binary) {
+    for (const outer of binary) {for (const inner of binary) {
         for (const value of [{ kind: "binary", operator: outer, left: { kind: "binary", operator: inner, left: a, right: b }, right: c },
             { kind: "binary", operator: outer, left: a, right: { kind: "binary", operator: inner, left: b, right: c } }]) {
             const text = line(value);
             texts.push(text);
             assert.deepEqual(parsed(text), expected([start(value)]), text);
         }
-    }
+    }}
     assert.deepEqual(valid(texts), []);
 });
 
@@ -64,7 +64,7 @@ test("numbers have the value of their bits", () => {
     const r = random(7);
     const patterns = [0, 1, 0x7fffffff, 0x80000000, 0xffffffff, 0x7ff00000, 0xfff00000, 0x7ff80000, 0x7f800000, 0xff800000, 0x000fffff, 0x3ff00000];
     const cases = patterns.flatMap(high => patterns.map(low => ({ high, low })));
-    for (let index = 0; index < 5000; index += 1) cases.push({ high: r.next(), low: r.next() });
+    for (let index = 0; index < 5000; index += 1) {cases.push({ high: r.next(), low: r.next() });}
     const rows = cases.flatMap(bits => [true, false].flatMap(flag => [{ kind: "float", single: flag, ...bits }, { kind: "wide", signed: flag, ...bits }]));
     const printed = eval("[" + rows.map(row => line({ kind: "array", items: [row] }).slice(1, -2)).join(",") + "]");
     rows.forEach((row, index) => assert.ok(Object.is(printed[index], row.kind === "float" ? floatValue(row) : wideValue(row)), JSON.stringify(row)));
@@ -72,12 +72,12 @@ test("numbers have the value of their bits", () => {
 
 test("texts have the value they were built from", () => {
     const scalars = [...Array(0x250).keys(), 0x2028, 0x2029, 0xd7ff, 0xe000, 0xfeff, 0xffff, 0x10000, 0x1f600, 0x10ffff];
-    for (const scalar of scalars) for (const after of ["", "0", "f", "\""]) {
+    for (const scalar of scalars) {for (const after of ["", "0", "f", "\""]) {
         const value = "a" + String.fromCodePoint(scalar) + after;
         const text = line({ kind: "text", value });
         assert.equal((0, eval)(text), value);
         assert.doesNotMatch(text, /[\u0000-\u001f\u2028\u2029]/);
-    }
+    }}
 });
 
 test("names stay as written unless they collide", () => {
@@ -122,14 +122,14 @@ test("statements that several blocks share are printed like their copies", () =>
         }
         const block = (depth, shared) => {
             const own = [call(depth)];
-            if (depth !== 0) own.push(guard(block(depth - 1, shared)));
+            if (depth !== 0) {own.push(guard(block(depth - 1, shared)));}
             own.push(shared[r.below(shared.length)]);
             return own;
         };
         const blocks = Array.from({ length: 120 }, () => guard(block(r.below(4), tails)));
         const flat = row => {
             const rows = [];
-            for (; row.kind === "tail"; row = row.rest) rows.push(row.statement);
+            for (; row.kind === "tail"; row = row.rest) {rows.push(row.statement);}
             return [...rows, row].map(one => one.kind === "if" ? guard(one.yes.flatMap(flat)) : one);
         };
         const module = body => print(api, [{ ...routine("function", [held], body), binding: name("run") }]);
@@ -146,7 +146,7 @@ test("a binding used outside its scope stops the printer", () => {
 test("a chain of 100,000 operators needs no deep stack", () => {
     const builder = api.createBuilder();
     let id = api.integer(builder, false, 0);
-    for (let index = 1; index <= 100000; index += 1) id = api.binary(builder, "+", id, api.integer(builder, false, 1));
+    for (let index = 1; index <= 100000; index += 1) {id = api.binary(builder, "+", id, api.integer(builder, false, 1));}
     api.startItem(builder, id);
     assert.equal(api.print(builder).text.split(" + ").length, 100001);
 });
@@ -168,7 +168,7 @@ test("a program starts with main, and one that gives a task ends with it", () =>
 test("a thousand conditional values print in order along the false arm", () => {
     const b = api.createBuilder(), test = api.truth(b, false);
     let value = api.integer(b, false, 1000);
-    for (let i = 999; i >= 0; --i) value = api.choice(b, test, api.integer(b, false, i), value);
+    for (let i = 999; i >= 0; --i) {value = api.choice(b, test, api.integer(b, false, i), value);}
     api.startItem(b, value);
     const { text } = api.print(b);
     assert.deepEqual([...text.matchAll(/false \? (\d+) : /g)].map(entry => Number(entry[1])), Array.from({ length: 1000 }, (_, i) => i));
@@ -178,7 +178,7 @@ test("a thousand conditional values print in order along the false arm", () => {
 test("a test prepared inside else uses its own block and name", () => {
     const b = api.createBuilder(), name = api.nameBinding(b, "choose"), test = api.truth(b, false);
     const block = (...ids) => {
-        for (const id of ids) api.gatherStatement(b, id);
+        for (const id of ids) {api.gatherStatement(b, id);}
         return api.takeBlock(b);
     };
     const result = i => api.giveBack(b, api.integer(b, false, i));

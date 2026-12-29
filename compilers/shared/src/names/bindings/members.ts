@@ -43,7 +43,7 @@ export class Operators {
         slot: SlotOperator): void {
         const next = rowCount(this.groups);
         const known = this.byOwner.insert(owner.position, slot.position, next);
-        if (known === null) appendRow(this.groups, new OperatorGroup(slot, Family.single(method)));
+        if (known === null) {appendRow(this.groups, new OperatorGroup(slot, Family.single(method)));}
         else {
             const family = heads.families.extend(rowAt(this.groups, known).family, method);
             replaceRow(this.groups, known, new OperatorGroup(slot, family));
@@ -64,7 +64,7 @@ export class Operators {
 
 function restricted(syntax: Syntax, id: DeclarationId): boolean {
     const data = syntax.production(syntax.definition(id.position));
-    if (is<Field>(data)) return data.restricted;
+    if (is<Field>(data)) {return data.restricted;}
     return is<Constructor>(data) ? data.restricted : is<Routine>(data) && data.modifiers.restricted;
 }
 
@@ -110,7 +110,7 @@ export class Members {
     // The first member of the name if the two cannot stand together.
     private join(this: mut<Members>, syntax: Syntax, first: uint32, id: DeclarationId, store: mut<Families>): DeclarationId | null {
         const prior = new Id<Declaration>(first);
-        if (!overloadable(syntax, first) || !overloadable(syntax, id.position)) return prior;
+        if (!overloadable(syntax, first) || !overloadable(syntax, id.position)) {return prior;}
         const next = rowCount(this.families);
         const known = this.groups.insert(first, 0, next);
         if (known === null) {
@@ -129,10 +129,10 @@ export class Members {
 
     // Adds a member of the group to those that every user of the class sees.
     private show(this: mut<Members>, syntax: Syntax, group: uint32, id: DeclarationId, store: mut<Families>): void {
-        if (restricted(syntax, id)) return;
+        if (restricted(syntax, id)) {return;}
         const next = rowCount(this.families);
         const known = this.open.insert(group, 0, next);
-        if (known === null) appendRow(this.families, Family.single(id));
+        if (known === null) {appendRow(this.families, Family.single(id));}
         else {
             const longer = store.extend(rowAt(this.families, known), id);
             replaceRow(this.families, known, longer);
@@ -142,7 +142,7 @@ export class Members {
     declare(this: mut<Members>, syntax: Syntax, id: DeclarationId, row: Declaration, store: mut<Families>): DeclarationId | null {
         this.counts.append(0);
         const owner = row.parent;
-        if (owner === null) return null;
+        if (owner === null) {return null;}
         const data = syntax.production(row.definition);
         if (is<Field>(data)) {
             const slot = this.counts.at(owner.position);
@@ -154,7 +154,7 @@ export class Members {
             const prior = this.constructors.insert(owner.position, 0, id.position);
             return prior === null ? null : this.join(syntax, prior, id, store);
         }
-        if (is<Routine>(data) && is<OperatorKey>(syntax.production(data.name.of(row.definition)))) return null;
+        if (is<Routine>(data) && is<OperatorKey>(syntax.production(data.name.of(row.definition)))) {return null;}
         const key = nameId(syntax, row.name);
         if (beside(data)) {
             const prior = this.statics.insert(owner.position, key.position, id.position);
@@ -167,15 +167,15 @@ export class Members {
     fieldCount(owner: DeclarationId): uint32 { return this.counts.at(owner.position); }
 
     field(owner: DeclarationId, slot: uint32): DeclarationId {
-        if (slot >= this.fieldCount(owner)) invalidRange("Invalid field position");
+        if (slot >= this.fieldCount(owner)) {invalidRange("Invalid field position");}
         const position = this.fields.lookup(owner.position, slot);
-        if (position === null) throw new Error("Missing field");
+        if (position === null) {throw new Error("Missing field");}
         return new Id<Declaration>(position);
     }
 
     position(owner: DeclarationId, field: DeclarationId): uint32 {
         const slot = this.slots.lookup(owner.position, field.position);
-        if (slot === null) throw new Error("Field outside receiver class");
+        if (slot === null) {throw new Error("Field outside receiver class");}
         return slot;
     }
 
@@ -187,7 +187,7 @@ export class Members {
     // The public members that share the name of this one. Null if all are private.
     openFamily(syntax: Syntax, id: DeclarationId): Family | null {
         const group = this.groups.lookup(id.position, 0);
-        if (group === null) return restricted(syntax, id) ? null : Family.single(id);
+        if (group === null) {return restricted(syntax, id) ? null : Family.single(id);}
         const open = this.open.lookup(group, 0);
         return open === null ? null : rowAt(this.families, open);
     }
@@ -204,7 +204,7 @@ export class Members {
     }
 
     private found(owner: DeclarationId, name: NameId | null, shared: boolean): DeclarationId | null {
-        if (name === null) return null;
+        if (name === null) {return null;}
         const member = shared ? this.statics.lookup(owner.position, name.position)
             : this.instances.lookup(owner.position, name.position);
         return member === null ? null : new Id<Declaration>(member);
@@ -230,19 +230,19 @@ export class Declarations {
         const row = new Declaration(definition, name, owner, syntax.definitionEnd(position));
         const id = this.rows.add(row);
         const conflict = this.members.declare(syntax, id, row, this.heads.families);
-        if (owner !== null) return conflict;
+        if (owner !== null) {return conflict;}
         const data = syntax.production(definition);
         // The names of a pattern are declarations of their own.
-        if (hasParts(syntax, name)) return null;
+        if (hasParts(syntax, name)) {return null;}
         // An alias for an omitted input has a declaration for its type, but no name in the module.
         if (is<TypeAlias>(data) && syntax.items.placed(definition.position) === null
-            && syntax.fileOf(definition).parsed.unit().described()) return null;
+            && syntax.fileOf(definition).parsed.unit().described()) {return null;}
         const key = nameId(syntax, name);
         if (is<Contract>(data) || is<TypeAlias>(data)) {
             const type = new DeclaredType(id, definition);
             const prior = this.heads.declareNamedType(key, type);
-            if (prior !== null) return prior.owner;
-            if (!is<Contract>(data) || data.role.same(contractInterface)) return null;
+            if (prior !== null) {return prior.owner;}
+            if (!is<Contract>(data) || data.role.same(contractInterface)) {return null;}
         }
         return this.heads.declare(syntax, key, id);
     }
@@ -260,16 +260,16 @@ export class Declarations {
 
     // Takes the declarations of the source of the language away. No key of an index can lead there afterwards.
     withdraw(this: mut<Declarations>, count: uint32): void {
-        while (this.rows.count() > count) this.rows.pop();
+        while (this.rows.count() > count) {this.rows.pop();}
     }
 
     collect(this: mut<Declarations>, syntax: Syntax, reports: mut<Reports>): boolean {
         for (let position: uint32 = 0; position < syntax.definitionCount(); position += 1) {
             const prior = this.insert(syntax, position);
-            if (prior === null) continue;
+            if (prior === null) {continue;}
             const name = this.rows.at(new Id<Declaration>(position)).name;
             const first = this.rows.at(prior).name;
-            if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
+            if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) {return false;}
         }
         this.heads.close(syntax);
         return true;

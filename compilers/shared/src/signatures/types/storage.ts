@@ -72,9 +72,9 @@ class Frame {
     follow(this: mut<Frame>, types: Types, projected: Projection, slots: Uint32Vector,
         reports: mut<Reports>, site: Span): boolean {
         const type = projected.type;
-        if (type === null) throw new Error("Missing field type");
+        if (type === null) {throw new Error("Missing field type");}
         const count = slots.count();
-        if (!reports.admitWork(chargeStorage, count, site)) return false;
+        if (!reports.admitWork(chargeStorage, count, site)) {return false;}
         for (let end = count; end > 0; end -= 1) {
             appendRow(this.pending, new Projection(projected.field, types.argument(type, slots.at(end - 1)), false));
         }
@@ -87,7 +87,7 @@ class Frame {
             return true;
         }
         const count = types.partCount(type);
-        if (!reports.admitWork(chargeStorage, count, site)) return false;
+        if (!reports.admitWork(chargeStorage, count, site)) {return false;}
         for (let end = count; end > 0; end -= 1) {
             appendRow(this.pending, new Projection(field, types.part(type, end - 1), false));
         }
@@ -96,15 +96,15 @@ class Frame {
 
     take(this: mut<Frame>, bindings: Bindings, annotations: Annotations, schema: Schema): Projection | null {
         const syntax = bindings.syntax();
-        if (rowCount(this.pending) !== 0) return popRow(this.pending);
+        if (rowCount(this.pending) !== 0) {return popRow(this.pending);}
         while (this.next < bindings.count() && syntax.belongsTo(this.next, schema.owner.position)) {
             const field = bindings.declarationAt(this.next);
             this.next += 1;
             const node = bindings.definition(field);
             const data = syntax.production(node);
-            if (!is<Field>(data)) continue;
+            if (!is<Field>(data)) {continue;}
             const type = annotations.get(node);
-            if (type === null) continue;
+            if (type === null) {continue;}
             const access = annotations.loans.access(data.annotation.of(node));
             return new Projection(field, access.value() ? type : null, schema.specialized);
         }
@@ -121,7 +121,7 @@ function fieldSite(bindings: Bindings, id: DeclarationId): Span {
     const syntax = bindings.syntax();
     const field = bindings.definition(id);
     const data = syntax.production(field);
-    if (!is<Field>(data)) throw new Error("Expected stored field");
+    if (!is<Field>(data)) {throw new Error("Expected stored field");}
     return syntax.span(data.annotation.of(field));
 }
 
@@ -149,14 +149,14 @@ export class Storage {
         const owner = types.nominalOwner(type);
         const definition = bindings.definition(owner);
         const template = annotations.get(definition);
-        if (template === null) throw new Error("Missing storage template");
+        if (template === null) {throw new Error("Missing storage template");}
         let instance = template;
         const fixed = types.specializedStorage(type);
         if (fixed) {
             const previous = this.known.lookup(owner.position, type.position);
-            if (previous !== null) return new SchemaId(previous);
+            if (previous !== null) {return new SchemaId(previous);}
             const width = types.argumentCount(type);
-            if (!reports.admitWork(chargeStorage, width, syntax.span(definition))) return null;
+            if (!reports.admitWork(chargeStorage, width, syntax.span(definition))) {return null;}
             let argumentsList = new IdList<TypeRow>();
             for (let index: uint32 = 0; index < width; index += 1) {
                 const argument = types.argument(type, index);
@@ -166,9 +166,9 @@ export class Storage {
         }
         const next = rowCount(this.schemas);
         const prior = this.known.insert(owner.position, instance.position, next);
-        if (fixed && instance.position !== type.position) this.known.insert(owner.position, type.position, prior ?? next);
-        if (prior !== null) return new SchemaId(prior);
-        if (fixed && !reports.admitWork(chargeStorage, syntax.childCount(definition), syntax.span(definition))) return null;
+        if (fixed && instance.position !== type.position) {this.known.insert(owner.position, type.position, prior ?? next);}
+        if (prior !== null) {return new SchemaId(prior);}
+        if (fixed && !reports.admitWork(chargeStorage, syntax.childCount(definition), syntax.span(definition))) {return null;}
         appendRow(this.schemas, new Schema(owner, instance, fixed));
         return new SchemaId(next);
     }
@@ -179,10 +179,10 @@ export class Storage {
         for (let index: uint32 = 0; index < bindings.count(); index += 1) {
             const definition = syntax.definition(index);
             const declaration = syntax.production(definition);
-            if (!is<Aggregate>(declaration) || !classRole(declaration.role)) continue;
+            if (!is<Aggregate>(declaration) || !classRole(declaration.role)) {continue;}
             const instance = annotations.get(definition);
-            if (instance === null) throw new Error("Missing class type");
-            if (!this.check(bindings, types, annotations, instance, reports)) return false;
+            if (instance === null) {throw new Error("Missing class type");}
+            if (!this.check(bindings, types, annotations, instance, reports)) {return false;}
         }
         return this.close(bindings, types, annotations, reports);
     }
@@ -194,44 +194,44 @@ export class Storage {
         const syntax = bindings.syntax();
         const count = types.count();
         const start = types.layouts.components.count();
-        if (bindings.count() === 0) return true;
+        if (bindings.count() === 0) {return true;}
         const origin = syntax.span(syntax.definition(0));
-        if (!reports.admitWork(chargePublication, count, origin)) return false;
+        if (!reports.admitWork(chargePublication, count, origin)) {return false;}
         let pending = new IdList<TypeRow>();
         let seen = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) {
             const type = new Id<TypeRow>(index);
-            if (types.kind(type).same(kindNominal) && !types.open(type) && listed(types, type)) pending.append(type);
+            if (types.kind(type).same(kindNominal) && !types.open(type) && listed(types, type)) {pending.append(type);}
         }
         while (pending.count() !== 0) {
             const type = pending.pop();
-            if (seen.insert(type.position, 0, 0) !== null) continue;
+            if (seen.insert(type.position, 0, 0) !== null) {continue;}
             const kind = types.kind(type);
             if (kind.same(kindArray)) {
-                if (!types.emptyExtent(types.extent(type))) pending.append(types.argument(type, 0));
+                if (!types.emptyExtent(types.extent(type))) {pending.append(types.argument(type, 0));}
             } else if (grows(kind) || kind.same(kindUnsafeCell) || kind.same(kindBlock)) {
                 const at = insideAt(kind);
-                if (at !== null) pending.append(types.argument(type, at));
+                if (at !== null) {pending.append(types.argument(type, at));}
             }
             else if (kind.same(kindUnion) || kind.same(kindRecord)) {
                 const width = types.partCount(type);
-                if (!reports.admitWork(chargePublication, width, origin)) return false;
-                for (let slot: uint32 = 0; slot < width; slot += 1) pending.append(types.part(type, slot));
+                if (!reports.admitWork(chargePublication, width, origin)) {return false;}
+                for (let slot: uint32 = 0; slot < width; slot += 1) {pending.append(types.part(type, slot));}
             } else if (kind.same(kindNominal) && listed(types, type)) {
                 const owner = types.nominalOwner(type);
                 const width = bindings.fieldCount(owner);
-                if (!formation.components(bindings, types, type, reports)) return false;
+                if (!formation.components(bindings, types, type, reports)) {return false;}
                 for (let slot: uint32 = 0; slot < width; slot += 1) {
                     const field = bindings.fieldAt(owner, slot);
                     const node = bindings.definition(field);
                     const data = syntax.production(node);
-                    if (!is<Field>(data)) throw new Error("Expected stored field");
-                    if (!formation.annotations.loans.access(data.annotation.of(node)).value()) continue;
+                    if (!is<Field>(data)) {throw new Error("Expected stored field");}
+                    if (!formation.annotations.loans.access(data.annotation.of(node)).value()) {continue;}
                     const position = types.layouts.components.lookup(type.position, field.position);
-                    if (position === null) throw new Error("Missing storage projection");
+                    if (position === null) {throw new Error("Missing storage projection");}
                     const actual = new Id<TypeRow>(position);
-                    if (types.kind(actual).same(kindNominal) && bindings.hasReferenceDecorator(types.nominalOwner(actual))) continue;
-                    if (actual.position >= count) pending.append(actual);
+                    if (types.kind(actual).same(kindNominal) && bindings.hasReferenceDecorator(types.nominalOwner(actual))) {continue;}
+                    if (actual.position >= count) {pending.append(actual);}
                 }
             }
         }
@@ -243,8 +243,8 @@ export class Storage {
         const before = reports.findingCount();
         while (true) {
             const instance = types.nextStorageInstance();
-            if (instance === null) break;
-            if (!this.check(bindings, types, annotations, instance, reports)) return false;
+            if (instance === null) {break;}
+            if (!this.check(bindings, types, annotations, instance, reports)) {return false;}
         }
         // Code with such a type has no layout, so a trial cannot run it.
         return this.withheld.settle(before, reports) && this.withheld.none();
@@ -252,16 +252,16 @@ export class Storage {
 
     private stored(this: mut<Storage>, types: mut<Types>, current: TypeId, item: Projection,
         reports: mut<Reports>, origin: Span): TypeId | null {
-        if (item.type === null || !item.instantiate) return item.type;
+        if (item.type === null || !item.instantiate) {return item.type;}
         return this.substitutions.member(types, current, item.type, reports, origin);
     }
 
     private begin(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,
         instance: TypeId, reports: mut<Reports>): Frame | null {
         const initial = this.project(bindings, types, annotations, instance, reports);
-        if (initial === null) return null;
+        if (initial === null) {return null;}
         let root = editRow(this.schemas, initial.position);
-        if (root.finished) return null;
+        if (root.finished) {return null;}
         root.started = true;
         return new Frame(initial, root.owner);
     }
@@ -269,9 +269,9 @@ export class Storage {
     private check(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,
         instance: TypeId, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        if (bindings.hasReferenceDecorator(types.nominalOwner(instance))) return true;
+        if (bindings.hasReferenceDecorator(types.nominalOwner(instance))) {return true;}
         const first = this.begin(bindings, types, annotations, instance, reports);
-        if (first === null) return !reports.stopped();
+        if (first === null) {return !reports.stopped();}
         let pending = createList<Frame>();
         appendRow(pending, move(first));
         while (rowCount(pending) !== 0) {
@@ -285,20 +285,20 @@ export class Storage {
                 continue;
             }
             const origin = fieldSite(bindings, item.field);
-            if (!reports.admitWork(chargeStorage, 1, origin)) return false;
+            if (!reports.admitWork(chargeStorage, 1, origin)) {return false;}
             const owner = schema.owner;
             const current = schema.instance;
             const type = this.stored(types, current, item, reports, origin);
             if (type === null) {
-                if (reports.stopped()) return false;
+                if (reports.stopped()) {return false;}
                 continue;
             }
             const kind = types.kind(type);
             if (kind.same(kindNominal)) {
                 const next = types.nominalOwner(type);
-                if (bindings.hasReferenceDecorator(next)) continue;
+                if (bindings.hasReferenceDecorator(next)) {continue;}
                 const id = this.project(bindings, types, annotations, type, reports);
-                if (id === null) return false;
+                if (id === null) {return false;}
                 let target = editRow(this.schemas, id.position);
                 if (!target.started) {
                     target.started = true;
@@ -307,18 +307,18 @@ export class Storage {
                     continue;
                 }
                 if (!target.finished) {
-                    if (!reports.report(Finding.plain(issueSIG06, origin, syntax.span(bindings.nameNode(next))))) return false;
+                    if (!reports.report(Finding.plain(issueSIG06, origin, syntax.span(bindings.nameNode(next))))) {return false;}
                     continue;
                 }
-                if (this.visited.insert(current.position, type.position, 0) !== null) continue;
-                if (!frame.follow(types, new Projection(item.field, type, false), target.stored, reports, origin)) return false;
+                if (this.visited.insert(current.position, type.position, 0) !== null) {continue;}
+                if (!frame.follow(types, new Projection(item.field, type, false), target.stored, reports, origin)) {return false;}
             } else if (kind.same(kindArray) || kind.same(kindUnsafeCell) || kind.same(kindUnion) || kind.same(kindRecord)) {
-                if (kind.same(kindArray) && types.emptyExtent(types.extent(type))) continue;
-                if (this.visited.insert(current.position, type.position, 0) !== null) continue;
-                if (!frame.expand(types, item.field, type, reports, origin)) return false;
+                if (kind.same(kindArray) && types.emptyExtent(types.extent(type))) {continue;}
+                if (this.visited.insert(current.position, type.position, 0) !== null) {continue;}
+                if (!frame.expand(types, item.field, type, reports, origin)) {return false;}
             } else if (kind.same(kindVariable)) {
                 const variable = types.variable(type);
-                if (!variable.declaration.same(owner)) throw new Error("Foreign field variable");
+                if (!variable.declaration.same(owner)) {throw new Error("Foreign field variable");}
                 if (this.visited.insert(current.position, type.position, 0) === null) {
                     editRow(this.schemas, position).stored.append(variable.position);
                 }

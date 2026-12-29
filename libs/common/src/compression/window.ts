@@ -17,8 +17,8 @@ export class Window {
     available(): uint32 { return this.bytes.len(); }
 
     put(this: mut<Window>, value: uint8): void {
-        if (this.head === this.bytes.len()) this.bytes.push(value);
-        else this.bytes[this.head] = value;
+        if (this.head === this.bytes.len()) {this.bytes.push(value);}
+        else {this.bytes[this.head] = value;}
         this.head = (this.head + 1) & this.mask;
     }
 
@@ -32,7 +32,7 @@ export class Window {
     }
 
     previous(distance: uint32): uint8 {
-        if (distance === 0 || distance > this.available()) corrupt("invalid distance too far back");
+        if (distance === 0 || distance > this.available()) {corrupt("invalid distance too far back");}
         return this.bytes[(this.head + this.mask + 1 - distance) & this.mask];
     }
 }
@@ -43,8 +43,8 @@ export function lengthBits(symbol: uint32): uint32 {
 }
 
 export function lengthBase(symbol: uint32): uint32 {
-    if (symbol === 285) return 258;
-    if (symbol < 265) return symbol - 254;
+    if (symbol === 285) {return 258;}
+    if (symbol < 265) {return symbol - 254;}
     return 3 + ((4 + ((symbol - 257) & 3)) << lengthBits(symbol));
 }
 
@@ -53,6 +53,6 @@ export function distanceBits(symbol: uint32): uint32 {
 }
 
 export function distanceBase(symbol: uint32): uint32 {
-    if (symbol < 4) return symbol + 1;
+    if (symbol < 4) {return symbol + 1;}
     return 1 + ((2 + (symbol & 1)) << distanceBits(symbol));
 }

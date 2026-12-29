@@ -67,7 +67,7 @@ export class FieldNames {
     }
 
     append(this: mut<FieldNames>, type: TypeId, word: string): void {
-        if (this.first.at(type.position) === 0) this.first.replace(type.position, rowCount(this.words) + 1);
+        if (this.first.at(type.position) === 0) {this.first.replace(type.position, rowCount(this.words) + 1);}
         appendRow(this.words, word);
     }
 
@@ -80,18 +80,18 @@ export class FieldNames {
 export function nativeField(program: Program, paths: FieldNames, type: TypeId, position: uint32): FieldName | null {
     const names: borrow<List<FieldName>> = paths.native;
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
-    if (layout === null || layout.form.external === null) return null;
+    if (layout === null || layout.form.external === null) {return null;}
     const field = program.field(program.at(layout.fields, position));
     for (let i: uint32 = 0; i < rowCount(names); i += 1) {
         const name = rowAt(names, i);
-        if (name.owner === layout.form.external && name.source === field.name) return name;
+        if (name.owner === layout.form.external && name.source === field.name) {return name;}
     }
     return null;
 }
 
 export function fieldName(program: Program, names: FieldNames, type: TypeId, position: uint32): string {
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
-    if (layout === null || layout.form.external === null) return names.word(type, position);
+    if (layout === null || layout.form.external === null) {return names.word(type, position);}
     const native = nativeField(program, names, type, position);
     return concat("r#", native === null ? program.field(program.at(layout.fields, position)).name : native.native);
 }

@@ -10,6 +10,6 @@ export const isReserved = name => reserved.has(name);
 // A name for a declaration or an input: the same one, or one with `_` in front of it if it is a reserved word or taken.
 export function freeName(name, taken) {
     let free = isReserved(name) ? "_" + name : name;
-    while (free !== name && taken(free)) free = "_" + free;
+    while (free !== name && taken(free)) {free = "_" + free;}
     return free;
 }

@@ -25,7 +25,7 @@ const optional = new Set(keys.flatMap(key => platforms.map(row => targets.get(ke
 const dependencies = {}, optionalDependencies = {}, overrides = {};
 
 function prepare() {
-    if (all) readInventory(archives, version, packages);
+    if (all) {readInventory(archives, version, packages);}
     for (const name of packages) {
         const filename = archiveName(name, version);
         copyFileSync(join(archives, filename), join(inputs, filename));
@@ -57,8 +57,8 @@ const npmFlags = ["--offline", "--ignore-scripts", "--include=optional", "--no-f
 function prepareLock() {
     const folder = project("lock");
     const file = join(folder, "package-lock.json");
-    if (lock) copyFileSync(lock, file);
-    else run(folder, "npm", "install", "--package-lock-only", ...npmFlags);
+    if (lock) {copyFileSync(lock, file);}
+    else {run(folder, "npm", "install", "--package-lock-only", ...npmFlags);}
     verifyLock(file);
     console.log("Shared lock", file);
     return file;
@@ -73,7 +73,7 @@ function verifyLock(file) {
     }
     assert.deepEqual(Object.keys(entries).sort(), ["", ...packages.map(name => "node_modules/" + name)].sort());
     for (const entry of Object.values(entries)) {
-        if (entry.resolved) assert.ok(entry.resolved.startsWith("file:../packages/"), entry.resolved);
+        if (entry.resolved) {assert.ok(entry.resolved.startsWith("file:../packages/"), entry.resolved);}
     }
 }
 
@@ -106,19 +106,19 @@ function verifyInstall(folder) {
     for (const name of packages) {
         if (optional.has(name) && !native.has(name)) {
             assert.ok(!existsSync(join(folder, "node_modules", name)), name);
-        } else verifyPackage(folder, name);
+        } else {verifyPackage(folder, name);}
     }
     const common = installed(folder, commonPackage);
     const service = installed(folder, servicePackage);
     for (const key of targets.keys()) {
         const name = platformPackage(key);
         const supplier = runtimeDependency(common, name, installed(folder, name));
-        if (serviceTargets.includes(key)) runtimeDependency(supplier, servicePackage, service);
+        if (serviceTargets.includes(key)) {runtimeDependency(supplier, servicePackage, service);}
     }
     for (const name of packages) {
-        if (optional.has(name)) continue;
+        if (optional.has(name)) {continue;}
         const owner = installed(folder, name);
-        if (owner.data.dependencies?.[common.data.name] !== undefined) runtimeDependency(owner, common.data.name, common);
+        if (owner.data.dependencies?.[common.data.name] !== undefined) {runtimeDependency(owner, common.data.name, common);}
     }
     for (const key of keys) {
         const backend = installed(folder, targets.get(key));
@@ -143,8 +143,8 @@ function starter(folder, key) {
         const root = "./node_modules/@tsonic/" + library + "-" + providerSuffix(key);
         assert.deepEqual(options.paths[scheme + ":*"], [root + "/types/*", root + "/src/*"]);
     }
-    if (key === "rust") assert.ok(first.includes("cargo build --release"));
-    if (key === "csharp") assert.ok(first.includes("dotnet build -c Release"));
+    if (key === "rust") {assert.ok(first.includes("cargo build --release"));}
+    if (key === "csharp") {assert.ok(first.includes("dotnet build -c Release"));}
     console.log(key, folder);
 }
 

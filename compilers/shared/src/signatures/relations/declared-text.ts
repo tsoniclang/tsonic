@@ -45,7 +45,7 @@ export class DeclaredSource implements TypeSource {
     nameOfParameter(variable: Variable): string {
         const syntax = this.bindings.syntax();
         const list = typeParameters(syntax, this.bindings.definition(variable.declaration));
-        if (list === null) throw new Error("Missing type parameters");
+        if (list === null) {throw new Error("Missing type parameters");}
         return spelling(syntax, syntax.child(syntax.child(list, variable.position), 0));
     }
 }

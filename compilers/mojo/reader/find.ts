@@ -25,8 +25,8 @@ export function find(specifier: string, folders: string[]): MojoPackage | null {
     const name = packageName(specifier);
     for (const folder of folders) {
         const path = join(folder, name);
-        if (existsSync(join(path, "__init__.mojo"))) return new MojoPackage(name, path);
-        if (existsSync(`${path}.mojoc`)) return new MojoPackage(name, `${path}.mojoc`);
+        if (existsSync(join(path, "__init__.mojo"))) {return new MojoPackage(name, path);}
+        if (existsSync(`${path}.mojoc`)) {return new MojoPackage(name, `${path}.mojoc`);}
     }
     return null;
 }
@@ -40,7 +40,7 @@ export class Installation {
         const records = join(folder, own, "conda-meta");
         if (existsSync(records)) {
             for (const file of readdirSync(records)) {
-                if (!file.endsWith(".json")) continue;
+                if (!file.endsWith(".json")) {continue;}
                 const path = join(records, file);
                 inputs.add(path);
                 const row = jsonOf(readFileSync(path, "utf8"));

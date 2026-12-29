@@ -19,19 +19,19 @@ export function interior(machine: mut<Machine>, source: Source, account: mut<Acc
     const result = resultOf(call);
     if (is<Enclose>(action)) {
         const cell = take(machine, source, account, code, inputOf(code, call, 0));
-        if (cell === null || !account.takeObject(1)) return null;
+        if (cell === null || !account.takeObject(1)) {return null;}
         const box = machine.memory.allocate(1, new Allocation(site.type, new UnsafeCell(), false));
         machine.memory.write(box, 0, cell);
         give(machine, result, plainCell(box));
     } else {
         const box = carrierInput(machine, code, call, 0);
         const cell = machine.memory.read(box, 0);
-        if (cell.value === null) return violation(machine, source, "The interior cell was already opened");
+        if (cell.value === null) {return violation(machine, source, "The interior cell was already opened");}
         if (is<Open>(action)) {
             machine.memory.write(box, 0, emptyCell);
             machine.memory.retire(box);
             give(machine, result, cell);
-        } else give(machine, result, plainCell(new CellPlace(box, 0)));
+        } else {give(machine, result, plainCell(new CellPlace(box, 0)));}
     }
     machine.advance(source);
     return null;

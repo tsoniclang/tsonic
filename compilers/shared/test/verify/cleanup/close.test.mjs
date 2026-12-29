@@ -156,7 +156,7 @@ export function f(c: boolean): void {
         'a = null; try { if (c) throw new Error("e"); move(a); } catch {}',
         "a = null; if (c) move(a); a = new K();",
         "a = new K(); if (c) move(a);",
-    ]) assert.equal(observed(head + tail + "}", () => true), true, tail);
+    ]) {assert.equal(observed(head + tail + "}", () => true), true, tail);}
 });
 
 test("a failed iterator end on a resumed throw has no displaced return", () => {

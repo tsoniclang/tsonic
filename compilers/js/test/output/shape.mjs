@@ -15,9 +15,9 @@ export const wideValue = ({ high, low, signed }) => {
 };
 
 const number = value => {
-    if (Number.isNaN(value)) return ["/", ["number", "0"], ["number", "0"]];
-    if (value < 0 || Object.is(value, -0)) return negated(-value);
-    if (value === Infinity) return ["/", ["number", "1"], ["number", "0"]];
+    if (Number.isNaN(value)) {return ["/", ["number", "0"], ["number", "0"]];}
+    if (value < 0 || Object.is(value, -0)) {return negated(-value);}
+    if (value === Infinity) {return ["/", ["number", "1"], ["number", "0"]];}
     return ["number", String(value)];
 };
 // -Infinity is written as -1 / 0, which JavaScript reads as (-1) / 0.
@@ -27,7 +27,7 @@ const big = value => value < 0n ? ["prefix", "-", ["bigint", String(-value)]] : 
 function numbering() {
     const numbers = new Map();
     return key => {
-        if (!numbers.has(key)) numbers.set(key, numbers.size);
+        if (!numbers.has(key)) {numbers.set(key, numbers.size);}
         return numbers.get(key);
     };
 }
@@ -99,13 +99,13 @@ function expectedStatement(state, row) {
 }
 
 function expectedBlock(state, rows) {
-    for (const row of rows) if (row.kind === "constant" || row.kind === "variable") state.number_(row.binding);
+    for (const row of rows) {if (row.kind === "constant" || row.kind === "variable") {state.number_(row.binding);}}
     return rows.map(row => expectedStatement(state, row));
 }
 
 export function expected(items) {
     const state = { number_: numbering(), label: numbering() };
-    for (const row of items) if (["function", "constant", "import"].includes(row.kind)) state.number_(row.binding);
+    for (const row of items) {if (["function", "constant", "import"].includes(row.kind)) {state.number_(row.binding);}}
     return items.map(row => {
         switch (row.kind) {
             case "function": return ["function", state.number_(row.binding), ...expectedRoutine(state, row)];
@@ -136,7 +136,7 @@ function child(state, outer, names) {
         state.count += 1;
         return entry;
     }));
-    if (own.size !== names.length) throw Error("Declared twice in one scope: " + names);
+    if (own.size !== names.length) {throw Error("Declared twice in one scope: " + names);}
     return { find: name => own.has(name) ? own.get(name) : outer?.find(name) };
 }
 
@@ -186,7 +186,7 @@ function expression(state, node, scope) {
             const fields = [];
             for (const { name, initializer } of node.properties) {
                 const plain = name.kind === S.ComputedPropertyName ? null : name.text;
-                if (plain === "__proto__") throw Error("A field sets the prototype");
+                if (plain === "__proto__") {throw Error("A field sets the prototype");}
                 fields.push([plain ?? name.expression.text, sub(initializer)]);
             }
             return ["object", fields];
@@ -202,7 +202,7 @@ function expression(state, node, scope) {
 function chain(state, node, scope) {
     const open = [];
     let first = node;
-    for (; first.kind === S.BinaryExpression; first = first.left) open.push(first);
+    for (; first.kind === S.BinaryExpression; first = first.left) {open.push(first);}
     return open.reduceRight((left, row) => [spelled(row.operatorToken.kind), left, expression(state, row.right, scope)], expression(state, first, scope));
 }
 
@@ -241,7 +241,7 @@ function statement(state, node, scope, labelled, mark = null) {
         case S.TryStatement: {
             const body = inner(node.tryBlock);
             const clause = node.catchClause;
-            if (!clause) return ["try", body, null, null, inner(node.finallyBlock)];
+            if (!clause) {return ["try", body, null, null, inner(node.finallyBlock)];}
             const name = clause.variableDeclaration?.name.text;
             const caught = name === undefined ? scope : child(state, scope, [name]);
             return ["try", body, name === undefined ? null : caught.find(name), block(state, clause.block, caught, labelled), inner(node.finallyBlock)];
@@ -253,11 +253,11 @@ function statement(state, node, scope, labelled, mark = null) {
 export function parsed(text) {
     const file = ts.createSourceFile("printed.mjs", text, ts.ScriptTarget.ESNext, false, ts.ScriptKind.JS);
     const [problem] = file.parseDiagnostics;
-    if (problem) throw Error(ts.flattenDiagnosticMessageText(problem.messageText, "\n") + " at " + text.slice(problem.start - 30, problem.start + 30));
+    if (problem) {throw Error(ts.flattenDiagnosticMessageText(problem.messageText, "\n") + " at " + text.slice(problem.start - 30, problem.start + 30));}
     const state = { count: 0, labels: 0 };
     const scope = child(state, null, declared(file.statements));
     return list(file.statements).map(row => {
-        if (row.kind === S.FunctionDeclaration) return ["function", scope.find(row.name.text), ...routine(state, row, scope)];
+        if (row.kind === S.FunctionDeclaration) {return ["function", scope.find(row.name.text), ...routine(state, row, scope)];}
         if (row.kind === S.ImportDeclaration) {
             const [link] = row.importClause.namedBindings.elements;
             return ["import", row.moduleSpecifier.text, (link.propertyName ?? link.name).text, scope.find(link.name.text)];

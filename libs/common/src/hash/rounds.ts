@@ -6,7 +6,7 @@ import { append } from "./words";
 function collect(output: mut<uint8[]>, block: Slice<uint8>, length: uint32): void {
     const remaining = length - output.len();
     const count = remaining < block.len() ? remaining : block.len();
-    for (let i: uint32 = 0; i < count; i += 1) output.push(block[i]);
+    for (let i: uint32 = 0; i < count; i += 1) {output.push(block[i]);}
 }
 
 // RFC 5869 §2.
@@ -40,7 +40,7 @@ function block(mac: Mac, salt: Slice<uint8>, iterations: uint32, index: uint32):
     let result: uint8[] = [...previous];
     for (let turn: uint32 = 1; turn < iterations; turn += 1) {
         previous = mac.sign(previous);
-        for (let i: uint32 = 0; i < previous.len(); i += 1) result[i] ^= previous[i];
+        for (let i: uint32 = 0; i < previous.len(); i += 1) {result[i] ^= previous[i];}
     }
     return move(result);
 }

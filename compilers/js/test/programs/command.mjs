@@ -22,9 +22,9 @@ const budget = /^The (?:budget|capacity) for (\w+) is exceeded during [^:\n]+: \
 
 // An excerpt follows one specific site. Leave incomplete excerpts unconsumed so the caller rejects them.
 function excerpt(parts, at, indent) {
-    if (!/^in the text of this `code`, at \d+:$/.test(parts[at]?.slice(indent.length)) || !parts[at].startsWith(indent)) return at;
+    if (!/^in the text of this `code`, at \d+:$/.test(parts[at]?.slice(indent.length)) || !parts[at].startsWith(indent)) {return at;}
     const prefix = indent + "| ";
-    if (!parts[at + 1]?.startsWith(prefix) || !parts[at + 2]?.startsWith(prefix)) return at;
+    if (!parts[at + 1]?.startsWith(prefix) || !parts[at + 2]?.startsWith(prefix)) {return at;}
     return /^ *\^+$/.test(parts[at + 2].slice(prefix.length)) ? at + 3 : at;
 }
 
@@ -32,20 +32,20 @@ export function diagnostics(text) {
     const parts = lines(text), rows = [];
     for (let i = 0; i < parts.length;) {
         const found = parts[i++].match(heading)?.groups;
-        if (!found) return null;
+        if (!found) {return null;}
         rows.push({ code: found.code, place: found.place ?? null });
         i = excerpt(parts, i, "  ");
-        while (/^  related \S+$/.test(parts[i])) i = excerpt(parts, i + 1, "    ");
-        while (/^  (?:… and \d+ more|\S.* · \S+)$/.test(parts[i])) i += 1;
+        while (/^  related \S+$/.test(parts[i])) {i = excerpt(parts, i + 1, "    ");}
+        while (/^  (?:… and \d+ more|\S.* · \S+)$/.test(parts[i])) {i += 1;}
     }
     return rows;
 }
 
 export function dimension(text) {
     const parts = lines(text), found = parts[0].match(budget);
-    if (!found) return null;
+    if (!found) {return null;}
     for (let i = 1; i < parts.length;) {
-        if (!/^  at \S+(?:, \d+ times)?$/.test(parts[i])) return null;
+        if (!/^  at \S+(?:, \d+ times)?$/.test(parts[i])) {return null;}
         i = excerpt(parts, i + 1, "    ");
     }
     return found[1];

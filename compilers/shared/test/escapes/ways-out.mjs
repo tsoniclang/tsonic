@@ -104,8 +104,8 @@ function row(value, container, way) {
 
 // Every value in every container by every way. Of the pairs of containers, each has some of the values and ways.
 export function* programs() {
-    for (const value of held) for (const container of containers) for (const way of ways) yield row(value, container, way);
-    for (const [first, container] of pairs.entries()) for (const [second, way] of ways.entries()) {
-        if ((first + second) % 4 === 0) yield row(held[(first + (second >> 2)) % held.length], container, way);
-    }
+    for (const value of held) {for (const container of containers) {for (const way of ways) {yield row(value, container, way);}}}
+    for (const [first, container] of pairs.entries()) {for (const [second, way] of ways.entries()) {
+        if ((first + second) % 4 === 0) {yield row(held[(first + (second >> 2)) % held.length], container, way);}
+    }}
 }

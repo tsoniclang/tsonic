@@ -36,10 +36,10 @@ for (const [operation, examples] of [
         assert.equal(diagnostic, null);
         const path = await store(project);
         const { run } = await import(path(project.exports[0].module));
-        if (operation === "below") assert.throws(() => run(3, 3), /index is out of range/);
+        if (operation === "below") {assert.throws(() => run(3, 3), /index is out of range/);}
         if (operation === "below" || operation === "through") {
             assert.throws(() => run(4, 3), /index is out of range/);
         }
-        for (const row of examples) assert.equal(run(...row.slice(0, -1)), row.at(-1));
+        for (const row of examples) {assert.equal(run(...row.slice(0, -1)), row.at(-1));}
     });
 }

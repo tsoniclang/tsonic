@@ -59,7 +59,7 @@ function text(chain, leave, beside, end, fixture) {
         const next = i + 1 === chain.length ? end(d, leave) : more() + leave(d);
         body = step(body, next, d);
         // The next region is around this one, and has something of its own.
-        if (i + 1 < chain.length) body = more() + body;
+        if (i + 1 < chain.length) {body = more() + body;}
     });
     return `${head(fixture)}function pass(t: owned<${fixture?.type ?? "Task<void>"}>, r: owned<R>): R { return move(r); }
 function f(l: Logs, n: int32): R { ${body} }
@@ -72,10 +72,10 @@ export function* programs(every = 1, from = 0, fixture) {
     let chains = [[]];
     for (let length = 1; length <= 3; length += 1) {
         chains = chains.flatMap(chain => steps.map(step => [...chain, step]));
-        for (const chain of chains) for (const leave of leaves) for (const beside of besides) for (const end of ends) {
+        for (const chain of chains) {for (const leave of leaves) {for (const beside of besides) {for (const end of ends) {
             count += 1;
-            if (count % every !== from) continue;
+            if (count % every !== from) {continue;}
             yield { name: [chain.map(row => row[0]).join(", "), leave[0], beside[0], end[0]].join(" / "), text: text(chain, leave[1], beside[1], end[1], fixture) };
-        }
+        }}}}
     }
 }

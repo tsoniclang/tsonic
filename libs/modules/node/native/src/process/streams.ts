@@ -71,10 +71,10 @@ export class WriteStream implements WritableSink, StreamCompletion {
     }
 
     write(text: string): void {
-        if (this.output.isClosed()) throw new Error("ERR_STREAM_DESTROYED: The stream is destroyed");
-        if (this.output.writableEnded()) throw new Error("ERR_STREAM_WRITE_AFTER_END: Write after end");
-        if (this.error) writeError(text);
-        else writeOut(text);
+        if (this.output.isClosed()) {throw new Error("ERR_STREAM_DESTROYED: The stream is destroyed");}
+        if (this.output.writableEnded()) {throw new Error("ERR_STREAM_WRITE_AFTER_END: Write after end");}
+        if (this.error) {writeError(text);}
+        else {writeOut(text);}
     }
 
     write(data: owned<uint8[]>): Task<void> { return this.output.write(move(data)); }
@@ -102,24 +102,24 @@ export class WriteStream implements WritableSink, StreamCompletion {
     }
 
     private terminal(): boolean {
-        if (this.isClosed()) throw new Error("ERR_INVALID_STATE: The output stream is closed");
+        if (this.isClosed()) {throw new Error("ERR_INVALID_STATE: The output stream is closed");}
         return this.isTTY();
     }
 
     getWindowSize(): WindowSize {
-        if (this.isClosed()) throw new Error("ERR_INVALID_STATE: The output stream is closed");
+        if (this.isClosed()) {throw new Error("ERR_INVALID_STATE: The output stream is closed");}
         const size = terminalSize(this.error ? 2 : 1);
-        if (size !== null) return new WindowSize(size & 65535, size >> 16);
+        if (size !== null) {return new WindowSize(size & 65535, size >> 16);}
         throw new Error("ERR_TTY_INIT_FAILED: The output has no terminal dimensions");
     }
 
     getColorDepth(): uint32 {
-        if (!this.terminal()) throw new Error("ERR_TTY_INIT_FAILED: The output is not a terminal");
+        if (!this.terminal()) {throw new Error("ERR_TTY_INIT_FAILED: The output is not a terminal");}
         return colorDepth(this.error);
     }
 
     hasColors(count: uint32): boolean {
-        if (count < 2) throw new Error("ERR_OUT_OF_RANGE: The color count must be at least 2");
+        if (count < 2) {throw new Error("ERR_OUT_OF_RANGE: The color count must be at least 2");}
         return this.terminal() && hasColors(this.error, count);
     }
 
@@ -190,7 +190,7 @@ export class ReadStream implements ReadableSource, StreamCompletion {
                 return tail.isEmpty() ? null : tail;
             }
             const text = handle.decodeWrite(chunk);
-            if (!text.isEmpty()) return text;
+            if (!text.isEmpty()) {return text;}
         }
     }
 

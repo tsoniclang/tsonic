@@ -14,7 +14,7 @@ const [{ checkStructure, checkFunctions, directUnits, inspect, relativeImports }
 const folders = ["src", "runtime", "reader", "build", "host", "command", "test"];
 
 async function filesOf(folder) {
-    if (!existsSync(folder)) return [];
+    if (!existsSync(folder)) {return [];}
     const rows = await readdir(folder, { recursive: true, withFileTypes: true });
     return rows.filter(row => row.isFile()).map(row => (row.parentPath + "/" + row.name).replaceAll("\\", "/"));
 }
@@ -23,7 +23,7 @@ async function filesOf(folder) {
 function anchor(title) { return title.trim().toLowerCase().replace(/[^\w\- ]/g, "").replaceAll(" ", "-"); }
 
 function countLines(text) {
-    if (text === "") return 0;
+    if (text === "") {return 0;}
     const breaks = text.split("\n").length - 1;
     return breaks + (text.endsWith("\n") ? 0 : 1);
 }
@@ -34,15 +34,15 @@ test("the Mojo writer uses only the shared readers of part 24", async () => {
     const roots = new Map();
     await targetSources(new URL("../../", import.meta.url), (path, bytes) => roots.set(path, bytes.toString()), () => {});
     for (const folder of ["build", "reader", "command"]) {
-        for (const path of await filesOf(folder)) if (path.endsWith(".ts")) roots.set(path, await readFile(path, "utf8"));
+        for (const path of await filesOf(folder)) {if (path.endsWith(".ts")) {roots.set(path, await readFile(path, "utf8"));}}
     }
-    for (const file of ["src/index.ts", "src/platform/format.ts", "build/target.d.ts", "command/main.ts"]) assert.ok(roots.has(file), file);
+    for (const file of ["src/index.ts", "src/platform/format.ts", "build/target.d.ts", "command/main.ts"]) {assert.ok(roots.has(file), file);}
     checkTargetReads(roots);
 });
 
 test("a folder imports only from earlier ones, and nothing is declared without a use", async () => {
     const files = new Map();
-    for (const path of await filesOf("src")) if (path.endsWith(".ts")) files.set(path.slice(4), await readFile(path, "utf8"));
+    for (const path of await filesOf("src")) {if (path.endsWith(".ts")) {files.set(path.slice(4), await readFile(path, "utf8"));}}
     checkStructure(rules, files);
     assert.deepEqual(unused(files), []);
 });
@@ -62,7 +62,7 @@ function checkImports(file, source, entries) {
     const folder = posix.dirname(file);
     for (const name of relativeImports(file, source)) {
         const path = posix.join(folder, name);
-        if (posix.dirname(path) === folder || path === "src/platform/format.js") continue;
+        if (posix.dirname(path) === folder || path === "src/platform/format.js") {continue;}
         const paths = [path, path.replace(/\.js$/, ".ts"), path + ".ts"];
         assert.ok(paths.some(p => entries.has(p)), file + " imports private or missing " + name);
     }
@@ -85,7 +85,7 @@ test("each source folder names its public entries and other folders use only tho
         }
     }
     assert.deepEqual(modules, new Set([...sources].map(posix.dirname)));
-    for (const file of sources) checkImports(file, await readFile(file, "utf8"), entries);
+    for (const file of sources) {checkImports(file, await readFile(file, "utf8"), entries);}
     const sample = 'export type { T } from "../b/value.js";';
     checkImports("a/main.ts", sample, new Set(["b/value.ts"]));
     assert.throws(() => checkImports("a/main.ts", sample, new Set()), /private/);
@@ -104,15 +104,15 @@ test("the files are the ones in the design", async () => {
 test("every link of the designs leads somewhere", async () => {
     const pages = ["README.md", ...[...await filesOf("docs"), ...await filesOf("design")].filter(path => path.endsWith(".md"))];
     const titles = new Map();
-    for (const page of pages) titles.set(page, new Set([...(await readFile(page, "utf8")).matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))));
+    for (const page of pages) {titles.set(page, new Set([...(await readFile(page, "utf8")).matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))));}
     const wrong = [];
-    for (const page of pages) for (const [, link] of (await readFile(page, "utf8")).matchAll(/\]\(([^)\s]*(?:\.md|#)[^)\s]*)\)/g)) {
-        if (link.startsWith("https:")) continue;
+    for (const page of pages) {for (const [, link] of (await readFile(page, "utf8")).matchAll(/\]\(([^)\s]*(?:\.md|#)[^)\s]*)\)/g)) {
+        if (link.startsWith("https:")) {continue;}
         const [path, title] = link.split("#"), target = path === "" ? page : join(dirname(page), path);
-        if (!titles.has(target) || (title !== undefined && !titles.get(target).has(title))) wrong.push(`${page}: ${link}`);
-    }
+        if (!titles.has(target) || (title !== undefined && !titles.get(target).has(title))) {wrong.push(`${page}: ${link}`);}
+    }}
     assert.deepEqual(wrong, []);
-    for (const page of pages) assert.ok(countLines(await readFile(page, "utf8")) <= 1050, page);
+    for (const page of pages) {assert.ok(countLines(await readFile(page, "utf8")) <= 1050, page);}
 });
 
 test("at most twenty direct units per folder and five inputs and 120 lines per function", async () => {
@@ -122,8 +122,8 @@ test("at most twenty direct units per folder and five inputs and 120 lines per f
     directUnits([...limit, "src/f1.mojo", "src/f1.test.mjs", "src/a/f20.ts"]);
     assert.throws(() => directUnits([...limit, "src/f20.ts"]), /21 units/);
     for (const file of files) {
-        if (/\.(mjs|ts|js)$/.test(file)) checkFunctions(file, await readFile(file, "utf8"));
-        if (file.endsWith(".mojo")) checkMojo(file, await readFile(file, "utf8"));
+        if (/\.(mjs|ts|js)$/.test(file)) {checkFunctions(file, await readFile(file, "utf8"));}
+        if (file.endsWith(".mojo")) {checkMojo(file, await readFile(file, "utf8"));}
     }
     const args = "mut self, a: Tuple[Int, Int], b: Int, c: Int, d: Int, e: Int";
     checkMojo("a", "def f[T: Movable, //](\n    " + args + "\n): pass");
@@ -134,9 +134,9 @@ test("at most twenty direct units per folder and five inputs and 120 lines per f
 test("no authored file is longer than 1050 lines", async () => {
     const over = [];
     for (const path of (await Promise.all(folders.map(filesOf))).flat()) {
-        if (!/\.(ts|mjs|js|mojo|c)$/.test(path)) continue;
+        if (!/\.(ts|mjs|js|mojo|c)$/.test(path)) {continue;}
         const lines = countLines(await readFile(path, "utf8"));
-        if (lines > 1050) over.push(`${path}: ${lines}`);
+        if (lines > 1050) {over.push(`${path}: ${lines}`);}
     }
     assert.deepEqual(over, [], "files over 1050 lines");
 });
@@ -150,7 +150,7 @@ test("the tables of Unicode are the ones that the script writes", async () => {
 test("only the owners of loans make them, and no output casts one", async () => {
     const lending = [];
     for (const path of (await filesOf("src/emit")).filter(path => path.endsWith(".ts"))) {
-        if (/runtimeLend(mut|state)?\b/.test(await readFile(path, "utf8"))) lending.push(path);
+        if (/runtimeLend(mut|state)?\b/.test(await readFile(path, "utf8"))) {lending.push(path);}
     }
     assert.deepEqual(lending.sort(), ["adapters/apply", "frame/frame", "operations/call", "slots/operand", "values/shared"].map(name => `src/emit/${name}.ts`));
     assert.doesNotMatch(await readFile("src/tree/intrinsic.ts", "utf8"), /cast|Untracked/);
@@ -160,9 +160,9 @@ test("the installed runtime contains every module imported by the catalog and ru
     const folder = "dist/mojo/tsonic_runtime";
     const names = new Set((await filesOf(folder)).map(path => path.slice(folder.length + 1)));
     const modules = await readFile("src/runtime/files.ts", "utf8");
-    for (const [, name] of modules.matchAll(/"tsonic_runtime\.(\w+)"/g)) assert.ok(names.has(name + ".mojo"), name);
+    for (const [, name] of modules.matchAll(/"tsonic_runtime\.(\w+)"/g)) {assert.ok(names.has(name + ".mojo"), name);}
     for (const file of names) {
         const text = await readFile(folder + "/" + file, "utf8");
-        for (const [, name] of text.matchAll(/^\s*from \.(\w+) import/gm)) assert.ok(names.has(name + ".mojo"), file + " imports " + name);
+        for (const [, name] of text.matchAll(/^\s*from \.(\w+) import/gm)) {assert.ok(names.has(name + ".mojo"), file + " imports " + name);}
     }
 });

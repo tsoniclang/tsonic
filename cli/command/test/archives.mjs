@@ -37,7 +37,7 @@ function machObject() {
     for (const [at, word] of [[0, 0xfeedfacf], [4, 0x0100000c], [12, 1], [16, 2], [20, 176],
         [32, 25], [36, 152], [96, 1], [144, 4], [152, 208], [168, 0x80000400],
         [184, 2], [188, 24], [192, 216], [196, 1], [200, 232], [204, 16], [208, 0xd65f03c0],
-        [216, 1], [220, 0x10f]]) bytes.writeUInt32LE(word, at);
+        [216, 1], [220, 0x10f]]) {bytes.writeUInt32LE(word, at);}
     bytes.write("_fill", 233);
     return bytes;
 }
@@ -47,7 +47,7 @@ function archive(...objects) {
     for (const object of objects) {
         const name = "entry.o/".padEnd(48);
         parts.push(Buffer.from(name + String(object.length).padEnd(10) + "`\n"), object);
-        if (object.length % 2) parts.push(Buffer.from("\n"));
+        if (object.length % 2) {parts.push(Buffer.from("\n"));}
     }
     return Buffer.concat(parts);
 }
@@ -94,12 +94,12 @@ export function archives(command, folder, contract, write) {
             await write(at, { "tsonic.json": JSON.stringify(settings) });
             const result = await command(at, ["check"]);
             assert.equal(result.code, valid ? 0 : 1, names.join(", ") + result.errors);
-            if (!valid) assert.match(result.errors, /FILE06/);
+            if (!valid) {assert.match(result.errors, /FILE06/);}
         };
         const first = "project lib linux fill";
         await request([first, first, "project alias linux fill", "project lib macos fill"], true);
         for (const name of ["project lib linux missing", "project escaped linux fill", "project unused linux fill",
-            "other lib linux fill", "project other linux fill", "project lib unknown fill"]) await request([first, name], false);
+            "other lib linux fill", "project other linux fill", "project lib unknown fill"]) {await request([first, name], false);}
         const changed = (at, value) => {
             const bytes = elfObject();
             bytes[at] = value;

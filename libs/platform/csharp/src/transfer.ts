@@ -15,11 +15,11 @@ export function adopt(file: SafeFileHandle): Endpoint {
 // descriptors and wraps each file before publishing the first endpoint.
 export function install(files: SafeFileHandle[], handles: mut<Endpoint[]>): void {
     try {
-        for (const file of files) handles.push(adopt(file));
+        for (const file of files) {handles.push(adopt(file));}
     } catch (error) {
         // adopt disposed the failed handle. Retire all later and earlier owners.
-        for (let i = handles.len() + 1; i < files.len(); i += 1) files[i].Dispose();
-        for (const handle of handles) close(handle);
+        for (let i = handles.len() + 1; i < files.len(); i += 1) {files[i].Dispose();}
+        for (const handle of handles) {close(handle);}
         throw move(error);
     }
 }

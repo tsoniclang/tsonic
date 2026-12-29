@@ -11,7 +11,7 @@ export function usual(subjects: Subjects, subject: SubjectId): StateId {
 }
 
 export function mergedHolding(subjects: Subjects, key: SubjectId, left: StateId | null, right: StateId | null): StateId | null {
-    if (is<ArrivalSubject>(subjects.at(key))) return left === null ? right : left;
+    if (is<ArrivalSubject>(subjects.at(key))) {return left === null ? right : left;}
     const normal = usual(subjects, key);
     const state = joined(left === null ? normal : left, right === null ? normal : right);
     return state.same(normal) ? null : state;
@@ -29,13 +29,13 @@ export function setState(subjects: Subjects, held: mut<Holdings>, subject: Subje
 // What the value there can need now.
 export function needOf(subjects: Subjects, held: Holdings, subject: SubjectId): Duty {
     const state = stateOf(subjects, held, subject);
-    if (settled(state)) return dutyNothing;
+    if (settled(state)) {return dutyNothing;}
     return lenient(state) ? subjects.lenient(subject) : subjects.duty(subject);
 }
 
 // Removes what is known about the parts of the subject.
 export function settle(subjects: Subjects, held: mut<Holdings>, subject: SubjectId): void {
-    if (subjects.firstBelow(subject) === null) return;
+    if (subjects.firstBelow(subject) === null) {return;}
     let open = new IdList<Subject>();
     open.append(subject);
     while (open.count() !== 0) {

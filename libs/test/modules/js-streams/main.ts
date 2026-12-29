@@ -8,7 +8,7 @@ import {
 
 export function main(): void {
     const stream = new ReadableStream();
-    if (stream.locked()) throw new Error("locked");
+    if (stream.locked()) {throw new Error("locked");}
 }
 
 // The checker validates these calls without executing host operations.

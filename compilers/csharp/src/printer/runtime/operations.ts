@@ -5,7 +5,7 @@ import { typeName } from "../types.js";
 
 function callback(row: Adapter, index: uint32): string {
     const id = row.inputs[index].callback;
-    if (id === null) throw new Error("Missing checked runtime callback");
+    if (id === null) {throw new Error("Missing checked runtime callback");}
     return `D${id}`;
 }
 
@@ -45,7 +45,7 @@ function hostFailure(lines: mut<string[]>, row: Adapter): void {
 // and release together, even if submission fails or the wait is closed.
 function worker(lines: mut<string[]>, row: Adapter): void {
     const part = row.result.taskPart;
-    if (part === null) throw new Error("Missing worker result type");
+    if (part === null) {throw new Error("Missing worker result type");}
     const empty = part.keyword === "void";
     const owner = row.result.workerOwner;
     if (row.name === "thread.join") {
@@ -59,21 +59,21 @@ function worker(lines: mut<string[]>, row: Adapter): void {
     const args = `${job}, () => a0.End()`;
     const output = row.result.type.keyword;
     if (row.name === "thread.spawn")
-        lines.add(`        return ${output}.Create(${owner}.Start(${args}));`);
-    else lines.add(`        return ${owner}.Start<${output}>(${args}, ${output}.Queue);`);
+        {lines.add(`        return ${output}.Create(${owner}.Start(${args}));`);}
+    else {lines.add(`        return ${owner}.Start<${output}>(${args}, ${output}.Queue);`);}
 }
 
 function body(lines: mut<string[]>, row: Adapter): void {
     if (row.name === "memory.list" || row.name === "memory.array") {
         const extent = row.result.extent;
-        if (row.name === "memory.array" && extent === null) throw new Error("Missing closed array extent");
+        if (row.name === "memory.array" && extent === null) {throw new Error("Missing closed array extent");}
         const size = extent === null ? "a0" : `${extent}U`;
         lines.add(`        return ${row.result.type.keyword}.Create(${size});`);
         return;
     }
-    if (row.name.startsWith("io.")) return printEndpoint(lines, row);
-    if (row.name.startsWith("pointer.")) return printPointer(lines, row);
-    if (row.name === "failure.host") return hostFailure(lines, row);
+    if (row.name.startsWith("io.")) {return printEndpoint(lines, row);}
+    if (row.name.startsWith("pointer.")) {return printPointer(lines, row);}
+    if (row.name === "failure.host") {return hostFailure(lines, row);}
     if (row.name === "failure.claim") {
         lines.add("        ref bool offered = ref a0.Exception.Offered;");
         lines.add("        if (offered) return false;");
@@ -89,16 +89,16 @@ function body(lines: mut<string[]>, row: Adapter): void {
         lines.add("        global::System.Environment.FailFast(global::Tsonic.Runtime.Text.Export(a0));");
         return;
     }
-    if (row.name === "task.microtask") return microtask(lines, row);
-    if (row.name === "task.suspend") return suspend(lines, row);
-    if (row.name === "task.spawn" || row.name.startsWith("thread.")) return worker(lines, row);
-    if (row.name === "task.background") lines.add("        return global::Tsonic.Runtime.Binding.Import(a0.StartBackground());");
-    else if (row.name === "task.uncaught") lines.add("        global::Tsonic.Runtime.Loop.Current.Report(a0.Exception);");
-    else if (row.name === "timer.start") lines.add("        return global::Tsonic.Runtime.Loop.Current.Events.Schedule(a0, a1);");
-    else if (row.name === "loop.idle") lines.add("        return global::Tsonic.Runtime.Loop.Current.Events.IdleNanoseconds();");
-    else if (row.name === "diagnostics.stack") lines.add("        return global::Tsonic.Runtime.Text.Import(global::System.Environment.StackTrace);");
-    else if (row.name === "target.linux") lines.add("        return global::System.OperatingSystem.IsLinux();");
-    else throw new Error("Missing runtime projection");
+    if (row.name === "task.microtask") {return microtask(lines, row);}
+    if (row.name === "task.suspend") {return suspend(lines, row);}
+    if (row.name === "task.spawn" || row.name.startsWith("thread.")) {return worker(lines, row);}
+    if (row.name === "task.background") {lines.add("        return global::Tsonic.Runtime.Binding.Import(a0.StartBackground());");}
+    else if (row.name === "task.uncaught") {lines.add("        global::Tsonic.Runtime.Loop.Current.Report(a0.Exception);");}
+    else if (row.name === "timer.start") {lines.add("        return global::Tsonic.Runtime.Loop.Current.Events.Schedule(a0, a1);");}
+    else if (row.name === "loop.idle") {lines.add("        return global::Tsonic.Runtime.Loop.Current.Events.IdleNanoseconds();");}
+    else if (row.name === "diagnostics.stack") {lines.add("        return global::Tsonic.Runtime.Text.Import(global::System.Environment.StackTrace);");}
+    else if (row.name === "target.linux") {lines.add("        return global::System.OperatingSystem.IsLinux();");}
+    else {throw new Error("Missing runtime projection");}
 }
 
 export function printRuntime(lines: mut<string[]>, row: Adapter): void {

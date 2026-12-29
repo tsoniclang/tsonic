@@ -23,9 +23,9 @@ async function acquire(kind, count) {
         for (let index = 0; index < count; index++) {
             const fd = openSync(join(dir, kind + "-" + index), "a+");
             const lock = spawnSync("/usr/bin/lockf", ["-s", "-t", "0", "3"], { stdio: ["ignore", "ignore", "pipe", fd] });
-            if (lock.status === 0) return fd;
+            if (lock.status === 0) {return fd;}
             closeSync(fd);
-            if (lock.status !== 75) throw lock.error ?? new Error("Cannot lock " + kind + " slot " + index);
+            if (lock.status !== 75) {throw lock.error ?? new Error("Cannot lock " + kind + " slot " + index);}
         }
         await delay(100);
     }
@@ -43,7 +43,7 @@ const child = leaks
 let clean = false, tail = "";
 let bytes = 0, failed = false;
 function end(reason, code) {
-    if (failed) return;
+    if (failed) {return;}
     failed = true;
     process.exitCode = code;
     console.error(reason);
@@ -51,7 +51,7 @@ function end(reason, code) {
         try {
             process.kill(-child.pid, "SIGKILL");
         } catch (error) {
-            if (error.code !== "ESRCH") console.error("Cannot stop process group. " + error.message);
+            if (error.code !== "ESRCH") {console.error("Cannot stop process group. " + error.message);}
         }
     }
 }
@@ -63,15 +63,15 @@ function sampleGroup() {
         let kib = 0, active = false;
         for (const line of table.trim().split("\n")) {
             const [group, rss, state] = line.trim().split(/\s+/);
-            if (Number(group) !== child.pid || state.startsWith("Z")) continue;
+            if (Number(group) !== child.pid || state.startsWith("Z")) {continue;}
             active = true;
             kib += Number(rss);
         }
         measured = performance.now();
-        if (kib > Number(mib) * 1024) end("Resident memory exceeded " + mib + " MiB", 125);
+        if (kib > Number(mib) * 1024) {end("Resident memory exceeded " + mib + " MiB", 125);}
         return active;
     } catch (error) {
-        if (performance.now() - measured < 30000) return true;
+        if (performance.now() - measured < 30000) {return true;}
         end("Cannot measure resident memory for 30 s. " + error.message, 125);
         return false;
     }
@@ -80,11 +80,11 @@ function sampleGroup() {
 function copy(source, dest) {
     source.on("data", chunk => {
         bytes += chunk.length;
-        if (bytes > 2 ** 28) return end("Output exceeded 256 MiB", 125);
+        if (bytes > 2 ** 28) {return end("Output exceeded 256 MiB", 125);}
         if (leaks && source === child.stdout) {
             // The summary may span two reads. A successful exit alone is insufficient.
             const text = tail + chunk.toString();
-            if (/Process [0-9]+: 0 leaks for 0 total leaked bytes\./.test(text)) clean = true;
+            if (/Process [0-9]+: 0 leaks for 0 total leaked bytes\./.test(text)) {clean = true;}
             tail = text.slice(-128);
         }
         if (!dest.write(chunk)) {
@@ -107,7 +107,7 @@ child.on("error", error => end(error.message, 127));
 child.on("close", async (code, signal) => {
     clearInterval(sample);
     // A redirected descendant can outlive its leader. Darwin can reject signal probes while a killed group is being reaped.
-    while (child.pid && sampleGroup()) await delay(100);
+    while (child.pid && sampleGroup()) {await delay(100);}
     closeSync(slot);
     clearTimeout(deadline);
     if (!failed && leaks && code === 0 && !clean) {
@@ -115,6 +115,6 @@ child.on("close", async (code, signal) => {
         process.exitCode = 1;
     } else if (!failed) {
         process.exitCode = code ?? 128 + constants.signals[signal];
-        if (completed && code !== null) writeFileSync(completed, String(code), { flag: "wx" });
+        if (completed && code !== null) {writeFileSync(completed, String(code), { flag: "wx" });}
     }
 });

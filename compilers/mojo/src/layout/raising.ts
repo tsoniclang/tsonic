@@ -27,7 +27,7 @@ export class NativeCalls {
 
     infallible(code: Verified, id: OperationId): boolean {
         const operation = code.body.row(id).operation;
-        if (!is<Call>(operation)) return false;
+        if (!is<Call>(operation)) {return false;}
         const target = operation.target;
         return is<Id<ExternalKey>>(target) && this.nonraising.at(target.position) !== 0;
     }
@@ -45,19 +45,19 @@ export class Handlers {
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const id = new Id<Start>(i);
             const answer = code.answer(id);
-            if (!is<Possible>(answer)) continue;
+            if (!is<Possible>(answer)) {continue;}
             const site = code.start(id).site;
-            if (is<Edge>(site) && site.way.same(wayFailed) && calls.infallible(code, site.operation)) continue;
+            if (is<Edge>(site) && site.way.same(wayFailed) && calls.infallible(code, site.operation)) {continue;}
             this.destination(code, answer.route);
             const closing = code.start(id).closing;
-            if (closing === null) continue;
+            if (closing === null) {continue;}
             // A failed end already sets the bypass at its own raise. Only
             // a failure deferred through a finalizer can escape it later.
             const route = code.route(answer.route);
-            if (is<FailedEnd>(site) && !is<Finalizer>(route.to)) continue;
+            if (is<FailedEnd>(site) && !is<Finalizer>(route.to)) {continue;}
             const reason = route.reason;
-            if (!is<ClosingBody>(reason) || reason.error === null) continue;
-            if (this.failedCloses.count() === 0) this.failedCloses = zeros(code.body.operationCount());
+            if (!is<ClosingBody>(reason) || reason.error === null) {continue;}
+            if (this.failedCloses.count() === 0) {this.failedCloses = zeros(code.body.operationCount());}
             this.failedCloses.replace(code.closing(closing).point.position, 1);
         }
         for (let i: uint32 = 0; i < code.waitingCount(); i += 1) {
@@ -67,7 +67,7 @@ export class Handlers {
 
     private destination(this: mut<Handlers>, code: Verified, route: RouteId): void {
         const to = code.route(route).to;
-        if (is<Handler>(to)) this.marks.replace(to.protect.position, 1);
+        if (is<Handler>(to)) {this.marks.replace(to.protect.position, 1);}
     }
 
     enters(protect: OperationId): boolean { return this.marks.at(protect.position) !== 0; }

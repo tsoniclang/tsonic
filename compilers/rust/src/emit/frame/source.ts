@@ -50,14 +50,14 @@ function scalarValue(program: Program, slot: Slot): boolean {
 function scalarCall(program: Program, code: Verified, layout: Layout, call: Call): boolean {
     const target = call.target;
     const result = call.result;
-    if (!is<Id<InstanceKey>>(target) || result === null || layout.selection.failures.body(target.position)) return false;
+    if (!is<Id<InstanceKey>>(target) || result === null || layout.selection.failures.body(target.position)) {return false;}
     const form = program.instance(target).form;
-    if (form.waits || form.yields || !scalarValue(program, code.body.slot(result))) return false;
+    if (form.waits || form.yields || !scalarValue(program, code.body.slot(result))) {return false;}
     for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
         const input = code.body.taken(code.body.at(call.inputs, i));
         if (is<Id<Slot>>(input)) {
-            if (!scalarValue(program, code.body.slot(input))) return false;
-        } else if (!is<ScalarConstant>(program.value(input))) return false;
+            if (!scalarValue(program, code.body.slot(input))) {return false;}
+        } else if (!is<ScalarConstant>(program.value(input))) {return false;}
     }
     return true;
 }
@@ -66,17 +66,17 @@ function scalarCall(program: Program, code: Verified, layout: Layout, call: Call
 // only on a direct route. Keep the result saved over any action.
 function directReturn(code: Verified, id: OperationId, slot: Id<Slot>): boolean {
     const op = code.body.row(id).operation;
-    if (!is<Leave>(op) || !is<ReturnExit>(op.exit)) return false;
+    if (!is<Leave>(op) || !is<ReturnExit>(op.exit)) {return false;}
     const starts = code.starts(id);
     let found = false;
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const answer = code.answer(code.at(starts, i));
-        if (!is<Possible>(answer)) continue;
+        if (!is<Possible>(answer)) {continue;}
         const route = code.route(answer.route);
         const exit = route.to;
-        if (route.first !== null || !is<Caller>(exit)) return false;
+        if (route.first !== null || !is<Caller>(exit)) {return false;}
         const result = exit.result;
-        if (!is<Value>(result) || !result.slot.same(slot)) return false;
+        if (!is<Value>(result) || !result.slot.same(slot)) {return false;}
         found = true;
     }
     return found;
@@ -86,18 +86,18 @@ function directReturn(code: Verified, id: OperationId, slot: Id<Slot>): boolean 
 // the way through its conversions. Materialize any physical end instead.
 function lend(code: Verified, answers: Nesting, ends: Releasing, source: Original, slots: mut<Operands>): void {
     const copy = code.body.row(source.copy).operation;
-    if (!is<Copy>(copy) || ends.has(code.body.slot(copy.result).type)) return;
+    if (!is<Copy>(copy) || ends.has(code.body.slot(copy.result).type)) {return;}
     for (let i: uint32 = 0; i < source.via.count; i += 1) {
         const op = code.body.row(answers.via(source.via, i)).operation;
-        if (is<Widen>(op) && ends.has(op.to)) return;
+        if (is<Widen>(op) && ends.has(op.to)) {return;}
         if (is<Borrow>(op) && slots.whole.at(op.result.position) !== 0) {
             // A widening needs its newly built enum. A loan of an arm
             // cannot supply a reference to a containing enum either.
-            if (source.via.count !== 1) return;
+            if (source.via.count !== 1) {return;}
             const path = code.body.place(source.place);
             const root = path.root;
             if (is<Id<Slot>>(root) && path.steps.count === 1 && code.body.slot(root).content.read()
-                && is<TargetStep>(code.body.step(code.body.at(path.steps, 0))) && slots.whole.at(root.position) === 0) return;
+                && is<TargetStep>(code.body.step(code.body.at(path.steps, 0))) && slots.whole.at(root.position) === 0) {return;}
             slots.whole.replace(copy.result.position, 1);
         }
     }
@@ -105,8 +105,8 @@ function lend(code: Verified, answers: Nesting, ends: Releasing, source: Origina
     slots.loans.replace(copy.result.position, origin);
     for (let i: uint32 = 0; i < source.via.count; i += 1) {
         const op = code.body.row(answers.via(source.via, i)).operation;
-        if (is<Widen>(op)) slots.loans.replace(op.result.position, origin);
-        if (is<Borrow>(op)) slots.loans.replace(op.result.position, origin);
+        if (is<Widen>(op)) {slots.loans.replace(op.result.position, origin);}
+        if (is<Borrow>(op)) {slots.loans.replace(op.result.position, origin);}
     }
 }
 
@@ -118,18 +118,18 @@ function markChain(code: Verified, fillers: Fillers, search: Id<Slot>, root: Pla
     while (is<Id<Slot>>(current)) {
         chain.append(current);
         if (current.same(search)) {
-            for (let i: uint32 = 0; i < chain.count(); i += 1) slots.replace(chain.at(i).position, 1);
+            for (let i: uint32 = 0; i < chain.count(); i += 1) {slots.replace(chain.at(i).position, 1);}
             return;
         }
         const source = fillers.only(current);
         if (is<Write>(source)) {
             const input = source.value;
-            if (!is<Id<Slot>>(input)) return;
+            if (!is<Id<Slot>>(input)) {return;}
             current = input;
         } else if (is<Borrow | Copy | Move>(source)) {
             const place = is<Borrow>(source) ? source.place : is<Copy>(source) ? source.place : source.place;
             current = code.body.place(place).root;
-        } else return;
+        } else {return;}
     }
 }
 
@@ -150,7 +150,7 @@ class Operands {
         this.loans = zeros(count);
         let selected = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (whole.lookup(body, i) !== null) selected.replace(i, 1);
+            if (whole.lookup(body, i) !== null) {selected.replace(i, 1);}
         }
         this.whole = move(selected);
         this.measured = zeros(count);
@@ -160,20 +160,20 @@ class Operands {
     // stays at Slice, with the usual position inputs and failure route.
     measure(this: mut<Operands>, code: Verified, answers: Nesting, id: OperationId): void {
         const loan = code.body.row(id).operation;
-        if (!is<Borrow>(loan) || !loan.access.read()) return;
+        if (!is<Borrow>(loan) || !loan.access.read()) {return;}
         const path = code.body.place(loan.place);
         const root = path.root;
-        if (!is<Id<Slot>>(root) || path.steps.count !== 0) return;
+        if (!is<Id<Slot>>(root) || path.steps.count !== 0) {return;}
         const reads = code.uses(id);
         for (let i: uint32 = 0; i < reads.count; i += 1) {
             const use = code.use(code.at(reads, i));
             const at = answers.at(new Site(id, use.order));
-            if (at === null || !at.here) continue;
+            if (at === null || !at.here) {continue;}
             const slice = code.body.row(at.producer).operation;
-            if (!is<Call>(slice) || slice.inputs.count !== 3) continue;
+            if (!is<Call>(slice) || slice.inputs.count !== 3) {continue;}
             const target = slice.target;
             const value = slice.result;
-            if (!is<BuiltInTarget>(target) || !target.operation.same(builtSlice) || value === null || !value.same(root)) continue;
+            if (!is<BuiltInTarget>(target) || !target.operation.same(builtSlice) || value === null || !value.same(root)) {continue;}
             this.measured.replace(value.position, 1);
             this.measured.replace(loan.result.position, 1);
         }
@@ -183,11 +183,11 @@ class Operands {
     // alone can share the original fixed place.
     visit(this: mut<Operands>, code: Verified, use: Use): void {
         const subject = use.subject;
-        if (is<Id<Slot>>(subject) && !use.action.same(usePut)) this.addresses.replace(subject.position, 1);
-        if (!is<Id<Place>>(subject)) return;
+        if (is<Id<Slot>>(subject) && !use.action.same(usePut)) {this.addresses.replace(subject.position, 1);}
+        if (!is<Id<Place>>(subject)) {return;}
         const place = code.body.place(subject);
         const root = place.root;
-        if (!is<Id<Slot>>(root)) return;
+        if (!is<Id<Slot>>(root)) {return;}
         if (place.steps.count !== 1 || !is<TargetStep>(code.body.step(code.body.at(place.steps, 0)))) {
             this.addresses.replace(root.position, 1);
         }
@@ -197,12 +197,12 @@ class Operands {
 // The call may observe the original place. Moving the intermediate
 // address also needs a placement from the Copy to this exact Borrow.
 function forwarding(code: Verified, answers: Nesting, loan: OperationId, source: Original): boolean {
-    if (source.via.count !== 1 || !answers.via(source.via, 0).same(loan) || code.fails(source.copy)) return false;
+    if (source.via.count !== 1 || !answers.via(source.via, 0).same(loan) || code.fails(source.copy)) {return false;}
     const uses = code.uses(loan);
     for (let i: uint32 = 0; i < uses.count; i += 1) {
         const use = code.use(code.at(uses, i));
         const at = answers.at(new Site(loan, use.order));
-        if (at !== null && at.here && at.producer.same(source.copy)) return true;
+        if (at !== null && at.here && at.producer.same(source.copy)) {return true;}
     }
     return false;
 }
@@ -211,13 +211,13 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, program: Progr
     let sites = zeros(code.body.operationCount());
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
         const uses = code.uses(new Id<Action>(i));
-        for (let j: uint32 = 0; j < uses.count; j += 1) slots.visit(code, code.use(code.at(uses, j)));
+        for (let j: uint32 = 0; j < uses.count; j += 1) {slots.visit(code, code.use(code.at(uses, j)));}
     }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = code.body.row(id).operation;
         if (is<Call>(operation) && is<Id<InstanceKey>>(operation.target)
-            && layout.selection.bodies.instance(operation.target) === slots.body) slots.callsSelf = true;
-        if (is<Advance>(operation) && is<Produce>(operation.item)) slots.producers.replace(operation.source.position, 1);
+            && layout.selection.bodies.instance(operation.target) === slots.body) {slots.callsSelf = true;}
+        if (is<Advance>(operation) && is<Produce>(operation.item)) {slots.producers.replace(operation.source.position, 1);}
         let suffix = scalar(operation) || is<Choose | Write | Call | Leave>(operation);
         const reads = code.uses(id);
         for (let j = reads.count; j > 0; j -= 1) {
@@ -237,15 +237,15 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, program: Progr
                     slots.measure(code, answers, at.producer);
                 }
                 const original = at.original;
-                if (original !== null) lend(code, answers, layout.releasing, original, slots);
+                if (original !== null) {lend(code, answers, layout.releasing, original, slots);}
             }
-            if (read.action.same(usePut) || !suffix || at === null || !at.here) continue;
+            if (read.action.same(usePut) || !suffix || at === null || !at.here) {continue;}
             const producer = at.producer;
             const made = code.body.row(producer).operation;
             const address = is<Call>(operation) && !is<BuiltInTarget>(operation.target) && is<Borrow>(made);
             let plain = scalar(made) || is<Test>(made);
-            if (is<Write>(made)) plain = is<Choose | Leave>(operation);
-            if (is<Call>(made)) plain = !is<Leave>(operation) && scalarCall(program, code, layout, made);
+            if (is<Write>(made)) {plain = is<Choose | Leave>(operation);}
+            if (is<Call>(made)) {plain = !is<Leave>(operation) && scalarCall(program, code, layout, made);}
             if (is<Copy>(made)) {
                 const slot = code.body.slot(made.result);
                 plain = scalarValue(program, slot) && !layout.releasing.has(slot.type);
@@ -257,7 +257,7 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, program: Progr
             sites.replace(producer.position, id.position + 1);
             const source = at.original;
             if (address && source !== null && is<Callee>(read.recipient) && read.until.count === 0
-                && forwarding(code, answers, producer, source)) sites.replace(source.copy.position, producer.position + 1);
+                && forwarding(code, answers, producer, source)) {sites.replace(source.copy.position, producer.position + 1);}
         }
     }
     return move(sites);
@@ -273,36 +273,36 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
         if (is<Await>(op)) {
             // Rust resumes inline on Poll::Ready, including nested grants.
             const pair = layout.immediate.at(body, id);
-            if (pair === null) continue;
+            if (pair === null) {continue;}
             const maker = code.body.row(pair.call).operation;
-            if (!is<Call>(maker)) throw new Error("Expected a task call");
+            if (!is<Call>(maker)) {throw new Error("Expected a task call");}
             const result = maker.result;
-            if (result === null) throw new Error("Expected an immediate task result");
+            if (result === null) {throw new Error("Expected an immediate task result");}
             const chain = stays.holders(result);
-            for (let i: uint32 = 0; i < chain.count(); i += 1) slots.replace(chain.at(i).position, immediateTask);
+            for (let i: uint32 = 0; i < chain.count(); i += 1) {slots.replace(chain.at(i).position, immediateTask);}
             slots.replace(result.position, immediateTask);
             continue;
         }
         const inside = layout.frames.inside(body, id);
         const switches = layout.rounds.mode(body, id) === runningRound;
-        if (!is<Call>(op)) continue;
+        if (!is<Call>(op)) {continue;}
         const target = op.target;
         const result = op.result;
         if (is<Id<ExternalKey>>(target) && result !== null && layout.rounds.source(body, id) !== 0) {
             const holders = stays.holders(result);
-            for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, 1);
+            for (let i: uint32 = 0; i < holders.count(); i += 1) {slots.replace(holders.at(i).position, 1);}
             slots.replace(result.position, switches ? runningIndependent : directSequence);
             continue;
         }
-        if ((!inside && !switches) || layout.rounds.independent(body, id)) continue;
-        if (!is<Id<InstanceKey>>(target)) continue;
+        if ((!inside && !switches) || layout.rounds.independent(body, id)) {continue;}
+        if (!is<Id<InstanceKey>>(target)) {continue;}
         const form = program.instance(target).form;
-        if (result === null || (!form.yields && !waiting)) continue;
+        if (result === null || (!form.yields && !waiting)) {continue;}
         const holders = stays.holders(result);
-        if (!uniform(code, result, holders)) continue;
+        if (!uniform(code, result, holders)) {continue;}
         const producer = switches ? (inside ? runningLocal : runningIndependent) :
             layout.rounds.source(body, id) !== 0 ? directSequence : form.waits ? pinAsyncSequence : pinSequence;
-        for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, 1);
+        for (let i: uint32 = 0; i < holders.count(); i += 1) {slots.replace(holders.at(i).position, 1);}
         slots.replace(result.position, form.yields ? producer : pinTask);
     }
     return move(slots);
@@ -312,34 +312,34 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
 // addresses of a single owned list are formed together at the call.
 function directElement(code: Verified, fillers: Fillers, input: Id<Slot>): Id<Slot> | null {
     const borrow = fillers.waitingLoan(input);
-    if (borrow === null) return null;
+    if (borrow === null) {return null;}
     const path = code.body.place(borrow.place);
     const root = path.root;
-    if (!is<Id<Slot>>(root) || !isLocal(code.body.slot(root)) || path.steps.count !== 1) return null;
+    if (!is<Id<Slot>>(root) || !isLocal(code.body.slot(root)) || path.steps.count !== 1) {return null;}
     const step = code.body.step(code.body.at(path.steps, 0));
-    if (!is<ElementStep>(step) || is<Id<Slot>>(step.index)) return null;
+    if (!is<ElementStep>(step) || is<Id<Slot>>(step.index)) {return null;}
     const position = step.bound;
     if (position !== null) {
         const bound = code.body.row(new Id<OperationRow>(position)).operation;
-        if (!is<Bound>(bound) || bound.acknowledged || !bound.comparison.same(below)) return null;
+        if (!is<Bound>(bound) || bound.acknowledged || !bound.comparison.same(below)) {return null;}
     }
     return root;
 }
 
 function jointOperands(program: Program, code: Verified, fillers: Fillers, id: OperationId, pairs: mut<PairIndex>): void {
     const call = code.body.row(id).operation;
-    if (!is<Call>(call) || call.inputs.count !== 2) return;
+    if (!is<Call>(call) || call.inputs.count !== 2) {return;}
     const target = call.target;
-    if (!is<Id<InstanceKey>>(target) || !jointActivation(code, fillers, id, 0, 1)) return;
+    if (!is<Id<InstanceKey>>(target) || !jointActivation(code, fillers, id, 0, 1)) {return;}
     const form = program.instance(target).form;
     const signature = program.instance(target).signature;
-    if (form.waits || form.yields || lendsInput(program, signature, 0) || lendsInput(program, signature, 1)) return;
+    if (form.waits || form.yields || lendsInput(program, signature, 0) || lendsInput(program, signature, 1)) {return;}
     const a = code.body.taken(code.body.at(call.inputs, 0));
     const b = code.body.taken(code.body.at(call.inputs, 1));
-    if (!is<Id<Slot>>(a) || !is<Id<Slot>>(b)) return;
+    if (!is<Id<Slot>>(a) || !is<Id<Slot>>(b)) {return;}
     const first = directElement(code, fillers, a);
     const second = directElement(code, fillers, b);
-    if (first === null || second === null || !first.same(second)) return;
+    if (first === null || second === null || !first.same(second)) {return;}
     pairs.insert(a.position, 0, first.position);
     pairs.insert(b.position, 0, second.position);
 }
@@ -371,22 +371,22 @@ export class Uses {
         let joint = new PairIndex();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
-            if (is<Call>(op)) jointOperands(program, code, fillers, id, joint);
+            if (is<Call>(op)) {jointOperands(program, code, fillers, id, joint);}
             if (is<Find>(op) || (is<Call>(op) && is<BuiltInTarget>(op.target))) {
                 const observer = placement.presence(program, code, id);
                 const result = is<Find>(op) ? op.result : is<Call>(op) ? op.result : null;
                 if (observer !== null && result !== null) {
                     const test = code.body.row(observer).operation;
-                    if (is<Test>(test)) markChain(code, fillers, result, code.body.place(test.place).root, presence);
+                    if (is<Test>(test)) {markChain(code, fillers, result, code.body.place(test.place).root, presence);}
                     else if (is<Call>(test)) {
                         const input = code.body.taken(code.body.at(test.inputs, 0));
-                        if (is<Id<Slot>>(input)) markChain(code, fillers, result, input, presence);
+                        if (is<Id<Slot>>(input)) {markChain(code, fillers, result, input, presence);}
                     }
                 }
             }
-            if (!is<Begin>(op) || (receiver !== null && receiver.same(op.result))) continue;
+            if (!is<Begin>(op) || (receiver !== null && receiver.same(op.result))) {continue;}
             const run = construction(program, code, stays.outline, id);
-            if (run === null) continue;
+            if (run === null) {continue;}
             runs.insert(id.position, 0, run.count());
             for (let i: uint32 = 0; i < run.count(); i += 1) {
                 const store = run.at(i);
@@ -413,7 +413,7 @@ export class Uses {
 
     binds(slot: Id<Slot>, id: OperationId): boolean {
         const source = this.fillers.source(slot);
-        if (source === null || !source.same(id)) return false;
+        if (source === null || !source.same(id)) {return false;}
         // A Scope emits directly into its containing Rust block.
         let block = this.stays.outline.spot(id).block;
         while (block !== 0 && this.stays.outline.scopeOf(block) !== null) {
@@ -434,14 +434,14 @@ export class Uses {
     spares(id: OperationId): boolean { return this.placement.spares(id); }
 
     placedStore(program: Program, code: Verified, id: OperationId, row: Write): boolean {
-        if (!this.nested(id)) return false;
+        if (!this.nested(id)) {return false;}
         const target = wholeSlot(code.body, row.place);
-        if (target === null) return false;
+        if (target === null) {return false;}
         const producer = this.fillers.source(target);
-        if (producer === null || !producer.same(id)) return false;
+        if (producer === null || !producer.same(id)) {return false;}
         const slot = code.body.slot(target);
-        if (isTemporary(slot)) return true;
-        if (!isResult(slot) || !scalarValue(program, slot) || !slot.content.owned()) return false;
+        if (isTemporary(slot)) {return true;}
+        if (!isResult(slot) || !scalarValue(program, slot) || !slot.content.owned()) {return false;}
         return directReturn(code, new Id<OperationRow>(this.consumers.at(id.position) - 1), target);
     }
 
@@ -449,10 +449,10 @@ export class Uses {
     // reaches its expression depth budget. No operation order is inferred.
     nested(id: OperationId): boolean {
         let next = this.consumers.at(id.position);
-        if (next === 0) return false;
+        if (next === 0) {return false;}
         for (let depth: uint32 = 1; depth < 100; depth += 1) {
             next = this.consumers.at(next - 1);
-            if (next === 0) return true;
+            if (next === 0) {return true;}
         }
         return false;
     }
@@ -460,9 +460,9 @@ export class Uses {
     // The indirect call reads its callable. Its environment can still change.
     placedCallee(code: Verified, row: Borrow): boolean {
         const id = this.fillers.source(row.result);
-        if (id === null || !this.nested(id)) return false;
+        if (id === null || !this.nested(id)) {return false;}
         const consumer = code.body.row(new Id<OperationRow>(this.consumers.at(id.position) - 1)).operation;
-        if (!is<Call>(consumer) || !is<ValueTarget>(consumer.target)) return false;
+        if (!is<Call>(consumer) || !is<ValueTarget>(consumer.target)) {return false;}
         const slot = consumer.target.callee;
         return is<Id<Slot>>(slot) && slot.same(row.result) && this.plainRoot(code, row.place, false, false) !== null;
     }
@@ -473,20 +473,20 @@ export class Uses {
         const row = code.body.row(id).operation;
         if (is<Borrow>(row)) {
             const owner = this.joint.lookup(row.result.position, 0);
-            if (owner !== null) return new Id<Slot>(owner);
-            if (this.slots.addresses.at(row.result.position) !== 0 || !this.fillers.waits(row.result)) return null;
+            if (owner !== null) {return new Id<Slot>(owner);}
+            if (this.slots.addresses.at(row.result.position) !== 0 || !this.fillers.waits(row.result)) {return null;}
         } else if (is<Copy>(row)) {
-            if (!this.original(row.result.position) || !this.nested(id)) return null;
+            if (!this.original(row.result.position) || !this.nested(id)) {return null;}
             const borrow = this.consumers.at(id.position) - 1;
             const index = this.consumers.at(borrow);
-            if (index === 0) return null;
+            if (index === 0) {return null;}
             const call = code.body.row(new Id<OperationRow>(index - 1)).operation;
-            if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) return null;
+            if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) {return null;}
             const form = program.instance(call.target).form;
-            if (form.waits || form.yields) return null;
-        } else return null;
+            if (form.waits || form.yields) {return null;}
+        } else {return null;}
         const root = this.plainRoot(code, is<Borrow>(row) ? row.place : row.place, is<Borrow>(row), false);
-        if (root !== null && is<InputSlot>(code.body.slot(root).role) && !this.fillers.original(root)) return null;
+        if (root !== null && is<InputSlot>(code.body.slot(root).role) && !this.fillers.original(root)) {return null;}
         return root;
     }
 
@@ -494,16 +494,16 @@ export class Uses {
     private savedIndex(code: Verified, step: ElementStep): boolean {
         const index = step.index;
         const bound = step.bound;
-        if (!is<Id<Slot>>(index) || bound === null) return false;
+        if (!is<Id<Slot>>(index) || bound === null) {return false;}
         const check = code.body.row(new Id<OperationRow>(bound)).operation;
-        if (!is<Bound>(check) || check.acknowledged || !check.comparison.same(below)) return false;
+        if (!is<Bound>(check) || check.acknowledged || !check.comparison.same(below)) {return false;}
         const position = check.index;
-        if (!is<Id<Place>>(position)) return false;
+        if (!is<Id<Place>>(position)) {return false;}
         const path = code.body.place(position);
         const root = path.root;
-        if (path.steps.count !== 0 || !is<Id<Slot>>(root) || !root.same(index)) return false;
+        if (path.steps.count !== 0 || !is<Id<Slot>>(root) || !root.same(index)) {return false;}
         const slot = code.body.slot(index);
-        if (is<InputSlot>(slot.role)) return this.fillers.original(index);
+        if (is<InputSlot>(slot.role)) {return this.fillers.original(index);}
         const source = this.fillers.source(index);
         return isTemporary(slot) && source !== null && !this.nested(source);
     }
@@ -511,22 +511,22 @@ export class Uses {
     private plainRoot(code: Verified, id: PlaceId, saved: boolean, fixedRead: boolean): Id<Slot> | null {
         const path = code.body.place(id);
         const root = path.root;
-        if (!is<Id<Slot>>(root)) return null;
+        if (!is<Id<Slot>>(root)) {return null;}
         const slot = code.body.slot(root);
         const input = is<InputSlot>(slot.role);
-        if (!input && !isLocal(slot)) return null;
+        if (!input && !isLocal(slot)) {return null;}
         let first: uint32 = 0;
         if (!slot.content.owned()) {
-            if (input ? !this.fillers.original(root) : this.fillers.lent(root) === null) return null;
-            if (path.steps.count === 0 || !is<TargetStep>(code.body.step(code.body.at(path.steps, 0)))) return null;
+            if (input ? !this.fillers.original(root) : this.fillers.lent(root) === null) {return null;}
+            if (path.steps.count === 0 || !is<TargetStep>(code.body.step(code.body.at(path.steps, 0)))) {return null;}
             first = 1;
         }
         for (let i = first; i < path.steps.count; i += 1) {
             const step = code.body.step(code.body.at(path.steps, i));
-            if (is<FieldStep>(step)) continue;
-            if (!saved || i + 1 !== path.steps.count || !is<ElementStep>(step)) return null;
-            if (fixedRead && !is<Id<Slot>>(step.index) && step.bound === null) continue;
-            if (!this.savedIndex(code, step)) return null;
+            if (is<FieldStep>(step)) {continue;}
+            if (!saved || i + 1 !== path.steps.count || !is<ElementStep>(step)) {return null;}
+            if (fixedRead && !is<Id<Slot>>(step.index) && step.bound === null) {continue;}
+            if (!this.savedIndex(code, step)) {return null;}
         }
         return root;
     }
@@ -543,7 +543,7 @@ export class Uses {
     private delivered(slot: Id<Slot>, loan: Borrow): boolean {
         const id = this.fillers.source(loan.result);
         const write = this.fillers.source(slot);
-        if (id === null || write === null) return false;
+        if (id === null || write === null) {return false;}
         const from = this.stays.outline.spot(id);
         const to = this.stays.outline.spot(write);
         return from.block === to.block && from.position + 1 === to.position;
@@ -552,25 +552,25 @@ export class Uses {
     references(program: Program, code: Verified, signature: CallSignature, manual: Uint32Vector): Uint32Vector {
         let references = zeros(code.body.slotCount());
         for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
-            if (manual.at(i) !== 0) continue;
+            if (manual.at(i) !== 0) {continue;}
             const slot = new Id<Slot>(i);
             const target = code.body.slot(slot);
             const origin = this.slots.loans.at(i);
-            if (target.content.owned() && origin === 0) continue;
-            if (!isLocal(target) && !isTemporary(target)) continue;
+            if (target.content.owned() && origin === 0) {continue;}
+            if (!isLocal(target) && !isTemporary(target)) {continue;}
             const loan = this.fillers.lent(slot);
             const id = origin !== 0 ? new Id<Place>(origin - 1) : loan === null ? null : loan.place;
-            if (id === null) continue;
+            if (id === null) {continue;}
             const root = this.plainRoot(code, id, loan !== null && isLocal(target), loan !== null && loan.access.read());
-            if (root === null || manual.at(root.position) !== 0) continue;
+            if (root === null || manual.at(root.position) !== 0) {continue;}
             const parent = code.body.slot(root);
             const role = parent.role;
-            if (is<InputSlot>(role) && lendsInput(program, signature, role.position)) continue;
-            if (!parent.content.owned() && !is<InputSlot>(role)) continue;
-            if (loan === null) references.replace(i, 1);
+            if (is<InputSlot>(role) && lendsInput(program, signature, role.position)) {continue;}
+            if (!parent.content.owned() && !is<InputSlot>(role)) {continue;}
+            if (loan === null) {references.replace(i, 1);}
             else {
-                if (manual.at(loan.result.position) !== 0) continue;
-                if (loan.access.mutable() && (!isLocal(target) || !this.delivered(slot, loan))) continue;
+                if (manual.at(loan.result.position) !== 0) {continue;}
+                if (loan.access.mutable() && (!isLocal(target) || !this.delivered(slot, loan))) {continue;}
                 markChain(code, this.fillers, loan.result, slot, references);
             }
         }
@@ -579,7 +579,7 @@ export class Uses {
         for (let i: uint32 = 0; i < program.addressCount(this.body); i += 1) {
             const demand = program.address(this.body, i);
             const op = code.body.row(demand.operation).operation;
-            if (is<Borrow>(op) && op.place.position === demand.place.position) references.replace(op.result.position, 0);
+            if (is<Borrow>(op) && op.place.position === demand.place.position) {references.replace(op.result.position, 0);}
         }
         return move(references);
     }

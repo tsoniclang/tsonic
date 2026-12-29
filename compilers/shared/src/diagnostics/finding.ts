@@ -20,7 +20,7 @@ class RelatedTrail {
 type Related = Span | RelatedTrail | null;
 
 function relatedSpan(evidence: Related): Span | null {
-    if (is<RelatedTrail>(evidence)) return evidence.first;
+    if (is<RelatedTrail>(evidence)) {return evidence.first;}
     return evidence;
 }
 
@@ -59,7 +59,7 @@ export class Finding {
 
     trailAt(index: uint32): Span {
         const evidence: borrow<Related> = this.evidence;
-        if (!is<RelatedTrail>(evidence)) throw new Error("Missing related site");
+        if (!is<RelatedTrail>(evidence)) {throw new Error("Missing related site");}
         return rowAt(evidence.trail, index);
     }
 
@@ -135,7 +135,7 @@ export class Finding {
     requestPosition(): uint32 | null { return this.requests; }
 
     attach(this: mut<Finding>, position: uint32): void {
-        if (this.requests !== null) throw new Error("Repeated specialization chain");
+        if (this.requests !== null) {throw new Error("Repeated specialization chain");}
         this.requests = position;
     }
 }

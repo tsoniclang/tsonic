@@ -160,11 +160,11 @@ export class Declarations {
         this.modules = new PairIndex();
         this.answers = new PairIndex();
         this.hooks = new PairIndex();
-        for (let index: uint32 = 0; index < count; index += 1) this.headers.append(null);
+        for (let index: uint32 = 0; index < count; index += 1) {this.headers.append(null);}
     }
 
     extend(this: mut<Declarations>, count: uint32): void {
-        while (this.headers.count() < count) this.headers.append(null);
+        while (this.headers.count() < count) {this.headers.append(null);}
     }
 
     count(): uint32 { return this.headers.count(); }
@@ -186,7 +186,7 @@ export class Declarations {
 
     split(this: mut<Declarations>, id: RulesId, places: owned<List<Place>>): void {
         const position = rowCount(this.places);
-        if (this.results.insert(id.position, 0, position) !== null) throw new Error("Repeated result");
+        if (this.results.insert(id.position, 0, position) !== null) {throw new Error("Repeated result");}
         appendRow(this.places, move(places));
     }
 
@@ -197,7 +197,7 @@ export class Declarations {
 
     place(id: RulesId, index: uint32): Place {
         const position = this.results.lookup(id.position, 0);
-        if (position === null) throw new Error("Missing result");
+        if (position === null) {throw new Error("Missing result");}
         return rowAt(rowAt(this.places, position), index);
     }
 
@@ -216,19 +216,19 @@ export class Declarations {
     }
 
     publish(this: mut<Declarations>, id: DeclarationId, header: Header): void {
-        if (this.at(id) !== null) throw new Error("Header already published");
+        if (this.at(id) !== null) {throw new Error("Header already published");}
         this.headers.exchange(id, header);
     }
 
     open(this: mut<Declarations>, header: owned<OpenFunction>): void {
         const id = header.id;
-        if (this.at(id) !== null || this.opened.insert(id.position, 0, rowCount(this.openings)) !== null) throw new Error("Header already published");
+        if (this.at(id) !== null || this.opened.insert(id.position, 0, rowCount(this.openings)) !== null) {throw new Error("Header already published");}
         appendRow(this.openings, move(header));
     }
 
     // The body gave the result with these `return` expressions.
     give(this: mut<Declarations>, id: DeclarationId, returns: owned<List<ReturnSource>>): void {
-        if (this.given.insert(id.position, 0, rowCount(this.returns)) !== null) throw new Error("Repeated result");
+        if (this.given.insert(id.position, 0, rowCount(this.returns)) !== null) {throw new Error("Repeated result");}
         appendRow(this.returns, move(returns));
     }
 
@@ -239,7 +239,7 @@ export class Declarations {
 
     returnAt(id: DeclarationId, position: uint32): ReturnSource {
         const row = this.given.lookup(id.position, 0);
-        if (row === null) throw new Error("The function has a written result");
+        if (row === null) {throw new Error("The function has a written result");}
         return rowAt(rowAt(this.returns, row), position);
     }
 
@@ -251,7 +251,7 @@ export class Declarations {
 
     opening(id: DeclarationId): borrow<OpenFunction, this> {
         const row = this.opened.lookup(id.position, 0);
-        if (row === null) throw new Error("The function has a written result");
+        if (row === null) {throw new Error("The function has a written result");}
         return rowAt(this.openings, row);
     }
 
@@ -260,7 +260,7 @@ export class Declarations {
     refusedBody(id: DeclarationId): boolean { return this.refused.lookup(id.position, 0) !== null; }
 
     number(this: mut<Declarations>, id: DeclarationId, position: uint32): void {
-        if (this.modules.insert(id.position, 0, position) !== null) throw new Error("Repeated constant declaration");
+        if (this.modules.insert(id.position, 0, position) !== null) {throw new Error("Repeated constant declaration");}
     }
 
     module(id: DeclarationId): uint32 | null { return this.modules.lookup(id.position, 0); }
@@ -276,7 +276,7 @@ export class Declarations {
     }
 
     answer(this: mut<Declarations>, id: DeclarationId, term: TypeId): void {
-        if (this.terms.insert(id.position, 0, term.position) !== null) throw new Error("Repeated initializer");
+        if (this.terms.insert(id.position, 0, term.position) !== null) {throw new Error("Repeated initializer");}
     }
 
     learn(this: mut<Declarations>, node: NodeId, term: TypeId): void { this.answers.insert(node.position, 0, term.position); }

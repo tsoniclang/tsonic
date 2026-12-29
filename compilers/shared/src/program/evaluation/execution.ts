@@ -80,11 +80,11 @@ export class Execution {
         const key = application === null ? null : application.key;
         const term = key === null ? (position < this.requests.count() ? headers.term(this.requests.at(position)) : null)
             : headers.calculated(this.requests.site(this.bindings, position).position, key.owner, key.actuals.domain);
-        if (term === null) return false;
+        if (term === null) {return false;}
         const type = headers.types().staticDomain(term);
-        if (type === null) throw new Error("Missing domain of an earlier value");
+        if (type === null) {throw new Error("Missing domain of an earlier value");}
         const row = new ScalarConstant(type, headers.types().staticValue(term));
-        if (application !== null) this.calls.answers.learn(position, row.value.bits);
+        if (application !== null) {this.calls.answers.learn(position, row.value.bits);}
         const id = this.rows.constants.add(row);
         this.results.ready.insert(position, 0, id.position);
         return true;
@@ -92,7 +92,7 @@ export class Execution {
 
     // Also what failed for another group. That one has the finding.
     refused(headers: Headers, position: uint32): boolean {
-        if (this.failed.lookup(this.requests.whole(position), 0) !== null) return true;
+        if (this.failed.lookup(this.requests.whole(position), 0) !== null) {return true;}
         return this.requests.single(position) && headers.unanswered(this.requests.site(this.bindings, position));
     }
 
@@ -105,16 +105,16 @@ export class Execution {
     // Where a request that failed is named. An operand of an initializer that waits for it belongs to the constant.
     private place(headers: Headers, position: uint32): Span {
         const owner = this.requests.at(position);
-        if (rowCount(this.work) === 0 || headers.module(owner) === null) return this.name(position);
+        if (rowCount(this.work) === 0 || headers.module(owner) === null) {return this.name(position);}
         return this.bindings.syntax().span(this.bindings.nameNode(owner));
     }
 
     // This request has no value, also not for another group. The findings since `before` are its own.
     private fail(this: mut<Execution>, headers: mut<Headers>, position: uint32, before: uint32, reports: mut<Reports>): void {
         this.failed.insert(position, 0, 0);
-        if (this.requests.single(position) && !reports.trying()) headers.refuseAnswer(this.requests.site(this.bindings, position));
+        if (this.requests.single(position) && !reports.trying()) {headers.refuseAnswer(this.requests.site(this.bindings, position));}
         const application = this.requests.application(position);
-        if (application === null) return;
+        if (application === null) {return;}
         application.attach(before, reports);
         this.bodies.blame(application.key, before, reports);
     }
@@ -125,14 +125,14 @@ export class Execution {
         for (let i = rowCount(this.work); i > from; i -= 1) {
             let parent = editRow(this.work, i - 1);
             const site = this.bindings.syntax().span(this.requests.site(this.bindings, parent.position));
-            if (!reports.admitWork(chargeDependency, parent.machine.depth(), site)) return false;
+            if (!reports.admitWork(chargeDependency, parent.machine.depth(), site)) {return false;}
             const input = new Evaluation(this.rows, headers.types(), this.requests.requireRoot(parent.position),
                 parent.position >= this.requests.count(), this.results.ready);
             const id = parent.machine.keepTrail(input);
             const path = parent.machine.trail(id);
             for (let j: uint32 = 0; j < path.count(); j += 1) {
                 const origin = path.at(j);
-                if (j === 0 && waiting >= this.requests.count()) continue;
+                if (j === 0 && waiting >= this.requests.count()) {continue;}
                 trail.add(origin);
             }
             waiting = parent.position;
@@ -151,12 +151,12 @@ export class Execution {
     }
 
     private start(this: mut<Execution>, headers: mut<Headers>, position: uint32, site: NodeId, reports: mut<Reports>): boolean {
-        if (this.refused(headers, position)) return false;
-        if (this.supply(headers, position)) return true;
+        if (this.refused(headers, position)) {return false;}
+        if (this.supply(headers, position)) {return true;}
         const whole = this.requests.whole(position);
-        if (whole !== position) return this.start(headers, whole, site, reports);
+        if (whole !== position) {return this.start(headers, whole, site, reports);}
         const root = this.requests.root(position);
-        if (root === null) return this.absent(headers, position, reports);
+        if (root === null) {return this.absent(headers, position, reports);}
         if (position >= this.requests.count() && position < this.requests.end() && !this.requests.isText(position)) {
             const kind = headers.types().kind(this.rows.instances.at(root).signature.result);
             if (kind.same(kindSlice) || kind.same(kindCallable)) {
@@ -166,14 +166,14 @@ export class Execution {
                 return false;
             }
         }
-        if (!reports.admitWork(chargeDependency, 1, this.bindings.syntax().span(site))) return false;
+        if (!reports.admitWork(chargeDependency, 1, this.bindings.syntax().span(site))) {return false;}
         const prior = this.active.insert(position, 0, rowCount(this.work));
         if (prior !== null) {
             const origin = this.requests.at(position);
             const application = this.requests.application(position);
             const primary = application === null ? this.bindings.syntax().span(this.bindings.nameNode(origin)) : this.name(position);
             let trail = new Trail();
-            if (!this.trace(headers, prior, position, trail, reports)) return false;
+            if (!this.trace(headers, prior, position, trail, reports)) {return false;}
             const before = reports.findingCount();
             reports.report(failure(this.bindings.syntax(), primary, trail, null, null));
             this.fail(headers, position, before, reports);
@@ -186,11 +186,11 @@ export class Execution {
     // What was refused before says nothing again.
     private absent(this: mut<Execution>, headers: Headers, position: uint32, reports: mut<Reports>): boolean {
         const id = this.requests.at(position);
-        if (this.requests.refused(id)) return false;
+        if (this.requests.refused(id)) {return false;}
         let trail = new Trail();
-        if (!this.trace(headers, 0, position, trail, reports)) return false;
+        if (!this.trace(headers, 0, position, trail, reports)) {return false;}
         const syntax = this.bindings.syntax();
-        for (let i = trail.count(); i > 0; i -= 1) appendRow(this.sites, syntax.span(trail.at(i - 1).node));
+        for (let i = trail.count(); i > 0; i -= 1) {appendRow(this.sites, syntax.span(trail.at(i - 1).node));}
         this.missing = id;
         return false;
     }
@@ -199,7 +199,7 @@ export class Execution {
     private discard(this: mut<Execution>, evaluations: mut<Evaluations>): void {
         while (rowCount(this.work) !== 0) {
             const pending = popRow(this.work);
-            for (let i = pending.machine.depth(); i > 0; i -= 1) evaluations.account.leave();
+            for (let i = pending.machine.depth(); i > 0; i -= 1) {evaluations.account.leave();}
             this.failed.insert(pending.position, 0, 0);
             this.active.pop();
         }
@@ -208,25 +208,25 @@ export class Execution {
     // What failed can be wrong with the values that are there by now. Then this stands instead of the failure.
     private again(this: mut<Execution>, headers: mut<Headers>, done: Running, result: Escaped, reports: mut<Reports>): boolean {
         const trail = done.machine.trail(result.trail);
-        if (trail.count() === 0) return true;
+        if (trail.count() === 0) {return true;}
         const node = trail.at(0).node;
         const before = reports.findingCount();
         for (let i: uint32 = 0; i < this.bindings.count(); i += 1) {
             const id = this.bindings.declarationAt(i);
-            if (!this.contains(id, node)) continue;
+            if (!this.contains(id, node)) {continue;}
             const definition = definitionOf(id);
-            if (this.bodies.blamed(definition)) return false;
+            if (this.bodies.blamed(definition)) {return false;}
             const start = reports.findingCount();
-            if (this.bodies.has(id)) check(this.bindings, headers, id, reports);
-            else if (this.requests.has(id)) request(this.bindings, headers, id, reports);
+            if (this.bodies.has(id)) {check(this.bindings, headers, id, reports);}
+            else if (this.requests.has(id)) {request(this.bindings, headers, id, reports);}
             this.bodies.blame(definition, start, reports);
         }
         const failed = trail.instance ?? this.requests.requireRoot(done.position);
-        if (reports.findingCount() === before && this.application(headers, failed, reports)) return false;
+        if (reports.findingCount() === before && this.application(headers, failed, reports)) {return false;}
         // The code of an operand in a cleanup method is not a part of the method.
         const calls = done.position < this.requests.count() ? trail.count() : trail.count() - 1;
         for (let i: uint32 = 0; i < calls && reports.findingCount() === before; i += 1) {
-            if (this.uncontained(trail.at(i).node, reports)) return false;
+            if (this.uncontained(trail.at(i).node, reports)) {return false;}
         }
         return !reports.stopped() && reports.findingCount() === before;
     }
@@ -240,8 +240,8 @@ export class Execution {
         // The operands of a function have its key.
         const key = this.calls.key(failed.position);
         const id = this.calls.instance(key);
-        if (id === null || key.made() || !generic(this.bindings, headers, key.declaration()) || symbolic(this.bindings, headers, key)) return false;
-        if (this.bodies.blamed(key)) return true;
+        if (id === null || key.made() || !generic(this.bindings, headers, key.declaration()) || symbolic(this.bindings, headers, key)) {return false;}
+        if (this.bodies.blamed(key)) {return true;}
         const start = reports.findingCount();
         this.bodies.review(headers, this.calls, id.position, reports);
         this.bodies.blame(key, start, reports);
@@ -252,9 +252,9 @@ export class Execution {
     private uncontained(this: mut<Execution>, node: NodeId, reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < this.calls.count(); i += 1) {
             const id = this.calls.at(i);
-            if (!this.calls.layouts.hooked(id) || !this.contains(id, node)) continue;
+            if (!this.calls.layouts.hooked(id) || !this.contains(id, node)) {continue;}
             const definition = definitionOf(id);
-            if (this.bodies.blamed(definition)) return true;
+            if (this.bodies.blamed(definition)) {return true;}
             const start = reports.findingCount();
             reports.report(uncontained(this.calls, id));
             this.bodies.blame(definition, start, reports);
@@ -279,15 +279,15 @@ export class Execution {
                     appendRow(requests, syntax.span(caller));
                     caller = this.bindings.inputCaller(caller);
                 }
-                if (application !== null) appendRow(requests, application.site);
+                if (application !== null) {appendRow(requests, application.site);}
                 const use = this.requests.use(position);
-                if (use !== null) appendRow(requests, use);
+                if (use !== null) {appendRow(requests, use);}
                 reports.report(failure(syntax, site, done.machine.trail(result.trail), result, requests));
             } else {
                 const blocked = is<Prohibited>(result) ? memberFailure(this.bindings, headers, site, done.machine, result)
                     ?? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
-                if (blocked === null) evaluations.failed(syntax, site, done.machine, result, reports);
-                else reports.report(move(blocked));
+                if (blocked === null) {evaluations.failed(syntax, site, done.machine, result, reports);}
+                else {reports.report(move(blocked));}
             }
         }
         this.fail(headers, position, before, reports);
@@ -302,7 +302,7 @@ export class Execution {
         const site = syntax.span(node);
         const input = new Evaluation(this.rows, headers.types(), this.requests.requireRoot(position), position >= this.requests.count(), this.results.ready);
         const result = run(active.machine, input, evaluations.account);
-        if (is<NeededInstance>(result)) throw new Error("Missing instance after closing initializer calls");
+        if (is<NeededInstance>(result)) {throw new Error("Missing instance after closing initializer calls");}
         if (is<NeededConstant>(result)) {
             const read = current(active.machine, input);
             return this.start(headers, result.constant.position, read, reports);
@@ -335,8 +335,8 @@ export class Execution {
         let output = new Writer(this.rows, headers.types());
         const value = constantOf(done.machine.memory, output, evaluations.account, data);
         if (is<Prohibited | Refused>(value)) {
-            if (is<Prohibited>(value) && value.trail === null) reports.report(this.prohibited(headers, position));
-            else evaluations.failed(syntax, site, done.machine, value, reports);
+            if (is<Prohibited>(value) && value.trail === null) {reports.report(this.prohibited(headers, position));}
+            else {evaluations.failed(syntax, site, done.machine, value, reports);}
             this.fail(headers, position, before, reports);
             return false;
         }
@@ -357,8 +357,8 @@ export class Execution {
             return;
         }
         const id = this.requests.at(position);
-        if (this.bindings.isPattern(id)) this.distribute(headers, id, value);
-        else this.answer(headers, id, value);
+        if (this.bindings.isPattern(id)) {this.distribute(headers, id, value);}
+        else {this.answer(headers, id, value);}
     }
 
     private scalar(value: ConstantId): Scalar | null {
@@ -369,7 +369,7 @@ export class Execution {
     // An operand of a generic function has a value for each application. Every other one has this one value.
     private note(this: mut<Execution>, headers: mut<Headers>, position: uint32, value: ConstantId): void {
         const scalar = position === this.requests.end() ? null : this.scalar(value);
-        if (scalar === null) return;
+        if (scalar === null) {return;}
         const application = this.requests.application(position);
         if (application !== null) {
             const key = application.key;
@@ -386,9 +386,9 @@ export class Execution {
     // A scalar is an answer for every later request.
     private answer(headers: mut<Headers>, id: DeclarationId, value: ConstantId): void {
         const scalar = this.scalar(value);
-        if (scalar === null) return;
+        if (scalar === null) {return;}
         // A pattern without a scalar for each name is evaluated for each request that comes to it.
-        if (headers.term(id) !== null) return;
+        if (headers.term(id) !== null) {return;}
         const term = headers.editTypes().constant(scalar);
         headers.answer(id, term);
     }
@@ -396,15 +396,15 @@ export class Execution {
     // Each name of a pattern gets the value of its field. The program does not have the record.
     private distribute(this: mut<Execution>, headers: mut<Headers>, whole: DeclarationId, value: ConstantId): void {
         const row = this.rows.constants.at(value);
-        if (!is<AggregateConstant>(row)) throw new Error("Expected the record of a pattern");
+        if (!is<AggregateConstant>(row)) {throw new Error("Expected the record of a pattern");}
         this.results.hide(value.position, value.position + 1);
         const syntax = this.bindings.syntax();
         for (let next = whole.position + 1; next < this.bindings.count(); next += 1) {
             const id = this.bindings.declarationAt(next);
-            if (this.bindings.whole(id).same(id)) return;
+            if (this.bindings.whole(id).same(id)) {return;}
             const number = headers.module(id);
             const field = headers.types().fieldPosition(row.type, spelling(syntax, this.bindings.nameNode(id)));
-            if (number === null || field === null) throw new Error("Missing part of a pattern");
+            if (number === null || field === null) {throw new Error("Missing part of a pattern");}
             const part = this.rows.pool.at(row.components, field);
             this.results.ready.insert(number, 0, part.position);
             this.answer(headers, id, part);
@@ -414,12 +414,12 @@ export class Execution {
     // Runs one request, and everything that it reads.
     private request(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, position: uint32,
         reports: mut<Reports>): boolean {
-        if (this.results.ready.lookup(position, 0) !== null || this.refused(headers, position)) return true;
+        if (this.results.ready.lookup(position, 0) !== null || this.refused(headers, position)) {return true;}
         const name = this.requests.site(this.bindings, position);
-        if (!this.start(headers, position, name, reports)) return !reports.stopped() && this.refused(headers, position);
+        if (!this.start(headers, position, name, reports)) {return !reports.stopped() && this.refused(headers, position);}
         while (rowCount(this.work) !== 0) {
-            if (!this.step(headers, evaluations, reports)) this.discard(evaluations);
-            if (reports.stopped()) return false;
+            if (!this.step(headers, evaluations, reports)) {this.discard(evaluations);}
+            if (reports.stopped()) {return false;}
         }
         return true;
     }
@@ -429,9 +429,9 @@ export class Execution {
         for (let i: uint32 = 0; i < count; i += 1) {
             const position = this.requests.text(i);
             this.request(headers, evaluations, position, reports);
-            if (reports.stopped()) return false;
-            if (this.missing !== null) throw new Error("Missing constant of a text");
-            if (rowCount(this.computed) === i) appendRow<ComputedText | null>(this.computed, null);
+            if (reports.stopped()) {return false;}
+            if (this.missing !== null) {throw new Error("Missing constant of a text");}
+            if (rowCount(this.computed) === i) {appendRow<ComputedText | null>(this.computed, null);}
         }
         return true;
     }
@@ -446,7 +446,7 @@ export class Execution {
     // The scalar of one request. Null if it has none, was refused, or reached a constant that is missing here.
     ask(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, position: uint32,
         reports: mut<Reports>): TypeId | null {
-        if (!this.request(headers, evaluations, position, reports) || this.refused(headers, position)) return null;
+        if (!this.request(headers, evaluations, position, reports) || this.refused(headers, position)) {return null;}
         const scalar = this.scalar(this.results.value(position));
         return scalar === null ? null : headers.editTypes().constant(scalar);
     }
@@ -460,8 +460,8 @@ export class Execution {
     private requested(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, outlined: boolean,
         reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < this.requests.end(); i += 1) {
-            if (this.requests.idle(i) || this.outlined(i) !== outlined) continue;
-            if (!this.request(headers, evaluations, i, reports)) return false;
+            if (this.requests.idle(i) || this.outlined(i) !== outlined) {continue;}
+            if (!this.request(headers, evaluations, i, reports)) {return false;}
         }
         return true;
     }
@@ -473,11 +473,11 @@ export class Execution {
 
     evaluate(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
-            if (this.requests.refused(this.requests.at(i))) this.failed.insert(this.requests.whole(i), 0, 0);
+            if (this.requests.refused(this.requests.at(i))) {this.failed.insert(this.requests.whole(i), 0, 0);}
         }
-        if (!this.requested(headers, evaluations, false, reports)) return false;
+        if (!this.requested(headers, evaluations, false, reports)) {return false;}
         this.results.close(this.rows.constants.count());
-        if (!this.requested(headers, evaluations, true, reports)) return false;
+        if (!this.requested(headers, evaluations, true, reports)) {return false;}
         return !reports.hasErrors();
     }
 
@@ -485,7 +485,7 @@ export class Execution {
     answers(headers: Headers): Answers {
         let answers = new Answers();
         for (let i = this.requests.count(); i < this.requests.end(); i += 1) {
-            if (headers.module(this.requests.at(i)) !== null || this.results.ready.lookup(i, 0) === null || this.outlined(i)) continue;
+            if (headers.module(this.requests.at(i)) !== null || this.results.ready.lookup(i, 0) === null || this.outlined(i)) {continue;}
             const site = this.requests.site(this.bindings, i);
             const id = this.results.value(i);
             const inner = this.rows.constants.at(id);

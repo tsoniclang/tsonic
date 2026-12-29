@@ -9,7 +9,7 @@ import test from "node:test";
 function invoke(cwd, action, status) {
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const result = spawnSync(process.execPath, [entry, action], { cwd, encoding: "utf8" });
-    if (result.error) throw result.error;
+    if (result.error) {throw result.error;}
     const report = result.stdout + result.stderr;
     assert.equal(result.status, status, report);
     return report;

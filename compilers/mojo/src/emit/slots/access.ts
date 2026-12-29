@@ -13,10 +13,10 @@ export function readSlot(code: Verified, use: Use): SlotId | null {
     if (is<Id<Place>>(subject)) {
         const place = code.body.place(subject);
         const root = place.root;
-        if (use.action.same(usePut) && place.steps.count === 0) return null;
+        if (use.action.same(usePut) && place.steps.count === 0) {return null;}
         return is<Id<Slot>>(root) ? root : null;
     }
-    if (use.action.same(usePut)) return null;
+    if (use.action.same(usePut)) {return null;}
     return is<Id<Slot>>(subject) ? subject : null;
 }
 
@@ -27,13 +27,13 @@ export function following(code: Verified, id: OperationId): OperationId | null {
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const key = code.at(starts, i);
         const site = code.start(key).site;
-        if (!is<Edge>(site) || !site.way.same(wayCompleted)) continue;
+        if (!is<Edge>(site) || !site.way.same(wayCompleted)) {continue;}
         const answer = code.answer(key);
-        if (!is<Possible>(answer)) continue;
+        if (!is<Possible>(answer)) {continue;}
         const route = code.route(answer.route);
         const to = route.to;
-        if (!is<Next>(to) || route.first !== null) return null;
-        if (next !== null && !next.same(to.operation)) return null;
+        if (!is<Next>(to) || route.first !== null) {return null;}
+        if (next !== null && !next.same(to.operation)) {return null;}
         next = to.operation;
     }
     return next;
@@ -43,7 +43,7 @@ export function pauses(code: Verified, id: OperationId): boolean {
     const starts = code.starts(id);
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const key = code.at(starts, i);
-        if (is<Suspend>(code.start(key).site) && is<Possible>(code.answer(key))) return true;
+        if (is<Suspend>(code.start(key).site) && is<Possible>(code.answer(key))) {return true;}
     }
     return false;
 }
@@ -53,8 +53,8 @@ export function occupied(code: Verified, id: OperationId): boolean {
     const starts = code.starts(id);
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const key = code.at(starts, i);
-        if (!is<Replace>(code.start(key).site) || !is<Possible>(code.answer(key))) continue;
-        if (!is<FirstStore>(code.replaced(key))) return true;
+        if (!is<Replace>(code.start(key).site) || !is<Possible>(code.answer(key))) {continue;}
+        if (!is<FirstStore>(code.replaced(key))) {return true;}
     }
     return false;
 }
@@ -62,13 +62,13 @@ export function occupied(code: Verified, id: OperationId): boolean {
 // On the closed edge the loop already owns this child through head.inner.
 export function outstanding(code: Verified, close: StartId): SlotId | null {
     const site = code.start(close).site;
-    if (!is<Edge>(site) || !site.way.same(wayClosed)) return null;
+    if (!is<Edge>(site) || !site.way.same(wayClosed)) {return null;}
     const starts = code.starts(site.operation);
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const start = code.at(starts, i);
-        if (!is<Suspend>(code.start(start).site) || !is<Possible>(code.answer(start))) continue;
+        if (!is<Suspend>(code.start(start).site) || !is<Possible>(code.answer(start))) {continue;}
         const frame = code.frame(start);
-        if (frame.close.same(close)) return frame.outstanding;
+        if (frame.close.same(close)) {return frame.outstanding;}
     }
     return null;
 }
@@ -80,7 +80,7 @@ export function leavesClosing(code: Verified, id: OperationId): boolean {
         const key = code.at(starts, i);
         const start = code.start(key);
         const site = start.site;
-        if (start.closing !== null && is<Edge>(site) && site.way.same(wayLeft) && is<Possible>(code.answer(key))) return true;
+        if (start.closing !== null && is<Edge>(site) && site.way.same(wayLeft) && is<Possible>(code.answer(key))) {return true;}
     }
     return false;
 }

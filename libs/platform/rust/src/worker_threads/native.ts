@@ -38,15 +38,15 @@ function controlArea(size: uint32): uint64[] {
 }
 
 export function sendRights(fd: int32, data: Slice<uint8>, descriptors: Slice<int32>): uint32 | null {
-    if (fd < 0) throw new Error("EBADF: Invalid worker channel");
+    if (fd < 0) {throw new Error("EBADF: Invalid worker channel");}
     if (data.len() === 0) {
-        if (descriptors.len() !== 0) throw new Error("EINVAL: Rights require a data byte");
+        if (descriptors.len() !== 0) {throw new Error("EINVAL: Rights require a data byte");}
         return 0;
     }
-    if (descriptors.len() === 0) return transmit(fd, data, null);
-    if (descriptors.len() > 253) throw new Error("EMSGSIZE: Too many worker handles");
+    if (descriptors.len() === 0) {return transmit(fd, data, null);}
+    if (descriptors.len() > 253) {throw new Error("EMSGSIZE: Too many worker handles");}
     for (const descriptor of descriptors) {
-        if (descriptor < 0) throw new Error("EBADF: Invalid worker handle");
+        if (descriptor < 0) {throw new Error("EBADF: Invalid worker handle");}
     }
     const bytes = descriptors.len() * uint32(size_of<int32>());
     const space = unsafe(() => CMSG_SPACE(bytes));
@@ -60,18 +60,18 @@ export function sendRights(fd: int32, data: Slice<uint8>, descriptors: Slice<int
     message.msg_iovlen = 1;
     const words = unsafe(() => address<uint64>(control.slice(0)));
     message.msg_control = words.cast<uint8>();
-    if (linux()) message.msg_controllen = uint64(space);
-    else message.msg_controllen = space;
+    if (linux()) {message.msg_controllen = uint64(space);}
+    else {message.msg_controllen = space;}
     const first = unsafe(() => CMSG_FIRSTHDR(message));
-    if (first === null) throw new Error("EINVAL: Missing control header");
+    if (first === null) {throw new Error("EINVAL: Missing control header");}
     let header = unsafe(() => zeroed<cmsghdr>());
     header.cmsg_level = SOL_SOCKET;
     header.cmsg_type = SCM_RIGHTS;
-    if (linux()) header.cmsg_len = uint64(unsafe(() => CMSG_LEN(bytes)));
-    else header.cmsg_len = unsafe(() => CMSG_LEN(bytes));
+    if (linux()) {header.cmsg_len = uint64(unsafe(() => CMSG_LEN(bytes)));}
+    else {header.cmsg_len = unsafe(() => CMSG_LEN(bytes));}
     unsafe(() => first.write(move(header)));
     const destination = unsafe(() => CMSG_DATA(first));
-    if (destination === null) throw new Error("EINVAL: Missing control data");
+    if (destination === null) {throw new Error("EINVAL: Missing control data");}
     const target = destination.cast<int32>();
     for (let i: uint32 = 0; i < descriptors.len(); i += 1) {
         const cell = unsafe(() => target.offset(int64(i)));
@@ -87,13 +87,13 @@ function transmit(fd: int32, data: Slice<uint8>, message: msghdr | null): uint32
         const result = message === null
             ? unsafe(() => send(fd, data, length, MSG_NOSIGNAL))
             : unsafe(() => sendmsg(fd, message, MSG_NOSIGNAL));
-        if (result >= 0) return uint32(result);
+        if (result >= 0) {return uint32(result);}
         const error = IoError.last_os_error();
         const code = error.raw_os_error();
-        if (code === null) throw move(error);
-        if (code === EINTR) continue;
-        if (code === EAGAIN || code === EWOULDBLOCK) return 0;
-        if (code === EPIPE) return null;
+        if (code === null) {throw move(error);}
+        if (code === EINTR) {continue;}
+        if (code === EAGAIN || code === EWOULDBLOCK) {return 0;}
+        if (code === EPIPE) {return null;}
         throw move(error);
     }
 }
@@ -101,23 +101,23 @@ function transmit(fd: int32, data: Slice<uint8>, message: msghdr | null): uint32
 function sendLeased(port: Lease, data: Slice<uint8>, rights: Slice<Lease>): uint32 | null {
     let descriptors: int32[] = [];
     descriptors.reserve(rights.len());
-    for (const lease of rights) descriptors.push(lease.descriptor());
+    for (const lease of rights) {descriptors.push(lease.descriptor());}
     return sendRights(port.descriptor(), data, descriptors.slice(0));
 }
 
 export function sendHandles(port: Endpoint, data: Slice<uint8>, handles: Slice<Endpoint>): uint32 | null {
-    if (handles.len() > 253) throw new Error("EMSGSIZE: Too many worker handles");
+    if (handles.len() > 253) {throw new Error("EMSGSIZE: Too many worker handles");}
     const lease = port.acquire();
     let rights: Lease[] = [];
     rights.reserve(handles.len());
-    for (const handle of handles) rights.push(handle.acquire());
+    for (const handle of handles) {rights.push(handle.acquire());}
     return sendLeased(lease, data, rights.slice(0));
 }
 
 export function receiveFiles(fd: int32, data: mut<Slice<uint8>>): Received | null {
-    if (fd < 0) throw new Error("EBADF: Invalid worker channel");
+    if (fd < 0) {throw new Error("EBADF: Invalid worker channel");}
     const count = data.len();
-    if (count === 0) throw new Error("EINVAL: Empty worker receive request");
+    if (count === 0) {throw new Error("EINVAL: Empty worker receive request");}
     const width = uint32(size_of<int32>());
     const space = unsafe(() => CMSG_SPACE(253 * width));
     let control = controlArea(space);
@@ -134,20 +134,20 @@ export function receiveFiles(fd: int32, data: mut<Slice<uint8>>): Received | nul
     const words = unsafe(() => address<uint64>(control.slice(0)));
     message.msg_control = words.cast<uint8>();
     let flags: int32 = 0;
-    if (linux()) flags = MSG_CMSG_CLOEXEC;
+    if (linux()) {flags = MSG_CMSG_CLOEXEC;}
     while (true) {
-        if (linux()) message.msg_controllen = uint64(space);
-        else message.msg_controllen = space;
+        if (linux()) {message.msg_controllen = uint64(space);}
+        else {message.msg_controllen = space;}
         const result = unsafe(() => recvmsg(fd, message, flags));
         if (result < 0) {
             const error = IoError.last_os_error();
             const code = error.raw_os_error();
-            if (code === null) throw move(error);
-            if (code === EINTR) continue;
-            if (code === EAGAIN || code === EWOULDBLOCK) return null;
+            if (code === null) {throw move(error);}
+            if (code === EINTR) {continue;}
+            if (code === EAGAIN || code === EWOULDBLOCK) {return null;}
             throw move(error);
         }
-        if (uint64(message.msg_controllen) > uint64(space)) throw new Error("EIO: Invalid control size");
+        if (uint64(message.msg_controllen) > uint64(space)) {throw new Error("EIO: Invalid control size");}
         let remaining = uint32(message.msg_controllen);
         let invalid = (message.msg_flags & (MSG_CTRUNC | MSG_TRUNC)) !== 0;
         const prefix = unsafe(() => CMSG_LEN(0));
@@ -163,21 +163,21 @@ export function receiveFiles(fd: int32, data: mut<Slice<uint8>>): Received | nul
             const bytes = uint32(length) - prefix;
             if (record.cmsg_level === SOL_SOCKET && record.cmsg_type === SCM_RIGHTS) {
                 const amount = bytes / width;
-                if (bytes % width !== 0) invalid = true;
+                if (bytes % width !== 0) {invalid = true;}
                 if (amount > 0) {
                     const source = unsafe(() => CMSG_DATA(current));
-                    if (source === null) throw new Error("EIO: Missing received control data");
+                    if (source === null) {throw new Error("EIO: Missing received control data");}
                     const rights = source.cast<int32>();
                     for (let i: uint32 = 0; i < amount; i += 1) {
                         const cell = unsafe(() => rights.offset(int64(i)));
                         const descriptor = unsafe(() => cell.read());
-                        if (descriptor < 0) invalid = true;
-                        else files.push(unsafe(() => File.from_raw_fd(descriptor)));
+                        if (descriptor < 0) {invalid = true;}
+                        else {files.push(unsafe(() => File.from_raw_fd(descriptor)));}
                     }
                 }
-            } else invalid = true;
+            } else {invalid = true;}
             const step = unsafe(() => CMSG_SPACE(bytes));
-            if (step >= remaining) break;
+            if (step >= remaining) {break;}
             remaining -= step;
             header = unsafe(() => CMSG_NXTHDR(message, current));
         }
@@ -190,7 +190,7 @@ export function receiveFiles(fd: int32, data: mut<Slice<uint8>>): Received | nul
     if (!linux()) {
         for (const file of files) {
             const received = file.as_raw_fd();
-            if (unsafe(() => fcntl(received, F_SETFD, FD_CLOEXEC)) < 0) throw IoError.last_os_error();
+            if (unsafe(() => fcntl(received, F_SETFD, FD_CLOEXEC)) < 0) {throw IoError.last_os_error();}
         }
     }
     return { count: used, files: move(files) };
@@ -198,7 +198,7 @@ export function receiveFiles(fd: int32, data: mut<Slice<uint8>>): Received | nul
 
 function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
     let packet = receiveFiles(port.descriptor(), data);
-    if (packet === null) return null;
+    if (packet === null) {return null;}
     let handles: Endpoint[] = [];
     handles.reserve(packet.files.len());
     while (packet.files.len() !== 0) {

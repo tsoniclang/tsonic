@@ -33,12 +33,12 @@ import type { Solution } from "./solutions.js";
 // Null for a type that can still be everything.
 function kindOf(types: Types, type: TypeId): InputForm | null {
     const kind = types.kind(type);
-    if (types.numbers(type) !== null) return inputNumber;
-    if (types.open(type) || kind.same(kindVariable) || kind.same(kindApplication) || kind.same(kindNever)) return null;
-    if (kind.same(kindString)) return inputText;
-    if (kind.same(kindBoolean)) return inputTruth;
-    if (hasElements(kind)) return inputList;
-    if (kind.same(kindCallable)) return inputFunction;
+    if (types.numbers(type) !== null) {return inputNumber;}
+    if (types.open(type) || kind.same(kindVariable) || kind.same(kindApplication) || kind.same(kindNever)) {return null;}
+    if (kind.same(kindString)) {return inputText;}
+    if (kind.same(kindBoolean)) {return inputTruth;}
+    if (hasElements(kind)) {return inputList;}
+    if (kind.same(kindCallable)) {return inputFunction;}
     return kind.same(kindAbsence) ? inputNull : inputObject;
 }
 
@@ -53,19 +53,19 @@ class Question {
     }
 
     private listed(kind: InputForm | null): boolean {
-        if (kind === null) return true;
-        for (let slot: uint32 = 0; slot < this.input.kindCount(); slot += 1) if (this.input.kind(slot).same(kind)) return true;
+        if (kind === null) {return true;}
+        for (let slot: uint32 = 0; slot < this.input.kindCount(); slot += 1) {if (this.input.kind(slot).same(kind)) {return true;}}
         return false;
     }
 
     // Whether the input takes something of this kind that has no type yet: a written number or an arrow.
     waiting(types: Types, kind: InputForm): boolean {
         const type = this.type;
-        if (type === null) return this.input.kindCount() === 0 || this.listed(kind);
+        if (type === null) {return this.input.kindCount() === 0 || this.listed(kind);}
         const count: uint32 = types.kind(type).same(kindUnion) ? types.alternativeCount(type) : 1;
         for (let arm: uint32 = 0; arm < count; arm += 1) {
             const own = kindOf(types, types.kind(type).same(kindUnion) ? types.alternative(type, arm) : type);
-            if (own === null || own.same(kind)) return !types.kind(type).same(kindNever);
+            if (own === null || own.same(kind)) {return !types.kind(type).same(kindNever);}
         }
         return false;
     }
@@ -74,8 +74,8 @@ class Question {
     lists(context: mut<Context>, rows: TypedRows, array: Brackets, reports: mut<Reports>): boolean {
         const types = context.headers.types();
         const type = this.type;
-        if (!this.waiting(types, inputList)) return false;
-        if (type === null || types.open(type) || asked(types, type) === null) return true;
+        if (!this.waiting(types, inputList)) {return false;}
+        if (type === null || types.open(type) || asked(types, type) === null) {return true;}
         let grades = new Uint32Vector(0xffff_ffff);
         return array.fits(context, rows, type, grades, reports);
     }
@@ -83,9 +83,9 @@ class Question {
     private arm(context: mut<Context>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = context.headers.types();
         const wanted = this.type;
-        if (wanted === null) return this.input.kindCount() === 0 || this.listed(kindOf(types, type));
-        if (types.kind(wanted).same(kindNever)) return false;
-        if (types.open(type) || types.open(wanted)) return true;
+        if (wanted === null) {return this.input.kindCount() === 0 || this.listed(kindOf(types, type));}
+        if (types.kind(wanted).same(kindNever)) {return false;}
+        if (types.open(type) || types.open(wanted)) {return true;}
         return accepts(types, wanted, type, reports, site) || converts(context, wanted, type, site, reports);
     }
 
@@ -106,7 +106,7 @@ class Question {
             const count: uint32 = union ? context.headers.types().alternativeCount(value.type) : 1;
             for (let arm: uint32 = 0; arm < count; arm += 1) {
                 const type = union ? context.headers.types().alternative(value.type, arm) : value.type;
-                if (this.arm(context, type, site, reports) || reports.stopped()) return true;
+                if (this.arm(context, type, site, reports) || reports.stopped()) {return true;}
             }
         }
         return false;
@@ -114,9 +114,9 @@ class Question {
 
     // A value not yet known cannot rule out an omitted input.
     excludes(value: Value): boolean {
-        if (this.input.valueCount() === 0 || value === null) return false;
+        if (this.input.valueCount() === 0 || value === null) {return false;}
         for (let slot: uint32 = 0; slot < this.input.valueCount(); slot += 1) {
-            if (allows(this.input.value(slot), value)) return false;
+            if (allows(this.input.value(slot), value)) {return false;}
         }
         return true;
     }
@@ -124,7 +124,7 @@ class Question {
     // A literal awaiting its parameter has no type until tried against the omitted signature.
     literal(context: Context, site: NodeId, reports: mut<Reports>): boolean {
         const type = this.type;
-        if (type === null || this.input.valueCount() === 0) return true;
+        if (type === null || this.input.valueCount() === 0) {return true;}
         const mark = reports.beginTrial();
         const fitted = fitNumber(context.bindings.syntax(), context.headers.types(), site, type, reports);
         reports.discardTrial(mark);
@@ -134,7 +134,7 @@ class Question {
 
 function typeOf(context: Context, input: OmittedInput): TypeId | null {
     const alias = input.alias;
-    if (alias === null) return null;
+    if (alias === null) {return null;}
     const header = context.headers.at(new Id<Declaration>(context.bindings.syntax().items.definition(alias)));
     return is<AliasHeader>(header) ? header.target : null;
 }
@@ -143,24 +143,24 @@ function possible(context: mut<Context>, rows: TypedRows, inputs: Solution, posi
     const omission: borrow<Omission> = context.bindings.syntax().items.omission(position);
     const count = omission.count;
     const known = omission.inputCount();
-    if (count !== null && count !== inputs.invocation.inputs.count) return false;
+    if (count !== null && count !== inputs.invocation.inputs.count) {return false;}
     for (let slot: uint32 = 0; slot < known; slot += 1) {
         const input = context.bindings.syntax().items.omission(position).input(slot).copied();
         const place = inputs.invocation.signed(context.bindings, input.position);
         // An arrow for an `ast` parameter.
-        if (place === null) continue;
+        if (place === null) {continue;}
         const type = typeOf(context, input);
         const question = new Question(move(input), type);
         const value = inputs.value(place);
         const listed = inputs.listed(place);
         if (listed !== null) {
-            if (!question.lists(context, rows, inputs.array(listed), reports)) return false;
+            if (!question.lists(context, rows, inputs.array(listed), reports)) {return false;}
         } else if (value === null) {
             const number = inputs.number(place);
             const kind = number === null ? inputFunction : inputNumber;
-            if (!question.waiting(context.headers.types(), kind)) return false;
-            if (number !== null && !question.literal(context, inputs.invocation.argument(context.bindings, place), reports)) return false;
-        } else if (question.excludes(rows.known.written(rows.expressions, value)) || !question.takes(context, rows, value, reports)) return false;
+            if (!question.waiting(context.headers.types(), kind)) {return false;}
+            if (number !== null && !question.literal(context, inputs.invocation.argument(context.bindings, place), reports)) {return false;}
+        } else if (question.excludes(rows.known.written(rows.expressions, value)) || !question.takes(context, rows, value, reports)) {return false;}
     }
     return true;
 }

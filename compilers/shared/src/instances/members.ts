@@ -38,7 +38,7 @@ export class Union<Q extends Question> implements Merge<Region, TypeRow>, Passag
     admit(this: mut<Union<Q>>, work: uint32): boolean { return this.question.admit(work, this.reports); }
 
     merge(this: mut<Union<Q>>, _key: RegionId, left: TypeId | null, right: TypeId | null): TypeId | null {
-        if (left === null || right === null || this.reports.stopped()) return null;
+        if (left === null || right === null || this.reports.stopped()) {return null;}
         return this.question.union(left, right, this.reports);
     }
 
@@ -52,15 +52,15 @@ export class Union<Q extends Question> implements Merge<Region, TypeRow>, Passag
 function untouched(_operation: Copy | Borrow | Pin | Unpin | Compute | Build | Parts | Call | Control): null { return null; }
 
 function changed(operation: Operation): PlaceId | null {
-    if (is<Write>(operation)) return operation.place;
-    if (is<Move>(operation)) return operation.place;
+    if (is<Write>(operation)) {return operation.place;}
+    if (is<Move>(operation)) {return operation.place;}
     return untouched(operation);
 }
 
 // The index, if the closed types say it.
 function indexOf<Q extends Question>(question: mut<Q>, constant: Constant, reports: mut<Reports>): uint32 | null {
-    if (is<ScalarConstant>(constant)) return constant.value.bits.word3;
-    if (!is<StaticConstant>(constant)) return null;
+    if (is<ScalarConstant>(constant)) {return constant.value.bits.word3;}
+    if (!is<StaticConstant>(constant)) {return null;}
     const value = question.term(constant.term, reports);
     return value === null ? null : value.bits.word3;
 }
@@ -98,21 +98,21 @@ export class Members {
 
     private named(this: mut<Members>, parent: RegionId, name: string): RegionId {
         const number = this.names.intern(name);
-        if (number === null) throw new Error("Too many names of fields");
+        if (number === null) {throw new Error("Too many names of fields");}
         return this.regions.field(parent, number);
     }
 
     private step<Q extends Question>(this: mut<Members>, question: mut<Q>, parent: RegionId,
         above: TypeId | null, step: Step, reports: mut<Reports>): RegionId {
         // A union and its member are one place.
-        if (is<ArmStep>(step)) return parent;
+        if (is<ArmStep>(step)) {return parent;}
         if (is<FieldStep>(step)) {
             // Nobody changes a constant of a module, so its fields need no names.
-            if (above === null) return this.regions.element(parent, step.position);
+            if (above === null) {return this.regions.element(parent, step.position);}
             const name = question.field(above, step.position);
             return this.named(parent, name);
         }
-        if (is<SharedStep>(step)) return this.named(parent, step.name);
+        if (is<SharedStep>(step)) {return this.named(parent, step.name);}
         if (is<ElementStep>(step)) {
             const index = step.index;
             const known = is<Id<Slot>>(index) ? null : indexOf(question, this.constants.at(index), reports);
@@ -133,7 +133,7 @@ export class Members {
         for (let i: uint32 = 0; i < place.steps.count; i += 1) {
             const step: Step = this.rows.steps.at(this.rows.pool.at(place.steps, i));
             // The first step goes through the loan.
-            if (i !== 0 || direct) region = this.step(question, region, above, step, reports);
+            if (i !== 0 || direct) {region = this.step(question, region, above, step, reports);}
             above = stepType(step);
         }
         return region;
@@ -145,7 +145,7 @@ export class Members {
     // The slot gets another value, or it loses the one that it has.
     refill<Q extends Question>(this: mut<Members>, question: Q, slot: SlotId, reports: mut<Reports>): void {
         const region = this.regions.rootAt(slot.position * 2);
-        if (region !== null) this.end(question, region, false, reports);
+        if (region !== null) {this.end(question, region, false, reports);}
     }
 
     // Finds the places whose loans begin at the operation.
@@ -160,7 +160,7 @@ export class Members {
             this.lose(question, lent, false, reports);
         }
         const place = changed(operation);
-        if (place !== null) this.lose(question, place, is<Move>(operation), reports);
+        if (place !== null) {this.lose(question, place, is<Move>(operation), reports);}
     }
 
     private lose<Q extends Question>(this: mut<Members>, question: mut<Q>, place: PlaceId, moved: boolean, reports: mut<Reports>): void {
@@ -192,19 +192,19 @@ export class Members {
             const region = this.regions.root(slot.position * 2);
             this.facts.set(region, members);
         }
-        if (!is<Write>(operation)) return;
+        if (!is<Write>(operation)) {return;}
         const place = this.place(question, operation.place, reports);
-        if (this.certain(place)) this.facts.set(place, members);
+        if (this.certain(place)) {this.facts.set(place, members);}
     }
 
     private end<Q extends Question>(this: mut<Members>, question: Q, region: RegionId, contents: boolean,
         reports: mut<Reports>): void {
         const reach = this.regions.changed(region, contents);
-        if (!question.admit(reach.work, reports)) return;
+        if (!question.admit(reach.work, reports)) {return;}
         for (let i: uint32 = 0; i < reach.places.count(); i += 1) {
             const place = reach.places.at(i);
             this.facts.set(place, null);
-            if (this.watches.count() !== 0) this.written.append(place);
+            if (this.watches.count() !== 0) {this.written.append(place);}
         }
     }
 }

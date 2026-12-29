@@ -99,20 +99,20 @@ export class Naming {
             return;
         }
         const id = checkExpression(context, rows, new Request(given.source, given.required, false), reports);
-        if (id === null) this.steps.sound = false;
-        else this.apart(context, rows, given, id, reports);
+        if (id === null) {this.steps.sound = false;}
+        else {this.apart(context, rows, given, id, reports);}
     }
 
     // A written type is that of the value, not of the names.
     apart(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, given: Given, id: ExpressionId, reports: mut<Reports>): void {
         const annotation = given.annotation;
         const required = given.required;
-        if (!present(context, rows, id, given.pattern, reports)) this.steps.sound = false;
+        if (!present(context, rows, id, given.pattern, reports)) {this.steps.sound = false;}
         else if (annotation !== null && new PassingMode(context.headers.loanAccess(annotation)).mutable()) {
             this.steps.refuse(context, issuePATTERN03, annotation, reports);
         } else if (annotation !== null && required !== null
-            && !Destination.value(required, annotation).fits(context, rows, given.source, rows.expressions.at(id), reports)) this.steps.sound = false;
-        else this.divide(context, rows, given.pattern, id, reports);
+            && !Destination.value(required, annotation).fits(context, rows, given.source, rows.expressions.at(id), reports)) {this.steps.sound = false;}
+        else {this.divide(context, rows, given.pattern, id, reports);}
     }
 
     // `split` of an array, a list or a slice gives two loans at once, and no value. That of a text gives a list.
@@ -121,20 +121,20 @@ export class Naming {
         context.halves = call;
         const id = checkExpression(context, rows, new Request(given.source, given.required, false), reports);
         context.halves = outer;
-        if (id === null) this.steps.sound = false;
+        if (id === null) {this.steps.sound = false;}
         else if (splits(rows, id)) {
             const halving = new Halving(given.pattern, given.annotation, this.steps.taker.mutable);
             halving.bind(context, rows, this.steps, id, reports);
-        } else this.apart(context, rows, given, id, reports);
+        } else {this.apart(context, rows, given, id, reports);}
     }
 
     // The names get the values that were kept, from left to right.
     private face(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
         for (let position: uint32 = 0; position < rowCount(this.steps.facings) && !reports.stopped(); position += 1) {
             const facing: Facing = rowAt(this.steps.facings, position);
-            if (is<Parts>(context.bindings.syntax().production(facing.target))) this.divide(context, rows, facing.target, facing.value, reports);
-            else if (this.steps.taker.writes) appendRow(this.destinations, facing);
-            else this.name(context, rows, facing.target, facing.value, reports);
+            if (is<Parts>(context.bindings.syntax().production(facing.target))) {this.divide(context, rows, facing.target, facing.value, reports);}
+            else if (this.steps.taker.writes) {appendRow(this.destinations, facing);}
+            else {this.name(context, rows, facing.target, facing.value, reports);}
         }
     }
 
@@ -143,21 +143,21 @@ export class Naming {
         const row: TypedExpression = rows.expressions.at(id);
         const syntax = context.bindings.syntax();
         const data = partsAt(context, pattern);
-        if (!reports.admitWork(chargeCandidate, data.items.count, syntax.span(pattern))) return;
-        if (is<Faulty>(row.meaning)) this.steps.sound = false;
+        if (!reports.admitWork(chargeCandidate, data.items.count, syntax.span(pattern))) {return;}
+        if (is<Faulty>(row.meaning)) {this.steps.sound = false;}
         else if (!divisible(context, row.type, data.named)) {
             this.steps.sound = false;
             refuseParts(context, pattern, data.named, row, reports);
         } else if (!lends(context, rows, id)) {
             const grant = Grant.binding(ownedPassing, row.type);
             if (!separable(context, row.type, pattern, reports) || !grant.accepts(context, rows, row, reports)
-                || !settled(context, rows, id, reports)) this.steps.sound = false;
-            else if (data.named) this.unpack(context, rows, pattern, id, reports);
-            else this.unpackList(context, rows, pattern, id, reports);
+                || !settled(context, rows, id, reports)) {this.steps.sound = false;}
+            else if (data.named) {this.unpack(context, rows, pattern, id, reports);}
+            else {this.unpackList(context, rows, pattern, id, reports);}
         } else {
             const base = stands(rows, id) ? id : this.steps.hold(context, rows, id, reports);
-            if (base === null) this.steps.sound = false;
-            else this.lent(context, rows, pattern, base, reports);
+            if (base === null) {this.steps.sound = false;}
+            else {this.lent(context, rows, pattern, base, reports);}
         }
     }
 
@@ -169,15 +169,15 @@ export class Naming {
             const item = context.bindings.syntax().production(node);
             if (is<GapPart>(item)) {
                 const reached = new PlacePart(node, position).reach(context, rows, base, reports);
-                if (is<Expecting>(reached)) this.steps.add(context, rows, node, reached, reports);
-                else if (!reached) this.steps.sound = false;
-            } else if (!is<Part>(item)) this.steps.refuse(context, issuePATTERN03, node, reports);
+                if (is<Expecting>(reached)) {this.steps.add(context, rows, node, reached, reports);}
+                else if (!reached) {this.steps.sound = false;}
+            } else if (!is<Part>(item)) {this.steps.refuse(context, issuePATTERN03, node, reports);}
             else if (item.field !== null) {
                 const name = item.field.of(node);
                 const type = rows.expressions.at(base).type;
                 const field = accessibleField(context, type, name, reports)
                     ? new SelectField(name, name, false).select(context, rows, base, reports) : null;
-                if (field === null) this.steps.sound = false;
+                if (field === null) {this.steps.sound = false;}
                 else {
                     const refined = refine(context, rows, field, reports);
                     const read = noteFunction(context, rows, refined);
@@ -185,9 +185,9 @@ export class Naming {
                 }
             } else {
                 const element = new PlacePart(node, position).select(context, rows, base, reports);
-                if (element === null) this.steps.sound = false;
-                else if (is<Coalesce>(element)) this.chosen(context, rows, node, element, reports);
-                else this.target(context, rows, node, element, reports);
+                if (element === null) {this.steps.sound = false;}
+                else if (is<Coalesce>(element)) {this.chosen(context, rows, node, element, reports);}
+                else {this.target(context, rows, node, element, reports);}
             }
         }
     }
@@ -203,8 +203,8 @@ export class Naming {
         const written = other.of(node);
         const choice = coalesce(context, rows, id, new Request(written, null, false), reports);
         const test = choice === null ? null : rows.expressions.at(choice.test).meaning;
-        if (choice === null) this.steps.sound = false;
-        else if (is<Tested>(test) && test.known !== null && test.known) this.steps.refuse(context, issuePATTERN02, written, reports);
+        if (choice === null) {this.steps.sound = false;}
+        else if (is<Tested>(test) && test.known !== null && test.known) {this.steps.refuse(context, issuePATTERN02, written, reports);}
         else {
             const type = rows.expressions.at(choice.present).type;
             const expected = context.headers.types().kind(type).same(kindNever) ? null : type;
@@ -217,18 +217,18 @@ export class Naming {
     private chosen(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, node: NodeId, choice: Coalesce, reports: mut<Reports>): void {
         const whole = new Request(node, null, false);
         const id = checkExpression(context, rows, new Fallback(choice, whole), reports);
-        if (id === null) this.steps.sound = false;
-        else this.target(context, rows, node, id, reports);
+        if (id === null) {this.steps.sound = false;}
+        else {this.target(context, rows, node, id, reports);}
     }
 
     private target(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();
         const item = context.bindings.syntax().production(node);
-        if (!is<Part | RestPart>(item)) throw new Error("Expected a part of a pattern");
+        if (!is<Part | RestPart>(item)) {throw new Error("Expected a part of a pattern");}
         const target = is<Part>(item) ? item.target.of(node) : item.target.of(node);
-        if (is<Parts>(syntax.production(target))) this.divide(context, rows, target, id, reports);
-        else if (this.steps.taker.writes) this.place(context, rows, target, id, reports);
-        else this.name(context, rows, target, id, reports);
+        if (is<Parts>(syntax.production(target))) {this.divide(context, rows, target, id, reports);}
+        else if (this.steps.taker.writes) {this.place(context, rows, target, id, reports);}
+        else {this.name(context, rows, target, id, reports);}
     }
 
     // A place is written after all parts were taken. A part that has its own local already stays there until then.
@@ -241,15 +241,15 @@ export class Naming {
         const source = is<Transfer>(form) ? rows.expressions.at(form.operand).meaning : null;
         const waits = is<Read>(source) && rows.locals.at(source.local).name === null;
         const kept = waits ? id : this.steps.store(context, rows, id, false, reports);
-        if (kept === null) this.steps.sound = false;
-        else appendRow(this.destinations, new Facing(target, kept));
+        if (kept === null) {this.steps.sound = false;}
+        else {appendRow(this.destinations, new Facing(target, kept));}
     }
 
     // A new value belongs to its name. A part of a place is copied if that is implicit, or lent.
     private name(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();
         const data = syntax.production(node);
-        if (!is<PartName>(data)) throw new Error("Expected a name");
+        if (!is<PartName>(data)) {throw new Error("Expected a name");}
         const name = data.name.of(node);
         if (!present(context, rows, id, name, reports)) {
             this.steps.sound = false;
@@ -258,11 +258,11 @@ export class Naming {
         const row: TypedExpression = rows.expressions.at(id);
         const shared = !this.steps.taker.owning && lends(context, rows, id)
             && !supportsCopy(context.headers.types(), row.type, implicitCopy, reports, syntax.span(name));
-        if (reports.stopped()) return;
+        if (reports.stopped()) {return;}
         const mode: PassingMode = shared ? readPassing : ownedPassing;
         const declaration = new NewName(node, name, row.type, mode, this.steps.taker.mutable).bind(context, rows, id, reports);
-        if (declaration === null) this.steps.sound = false;
-        else this.steps.add(context, rows, node, declaration, reports);
+        if (declaration === null) {this.steps.sound = false;}
+        else {this.steps.add(context, rows, node, declaration, reports);}
     }
 
     private unpack(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, pattern: NodeId, id: ExpressionId, reports: mut<Reports>): void {
@@ -287,8 +287,8 @@ export class Naming {
         for (let position: uint32 = 0; position < data.items.count && !reports.stopped(); position += 1) {
             const node = itemAt(context, pattern, position);
             const item = context.bindings.syntax().production(node);
-            if (is<RestPart>(item)) this.others(context, rows, node, fields, reports);
-            if (!is<Part>(item) || item.field === null) continue;
+            if (is<RestPart>(item)) {this.others(context, rows, node, fields, reports);}
+            if (!is<Part>(item) || item.field === null) {continue;}
             const name = item.field.of(node);
             const place = fieldPlace(context, value.type, name, reports);
             if (place === null) {
@@ -306,7 +306,7 @@ export class Naming {
         let left = new Gathering();
         for (let position: uint32 = 0; position < fields.named.count(); position += 1) {
             const name = fields.named.at(position) === 0 ? publicName(context, fields.type, position) : null;
-            if (name === null) continue;
+            if (name === null) {continue;}
             left.add(rows, name, node, fields.local(position));
         }
         if (left.count() === 0) {
@@ -314,7 +314,7 @@ export class Naming {
             return;
         }
         const id = left.record(context, rows, node, reports);
-        if (id !== null) this.target(context, rows, node, id, reports);
+        if (id !== null) {this.target(context, rows, node, id, reports);}
     }
 
     private unpackList(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, pattern: NodeId, id: ExpressionId,
@@ -339,9 +339,9 @@ export class Naming {
             if (open !== null) {
                 this.steps.add(context, rows, node, open, reports);
                 const site = context.bindings.syntax().span(node);
-                if (elements.action.counted) fail(context, site, reports);
+                if (elements.action.counted) {fail(context, site, reports);}
             }
-            if (!is<Part>(item)) continue;
+            if (!is<Part>(item)) {continue;}
             const other = item.other;
             const slot = elements.named(named);
             named += 1;
@@ -349,7 +349,7 @@ export class Naming {
                 const element = elements.element(context, rows, node, slot);
                 this.target(context, rows, node, element, reports);
             }
-            else if (!elements.action.counted) this.steps.refuse(context, issuePATTERN02, other.of(node), reports);
+            else if (!elements.action.counted) {this.steps.refuse(context, issuePATTERN02, other.of(node), reports);}
             else {
                 const choice = elements.choice(context, rows, node, slot, position);
                 this.chosen(context, rows, node, choice, reports);
@@ -359,14 +359,14 @@ export class Naming {
 
     // The statements of the pattern. Without them each name that has no value is refused, so that its uses have no finding.
     close(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, pattern: NodeId, reports: Reports): Sequence | null {
-        if (this.steps.sound && !reports.stopped()) return rows.pattern(this.steps.statements);
+        if (this.steps.sound && !reports.stopped()) {return rows.pattern(this.steps.statements);}
         let names = new IdList<Node>();
         partNames(context.bindings.syntax(), pattern, names);
         for (let position: uint32 = 0; position < names.count(); position += 1) {
             const name = names.at(position);
-            if (rows.locals.settled(name)) continue;
+            if (rows.locals.settled(name)) {continue;}
             rows.locals.refuse(name);
-            if (!this.steps.taker.mutable) context.flow.refused.insert(name.position, 0, 0);
+            if (!this.steps.taker.mutable) {context.flow.refused.insert(name.position, 0, 0);}
         }
         return null;
     }
@@ -404,13 +404,13 @@ export function named(context: mut<Context>, rows: mut<TypedRows>, node: NodeId,
     const annotation = data.annotation === null ? null : data.annotation.of(node);
     let naming = new Naming(rows, data.role.same(localLet) ? variableNames : constantNames);
     context.exits.openScope();
-    if (annotation !== null && !resolve(context, annotation, reports)) naming.steps.sound = false;
+    if (annotation !== null && !resolve(context, annotation, reports)) {naming.steps.sound = false;}
     else {
         const required = annotation === null ? null : context.headers.typeAt(annotation);
         const given = new Given(pattern, data.value.of(node), annotation, required);
         const call = halvesOf(context, pattern, given.source);
-        if (call === null) naming.declared(context, rows, given, reports);
-        else naming.halved(context, rows, given, call, reports);
+        if (call === null) {naming.declared(context, rows, given, reports);}
+        else {naming.halved(context, rows, given, call, reports);}
     }
     const group = naming.close(context, rows, pattern, reports);
     closeScope(context, site, reports);
@@ -432,14 +432,14 @@ export function record(context: mut<Context>, rows: mut<TypedRows>, given: Given
     naming.declared(context, rows, given, reports);
     const group = naming.close(context, rows, given.pattern, reports);
     closeScope(context, site, reports);
-    if (group === null) return null;
+    if (group === null) {return null;}
     let all = new Gathering();
     for (let position: uint32 = 0; position < names.count(); position += 1) {
         const syntax = context.bindings.syntax();
         const node = names.at(position);
         const data = syntax.production(node);
         const local = rows.locals.resolve(new LocalValue(node));
-        if (!is<PartName>(data) || local === null) throw new Error("Expected a name with a value");
+        if (!is<PartName>(data) || local === null) {throw new Error("Expected a name with a value");}
         all.add(rows, spelling(syntax, data.name.of(node)), node, local);
     }
     const value = all.record(context, rows, given.pattern, reports);

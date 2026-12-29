@@ -12,21 +12,21 @@ import { check } from "../applications/translation.js";
 // The project is refused already. A body that mentions only intact declarations still gets its type findings.
 function checkRemaining(bindings: Bindings, tasks: mut<HeaderTasks>, sources: Sources, reports: mut<Reports>): void {
     const intact = Intact.after(bindings, tasks, reports);
-    if (reports.stopped()) return;
+    if (reports.stopped()) {return;}
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const id = bindings.declarationAt(i);
         const definition = bindings.definition(id);
         const body = bodyOf(bindings.syntax(), definition);
-        if (body === null || !intact.body(id) || sources.finished(id)) continue;
+        if (body === null || !intact.body(id) || sources.finished(id)) {continue;}
         const end = bindings.extent(id);
-        if (!reports.admitWork(chargeDependency, end - body.position, bindings.syntax().span(definition))) return;
+        if (!reports.admitWork(chargeDependency, end - body.position, bindings.syntax().span(definition))) {return;}
         let needs = new Needs(id);
         needs.scan(bindings, tasks, body.position, end);
         needs.refuse(tasks);
         let headers = tasks.view();
-        if (!headers.hasBody(bindings, id)) continue;
+        if (!headers.hasBody(bindings, id)) {continue;}
         check(bindings, headers, id, reports);
-        if (reports.stopped()) return;
+        if (reports.stopped()) {return;}
     }
 }
 
@@ -34,9 +34,9 @@ function checkRemaining(bindings: Bindings, tasks: mut<HeaderTasks>, sources: So
 // not checked again.
 export function checkRefused(bindings: Bindings, tasks: mut<HeaderTasks>, sources: Sources, reports: mut<Reports>): void {
     let before = tasks.view();
-    if (!before.finishRequirements(reports)) return;
+    if (!before.finishRequirements(reports)) {return;}
     checkRemaining(bindings, tasks, sources, reports);
-    if (reports.stopped()) return;
+    if (reports.stopped()) {return;}
     let headers = tasks.view();
-    if (headers.finishRequirements(reports)) headers.contained(bindings, reports);
+    if (headers.finishRequirements(reports)) {headers.contained(bindings, reports);}
 }

@@ -31,7 +31,7 @@ test("compareExchange checks two values of the cell type and returns that type",
 });
 
 test("a call without a project is a mistake of the caller", () => {
-    for (const wrong of [null, undefined, {}]) assert.throws(() => api.checkSource(wrong), TypeError);
+    for (const wrong of [null, undefined, {}]) {assert.throws(() => api.checkSource(wrong), TypeError);}
 });
 
 test("a project copy has the same input fields and needs no original object identity", () => {
@@ -95,8 +95,8 @@ test("common public forms follow native types through resolved signatures and re
     function checkForm(source, shared, pass = false) {
         const text = pass ? 'export { echo as publicEcho } from "./inner";' : prefix + source;
         return described(text, p => {
-            if (shared) api.shareModule(p);
-            if (pass) api.addModule(p, "app", "inner.ts", Buffer.from(prefix + source));
+            if (shared) {api.shareModule(p);}
+            if (pass) {api.addModule(p, "app", "inner.ts", Buffer.from(prefix + source));}
             api.mapModule(p, "app", "system", "sys", "m");
             api.describeModule(p, "sys", "m", "system", "1");
             api.declareType(p, "N", "Native", "Native", "export declare class Native implements Copy");
@@ -144,13 +144,13 @@ test("the text of a description declares what its row says, and has no code", ()
         api.stateFact(project, "S", "whole", 0, "category", "handle");
     };
     assert.equal(invalid(run, type(head)), null);
-    for (const text of ["export declare class T", "export class S"]) assert.deepEqual(invalid(run, type(text)), ["IN10", "declaration", "S"], text);
+    for (const text of ["export declare class T", "export class S"]) {assert.deepEqual(invalid(run, type(text)), ["IN10", "declaration", "S"], text);}
     for (const text of ["export declare class", "export declare function S(): void;", "const x = 1;", "export declare class S { }", "}"]) {
         assert.deepEqual(invalid(run, type(text)).filter((_, i) => i !== 1), ["IN10", "S"], text);
     }
     const item = (text, state = () => {}) => project => { type(head)(project); api.declareItem(project, "f", "f", "f", text); state(project); };
-    for (const text of ["export const f: int32 = 1;", "export type f = int32;"]) assert.equal(invalid(run, item(text)), null, text);
-    for (const text of ["export function f(): void {}", "function f(): void {}"]) assert.deepEqual(invalid(run, item(text)), ["IN10", "declaration", "f"], text);
+    for (const text of ["export const f: int32 = 1;", "export type f = int32;"]) {assert.equal(invalid(run, item(text)), null, text);}
+    for (const text of ["export function f(): void {}", "function f(): void {}"]) {assert.deepEqual(invalid(run, item(text)), ["IN10", "declaration", "f"], text);}
     const plain = project => {
         api.stateFact(project, "f", "whole", 0, "fails", "no");
         api.stateRequires(project, "f", "whole", 0, "nothing", null);
@@ -207,7 +207,7 @@ test("a zero significand admits either exponent letter but no extra integer digi
             api.stateNumber(p, "f", 0, value);
             api.mapModule(p, "app", "m", "lib", "m");
         });
-        if (["0e2", "-0E+1", "0.0e-2"].includes(value)) assert.ok(result.program, value);
+        if (["0e2", "-0E+1", "0.0e-2"].includes(value)) {assert.ok(result.program, value);}
         else {
             const { code, field, item } = result.issue;
             assert.deepEqual([code, field, item], ["IN10", "values", "f"], value);
@@ -264,7 +264,7 @@ test("a never argument rules out none of the omitted kinds", () => {
             assert.equal(result.issue, null, JSON.stringify(result.issue));
             if (type === "never" || kind === (type === "boolean" ? "truth" : "text")) {
                 assert.deepEqual(result.diagnostics.map(d => [d.code, d.reason]), [["LINK10", "other overload"]], type + " " + kind);
-            } else assert.ok(result.program, type + " " + kind);
+            } else {assert.ok(result.program, type + " " + kind);}
         }
     }
 });
@@ -285,27 +285,27 @@ test("a nonempty callback statement needs a time on an input or a result place",
                 const call = input ? "f(() => {});" : "f()(() => {});";
                 const text = head + " export function run(): void { " + (used ? call : "") + " }";
                 return described(text, p => {
-                    if (!library) return;
+                    if (!library) {return;}
                     api.mapModule(p, "app", "m", "lib", "m");
                     api.describeModule(p, "lib", "m", "m", "v");
                     api.declareItem(p, "f", "f", "f", declaration);
                     api.stateThread(p, "f", "any", 0);
                     api.stateRequires(p, "f", "whole", 0, "nothing", null);
                     api.stateFact(p, "f", subject, 0, "accepts", "native");
-                    for (const word of times) api.stateCalls(p, "f", subject, 0, word);
+                    for (const word of times) {api.stateCalls(p, "f", subject, 0, word);}
                 });
             };
             for (const words of [["foreign"], ["overlapping"], ["repeated"], ["repeated", "foreign"]]) {
                 const { issue, diagnostics } = row(words);
-                if (library) assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "EXTERNAL02", "f"]);
-                else assert.deepEqual(diagnostics.map(d => d.code), ["EXTERNAL02"]);
+                if (library) {assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "EXTERNAL02", "f"]);}
+                else {assert.deepEqual(diagnostics.map(d => d.code), ["EXTERNAL02"]);}
             }
-            for (const words of [["never"], ["during", "repeated"], ["overlapping", "later"]]) assert.ok(row(words, true).program);
+            for (const words of [["never"], ["during", "repeated"], ["overlapping", "later"]]) {assert.ok(row(words, true).program);}
             assert.ok(row(["during", "foreign"]).program);
             const used = row(["during", "foreign"], true);
             // Part 9 checks a single owned operation at the transfer. A returned function has no such proof.
-            if (input) assert.ok(used.program);
-            else assert.deepEqual(used.diagnostics.map(d => d.code), ["LINK10"]);
+            if (input) {assert.ok(used.program);}
+            else {assert.deepEqual(used.diagnostics.map(d => d.code), ["LINK10"]);}
             assert.deepEqual(row(["during", "repeated", "foreign"], true).diagnostics.map(d => d.code), ["LINK10"]);
         }
     }
@@ -318,10 +318,10 @@ test("only position zero names the whole declaration or its receiver", () => {
         api.declareMember(p, "g", "g", "g(): void;");
         api.stateThread(p, "g", "any", 0);
         api.stateRequires(p, "g", "whole", 0, "nothing", null);
-        if (field === "category" && position !== 0) api.stateFact(p, "X", "whole", 0, "category", "owner");
+        if (field === "category" && position !== 0) {api.stateFact(p, "X", "whole", 0, "category", "owner");}
         api.stateFact(p, "X", "whole", field === "category" ? position : 0, "category", "handle");
-        if (field === "escapes") api.stateFact(p, "g", "receiver", position, field, "no");
-        if (field === "identity" || field === "shareable") api.stateFact(p, "X", "whole", position, field, "yes");
+        if (field === "escapes") {api.stateFact(p, "g", "receiver", position, field, "no");}
+        if (field === "identity" || field === "shareable") {api.stateFact(p, "X", "whole", position, field, "yes");}
     });
     for (const field of ["category", "identity", "shareable", "escapes"]) {
         assert.ok(row(field, 0).program, field);
@@ -333,9 +333,9 @@ test("only position zero names the whole declaration or its receiver", () => {
 test("the item form and its statements match the declaration", () => {
     const row = (text, type, fact) => described("export function run():void {}", p => {
         api.describeModule(p, "lib", "m", "m", "v");
-        if (type) api.declareType(p, "X", "X", "X", text);
-        else api.declareItem(p, "X", "X", "X", text);
-        if (fact) api.stateFact(p, "X", "whole", 0, "category", "handle");
+        if (type) {api.declareType(p, "X", "X", "X", text);}
+        else {api.declareItem(p, "X", "X", "X", text);}
+        if (fact) {api.stateFact(p, "X", "whole", 0, "category", "handle");}
     });
     const head = "export declare class X implements Copy";
     assert.ok(row(head, true, true).program);
@@ -356,11 +356,11 @@ test("an interface requirement permits only an explicit text condition", () => {
         api.describeModule(p, "lib", "m", "m", "v");
         api.declareType(p, "X", "X", "X", "export interface X");
         api.declareMember(p, "g", "g", "g(): void;");
-        if (condition === "text") api.stateRequires(p, "g", "whole", 0, "text", "must be ready");
-        if (condition === "nothing") api.stateRequires(p, "g", "whole", 0, "nothing", null);
-        if (condition === "fails") api.stateFact(p, "g", "whole", 0, "fails", "no");
+        if (condition === "text") {api.stateRequires(p, "g", "whole", 0, "text", "must be ready");}
+        if (condition === "nothing") {api.stateRequires(p, "g", "whole", 0, "nothing", null);}
+        if (condition === "fails") {api.stateFact(p, "g", "whole", 0, "fails", "no");}
     });
-    for (const condition of [null, "text"]) assert.ok(row(condition).program);
+    for (const condition of [null, "text"]) {assert.ok(row(condition).program);}
     for (const condition of ["nothing", "fails"]) {
         const issue = row(condition).issue;
         assert.deepEqual([issue?.code, issue?.field, issue?.item], ["IN10", "declaration", "g"]);
@@ -377,9 +377,9 @@ test("explicit overlap contradicts mut callbacks even when another fact would re
             api.declareItem(p, "f", "f", "f", declaration);
             api.stateThread(p, "f", "any", 0);
             api.stateRequires(p, "f", "whole", 0, "nothing", null);
-            if (input) api.stateFact(p, "f", subject, 0, "escapes", "no");
-            if (accepts !== null) api.stateFact(p, "f", subject, 0, "accepts", accepts);
-            for (const word of words) api.stateCalls(p, "f", subject, 0, word);
+            if (input) {api.stateFact(p, "f", subject, 0, "escapes", "no");}
+            if (accepts !== null) {api.stateFact(p, "f", subject, 0, "accepts", accepts);}
+            for (const word of words) {api.stateCalls(p, "f", subject, 0, word);}
         });
         for (const accepts of ["native", "no", null]) {
             assert.ok(row([], accepts).program);
@@ -396,7 +396,7 @@ test("an omitted input type neither declares a name nor hides a library declarat
     const run = "export function run():void {}";
     const types = (rows, input = "int32") => invalid(run, project => {
         api.describeModule(project, "sys", "files", "Files", "1");
-        for (const [name, type] of rows) api.declareItem(project, name, name, name, "export type " + name + " = " + type + ";");
+        for (const [name, type] of rows) {api.declareItem(project, name, name, name, "export type " + name + " = " + type + ";");}
         api.omitItem(project, "hidden", null, "hidden", 1, "unsupported result");
         api.omittedInput(project, "hidden", 0, input);
     });
@@ -410,8 +410,8 @@ test("an omitted input type neither declares a name nor hides a library declarat
 test("an owned argument containing a loan needs escapes only if the result depends on it", () => {
     const take = (type, escapes) => {
         const facts = [];
-        if (type === "owned<View>") facts.push("keeps: false");
-        if (escapes) facts.push(`escapes: "${escapes}"`);
+        if (type === "owned<View>") {facts.push("keeps: false");}
+        if (escapes) {facts.push(`escapes: "${escapes}"`);}
         const parameter = facts.length ? ", { v: native({ " + facts.join(", ") + " }) }" : "";
         const text = `import { attr, native } from "lang:attributes";
             class View { a: borrow<int32, x>; constructor(x: int32) { this.a = x; } }
@@ -434,7 +434,7 @@ test("throw converts only the native error identified by a reader, with the ordi
             api.declareType(p, "F", "Failure", "io::Error", "export declare class Failure");
             api.stateFact(p, "F", "whole", 0, "category", "owner");
             api.stateFact(p, "F", "whole", 0, "release", "platform");
-            if (evidence) api.stateFact(p, "F", "whole", 0, "nativeError", "yes");
+            if (evidence) {api.stateFact(p, "F", "whole", 0, "nativeError", "yes");}
             api.declareItem(p, "L", "last", "last", "export declare function last(): Failure;");
             api.stateFact(p, "L", "whole", 0, "fails", "no");
             api.stateFact(p, "L", "whole", 0, "reenters", "no");
@@ -491,7 +491,7 @@ test("the native reader and a source re-export use one Pointer identity in a Pla
 test("a reader imports a type from a source module through the normal import rules", () => {
     for (const [source, field] of [[null, "reference"], ["export class Other {}", "LINK03"], ["export function Value(): void {}", "LINK05"]]) {
         const issue = invalid("export function run(): void {}", p => {
-            if (source !== null) api.addModule(p, "app", "types.ts", Buffer.from(source));
+            if (source !== null) {api.addModule(p, "app", "types.ts", Buffer.from(source));}
             api.describeModule(p, "sys", "m", "m", "1");
             api.referSource(p, "Local", "app", "types.ts", "Value");
             api.declareItem(p, "use", "use", "use", "export declare function use(x: Local): void;");

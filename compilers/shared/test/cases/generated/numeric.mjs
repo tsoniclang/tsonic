@@ -16,7 +16,7 @@ export function mul(x: ${type}, y: ${type}): ${type} { return x * y; }
 export function div(x: ${type}, y: ${type}): ${type} { return x / y; }
 export function rem(x: ${type}, y: ${type}): ${type} { return x % y; }`;
     const calls = [];
-    for (let a = min; a < min + 256; a++) for (let b = min; b < min + 256; b++) {
+    for (let a = min; a < min + 256; a++) {for (let b = min; b < min + 256; b++) {
         const x = BigInt(a), y = BigInt(b), given = [a, b];
         calls.push({ call: "add", with: given, gives: byte(x + y) },
             { call: "sub", with: given, gives: byte(x - y) },
@@ -26,7 +26,7 @@ export function rem(x: ${type}, y: ${type}): ${type} { return x % y; }`;
         } else {
             calls.push({ call: "div", with: given, gives: byte(x / y) }, { call: "rem", with: given, gives: Number(x % y) });
         }
-    }
+    }}
     return { name: type + " ordered pairs", source, calls };
 }
 
@@ -43,7 +43,7 @@ export function integer(width, signed) {
     const type = spelling(width, signed), value = bitsOf(width);
     const limit = 1n << BigInt(width - (signed ? 1 : 0)), low = signed ? -limit : 0n, high = limit - 1n;
     const edges = [low, low + 1n, high - 1n, high];
-    if (width === 64) edges.push(9007199254740993n);
+    if (width === 64) {edges.push(9007199254740993n);}
     const top = signed ? low : limit / 2n;
     const source = `
 export function add(a: ${type}, b: ${type}): ${type} { return a + b; }
@@ -96,12 +96,12 @@ export function assign(a: ${type}, e: uint32): ${type} { let b = a; b **= e; b >
             expect("power", a, e, wrapped);
             expect("assign", a, e, wrap(BigInt.asUintN(width, wrapped) >> 1n));
         }
-        for (let k = 0; k < width; k++) expect("fill", a, k, wrap(BigInt.asUintN(width, a) >> BigInt(k)));
+        for (let k = 0; k < width; k++) {expect("fill", a, k, wrap(BigInt.asUintN(width, a) >> BigInt(k)));}
         expect("fill", a, width, shift);
     }
     const last = 4294967295;
     const large = [[0n, last, 0n], [1n, last, 1n]];
-    if (signed) large.push([-1n, last, -1n], [-1n, last - 1, 1n]);
+    if (signed) {large.push([-1n, last, -1n], [-1n, last - 1, 1n]);}
     for (const [a, e, answer] of large) {
         expect("power", a, e, answer);
     }

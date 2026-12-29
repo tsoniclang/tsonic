@@ -35,15 +35,15 @@ export async function collect(api, application, roots, { source = () => null, li
     api.limitSource(project, 4096, 64 * 1024 * 1024, 4_000_000, 200);
     api.limitAnalysis(project, 512, 500_000_000, 100_000);
     api.limitEvaluation(project, 10_000_000, 256, 32 * 1024 * 1024);
-    if (others) api.nativeEnding(project, ".js");
+    if (others) {api.nativeEnding(project, ".js");}
     const configured = new Set();
     const add = ({ instance, module, bytes, named, autoImport }) => {
         if (!configured.has(instance)) {
             configured.add(instance);
-            if (autoImport !== undefined) importsOf(api, project, instance, autoImport);
+            if (autoImport !== undefined) {importsOf(api, project, instance, autoImport);}
         }
         const key = instance + " " + module;
-        if (added.has(key)) return;
+        if (added.has(key)) {return;}
         added.add(key);
         api.addModule(project, instance, module, bytes);
         if (named !== null) {
@@ -57,18 +57,18 @@ export async function collect(api, application, roots, { source = () => null, li
     }
     const answer = ({ instance, specifier, path }) => {
         const found = path === null ? library(instance, specifier) : source(instance, path);
-        if (path === null && found === null) return false;
-        if (found === null) throw new Error("There is no source " + path);
+        if (path === null && found === null) {return false;}
+        if (found === null) {throw new Error("There is no source " + path);}
         add(found);
-        if (path === null) api.mapModule(project, instance, specifier, found.instance, found.module);
+        if (path === null) {api.mapModule(project, instance, specifier, found.instance, found.module);}
         return true;
     };
     for (;;) {
         const { state, rows } = api.wantedModules(project);
-        if (state !== "open") return project;
+        if (state !== "open") {return project;}
         // Every row is answered before the next question, so this must not stop at the first one.
-        if (rows.filter(answer).length > 0) continue;
-        if (others === undefined) throw new Error("There is no module " + rows[0].specifier);
+        if (rows.filter(answer).length > 0) {continue;}
+        if (others === undefined) {throw new Error("There is no module " + rows[0].specifier);}
         await others(project, rows);
         return project;
     }
@@ -77,7 +77,7 @@ export async function collect(api, application, roots, { source = () => null, li
 // The checked program. The scripts compile sources without a mistake, so a finding ends them.
 export function accepted(api, project) {
     const { program, issue, limit, diagnostics } = api.checkSource(project);
-    if (program !== null) return program;
+    if (program !== null) {return program;}
     const rows = diagnostics.map(({ code, site, spelling, reason }) => [site.path + ":" + (site.line + 1) + ":" + (site.column + 1), code, spelling, reason]);
     throw new Error(rows.length > 0 ? rows.map(row => row.filter(part => part !== null).join(" ")).join("\n") : JSON.stringify(issue ?? limit));
 }
@@ -85,26 +85,26 @@ export function accepted(api, project) {
 // The position of a module in the program. The functions that select an export take it as the root.
 export function position(api, program, instance, module) {
     const found = api.programModules(program).findIndex(row => row.instance === instance && row.module === module);
-    if (found === -1) throw new Error("The program has no module " + module);
+    if (found === -1) {throw new Error("The program has no module " + module);}
     return found;
 }
 
 export function prepared(api, program, choices) {
     const { request, issue } = api.prepareJavaScript(program, choices);
-    if (issue !== null) throw new Error("Entry selection " + issue.reason + " at " + issue.position);
+    if (issue !== null) {throw new Error("Entry selection " + issue.reason + " at " + issue.position);}
     return request;
 }
 
 // Supply one implementation per id. The compiler checks it at each application.
 export function providers(api, request) {
     const sites = new Map();
-    for (const site of api.externals(request)) if (!sites.has(site.id)) sites.set(site.id, site);
+    for (const site of api.externals(request)) {if (!sites.has(site.id)) {sites.set(site.id, site);}}
     return [...sites.values()];
 }
 
 export function emitted(api, request, options) {
     const { project, diagnostic, internal } = api.emitJavaScript(request, options);
-    if (diagnostic === null) return project;
+    if (diagnostic === null) {return project;}
     throw new Error(diagnostic.code + " " + diagnostic.message + (internal ? ": " + internal.cause.message : ""));
 }
 
@@ -112,9 +112,9 @@ export function emitted(api, request, options) {
 export async function runtimeFiles(root = fileURLToPath(new URL("../runtime/", import.meta.url))) {
     const files = new Map();
     for (const path of (await readdir(root, { recursive: true })).sort()) {
-        if (!path.endsWith(".mjs")) continue;
+        if (!path.endsWith(".mjs")) {continue;}
         const name = basename(path);
-        if (files.has(name)) throw new Error("Duplicate runtime file " + name);
+        if (files.has(name)) {throw new Error("Duplicate runtime file " + name);}
         files.set(name, join(root, path));
     }
     return files;
@@ -135,6 +135,6 @@ export async function write(folder, project, { runtime, extra = new Map() } = {}
     if (project.runtime.length > 0) {
         const sources = await runtimeFiles(runtime);
         await mkdir(join(folder, "runtime"));
-        for (const name of project.runtime) await copyFile(sources.get(name), join(folder, "runtime", name));
+        for (const name of project.runtime) {await copyFile(sources.get(name), join(folder, "runtime", name));}
     }
 }

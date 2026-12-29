@@ -43,14 +43,14 @@ export class NativeResponse {
 
 function responseHead(holder: BodyHold, init: ResponseInit | null): NativeResponse {
     const status = init === null ? 200 : init.status ?? 200;
-    if (status < 200 || status > 599) throw new Error("ERR_INVALID_ARG_VALUE: Invalid response status");
+    if (status < 200 || status > 599) {throw new Error("ERR_INVALID_ARG_VALUE: Invalid response status");}
     if (holder.present && (status === 204 || status === 205 || status === 304)) {
         throw new Error("ERR_INVALID_ARG_VALUE: This status cannot have a body");
     }
     const message = init === null ? "" : init.statusText ?? "";
     validateLine(message);
     let headers = init !== null && init.headers !== null ? new Headers(init.headers) : new Headers();
-    if (holder.type !== "" && !headers.has("content-type")) headers.set("content-type", holder.type);
+    if (holder.type !== "" && !headers.has("content-type")) {headers.set("content-type", holder.type);}
     return new NativeResponse(status, message, move(headers), { type: "default", url: "", redirected: false });
 }
 
@@ -235,7 +235,7 @@ export class Response {
         if (status !== 301 && status !== 302 && status !== 303 && status !== 307 && status !== 308) {
             throw new Error("ERR_INVALID_ARG_VALUE: Invalid redirect status");
         }
-        if (!URL.canParse(url)) throw new Error("ERR_INVALID_ARG_VALUE: Invalid redirect location");
+        if (!URL.canParse(url)) {throw new Error("ERR_INVALID_ARG_VALUE: Invalid redirect location");}
         let headers = new Headers();
         headers.set("location", new URL(url).href());
         return new Response(new NativeResponse(status, "", move(headers), { type: "default", url: "", redirected: false }), new BodyHold());

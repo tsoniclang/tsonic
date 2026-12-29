@@ -38,7 +38,7 @@ export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference |
                 // No payload exists for absence. A loan still needs a
                 // stable byte, including for a default UnionLoan.
                 value.fields.add(new Member(lent ? "absence" : "emptyArm", null));
-            } else if (lent) value.fields.add(projection(armType(shapes, step.type)));
+            } else if (lent) {value.fields.add(projection(armType(shapes, step.type)));}
             else {
                 value.fields.add(new Member("Data", null));
                 value.fields.add(new Member("a", armIndex));
@@ -49,19 +49,19 @@ export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference |
         }
         if (is<ElementStep>(step)) {
             const member = indexed(shapes, type, step);
-            if (member === null) return null;
+            if (member === null) {return null;}
             value.fields.add(member);
             type = step.type;
             continue;
         }
         if (is<SharedStep>(step)) {
-            if (!common(shapes, rows, step, lent, value)) return null;
+            if (!common(shapes, rows, step, lent, value)) {return null;}
             lent = false;
             type = step.type;
             continue;
         }
-        if (!is<FieldStep>(step)) return null;
-        if (identity(program, type)) value.fields.add(new Member("object", type.position));
+        if (!is<FieldStep>(step)) {return null;}
+        if (identity(program, type)) {value.fields.add(new Member("object", type.position));}
         value.fields.add(fieldMember(type.position, step.position));
         const content = fieldAt(program, type, step.position).content;
         lent = loan(program, step.type, content.read());
@@ -82,10 +82,10 @@ export function projection(type: Type): Member {
 function element(program: Program, step: ElementStep): Member | null {
     const index = step.index;
     let member = new Member(is<Id<Slot>>(index) ? "variable" : "literal", null);
-    if (is<Id<Slot>>(index)) member.index = index.position;
+    if (is<Id<Slot>>(index)) {member.index = index.position;}
     else {
         const constant = program.value(index);
-        if (!is<ScalarConstant>(constant)) return null;
+        if (!is<ScalarConstant>(constant)) {return null;}
         member.index = constant.value.bits.word3;
     }
     return member;
@@ -93,17 +93,17 @@ function element(program: Program, step: ElementStep): Member | null {
 
 function common(shapes: Shapes, rows: Body, step: SharedStep, lent: boolean, value: mut<Reference>): boolean {
     const program: borrow<Program> = shapes.program;
-    if (step.fields.count === 0) return false;
+    if (step.fields.count === 0) {return false;}
     for (let i: uint32 = 0; i < step.fields.count; i += 1) {
         const row = rows.member(rows.at(step.fields, i));
         const index = row.position;
-        if (index === null) return false;
-        if (!fieldAt(program, row.member, index).content.owned()) return false;
+        if (index === null) {return false;}
+        if (!fieldAt(program, row.member, index).content.owned()) {return false;}
         let member = new Member("common", armTag(program, row.member));
-        if (identity(program, row.member)) member.payload = row.member.position;
+        if (identity(program, row.member)) {member.payload = row.member.position;}
         member.index = index;
         member.product = row.member.position;
-        if (lent) member.armType = armType(shapes, row.member);
+        if (lent) {member.armType = armType(shapes, row.member);}
         value.fields.add(member);
     }
     value.fields.add(new Member("selected", null));
@@ -112,8 +112,8 @@ function common(shapes: Shapes, rows: Body, step: SharedStep, lent: boolean, val
 
 function indexed(shapes: Shapes, type: TypeId, step: ElementStep): Member | null {
     let member = element(shapes.program, step);
-    if (member === null) return null;
+    if (member === null) {return null;}
     const sequence = sequenceType(shapes, type);
-    if (sequence !== null) member.inline = !sequence.inlineStorage.isEmpty;
+    if (sequence !== null) {member.inline = !sequence.inlineStorage.isEmpty;}
     return member;
 }

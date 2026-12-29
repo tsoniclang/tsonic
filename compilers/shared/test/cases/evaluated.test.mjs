@@ -45,7 +45,7 @@ test("the interpreter checks fixed array lengths, also behind another dimension"
     const source = "export function run(): (int32[2])[1] { return [[3, 5]]; }";
     const compare = gives => evaluated({ library: true, source, calls: [{ call: "run", gives }] });
     assert.deepEqual(compare([[3, 5]]), []);
-    for (const wrong of [[], [[3]], [[3, 4]]]) assert.deepEqual(compare(wrong), [{ code: "CONST04", at: "checked0" }]);
+    for (const wrong of [[], [[3]], [[3, 4]]]) {assert.deepEqual(compare(wrong), [{ code: "CONST04", at: "checked0" }]);}
 });
 
 test("a task is refused at its own constant, even when its result would be a list", () => {
@@ -65,10 +65,10 @@ test("a call with a text beyond ASCII has the same result in a compiler with tex
     const other = compiler((await inBytes()).api, null), wrong = [];
     let count = 0;
     for (const { name, content } of await readCases()) {
-        if (content.calls === undefined || !/[^\0-\x7f]/.test(JSON.stringify([content.source ?? content.modules, content.calls]))) continue;
+        if (content.calls === undefined || !/[^\0-\x7f]/.test(JSON.stringify([content.source ?? content.modules, content.calls]))) {continue;}
         count += content.calls.length;
         const [expected, found] = [current, other].map(by => JSON.stringify(evaluated(content, by)));
-        if (found !== expected) wrong.push(`${name} ${found} and not ${expected}`);
+        if (found !== expected) {wrong.push(`${name} ${found} and not ${expected}`);}
     }
     // Exercise both sides of every UTF-8 width boundary and mixed UTF-16 widths.
     const scalars = [0x7f, 0x80, 0x7ff, 0x800, 0xd7ff, 0xe000, 0xffff, 0x10000, 0x10ffff];
@@ -77,7 +77,7 @@ test("a call with a text beyond ASCII has the same result in a compiler with tex
         return { call: "mark", with: [value], gives: "木" + value + "𐀀" };
     }));
     const mixed = { source: 'export function mark(value: string): string { return "木" + value + "𐀀"; }', library: true, calls };
-    for (const by of [current, other]) assert.deepEqual(evaluated(mixed, by), []);
+    for (const by of [current, other]) {assert.deepEqual(evaluated(mixed, by), []);}
     count += calls.length;
     assert.deepEqual(wrong, []);
     assert.ok(count > 100, count + " calls");
@@ -100,12 +100,12 @@ function single([high]) { view.setUint32(0, high); return view.getFloat32(0); }
 
 test("the text that the tests expect of a number is that of JavaScript", () => {
     const random = bits(7), wrong = [];
-    const check = value => { if (Number.isFinite(value) && shortestText("double", value) !== (Object.is(value, -0) ? "-0" : String(value))) wrong.push(String(value)); };
-    for (const value of halves("double", 40)) check(value);
-    for (let bit = 0n; bit < 64n; bit += 1n) for (const by of [-1n, 0n, 1n]) check(numberOf("double", (1n << bit) + by));
-    for (let i = 0; i < 20000; i += 1) check(double(random.next().value));
+    const check = value => { if (Number.isFinite(value) && shortestText("double", value) !== (Object.is(value, -0) ? "-0" : String(value))) {wrong.push(String(value));} };
+    for (const value of halves("double", 40)) {check(value);}
+    for (let bit = 0n; bit < 64n; bit += 1n) {for (const by of [-1n, 0n, 1n]) {check(numberOf("double", (1n << bit) + by));}}
+    for (let i = 0; i < 20000; i += 1) {check(double(random.next().value));}
     // Two texts with equally many digits, and the even one is the text.
-    for (const [value, text] of [[2097152.25, "2097152.2"], [2097152.75, "2097152.8"]]) assert.equal(shortestText("single", value), text);
+    for (const [value, text] of [[2097152.25, "2097152.2"], [2097152.75, "2097152.8"]]) {assert.equal(shortestText("single", value), text);}
     assert.equal(numberOf("single", bitsOf("single", 0.5)), 0.5);
     assert.deepEqual(wrong, []);
 });
@@ -113,15 +113,15 @@ test("the text that the tests expect of a number is that of JavaScript", () => {
 test("a decimal literal formats back to its shortest round-trip spelling", () => {
     const random = bits(20261223), rows = [];
     const add = (type, value, text) => {
-        if (Number.isFinite(value)) rows.push(`    if (shown${type}(${text}) !== "${text}") throw new Error("${text}");`);
+        if (Number.isFinite(value)) {rows.push(`    if (shown${type}(${text}) !== "${text}") throw new Error("${text}");`);}
     };
-    for (const value of [1, 10, 1e21, 1e20, 1e-6, 1e-7, 5e-324, 2 ** 1023, 2 ** -1022, 2 ** 53, 2 ** 89, 9007199254740993, 4.35, 0.3]) add("Double", value, String(value));
+    for (const value of [1, 10, 1e21, 1e20, 1e-6, 1e-7, 5e-324, 2 ** 1023, 2 ** -1022, 2 ** 53, 2 ** 89, 9007199254740993, 4.35, 0.3]) {add("Double", value, String(value));}
     // The limits of the types, the powers of two, where the next number is nearer on one side, and the middle between two texts.
     const singles = [...halves("single", 12), 1e-45, 2 ** -126, 3.4028234663852886e38], doubles = [...halves("double", 12)];
-    for (let power = -149; power < 128; power += 5) singles.push(2 ** power);
-    for (let power = -1074; power < 1024; power += 31) doubles.push(2 ** power);
-    for (const value of singles) add("Single", value, shortestText("single", value));
-    for (const value of doubles) add("Double", value, String(value));
+    for (let power = -149; power < 128; power += 5) {singles.push(2 ** power);}
+    for (let power = -1074; power < 1024; power += 31) {doubles.push(2 ** power);}
+    for (const value of singles) {add("Single", value, shortestText("single", value));}
+    for (const value of doubles) {add("Double", value, String(value));}
     for (let i = 0; i < 2000; i += 1) {
         const pair = random.next().value, wide = double(pair), narrow = single(pair);
         add("Double", wide, String(wide));

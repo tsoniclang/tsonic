@@ -17,7 +17,7 @@ function check(files, limits = {}) {
 function rowsOf(root, rename) {
     const known = new Map(), lines = [], waiting = [root];
     const name = value => {
-        if (value === null || typeof value !== "object") return typeof value === "string" ? JSON.stringify(rename(value)) : String(value);
+        if (value === null || typeof value !== "object") {return typeof value === "string" ? JSON.stringify(rename(value)) : String(value);}
         if (!known.has(value)) { known.set(value, known.size); waiting.push(value); }
         return "#" + known.get(value);
     };
@@ -35,8 +35,8 @@ function least(files, dimension) {
     let low = 0, high = 1000000;
     while (low < high) {
         const middle = Math.floor((low + high) / 2);
-        if (check(files, { [dimension]: middle }).limit === null) high = middle;
-        else low = middle + 1;
+        if (check(files, { [dimension]: middle }).limit === null) {high = middle;}
+        else {low = middle + 1;}
     }
     return low;
 }
@@ -75,12 +75,12 @@ test("a program that only spells the word is the same as with another word", () 
     const rows = rowsOf(first.program, rename);
     assert.ok(rows.length > 100, rows.length + " rows");
     assert.equal(rows.join("\n") === rowsOf(second.program, rename).join("\n"), true);
-    for (const dimension of ["work", "nodes", "bytes", "modules"]) assert.equal(least(one, dimension), least(two, dimension), dimension);
+    for (const dimension of ["work", "nodes", "bytes", "modules"]) {assert.equal(least(one, dimension), least(two, dimension), dimension);}
 });
 
 test("a cursor requires no compiler-owned collection module", () => {
     const one = { entry: total }, two = { entry: total.replaceAll("Bag", "Box") };
-    for (const dimension of ["nodes", "bytes", "modules"]) assert.equal(least(one, dimension), least(two, dimension), dimension);
+    for (const dimension of ["nodes", "bytes", "modules"]) {assert.equal(least(one, dimension), least(two, dimension), dimension);}
     const program = check(one).program;
     assert.deepEqual(host.programModules(program).map(row => [row.instance ?? row.key?.instance, row.module ?? row.key?.module]), [["app", "entry"]]);
     assert.deepEqual(host.programEntries(program).map(row => row.name), ["run"]);
@@ -100,12 +100,12 @@ test("no name of the program or of the project leads to the source", () => {
 function placesOf(result) {
     const rows = [];
     const visit = value => {
-        if (value === null || typeof value !== "object" || value instanceof Uint8Array) return;
-        if (typeof value.start === "number" && typeof value.module === "string") rows.push(value);
-        for (const part of Object.values(value)) visit(part);
+        if (value === null || typeof value !== "object" || value instanceof Uint8Array) {return;}
+        if (typeof value.start === "number" && typeof value.module === "string") {rows.push(value);}
+        for (const part of Object.values(value)) {visit(part);}
     };
     visit(result.limit);
-    for (const row of result.diagnostics ?? []) visit(row);
+    for (const row of result.diagnostics ?? []) {visit(row);}
     return rows;
 }
 

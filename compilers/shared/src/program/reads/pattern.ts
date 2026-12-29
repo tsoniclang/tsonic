@@ -36,10 +36,10 @@ export class Pattern {
     }
 
     at(i: uint32): Interval {
-        if (i >= this.count()) throw new Error("No such pattern interval");
+        if (i >= this.count()) {throw new Error("No such pattern interval");}
         const names = this.row.named.count;
         const tail = this.row.others.tail;
-        if (i > names) return new Interval(this.row.width, null, tail);
+        if (i > names) {return new Interval(this.row.width, null, tail);}
         const first: uint32 = i === 0 ? 0 : this.index(i - 1) + 1;
         const after = i < names ? this.index(i) : tail === null ? null : this.row.width;
         return new Interval(first, after, this.row.others.skipped);
@@ -48,6 +48,6 @@ export class Pattern {
 
 export function pattern(body: Body, operation: OperationId): origins<Pattern, body> {
     const row = body.row(operation).operation;
-    if (!is<UnpackList>(row)) throw new Error("A list pattern needs an UnpackList");
+    if (!is<UnpackList>(row)) {throw new Error("A list pattern needs an UnpackList");}
     return new Pattern(body, row);
 }

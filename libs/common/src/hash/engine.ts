@@ -6,19 +6,19 @@ import { blockSize, size } from "./names";
 import { append } from "./words";
 
 function first(name: string): uint32[8] {
-    if (name === "sha256") return [
+    if (name === "sha256") {return [
         0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
         0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
-    ];
+    ];}
     return [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0, 0, 0, 0];
 }
 
 // The input contains a whole number of blocks at the selected width.
 function processBlocks(name: string, small: mut<uint32[8]>, large: mut<uint64[8]>, data: Slice<uint8>): void {
-    if (name === "md5") md5(small, data);
-    else if (name === "sha1") sha1(small, data);
-    else if (name === "sha256") shaSmall(small, data);
-    else shaLarge(large, data);
+    if (name === "md5") {md5(small, data);}
+    else if (name === "sha1") {sha1(small, data);}
+    else if (name === "sha256") {shaSmall(small, data);}
+    else {shaLarge(large, data);}
 }
 
 export class Engine {
@@ -46,7 +46,7 @@ export class Engine {
             result.large[i] = this.large[i];
         }
         result.tail.reserve(this.block);
-        for (const byte of this.tail) result.tail.push(byte);
+        for (const byte of this.tail) {result.tail.push(byte);}
         return move(result);
     }
 
@@ -57,7 +57,7 @@ export class Engine {
 
     update(this: mut<Engine>, data: Slice<uint8>): void {
         const limit: uint64 = this.block === 64 ? 0x1fff_ffff_ffff_ffff : 0xffff_ffff_ffff_ffff;
-        if (uint64(data.len()) > limit - this.length) throw new Error("Hash input is too long");
+        if (uint64(data.len()) > limit - this.length) {throw new Error("Hash input is too long");}
         this.length += uint64(data.len());
         let at: uint32 = 0;
         if (this.tail.len() !== 0) {
@@ -65,7 +65,7 @@ export class Engine {
                 this.tail.push(data[at]);
                 at += 1;
             }
-            if (this.tail.len() === this.block) this.drain();
+            if (this.tail.len() === this.block) {this.drain();}
         }
         const end = data.len() - (data.len() - at) % this.block;
         if (at < end) {
@@ -84,11 +84,11 @@ export class Engine {
         const suffix: uint32 = wide ? 112 : 56;
         this.tail.push(128);
         if (this.tail.len() > suffix) {
-            while (this.tail.len() < this.block) this.tail.push(0);
+            while (this.tail.len() < this.block) {this.tail.push(0);}
             this.drain();
         }
-        while (this.tail.len() < suffix) this.tail.push(0);
-        if (wide) append(this.tail, this.length >> 61, 8, false);
+        while (this.tail.len() < suffix) {this.tail.push(0);}
+        if (wide) {append(this.tail, this.length >> 61, 8, false);}
         append(this.tail, this.length << 3, 8, little);
         this.drain();
         let result: uint8[] = [];

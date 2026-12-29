@@ -428,7 +428,7 @@ test("union tests keep only ambiguous payloads tagged", async () => {
     assert.match(text, /typeof x === "number"/);
     assert.match(text, /x\.tag ===/);
     assert.match(text, /return "zero";/);
-    for (const f of [api.which, api.number]) assert.deepEqual([f(1), f(5)], [0, 5]);
+    for (const f of [api.which, api.number]) {assert.deepEqual([f(1), f(5)], [0, 5]);}
 });
 
 test("nested modular arithmetic reduces before observation and retains checked faults", async () => {

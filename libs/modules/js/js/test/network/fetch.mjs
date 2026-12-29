@@ -20,17 +20,17 @@ export async function withFetch(run) {
             const ended = Promise.all(Array.from(pending.values(), res => once(res, "close")));
             const timeout = setTimeout(() => {
                 res.end("still pending " + [...pending.keys()].join(", "));
-                for (const open of pending.values()) open.destroy();
+                for (const open of pending.values()) {open.destroy();}
             }, 3000);
             await ended;
             clearTimeout(timeout);
-            if (!res.writableEnded) res.end("closed");
+            if (!res.writableEnded) {res.end("closed");}
             return;
         }
         pending.set(req.url, res);
         res.once("close", () => pending.delete(req.url));
-        if (req.url === "/early") early();
-        else res.flushHeaders();
+        if (req.url === "/early") {early();}
+        else {res.flushHeaders();}
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");

@@ -16,7 +16,7 @@ export class Fields {
     // The names that nobody has asked for yet.
     names(): string[] {
         let names: string[] = [];
-        for (const entry of this.whole.fields) names.add(entry.key);
+        for (const entry of this.whole.fields) {names.add(entry.key);}
         return move(names);
     }
 
@@ -29,31 +29,31 @@ export class Fields {
     // A text that is not empty.
     text(this: mut<Fields>, name: string): TextValue | null {
         const value = this.whole.fields.remove(name);
-        if (value === null) return null;
+        if (value === null) {return null;}
         if (is<TextValue>(value)) {
-            if (!value.text.isEmpty) return move(value);
+            if (!value.text.isEmpty) {return move(value);}
         }
         return this.wrong(name, "a text that is not empty");
     }
 
     truth(this: mut<Fields>, name: string): TruthValue | null {
         const value = this.whole.fields.remove(name);
-        if (value === null) return null;
-        if (is<TruthValue>(value)) return move(value);
+        if (value === null) {return null;}
+        if (is<TruthValue>(value)) {return move(value);}
         return this.wrong(name, "true or false");
     }
 
     number(this: mut<Fields>, name: string): NumberValue | null {
         const value = this.whole.fields.remove(name);
-        if (value === null) return null;
-        if (is<NumberValue>(value)) return move(value);
+        if (value === null) {return null;}
+        if (is<NumberValue>(value)) {return move(value);}
         return this.wrong(name, "a number");
     }
 
     list(this: mut<Fields>, name: string): ListValue | null {
         const value = this.whole.fields.remove(name);
-        if (value === null) return null;
-        if (is<ListValue>(value)) return move(value);
+        if (value === null) {return null;}
+        if (is<ListValue>(value)) {return move(value);}
         return this.wrong(name, "a list");
     }
 
@@ -61,7 +61,7 @@ export class Fields {
     texts(this: mut<Fields>, name: string): TextValue[] {
         let result: TextValue[] = [];
         const value = this.list(name);
-        if (value === null) return move(result);
+        if (value === null) {return move(result);}
         for (const item of value.items) {
             if (is<TextValue>(item)) {
                 if (!item.text.isEmpty) {
@@ -76,8 +76,8 @@ export class Fields {
 
     object(this: mut<Fields>, name: string): Fields | null {
         const value = this.whole.fields.remove(name);
-        if (value === null) return null;
-        if (is<ObjectValue>(value)) return new Fields(move(value), `${this.before}${name}.`);
+        if (value === null) {return null;}
+        if (is<ObjectValue>(value)) {return new Fields(move(value), `${this.before}${name}.`);}
         return this.wrong(name, "an object");
     }
 
@@ -88,7 +88,7 @@ export class Fields {
     absorb(this: mut<Fields>, inner: mut<Fields>): void {
         while (true) {
             const wrong = inner.wrongs.pop();
-            if (wrong === null) return;
+            if (wrong === null) {return;}
             this.wrongs.add(move(wrong));
         }
     }

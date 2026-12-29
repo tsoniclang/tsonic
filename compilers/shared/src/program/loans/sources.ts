@@ -31,7 +31,7 @@ function names(binding: ResultBinding, receiver: boolean, position: uint32): boo
         const parameter = binding.at(row).parameter;
         const before: uint32 = receiver ? 1 : 0;
         const input: uint32 = parameter === null ? 0 : parameter + before;
-        if (input === position) return true;
+        if (input === position) {return true;}
     }
     return false;
 }
@@ -95,22 +95,22 @@ class LoanSlots {
 
     // Two slots with the same loan for change both have what is put in through one of them.
     private pass(this: mut<LoanSlots>, from: Taken, to: SlotId): void {
-        if (!is<Id<Slot>>(from) || !this.holds(from) || !this.holds(to)) return;
+        if (!is<Id<Slot>>(from) || !this.holds(from) || !this.holds(to)) {return;}
         this.connect(from, to);
-        if (this.fills(from) && this.fills(to)) this.connect(to, from);
+        if (this.fills(from) && this.fills(to)) {this.connect(to, from);}
     }
 
     // What the caller has lent is a source of its own.
     given(this: mut<LoanSlots>): void {
         for (let position: uint32 = 0; position < this.rows.slots.count(); position += 1) {
             const id = new Id<Slot>(position);
-            if (is<InputSlot | CaptureSlot>(this.rows.slots.at(id).role) && this.holds(id)) this.lend(id, id);
+            if (is<InputSlot | CaptureSlot>(this.rows.slots.at(id).role) && this.holds(id)) {this.lend(id, id);}
         }
     }
 
     private targeted(place: Place): boolean {
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
-            if (is<TargetStep>(this.rows.steps.at(this.rows.pool.at(place.steps, position)))) return true;
+            if (is<TargetStep>(this.rows.steps.at(this.rows.pool.at(place.steps, position)))) {return true;}
         }
         return false;
     }
@@ -118,26 +118,26 @@ class LoanSlots {
     private borrowed(this: mut<LoanSlots>, operation: Borrow): void {
         const place = this.rows.places.at(operation.place);
         const root = place.root;
-        if (!is<Id<Slot>>(root)) return;
+        if (!is<Id<Slot>>(root)) {return;}
         const direct = !this.targeted(place);
-        if (direct) this.lend(root, operation.result);
+        if (direct) {this.lend(root, operation.result);}
         this.pass(root, operation.result);
         // Through a loan for change another loan can be put into the place.
-        if (this.holds(root) && this.fills(operation.result)) this.connect(operation.result, root);
+        if (this.holds(root) && this.fills(operation.result)) {this.connect(operation.result, root);}
     }
 
     private taken(call: Call, position: uint32): Taken { return this.rows.taken.at(this.rows.pool.at(call.inputs, position)); }
 
     private callee(value: Taken): TypeId {
-        if (is<Id<Slot>>(value)) return this.rows.slots.at(value).type;
+        if (is<Id<Slot>>(value)) {return this.rows.slots.at(value).type;}
         const constant = this.program.rows.constants.at(value);
-        if (!is<CallableConstant>(constant)) throw new Error("Expected a function");
+        if (!is<CallableConstant>(constant)) {throw new Error("Expected a function");}
         return constant.type;
     }
     // Whether the result can have a loan from this input. The function of an interface can have any of them.
     private named(target: Target, position: uint32): boolean {
-        if (is<ValueTarget>(target)) return names(this.program.types.resultBinding(this.callee(target.callee)), false, position);
-        if (!is<Id<InstanceKey> | Id<ExternalKey>>(target)) return true;
+        if (is<ValueTarget>(target)) {return names(this.program.types.resultBinding(this.callee(target.callee)), false, position);}
+        if (!is<Id<InstanceKey> | Id<ExternalKey>>(target)) {return true;}
         const signature = is<Id<InstanceKey>>(target) ? this.program.rows.instances.at(target).signature
             : this.program.rows.externals.at(target).signature;
         return names(this.program.types.binding(signature.origins), signature.receiver, position);
@@ -148,51 +148,51 @@ class LoanSlots {
         const result = call.result;
         for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
             const input = this.taken(call, position);
-            if (result !== null && this.named(target, position)) this.pass(input, result);
+            if (result !== null && this.named(target, position)) {this.pass(input, result);}
             this.install(call, position);
         }
         // A function can give back what it has captured.
-        if (result !== null && is<ValueTarget>(target)) this.pass(target.callee, result);
+        if (result !== null && is<ValueTarget>(target)) {this.pass(target.callee, result);}
     }
 
     // The function can put a loan of another input into what this one refers to.
     private install(this: mut<LoanSlots>, call: Call, position: uint32): void {
         const into = this.taken(call, position);
-        if (!is<Id<Slot>>(into)) return;
+        if (!is<Id<Slot>>(into)) {return;}
         const slot = this.rows.slots.at(into);
-        if (!slot.content.mutable() || !this.inside(slot.type)) return;
+        if (!slot.content.mutable() || !this.inside(slot.type)) {return;}
         for (let other: uint32 = 0; other < call.inputs.count; other += 1) {
             const input = this.taken(call, other);
-            if (other !== position) this.pass(input, into);
+            if (other !== position) {this.pass(input, into);}
         }
     }
 
     private gathered(this: mut<LoanSlots>, operation: Build | Await | Advance, result: SlotId): void {
         let inputs = new Inputs();
         inputs.read(this.rows, operation);
-        for (let position: uint32 = 0; position < inputs.count(); position += 1) this.pass(inputs.at(position).slot, result);
+        for (let position: uint32 = 0; position < inputs.count(); position += 1) {this.pass(inputs.at(position).slot, result);}
     }
 
     private copied(this: mut<LoanSlots>, place: PlaceId, result: SlotId): void {
         const root = this.rows.places.at(place).root;
-        if (is<Id<Slot>>(root)) this.pass(root, result);
+        if (is<Id<Slot>>(root)) {this.pass(root, result);}
     }
 
     read(this: mut<LoanSlots>, operation: Operation): void {
-        if (is<Borrow>(operation)) this.borrowed(operation);
-        else if (is<Call>(operation)) this.called(operation);
-        else if (is<Copy>(operation)) this.copied(operation.place, operation.result);
-        else if (is<Move>(operation)) this.copied(operation.place, operation.result);
+        if (is<Borrow>(operation)) {this.borrowed(operation);}
+        else if (is<Call>(operation)) {this.called(operation);}
+        else if (is<Copy>(operation)) {this.copied(operation.place, operation.result);}
+        else if (is<Move>(operation)) {this.copied(operation.place, operation.result);}
         else if (is<Write>(operation)) {
             const root = this.rows.places.at(operation.place).root;
-            if (is<Id<Slot>>(root)) this.pass(operation.value, root);
+            if (is<Id<Slot>>(root)) {this.pass(operation.value, root);}
         } else if (is<Parts>(operation)) {
             const slots = partSlots(this.rows, operation);
             const source = partsOf(operation);
-            for (let position: uint32 = 0; position < slots.count(); position += 1) this.pass(source, slots.at(position));
+            for (let position: uint32 = 0; position < slots.count(); position += 1) {this.pass(source, slots.at(position));}
         } else if (is<Build | Await | Advance>(operation)) {
             const result = resultOf(operation);
-            if (result !== null) this.gathered(operation, result);
+            if (result !== null) {this.gathered(operation, result);}
         }
     }
 }
@@ -215,7 +215,7 @@ class Reached {
     }
 
     add(this: mut<Reached>, slot: uint32): void {
-        if (this.stamps.at(slot) === this.stamp) return;
+        if (this.stamps.at(slot) === this.stamp) {return;}
         this.stamps.replace(slot, this.stamp);
         this.found.append(new Id<Slot>(slot));
     }
@@ -229,7 +229,7 @@ class Reached {
 
     close(this: mut<Reached>, graph: Graph): void {
         for (let next: uint32 = 0; next < this.found.count(); next += 1) {
-            for (let edge = graph.first(this.found.at(next).position); edge !== 0; edge = graph.next(edge)) this.add(graph.target(edge));
+            for (let edge = graph.first(this.found.at(next).position); edge !== 0; edge = graph.next(edge)) {this.add(graph.target(edge));}
         }
     }
 }
@@ -257,17 +257,17 @@ export class LoanSources {
             for (let i: uint32 = 0; i < run.count; i += 1) {
                 const use = code.use(code.at(run, i));
                 const slot = subjectSlot(code, use.subject);
-                if (slot !== null && (!use.action.same(usePut) || is<Write>(operation))) uses.connect(slot.position, id.position);
+                if (slot !== null && (!use.action.same(usePut) || is<Write>(operation))) {uses.connect(slot.position, id.position);}
                 supportingUses(uses, code, use, id.position);
                 const at = placement.at(new Site(id, use.order));
                 const original = at === null ? null : at.original;
-                if (original === null) continue;
+                if (original === null) {continue;}
                 const root = code.body.place(original.place).root;
-                if (is<Id<Slot>>(root)) uses.connect(root.position, id.position);
+                if (is<Id<Slot>>(root)) {uses.connect(root.position, id.position);}
                 for (let j: uint32 = 0; j < original.via.count; j += 1) {
                     const through = placement.via(original.via, j);
                     const result = resultOf(code.body.row(through).operation);
-                    if (result !== null) uses.connect(result.position, id.position);
+                    if (result !== null) {uses.connect(result.position, id.position);}
                 }
             }
         }
@@ -311,7 +311,7 @@ export class LoanSources {
         let result = this.positions(code, outline, ranks);
         for (let slot: uint32 = 0; slot < result.count(); slot += 1) {
             const rank = result.at(slot);
-            if (rank === 0) continue;
+            if (rank === 0) {continue;}
             const scope = outline.scope(rows.slots.at(new Id<Slot>(slot)).scope);
             const last: uint32 = rank > order.count() ? 0 : lastInside(rows, outline, scope, order.at(rank - 1));
             result.replace(slot, last);
@@ -337,7 +337,7 @@ export class LoanSources {
             let last: uint32 = 0;
             for (let next: uint32 = 0; next < reached.found.count(); next += 1) {
                 const use = this.last(rows, outline, block, reached.found.at(next), ranks);
-                if (use > last) last = use;
+                if (use > last) {last = use;}
             }
             result.replace(slot, last);
         }
@@ -347,7 +347,7 @@ export class LoanSources {
     private follow(reached: mut<Reached>): void {
         for (let next: uint32 = 1; next < reached.found.count(); next += 1) {
             const from = reached.found.at(next).position;
-            for (let edge = this.loans.passes.first(from); edge !== 0; edge = this.loans.passes.next(edge)) reached.add(this.loans.passes.target(edge));
+            for (let edge = this.loans.passes.first(from); edge !== 0; edge = this.loans.passes.next(edge)) {reached.add(this.loans.passes.target(edge));}
         }
     }
 
@@ -356,17 +356,17 @@ export class LoanSources {
         let result: uint32 = 0;
         for (let edge = this.uses.first(slot.position); edge !== 0; edge = this.uses.next(edge)) {
             const operation = new Id<OperationRow>(this.uses.target(edge));
-            if (!outline.within(block, operation)) return end;
+            if (!outline.within(block, operation)) {return end;}
             const use = ranks === null ? outline.inBlock(operation, block) + 1 : ranks.at(operation.position);
-            if (use > result) result = use;
+            if (use > result) {result = use;}
         }
-        if (this.released.at(slot.position) === 0) return result;
+        if (this.released.at(slot.position) === 0) {return result;}
         // A release is not a single read at an operation.
-        if (ranks !== null) return end;
+        if (ranks !== null) {return end;}
         // The slot is released at the end of its own scope at the latest.
         const own = outline.scope(rows.slots.at(slot).scope);
         const owner = outline.owner(own);
-        if (own === block || owner === 0) return end;
+        if (own === block || owner === 0) {return end;}
         const around = new Id<OperationRow>(owner - 1);
         const use = outline.within(block, around) ? outline.inBlock(around, block) + 1 : end;
         return use > result ? use : result;
@@ -374,8 +374,8 @@ export class LoanSources {
 }
 
 function subjectSlot(code: Verified, id: Subject): SlotId | null {
-    if (is<Id<Slot>>(id)) return id;
-    if (!is<Id<Place>>(id)) return null;
+    if (is<Id<Slot>>(id)) {return id;}
+    if (!is<Id<Place>>(id)) {return null;}
     const root = code.body.place(id).root;
     return is<Id<Slot>>(root) ? root : null;
 }
@@ -384,7 +384,7 @@ function supportingUses(graph: mut<Graph>, code: Verified, use: Use, position: u
     for (let i: uint32 = 0; i < use.support.count; i += 1) {
         const support = code.support(code.at(use.support, i));
         const slot = subjectSlot(code, support.backing);
-        if (slot !== null) graph.connect(slot.position, position);
+        if (slot !== null) {graph.connect(slot.position, position);}
     }
 }
 
@@ -393,7 +393,7 @@ function lastInside(rows: BodyRows, outline: Outline, scope: uint32, operation: 
     let block = outline.spot(operation).block;
     while (block !== scope) {
         const owner = new Id<OperationRow>(outline.owner(block) - 1);
-        if (!is<Scope | Choose>(rows.operations.at(owner).operation)) return 0;
+        if (!is<Scope | Choose>(rows.operations.at(owner).operation)) {return 0;}
         block = outline.spot(owner).block;
     }
     return operation.position + 1;
@@ -404,16 +404,16 @@ function releasedSlots(code: Verified): Uint32Vector {
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
         const id = new Id<Action>(i);
         const work = code.action(id).work;
-        if (is<RunEnd>(work) && code.release(work.step).plain) continue;
+        if (is<RunEnd>(work) && code.release(work.step).plain) {continue;}
         const run = code.uses(id);
         for (let j: uint32 = 0; j < run.count; j += 1) {
             const use = code.use(code.at(run, j));
             const root = subjectSlot(code, use.subject);
-            if (root !== null) result.replace(root.position, 1);
+            if (root !== null) {result.replace(root.position, 1);}
             for (let k: uint32 = 0; k < use.support.count; k += 1) {
                 const support = code.support(code.at(use.support, k));
                 const backing = subjectSlot(code, support.backing);
-                if (backing !== null) result.replace(backing.position, 1);
+                if (backing !== null) {result.replace(backing.position, 1);}
             }
         }
     }

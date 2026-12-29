@@ -50,13 +50,13 @@ export class Presence implements ImplicitlyCopyable {
 export function presence(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, reports: mut<Reports>): Presence | null {
     const source = rows.expressions.at(id);
     const form = source.meaning;
-    if (is<Faulty>(form)) return null;
+    if (is<Faulty>(form)) {return null;}
     if (context.headers.types().kind(source.type).same(kindVoid)) {
         return invalidOperand(context, source, "Value", null, reports);
     }
     const site = context.bindings.syntax().span(source.node);
     const parts = partitionAbsence(context.headers.editTypes(), source.type, reports, site);
-    if (parts === null) return null;
+    if (parts === null) {return null;}
     const types = context.headers.types();
     const matched = parts.remaining;
     const kind = types.kind(matched);
@@ -70,7 +70,7 @@ export function presence(context: mut<Context>, rows: mut<TypedRows>, id: Expres
 export function coalesce(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, request: Request,
     reports: mut<Reports>): Coalesce | null {
     const answer = presence(context, rows, id, reports);
-    if (answer === null) return null;
+    if (answer === null) {return null;}
     const known = answer.known;
     const matched = answer.matched;
     const source = rows.expressions.at(id);

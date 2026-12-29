@@ -69,7 +69,7 @@ export class Answer {
         let replies: Reply[] = [];
         while (true) {
             const last = this.replies.pop();
-            if (last === null) return move(replies);
+            if (last === null) {return move(replies);}
             replies.add(move(last));
         }
     }
@@ -126,27 +126,27 @@ export class Answer {
 }
 
 export function allow(project: mut<SourceProject>, id: string, position: uint32, value: Constant): void {
-    if (is<string>(value)) stateText(project, id, position, value);
-    else if (is<boolean>(value)) stateTruth(project, id, position, value);
-    else stateNumber(project, id, position, `${value}`);
+    if (is<string>(value)) {stateText(project, id, position, value);}
+    else if (is<boolean>(value)) {stateTruth(project, id, position, value);}
+    else {stateNumber(project, id, position, `${value}`);}
 }
 
 // What is known of one input in one omission.
 function know(project: mut<SourceProject>, id: string, position: uint32, known: OmittedType): void {
     const text = known.text;
     if (text === null) {
-        if (everything(known.kinds)) return;
-        for (const kind of known.kinds) omittedKind(project, id, position, kind);
+        if (everything(known.kinds)) {return;}
+        for (const kind of known.kinds) {omittedKind(project, id, position, kind);}
         return;
     }
     omittedInput(project, id, position, text);
-    for (const value of known.values) allow(project, id, position, value);
+    for (const value of known.values) {allow(project, id, position, value);}
 }
 
 // An input that can be anything is not known. `null` is a kind that an unknown one can have too.
 function everything(kinds: string[]): boolean {
     let count: uint32 = 0;
-    for (const kind of kinds) if (kind !== "null") count += 1;
+    for (const kind of kinds) {if (kind !== "null") {count += 1;}}
     return count >= kindCount;
 }
 
@@ -165,24 +165,24 @@ class Choices {
         }
         // With too many of them, the kinds of all types stand for an input. This can rule out more, but never less.
         const wide = count > mostChoices;
-        for (let position: uint32 = 0; wide && position < lists.count; position += 1) lists[position] = 1;
+        for (let position: uint32 = 0; wide && position < lists.count; position += 1) {lists[position] = 1;}
         this.lists = move(lists);
         this.count = wide ? 1 : count;
     }
 
     at(inputs: OmittedInput[], number: uint32, position: uint32): OmittedType {
         let left = number;
-        for (let before: uint32 = 0; before < position; before += 1) left = left / this.lists[before];
+        for (let before: uint32 = 0; before < position; before += 1) {left = left / this.lists[before];}
         const chosen = left % this.lists[position];
         const input: borrow<OmittedInput> = inputs[position];
         if (this.lists[position] === alternatives(input)) {
             let index: uint32 = 0;
             for (const row of input.types) {
-                if (row.text === null) continue;
-                if (index === chosen) return copied(row);
+                if (row.text === null) {continue;}
+                if (index === chosen) {return copied(row);}
                 index += 1;
             }
-            if (input.types.count === 0) return new OmittedType("never", [], []);
+            if (input.types.count === 0) {return new OmittedType("never", [], []);}
             return new OmittedType(null, [], kindsOf(input, true));
         }
         return new OmittedType(null, [], kindsOf(input, false));
@@ -191,13 +191,13 @@ class Choices {
 
 function alternatives(input: OmittedInput): uint32 {
     let texts: uint32 = 0;
-    for (const row of input.types) if (row.text !== null) texts += 1;
+    for (const row of input.types) {if (row.text !== null) {texts += 1;}}
     return texts === input.types.count && texts > 0 ? texts : texts + 1;
 }
 
 function copied(row: OmittedType): OmittedType {
     let values: Constant[] = [];
-    for (const value of row.values) values.add(value);
+    for (const value of row.values) {values.add(value);}
     return new OmittedType(row.text, move(values), []);
 }
 
@@ -206,8 +206,8 @@ function kindsOf(input: OmittedInput, unwritten: boolean): string[] {
     let known = new Set<string>();
     let kinds: string[] = [];
     for (const row of input.types) {
-        if (unwritten && row.text !== null) continue;
-        for (const kind of row.kinds) if (known.add(kind)) kinds.add(kind);
+        if (unwritten && row.text !== null) {continue;}
+        for (const kind of row.kinds) {if (known.add(kind)) {kinds.add(kind);}}
     }
     return move(kinds);
 }

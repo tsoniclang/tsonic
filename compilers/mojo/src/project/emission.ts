@@ -80,7 +80,7 @@ function parts(program: Program, contents: TypeContents, type: TypeId, row: mut<
     if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = program.field(program.at(fields, i));
-            if (!field.restricted) appendRow(row.parts, concat(concat(field.name, ": "), textOfType(program, field.type)));
+            if (!field.restricted) {appendRow(row.parts, concat(concat(field.name, ": "), textOfType(program, field.type)));}
         }
     }
     const kind = program.types.kind(type);
@@ -96,11 +96,11 @@ function parts(program: Program, contents: TypeContents, type: TypeId, row: mut<
     } else if (fields === null) {
         for (let at = contents.first(type); at !== 0; at = contents.next(at)) {
             const edge = contents.edge(at);
-            if (is<ArgumentPart | DeliveryPart | FieldPart>(edge.path)) appendRow(row.parts, textOfType(program, edge.type));
+            if (is<ArgumentPart | DeliveryPart | FieldPart>(edge.path)) {appendRow(row.parts, textOfType(program, edge.type));}
         }
     }
     const seen = program.interfaceLayout(type);
-    if (seen === null) return;
+    if (seen === null) {return;}
     for (let i: uint32 = 0; i < seen.requirements.count; i += 1) {
         const signature = program.requirement(program.requirementAt(type, i)).signature;
         let text = "(";
@@ -114,16 +114,16 @@ function parts(program: Program, contents: TypeContents, type: TypeId, row: mut<
 
 function definitions(program: Program, contents: TypeContents, names: OutputNames, visible: Uint32Vector): List<MojoType> {
     let result = createList<MojoType>();
-    if (program.main !== null) return move(result);
+    if (program.main !== null) {return move(result);}
     for (let i: uint32 = 0; i < names.structs.count(); i += 1) {
         const source = names.structs.row(i);
-        if (scalar(program.types.kind(source.type)) || visible.at(source.type.position) === 0) continue;
+        if (scalar(program.types.kind(source.type)) || visible.at(source.type.position) === 0) {continue;}
         const home = source.module;
         const module = home === null ? typesModule : names.modules.path(home);
         const origin = source.origin;
         const site = origin === null ? null : placeText(program, origin);
         let row = new MojoType(module, source.name, labelOf(program.types.kind(source.type)), site, source.extended);
-        for (let j: uint32 = 0; j < rowCount(source.aliases); j += 1) appendRow(row.aliases, rowAt(source.aliases, j));
+        for (let j: uint32 = 0; j < rowCount(source.aliases); j += 1) {appendRow(row.aliases, rowAt(source.aliases, j));}
         parts(program, contents, source.type, row);
         appendRow(result, move(row));
     }
@@ -132,7 +132,7 @@ function definitions(program: Program, contents: TypeContents, names: OutputName
 
 export function emitProject(program: Program, options: MojoOptions): MojoEmission {
     const selection = selectForOutput(program, options.entries, options.report, null, null);
-    if (is<Refusal>(selection)) return refused(selection);
+    if (is<Refusal>(selection)) {return refused(selection);}
     const order = new OutputOrder(program, selection);
     return emitSelected(program, order, options, options.report, null, null);
 }
@@ -141,7 +141,7 @@ export function emitProject(program: Program, options: MojoOptions): MojoEmissio
 // producer of the same checked type the subscription representation.
 function checkSubscriptions(order: OutputOrder, names: OutputNames): Refusal | null {
     const subscribed = names.functions.subscription;
-    if (subscribed === null) return null;
+    if (subscribed === null) {return null;}
     const executor = names.executor;
     const selection: borrow<Selection> = order.selection;
     if (executor === null || !selection.index.body(selection.bodies.instance(executor.subscribe))) {
@@ -179,21 +179,21 @@ function driverProblem(program: Program, selection: Selection): Refusal | null {
 export function emitSelected(program: Program, order: OutputOrder, options: MojoOptions, report: FailurePlan | null, executor: ExecutorPlan | null, idle: InstanceId | null): MojoEmission {
     const selection: borrow<Selection> = order.selection;
     const badDriver = driverProblem(program, selection);
-    if (badDriver !== null) return refused(badDriver);
+    if (badDriver !== null) {return refused(badDriver);}
     const entries: borrow<List<Entry>> = selection.entries;
     const functions = selectLinks(program, order, options.links);
-    if (is<Refusal>(functions)) return refused(functions);
+    if (is<Refusal>(functions)) {return refused(functions);}
     const layout = new Layout(program, selection, functions.calls());
     const invalid = checkArguments(program, layout, order, options.links);
-    if (invalid !== null) return refused(invalid);
+    if (invalid !== null) {return refused(invalid);}
     // The provider table is shared with the executor. The report request is checked during selection.
     const factory = report !== null && selection.index.body(selection.bodies.instance(report.factory)) ? report.factory : null;
     const counter = idle !== null && selection.index.body(selection.bodies.instance(idle)) ? idle : null;
     let names = new OutputNames(program, order, layout, move(functions), entries, factory, executor, counter);
     const suspension = checkSubscriptions(order, names);
-    if (suspension !== null) return refused(suspension);
+    if (suspension !== null) {return refused(suspension);}
     const problem = checkAttributes(program, layout, names, selection.attributes);
-    if (problem !== null) return refused(problem);
+    if (problem !== null) {return refused(problem);}
     prepareFrames(program, layout, names, options.test);
     const visible = publicTypes(program, layout.contents, entries);
     let descriptors = new Descriptors(options.test, program.types.count());
@@ -210,15 +210,15 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     const frames = steps ? printModule(emitFrames(program, layout, names, descriptors)) : null;
     if (names.structs.common() || layout.steps.any()) {
         const types = emitTypes(program, layout, names, descriptors, visible);
-        if (types.items.count() !== 0) appendRow(files, new MojoFile(filePath(typesModule), printModule(types)));
+        if (types.items.count() !== 0) {appendRow(files, new MojoFile(filePath(typesModule), printModule(types)));}
     }
-    if (frames !== null) appendRow(files, new MojoFile(filePath(framesModule), frames));
+    if (frames !== null) {appendRow(files, new MojoFile(filePath(framesModule), frames));}
     const exports = describe(program, layout, names, entries);
     if (program.main !== null) {
         appendRow(files, application(program, layout, names, rowAt(exports, 0), steps));
     }
     let paths = createList<string>();
-    for (let position: uint32 = 0; position < rowCount(files); position += 1) appendRow(paths, rowAt(files, position).path);
+    for (let position: uint32 = 0; position < rowCount(files); position += 1) {appendRow(paths, rowAt(files, position).path);}
     const manifest = new MojoManifest(program.main !== null, move(paths), move(exports), definitions(program, layout.contents, names, visible));
     return new MojoEmission(new MojoProject(move(files), move(manifest)), null);
 }
@@ -235,6 +235,6 @@ function application(program: Program, layout: Layout, names: OutputNames, main:
     let start = main;
     if (selection.driver.start !== null) {
         start = new MojoExport(name, names.modules.path(instance.module), names.instance(entry), raises(instance.code), false);
-    } else if (driver !== null) start = new MojoExport(name, main.module, driver.start, true, false);
+    } else if (driver !== null) {start = new MojoExport(name, main.module, driver.start, true, false);}
     return startModule(new Entrance(start, looped, steps, place));
 }

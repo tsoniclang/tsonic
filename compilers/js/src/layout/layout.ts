@@ -20,9 +20,9 @@ function countedTypes(program: Program, shapes: Shapes): Uint32Vector {
     let own = zeros(program.types.count());
     for (let position: uint32 = 0; position < own.count(); position += 1) {
         const type = new Id<TypeRow>(position);
-        if (!shapes.closed(type)) continue;
+        if (!shapes.closed(type)) {continue;}
         const shape = shapes.at(type);
-        if (!is<ResourceShape>(shape) || shape.library.same(libraryWord) || shape.library.same(libraryError)) continue;
+        if (!is<ResourceShape>(shape) || shape.library.same(libraryWord) || shape.library.same(libraryError)) {continue;}
         own.replace(position, 1);
     }
     return move(own);

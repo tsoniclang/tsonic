@@ -15,13 +15,13 @@ function effects(item: mut<Item>, input: Form, position: uint32, subject: string
         } else if (input.lock === "Guard") {
             item.facts.add(new Fact(subject, position, "guard", "exclusive", ""));
             item.facts.add(new Fact(subject, position, "escapes", "no", ""));
-        } else item.facts.add(new Fact(subject, position, "region", conversion === "job" ? "receiver" : "fresh", ""));
+        } else {item.facts.add(new Fact(subject, position, "region", conversion === "job" ? "receiver" : "fresh", ""));}
         return;
     }
     if (conversion === "copy" || conversion.startsWith("raw-") || conversion === "&" || conversion === "&mut" || conversion === "str" || conversion === "ref-string") {
         item.facts.add(new Fact(subject, position, "escapes", escapes ? "result" : "no", ""));
     } else if (inputText(input).startsWith("owned<")) {
-        if (subject === "input" && !item.nativeFile) item.facts.add(new Fact(subject, position, "keeps", "yes", ""));
+        if (subject === "input" && !item.nativeFile) {item.facts.add(new Fact(subject, position, "keeps", "yes", ""));}
         if (escapes) { item.facts.add(new Fact(subject, position, "escapes", "result", "")); }
     }
     if (!input.callback.isEmpty) {
@@ -43,19 +43,19 @@ function safety(item: mut<Item>, docs: string): void {
     item.link.unsafe = true;
     const parts = ("\n" + docs).split("\n# Safety\n");
     const text = parts.count < 2 ? "" : parts[1].split("\n# ")[0].trim();
-    if (text.isEmpty) item.whole("requires", "required");
-    else item.facts.add(new Fact("whole", 0, "requires", "text", text));
+    if (text.isEmpty) {item.whole("requires", "required");}
+    else {item.facts.add(new Fact("whole", 0, "requires", "text", text));}
 }
 
 function carries(forms: Forms, result: Form, input: Form, receiver: boolean): boolean {
     const binder = result.binder;
     if (input.conversion.startsWith("once(") && !input.binder.isEmpty) {
-        for (const argument of result.typeArguments) if (argument === input.binder) return true;
+        for (const argument of result.typeArguments) {if (argument === input.binder) {return true;}}
     }
-    if (binder.isEmpty || !result.origin.isEmpty || result.waits) return false;
-    if (!receiver) return input.binder === binder;
-    if (input.conversion !== "&" && input.conversion !== "&mut") return false;
-    for (const local of forms.bounds.names) if (local === binder) return false;
+    if (binder.isEmpty || !result.origin.isEmpty || result.waits) {return false;}
+    if (!receiver) {return input.binder === binder;}
+    if (input.conversion !== "&" && input.conversion !== "&mut") {return false;}
+    for (const local of forms.bounds.names) {if (local === binder) {return false;}}
     return true;
 }
 
@@ -76,15 +76,15 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
         item.requiresForm(input);
         const text = inputText(input);
         if (!receiver || text !== forms.owner) { args.add(name + ": " + text); }
-        if (!input.callback.isEmpty && !input.staticBound) item.link.requiresDuring.add(item.link.inputs.count);
+        if (!input.callback.isEmpty && !input.staticBound) {item.link.requiresDuring.add(item.link.inputs.count);}
         item.link.inputs.add(text);
         item.link.names.add(name);
         item.link.conversions.add(input.conversion);
         const carried = carries(forms, result, input, receiver);
-        if (carried) providers.add(name);
+        if (carried) {providers.add(name);}
         const raw = forms.doc.pointer(parameter(j, pair));
         if (raw !== 0) {
-            if (!item.link.unsafe) safety(item, "The address is valid for the call only. Check count, layout and initialization on every exit.");
+            if (!item.link.unsafe) {safety(item, "The address is valid for the call only. Check count, layout and initialization on every exit.");}
             if (j.field(raw, "is_mutable") === "true" && (!input.pointer || input.conversion === "raw-output")) {
                 const mode = input.conversion === "raw-write" ? "contents" : "replace";
                 item.facts.add(new Fact(receiver ? "receiver" : "input", position, "writes", mode, item.link.immediate === "none" ? "none" : mode));
@@ -102,10 +102,10 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
 // Retain a conservative call shape even if the return or a bound has no form.
 function signature(forms: Forms, sig: uint32): InputShape[] | null {
     const j: borrow<Json> = forms.doc.json;
-    if (j.field(sig, "is_c_variadic") === "true") return null;
+    if (j.field(sig, "is_c_variadic") === "true") {return null;}
     let inputs: InputShape[] = [];
     for (const pair of j.children(j.get(sig, "inputs"))) {
-        if (!forms.scalarOwner && j.text(j.first(pair)) === "self") continue;
+        if (!forms.scalarOwner && j.text(j.first(pair)) === "self") {continue;}
         const input = forms.argument(parameter(j, pair));
         const text = input.text;
         const plain = text === "string" || text === "boolean" || text === "int8" || text === "int16" ||
@@ -119,10 +119,10 @@ function signature(forms: Forms, sig: uint32): InputShape[] | null {
 }
 
 function extra(item: mut<Item>, args: string, tail: string): string {
-    if (tail.isEmpty) return args;
+    if (tail.isEmpty) {return args;}
     let expanded = args;
     for (const part of tail.split("+")) {
-        if (!expanded.isEmpty) expanded += ", ";
+        if (!expanded.isEmpty) {expanded += ", ";}
         expanded += promoted(item, part === "address");
     }
     return expanded;
@@ -131,8 +131,8 @@ function extra(item: mut<Item>, args: string, tail: string): string {
 function promoted(item: mut<Item>, address: boolean): string {
     let name = "extra";
     let names = new Set<string>();
-    for (const input of item.link.names) names.add(input);
-    while (names.has(name)) name += "_";
+    for (const input of item.link.names) {names.add(input);}
+    while (names.has(name)) {name += "_";}
     const position = item.link.inputs.count;
     const type = address ? "mut<T>" : "int32";
     item.link.inputs.add(type);
@@ -149,7 +149,7 @@ function promoted(item: mut<Item>, address: boolean): string {
 
 function boundedResult(item: mut<Item>, result: Form): boolean {
     for (const fact of item.facts) {
-        if (fact.name !== "region" && fact.name !== "guard") continue;
+        if (fact.name !== "region" && fact.name !== "guard") {continue;}
         const count: uint32 = item.link.receiver ? 2 : 1;
         if (item.link.inputs.count !== count || result.text !== "void" || result.waits) {
             item.reason = "a bounded call needs exactly one parameter and a synchronous void result";
@@ -191,7 +191,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     item.link.error = result.failure;
     item.link.waits = result.waits;
     for (const line of j.field(row, "docs").split("\n")) {
-        if (line.trim() === "tsonic:loop") item.link.requiresLoop = true;
+        if (line.trim() === "tsonic:loop") {item.link.requiresLoop = true;}
     }
     item.requiresTypes(forms.bounds.dependencies);
     item.requiresForm(result);
@@ -199,16 +199,16 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     item.link.result = result.text;
     const args = extra(item, fixed, tail);
     if (!item.reason.isEmpty) { return; }
-    if (!boundedResult(item, result)) return;
+    if (!boundedResult(item, result)) {return;}
     item.link.conversions.add(forms.leaf(result));
-    for (const fact of forms.bounds.proven) item.link.proven.add(fact);
+    for (const fact of forms.bounds.proven) {item.link.proven.add(fact);}
     for (const bound of forms.bounds.native) { item.link.bounds.add(bound); }
     for (let i: uint32 = 0; i < forms.bounds.names.count; i += 1) {
         item.link.parameters.add(forms.bounds.names[i]);
         item.facts.add(new Fact("type", i, "takes", "any", ""));
     }
     item.operation(item.link.immediate !== "none");
-    if (!result.itemFailure.isEmpty) item.whole("failslater", result.itemFailure === "none" ? "no" : "yes");
+    if (!result.itemFailure.isEmpty) {item.whole("failslater", result.itemFailure === "none" ? "no" : "yes");}
     if (result.conversion === "never") { item.whole("ends", "no"); result.text = "never"; }
     const generic = tail === "address" ? "<T extends Plain>" : forms.bounds.declaration;
     const member = !item.owner.isEmpty;

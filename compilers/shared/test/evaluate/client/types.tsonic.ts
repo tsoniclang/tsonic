@@ -18,18 +18,18 @@ import { type Builder, origin, passing, typeAt } from "./builder.tsonic.js";
 // Types.
 function plain(builder: mut<Builder>, kind: Kind): uint32 { return builder.types.primitive(kind).position; }
 export function domain(name: string): NumericDomain {
-    if (name === "int8") return domainInt8;
-    if (name === "int16") return domainInt16;
-    if (name === "int32") return domainInt32;
-    if (name === "int64") return domainInt64;
-    if (name === "uint8") return domainUInt8;
-    if (name === "uint16") return domainUInt16;
-    if (name === "uint32") return domainUInt32;
-    if (name === "uint64") return domainUInt64;
-    if (name === "float16") return domainFloat16;
-    if (name === "bfloat16") return domainBFloat16;
-    if (name === "float32") return domainFloat32;
-    if (name === "float64") return domainFloat64;
+    if (name === "int8") {return domainInt8;}
+    if (name === "int16") {return domainInt16;}
+    if (name === "int32") {return domainInt32;}
+    if (name === "int64") {return domainInt64;}
+    if (name === "uint8") {return domainUInt8;}
+    if (name === "uint16") {return domainUInt16;}
+    if (name === "uint32") {return domainUInt32;}
+    if (name === "uint64") {return domainUInt64;}
+    if (name === "float16") {return domainFloat16;}
+    if (name === "bfloat16") {return domainBFloat16;}
+    if (name === "float32") {return domainFloat32;}
+    if (name === "float64") {return domainFloat64;}
     throw new Error("Unknown type");
 }
 export function numeric(builder: mut<Builder>, name: string): uint32 { return plain(builder, new Kind(domain(name))); }
@@ -72,7 +72,7 @@ export function failure(builder: mut<Builder>): uint32 { return builder.types.li
 
 // A loan as the result comes from the first input.
 function resultBinding(builder: mut<Builder>, mode: uint32): ResultBindingId {
-    if (mode === 2) return builder.types.ownedBinding();
+    if (mode === 2) {return builder.types.ownedBinding();}
     const access = mode === 1 ? mutableMode : readMode;
     let binding = new ResultBinding(access);
     binding.append(0, new IdList<LoanStep>(), new Provider(0, false, null, null), access, leafOrigin);

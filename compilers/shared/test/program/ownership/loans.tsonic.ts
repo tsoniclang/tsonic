@@ -78,14 +78,14 @@ export function owned(flow: LoanFlow, node: uint32): boolean { return flow.owned
 // The edges that go to a node.
 export function edgesTo(flow: LoanFlow, node: uint32): Uint32Vector {
     let found = new Uint32Vector(0xffff_ffff);
-    for (let edge = flow.firstTo(node); edge !== 0; edge = flow.nextTo(edge)) found.append(edge - 1);
+    for (let edge = flow.firstTo(node); edge !== 0; edge = flow.nextTo(edge)) {found.append(edge - 1);}
     return move(found);
 }
 export function lentSteps(flow: LoanFlow, node: uint32): Uint32Vector {
     let found = new Uint32Vector(0xffff_ffff);
     for (let edge = flow.firstFrom(node); edge !== 0; edge = flow.nextFrom(edge)) {
         const place = flow.edge(edge - 1).place;
-        if (place !== null) found.append(place.steps);
+        if (place !== null) {found.append(place.steps);}
     }
     return move(found);
 }
@@ -94,20 +94,20 @@ export function beginning(flow: LoanFlow, edge: uint32): uint32 { return flow.ed
 // `lends` for an edge with a place, else `same`, `part`, or `crossing part`.
 export function kindOf(flow: LoanFlow, edge: uint32): string {
     const row = flow.edge(edge);
-    if (row.place !== null) return "lends";
+    if (row.place !== null) {return "lends";}
     return row.same ? "same" : row.crosses ? "crossing part" : "part";
 }
 
 // Whether something that comes from the node, in the same object, is compared.
 export function comparedLater(flow: LoanFlow, node: uint32): boolean {
     const marks = reached(flow, node, false, false);
-    for (let other: uint32 = 0; other < marks.count(); other += 1) if (marks.at(other) !== 0 && flow.compared(other)) return true;
+    for (let other: uint32 = 0; other < marks.count(); other += 1) {if (marks.at(other) !== 0 && flow.compared(other)) {return true;}}
     return false;
 }
 
 export function changedLater(flow: LoanFlow, node: uint32): boolean {
     const marks = reached(flow, node, false, false);
-    for (let other: uint32 = 0; other < marks.count(); other += 1) if (marks.at(other) !== 0 && flow.changed(other)) return true;
+    for (let other: uint32 = 0; other < marks.count(); other += 1) {if (marks.at(other) !== 0 && flow.changed(other)) {return true;}}
     return false;
 }
 
@@ -116,15 +116,15 @@ export function reached(flow: LoanFlow, node: uint32, origins: boolean, crossing
     let marks = zeros(flow.nodes.count());
     marks.replace(node, 1);
     const stops = crossing ? zeros(flow.edgeCount()) : flow.crossings();
-    if (origins) flow.towardsOrigins(marks, stops);
+    if (origins) {flow.towardsOrigins(marks, stops);}
     else {
         let uses = new Uint32Vector(flow.nodes.count());
         uses.append(node);
         for (let position: uint32 = 0; position < uses.count(); position += 1) {
             for (let edge = flow.firstFrom(uses.at(position)); edge !== 0; edge = flow.nextFrom(edge)) {
-                if (stops.at(edge - 1) !== 0) continue;
+                if (stops.at(edge - 1) !== 0) {continue;}
                 const target = flow.edge(edge - 1).to;
-                if (marks.at(target) !== 0) continue;
+                if (marks.at(target) !== 0) {continue;}
                 marks.replace(target, 1);
                 uses.append(target);
             }
@@ -140,19 +140,19 @@ export function sound(program: Program, flow: LoanFlow): boolean {
     for (let position: uint32 = 0; position < flow.edgeCount(); position += 1) {
         const edge = flow.edge(position);
         const place = edge.place;
-        if (edge.from >= flow.nodes.count() || edge.to >= flow.nodes.count()) return false;
-        if (edge.same && edge.crosses) return false;
-        if (place === null) continue;
-        if (edge.same) return false;
+        if (edge.from >= flow.nodes.count() || edge.to >= flow.nodes.count()) {return false;}
+        if (edge.same && edge.crosses) {return false;}
+        if (place === null) {continue;}
+        if (edge.same) {return false;}
         const code: borrow<Body> = bodies.code(program, place.body).body;
-        if (place.steps > code.rows.places.at(place.place).steps.count) return false;
+        if (place.steps > code.rows.places.at(place.place).steps.count) {return false;}
     }
     for (let body: uint32 = 0; body < bodies.count; body += 1) {
         const code = bodies.code(program, body);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
-            if (is<Borrow>(operation) && !lends(flow, body, operation)) return false;
-            if (is<InterfaceBuild>(operation) && !shows(flow, code.body, body, operation)) return false;
+            if (is<Borrow>(operation) && !lends(flow, body, operation)) {return false;}
+            if (is<InterfaceBuild>(operation) && !shows(flow, code.body, body, operation)) {return false;}
         }
     }
     return true;
@@ -164,7 +164,7 @@ function lends(flow: LoanFlow, body: uint32, borrowed: Borrow): boolean {
     for (let position: uint32 = 0; position < flow.edgeCount(); position += 1) {
         const edge = flow.edge(position);
         const place = edge.place;
-        if (place !== null && edge.to === result && place.body === body && place.place.same(borrowed.place)) return true;
+        if (place !== null && edge.to === result && place.body === body && place.place.same(borrowed.place)) {return true;}
     }
     return false;
 }
@@ -172,9 +172,9 @@ function lends(flow: LoanFlow, body: uint32, borrowed: Borrow): boolean {
 // Whether the value lends its object, and an edge says so, or has it itself, and the mark says so.
 function shows(flow: LoanFlow, code: Body, body: uint32, build: InterfaceBuild): boolean {
     const view = flow.nodes.view(code.rows.slots.at(build.result).type);
-    if (view === null) return false;
+    if (view === null) {return false;}
     const value = build.value;
-    if (code.rows.slots.at(value).content.owned()) return flow.owned(view);
+    if (code.rows.slots.at(value).content.owned()) {return flow.owned(view);}
     const result = flow.nodes.slot(body, build.result);
     return connected(flow, flow.nodes.slot(body, value), result) && connected(flow, result, view);
 }
@@ -182,7 +182,7 @@ function shows(flow: LoanFlow, code: Body, body: uint32, build: InterfaceBuild):
 function connected(flow: LoanFlow, from: uint32, to: uint32): boolean {
     for (let edge = flow.firstTo(to); edge !== 0; edge = flow.nextTo(edge)) {
         const row = flow.edge(edge - 1);
-        if (row.from === from && row.same) return true;
+        if (row.from === from && row.same) {return true;}
     }
     return false;
 }
@@ -192,7 +192,7 @@ export function loanSources(program: Program, body: uint32): LoanSources {
 }
 export function refers(sources: LoanSources, slot: uint32, other: uint32): boolean {
     const found = sources.of(new Id<Slot>(slot));
-    for (let position: uint32 = 0; position < found.count(); position += 1) if (found.at(position).position === other) return true;
+    for (let position: uint32 = 0; position < found.count(); position += 1) {if (found.at(position).position === other) {return true;}}
     return false;
 }
 export function lastUses(program: Program, sources: LoanSources, body: uint32): Uint32Vector {
@@ -213,11 +213,11 @@ export function finalCopy(program: Program, sources: LoanSources, body: uint32, 
     let copies: uint32 = 0;
     for (let i: uint32 = 0; i < last; i += 1) {
         const op = code.body.rows.operations.at(new Id<OperationRow>(i)).operation;
-        if (!is<Copy>(op)) continue;
+        if (!is<Copy>(op)) {continue;}
         const root = code.body.rows.places.at(op.place).root;
-        if (!is<Id<Slot>>(root) || root.position !== slot) continue;
+        if (!is<Id<Slot>>(root) || root.position !== slot) {continue;}
         copies += 1;
-        if (i + 1 === last) return copies;
+        if (i + 1 === last) {return copies;}
     }
     return 0;
 }

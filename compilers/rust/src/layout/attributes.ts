@@ -27,7 +27,7 @@ export class Markers {
 
     add(this: mut<Markers>, id: string, path: string, derive: boolean): void {
         const i = this.ids.intern(id);
-        if (i !== null && i === rowCount(this.rows)) appendRow(this.rows, new Imported(path, derive));
+        if (i !== null && i === rowCount(this.rows)) {appendRow(this.rows, new Imported(path, derive));}
     }
 
     find(id: string): Imported | null {
@@ -44,19 +44,19 @@ export function resolved(program: Program, markers: Markers, index: uint32): Mar
         const notice = row.place.same(attrRecord) || row.place.same(attrParameter) || (row.place.same(attrField) && row.member !== "");
         return new Mark(notice ? "notice" : "deprecated", program.attributes.text(row), 0, null);
     }
-    if (row.place.same(attrRecord)) return new Refusal("RUST_ATTRIBUTE", "A structural record alias has no separate Rust layout. Declare a class of its own and put the attribute on that class.", site);
-    if (row.place.same(attrParameter)) return new Refusal("RUST_ATTRIBUTE", "Rust cannot attach this marker to a parameter", site);
+    if (row.place.same(attrRecord)) {return new Refusal("RUST_ATTRIBUTE", "A structural record alias has no separate Rust layout. Declare a class of its own and put the attribute on that class.", site);}
+    if (row.place.same(attrParameter)) {return new Refusal("RUST_ATTRIBUTE", "Rust cannot attach this marker to a parameter", site);}
     if (core === null) {
         const item = markers.find(row.marker);
         if (item !== null && row.count === 0) {
-            if (item.derive) return new Mark("derive", item.path, 0, null);
-            if (item.path === "must_use" || item.path === "cold") return new Mark(item.path, "", 0, null);
+            if (item.derive) {return new Mark("derive", item.path, 0, null);}
+            if (item.path === "must_use" || item.path === "cold") {return new Mark(item.path, "", 0, null);}
         }
     } else {
-        if (core.same(attrInline)) return new Mark("inline", "", 0, null);
-        if (core.same(attrPacked)) return new Mark("packed", "", 0, null);
-        if (core.same(attrAlign) && program.attributes.alignment(row) <= 0x2000_0000) return new Mark("align", "", program.attributes.alignment(row), null);
-        if (core.same(attrCname) && program.attributes.text(row) !== "main") return new Mark("cname", program.attributes.text(row), 0, null);
+        if (core.same(attrInline)) {return new Mark("inline", "", 0, null);}
+        if (core.same(attrPacked)) {return new Mark("packed", "", 0, null);}
+        if (core.same(attrAlign) && program.attributes.alignment(row) <= 0x2000_0000) {return new Mark("align", "", program.attributes.alignment(row), null);}
+        if (core.same(attrCname) && program.attributes.text(row) !== "main") {return new Mark("cname", program.attributes.text(row), 0, null);}
     }
     return new Refusal("RUST_ATTRIBUTE", concat("Rust cannot emit this attribute: ", row.marker), site);
 }

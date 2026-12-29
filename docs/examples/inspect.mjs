@@ -27,7 +27,7 @@ if (program !== null) {
     }
 } else {
     process.exitCode = 1;
-    if (issue !== null) console.error(issue.code, issue.field);
-    else if (limit !== null) console.error("Limit of", limit.dimension);
-    else for (const { code, site } of diagnostics) console.error(site.path, site.line + 1, site.column + 1, code);
+    if (issue !== null) {console.error(issue.code, issue.field);}
+    else if (limit !== null) {console.error("Limit of", limit.dimension);}
+    else {for (const { code, site } of diagnostics) {console.error(site.path, site.line + 1, site.column + 1, code);}}
 }

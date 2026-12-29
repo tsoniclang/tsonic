@@ -110,7 +110,7 @@ export function loan(draft: mut<Draft>, type: uint32, scope: uint32, content: st
 // The slot of a handler has a name, and the one of a finalizer has none.
 export function error(draft: mut<Draft>, type: uint32, scope: uint32, named: boolean): void {
     let name: SlotName | null = null;
-    if (named) name = draft.name();
+    if (named) {name = draft.name();}
     draft.builder.rows.slots.add(new Slot(localSlot, typeAt(type), ownedPassing, name, new Id<ScopeMark>(scope)));
 }
 

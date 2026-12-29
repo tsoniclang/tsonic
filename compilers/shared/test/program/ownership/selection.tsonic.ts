@@ -28,7 +28,7 @@ function rejects(choice: Choice, reason: string): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, choice);
     const result = select(program, choices);
-    if (!is<SelectionIssue>(result)) return false;
+    if (!is<SelectionIssue>(result)) {return false;}
     const position = result.position;
     return result.reason === reason && position !== null && position === 0;
 }
@@ -37,15 +37,15 @@ export function selectionIssues(): boolean {
     const program = ticketProgram();
     let choices = createList<Choice>();
     const none = select(program, choices);
-    if (!is<SelectionIssue>(none) || none.reason !== "NoLibraryEntry" || none.position !== null) return false;
+    if (!is<SelectionIssue>(none) || none.reason !== "NoLibraryEntry" || none.position !== null) {return false;}
     const root = new Id<ModuleKey>(0);
     appendRow<Choice>(choices, new ByName(root, "run"));
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     appendRow<Choice>(choices, new ByName(root, "other"));
     const duplicate = select(program, choices);
-    if (!is<SelectionIssue>(duplicate)) return false;
+    if (!is<SelectionIssue>(duplicate)) {return false;}
     const position = duplicate.position;
-    if (position === null || position !== 1 || duplicate.reason !== "Repeated") return false;
+    if (position === null || position !== 1 || duplicate.reason !== "Repeated") {return false;}
     return rejects(new ByName(root, "other"), "Missing")
         && rejects(new ByName(new Id<ModuleKey>(1), "run"), "InvalidRoot")
         && rejects(new ById(new Id<Entry>(1)), "InvalidId");
@@ -56,28 +56,28 @@ export function chosenTicket(): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const result = select(program, choices);
-    if (is<SelectionIssue>(result)) return false;
-    if (rowCount(result.entries) !== 1 || rowAt(result.entries, 0).name !== "run") return false;
+    if (is<SelectionIssue>(result)) {return false;}
+    if (rowCount(result.entries) !== 1 || rowAt(result.entries, 0).name !== "run") {return false;}
     const task = program.instance(program.entry(0).instance).signature.result;
     const ticket = program.input(program.at(program.instance(program.entry(0).instance).signature.inputs, 0)).type;
     const cursor = result.contents.first(task);
-    if (cursor === 0 || result.contents.edge(cursor).owned || !result.contents.edge(cursor).signature) return false;
-    if (result.contents.group(task) !== null || result.contents.containsLoan(ticket)) return false;
+    if (cursor === 0 || result.contents.edge(cursor).owned || !result.contents.edge(cursor).signature) {return false;}
+    if (result.contents.group(task) !== null || result.contents.containsLoan(ticket)) {return false;}
     let called: uint32 = 0;
     let ends: uint32 = 0;
     for (let i: uint32 = 0; i < rowCount(result.demand); i += 1) {
         const row = rowAt(result.demand, i);
         const id = row.subject;
-        if (row.reason === "End") ends += 1;
-        if (!is<Id<ExternalKey>>(id)) continue;
+        if (row.reason === "End") {ends += 1;}
+        if (!is<Id<ExternalKey>>(id)) {continue;}
         const at = row.operation;
         const body = row.body;
-        if (row.reason !== "External" || id.position !== called || body === null || body !== 0 || at === null) return false;
+        if (row.reason !== "External" || id.position !== called || body === null || body !== 0 || at === null) {return false;}
         let site: uint32 = 13;
-        if (called === 0) site = 4;
-        else if (called === 1) site = 8;
-        else if (called === 2) site = 10;
-        if (at.position !== site) return false;
+        if (called === 0) {site = 4;}
+        else if (called === 1) {site = 8;}
+        else if (called === 2) {site = 10;}
+        if (at.position !== site) {return false;}
         called += 1;
     }
     return called === 4 && ends === 2 && result.kernels.launches.count() === 0;
@@ -88,16 +88,16 @@ export function selectedHook(): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ByName(new Id<ModuleKey>(0), "run"));
     const result = select(program, choices);
-    if (is<SelectionIssue>(result)) return false;
+    if (is<SelectionIssue>(result)) {return false;}
     const ticket = program.input(program.at(program.instance(program.entry(0).instance).signature.inputs, 0)).type;
-    if (!result.contents.visible(ticket) || !result.contents.throws(ticket) || !result.contents.hookThrows(ticket)) return false;
+    if (!result.contents.visible(ticket) || !result.contents.throws(ticket) || !result.contents.hookThrows(ticket)) {return false;}
     let hooks: uint32 = 0;
     let ends: uint32 = 0;
     for (let i: uint32 = 0; i < rowCount(result.demand); i += 1) {
         const row = rowAt(result.demand, i);
         const id = row.subject;
-        if (is<Id<InstanceKey>>(id) && id.position === 1 && row.reason === "Code") hooks += 1;
-        if (is<Id<ExternalKey>>(id) && id.position === 4 && row.reason === "External") ends += 1;
+        if (is<Id<InstanceKey>>(id) && id.position === 1 && row.reason === "Code") {hooks += 1;}
+        if (is<Id<ExternalKey>>(id) && id.position === 4 && row.reason === "External") {ends += 1;}
     }
     return hooks === 1 && ends === 1;
 }
@@ -109,11 +109,11 @@ export function implicitEnds(): boolean {
     const source = new Id<Slot>(0);
     const ticket = body.slot(source).type;
     const lost = endType(body, facts, new Lose(new Value(source, ticket, ownedPassing)));
-    if (lost === null || !lost.same(ticket)) return false;
-    if (endType(body, facts, new Lose(new Value(source, ticket, readPassing))) !== null) return false;
+    if (lost === null || !lost.same(ticket)) {return false;}
+    if (endType(body, facts, new Lose(new Value(source, ticket, readPassing))) !== null) {return false;}
     const parts = facts.parts.add(new RemainingParts(source, new Whole(), reverseDeclaration));
     const remaining = endType(body, facts, new EndRemaining(parts));
-    if (remaining === null || !remaining.same(ticket)) return false;
+    if (remaining === null || !remaining.same(ticket)) {return false;}
     const uses = endUses(new Id<Place>(0));
     return rowCount(uses) === 1 && rowAt(uses, 0).action.same(useEnd);
 }
@@ -131,17 +131,17 @@ export function callDependencies(): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const selected = select(program, choices);
-    if (is<SelectionIssue>(selected)) return false;
+    if (is<SelectionIssue>(selected)) {return false;}
     const starts = startsTask(program, selected);
-    if (!starts.body(0)) return false;
+    if (!starts.body(0)) {return false;}
     const constants = zeros(program.values());
     let external = zeros(program.externals());
     const empty = uses(program, selected, constants, external);
-    if (empty.body(0) || empty.body(1)) return false;
+    if (empty.body(0) || empty.body(1)) {return false;}
     external.replace(4, 1);
     const cleanup = uses(program, selected, constants, external);
     const ticket = program.input(program.at(program.instance(program.entry(0).instance).signature.inputs, 0)).type;
-    if (!cleanup.body(1) || !cleanup.release(ticket) || !cleanup.body(0)) return false;
+    if (!cleanup.body(1) || !cleanup.release(ticket) || !cleanup.body(0)) {return false;}
     external.replace(4, 0);
     external.replace(2, 1);
     const tick = uses(program, selected, constants, external);
@@ -153,19 +153,19 @@ export function selectedLoans(): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const selected = select(program, choices);
-    if (is<SelectionIssue>(selected)) return false;
+    if (is<SelectionIssue>(selected)) {return false;}
     const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
     const elements = new ElementUses(code);
-    if (elements.following(code, code.body.root, 0, false) !== null) return false;
+    if (elements.following(code, code.body.root, 0, false) !== null) {return false;}
     const local = new LoanSources(program, selected.contents, code);
     const outline = new Outline(code.body);
     const last = local.lastOperations(code, outline);
     const uses = local.lastUses(code, outline);
-    if (last.at(0) !== 0 || uses.at(0) <= outline.size(0)) return false;
-    if (last.at(3) !== 6 || last.at(4) !== 0) return false;
+    if (last.at(0) !== 0 || uses.at(0) <= outline.size(0)) {return false;}
+    if (last.at(3) !== 6 || last.at(4) !== 0) {return false;}
     const ticket = code.body.slot(new Id<Slot>(0)).type;
     const release = selected.loans.nodes.released(ticket);
-    if (release === null || selected.loans.firstTo(release) === 0) return false;
+    if (release === null || selected.loans.firstTo(release) === 0) {return false;}
     return local.of(new Id<Slot>(0)).count() === 0;
 }
 

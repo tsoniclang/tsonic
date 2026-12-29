@@ -75,24 +75,24 @@ async function readDeclarations(declarations, values, methods, fields) {
             if (ts.isExportDeclaration(node) && !node.isTypeOnly && node.moduleSpecifier) {
                 // The JavaScript view calls the platform providers directly.
                 const path = node.moduleSpecifier.text;
-                if (path !== "./providers.mjs") declarations.add(path.replace(/^\.\//, "").replace(/\.mjs$/, ".d.mts"));
+                if (path !== "./providers.mjs") {declarations.add(path.replace(/^\.\//, "").replace(/\.mjs$/, ".d.mts"));}
             } else if (ts.isClassDeclaration(node)) {
                 const owner = node.name.text;
                 fields[owner] = {};
                 for (const m of node.members) {
-                    if (m.modifiers?.some(mod => mod.kind === ts.SyntaxKind.PrivateKeyword)) continue;
+                    if (m.modifiers?.some(mod => mod.kind === ts.SyntaxKind.PrivateKeyword)) {continue;}
                     if (ts.isPropertyDeclaration(m)) {
-                        if (!/^\w+( \| null)?$/.test(m.type.getText(tree))) continue;
+                        if (!/^\w+( \| null)?$/.test(m.type.getText(tree))) {continue;}
                         fields[owner][m.name.text] = m.type.getText(tree).replace(/ \| null$/, "");
                     } else {
                         const op = operation(owner,m,tree);
-                        if (op.factory && !owner.endsWith("Id") && owner !== "TypeList") values.add(owner);
+                        if (op.factory && !owner.endsWith("Id") && owner !== "TypeList") {values.add(owner);}
                         methods.push(op);
                     }
                 }
             } else if (ts.isFunctionDeclaration(node)) {
                 const op = operation("",node,tree);
-                if (!["unitRejection", "newSpan", "numericTerm"].includes(op.name)) values.add(op.name);
+                if (!["unitRejection", "newSpan", "numericTerm"].includes(op.name)) {values.add(op.name);}
                 methods.push({...op, factory:true});
             } else if (ts.isVariableStatement(node)) {
                 for (const v of node.declarationList.declarations) {
@@ -119,7 +119,7 @@ function methodText(m) {
         return free(m).replace("return " + call(m) + ";", "const bound = " + call(m) + ";"
             + ' if (is<Syntax>(bound)) throw new Error("Graph binding failed"); return move(bound);');
     }
-    if (!m.owner) return free(m);
+    if (!m.owner) {return free(m);}
     if (m.owner === "ValueBinding") {
         const query = {
             slot: "is<ParameterValue>(view) ? view.slot : null",
@@ -190,6 +190,6 @@ export async function probes() {
         lines.push("import { " + names.join(", ") + " } from " + JSON.stringify(specifier) + ";");
     }
     lines.push(helpers);
-    for (const m of methods) lines.push(methodText(m));
+    for (const m of methods) {lines.push(methodText(m));}
     return {methods, fields, text:lines.join("\n") + "\n"};
 }

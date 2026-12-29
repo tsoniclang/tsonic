@@ -21,10 +21,10 @@ export class CSharpSelection {
 
 export function selectProgram(program: Program, options: CSharpOptions): CSharpSelection | Refusal {
     const selected = selectExports(program, options);
-    if (is<Refusal>(selected)) return selected;
+    if (is<Refusal>(selected)) {return selected;}
     const unavailable = deviceUse(program, selected);
-    if (unavailable !== null) return unavailable;
-    if (program.main === null) return new CSharpSelection(null, false, move(selected));
+    if (unavailable !== null) {return unavailable;}
+    if (program.main === null) {return new CSharpSelection(null, false, move(selected));}
     const start = selected.driver.start;
     const main = start ?? rowAt(selected.entries, 0).instance;
     const instance = program.instance(main);

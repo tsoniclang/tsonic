@@ -12,13 +12,13 @@ internal static partial class M0 {
     internal static Fault.Site CheckSite(uint id) => id == 7 ? new(1, id, "source.ts", 11, 14)
         : throw new global::System.InvalidOperationException();
 }`);
-        for (const path of ["text/Text.cs", "text/Boundary.cs"]) all.add(path);
+        for (const path of ["text/Text.cs", "text/Boundary.cs"]) {all.add(path);}
     }
     for (const name of all) {
         let text = readFileSync(isAbsolute(name) ? name : "runtime/" + name, "utf8");
         if (Object.hasOwn(replacements, name)) {
             const [from, to] = replacements[name];
-            if (text.split(from).length !== 2) throw new Error("Expected one probe replacement in " + name);
+            if (text.split(from).length !== 2) {throw new Error("Expected one probe replacement in " + name);}
             text = text.replace(from, to);
         }
         writeFileSync(join(cwd, basename(name)), text);

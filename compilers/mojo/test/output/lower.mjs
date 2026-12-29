@@ -2,7 +2,7 @@
 function lower(api) {
     const b = api.createBuilder(), bindings = new Map();
     const name = binding => {
-        if (!bindings.has(binding)) bindings.set(binding, api.nameBinding(b, binding.wanted));
+        if (!bindings.has(binding)) {bindings.set(binding, api.nameBinding(b, binding.wanted));}
         return bindings.get(binding);
     };
     const maybe = row => row === null ? null : expression(row);
@@ -20,7 +20,7 @@ function lower(api) {
             case "choice": return api.choice(b, expression(row.test), expression(row.yes), expression(row.no));
             case "invoke": {
                 const callee = expression(row.callee);
-                for (const id of row.inputs.map(expression)) api.gatherValue(b, id);
+                for (const id of row.inputs.map(expression)) {api.gatherValue(b, id);}
                 return api.invoke(b, callee);
             }
             default: throw Error("Unknown expression " + row.kind);
@@ -43,7 +43,7 @@ function lower(api) {
     }
 
     function block(rows) {
-        for (const id of rows.map(statement)) api.gatherStatement(b, id);
+        for (const id of rows.map(statement)) {api.gatherStatement(b, id);}
         return api.takeBlock(b);
     }
 
@@ -52,16 +52,16 @@ function lower(api) {
 
 export function print(api, items) {
     const { b, block, expression, name } = lower(api);
-    for (const row of items) switch (row.kind) {
+    for (const row of items) {switch (row.kind) {
         case "function": {
             const body = block(row.body);
-            for (const { convention, binding, type } of row.parameters) api.gatherParameter(b, convention, name(binding), type);
+            for (const { convention, binding, type } of row.parameters) {api.gatherParameter(b, convention, name(binding), type);}
             api.functionItem(b, name(row.binding), row.result, row.error === null ? null : name(row.error), body);
             break;
         }
         case "constant": api.constantItem(b, name(row.binding), row.type, expression(row.value)); break;
         case "import": api.importItem(b, row.module, row.name, name(row.binding)); break;
         default: throw Error("Unknown item " + row.kind);
-    }
+    }}
     return api.print(b);
 }

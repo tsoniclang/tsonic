@@ -14,7 +14,7 @@ import { inputForm, loopParameter, valueType, wildcard } from "../types/typing.j
 
 // Mojo reads the names of its conventions as such in front of an input, also in backticks.
 export function inputName(wanted: string | null): string | null {
-    if (wanted === null) return null;
+    if (wanted === null) {return null;}
     const taken = wanted === "read" || wanted === "imm" || wanted === "mut" || wanted === "out" || wanted === "deinit";
     return taken ? concat(wanted, "_") : wanted;
 }
@@ -34,7 +34,7 @@ export class Incoming {
     constructor(link: mut<Link>, source: Source, extra: IdList<Parameter>) {
         this.parameters = new IdList<Parameter>();
         this.bindings = new IdList<Binding>();
-        for (let position: uint32 = 0; position < extra.count(); position += 1) this.parameters.append(extra.at(position));
+        for (let position: uint32 = 0; position < extra.count(); position += 1) {this.parameters.append(extra.at(position));}
         this.loop = link.gpu.device === null && source.looped ? loopParameter(link, this.parameters) : null;
         const elements = source.elements;
         let owner: ExpressionId | null = null;

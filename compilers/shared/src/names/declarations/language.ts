@@ -21,7 +21,7 @@ function mentions(files: List<ParsedFile>, names: List<string>): boolean {
     for (let position: uint32 = 0; position < rowCount(files); position += 1) {
         const file: borrow<ParsedFile> = rowAt(files, position);
         for (let name: uint32 = 0; name < rowCount(names); name += 1) {
-            if (file.rows.words.lookup(rowAt(names, name)) !== null) return true;
+            if (file.rows.words.lookup(rowAt(names, name)) !== null) {return true;}
         }
     }
     return false;
@@ -45,9 +45,9 @@ export function languageModule(position: uint32): UnitSource {
 export const defaultImports = "lang:defaults";
 
 export function included(specifier: string, home: string, name: string): boolean {
-    if (home === "") return false;
-    if (specifier === "lang:all" || specifier === home) return true;
-    if (specifier !== defaultImports || name === "bfloat16") return false;
+    if (home === "") {return false;}
+    if (specifier === "lang:all" || specifier === home) {return true;}
+    if (specifier !== defaultImports || name === "bfloat16") {return false;}
     return home === "lang:numbers" || home === "lang:ownership" || home === "lang:basics"
         || home === "lang:collections";
 }
@@ -57,15 +57,15 @@ export function catalogModule(core: CoreCatalog, specifier: string, position: ui
     let names = createList<string>();
     for (let i: uint32 = 0; i < core.count(); i += 1) {
         const row = core.at(i);
-        if (!included(specifier, row.home, row.name) || row.isQuotedAccess()) continue;
+        if (!included(specifier, row.home, row.name) || row.isQuotedAccess()) {continue;}
         appendRow(names, row.name);
     }
-    if (included(specifier, "lang:ast", astName)) appendRow(names, astName);
-    if (rowCount(names) === 0) return null;
+    if (included(specifier, "lang:ast", astName)) {appendRow(names, astName);}
+    if (rowCount(names) === 0) {return null;}
     let pieces = createText();
     appendText(pieces, "export { ");
     for (let word: uint32 = 0; word < rowCount(names); word += 1) {
-        if (word !== 0) appendText(pieces, ", ");
+        if (word !== 0) {appendText(pieces, ", ");}
         appendText(pieces, rowAt(names, word));
     }
     appendText(pieces, " };");
@@ -78,13 +78,13 @@ export function catalogModule(core: CoreCatalog, specifier: string, position: ui
 // called on every thread.
 export function stateLanguage(syntax: mut<Syntax>): void {
     const file = syntax.language();
-    if (file === null) return;
+    if (file === null) {return;}
     const position = syntax.items.count();
     let stated = false;
     for (let index = syntax.firstDefinition(file); index < syntax.definitionCount(); index += 1) {
         const node = syntax.definition(index);
         const data = syntax.production(node);
-        if (!is<Routine>(data) || !externalOperation(data)) continue;
+        if (!is<Routine>(data) || !externalOperation(data)) {continue;}
         if (!stated) {
             let item = new Item("", new ModuleKey("", "", 0), astName, astName, new ItemPlace(null, itemWhole));
             item.state(new Statement(subjectWhole, 0, new Fails("fails", false)));

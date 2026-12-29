@@ -124,7 +124,7 @@ test("capacity refusal remains sticky across later requests", () => {
     assert.equal(problems.capacity(key, 1), null);
     assert.equal(problems.remainingBytes(), 35);
     const issue = problems.issue().limit;
-    if (issue === null) assert.fail("no limit was reached");
+    if (issue === null) {assert.fail("no limit was reached");}
     assert.equal(issue.reason, "capacity");
     assert.equal(issue.usage.used, 5);
     assert.equal(issue.requested, 20n);
@@ -148,7 +148,7 @@ test("stopped admission ignores invalid unsigned retries", () => {
     assert.equal(problems.capacity(key, 0x1_0000_0000), null);
     assert.equal(problems.remainingBytes(), 0);
     const issue = problems.issue().limit;
-    if (issue === null) assert.fail("no limit was reached");
+    if (issue === null) {assert.fail("no limit was reached");}
     assert.equal(issue.reason, "budget");
     assert.equal(issue.usage.used, 5);
     assert.equal(issue.requested, 1n);
@@ -162,7 +162,7 @@ test("a whole function is admitted atomically before the next token", () => {
         assert.equal(reports.admitNodes(chargeModule, 1, site), true);
         assert.equal(reports.admitNodes(chargeFunction, 4, site), ceiling === 5);
         assert.equal(reports.nodeCount(), ceiling === 5 ? 5 : 1);
-        if (ceiling === 5) continue;
+        if (ceiling === 5) {continue;}
         assert.equal(reports.admitNodes(chargeModule, 0, site), false);
         const first = reports.limit(new Catalog());
         assert.equal(first.charge.extent(0)?.end, 31);

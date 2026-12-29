@@ -13,7 +13,7 @@ export function replacePlace(owner, key, value) {
 
 export function comparePlace(owner, key, expected, replacement) {
     const old = owner[key];
-    if (old === expected) owner[key] = replacement;
+    if (old === expected) {owner[key] = replacement;}
     return old;
 }
 

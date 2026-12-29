@@ -16,9 +16,9 @@ import type { Link } from "../frame/link.js";
 // An array or a list with these elements.
 export function arrayOf(link: mut<Link>, shape: ArrayShape | ListShape, items: IdList<Expression>): ExpressionId {
     const values = list(link.tree, items);
-    if (is<ArrayShape>(shape) && shape.half) return create1(link.tree, intrinsicFloat16Array, values);
+    if (is<ArrayShape>(shape) && shape.half) {return create1(link.tree, intrinsicFloat16Array, values);}
     const bytes = is<ListShape>(shape) ? shape.packed : shape.packed;
-    if (!bytes) return values;
+    if (!bytes) {return values;}
     const data = create1(link.tree, intrinsicUint8Array, values);
     return is<ListShape>(shape) ? link.invoke1(runtimeMakeBytes, data) : data;
 }
@@ -32,7 +32,7 @@ export function emptyList(link: mut<Link>, shape: ListShape, size: ExpressionId)
 // An array of this length whose elements are written later. One of bytes begins with zeros.
 export function emptyArray(tree: mut<Tree>, shape: ArrayShape): ExpressionId {
     const length = integer(tree, shape.length);
-    if (shape.half) return create1(tree, intrinsicFloat16Array, length);
+    if (shape.half) {return create1(tree, intrinsicFloat16Array, length);}
     return create1(tree, shape.packed ? intrinsicUint8Array : intrinsicArray, length);
 }
 
@@ -40,10 +40,10 @@ function zero(tree: mut<Tree>, element: Shape): ExpressionId {
     if (is<NumberShape>(element)) {
         return wide(element.domain) ? tree.expressions.add(new WideLiteral(0, 0, false)) : integer(tree, 0);
     }
-    if (is<UnionShape>(element) && element.nullable) return nothing(tree);
-    if (is<PlainShape>(element) && element.form.same(formNumber)) return integer(tree, 0);
-    if (is<PlainShape>(element) && element.form.same(formNull)) return nothing(tree);
-    if (is<PlainShape>(element) && element.form.same(formBoolean)) return tree.expressions.add(new TruthLiteral(false));
+    if (is<UnionShape>(element) && element.nullable) {return nothing(tree);}
+    if (is<PlainShape>(element) && element.form.same(formNumber)) {return integer(tree, 0);}
+    if (is<PlainShape>(element) && element.form.same(formNull)) {return nothing(tree);}
+    if (is<PlainShape>(element) && element.form.same(formBoolean)) {return tree.expressions.add(new TruthLiteral(false));}
     throw new Error("The type has no zero value");
 }
 
@@ -73,7 +73,7 @@ function rows(tree: mut<Tree>, shape: ArrayShape, array: ExpressionId, inner: Ex
 // An array with the zero value of its element type everywhere. Each array inside is an object of its own.
 export function zeroArray(tree: mut<Tree>, shapes: Shapes, shape: ArrayShape): ExpressionId {
     const array = emptyArray(tree, shape);
-    if (shape.half || shape.packed || shape.length === 0) return array;
+    if (shape.half || shape.packed || shape.length === 0) {return array;}
     const element = shapes.at(shape.element);
     if (!is<ArrayShape>(element)) {
         const fill = member(tree, array, "fill");

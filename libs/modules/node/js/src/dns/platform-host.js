@@ -129,7 +129,7 @@ function anyRecords(records) {
 }
 
 export function anyRecordType(record) {
-    if (record.type === undefined && record.certUsage !== undefined) return "TLSA";
+    if (record.type === undefined && record.certUsage !== undefined) {return "TLSA";}
     return record.type;
 }
 

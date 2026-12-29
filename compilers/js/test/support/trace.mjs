@@ -15,7 +15,7 @@ export function traced(definitions, names, body, options = {}) {
         export function note(code) { log.push(code); }
     `);
     const output = compile(files, { ...options, cwd, names });
-    if (options.reject) return;
+    if (options.reject) {return;}
     const path = "./out/" + output.manifest.exports[0].module;
     const script = `
         import assert from "node:assert/strict";

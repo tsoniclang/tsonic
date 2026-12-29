@@ -17,15 +17,15 @@ export function literal(pattern: string, flags: string): Parsed {
 
 function prepare(pattern: string, flags: string): Pattern | Problem {
     const syntax = readPattern(pattern);
-    if (syntax !== null) return { flags: false, offset: syntax.start, reason: syntax.reason };
+    if (syntax !== null) {return { flags: false, offset: syntax.start, reason: syntax.reason };}
     const flag = readFlags(flags);
-    if (flag !== null) return { flags: true, offset: flag.start, reason: flag.reason };
+    if (flag !== null) {return { flags: true, offset: flag.start, reason: flag.reason };}
     return translate(pattern, flags);
 }
 
 function dynamic(pattern: string, flags: string): Prepared {
     const program = prepare(pattern, flags);
-    if (is<Pattern>(program)) return shared(move(program));
+    if (is<Pattern>(program)) {return shared(move(program));}
     throw new Error(program.reason);
 }
 
@@ -36,7 +36,7 @@ export class RegExp implements Clone {
 
     static compile(pattern: string, flags: string): Parsed {
         const program = prepare(pattern, flags);
-        if (is<Pattern>(program)) return { value: new RegExp(move(program)), error: null };
+        if (is<Pattern>(program)) {return { value: new RegExp(move(program)), error: null };}
         return { value: null, error: program };
     }
 
@@ -45,7 +45,7 @@ export class RegExp implements Clone {
     constructor(pattern: string, flags: string) { this.program = dynamic(pattern, flags); }
 
     [operators.clone](this: RegExp): RegExp {
-        if (is<Pattern>(this.program)) return new RegExp(shared(this.program.duplicate()));
+        if (is<Pattern>(this.program)) {return new RegExp(shared(this.program.duplicate()));}
         return new RegExp(this.program.clone());
     }
 
@@ -89,7 +89,7 @@ export class MatchCursor {
 
     [operators.next](this: mut<MatchCursor>): Match | null {
         const from = this.from;
-        if (from === null) return null;
+        if (from === null) {return null;}
         const hit = this.pattern.find(this.text, from);
         if (hit === null) {
             this.from = null;
@@ -120,7 +120,7 @@ export class Match {
 
     private boundary(key: string | uint32, first: boolean): Position | null {
         const span = this.hit.range(key);
-        if (span === null) return null;
+        if (span === null) {return null;}
         return first ? span.start : span.end;
     }
 

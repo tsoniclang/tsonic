@@ -21,7 +21,7 @@ const shared = join(fileURLToPath(import.meta.resolve("@tsonic/host/build")), ".
 // The names `@command/run` and `@base/identity/id` as paths from the file at `path`.
 const placed = (path, text) => text.replace(/ from "(\.\.\/)+reader\//g, prefix => prefix.replace("reader/", "libraries/"))
         .replace(/ from "@([a-z0-9/-]+)";$/gm, (whole, name) => {
-    if (name.startsWith("tsonic/")) return whole;
+    if (name.startsWith("tsonic/")) {return whole;}
     const target = posix.relative(posix.dirname(path), name.startsWith("command/") ? name : name.startsWith("mojo/") ? "backend/libraries/" + name.slice(5) : "frontend/" + name);
     return ` from "${target.startsWith(".") ? target : "./" + target}";`;
 });
@@ -31,15 +31,15 @@ export async function commandSources() {
     const frontend = await portable(), sources = new Map();
     const hostsOfFrontend = new Set(frontend.spec.modules.map(row => row.source));
     const add = (path, bytes, native = null) => sources.set(path, { text: placed(path, bytes.toString()), native });
-    for (const { path, bytes } of frontend.files) add("frontend/" + path, bytes, hostsOfFrontend.has(path) ? platform : null);
+    for (const { path, bytes } of frontend.files) {add("frontend/" + path, bytes, hostsOfFrontend.has(path) ? platform : null);}
     await targetSources(root, (path, bytes, external) => add("backend/" + path, bytes, external ? platform : null), () => {});
     for (const path of (await readdir(shared, { recursive: true })).map(slashed)) {
-        if (path.endsWith(".ts")) add("command/" + path, await readFile(join(shared, path)));
+        if (path.endsWith(".ts")) {add("command/" + path, await readFile(join(shared, path)));}
     }
-    for (const [folder, directory] of [["command", "command"], ["libraries", "reader"]]) for (const name of (await readdir(join(root, directory))).filter(name => name.endsWith(".ts"))) {
+    for (const [folder, directory] of [["command", "command"], ["libraries", "reader"]]) {for (const name of (await readdir(join(root, directory))).filter(name => name.endsWith(".ts"))) {
         const file = join(root, directory, name);
         add(`backend/${folder}/${name}`, await readFile(file), hosts.get(folder + "/" + name));
-    }
+    }}
     return sources;
 }
 
@@ -60,8 +60,8 @@ export async function onMojo(sources) {
     }
     for (const file of (await readdir(join(root, "host"), { recursive: true })).map(slashed)) {
         const [name, ending] = posix.basename(file).split(/\.(.*)/s), path = replaced.get(name) ?? "frontend/platform/" + name;
-        if (ending !== "ts") continue;
-        if (path !== "frontend/platform/bitcast" && !sources.has(path + ".ts")) throw new Error("Nothing declares platform/" + file);
+        if (ending !== "ts") {continue;}
+        if (path !== "frontend/platform/bitcast" && !sources.has(path + ".ts")) {throw new Error("Nothing declares platform/" + file);}
         sources.set(path + ".ts", { text: placed(path + ".ts", await readFile(join(root, "host", file), "utf8")) });
     }
 }
@@ -80,9 +80,9 @@ async function forMojo(write, sources, javascript) {
     }
     for (const [path, file] of native) {
         await write("src/" + path, await readFile(file));
-        for (let folder = posix.dirname(path); folder !== "."; folder = posix.dirname(folder)) packages.add(folder + "/");
+        for (let folder = posix.dirname(path); folder !== "."; folder = posix.dirname(folder)) {packages.add(folder + "/");}
     }
-    for (const folder of packages) await write(`src/${folder}__init__.mojo`, "");
+    for (const folder of packages) {await write(`src/${folder}__init__.mojo`, "");}
 }
 
 // The JavaScript target supplies its sources. Only the host platform and reader differ.
@@ -106,14 +106,14 @@ export async function commandPackage(target, directory, javascript = null) {
         await writeFile(join(output, path), content, { flag: "wx" });
     };
     const sources = javascript ? await forJavaScript(javascript) : await commandSources();
-    if (target === "js") await forNode(write, output);
-    else await forMojo(write, sources, javascript);
-    for (const [path, { text }] of sources) await write("src/" + path, text);
+    if (target === "js") {await forNode(write, output);}
+    else {await forMojo(write, sources, javascript);}
+    for (const [path, { text }] of sources) {await write("src/" + path, text);}
     await write("tsonic.json", JSON.stringify({ autoImport: compilerImports, main: "src/backend/command/main.ts", targets: [target] }) + "\n");
 }
 
 if (import.meta.main) {
     const [, , target, output] = process.argv;
-    if (process.argv.length !== 4 || !["js", "mojo"].includes(target)) throw new Error("Usage: node build/command-package.mjs js|mojo NEW_DIRECTORY");
+    if (process.argv.length !== 4 || !["js", "mojo"].includes(target)) {throw new Error("Usage: node build/command-package.mjs js|mojo NEW_DIRECTORY");}
     await commandPackage(target, resolve(output));
 }

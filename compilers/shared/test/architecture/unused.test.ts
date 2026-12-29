@@ -6,7 +6,7 @@ import { unused } from "./unused.ts";
 test("the source has no import, local or private member without a use", () => {
     const files = new Map<string, string>();
     for (const path of readdirSync("src", { encoding: "utf8", recursive: true })) {
-        if (path.endsWith(".ts")) files.set(path, readFileSync("src/" + path, "utf8"));
+        if (path.endsWith(".ts")) {files.set(path, readFileSync("src/" + path, "utf8"));}
     }
     assert.ok(files.size > 0);
     assert.deepEqual(unused(files), []);

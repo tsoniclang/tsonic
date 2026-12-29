@@ -43,7 +43,7 @@ export const modeWrapping = new ArithmeticPolicy("Wrapping");
 export const modeIEEE = new ArithmeticPolicy("IEEE");
 
 export function policy(operator: NumericOperator, domain: NumericDomain): ArithmeticPolicy {
-    if (floating(domain)) return modeIEEE;
+    if (floating(domain)) {return modeIEEE;}
     if (operator.same(opNegate) || operator.same(opAdd) || operator.same(opSubtract) || operator.same(opMultiply)
         || operator.same(opDivide) || operator.same(opRemainder) || operator.same(opShiftLeft) || operator.same(opPower)) {
         return modeWrapping;
@@ -128,9 +128,9 @@ export type CompareSubject = NumericDomain | PlainSubject;
 
 // The operator of an order. Equality has none.
 export function orderOf(relation: Relation): NumericOperator {
-    if (relation.same(relationLess)) return opLess;
-    if (relation.same(relationLessEqual)) return opLessEqual;
-    if (relation.same(relationGreater)) return opGreater;
-    if (relation.same(relationGreaterEqual)) return opGreaterEqual;
+    if (relation.same(relationLess)) {return opLess;}
+    if (relation.same(relationLessEqual)) {return opLessEqual;}
+    if (relation.same(relationGreater)) {return opGreater;}
+    if (relation.same(relationGreaterEqual)) {return opGreaterEqual;}
     throw new Error("Expected an order");
 }

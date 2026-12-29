@@ -41,7 +41,7 @@ export class Checksum {
     update(this: mut<Checksum>, bytes: Slice<uint8>): void {
         for (const byte of bytes) {
             this.tail.push(byte);
-            if (this.tail.len() !== 32) continue;
+            if (this.tail.len() !== 32) {continue;}
             this.a = step(this.a, word(this.tail, 0));
             this.b = step(this.b, word(this.tail, 8));
             this.c = step(this.c, word(this.tail, 16));

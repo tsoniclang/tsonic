@@ -103,7 +103,7 @@ function ticketReader(info, guarded) {
         'import { unsigned } from "./fixed";',
         'import { stop } from "./failure";'
     ];
-    if (info) imports.push('import { failed } from "./report";');
+    if (info) {imports.push('import { failed } from "./report";');}
     const restore = info ? "failed(payload);" : "invalid();";
     const complete = guarded ? `
 export function commit(ticket: Slice<uint8>): void {
@@ -240,7 +240,7 @@ function tokenModule(resources, operations) {
     const methods = [];
     const imports = [];
     const imported = name => name === local(name) ? name : name + " as " + local(name);
-    if (resources.some(type => type.implicit)) imports.push(languageImport(local, "ImplicitlyCopyable", "capabilities"));
+    if (resources.some(type => type.implicit)) {imports.push(languageImport(local, "ImplicitlyCopyable", "capabilities"));}
     for (const type of resources) {
         if (type.implicit) {
             classes.push(tokenClass(type, local));
@@ -253,12 +253,12 @@ function tokenModule(resources, operations) {
         methods.push(reader(operations[index], index, { local }, name));
         classes.push(tokenClass(type, local, name));
     }
-    if (methods.length) imports.push(
+    if (methods.length) {imports.push(
         languageImport(local, "drop", "classes"),
         languageImport(local, "unsafe", "unsafe"),
         'import { ' + imported("padding") + ' } from "./fixed";',
         'import { ' + imported("stop") + ' } from "./failure";',
-        'import { ' + imported("unexpected") + ' } from "./response";', "");
+        'import { ' + imported("unexpected") + ' } from "./response";', "");}
     return [...imports, ...classes, ...methods].join("\n");
 }
 
@@ -268,41 +268,41 @@ function moduleText(rows, wire, resources, support) {
         ["response", ["unexpected", "response"]], ["failure", ["stop"]]
     ]);
     const methods = [];
-    if (rows.some(([, row]) => row.result.owners)) imports.get("response").push("takePayload", "discard", "commit");
+    if (rows.some(([, row]) => row.result.owners)) {imports.get("response").push("takePayload", "discard", "commit");}
     const module = rows[0][1].parts.join(".");
     const { aliases, bits, handles, labels } = typesOf(rows);
     const authored = rows.flatMap(([, row]) => [row.name, ...row.inputs.map(input => input.name)]);
     const local = privateNames([...authored, ...labels, ...handles]);
-    for (const width of bits) support.bits.add(width);
+    for (const width of bits) {support.bits.add(width);}
     if (handles.size) {
         const names = [...handles];
         if (rows.some(([, row]) => row.result.owners)) {
-            for (const name of names) methods.push([
+            for (const name of names) {methods.push([
                 "function " + local("decode" + name) + "(reader: mut<" + local("Reader") + ">): " + name + " {",
                 "    const slot = reader.unsigned(8);", "    const turn = reader.unsigned(8);",
                 '    if (slot === 0 || turn === 0) throw new Error("Invalid owner");',
                 "    return new " + name + "(slot, turn);", "}", ""
-            ].join("\n"));
+            ].join("\n"));}
         }
         if (rows.some(([, row]) => row.result.fixedOwners || row.result.kind === "resource")) {
-            for (const name of names) methods.push([
+            for (const name of names) {methods.push([
                 "function " + local("decode" + name + "At") + "(reply: Slice<uint8>, at: uint32): " + name + " {",
                 "    const slot = " + local("unsigned") + "(reply, at, 8);", "    const turn = " + local("unsigned") + "(reply, at + 8, 8);",
                 '    if (slot === 0 || turn === 0) ' + local("stop") + '("Invalid service owner");',
                 "    return new " + name + "(slot, turn);", "}", ""
-            ].join("\n"));
+            ].join("\n"));}
         }
         imports.set("handles", names);
         const own = resources.filter(item => item.module === module).map(item => item.label);
-        if (own.length) methods.push('export { ' + own.join(", ") + ' } from "' + wire + 'handles";');
+        if (own.length) {methods.push('export { ' + own.join(", ") + ' } from "' + wire + 'handles";');}
     }
     const context = { local, index: 0, helpers: [], generated: new Map() };
     imports.set("reader", ["Reader"]);
-    if (bits.size) imports.set("bits", [...bits].flatMap(n => ["floatOf" + n, "bitsOf" + n]));
+    if (bits.size) {imports.set("bits", [...bits].flatMap(n => ["floatOf" + n, "bitsOf" + n]));}
     for (const [index, row] of rows) {
-        if (automatic(row)) continue;
+        if (automatic(row)) {continue;}
         const group = "group" + Math.floor(index / 12);
-        if (!imports.has(group)) imports.set(group, []);
+        if (!imports.has(group)) {imports.set(group, []);}
         imports.get(group).push("entry" + index);
         methods.push(reader(row, index, context));
     }
@@ -316,25 +316,25 @@ function moduleText(rows, wire, resources, support) {
     const header = [...imports].map(([name, bindings]) =>
         'import { ' + [...new Set(bindings)].map(name === "handles" ? value => value : imported).join(", ") +
         ' } from "' + wire + name + '";');
-    if (rows.some(([, row]) => !automatic(row))) header.unshift(languageImport(local, "unsafe", "unsafe"));
+    if (rows.some(([, row]) => !automatic(row))) {header.unshift(languageImport(local, "unsafe", "unsafe"));}
     return [...header, "", ...aliases, "", ...context.helpers, ...methods].join("\n");
 }
 
 export function readers(files, operations, info, resources, { support: folder, groups }) {
     const support = { bits: new Set(), writer: false };
     const directory = "src/" + folder + "/";
-    if (resources.length) files.set(directory + "handles.ts", tokenModule(resources, operations));
+    if (resources.length) {files.set(directory + "handles.ts", tokenModule(resources, operations));}
     files.set(directory + "fixed.ts", fixed);
 
     files.set(directory + "reader.ts", cursor);
     const response = ticketReader(info, operations.some(row => row.result.owners));
     files.set(directory + "response.ts", response);
-    if (info) files.set(directory + "report.ts", report(info));
+    if (info) {files.set(directory + "report.ts", report(info));}
     for (const [path, rows] of groups) {
         const depth = path.split("/").length - 1;
         const wire = (depth ? "../".repeat(depth) : "./") + folder + "/";
         files.set("src/" + path + ".ts", moduleText(rows, wire, resources, support));
     }
-    if (support.writer) files.set(directory + "writer.ts", writer);
+    if (support.writer) {files.set(directory + "writer.ts", writer);}
     return support.bits;
 }

@@ -10,14 +10,14 @@ type Value = Id<Ready>;
 
 class Every implements Merge<Local, Ready> {
     merge(this: mut<Every>, key: Key, left: Value | null, right: Value | null): Value | null {
-        if (left === null || right === null) return null;
+        if (left === null || right === null) {return null;}
         return new Id<Ready>(0);
     }
 }
 
 class Any implements Merge<Local, Ready> {
     merge(this: mut<Any>, key: Key, left: Value | null, right: Value | null): Value | null {
-        if (left !== null || right !== null) return new Id<Ready>(0);
+        if (left !== null || right !== null) {return new Id<Ready>(0);}
         return null;
     }
 }
@@ -37,14 +37,14 @@ export function alternatives(): boolean {
     ready.collect(facts, every);
     live.collect(facts, any);
     facts.undo(fork);
-    if (facts.get(x) === null) return false;
+    if (facts.get(x) === null) {return false;}
     facts.set(y, set);
     facts.set(y, null);
     facts.set(y, set);
     ready.collect(facts, every);
     live.collect(facts, any);
-    if (!ready.resume(facts) || facts.get(x) !== null || facts.get(y) !== null) return false;
-    if (!live.resume(facts) || facts.get(x) === null || facts.get(y) === null) return false;
+    if (!ready.resume(facts) || facts.get(x) !== null || facts.get(y) !== null) {return false;}
+    if (!live.resume(facts) || facts.get(x) === null || facts.get(y) === null) {return false;}
     facts.undo(0);
     return facts.get(x) === null && facts.get(y) === null;
 }
@@ -61,8 +61,8 @@ export function exits(): boolean {
     let inner = new Paths<Local, Ready>(facts.mark());
     facts.set(y, set);
     left.collect(facts, every);
-    if (inner.resume(facts) || facts.get(y) !== null || facts.get(x) === null) return false;
-    if (!left.resume(facts)) return false;
+    if (inner.resume(facts) || facts.get(y) !== null || facts.get(x) === null) {return false;}
+    if (!left.resume(facts)) {return false;}
     return facts.get(x) !== null && facts.get(y) !== null;
 }
 
@@ -81,9 +81,9 @@ export function rounds(): uint32 {
         facts.set(x, null);
         facts.set(y, set);
         rounds += 1;
-        if (!head.collect(facts, every)) break;
+        if (!head.collect(facts, every)) {break;}
     }
     head.resume(facts);
-    if (facts.get(x) !== null || facts.get(y) !== null) return 0;
+    if (facts.get(x) !== null || facts.get(y) !== null) {return 0;}
     return rounds;
 }

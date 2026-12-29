@@ -15,7 +15,7 @@ const modules = new Map(entries.map(entry => [entry.name, entry.module]));
 const modes = new Map(entries.map(entry => [entry.name, entry.parameters]));
 const bindings = methods.map(method => {
     const id = symbol(method);
-    if (!modules.has(id)) throw Error("Missing export " + id);
+    if (!modules.has(id)) {throw Error("Missing export " + id);}
     const output = method.result.replace(/^origins<(.+), this>$/, "$1").replace(/^borrow<(.+)>$/, "$1").replace(/ \| null$/, "");
     return {
         id, owner: method.owner, name: method.name, factory: method.factory, output, constant: method.constant, modes: modes.get(id),

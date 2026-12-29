@@ -10,12 +10,12 @@ class Writer {
 
 export function localText(count, piece) {
     let output = "";
-    for (let i = 0; i < count; i++) output += piece;
+    for (let i = 0; i < count; i++) {output += piece;}
     return Buffer.byteLength(output);
 }
 
 export function fieldText(count, piece) {
     const writer = new Writer();
-    for (let i = 0; i < count; i++) writer.put(piece);
+    for (let i = 0; i < count; i++) {writer.put(piece);}
     return Buffer.byteLength(writer.output);
 }

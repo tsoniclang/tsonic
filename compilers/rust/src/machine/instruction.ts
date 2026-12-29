@@ -11,13 +11,13 @@ import { Type } from "../tree/type.js";
 
 // The pointer case supplies the native pointee, not another address wrapper.
 export function representation(tree: mut<Tree>, row: Carrier, kind: Kind, element: Type, address: boolean): Type | null {
-    if (is<Block>(row.kind)) return new Type("tsonic_runtime::machine::Block", tree.types.add(element), null, null);
-    if (is<UnsafeCell>(row.kind)) return new Type("std::cell::UnsafeCell", tree.types.add(element), null, null);
+    if (is<Block>(row.kind)) {return new Type("tsonic_runtime::machine::Block", tree.types.add(element), null, null);}
+    if (is<UnsafeCell>(row.kind)) {return new Type("std::cell::UnsafeCell", tree.types.add(element), null, null);}
     return wordType(tree, kind, address ? element : null);
 }
 
 export function wordType(tree: mut<Tree>, kind: Kind, pointee: Type | null): Type | null {
-    if (pointee !== null) return new Type("std::sync::atomic::AtomicPtr", tree.types.add(pointee), null, null);
+    if (pointee !== null) {return new Type("std::sync::atomic::AtomicPtr", tree.types.add(pointee), null, null);}
     const name = atomicName(kind);
     return name === null ? null : new Type(name, null, null, null);
 }
@@ -68,9 +68,9 @@ export class Instruction implements ImplicitlyCopyable {
 
 export function instruction(target: MachineTarget, inputs: Run<Expression>, element: Element, place: string,
     growth: Growth | null): Instruction | null {
-    if (!validMachineShape(target, element.carrier, inputs.count)) return null;
+    if (!validMachineShape(target, element.carrier, inputs.count)) {return null;}
     const op = target.operation;
-    if (is<Atomic>(op) && !validWord(op, element.kind, element.address)) return null;
-    if ((cloneOf(op) === null) !== (growth === null)) return null;
+    if (is<Atomic>(op) && !validWord(op, element.kind, element.address)) {return null;}
+    if ((cloneOf(op) === null) !== (growth === null)) {return null;}
     return new Instruction(op, inputs, element, place, growth);
 }

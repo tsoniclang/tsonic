@@ -43,7 +43,7 @@ function first(program: Program, bodies: BodyList, number: uint32): OperationId 
     const order = written(code.body, code.body.root);
     for (let i: uint32 = 0; i < order.count(); i += 1) {
         const id = order.at(i);
-        if (code.reached(id)) return id;
+        if (code.reached(id)) {return id;}
     }
     return null;
 }
@@ -55,7 +55,7 @@ export function requests(program: Program, broker: BrokerEntries | null, reports
     if (events !== null) {
         const number = bodies.instance(events.eventOwner);
         const id = first(program, bodies, number);
-        if (id !== null) providers.operation(number, id, events.offer);
+        if (id !== null) {providers.operation(number, id, events.offer);}
     }
     if (broker !== null) {
         const number = bodies.instance(broker.readyWhile);
@@ -68,11 +68,11 @@ export function requests(program: Program, broker: BrokerEntries | null, reports
             providers.operation(number, id, broker.shutdown);
         }
     }
-    if (reports === null) return move(providers);
+    if (reports === null) {return move(providers);}
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const id = new Id<ExternalKey>(i);
         const role = program.external(id).rules.effects.runtime ?? "";
-        if (role === "failure.host") adapters.set(i, providers.adapter(id, reports.factory));
+        if (role === "failure.host") {adapters.set(i, providers.adapter(id, reports.factory));}
     }
     return move(providers);
 }
@@ -81,13 +81,13 @@ export function checkRequests(program: Program, selected: Selection, adapters: M
     for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
         const row = rowAt(selected.demand, i);
         const id = row.subject;
-        if (row.reason !== "External" || !is<Id<ExternalKey>>(id)) continue;
+        if (row.reason !== "External" || !is<Id<ExternalKey>>(id)) {continue;}
         const external = program.external(id);
         const role = external.rules.effects.runtime ?? "";
         if (role === "failure.detail" && (reports === null || !external.signature.result.same(reports.detail))) {
             return new Refusal("CSHARP_LINK", "Missing matching failure detail plan.", siteOf(program, row.origin));
         }
-        if (role !== "failure.host") continue;
+        if (role !== "failure.host") {continue;}
         if (reports === null || !adapters.has(id.position)) {
             return new Refusal("CSHARP_LINK", "Missing installed provider for " + role, siteOf(program, row.origin));
         }
@@ -105,7 +105,7 @@ export function providerProblem(program: Program, issue: ProviderIssue): Refusal
     for (let i: uint32 = 0; i < rowCount(issue.uses); i += 1) {
         const use = rowAt(issue.uses, i);
         const at = siteOf(program, use.site.origin);
-        if (first === null) first = at;
+        if (first === null) {first = at;}
         path.add(`${at.instance}/${at.source} at ${at.start} request ${use.request} for instance ${use.source.position}`);
     }
     return new Refusal("CSHARP_LINK", issue.reason + " " + path.join(" -> "), first);

@@ -34,7 +34,7 @@ function abandoned(link: mut<Link>, operation: TypeId): Method | null {
         const end = ending(link, operation, moved, null);
         add(link, body, end);
     }
-    if (body.count() === 0) return null;
+    if (body.count() === 0) {return null;}
     const empty = link.tree.parameters.run(new IdList<Parameter>());
     const block = link.tree.block(body);
     return new Method("__deinit__", conventionEnd, null, new Routine(empty, new Outcome(null, null), block, false, null));
@@ -42,13 +42,13 @@ function abandoned(link: mut<Link>, operation: TypeId): Method | null {
 
 // Delivery transfers the underlying result out of its last-owner wrapper.
 export function delivery(link: mut<Link>, result: TypeId, value: ExpressionId): ExpressionId {
-    if (!link.layout.releasing.requiresPlan(result)) return value;
+    if (!link.layout.releasing.requiresPlan(result)) {return value;}
     return method0(link.tree, value, "open");
 }
 
 // The function is closed over the result type, never over the submitting loop.
 function keep(link: mut<Link>, result: TypeId, value: ExpressionId, id: ExternalId): ExpressionId {
-    if (!link.layout.releasing.requiresPlan(result)) return value;
+    if (!link.layout.releasing.requiresPlan(result)) {return value;}
     const type = valueType(link, result);
     const name = link.tree.bindings.add(new Binding("value"));
     let inputs = new IdList<Parameter>();
@@ -106,7 +106,7 @@ function perform(link: mut<Link>, operation: TypeId, loop: ExpressionId | null, 
     let catchBody = new IdList<Statement>();
     add(link, catchBody, new Return(report));
     const handler = new Handler(failure, link.tree.block(catchBody));
-    if (last === null) return new Protect(block, handler, null);
+    if (last === null) {return new Protect(block, handler, null);}
     let protectedCall = new IdList<Statement>();
     add(link, protectedCall, new Protect(block, null, last));
     const guarded = link.tree.block(protectedCall);
@@ -117,7 +117,7 @@ function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: Ext
     let body = new IdList<Statement>();
     let loop: ExpressionId | null = null;
     if (link.layout.valueLooped(operation)) {
-        if (!link.layout.executor.previous()) throw new Error("A fresh worker is missing its checked launch");
+        if (!link.layout.executor.previous()) {throw new Error("A fresh worker is missing its checked launch");}
         const name = link.tree.bindings.add(new Binding("worker_loop"));
         const type = link.runtimeType(runtimeLoop);
         const maker = typeValue(link.tree, type);
@@ -151,7 +151,7 @@ function transfer(link: mut<Link>, id: ExternalId, operation: TypeId): Id<Bindin
     const run = runMethod(link, operation, answer, id);
     methods.append(link.tree.methods.add(run));
     const end = abandoned(link, operation);
-    if (end !== null) methods.append(link.tree.methods.add(end));
+    if (end !== null) {methods.append(link.tree.methods.add(end));}
     const name = link.tree.bindings.add(new Binding(concat("Transfer_", decimal(id.position))));
     const data = link.tree.fields.run(fields);
     const functions = link.tree.methods.run(methods);
@@ -183,9 +183,9 @@ export function boundedWorker(link: mut<Link>, id: ExternalId, operation: TypeId
 // The bridge and the constructor refer to the same module-local binding.
 export function workType(link: mut<Link>, work: ExpressionId): Id<Type> {
     const call = link.tree.expressions.at(work);
-    if (!is<Invoke>(call)) throw new Error("Expected a work constructor");
+    if (!is<Invoke>(call)) {throw new Error("Expected a work constructor");}
     const callee = link.tree.expressions.at(call.callee);
-    if (!is<Reference>(callee)) throw new Error("Expected a concrete work type");
+    if (!is<Reference>(callee)) {throw new Error("Expected a concrete work type");}
     const binding = callee.binding;
     return link.plain(binding);
 }

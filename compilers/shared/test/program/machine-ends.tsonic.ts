@@ -72,9 +72,9 @@ function call(types: mut<Types>, rows: mut<ProgramRows>, item: TypeId, action: s
     let args = new IdList<TypeRow>();
     args.append(item);
     const block = types.library(kindBlock, args);
-    if (action === "End") return new MachineTarget(new Storage(new End()), block, null);
-    if (action === "Take") return new MachineTarget(new Storage(new Take()), block, null);
-    if (action === "Transfer") return new MachineTarget(new Storage(new Transfer()), block, null);
+    if (action === "End") {return new MachineTarget(new Storage(new End()), block, null);}
+    if (action === "Take") {return new MachineTarget(new Storage(new Take()), block, null);}
+    if (action === "Transfer") {return new MachineTarget(new Storage(new Transfer()), block, null);}
     if (action === "Cell") {
         const cell = types.library(kindUnsafeCell, args);
         const part = rows.parts.add(new PayloadPart(item));
@@ -123,8 +123,8 @@ export function endDemand(action: string): uint32 {
     const calls = new Invocations(program, scope, index, null);
     const reached = calls.executorDemand();
     let bits: uint32 = 0;
-    if (index.body(1)) bits += 1;
-    if (index.external(new Id<ExternalKey>(0))) bits += 2;
-    if (reached.body(0)) bits += 4;
+    if (index.body(1)) {bits += 1;}
+    if (index.external(new Id<ExternalKey>(0))) {bits += 2;}
+    if (reached.body(0)) {bits += 4;}
     return bits;
 }

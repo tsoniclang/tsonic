@@ -22,16 +22,16 @@ test("generated modules keep their structure and their names", () => {
     const shapes = parsed(texts);
     modules.forEach((items, seed) => {
         const actual = JSON.stringify(shapes[seed]), wanted = JSON.stringify(expected(items));
-        if (actual === wanted) return;
+        if (actual === wanted) {return;}
         let place = 0;
-        while (actual[place] === wanted[place]) place += 1;
+        while (actual[place] === wanted[place]) {place += 1;}
         assert.fail("seed " + (seed + 1) + ": " + [actual, wanted].map(text => text.slice(Math.max(0, place - 60), place + 60)).join("\n") + "\n" + texts[seed]);
     });
 });
 
 test("every pair of operators keeps its grouping", () => {
     const [a, b, c] = [1, 2, 3].map(integer), rows = [];
-    for (const outer of binary) for (const inner of binary) rows.push(op(outer, op(inner, a, b), c), op(outer, a, op(inner, b, c)));
+    for (const outer of binary) {for (const inner of binary) {rows.push(op(outer, op(inner, a, b), c), op(outer, a, op(inner, b, c)));}}
     const shapes = parsed(rows.map(row => print(api, [constant(row)])));
     rows.forEach((row, index) => assert.deepEqual(shapes[index], expected([constant(row)]), line(row)));
 });
@@ -42,13 +42,13 @@ test("parentheses appear only where they are needed", () => {
         [op("<", op("<", a, b), c), "(1 < 2) < 3"], [op("and", op("<", a, b), op("or", a, b)), "1 < 2 and (1 or 2)"],
         [{ kind: "unary", operator: "not", operand: op("==", a, b) }, "not 1 == 2"], [{ kind: "unary", operator: "-", operand: { ...integer(0xffffffff), high: 0xffffffff, signed: true } }, "--1"],
         [{ kind: "choice", test: a, yes: { kind: "choice", test: a, yes: b, no: c }, no: { kind: "choice", test: a, yes: b, no: c } }, "(2 if 1 else 3) if 1 else 2 if 1 else 3"]];
-    for (const [row, text] of texts) assert.equal(line(row), text);
+    for (const [row, text] of texts) {assert.equal(line(row), text);}
 });
 
 test("a long chain needs no stack", () => {
     const b = api.createBuilder(), id = api.nameBinding(b, "a");
     let left = api.reference(b, id);
-    for (let count = 0; count < 200000; count += 1) left = api.binary(b, "+", left, api.reference(b, id));
+    for (let count = 0; count < 200000; count += 1) {left = api.binary(b, "+", left, api.reference(b, id));}
     api.constantItem(b, id, "Int32", left);
     assert.equal(api.print(b), "comptime a: Int32 = a" + " + a".repeat(200000) + "\n");
 });
@@ -60,7 +60,7 @@ function computed(r, inputs, truth, depth) {
     const number = () => computed(r, inputs, false, depth + 1), decision = () => computed(r, inputs, true, depth + 1);
     if (depth > 6 || r.chance(15)) {
         const input = r.pick(inputs), other = r.pick(inputs);
-        if (truth) return { row: op("<", { kind: "reference", binding: input.binding }, { kind: "reference", binding: other.binding }), value: input.value < other.value };
+        if (truth) {return { row: op("<", { kind: "reference", binding: input.binding }, { kind: "reference", binding: other.binding }), value: input.value < other.value };}
         return { row: { kind: "reference", binding: input.binding }, value: input.value };
     }
     if (truth) {
@@ -113,10 +113,10 @@ test("Mojo reads names, texts and numbers as they are meant", () => {
     const floats = [], integers = [];
     while (floats.length < 400) {
         const row = { kind: "float", high: r.next(), low: r.next(), single: floats.length % 2 === 1 };
-        if (Number.isFinite(floatValue(row))) floats.push(row);
+        if (Number.isFinite(floatValue(row))) {floats.push(row);}
     }
     floats.push(...[[0, 0], [0x80000000, 0], [0, 1], [0x7fefffff, 0xffffffff]].map(([high, low]) => ({ kind: "float", high, low, single: false })));
-    for (const signed of [true, false]) for (const high of [0, 0x7fffffff, 0x80000000, 0xffffffff]) for (const low of [0, 1, 0xffffffff]) integers.push({ kind: "integer", high, low, signed });
+    for (const signed of [true, false]) {for (const high of [0, 0x7fffffff, 0x80000000, 0xffffffff]) {for (const low of [0, 1, 0xffffffff]) {integers.push({ kind: "integer", high, low, signed });}}}
     const text = value => print(api, [constant(value)]).trimEnd().split(" = ").slice(1).join(" = ");
     const more = [...texts.map(value => "    for b in String(" + text({ kind: "text", value }) + ").as_bytes(): print(b, end=\" \")\n    print()"),
         ...floats.map(row => "    print(" + (row.single ? "Float32" : "Float64") + "(" + text(row) + ").to_bits())"),
@@ -260,7 +260,7 @@ test("a typed visitor keeps read and change captures distinct and scopes its par
     const name = text => api.nameBinding(b, text), ref = id => api.reference(b, id);
     const param = (how, id) => api.gatherParameter(b, how, id, "Int32");
     const call = (id, ...values) => {
-        for (const value of values) api.gatherValue(b, value);
+        for (const value of values) {api.gatherValue(b, value);}
         return api.invoke(b, ref(id));
     };
     const statement = id => api.gatherStatement(b, id);

@@ -19,10 +19,10 @@ function interval(code: Verified, scope: ScopeId, start: StartId): ScopeExit | n
     let empty: ScopeExit | null = null;
     for (let i: uint32 = 0; i < exits.count; i += 1) {
         const exit = code.exit(code.at(exits, i));
-        if (!exit.scope.same(scope)) continue;
+        if (!exit.scope.same(scope)) {continue;}
         const first = exit.first;
         const after = exit.after;
-        if (first !== null && (after === null || !after.same(first))) return exit;
+        if (first !== null && (after === null || !after.same(first))) {return exit;}
         empty = exit;
     }
     return empty;
@@ -37,10 +37,10 @@ export function needsCase(routes: Routes, scope: ScopeId, region: Region): boole
         const exits = code.exits(rowAt(region.cases, i).starts.at(0));
         for (let j: uint32 = 0; j < exits.count && !active; j += 1) {
             const row = code.exit(code.at(exits, j));
-            if (!row.scope.same(scope)) continue;
+            if (!row.scope.same(scope)) {continue;}
             const after = row.after;
             for (let id = row.first; id !== null; id = code.action(id).then) {
-                if (after !== null && after.same(id)) break;
+                if (after !== null && after.same(id)) {break;}
                 if (material(routes.flags.source, routes.flags.projection, id)) {
                     active = true;
                     break;
@@ -48,19 +48,19 @@ export function needsCase(routes: Routes, scope: ScopeId, region: Region): boole
             }
         }
     }
-    if (!active) return false;
+    if (!active) {return false;}
     let first: ScopeExit | null = null;
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
         const exit = interval(code, scope, rowAt(region.cases, i).starts.at(0));
-        if (exit === null) continue;
-        if (first === null) first = exit;
+        if (exit === null) {continue;}
+        if (first === null) {first = exit;}
         else {
             const a = first.first;
             const b = exit.first;
-            if (a === null ? b !== null : b === null || !a.same(b)) return true;
+            if (a === null ? b !== null : b === null || !a.same(b)) {return true;}
             const x = first.after;
             const y = exit.after;
-            if (x === null ? y !== null : y === null || !x.same(y)) return true;
+            if (x === null ? y !== null : y === null || !x.same(y)) {return true;}
         }
     }
     return false;
@@ -71,11 +71,11 @@ export function needsCase(routes: Routes, scope: ScopeId, region: Region): boole
 function straight(frame: Frame, body: IdList<Statement>): boolean {
     for (let i: uint32 = 0; i < body.count(); i += 1) {
         const row = frame.link.tree.statementAt(body.at(i));
-        if (!is<Constant | Variable>(row)) return false;
+        if (!is<Constant | Variable>(row)) {return false;}
         const value = is<Constant>(row) ? row.value : row.value;
-        if (value === null) continue;
+        if (value === null) {continue;}
         const expression = frame.link.tree.expressions.at(value);
-        if (!is<Reference | Arrow | IntegerLiteral | TextLiteral | TruthLiteral | WideLiteral | FloatLiteral | Keyword>(expression)) return false;
+        if (!is<Reference | Arrow | IntegerLiteral | TextLiteral | TruthLiteral | WideLiteral | FloatLiteral | Keyword>(expression)) {return false;}
     }
     return true;
 }
@@ -88,11 +88,11 @@ export function protect(frame: mut<Frame>, routes: Routes, open: Open, region: R
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
         const row = rowAt(region.cases, i);
         // A failed end in this finally selects only enclosing scopes.
-        if (open.state !== null && frame.labels.lookup(open.state.position, row.answer.route.position) === null) continue;
+        if (open.state !== null && frame.labels.lookup(open.state.position, row.answer.route.position) === null) {continue;}
         const work = crossed(frame, routes, row.starts.at(0), open.scope);
-        if (work.count() === 0) continue;
+        if (work.count() === 0) {continue;}
         if (open.state === null) {
-            for (let j: uint32 = 0; j < work.count(); j += 1) end.append(work.at(j));
+            for (let j: uint32 = 0; j < work.count(); j += 1) {end.append(work.at(j));}
             break;
         }
         const selector = reference(frame.link.tree, open.state);
@@ -103,12 +103,12 @@ export function protect(frame: mut<Frame>, routes: Routes, open: Open, region: R
     }
     frame.link.tree.from(mark);
     if (end.count() === 0) {
-        for (let i: uint32 = 0; i < body.count(); i += 1) frame.include(body.at(i));
+        for (let i: uint32 = 0; i < body.count(); i += 1) {frame.include(body.at(i));}
         return;
     }
     if (straight(frame, body)) {
-        for (let i: uint32 = 0; i < body.count(); i += 1) frame.include(body.at(i));
-        for (let i: uint32 = 0; i < end.count(); i += 1) frame.include(end.at(i));
+        for (let i: uint32 = 0; i < body.count(); i += 1) {frame.include(body.at(i));}
+        for (let i: uint32 = 0; i < end.count(); i += 1) {frame.include(end.at(i));}
         return;
     }
     const inside = frame.link.tree.block(body);

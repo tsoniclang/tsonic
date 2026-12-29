@@ -26,7 +26,7 @@ export class ReadableEndpoint {
     }
 
     close(): void {
-        if (this.closed.load()) return;
+        if (this.closed.load()) {return;}
         this.closed.store(true);
         this.source.close();
     }
@@ -55,7 +55,7 @@ export class WritableEndpoint {
     }
 
     close(): void {
-        if (this.closed.load()) return;
+        if (this.closed.load()) {return;}
         this.closed.store(true);
         this.sink.close();
     }

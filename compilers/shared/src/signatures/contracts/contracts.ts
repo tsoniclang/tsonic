@@ -54,13 +54,13 @@ class ClaimGroup {
     count(): uint32 { return this.rest === null ? 1 : 1 + this.rest.count(); }
 
     position(slot: uint32): uint32 {
-        if (slot === 0) return this.first;
-        if (this.rest === null) invalidRange("Invalid interface claim");
+        if (slot === 0) {return this.first;}
+        if (this.rest === null) {invalidRange("Invalid interface claim");}
         return this.rest.at(slot - 1);
     }
 
     append(this: mut<ClaimGroup>, position: uint32, limit: uint32): void {
-        if (this.rest === null) this.rest = new Uint32Vector(limit);
+        if (this.rest === null) {this.rest = new Uint32Vector(limit);}
         this.rest.append(position);
     }
 }
@@ -77,11 +77,11 @@ class WrittenClaim implements ImplicitlyCopyable {
 
 // The class or the interface around a method, whose type `this` a bound of the method can name.
 function selfOf(bindings: Bindings, types: Types, formation: SignatureFormation, receiver: TypeId): TypeId | null {
-    if (!types.kind(receiver).same(kindVariable)) return null;
+    if (!types.kind(receiver).same(kindVariable)) {return null;}
     const declaration = types.variable(receiver).declaration;
     const parent = bindings.parent(declaration);
     const declaring = bindings.syntax().production(bindings.definition(declaration));
-    if (parent === null || beside(declaring)) return null;
+    if (parent === null || beside(declaring)) {return null;}
     return formation.annotations.get(bindings.definition(parent));
 }
 
@@ -89,17 +89,17 @@ function selfOf(bindings: Bindings, types: Types, formation: SignatureFormation,
 function writtenAsType(bindings: Bindings, bound: NodeId): boolean {
     const syntax = bindings.syntax();
     const form = syntax.production(bound);
-    if (is<UnionType>(form)) return true;
-    if (is<TypeSequence>(form)) return form.role.same(sequenceRecord);
+    if (is<UnionType>(form)) {return true;}
+    if (is<TypeSequence>(form)) {return form.role.same(sequenceRecord);}
     const head = headOf(syntax, bound);
-    if (bindings.coreType(head) !== null) return false;
+    if (bindings.coreType(head) !== null) {return false;}
     const source = bindings.sourceType(head);
     return source !== null && is<TypeAlias>(syntax.production(typeSource(source).site));
 }
 
 function headerOf(formation: SignatureFormation, declaration: NodeId): TypeId {
     const contract = formation.annotations.get(declaration);
-    if (contract === null) throw new Error("Missing interface header");
+    if (contract === null) {throw new Error("Missing interface header");}
     return contract;
 }
 
@@ -112,11 +112,11 @@ function join(types: Types, record: TypeId, fields: mut<RecordFields>): boolean 
         const type = types.argument(record, position);
         let found = false;
         for (let at: uint32 = 0; at < known; at += 1) {
-            if (fields.names.at(at) !== name) continue;
+            if (fields.names.at(at) !== name) {continue;}
             found = true;
-            if (!fields.type(at).same(type)) same = false;
+            if (!fields.type(at).same(type)) {same = false;}
         }
-        if (!found) fields.append(name, type);
+        if (!found) {fields.append(name, type);}
     }
     return same;
 }
@@ -138,7 +138,7 @@ export class Contracts {
 
     atHead(head: NodeId): Contract {
         const index = this.heads.lookup(head.position, 0);
-        if (index === null) throw new Error("Missing contract head");
+        if (index === null) {throw new Error("Missing contract head");}
         return rowAt(this.claims, index);
     }
 
@@ -157,23 +157,23 @@ export class Contracts {
         const syntax = bindings.syntax();
         const receiver = written.receiver;
         const claim = written.site;
-        if (types.kind(receiver).same(kindVariable) && writtenAsType(bindings, claim)) return this.formed(bindings, types, formation, written, reports);
+        if (types.kind(receiver).same(kindVariable) && writtenAsType(bindings, claim)) {return this.formed(bindings, types, formation, written, reports);}
         const head = headOf(syntax, claim);
         const role = bindings.sourceType(head);
-        if (role === null) return true;
+        if (role === null) {return true;}
         const declaration = syntax.production(typeSource(role).site);
-        if (!is<Aggregate>(declaration) || !declaration.role.same(contractInterface)) return true;
+        if (!is<Aggregate>(declaration) || !declaration.role.same(contractInterface)) {return true;}
         const declared = syntax.span(bindings.nameNode(typeSource(role).owner));
         const site = syntax.span(claim);
         const arity = typeParameterCount(syntax, typeSource(role).site);
         const count = writtenCount(syntax, claim);
         const least = requiredCount(syntax, typeSource(role).site);
-        if (count !== 0 && arity === 0) return reports.report(Finding.difference(issueSIG04, syntax.span(head),
-            declared, "TypeConstructor", "Type"));
-        if (count > arity || count < least) return reports.report(Finding.difference(issueSIG03, site, declared, count < least ? least : arity, count));
+        if (count !== 0 && arity === 0) {return reports.report(Finding.difference(issueSIG04, syntax.span(head),
+            declared, "TypeConstructor", "Type"));}
+        if (count > arity || count < least) {return reports.report(Finding.difference(issueSIG03, site, declared, count < least ? least : arity, count));}
         const self = selfOf(bindings, types, formation, receiver);
         const argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
-        if (argumentsList === null) return !reports.stopped();
+        if (argumentsList === null) {return !reports.stopped();}
         const match = new Implementation(headerOf(formation, typeSource(role).site), receiver);
         const environment = formation.substitutions.implementation(types, match, argumentsList, reports, site);
         return environment === null ? !reports.stopped() : this.add(syntax, written, environment, reports);
@@ -183,9 +183,9 @@ export class Contracts {
     private formed(this: mut<Contracts>, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         written: WrittenClaim, reports: mut<Reports>): boolean {
         const type = formation.formedBound(bindings, written.site);
-        if (type === null || !types.kind(type).same(kindInterface)) return true;
+        if (type === null || !types.kind(type).same(kindInterface)) {return true;}
         let argumentsList = new IdList<TypeRow>();
-        for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) argumentsList.append(types.argument(type, slot));
+        for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) {argumentsList.append(types.argument(type, slot));}
         const match = new Implementation(headerOf(formation, bindings.definition(types.nominalOwner(type))), written.receiver);
         const syntax = bindings.syntax();
         const environment = formation.substitutions.implementation(types, match, argumentsList, reports, syntax.span(written.site));
@@ -197,15 +197,15 @@ export class Contracts {
         const claim = written.site;
         const head = headOf(syntax, claim);
         const duplicate = this.instances.insert(receiver.position, environment.scope, claim.position);
-        if (duplicate !== null) return reports.report(Finding.plain(issueBIND01,
-            syntax.span(claim), syntax.span(new Id<Node>(duplicate))));
+        if (duplicate !== null) {return reports.report(Finding.plain(issueBIND01,
+            syntax.span(claim), syntax.span(new Id<Node>(duplicate))));}
         const position = rowCount(this.claims);
-        if (this.heads.insert(head.position, 0, position) !== null) throw new Error("Duplicate contract head");
+        if (this.heads.insert(head.position, 0, position) !== null) {throw new Error("Duplicate contract head");}
         appendRow(this.claims, new Contract(claim, head, receiver, environment));
         const next = rowCount(this.groups);
         const known = this.byType.insert(receiver.position, 0, next);
-        if (known === null) appendRow(this.groups, new ClaimGroup(position));
-        else editRow(this.groups, known).append(position, syntax.count());
+        if (known === null) {appendRow(this.groups, new ClaimGroup(position));}
+        else {editRow(this.groups, known).append(position, syntax.count());}
         return true;
     }
 
@@ -221,24 +221,24 @@ export class Contracts {
         let first: NodeId | null = null;
         for (let slot: uint32 = 0; slot < boundCount(syntax, binder); slot += 1) {
             const bound = boundAt(syntax, binder, slot);
-            if (!writtenAsType(bindings, bound)) continue;
+            if (!writtenAsType(bindings, bound)) {continue;}
             const type = formation.boundType(bindings, types, bound, self, reports);
-            if (reports.stopped()) return false;
+            if (reports.stopped()) {return false;}
             // `signatures/inputs/numeric-bounds` has the set already.
-            if (type === null || scalars || types.kind(type).same(kindInterface)) continue;
+            if (type === null || scalars || types.kind(type).same(kindInterface)) {continue;}
             if (!types.kind(type).same(kindRecord)) {
-                if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
+                if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) {return false;}
                 continue;
             }
-            if (!reports.admitWork(chargeConformance, types.argumentCount(type) * (fields.count() + 1), syntax.span(bound))) return false;
+            if (!reports.admitWork(chargeConformance, types.argumentCount(type) * (fields.count() + 1), syntax.span(bound))) {return false;}
             const related = first;
-            if (first === null) first = bound;
-            if (join(types, type, fields) || related === null) continue;
-            if (!reports.report(Finding.plain(issueBIND01, syntax.span(bound), syntax.span(related)))) return false;
+            if (first === null) {first = bound;}
+            if (join(types, type, fields) || related === null) {continue;}
+            if (!reports.report(Finding.plain(issueBIND01, syntax.span(bound), syntax.span(related)))) {return false;}
         }
-        if (fields.count() === 0) return true;
+        if (fields.count() === 0) {return true;}
         const record = types.record(fields, reports, syntax.span(binder));
-        if (record === null) return !reports.stopped();
+        if (record === null) {return !reports.stopped();}
         const parameter = types.variable(variable);
         types.bounds.declareShape(parameter.declaration, parameter.position, record);
         return true;
@@ -249,10 +249,10 @@ export class Contracts {
         written: WrittenClaim, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const binder = written.site;
-        if (!this.shape(bindings, types, formation, written, reports)) return false;
+        if (!this.shape(bindings, types, formation, written, reports)) {return false;}
         for (let slot: uint32 = 0; slot < boundCount(syntax, binder); slot += 1) {
             const claim = new WrittenClaim(written.receiver, boundAt(syntax, binder, slot));
-            if (!this.record(bindings, types, formation, claim, reports)) return false;
+            if (!this.record(bindings, types, formation, claim, reports)) {return false;}
         }
         return true;
     }
@@ -266,25 +266,25 @@ export class Contracts {
             for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
                 const binder = syntax.child(parameters, position);
                 const variable = formation.annotations.get(binder);
-                if (variable === null) throw new Error("Missing parameter declaration");
-                if (!this.bounded(bindings, types, formation, new WrittenClaim(variable, binder), reports)) return false;
+                if (variable === null) {throw new Error("Missing parameter declaration");}
+                if (!this.bounded(bindings, types, formation, new WrittenClaim(variable, binder), reports)) {return false;}
                 const list = entriesOf(syntax, binder);
                 const owner = types.variable(variable).declaration;
-                if (list === null || !types.bounds.hasEntries(owner, position)) continue;
+                if (list === null || !types.bounds.hasEntries(owner, position)) {continue;}
                 for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
                     const entry = types.bounds.entry(owner, position, slot);
                     const hidden = types.parameter(owner, entry);
-                    if (!this.bounded(bindings, types, formation, new WrittenClaim(hidden, syntax.child(list, slot)), reports)) return false;
+                    if (!this.bounded(bindings, types, formation, new WrittenClaim(hidden, syntax.child(list, slot)), reports)) {return false;}
                 }
             }
         }
         const declaration = syntax.production(definition);
-        if (!is<Aggregate>(declaration) || declaration.header.implementations === null) return true;
+        if (!is<Aggregate>(declaration) || declaration.header.implementations === null) {return true;}
         const list = declaration.header.implementations.of(definition);
         const receiver = formation.annotations.get(definition);
-        if (receiver === null) throw new Error("Missing class header");
+        if (receiver === null) {throw new Error("Missing class header");}
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
-            if (!this.record(bindings, types, formation, new WrittenClaim(receiver, syntax.child(list, slot)), reports)) return false;
+            if (!this.record(bindings, types, formation, new WrittenClaim(receiver, syntax.child(list, slot)), reports)) {return false;}
         }
         return true;
     }
@@ -314,7 +314,7 @@ export class Offered {
     }
 
     add(this: mut<Offered>, type: TypeId, site: NodeId): void {
-        for (let i: uint32 = 0; i < this.types.count(); i += 1) if (this.types.at(i).same(type)) return;
+        for (let i: uint32 = 0; i < this.types.count(); i += 1) {if (this.types.at(i).same(type)) {return;}}
         this.types.append(type);
         this.sites.append(site);
     }
@@ -345,20 +345,20 @@ export class ClaimSearch {
         const site = this.site;
         const expected = required.environment;
         const count = expected.count;
-        if (!reports.admitWork(chargeConformance, count, site)) return null;
+        if (!reports.admitWork(chargeConformance, count, site)) {return null;}
         let wanted = new IdList<TypeRow>();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const term = types.substitutionArgument(expected, slot);
             const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
-            if (outer === null) return null;
+            if (outer === null) {return null;}
             const argument = context === null ? outer : substitutions.project(types, context, outer, reports, site);
-            if (argument === null) return null;
+            if (argument === null) {return null;}
             wanted.append(argument);
         }
         if (types.kind(actual).same(kindInterface)) {
-            if (types.nominalOwner(actual).position !== expected.owner.position) return null;
+            if (types.nominalOwner(actual).position !== expected.owner.position) {return null;}
             for (let slot: uint32 = 0; slot < count; slot += 1) {
-                if (types.argument(actual, slot).position !== wanted.at(slot).position) return null;
+                if (types.argument(actual, slot).position !== wanted.at(slot).position) {return null;}
             }
             return required.head;
         }
@@ -368,15 +368,15 @@ export class ClaimSearch {
     matching(this: mut<ClaimSearch>, receiver: TypeId, actual: TypeId, owner: DeclarationId,
         argumentsList: TypeList, patterns: boolean): NodeId | null {
         const group = this.claims.groupIndex(receiver);
-        if (group === null) return null;
+        if (group === null) {return null;}
         const asked = new Asked(actual, argumentsList, patterns);
         const count = this.claims.group(group).count();
         for (let index: uint32 = 0; index < count; index += 1) {
-            if (!this.reports.admitWork(chargeConformance, 1, this.site)) return null;
+            if (!this.reports.admitWork(chargeConformance, 1, this.site)) {return null;}
             const claim = this.claims.inGroup(this.claims.group(group), index);
-            if (claim.environment.owner.position !== owner.position) continue;
-            if (this.compatible(asked, claim.environment)) return claim.head;
-            if (this.reports.stopped()) return null;
+            if (claim.environment.owner.position !== owner.position) {continue;}
+            if (this.compatible(asked, claim.environment)) {return claim.head;}
+            if (this.reports.stopped()) {return null;}
         }
         return null;
     }
@@ -385,12 +385,12 @@ export class ClaimSearch {
     offered(this: mut<ClaimSearch>, receiver: TypeId, actual: TypeId, owner: DeclarationId): Offered {
         let found = new Offered();
         const group = this.claims.groupIndex(receiver);
-        if (group === null) return move(found);
+        if (group === null) {return move(found);}
         const count = this.claims.group(group).count();
         for (let index: uint32 = 0; index < count; index += 1) {
-            if (!this.reports.admitWork(chargeConformance, 1, this.site)) return move(found);
+            if (!this.reports.admitWork(chargeConformance, 1, this.site)) {return move(found);}
             const claim = this.claims.inGroup(this.claims.group(group), index);
-            if (claim.environment.owner.same(owner)) this.offer(found, actual, claim);
+            if (claim.environment.owner.same(owner)) {this.offer(found, actual, claim);}
         }
         return move(found);
     }
@@ -405,7 +405,7 @@ export class ClaimSearch {
             const written = types.substitutionArgument(claim.environment, slot);
             const type = types.kind(actual).same(kindNominal) ? substitutions.member(types, actual, written, reports, site)
                 : written;
-            if (type === null) return;
+            if (type === null) {return;}
             items.append(type);
         }
         found.add(types.nominal(claim.environment.owner, items, kindInterface), claim.site);
@@ -419,17 +419,17 @@ export class ClaimSearch {
         const actual = asked.actual;
         const count = asked.inputs.count();
         const nominal = types.kind(actual).same(kindNominal);
-        if (!reports.admitWork(chargeConformance, count, site)) return false;
+        if (!reports.admitWork(chargeConformance, count, site)) {return false;}
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const wanted = asked.inputs.at(slot);
             const template = types.substitutionArgument(candidate, slot);
             const provided = nominal ? substitutions.member(types, actual, template, reports, site)
                 : template;
-            if (provided === null) return false;
-            if (provided.position === wanted.position) continue;
-            if (!asked.patterns || (!types.patterned(wanted) && !types.patterned(provided))) return false;
+            if (provided === null) {return false;}
+            if (provided.position === wanted.position) {continue;}
+            if (!asked.patterns || (!types.patterned(wanted) && !types.patterned(provided))) {return false;}
             const match = matchPattern(types, provided, wanted, reports, site);
-            if (match === null || !match.possible()) return false;
+            if (match === null || !match.possible()) {return false;}
         }
         return true;
     }
@@ -442,34 +442,34 @@ export class ClaimSearch {
         let reports: mut<Reports> = this.reports;
         const site = this.site;
         const candidateGroup = claims.groupIndex(candidate);
-        if (candidateGroup === null) return true;
+        if (candidateGroup === null) {return true;}
         const requiredGroup = claims.groupIndex(required);
-        if (requiredGroup === null) return false;
+        if (requiredGroup === null) {return false;}
         const added = claims.group(candidateGroup);
         const offered = claims.group(requiredGroup);
         for (let slot: uint32 = 0; slot < added.count(); slot += 1) {
-            if (!reports.admitWork(chargeConformance, 1, site)) return false;
+            if (!reports.admitWork(chargeConformance, 1, site)) {return false;}
             const extra = claims.inGroup(added, slot).environment;
             let found = false;
             for (let position: uint32 = 0; position < offered.count(); position += 1) {
-                if (!reports.admitWork(chargeConformance, 1, site)) return false;
+                if (!reports.admitWork(chargeConformance, 1, site)) {return false;}
                 const promise = claims.inGroup(offered, position).environment;
-                if (extra.owner.position !== promise.owner.position) continue;
+                if (extra.owner.position !== promise.owner.position) {continue;}
                 found = true;
                 for (let index: uint32 = 0; index < promise.count; index += 1) {
                     const argument = types.substitutionArgument(promise, index);
                     const applied = substitutions.project(types, parent, argument, reports, site);
-                    if (applied === null) return false;
+                    if (applied === null) {return false;}
                     const renamed = substitutions.project(types, rename, applied, reports, site);
-                    if (renamed === null) return false;
+                    if (renamed === null) {return false;}
                     if (renamed.position !== types.substitutionArgument(extra, index).position) {
                         found = false;
                         break;
                     }
                 }
-                if (found) break;
+                if (found) {break;}
             }
-            if (!found) return false;
+            if (!found) {return false;}
         }
         return true;
     }

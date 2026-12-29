@@ -14,8 +14,8 @@ import type { Type } from "../tree/type.js";
 // a physical copy and release pair at an owning handle factory.
 export function unmanaged(program: Program, layout: mut<Layout>, id: TypeId): Type | null {
     const type = layout.select(program, id);
-    if (type === null || (type.storage() && !backedElement(program, id, type)) || type.view || type.address || type.keyword === "void") return null;
-    if (is<Cleanup>(program.cleanup(id))) return null;
+    if (type === null || (type.storage() && !backedElement(program, id, type)) || type.view || type.address || type.keyword === "void") {return null;}
+    if (is<Cleanup>(program.cleanup(id))) {return null;}
     return type;
 }
 
@@ -36,12 +36,12 @@ export function argumentsOf(program: Program, layout: mut<Layout>, row: External
         const id = program.at(actuals, i);
         if (program.types.kind(id).same(kindStaticValue)) {
             const value = program.types.staticValue(id);
-            if (!value.kind.same(kindUInt32)) return null;
+            if (!value.kind.same(kindUInt32)) {return null;}
             args.values.add(value.bits.word3);
         } else {
             if (program.types.kind(id).same(kindCallable)) {
                 const name = delegateName(program, id);
-                if (name === null) return null;
+                if (name === null) {return null;}
                 args.types.add(name);
                 continue;
             }
@@ -50,7 +50,7 @@ export function argumentsOf(program: Program, layout: mut<Layout>, row: External
                 continue;
             }
             const part = unmanaged(program, layout, id);
-            if (part === null) return null;
+            if (part === null) {return null;}
             args.types.add(part.keyword);
         }
     }
@@ -64,19 +64,19 @@ export function arrayArguments(shapes: Shapes, row: External, element: TypeId | 
     const sig = row.signature;
     for (let i: uint32 = 0; i <= sig.inputs.count; i += 1) {
         const type = i === sig.inputs.count ? sig.result : program.input(program.at(sig.inputs, i)).type;
-        if (!program.types.kind(type).same(kindArray) || (element !== null && element.same(type))) continue;
+        if (!program.types.kind(type).same(kindArray) || (element !== null && element.same(type))) {continue;}
         const array = sequenceType(shapes, type);
-        if (array !== null) args.types.add(array.inlineStorage.isEmpty ? `global::System.Memory<${array.viewItem}>` : array.inlineStorage);
+        if (array !== null) {args.types.add(array.inlineStorage.isEmpty ? `global::System.Memory<${array.viewItem}>` : array.inlineStorage);}
     }
 }
 
 export function range(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
     const kind = program.types.kind(id);
-    if (!kind.same(kindSlice) && !kind.same(kindArray)) return null;
+    if (!kind.same(kindSlice) && !kind.same(kindArray)) {return null;}
     const item = unmanaged(program, layout, program.types.argument(id, 0));
     const type = layout.select(program, id);
-    if (item === null || type === null) return null;
-    if (!type.inlineStorage.isEmpty) return inlineArray(type, item);
+    if (item === null || type === null) {return null;}
+    if (!type.inlineStorage.isEmpty) {return inlineArray(type, item);}
     let result = new Transport(type, item, 0, `global::System.Memory<${item.keyword}>`);
     result.conversion = "Range";
     return result;
@@ -84,10 +84,10 @@ export function range(program: Program, layout: mut<Layout>, id: TypeId): Transp
 
 export function direct(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     const item = wide(layout.shapes, id) ? layout.select(program, id) : unmanaged(program, layout, id);
-    if (item === null || access.mutable()) return null;
+    if (item === null || access.mutable()) {return null;}
     let part = new Transport(item, item, 0, item.keyword);
-    if (item.block) part.conversion = "Descriptor";
-    if (access.read()) part.mode = "in ";
+    if (item.block) {part.conversion = "Descriptor";}
+    if (access.read()) {part.mode = "in ";}
     return part;
 }
 
@@ -99,16 +99,16 @@ function inlineArray(type: Type, item: Type): Transport {
 
 export function bufferResult(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
     const kind = program.types.kind(id);
-    if (!kind.same(kindArray) && !kind.same(kindList)) return null;
+    if (!kind.same(kindArray) && !kind.same(kindList)) {return null;}
     const scalar = unmanaged(program, layout, program.types.argument(id, 0));
     const block = layout.select(program, id);
-    if (scalar === null || block === null || block.policy !== null) return null;
-    if (!block.inlineStorage.isEmpty) return inlineArray(block, scalar);
+    if (scalar === null || block === null || block.policy !== null) {return null;}
+    if (!block.inlineStorage.isEmpty) {return inlineArray(block, scalar);}
     let result = new Transport(block, scalar, 0, scalar.keyword + "[]");
     result.conversion = "Adopt";
     if (kind.same(kindArray)) {
         const count = program.types.size(program.types.extent(id));
-        if (count === null) return null;
+        if (count === null) {return null;}
         result.extent = count;
     }
     return result;

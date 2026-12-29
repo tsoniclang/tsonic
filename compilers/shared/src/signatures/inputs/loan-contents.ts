@@ -54,29 +54,29 @@ export type Meeting = CertainLoan | ParameterUse | DeclaredUse;
 export function meet(bindings: Bindings, layouts: OriginLayouts, node: NodeId, parts: mut<IdList<Node>>): Meeting | null {
     const syntax = bindings.syntax();
     const data = syntax.production(node);
-    if (is<FunctionType>(data)) return new CertainLoan(valueMode);
-    if (is<GroupedType | QualifiedType>(data)) parts.append(syntax.child(node, 0));
-    else if (is<ArrayType>(data)) parts.append(data.element.of(node));
+    if (is<FunctionType>(data)) {return new CertainLoan(valueMode);}
+    if (is<GroupedType | QualifiedType>(data)) {parts.append(syntax.child(node, 0));}
+    else if (is<ArrayType>(data)) {parts.append(data.element.of(node));}
     else if (is<UnionType>(data)) {
-        for (let position: uint32 = 0; position < syntax.childCount(node); position += 1) parts.append(syntax.child(node, position));
+        for (let position: uint32 = 0; position < syntax.childCount(node); position += 1) {parts.append(syntax.child(node, position));}
     } else if (is<TypeSequence>(data)) {
         // Without names it is not a record, or one that has a finding.
-        if (layouts.sites.at(node) === null) return null;
+        if (layouts.sites.at(node) === null) {return null;}
         for (let position: uint32 = 0; position < syntax.childCount(node); position += 1) {
             parts.append(syntax.child(syntax.child(node, position), 1));
         }
-    } else return named(bindings, layouts, node, parts);
+    } else {return named(bindings, layouts, node, parts);}
     return null;
 }
 
 export function fieldMode(bindings: Bindings, annotation: NodeId): ResultMode {
     const syntax = bindings.syntax();
     let site = annotation;
-    while (is<GroupedType>(syntax.production(site))) site = syntax.child(site, 0);
+    while (is<GroupedType>(syntax.production(site))) {site = syntax.child(site, 0);}
     const form = syntax.production(site);
-    if (!is<TypeApplication>(form)) return valueMode;
+    if (!is<TypeApplication>(form)) {return valueMode;}
     const role = bindings.coreType(form.head.of(site));
-    if (role === null) return valueMode;
+    if (role === null) {return valueMode;}
     return role.isMutableAccess() ? mutableMode : role.isBorrowAccess() ? readMode : valueMode;
 }
 
@@ -92,16 +92,16 @@ function named(bindings: Bindings, layouts: OriginLayouts, node: NodeId, parts: 
         }
         const source = typeSource(target);
         const declaration = syntax.production(source.site);
-        if (is<Aggregate>(declaration) && declaration.role.same(contractInterface)) return new CertainLoan(valueMode);
+        if (is<Aggregate>(declaration) && declaration.role.same(contractInterface)) {return new CertainLoan(valueMode);}
         return new DeclaredUse(source.owner, node);
     }
     const role = bindings.coreType(head);
-    if (role === null) return null;
-    if (role.isBorrowAccess()) return new CertainLoan(readMode);
-    if (role.isMutableAccess()) return new CertainLoan(mutableMode);
+    if (role === null) {return null;}
+    if (role.isBorrowAccess()) {return new CertainLoan(readMode);}
+    if (role.isMutableAccess()) {return new CertainLoan(mutableMode);}
     const inside = insideOf(bindings, node);
-    if (inside !== null) parts.append(inside);
-    else if ((role.isOriginContract() || role.isOwnedAccess() || role.isOnce()) && syntax.childCount(node) > 1) parts.append(syntax.child(node, 1));
+    if (inside !== null) {parts.append(inside);}
+    else if ((role.isOriginContract() || role.isOwnedAccess() || role.isOnce()) && syntax.childCount(node) > 1) {parts.append(syntax.child(node, 1));}
     return null;
 }
 
@@ -109,9 +109,9 @@ function named(bindings: Bindings, layouts: OriginLayouts, node: NodeId, parts: 
 export function insideOf(bindings: Bindings, node: NodeId): NodeId | null {
     const syntax = bindings.syntax();
     const data = syntax.production(node);
-    if (!is<TypeApplication>(data)) return null;
+    if (!is<TypeApplication>(data)) {return null;}
     const role = bindings.coreType(data.head.of(node));
-    if (role === null || !role.isLibrary()) return null;
+    if (role === null || !role.isLibrary()) {return null;}
     const at = insideAt(libraryKind(role));
     return at === null || syntax.childCount(node) <= at + 1 ? null : syntax.child(node, at + 1);
 }
@@ -130,7 +130,7 @@ export class Given implements ImplicitlyCopyable {
 
 // Null if nothing stands for it, because the use or the default has a finding.
 export function givenAt(syntax: Syntax, layouts: OriginLayouts, use: NodeId, binder: NodeId, slot: uint32): Given | null {
-    if (slot < writtenCount(syntax, use)) return new Given(syntax.child(use, slot + 1), false);
+    if (slot < writtenCount(syntax, use)) {return new Given(syntax.child(use, slot + 1), false);}
     const written = layouts.defaultNode(binder);
     return written === null ? null : new Given(written, true);
 }
@@ -192,25 +192,25 @@ class Discovery {
 
     // A node of a default is visited in each frame that reads it.
     visit(this: mut<Discovery>, site: Site): void {
-        if (this.seen.insert(site.node.position, site.frame, 0) === null) appendRow(this.pending, site);
+        if (this.seen.insert(site.node.position, site.frame, 0) === null) {appendRow(this.pending, site);}
     }
 
     // Visits what stands for this parameter at a use in the owner.
     private given(this: mut<Discovery>, syntax: Syntax, layouts: OriginLayouts, use: Site, binder: NodeId, slot: uint32): void {
         const given = givenAt(syntax, layouts, use.node, binder, slot);
-        if (given === null) return;
+        if (given === null) {return;}
         if (!given.omitted) {
             this.visit(new Site(use.owner, given.node, use.frame));
             return;
         }
         const next = rowCount(this.frames);
         const known = this.framed.insert(use.node.position, use.frame, next);
-        if (known === null) appendRow(this.frames, new Frame(use.node, use.frame));
+        if (known === null) {appendRow(this.frames, new Frame(use.node, use.frame));}
         this.visit(new Site(use.owner, given.node, (known ?? next) + 1));
     }
 
     private note(this: mut<Discovery>, owner: DeclarationId, grown: boolean): void {
-        if (grown) this.changed.append(owner);
+        if (grown) {this.changed.append(owner);}
     }
 
     // False if the work is not admitted.
@@ -220,27 +220,27 @@ class Discovery {
         while (true) {
             if (rowCount(this.pending) !== 0) {
                 const site = popRow(this.pending);
-                if (!reports.admitWork(chargeHeaders, 1, syntax.span(site.node))) return false;
+                if (!reports.admitWork(chargeHeaders, 1, syntax.span(site.node))) {return false;}
                 parts.clear();
                 const meeting = meet(bindings, layouts, site.node, parts);
-                for (let position: uint32 = 0; position < parts.count(); position += 1) this.visit(new Site(site.owner, parts.at(position), site.frame));
-                if (meeting !== null) this.meeting(syntax, layouts, site, meeting);
+                for (let position: uint32 = 0; position < parts.count(); position += 1) {this.visit(new Site(site.owner, parts.at(position), site.frame));}
+                if (meeting !== null) {this.meeting(syntax, layouts, site, meeting);}
             } else if (this.changed.count() !== 0) {
                 const owner = this.changed.pop();
                 let next = this.firsts.at(owner.position);
                 while (next !== 0) {
                     const naming: Naming = rowAt(this.namings, next - 1);
-                    if (!reports.admitWork(chargeHeaders, 1, syntax.span(naming.site.node))) return false;
+                    if (!reports.admitWork(chargeHeaders, 1, syntax.span(naming.site.node))) {return false;}
                     this.pass(syntax, layouts, owner, naming.site);
                     next = naming.next;
                 }
-            } else return true;
+            } else {return true;}
         }
     }
 
     private meeting(this: mut<Discovery>, syntax: Syntax, layouts: mut<OriginLayouts>, site: Site, meeting: Meeting): void {
         const owner = site.owner;
-        if (is<CertainLoan>(meeting)) this.note(owner, layouts.contents.addLoan(owner, meeting.access));
+        if (is<CertainLoan>(meeting)) {this.note(owner, layouts.contents.addLoan(owner, meeting.access));}
         else if (is<ParameterUse>(meeting)) {
             const binder = meeting.binder;
             if (site.frame !== 0 && !meeting.applied) {
@@ -262,11 +262,11 @@ class Discovery {
     private pass(this: mut<Discovery>, syntax: Syntax, layouts: mut<OriginLayouts>, target: DeclarationId, site: Site): void {
         const owner = site.owner;
         const loan = layouts.contents.loan(target);
-        if (loan !== null) this.note(owner, layouts.contents.addLoan(owner, loan));
-        if (layouts.contents.applied(target)) this.note(owner, layouts.contents.addApplied(owner));
+        if (loan !== null) {this.note(owner, layouts.contents.addLoan(owner, loan));}
+        if (layouts.contents.applied(target)) {this.note(owner, layouts.contents.addApplied(owner));}
         const list = typeParameters(syntax, syntax.definition(target.position));
         for (let slot: uint32 = 0; list !== null && slot < syntax.childCount(list); slot += 1) {
-            if (layouts.contents.parameter(target, slot)) this.given(syntax, layouts, site, syntax.child(list, slot), slot);
+            if (layouts.contents.parameter(target, slot)) {this.given(syntax, layouts, site, syntax.child(list, slot), slot);}
         }
     }
 }
@@ -279,10 +279,10 @@ export function declareContents(bindings: Bindings, layouts: mut<OriginLayouts>,
         const id = bindings.declarationAt(position);
         const node = bindings.definition(id);
         const data = syntax.production(node);
-        if (is<TypeAlias>(data)) discovery.visit(new Site(id, data.target.of(node), 0));
-        if (!is<Field>(data)) continue;
+        if (is<TypeAlias>(data)) {discovery.visit(new Site(id, data.target.of(node), 0));}
+        if (!is<Field>(data)) {continue;}
         const owner = bindings.parent(id);
-        if (owner === null || bindings.hasReferenceDecorator(owner)) continue;
+        if (owner === null || bindings.hasReferenceDecorator(owner)) {continue;}
         discovery.visit(new Site(owner, data.annotation.of(node), 0));
     }
     return discovery.finish(bindings, layouts, reports);

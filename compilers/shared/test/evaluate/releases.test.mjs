@@ -111,7 +111,7 @@ test("an object without a hook inside an interface value is gone after the relea
 test("a function value releases what it owns, the last capture first, and an interface value its object", () => {
     const program = new Program(), log = new Log(program), call = program.callable([]), seen = program.view(), delivery = program.delivery(log.owner, seen, []);
     const body = program.code();
-    for (const [type, content] of [[log.owner, "value"], [log.owner, "read"], [program.int32, "value"], [log.owner, "value"]]) body.captured(type, content);
+    for (const [type, content] of [[log.owner, "value"], [log.owner, "read"], [program.int32, "value"], [log.owner, "value"]]) {body.captured(type, content);}
     const closure = body.doneClosure();
     assert.deepEqual(log.events((code, place) => {
         const held = code.local(call), shown = code.local(seen), kept = code.local(log.owner), loan = code.local(seen, "change");
@@ -174,21 +174,21 @@ test("each edge changes its flags before its releases, and an error in a release
         const outer = inner.scope(() => {
             inner.write([one], log.make(inner, place, 1));
             exits[inner.scope(() => {
-                if (way === "released") inner.write([other], log.make(inner, place, 2, broken));
+                if (way === "released") {inner.write([other], log.make(inner, place, 2, broken));}
                 if (kind === "replaced" || kind === "kept") {
                     inner.write([other], log.make(inner, place, 3, broken));
                     previous.set(inner.last(), [{ place: [other], type: broken }]);
-                } else if (kind === "called") inner.call(thrower, []);
-                else if (kind === "failed") inner.compute(inner.temporary(int32), "Divide", 1, 0);
-                else if (kind === "left") inner.end();
-                else if (kind === "thrown") inner.raise(inner.builtIn("error", program.failure(), [{ constant: program.textValue("x") }], inner.temporary(program.failure())));
-                else log.note(inner, place, 7);
+                } else if (kind === "called") {inner.call(thrower, []);}
+                else if (kind === "failed") {inner.compute(inner.temporary(int32), "Divide", 1, 0);}
+                else if (kind === "left") {inner.end();}
+                else if (kind === "thrown") {inner.raise(inner.builtIn("error", program.failure(), [{ constant: program.textValue("x") }], inner.temporary(program.failure())));}
+                else {log.note(inner, place, 7);}
                 edge = [inner.last(), kind === "released" ? "completed" : way];
             })] = way === "released" && kind !== "kept" ? [[...edge, [{ place: [other], type: broken }]]] : [];
         });
         const flagged = [{ place: [one], type: log.owner, flag: 0 }];
         exits[outer] = [[edge[0], way, flagged], [inner.last() - 1, "completed", flagged]];
-        for (let mark = 0; mark < exits.length; mark += 1) exits[mark] ??= [];
+        for (let mark = 0; mark < exits.length; mark += 1) {exits[mark] ??= [];}
         inner.facts({ exits, previous, flags: [{ set: [[edge[0], way]], clear: [] }] });
         const code = inner.done("inner");
         const expected = { completed: [7, 1], failed: [1, -1], called: [1, -1], left: [1], thrown: [1, -1], released: [7, 2, 1, -1], replaced: [2, 3, 1, -1], kept: [2, 1, -1] }[kind];
@@ -252,7 +252,7 @@ test("a flag that starts as set is set again in each round, and in each call", (
     exits[0] = [[end, "left", [{ place: [root], type: log.owner, flag: 1 }]]];
     callee.facts({ exits, flags });
     const body = callee.done("body");
-    assert.deepEqual(log.events((code, at) => { for (const _ of [1, 2]) code.call(body, [code.loan(at, log.type)]); }), [0, 5, 1, 2, 5, 7, 0, 5, 1, 2, 5, 7]);
+    assert.deepEqual(log.events((code, at) => { for (const _ of [1, 2]) {code.call(body, [code.loan(at, log.type)]);} }), [0, 5, 1, 2, 5, 7, 0, 5, 1, 2, 5, 7]);
 });
 
 test("the flags of a body are clear each time it is called", () => {
@@ -263,7 +263,7 @@ test("the flags of a body are clear each time it is called", () => {
     callee.facts({ exits: [[[end, "left", [{ place: [it], type: log.owner, flag: 0 }]]]], flags: [{ set: [[choose, "yes"]], clear: [] }] });
     const body = callee.done("body");
     assert.deepEqual(log.events((code, at) => {
-        for (const value of [0, 1, 2]) code.call(body, [code.loan(at, log.type), { constant: program.number(value) }]);
+        for (const value of [0, 1, 2]) {code.call(body, [code.loan(at, log.type), { constant: program.number(value) }]);}
     }), [0, 1, 5, 2]);
 });
 
@@ -301,12 +301,12 @@ test("the first function, the first closure, the request and another function ha
 });
 
 test("a change with `unless` sees the other flag as it was before the operation", () => {
-    for (const before of [true, false]) for (const first of [true, false]) for (const change of ["set", "clear"]) for (const goal of ["set", "clear"]) {
+    for (const before of [true, false]) {for (const first of [true, false]) {for (const change of ["set", "clear"]) {for (const goal of ["set", "clear"]) {
         const program = new Program(), log = new Log(program), named = first ? 0 : 1, other = 1 - named, flags = [];
         const events = log.events((code, place) => {
             const owners = [];
             released(code, () => {
-                for (const number of [1, 2]) owners.push(log.own(code, place, number));
+                for (const number of [1, 2]) {owners.push(log.own(code, place, number));}
                 code.choose({ constant: program.truthValue(true) }, () => {});
                 const start = code.last();
                 log.note(code, place, 7);
@@ -318,7 +318,7 @@ test("a change with `unless` sees the other flag as it was before the operation"
         });
         const state = { [named]: change === "set", [other]: before ? goal === "clear" : goal === "set" };
         assert.deepEqual(events, [7, 8, ...[0, 1].filter(at => state[at]).map(at => at + 1)], [before, first, change, goal].join(" "));
-    }
+    }}}}
 });
 
 test("the end of the root block is a fault of the compiler", () => {
@@ -385,8 +385,8 @@ test("copying an owned interface stops at the copy before a result is produced",
 test("facts that do not fit the body are found when it runs", () => {
     const wrong = {
         "released twice": (code, it, type, note) => released(code, note, () => [1, 2].map(() => ({ place: [it], type }))),
-        "moved twice": (code, it, type) => { for (const _ of [1, 2]) code.move(code.temporary(type), [it]); },
-        "taken twice": (code, it, type) => { const once = code.move(code.temporary(type), [it]); for (const _ of [1, 2]) code.write([code.local(type)], once); code.facts({}); },
+        "moved twice": (code, it, type) => { for (const _ of [1, 2]) {code.move(code.temporary(type), [it]);} },
+        "taken twice": (code, it, type) => { const once = code.move(code.temporary(type), [it]); for (const _ of [1, 2]) {code.write([code.local(type)], once);} code.facts({}); },
         "lent after a move": (code, it, type) => { code.move(code.temporary(type), [it]); code.loan([it], type); },
         "released after a move": (code, it, type) => released(code, () => code.move(code.temporary(type), [it]), () => [{ place: [it], type }]),
     };

@@ -27,16 +27,16 @@ class Registration {
 
     private claim(): Rc<Source> | null {
         let guard = this.active.lock();
-        if (guard.value === null) return null;
+        if (guard.value === null) {return null;}
         return guard.value.clone();
     }
 
     poll(): Poll | null {
         const source = this.claim();
-        if (source === null) return null;
+        if (source === null) {return null;}
         const event = watchNext(source.value);
         const port = source.value.port;
-        if (event === null) return { port, event: null };
+        if (event === null) {return { port, event: null };}
         return { port, event: { kind: event.kind, name: event.name } };
     }
 
@@ -46,7 +46,7 @@ class Registration {
             let guard = this.active.lock();
             source = replace(guard.value, null);
         }
-        if (source !== null) close(source.value.port);
+        if (source !== null) {close(source.value.port);}
     }
 
     @drop
@@ -75,12 +75,12 @@ export class Watch implements Clone {
         while (true) {
             try {
                 const result = live.value.poll();
-                if (result === null || live.value.closed()) return null;
+                if (result === null || live.value.closed()) {return null;}
                 const event = result.event;
-                if (event !== null) return { kind: event.kind, name: event.name };
+                if (event !== null) {return { kind: event.kind, name: event.name };}
                 await readyWhile(result.port, false, move((): boolean => persistent));
             } catch (error) {
-                if (live.value.closed()) return null;
+                if (live.value.closed()) {return null;}
                 throw move(error);
             }
         }

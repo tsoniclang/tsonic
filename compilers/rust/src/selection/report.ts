@@ -41,12 +41,12 @@ export class Report implements ImplicitlyCopyable {
 
     // These classes are defined in the selected runtime's fault module.
     supplies(program: Program, type: TypeId): boolean {
-        if (this.type.position === type.position || this.detail.position === type.position) return true;
+        if (this.type.position === type.position || this.detail.position === type.position) {return true;}
         const fields = program.fieldsOf(this.detail);
-        if (fields === null || fields.count !== 2) return false;
+        if (fields === null || fields.count !== 2) {return false;}
         const kinds = program.field(program.at(fields, 0)).type;
         for (let i: uint32 = 0; i < program.types.alternativeCount(kinds); i += 1) {
-            if (program.types.alternative(kinds, i).position === type.position) return true;
+            if (program.types.alternative(kinds, i).position === type.position) {return true;}
         }
         return false;
     }
@@ -54,7 +54,7 @@ export class Report implements ImplicitlyCopyable {
 
 export function reportOf(program: Program, plan: FailurePlan): Report | null {
     const payload = optionalPayload(program, plan.detail);
-    if (payload === null) return null;
+    if (payload === null) {return null;}
     return new Report(plan.factory, plan.report, payload);
 }
 
@@ -80,11 +80,11 @@ export class Reports {
 
     request(this: mut<Reports>, program: Program, source: ReportSource | Report | null, executor: ExecutorPlan | null, idle: InstanceId | null, links: Links): Providers | Refusal {
         let requests = new Providers();
-        if (executor !== null) requests.executor(executor);
-        if (source === null && idle === null) return move(requests);
+        if (executor !== null) {requests.executor(executor);}
+        if (source === null && idle === null) {return move(requests);}
         if (source !== null) {
             const resolved = is<Report>(source) ? source : resolve(program, source);
-            if (resolved === null) return invalid();
+            if (resolved === null) {return invalid();}
             this.report = resolved;
         }
         const report = this.report;
@@ -98,16 +98,16 @@ export class Reports {
                 appendRow(this.sites, requests.adapter(id, report.factory));
             }
         }
-        if (report === null) return move(requests);
+        if (report === null) {return move(requests);}
         const factory = report.factory;
         const bodies = new BodyList(program);
         for (let b: uint32 = 0; b < bodies.count; b += 1) {
             const code: borrow<Verified> = bodies.code(program, b);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const row = code.body.row(id).operation;
-                if (!is<Call>(row)) continue;
+                if (!is<Call>(row)) {continue;}
                 const target = row.target;
-                if (!is<MachineTarget>(target)) continue;
+                if (!is<MachineTarget>(target)) {continue;}
                 const op = target.operation;
                 if (is<ErrorAction>(op) && is<NativeError>(op.action)) {
                     appendRow(this.sites, requests.operation(b, id, factory));
@@ -120,7 +120,7 @@ export class Reports {
     idle(selection: Selection): InstanceId | null {
         for (let i: uint32 = 0; i < rowCount(this.counters); i += 1) {
             const use = selection.providers.get(rowAt(this.counters, i));
-            if (use !== null) return use.source;
+            if (use !== null) {return use.source;}
         }
         return null;
     }
@@ -130,8 +130,8 @@ export class Reports {
         const report = this.report;
         for (let i: uint32 = 0; i < rowCount(this.sites); i += 1) {
             const use = selection.providers.get(rowAt(this.sites, i));
-            if (use === null) continue;
-            if (report === null || !report.factory.same(use.source)) return invalid();
+            if (use === null) {continue;}
+            if (report === null || !report.factory.same(use.source)) {return invalid();}
             reached = true;
         }
         return reached ? report : null;

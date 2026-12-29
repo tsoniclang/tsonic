@@ -8,9 +8,9 @@ export function nativeSymbols(symbols: Symbols, rows: Routine[]): string {
     let lines: string[] = [];
     for (const row of rows) {
         const name = row.symbol;
-        if (name !== null) nativeSymbol(symbols, lines, row, name);
+        if (name !== null) {nativeSymbol(symbols, lines, row, name);}
     }
-    if (lines.count === 0) return "";
+    if (lines.count === 0) {return "";}
     return "namespace Tsonic.Generated;\ninternal static partial class M0\n{\n" + lines.join("\n") + "\n}\n";
 }
 

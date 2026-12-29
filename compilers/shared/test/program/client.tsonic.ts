@@ -141,7 +141,7 @@ export function choose(writer: mut<Writer>, test: uint32, yes: uint32, no: uint3
 // With `plain` the end of the scope has one release.
 export function scope(writer: mut<Writer>, body: uint32, plain: boolean | null): uint32 {
     const mark = writer.rows.scopes.add(new ScopeMark());
-    if (plain !== null) action(writer.facts, mark, placeAt(0), plain);
+    if (plain !== null) {action(writer.facts, mark, placeAt(0), plain);}
     const operation = new Scope(mark, blockAt(writer, body));
     return add(writer, operation, false);
 }
@@ -187,7 +187,7 @@ function code(writer: owned<Writer>, root: uint32): Verified {
         const id = new Id<OperationRow>(i);
         const uses = operands(facts, id, orderedUses(body, id));
         let starts = new Run<Start>(0, 0);
-        if (writer.hooks.at(i) !== 0) starts = replacement(facts, id);
+        if (writer.hooks.at(i) !== 0) {starts = replacement(facts, id);}
         const result = new Outcome(true, false, true);
         facts.operations.append(new OperationFacts(result, starts, new Run<LivePlace>(0, 0), new Run<Waiting>(0, 0), uses));
     }
@@ -229,7 +229,7 @@ export function analyse(writer: owned<Writer>, root: uint32, delayed: boolean): 
             const use = checked.use(checked.at(uses, j));
             const slot = base(checked.body, use.subject);
             const answer = decisions.at(new Site(id, use.order));
-            if (answer !== null && answer.here && slot !== null) result.replace(slot.position, 1);
+            if (answer !== null && answer.here && slot !== null) {result.replace(slot.position, 1);}
         }
     }
     return move(result);
@@ -286,16 +286,16 @@ export function observation(explicit: boolean, change: boolean, borrowInput: boo
         append(w, access);
         take(w, loan.position);
         target = call(w, out);
-    } else target = compare(w, out, stored, source);
+    } else {target = compare(w, out, stored, source);}
     append(w, target);
     const root = block(w);
     const checked = code(move(w), root);
     const choices = nesting(checked, late);
     const result = choices.at(new Site(new Id<OperationRow>(target), 0));
-    if (result === null) return false;
+    if (result === null) {return false;}
     const original = result.original;
-    if (original === null || original.copy.position !== first || original.place.position !== source) return false;
-    if (!borrowInput) return original.via.count === 0;
+    if (original === null || original.copy.position !== first || original.place.position !== source) {return false;}
+    if (!borrowInput) {return original.via.count === 0;}
     return original.via.count === 1 && choices.via(original.via, 0).position + 1 === target;
 }
 

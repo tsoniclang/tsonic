@@ -48,12 +48,12 @@ export class FileHandleHandle {
     static openAsync(path, flags, hasMode, mode) {
         return new Promise((resolve, reject) => {
             const done = (error, fd) => {
-                if (error) reject(coded(error));
-                else resolve(new FileHandleHandle(fd));
+                if (error) {reject(coded(error));}
+                else {resolve(new FileHandleHandle(fd));}
             };
             try {
-                if (hasMode) nodeOpen(path, flags, mode, done);
-                else nodeOpen(path, flags, done);
+                if (hasMode) {nodeOpen(path, flags, mode, done);}
+                else {nodeOpen(path, flags, done);}
             } catch (error) {
                 reject(coded(error));
             }
@@ -67,15 +67,15 @@ export class FileHandleHandle {
     read(position, length) {
         const fd = this.#ensureOpen();
         const bytes = new Uint8Array(length);
-        if (length === 0) return bytes;
+        if (length === 0) {return bytes;}
         const count = nodeReadSync(fd, bytes, 0, length, nodePosition(position));
-        if (!Number.isInteger(count) || count < 0 || count > length) throw new Error("EIO: Invalid byte count");
+        if (!Number.isInteger(count) || count < 0 || count > length) {throw new Error("EIO: Invalid byte count");}
         return bytes.subarray(0, count);
     }
 
     async readAsync(position, length) {
         const fd = this.#ensureOpen();
-        if (length === 0) return new Uint8Array(0);
+        if (length === 0) {return new Uint8Array(0);}
         const buffer = new Uint8Array(length);
         const at = nodePosition(position);
         const bytesRead = await this.#track(done => nodeRead(fd, buffer, 0, length, at, done));
@@ -84,26 +84,26 @@ export class FileHandleHandle {
 
     write(data, position) {
         const fd = this.#ensureOpen();
-        if (data.length === 0) return 0;
+        if (data.length === 0) {return 0;}
         return nodeWriteSync(fd, data, 0, data.length, nodePosition(position));
     }
 
     async writeAsync(data, position) {
         const fd = this.#ensureOpen();
-        if (data.length === 0) return 0;
+        if (data.length === 0) {return 0;}
         const at = nodePosition(position);
         return await this.#track(done => nodeWrite(fd, data, 0, data.length, at, done));
     }
 
     writeText(data, position) {
         const fd = this.#ensureOpen();
-        if (data.length === 0) return 0;
+        if (data.length === 0) {return 0;}
         return nodeWriteSync(fd, data, nodePosition(position), "utf8");
     }
 
     async writeTextAsync(data, position) {
         const fd = this.#ensureOpen();
-        if (data.length === 0) return 0;
+        if (data.length === 0) {return 0;}
         const at = nodePosition(position);
         return await this.#track(done => nodeWrite(fd, data, at, "utf8", done));
     }
@@ -125,17 +125,17 @@ export class FileHandleHandle {
     }
 
     closeSync() {
-        if (this.#closed) return;
+        if (this.#closed) {return;}
         this.#closed = true;
-        if (this.#pending === 0) nodeCloseSync(this.#fd);
+        if (this.#pending === 0) {nodeCloseSync(this.#fd);}
     }
 
     closeAsync() {
-        if (this.#closing !== null) return this.#closing.promise;
-        if (this.#closed && this.#pending === 0) return Promise.resolve();
+        if (this.#closing !== null) {return this.#closing.promise;}
+        if (this.#closed && this.#pending === 0) {return Promise.resolve();}
         this.#closed = true;
         this.#closing = Promise.withResolvers();
-        if (this.#pending === 0) this.#finishClose();
+        if (this.#pending === 0) {this.#finishClose();}
         return this.#closing.promise;
     }
 
@@ -144,7 +144,7 @@ export class FileHandleHandle {
     }
 
     #ensureOpen() {
-        if (this.#closed) throw closedError();
+        if (this.#closed) {throw closedError();}
         return this.#fd;
     }
 
@@ -153,9 +153,9 @@ export class FileHandleHandle {
         return new Promise((resolve, reject) => {
             const done = (error, result) => {
                 this.#pending -= 1;
-                if (error) reject(coded(error));
-                else resolve(result);
-                if (this.#closed && this.#pending === 0) this.#finishClose();
+                if (error) {reject(coded(error));}
+                else {resolve(result);}
+                if (this.#closed && this.#pending === 0) {this.#finishClose();}
             };
             try {
                 start(done);
@@ -173,8 +173,8 @@ export class FileHandleHandle {
             return;
         }
         nodeClose(this.#fd, error => {
-            if (error) closing.reject(coded(error));
-            else closing.resolve();
+            if (error) {closing.reject(coded(error));}
+            else {closing.resolve();}
         });
     }
 }

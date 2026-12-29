@@ -36,7 +36,7 @@ export const storagePosition = new ValuePosition(issueSIG05, false);
 
 // False if the type has no size that is known here. Then there is a report.
 export function sized(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean {
-    if (!types.kind(type).same(kindSlice)) return true;
+    if (!types.kind(type).same(kindSlice)) {return true;}
     reports.report(Finding.plain(issueSIG11, site, null));
     return false;
 }
@@ -92,7 +92,7 @@ export class ValueRequirements {
     }
 
     private require(this: mut<ValueRequirements>, owner: DeclarationId, slot: uint32, reason: ValuePosition): boolean {
-        if (this.required.insert(owner.position, slot, rowCount(this.reasons)) !== null) return false;
+        if (this.required.insert(owner.position, slot, rowCount(this.reasons)) !== null) {return false;}
         appendRow(this.reasons, reason);
         return true;
     }
@@ -104,18 +104,18 @@ export class ValueRequirements {
             reports.report(reason.missing(site));
             return false;
         }
-        if (!reason.lent && !sized(types, type, reports, site)) return false;
+        if (!reason.lent && !sized(types, type, reports, site)) {return false;}
         if (kind.same(kindVariable)) {
             const variable = types.variable(type);
             if (this.require(variable.declaration, variable.position, reason)
-                && this.dependencies.lookup(variable.declaration.position, variable.position) !== null) this.ready.append(type);
+                && this.dependencies.lookup(variable.declaration.position, variable.position) !== null) {this.ready.append(type);}
         }
         return true;
     }
 
     forward(this: mut<ValueRequirements>, types: Types, owner: DeclarationId, slot: uint32, actual: TypeId, site: Span): void {
         const kind = types.kind(actual);
-        if (!kind.same(kindVariable) && !kind.same(kindVoid)) return;
+        if (!kind.same(kindVariable) && !kind.same(kindVoid)) {return;}
         appendRow(this.pending, new Forward(owner, slot, actual, site));
     }
 
@@ -139,7 +139,7 @@ export class ValueRequirements {
 
     rewind(this: mut<ValueRequirements>, mark: SubstitutionMark): uint32 {
         const checkpoint = this.close(mark);
-        while (rowCount(this.pending) > checkpoint.pending) popRow(this.pending);
+        while (rowCount(this.pending) > checkpoint.pending) {popRow(this.pending);}
         this.ready.truncate(checkpoint.ready);
         while (this.required.count() > checkpoint.required) {
             this.required.pop();
@@ -157,36 +157,36 @@ export class ValueRequirements {
     // Edges whose parameter has no value restriction remain as conditional facts.
     // A later header can establish the premise and enqueue its consequences.
     finishRequirements(this: mut<ValueRequirements>, types: Types, reports: mut<Reports>): boolean {
-        if (rowCount(this.marks) !== 0) throw new Error("Unclosed substitution mark");
+        if (rowCount(this.marks) !== 0) {throw new Error("Unclosed substitution mark");}
         const before = reports.findingCount();
         for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
             const edge: Forward = rowAt(this.pending, index);
             const reason = this.get(edge.owner, edge.slot);
             if (reason !== null) {
-                if (!reports.admitWork(chargeSubstitution, 1, edge.site)) return false;
+                if (!reports.admitWork(chargeSubstitution, 1, edge.site)) {return false;}
                 this.value(types, edge.actual, reason, reports, edge.site);
-                if (reports.stopped()) return false;
+                if (reports.stopped()) {return false;}
                 continue;
             }
             const position = rowCount(this.waiting);
             const previous = this.dependencies.insert(edge.owner.position, edge.slot, position);
-            if (previous === null) appendRow(this.waiting, createList<Forward>());
+            if (previous === null) {appendRow(this.waiting, createList<Forward>());}
             appendRow(editRow(this.waiting, previous ?? position), edge);
         }
-        if (rowCount(this.pending) !== 0) this.pending = createList<Forward>();
+        if (rowCount(this.pending) !== 0) {this.pending = createList<Forward>();}
         for (let index: uint32 = 0; index < this.ready.count(); index += 1) {
             const variable = types.variable(this.ready.at(index));
             const owner = variable.declaration;
             const slot = variable.position;
             const row = this.dependencies.lookup(owner.position, slot);
             const reason = this.get(owner, slot);
-            if (row === null || reason === null) throw new Error("Missing type obligation");
+            if (row === null || reason === null) {throw new Error("Missing type obligation");}
             const count = rowCount(rowAt(this.waiting, row));
             for (let position: uint32 = 0; position < count; position += 1) {
                 const edge: Forward = rowAt(rowAt(this.waiting, row), position);
-                if (!reports.admitWork(chargeSubstitution, 1, edge.site)) return false;
+                if (!reports.admitWork(chargeSubstitution, 1, edge.site)) {return false;}
                 this.value(types, edge.actual, reason, reports, edge.site);
-                if (reports.stopped()) return false;
+                if (reports.stopped()) {return false;}
             }
         }
         this.ready.clear();

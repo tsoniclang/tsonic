@@ -22,25 +22,25 @@ function build(program: Program, options: CSharpOptions, row: Request, index: ui
     let name = row.marker;
     if (core === null) {
         const owner = options.markers.get(row.marker);
-        if (owner === null) return null;
+        if (owner === null) {return null;}
         const target = qualified(owner);
-        if (target === null) return null;
+        if (target === null) {return null;}
         name = target;
-        if (row.place.same(attrConstructor)) return null;
-        if (row.place.same(attrClass) && (options.sites[row.marker] & 8) === 0) return null;
+        if (row.place.same(attrConstructor)) {return null;}
+        if (row.place.same(attrClass) && (options.sites[row.marker] & 8) === 0) {return null;}
     } else {
-        if (!core.same(attrInline) && !core.same(attrDeprecated)) return null;
+        if (!core.same(attrInline) && !core.same(attrDeprecated)) {return null;}
         name = core.name;
     }
     let result = new Attribute(index, name);
     for (let i: uint32 = 0; i < row.count; i += 1) {
         const argument = program.attributes.argument(row, i);
-        if (!argument.name.isEmpty && !identifier(argument.name)) return null;
+        if (!argument.name.isEmpty && !identifier(argument.name)) {return null;}
         const value = argument.value;
-        if (is<string>(value)) result.arguments.add(new Argument(argument.name, value));
+        if (is<string>(value)) {result.arguments.add(new Argument(argument.name, value));}
         else {
             const literal = scalarLiteral(value);
-            if (literal === null || literal.type.small()) return null;
+            if (literal === null || literal.type.small()) {return null;}
             result.arguments.add(new Argument(argument.name, literal));
         }
     }
@@ -56,22 +56,22 @@ function scalarAbi(name: string): boolean {
 // Only a selected library entry survives a NativeAOT library publish.
 // A C caller has neither an exception channel nor a dispatcher.
 function symbol(program: Program, layout: Layout, row: Request, tree: mut<Tree>): boolean {
-    if (program.main !== null) return false;
+    if (program.main !== null) {return false;}
     const text = program.attributes.text(row);
-    for (const method of tree.methods) if (method.symbol !== null && method.symbol === text) return false;
+    for (const method of tree.methods) {if (method.symbol !== null && method.symbol === text) {return false;}}
     for (let i: uint32 = 0; i < rowCount(layout.shapes.selected.entries); i += 1) {
         const entry = rowAt(layout.shapes.selected.entries, i);
         const instance = program.instance(entry.instance);
-        if (!instance.origin.node.same(row.subject.node)) continue;
-        if (layout.hosted.has(entry.instance.position)) return false;
-        if (!instance.code.effect().same(neverFails) || instance.form.waits || instance.form.yields) return false;
+        if (!instance.origin.node.same(row.subject.node)) {continue;}
+        if (layout.hosted.has(entry.instance.position)) {return false;}
+        if (!instance.code.effect().same(neverFails) || instance.form.waits || instance.form.yields) {return false;}
         for (let n: uint32 = 0; n < tree.methods.count; n += 1) {
-            if (tree.methods[n].method !== entry.instance.position) continue;
+            if (tree.methods[n].method !== entry.instance.position) {continue;}
             const result = tree.methods[n].result;
-            if (result.keyword !== "void" && !scalarAbi(result.keyword)) return false;
+            if (result.keyword !== "void" && !scalarAbi(result.keyword)) {return false;}
             for (const slot of tree.methods[n].inputs) {
                 const input = tree.methods[n].slots[slot];
-                if (input.mode === "ref " || !scalarAbi(input.type.keyword)) return false;
+                if (input.mode === "ref " || !scalarAbi(input.type.keyword)) {return false;}
             }
             tree.methods[n].symbol = text;
             return true;
@@ -83,13 +83,13 @@ function symbol(program: Program, layout: Layout, row: Request, tree: mut<Tree>)
 function methods(program: Program, options: CSharpOptions, row: Request, tree: mut<Tree>): boolean {
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
         const method = tree.methods[i].method;
-        if (method >= program.instances()) continue;
+        if (method >= program.instances()) {continue;}
         const source = program.instance(new Id<InstanceKey>(method));
-        if (!source.origin.node.same(row.subject.node)) continue;
+        if (!source.origin.node.same(row.subject.node)) {continue;}
         let index = row.parameter;
-        if (index !== null && source.signature.receiver) index += 1;
+        if (index !== null && source.signature.receiver) {index += 1;}
         const result = build(program, options, row, index);
-        if (result === null) return false;
+        if (result === null) {return false;}
         tree.methods[i].attributes.add(move(result));
     }
     return true;
@@ -108,15 +108,15 @@ class Subjects {
 // Sequential CLR fields force at least their own alignment on an
 // inline product and its stride. Never infer stronger alignment from size.
 function aligned(type: Struct, bytes: uint32): boolean {
-    if (bytes === 1) return true;
-    if (bytes > 8) return false;
-    if (type.type.separate) return true;
+    if (bytes === 1) {return true;}
+    if (bytes > 8) {return false;}
+    if (type.type.separate) {return true;}
     for (const field of type.fields) {
-        if (field.address || field.indirect) return true;
+        if (field.address || field.indirect) {return true;}
         const name = field.keyword;
-        if (name === "long" || name === "ulong" || name === "double") return true;
-        if (bytes <= 4 && (name === "int" || name === "uint" || name === "float")) return true;
-        if (bytes === 2 && (name === "short" || name === "ushort" || field.small())) return true;
+        if (name === "long" || name === "ulong" || name === "double") {return true;}
+        if (bytes <= 4 && (name === "int" || name === "uint" || name === "float")) {return true;}
+        if (bytes === 2 && (name === "short" || name === "ushort" || field.small())) {return true;}
     }
     return false;
 }
@@ -126,46 +126,46 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
     for (let i: uint32 = 0; i < layout.structs.count; i += 1) {
         const type = layout.structs[i];
         const source: borrow<ClassLayout | null> = program.classLayout(type);
-        if (source === null) continue;
+        if (source === null) {continue;}
         let index: uint32 | null = null;
         if (row.place.same(attrField)) {
             const fields = fieldRun(program, type);
             for (let f: uint32 = 0; f < fields.count; f += 1) {
                 const origin = fieldAt(program, type, f).origin;
-                if (origin !== null && origin.node.same(row.subject.node)) index = f;
+                if (origin !== null && origin.node.same(row.subject.node)) {index = f;}
             }
-            if (index === null) continue;
-            if (row.library && !options.sites.has(row.marker)) return false;
+            if (index === null) {continue;}
+            if (row.library && !options.sites.has(row.marker)) {return false;}
             if (row.library && (options.sites[row.marker] & 128) === 0) {
-                if (types[i].properties.has(index)) return false;
+                if (types[i].properties.has(index)) {return false;}
                 types[i].fieldsOnly.add(index);
             }
             if (row.library && (options.sites[row.marker] & 256) === 0) {
-                if (types[i].fieldsOnly.has(index)) return false;
-                if (types[i].type.separate) return false;
+                if (types[i].fieldsOnly.has(index)) {return false;}
+                if (types[i].type.separate) {return false;}
                 {
                     const physical = types[i].fields[index];
-                    if (physical.storage() || physical.address || needsAddress(program, subjects.layout.shapes.selected.bodies, subjects.tree, type, index)) return false;
+                    if (physical.storage() || physical.address || needsAddress(program, subjects.layout.shapes.selected.bodies, subjects.tree, type, index)) {return false;}
                 }
                 types[i].properties.add(index);
             }
-        } else if (!source.origin.node.same(row.subject.node)) continue;
+        } else if (!source.origin.node.same(row.subject.node)) {continue;}
         const marker = row.core;
         if (marker !== null && marker.same(attrPacked)) {
-            if (program.packed(type) === null) return false;
+            if (program.packed(type) === null) {return false;}
             continue;
         }
         if (marker !== null && marker.same(attrAlign)) {
-            if (program.packed(type) !== null) continue;
+            if (program.packed(type) !== null) {continue;}
             const bytes = program.attributes.alignment(row);
             if (!source.form.reference && !aligned(types[i], bytes)) {
-                if (bytes > 8) return false;
+                if (bytes > 8) {return false;}
                 types[i].alignment = bytes;
             }
             continue;
         }
         const result = build(program, options, row, index);
-        if (result === null) return false;
+        if (result === null) {return false;}
         types[i].attributes.add(move(result));
     }
     return true;
@@ -177,14 +177,14 @@ export function applyAttributes(program: Program, options: CSharpOptions, layout
         const row = program.attributes.at(rowAt(requests, i));
         const core = row.core;
         if (core !== null && core.same(attrCname)) {
-            if (symbol(program, layout, row, tree)) continue;
+            if (symbol(program, layout, row, tree)) {continue;}
             return new Refusal("CSHARP_ATTRIBUTE", `cname on ${row.label} needs a selected nonfailing synchronous library function with C scalar parameters and a scalar or void result. Text has no C length or ownership contract. Export a scalar bridge.`, siteOf(program, row.site));
         }
         if (core !== null && core.same(attrAlign)) {
             const bytes = program.attributes.alignment(row);
-            if (bytes === 1) continue;
-            if (bytes > 8) return new Refusal("CSHARP_ATTRIBUTE",
-                `The CLR cannot guarantee ${bytes}-byte alignment for managed storage of ${row.label}.`, siteOf(program, row.site));
+            if (bytes === 1) {continue;}
+            if (bytes > 8) {return new Refusal("CSHARP_ATTRIBUTE",
+                `The CLR cannot guarantee ${bytes}-byte alignment for managed storage of ${row.label}.`, siteOf(program, row.site));}
         }
         const member = row.place.same(attrField) && !row.member.isEmpty;
         if (core !== null && core.same(attrDeprecated) && (member || row.place.same(attrRecord) || row.place.same(attrParameter))) {

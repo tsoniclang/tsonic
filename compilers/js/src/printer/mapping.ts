@@ -8,7 +8,7 @@ import type { Mark } from "../tree/mark.js";
 
 function digit(value: uint32): string {
     const text = sliceUnits("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", value, value + 1);
-    if (text === null) throw new Error("Invalid digit of a mapping");
+    if (text === null) {throw new Error("Invalid digit of a mapping");}
     return text;
 }
 
@@ -65,20 +65,20 @@ export class Mapping {
     // From this spot on the text comes from the mark with the number, or from none for zero. A line of the output needs a segment
     // of its own, because a reader does not look for the place in the line before it.
     segment(this: mut<Mapping>, spot: Spot, number: uint32, mark: Mark | null): void {
-        if (number === this.last && (number === 0 || spot.line === this.line)) return;
+        if (number === this.last && (number === 0 || spot.line === this.line)) {return;}
         while (this.line < spot.line) {
             appendText(this.out, ";");
             this.line += 1;
             this.column = 0;
             this.begun = false;
         }
-        if (this.begun) appendText(this.out, ",");
+        if (this.begun) {appendText(this.out, ",");}
         const step = difference(this.column, spot.column);
         this.write(step);
         this.column = spot.column;
         this.begun = true;
         this.last = number;
-        if (mark === null) return;
+        if (mark === null) {return;}
         this.path(mark.source);
         const line = difference(this.sourceLine, mark.line);
         this.write(line);
@@ -92,10 +92,10 @@ export class Mapping {
     // decreases by one, so just the first delta changes.
     private path(this: mut<Mapping>, path: string): void {
         let next: uint32 = 0;
-        if (path === this.home) this.usedHome = true;
+        if (path === this.home) {this.usedHome = true;}
         else {
             const index = this.foreign.intern(path);
-            if (index === null) throw new Error("Too many source paths");
+            if (index === null) {throw new Error("Too many source paths");}
             next = index + 1;
         }
         if (!this.usedHome && this.source === 0) {
@@ -109,10 +109,10 @@ export class Mapping {
     }
 
     paths(): List<string> | null {
-        if (this.home === "" && this.foreign.count() === 0) return null;
+        if (this.home === "" && this.foreign.count() === 0) {return null;}
         let paths = createList<string>();
-        if (this.usedHome) appendRow(paths, this.home);
-        for (let i: uint32 = 0; i < this.foreign.count(); i += 1) appendRow(paths, this.foreign.key(i));
+        if (this.usedHome) {appendRow(paths, this.home);}
+        for (let i: uint32 = 0; i < this.foreign.count(); i += 1) {appendRow(paths, this.foreign.key(i));}
         return move(paths);
     }
 
@@ -128,10 +128,10 @@ export class Mapping {
 
     // Node does not see a segment without a source if it is the last thing.
     finish(this: mut<Mapping>): string {
-        if (this.last === 0 && this.begun) appendText(this.out, ";");
+        if (this.last === 0 && this.begun) {appendText(this.out, ";");}
         const text = finishText(this.out);
         const head = this.head;
-        if (head === null) return text;
+        if (head === null) {return text;}
         return concat(concat(head, this.usedHome ? "C" : "A"), text);
     }
 }

@@ -1,7 +1,7 @@
 // Turns the plain objects of generate.mjs into a Tree of the compiler and prints it. The answer has the text and the mappings.
 // An expression or a statement can have its place in the source as `mark: [line, column, optional path]`.
 function once(map, key, make) {
-    if (!map.has(key)) map.set(key, make());
+    if (!map.has(key)) {map.set(key, make());}
     return map.get(key);
 }
 
@@ -18,12 +18,12 @@ function maybe(state, row) {
 }
 
 function values(state, rows) {
-    for (const id of rows.map(row => expression(state, row))) state.api.gatherValue(state.b, id);
+    for (const id of rows.map(row => expression(state, row))) {state.api.gatherValue(state.b, id);}
 }
 
 function routine(state, row) {
     const body = block(state, row.body);
-    for (const binding of row.parameters) state.api.gatherParameter(state.b, name(state, binding));
+    for (const binding of row.parameters) {state.api.gatherParameter(state.b, name(state, binding));}
     return body;
 }
 
@@ -94,7 +94,7 @@ function addStatement(state, row) {
         case "group": return state.api.group(state.b, label(state, row.label), block(state, row.body));
         case "tail": return once(state.tails, row, () => { const first = statement(state, row.statement); return state.api.tail(state.b, first, statement(state, row.rest)); });
         case "protect":
-            if (row.handler === null) return state.api.finalized(state.b, block(state, row.body), block(state, row.finalizer));
+            if (row.handler === null) {return state.api.finalized(state.b, block(state, row.body), block(state, row.finalizer));}
             return state.api.caught(state.b, block(state, row.body), row.binding === null ? null : name(state, row.binding), block(state, row.handler),
                 row.finalizer === null ? null : block(state, row.finalizer));
         default: throw Error("Unknown statement " + row.kind);
@@ -102,7 +102,7 @@ function addStatement(state, row) {
 }
 
 function block(state, rows) {
-    for (const id of rows.map(row => statement(state, row))) state.api.gatherStatement(state.b, id);
+    for (const id of rows.map(row => statement(state, row))) {state.api.gatherStatement(state.b, id);}
     return state.api.takeBlock(state.b);
 }
 
@@ -112,7 +112,7 @@ export function printed(api, items) {
         bindings: new Map(), labels: new Map(), tails: new Map(),
         current: 0,
     };
-    for (const row of items) switch (row.kind) {
+    for (const row of items) {switch (row.kind) {
         case "function": { const body = routine(state, row); state.api.functionItem(state.b, name(state, row.binding), row.star, body); break; }
         case "constant": state.api.constantItem(state.b, name(state, row.binding), expression(state, row.value)); break;
         case "import": state.api.importItem(state.b, row.specifier, row.name, name(state, row.binding)); break;
@@ -120,7 +120,7 @@ export function printed(api, items) {
         case "reexport": state.api.reexportItem(state.b, row.specifier, row.name, row.exported); break;
         case "start": state.api.startItem(state.b, expression(state, row.value)); break;
         default: throw Error("Unknown item " + row.kind);
-    }
+    }}
     return state.api.print(state.b);
 }
 

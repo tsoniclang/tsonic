@@ -63,7 +63,7 @@ type RequestOptions = {
 };
 type RequestBody = { text: string | null, form: NativeFormData | null };
 function nativeRequestCreate(base: NativeRequest | null, url: string, options: RequestOptions, body: RequestBody, bytes: uint8[] | null): NativeRequest {
-    if (bytes === null) return jsNativeRequestCreate(base, url, sendRequestOptions(options), sendRequestBody(body));
+    if (bytes === null) {return jsNativeRequestCreate(base, url, sendRequestOptions(options), sendRequestBody(body));}
     return jsNativeRequestCreate(base, url, sendRequestOptions(options), sendRequestBody(body), bytes);
 }
 function nativeRequestCreateStream(
@@ -95,7 +95,7 @@ function requestOptions(init: RequestInit | null): RequestOptions {
         };
     }
     let headerPairs: HeaderRecord[] | null = null;
-    if (init.headers !== null) headerPairs = recordsOf(init.headers);
+    if (init.headers !== null) {headerPairs = recordsOf(init.headers);}
     return {
         method: init.method, headerPairs: move(headerPairs), redirect: checkRedirect(init.redirect),
         mode: checkMode(init.mode), credentials: checkCredentials(init.credentials), cache: checkCache(init.cache),
@@ -227,7 +227,7 @@ export class Request implements Clone {
     }
 
     prepare(target: mut<FetchInput<NativeRequest>>): void {
-        if (this.bodyUsed()) throw new Error("ERR_BODY_USED: The request body has already been used");
+        if (this.bodyUsed()) {throw new Error("ERR_BODY_USED: The request body has already been used");}
         nativeRequestReplaceHeaders(this.handle, recordsOf(this.headers));
         target.value = this.handle;
     }
@@ -237,13 +237,13 @@ export class Request implements Clone {
     }
 
     body(this: mut<Request>): ReadableStream | null {
-        if (!nativeRequestHasBody(this.handle)) return null;
+        if (!nativeRequestHasBody(this.handle)) {return null;}
         let sequence = nativeRequestTakeSequence(this.handle);
         return new ReadableStream(move(sequence), new BodyHold(createRequestGuard(this.handle), null));
     }
 
     values(this: mut<Request>): AsyncSequence<uint8[]> | null {
-        if (!nativeRequestHasBody(this.handle)) return null;
+        if (!nativeRequestHasBody(this.handle)) {return null;}
         let sequence = nativeRequestTakeSequence(this.handle);
         return move(sequence);
     }
@@ -303,12 +303,12 @@ function sendHeaderRecord(item: HeaderRecord): HostHeaderRecord {
 function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
     let result: HostHeaderRecord[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(sendHeaderRecord(item));
+    for (const item of items) {result.push(sendHeaderRecord(item));}
     return move(result);
 }
 
 function sendHeaderRecordListOrNull(item: HeaderRecord[] | null): HostHeaders | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return new HostHeaders(sendHeaderRecordList(item));
 }
 
@@ -362,6 +362,6 @@ function readHeaderRecord(item: ReceivedHeader_Object): HeaderRecord {
 function readHeaderRecordList(items: ReceivedHeader_Object[]): HeaderRecord[] {
     let result: HeaderRecord[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readHeaderRecord(item));
+    for (const item of items) {result.push(readHeaderRecord(item));}
     return move(result);
 }

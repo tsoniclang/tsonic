@@ -57,7 +57,7 @@ export class LoanTable {
     }
 
     same(this: mut<LoanTable>, from: uint32 | null, to: uint32 | null): void {
-        if (from !== null && to !== null) appendRow(this.edges, new LoanEdge(from, to, true, false, null));
+        if (from !== null && to !== null) {appendRow(this.edges, new LoanEdge(from, to, true, false, null));}
     }
 
     // Both always have one form, because a caller cannot know which of them it reaches.
@@ -77,8 +77,8 @@ export class LoanTable {
     }
 
     write(this: mut<LoanTable>, start: PlaceStart): void {
-        if (!start.lent) return;
-        if (start.whole) this.replaced.replace(start.node, 1);
-        else this.changed.replace(start.node, 1);
+        if (!start.lent) {return;}
+        if (start.whole) {this.replaced.replace(start.node, 1);}
+        else {this.changed.replace(start.node, 1);}
     }
 }

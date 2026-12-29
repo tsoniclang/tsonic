@@ -41,10 +41,10 @@ export class ClassConstants {
             return;
         }
         const base = this.syntax.file(this.syntax.homeOf(site)).findName(written.space);
-        if (base === null) return;
+        if (base === null) {return;}
         const local = locals.resolve(base);
         const record = local === null ? this.links.value(this.declared.heads, base, false) : new LocalValue(local);
-        if (!is<LocalValue | ConstantValue>(record)) return;
+        if (!is<LocalValue | ConstantValue>(record)) {return;}
         inputs.add(site, record, binder);
         inputs.expression(this.syntax, site);
     }
@@ -64,7 +64,7 @@ export class ClassConstants {
             return is<ClassValue>(known) ? known : null;
         }
         const match = this.links.ambient(this.syntax, this.declared.heads, home, written.space, false);
-        if (!is<Targets>(match)) return match;
+        if (!is<Targets>(match)) {return match;}
         return is<ClassValue>(match.value) ? match.value : null;
     }
 
@@ -76,10 +76,10 @@ export class ClassConstants {
     // Preserve the finding on an ambient class before trying a module name.
     missing(site: NodeId, written: PointedName, reports: mut<Reports>): boolean {
         const head = this.head(site, written);
-        if (head === null) return false;
+        if (head === null) {return false;}
         if (!is<ClassValue>(head)) {
             const finding = ambientFinding(head, this.syntax.span(site), written.space);
-            if (finding !== null) reports.report(move(finding));
+            if (finding !== null) {reports.report(move(finding));}
             return true;
         }
         const name = this.syntax.span(this.declared.rows.at(head.owner).name);
@@ -93,7 +93,7 @@ export class ClassConstants {
         const data = this.syntax.production(row.definition);
         const around = this.declared.rows.at(user).parent;
         const inside = around !== null && row.parent !== null && around.same(row.parent);
-        if (inside || !is<ModuleConstant>(data) || !data.restricted) return true;
+        if (inside || !is<ModuleConstant>(data) || !data.restricted) {return true;}
         reports.report(Finding.plain(issueFIELD02, this.syntax.span(name), this.syntax.span(row.name)));
         return false;
     }
@@ -115,7 +115,7 @@ export class Associations {
         while (site.position !== 0) {
             const parent = new Id<Node>(site.position - 1);
             const data = tree.production(parent);
-            if (!is<Member>(data) || !data.receiver.of(parent).same(site)) break;
+            if (!is<Member>(data) || !data.receiver.of(parent).same(site)) {break;}
             const key = nameId(tree, data.name.of(parent));
             identity = paths.insert(identity, key.position, parent.position) ?? parent.position;
             site = parent;
@@ -129,15 +129,15 @@ export class Associations {
     private needed(tree: Syntax, declared: Declarations): boolean {
         for (let i: uint32 = 0; i < declared.rows.count(); i += 1) {
             const id = new Id<Declaration>(i);
-            if (!is<ModuleConstant>(tree.production(tree.definition(id.position)))) continue;
+            if (!is<ModuleConstant>(tree.production(tree.definition(id.position)))) {continue;}
             const parent = declared.rows.at(id).parent;
-            if (parent !== null && typeParameterCount(tree, tree.definition(parent.position)) !== 0) return true;
+            if (parent !== null && typeParameterCount(tree, tree.definition(parent.position)) !== 0) {return true;}
         }
         return false;
     }
 
     collect(this: mut<Associations>, tree: Syntax, declared: Declarations, rows: mut<Resolution>, reports: mut<Reports>): boolean {
-        if (!this.needed(tree, declared)) return true;
+        if (!this.needed(tree, declared)) {return true;}
         let paths = new PairIndex();
         let users = new PairIndex();
         let counts = new Uint32Vector(declared.rows.count());
@@ -147,35 +147,35 @@ export class Associations {
             const site = new Id<Node>(i);
             const value = rows.named(tree, site) ? rows.values.at(site) : rows.inputs.source(tree, site);
             if (is<ConstantValue>(value)) {
-                if (declared.rows.at(value.owner).parent === null) continue;
+                if (declared.rows.at(value.owner).parent === null) {continue;}
                 const number = counts.at(value.owner.position);
                 users.insert(value.owner.position, number, i);
                 counts.replace(value.owner.position, number + 1);
             }
-            if (!is<BinderValue>(value) && !is<TypeBinder>(rows.inputs.types.at(site))) continue;
+            if (!is<BinderValue>(value) && !is<TypeBinder>(rows.inputs.types.at(site))) {continue;}
             const owner = rows.owners.at(site);
             if (owner !== null && is<ModuleConstant>(tree.production(tree.definition(owner.position)))
-                && this.dependent.insert(owner.position, 0, 0) === null) pending.append(owner);
+                && this.dependent.insert(owner.position, 0, 0) === null) {pending.append(owner);}
         }
         for (let index: uint32 = 0; index < pending.count(); index += 1) {
             const constant = pending.at(index);
             const definition = tree.definition(constant.position);
             this.dependent.insert(definition.position, 1, constant.position);
             const parent = declared.rows.at(constant).parent;
-            if (parent === null) continue;
+            if (parent === null) {continue;}
             for (let j: uint32 = 0; ; j += 1) {
                 const use = users.lookup(constant.position, j);
-                if (use === null) break;
+                if (use === null) {break;}
                 const site = new Id<Node>(use);
                 this.selection(tree, paths, constant, site);
                 const owner = rows.owners.at(site);
-                if (owner === null) continue;
+                if (owner === null) {continue;}
                 rows.required.insert(owner.position, 0, 0);
                 const outer = declared.rows.at(owner).parent;
                 const data = tree.production(tree.definition(owner.position));
                 const local = outer !== null && outer.same(parent);
                 if (local && is<ModuleConstant>(data)) {
-                    if (this.dependent.insert(owner.position, 0, 0) === null) pending.append(owner);
+                    if (this.dependent.insert(owner.position, 0, 0) === null) {pending.append(owner);}
                 } else if (!owner.same(parent) && (!local || beside(data))) {
                     this.noOwner(tree, site, constant, reports);
                 }

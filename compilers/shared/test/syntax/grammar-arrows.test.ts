@@ -97,8 +97,8 @@ test("single inputs associate right; groups, contextual heads and conditional co
     ] as const) {
         const result = expression(input);
         const value = result.syntax.child(result.root, 1);
-        if (expected === "Arrow") assert.ok(result.syntax.isArrow(value), input);
-        else assert.equal(result.syntax.operator(value), expected, input);
+        if (expected === "Arrow") {assert.ok(result.syntax.isArrow(value), input);}
+        else {assert.equal(result.syntax.operator(value), expected, input);}
     }
 });
 
@@ -208,7 +208,7 @@ test("leading separators do not create empty types or unnamed parameters", () =>
 });
 
 test("a bound can be a union, with a separator in front as in a type", () => {
-    for (const valid of ["type X<T extends A | B>=T;", "type X<T extends |A | B>=T;"]) assert.equal(parsed(valid).reports.hasErrors(), false, valid);
+    for (const valid of ["type X<T extends A | B>=T;", "type X<T extends |A | B>=T;"]) {assert.equal(parsed(valid).reports.hasErrors(), false, valid);}
 });
 
 test("expression and block arrows keep outer depth active to the last level", () => {

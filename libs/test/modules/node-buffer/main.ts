@@ -2,8 +2,8 @@ import { Buffer, isAscii, isUtf8, maxLength, stringMaxLength, transcode } from "
 
 export function main(): void {
     const data = Buffer.from("café");
-    if (Buffer.byteLength("café") !== 5 || data.len() !== 5) throw new Error("length");
-    if (!isUtf8(data.slice(0)) || isAscii(data.slice(0))) throw new Error("encoding");
+    if (Buffer.byteLength("café") !== 5 || data.len() !== 5) {throw new Error("length");}
+    if (!isUtf8(data.slice(0)) || isAscii(data.slice(0))) {throw new Error("encoding");}
 }
 
 // The checker validates these calls without executing host operations.

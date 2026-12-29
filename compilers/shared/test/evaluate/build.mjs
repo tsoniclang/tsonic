@@ -35,19 +35,19 @@ class Code {
         let type = root.type ?? this.types[root];
         for (const [kind, first, next, members] of steps) {
             type = next ?? first;
-            if (kind === "field") client.fieldStep(this.draft, first, next);
-            else if (kind === "element") client.elementStep(this.draft, first, next);
-            else if (kind === "constant") client.constantStep(this.draft, first, next);
-            else if (kind === "arm") client.armStep(this.draft, first);
-            else if (kind === "shared") this.common(first, next, members);
-            else client.targetStep(this.draft, first);
+            if (kind === "field") {client.fieldStep(this.draft, first, next);}
+            else if (kind === "element") {client.elementStep(this.draft, first, next);}
+            else if (kind === "constant") {client.constantStep(this.draft, first, next);}
+            else if (kind === "arm") {client.armStep(this.draft, first);}
+            else if (kind === "shared") {this.common(first, next, members);}
+            else {client.targetStep(this.draft, first);}
         }
         return root.type === undefined ? client.place(this.draft, root, type) : client.constantPlace(this.draft, root.constant, type);
     }
 
     // A field that several members have. `members` has the position for each type, or null.
     common(name, type, members) {
-        for (const [member, position] of members) client.memberField(this.draft, member, position === null ? 0 : position + 1);
+        for (const [member, position] of members) {client.memberField(this.draft, member, position === null ? 0 : position + 1);}
         client.sharedStep(this.draft, name, type);
     }
 
@@ -65,9 +65,9 @@ class Code {
     // An operand is a place, an int32 as a constant, or { constant }.
     reads(...operands) {
         for (const operand of operands) {
-            if (typeof operand === "number") client.readsConstant(this.draft, this.program.number(operand));
-            else if (operand.constant !== undefined) client.readsConstant(this.draft, operand.constant);
-            else client.readsPlace(this.draft, this.place(operand));
+            if (typeof operand === "number") {client.readsConstant(this.draft, this.program.number(operand));}
+            else if (operand.constant !== undefined) {client.readsConstant(this.draft, operand.constant);}
+            else {client.readsPlace(this.draft, this.place(operand));}
         }
     }
     compute(result, name, left, right, { type = "int32" } = {}) {
@@ -87,7 +87,7 @@ class Code {
     negate(result, operand) { this.reads(operand); client.negates(this.draft, result); return result; }
     // One of these types.
     testArm(result, place, ...types) {
-        for (const type of types) client.testedArm(this.draft, type);
+        for (const type of types) {client.testedArm(this.draft, type);}
         client.testsArms(this.draft, result, this.place(place));
         return result;
     }
@@ -96,13 +96,13 @@ class Code {
     testShape(result, place, shape) { client.testsShape(this.draft, result, this.place(place), shape); return result; }
     // A slot for each field.
     unpack(value, parts) {
-        for (const part of parts) client.part(this.draft, part);
+        for (const part of parts) {client.part(this.draft, part);}
         client.unpacks(this.draft, value);
         return parts;
     }
     // `named` is a list of [position, slot].
     unpackList(value, { count = -1, width, named = [], skipped = -1, tail = -1 }) {
-        for (const [position, slot] of named) client.namedPart(this.draft, position, slot);
+        for (const [position, slot] of named) {client.namedPart(this.draft, position, slot);}
         client.unpacksList(this.draft, value, count + 1, width, client.otherElements(skipped + 1, tail + 1));
     }
 
@@ -144,8 +144,8 @@ class Code {
     guard({ body, handler, finalizer, pending = -1 }) {
         let error = -1;
         this.inside(body);
-        if (handler) this.inside(() => { error = handler(); });
-        if (finalizer) this.inside(finalizer);
+        if (handler) {this.inside(() => { error = handler(); });}
+        if (finalizer) {this.inside(finalizer);}
         client.protects(this.draft, error + 1, finalizer ? pending + 1 : 0);
         return this.last();
     }
@@ -158,32 +158,32 @@ class Code {
 
     // Hand-specified actions. Finish each alternative before its parent.
     actions(steps) {
-        if (!steps.length) return 0;
+        if (!steps.length) {return 0;}
         const work = steps.map(step => step.first
             ? [step.flag, this.actions(step.first), this.actions(step.second)]
             : [this.places(step.place), step.type, (step.flag ?? -1) + 1, step.plain ?? false]);
         const first = client.pieceCount(this.draft);
         for (const args of work) {
-            if (args.length === 3) client.selectEnds(this.draft, ...args);
-            else client.release(this.draft, ...args);
+            if (args.length === 3) {client.selectEnds(this.draft, ...args);}
+            else {client.release(this.draft, ...args);}
         }
         return client.batch(this.draft, first);
     }
     places(place) {
         const key = JSON.stringify(place);
-        if (!this.known.has(key)) this.known.set(key, this.place(place));
+        if (!this.known.has(key)) {this.known.set(key, this.place(place));}
         return this.known.get(key);
     }
     // `exits` has a list of [operation, way, steps] for each scope, the root scope first.
     // A flag is { scope, start, set, clear } with lists of [operation, way, unless]. Without a scope it belongs to the root.
     facts({ exits = [], flags = [], previous = new Map(), open = new Set() }) {
         for (const [mark, list] of exits.entries()) {
-            for (const [operation, way, steps] of list) client.exit(this.draft, mark, operation, way, this.actions(steps));
+            for (const [operation, way, steps] of list) {client.exit(this.draft, mark, operation, way, this.actions(steps));}
         }
         for (const { scope = 0, start = false, set, clear } of flags) {
             const first = client.changeCount(this.draft);
             for (const [value, events] of [[true, set], [false, clear]]) {
-                for (const [operation, event, unless = -1] of events) client.change(this.draft, operation, event, unless + 1, value);
+                for (const [operation, event, unless = -1] of events) {client.change(this.draft, operation, event, unless + 1, value);}
             }
             client.bit(this.draft, scope, start, first);
         }
@@ -193,7 +193,7 @@ class Code {
         }
     }
 
-    take(inputs) { for (const input of inputs) typeof input === "object" ? client.takeConstant(this.draft, input.constant) : client.take(this.draft, input); }
+    take(inputs) { for (const input of inputs) {typeof input === "object" ? client.takeConstant(this.draft, input.constant) : client.take(this.draft, input);} }
     // A constant as an input is written { constant }.
     callExternal(target, inputs, result = -1) { this.take(inputs); client.callsExternal(this.draft, result + 1, target); return result; }
     callConstant(callee, inputs, result = -1) { this.take(inputs); client.callsConstant(this.draft, result + 1, callee); return result; }
@@ -213,7 +213,7 @@ class Code {
     callMember(member, inputs, result = -1) { this.take(inputs); client.callsMember(this.draft, result + 1, member); return result; }
     // `captures` is a list of [value, place].
     close(result, body, captures) {
-        for (const [from, place] of captures) client.capture(this.draft, from, this.place(place));
+        for (const [from, place] of captures) {client.capture(this.draft, from, this.place(place));}
         client.closes(this.draft, result, body);
         return result;
     }
@@ -221,17 +221,17 @@ class Code {
 
     // Control leaves a body only through a `Leave`. Without a result it is written here.
     done(name, result = -1, type = this.program.nothing, content = "value") {
-        if (result < 0) this.end();
+        if (result < 0) {this.end();}
         return client.instance(this.program.builder, this.draft, name, result + 1, client.functionResult(result < 0 ? type : this.types[result], mode[content]));
     }
     // The body is a template. `types` has the closed type for each open one.
     applied(name, result, types) {
         const projection = client.createProjection();
-        for (const [open, closed] of types) client.projects(projection, open, closed);
+        for (const [open, closed] of types) {client.projects(projection, open, closed);}
         return client.applied(this.program.builder, this.draft, projection, name, result + 1);
     }
     doneClosure(result = -1, content = "value") {
-        if (result < 0) this.end();
+        if (result < 0) {this.end();}
         return client.closure(this.program.builder, this.draft, result + 1, result < 0 ? this.program.nothing : this.types[result], mode[content]);
     }
 }
@@ -244,7 +244,7 @@ function bits(type, value) {
     if (type === "float16") { view.setFloat16(0, value); return [0, view.getUint16(0)]; }
     if (type === "bfloat16") {
         view.setFloat32(0, value);
-        if (!Number.isNaN(value) && (view.getUint16(2) !== 0 || view.getFloat32(0) !== value)) throw new Error("Inexact bfloat16 fixture");
+        if (!Number.isNaN(value) && (view.getUint16(2) !== 0 || view.getFloat32(0) !== value)) {throw new Error("Inexact bfloat16 fixture");}
         return [0, view.getUint16(0)];
     }
     if (type === "float32") { view.setFloat32(0, value); return [0, view.getUint32(0)]; }
@@ -253,10 +253,10 @@ function bits(type, value) {
 }
 function fromBits(type, high, low) {
     view.setUint32(0, high); view.setUint32(4, low);
-    if (type === "float64") return view.getFloat64(0);
-    if (type === "float16") return view.getFloat16(6);
+    if (type === "float64") {return view.getFloat64(0);}
+    if (type === "float16") {return view.getFloat16(6);}
     if (type === "bfloat16") { view.setUint32(0, low << 16); return view.getFloat32(0); }
-    if (type === "float32") return view.getFloat32(4);
+    if (type === "float32") {return view.getFloat32(4);}
     const whole = BigInt(high) << 32n | BigInt(low), width = Number(type.match(/\d+/)[0]);
     const value = type.startsWith("u") ? whole : BigInt.asIntN(width, whole);
     return width === 64 ? value : Number(value);
@@ -266,10 +266,10 @@ export class Program {
     constructor() {
         this.builder = client.createBuilder();
         this.origins = 0;
-        for (const name of ["truth", "text", "absence", "nothing"]) this[name] = client[name](this.builder);
-        for (const name of numbers) this[name] = client.numeric(this.builder, name);
+        for (const name of ["truth", "text", "absence", "nothing"]) {this[name] = client[name](this.builder);}
+        for (const name of numbers) {this[name] = client.numeric(this.builder, name);}
     }
-    union(...arms) { for (const arm of [...arms].sort((a, b) => a - b)) client.typeItem(this.builder, arm); return client.union(this.builder); }
+    union(...arms) { for (const arm of [...arms].sort((a, b) => a - b)) {client.typeItem(this.builder, arm);} return client.union(this.builder); }
     array(element, length) { return client.array(this.builder, element, length); }
     list(element) { return client.listType(this.builder, element); }
     open() { return client.openType(this.builder); }
@@ -305,10 +305,10 @@ export class Program {
     }
     // A part is [position of the field, type], or [kind, type] with the kind arm, elements or payload.
     cleanup(type, parts = [], hook = -1) {
-        for (const [place, part] of parts) typeof place === "number" ? client.fieldPart(this.builder, place, part) : client[place + "Part"](this.builder, part);
+        for (const [place, part] of parts) {typeof place === "number" ? client.fieldPart(this.builder, place, part) : client[place + "Part"](this.builder, part);}
         client.cleanup(this.builder, type, hook + 1);
     }
-    delivery(concrete, seen, members) { for (const member of members) client.member(this.builder, member); return client.delivery(this.builder, concrete, seen); }
+    delivery(concrete, seen, members) { for (const member of members) {client.member(this.builder, member);} return client.delivery(this.builder, concrete, seen); }
     code() { return new Code(this); }
     // Constants. The parts are constants.
     number(value, type = "int32") { return client.numberValue(this.builder, type, ...bits(type, value)); }
@@ -319,10 +319,10 @@ export class Program {
     externalValue(type, target) { return client.externalValue(this.builder, type, target); }
     // `changes` has the constant for each position that is not zero.
     filled(type, changes) {
-        for (const [position, value] of Object.entries(changes)) client.changed(this.builder, Number(position), value);
+        for (const [position, value] of Object.entries(changes)) {client.changed(this.builder, Number(position), value);}
         return client.filled(this.builder, type);
     }
-    aggregate(type, parts) { for (const part of parts) client.component(this.builder, part); return client.aggregate(this.builder, type); }
+    aggregate(type, parts) { for (const part of parts) {client.component(this.builder, part);} return client.aggregate(this.builder, type); }
     constant(name, type, value) { return client.moduleConstant(this.builder, name, type, value); }
     // Evaluates a function without inputs. This uses the program up.
     evaluate(body, limits = {}) { return new Evaluation(this, body, limits); }
@@ -355,7 +355,7 @@ export class Evaluation {
     run() {
         for (;;) {
             this.outcome = client.go(this.session);
-            if (this.outcome !== "instance" && this.outcome !== "constant") break;
+            if (this.outcome !== "instance" && this.outcome !== "constant") {break;}
             this.before = this.used();
             this.asked.push(this.outcome + " " + client.provide(this.session));
         }
@@ -372,28 +372,28 @@ export class Evaluation {
         let id = client.stored(this.session), depth = 0;
         for (;; depth += 1) {
             const node = client.partAt(this.session, id, 0);
-            if (client.form(this.session, node) === "absent") return depth;
+            if (client.form(this.session, node) === "absent") {return depth;}
             id = client.partAt(this.session, node, 1);
         }
     }
     // The constant of the result as a plain value. An array that is filled is { filled: { position: value } }.
     value() {
-        if (!client.isValue(this.session)) return undefined;
+        if (!client.isValue(this.session)) {return undefined;}
         const outcome = client.store(this.session);
         return outcome === "stored" ? this.read(client.stored(this.session)) : outcome;
     }
     read(id) {
         const { session } = this, form = client.form(session, id), type = client.typeOf(session, id);
         const parts = () => Array.from({ length: client.partCount(session, id) }, (_, at) => this.read(client.partAt(session, id, at)));
-        if (form === "text") return client.textOf(session, id);
-        if (form === "absent") return null;
-        if (form === "aggregate") return parts();
+        if (form === "text") {return client.textOf(session, id);}
+        if (form === "absent") {return null;}
+        if (form === "aggregate") {return parts();}
         if (form === "filled") {
             const places = parts().map((_, at) => client.changeAt(session, id, at));
-            if (places.some((place, at) => at !== 0 && place <= places[at - 1])) throw new Error("The positions do not rise");
+            if (places.some((place, at) => at !== 0 && place <= places[at - 1])) {throw new Error("The positions do not rise");}
         }
-        if (form === "filled") return { filled: Object.fromEntries(parts().map((value, at) => [client.changeAt(session, id, at), value])) };
-        if (type === this.truth) return client.low(session, id) === 1;
+        if (form === "filled") {return { filled: Object.fromEntries(parts().map((value, at) => [client.changeAt(session, id, at), value])) };}
+        if (type === this.truth) {return client.low(session, id) === 1;}
         const name = this.names.get(type);
         return name === undefined ? client.low(session, id) : fromBits(name, client.high(session, id), client.low(session, id));
     }

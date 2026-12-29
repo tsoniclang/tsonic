@@ -41,19 +41,19 @@ function optional(context: mut<Context>, type: TypeId, node: NodeId, reports: mu
 }
 
 function plainKind(shape: Shape): Kind | null {
-    if (shape.same(shapeNothing)) return kindVoid;
-    if (shape.same(shapeCount)) return kindUInt32;
-    if (shape.same(shapeCode8)) return kindUInt8;
-    if (shape.same(shapeCode16)) return kindUInt16;
+    if (shape.same(shapeNothing)) {return kindVoid;}
+    if (shape.same(shapeCount)) {return kindUInt32;}
+    if (shape.same(shapeCode8)) {return kindUInt8;}
+    if (shape.same(shapeCode16)) {return kindUInt16;}
     return shape.same(shapeText) ? kindString : null;
 }
 
 function formed(context: mut<Context>, shape: Shape, base: TypeId): TypeId {
     const plain = plainKind(shape);
-    if (plain !== null) return context.headers.types().existingPrimitive(plain);
+    if (plain !== null) {return context.headers.types().existingPrimitive(plain);}
     const inside = context.headers.types().argument(base, 0);
-    if (shape.same(shapeInside)) return inside;
-    if (shape.same(shapeSlice)) return applied(context, kindSlice, inside);
+    if (shape.same(shapeInside)) {return inside;}
+    if (shape.same(shapeSlice)) {return applied(context, kindSlice, inside);}
     throw new Error("Unknown shape");
 }
 
@@ -78,7 +78,7 @@ export function property(context: mut<Context>, rows: mut<TypedRows>, node: Node
     const offer = member.offer;
     const type = rows.expressions.at(member.receiver).type;
     const result = resulting(context, offer.result, type, node, reports);
-    if (result === null) return null;
+    if (result === null) {return null;}
     let inputs = new IdList<TypedExpression>();
     inputs.append(member.receiver);
     const call = rows.resource(offer.form.operation, type, inputs, null);
@@ -98,7 +98,7 @@ class Expected implements ImplicitlyCopyable {
     }
 
     at(position: uint32): Destination | null {
-        if (position === 2 && this.third !== null) return this.third;
+        if (position === 2 && this.third !== null) {return this.third;}
         return position === 0 ? this.first : this.second;
     }
 }
@@ -125,8 +125,8 @@ function workOf(context: mut<Context>, form: Form, type: TypeId): Work {
 // The type of values that is written here.
 export function argumentAt(context: mut<Context>, argument: NodeId, head: NodeId, reports: mut<Reports>): TypeId | null {
     const inside = writtenType(context, argument, head, null, reports);
-    if (inside === null) return null;
-    if (!context.headers.types().kind(inside).same(kindVoid)) return inside;
+    if (inside === null) {return null;}
+    if (!context.headers.types().kind(inside).same(kindVoid)) {return inside;}
     reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(argument), null));
     return null;
 }
@@ -144,7 +144,7 @@ class Written implements ImplicitlyCopyable {
 
 function inputAt(work: Work, position: uint32): Destination {
     const input = work.inputs.at(position);
-    if (input === null) throw new Error("Operation without this argument");
+    if (input === null) {throw new Error("Operation without this argument");}
     return input;
 }
 
@@ -157,21 +157,21 @@ function replaced(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, pla
 
 // An operation with its receiver. The values that it takes come later.
 function carrierOperation(primitive: Primitive): BuiltIn {
-    if (primitive.same(primAllocate)) return builtBlockAllocate;
-    if (primitive.same(primCapacity)) return builtBlockCapacity;
-    if (primitive.same(primPut)) return builtBlockPut;
-    if (primitive.same(primRead)) return builtBlockRead;
-    if (primitive.same(primEdit)) return builtBlockEdit;
-    if (primitive.same(primTake)) return builtBlockTake;
-    if (primitive.same(primEnd)) return builtBlockEnd;
-    if (primitive.same(primTransfer)) return builtBlockTransfer;
-    if (primitive.same(primSlide)) return builtBlockSlide;
-    if (primitive.same(primFree)) return builtBlockFree;
-    if (primitive.same(primEnclose)) return builtCellEnclose;
-    if (primitive.same(primOpen)) return builtCellOpen;
-    if (primitive.same(primExclusive)) return builtCellExclusive;
-    if (primitive.same(primAccess)) return builtCellAccess;
-    if (primitive.same(primInspect)) return builtCellInspect;
+    if (primitive.same(primAllocate)) {return builtBlockAllocate;}
+    if (primitive.same(primCapacity)) {return builtBlockCapacity;}
+    if (primitive.same(primPut)) {return builtBlockPut;}
+    if (primitive.same(primRead)) {return builtBlockRead;}
+    if (primitive.same(primEdit)) {return builtBlockEdit;}
+    if (primitive.same(primTake)) {return builtBlockTake;}
+    if (primitive.same(primEnd)) {return builtBlockEnd;}
+    if (primitive.same(primTransfer)) {return builtBlockTransfer;}
+    if (primitive.same(primSlide)) {return builtBlockSlide;}
+    if (primitive.same(primFree)) {return builtBlockFree;}
+    if (primitive.same(primEnclose)) {return builtCellEnclose;}
+    if (primitive.same(primOpen)) {return builtCellOpen;}
+    if (primitive.same(primExclusive)) {return builtCellExclusive;}
+    if (primitive.same(primAccess)) {return builtCellAccess;}
+    if (primitive.same(primInspect)) {return builtCellInspect;}
     throw new Error("Expected a storage or interior operation");
 }
 
@@ -226,14 +226,14 @@ export class ResourceUse implements ImplicitlyCopyable {
         if (operation.same(builtResize)) {
             const element = types.argument(base.type, 0);
             const copies = supportsCopy(types, element, explicitCopy, reports, site);
-            if (reports.stopped()) return null;
+            if (reports.stopped()) {return null;}
             if (!copies) {
                 reports.report(Finding.plain(issueCAP04, site, null));
                 return null;
             }
         }
         const result = resulting(context, target.offer.result, base.type, base.node, reports);
-        if (result === null) return null;
+        if (result === null) {return null;}
         const work = workOf(context, target.offer.form, base.type);
         return new ResourceUse(work, base.type, result, target.receiver, null);
     }
@@ -249,9 +249,9 @@ export class ResourceUse implements ImplicitlyCopyable {
     private admits(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, reports: mut<Reports>): boolean {
         const id = this.receiver;
         const mode = this.work.operation.inputs.at(0);
-        if (id === null || !this.changesReceiver()) return true;
+        if (id === null || !this.changesReceiver()) {return true;}
         const value: TypedExpression = rows.expressions.at(id);
-        if (!Grant.argument(mode, value.type, null).accepts(context, rows, value, reports)) return false;
+        if (!Grant.argument(mode, value.type, null).accepts(context, rows, value, reports)) {return false;}
         const site = context.bindings.syntax().span(node);
         context.flow.exclusive(rows, id, site, reports);
         return true;
@@ -268,7 +268,7 @@ export class ResourceUse implements ImplicitlyCopyable {
         const id = shown(context, rows, grant, place.value, reports);
         const value: TypedExpression = rows.expressions.at(id);
         if (is<Faulty>(value.meaning) || !input.fits(context, rows, value.node, value, reports)
-            || !grant.accepts(context, rows, value, reports)) return null;
+            || !grant.accepts(context, rows, value, reports)) {return null;}
         return mode.mutable() || settled(context, rows, id, reports) ? id : null;
     }
 
@@ -285,20 +285,20 @@ export class ResourceUse implements ImplicitlyCopyable {
         const written = given.count();
         let inputs = new IdList<TypedExpression>();
         const receiver = this.receiver;
-        if (receiver !== null) inputs.append(receiver);
+        if (receiver !== null) {inputs.append(receiver);}
         for (let position: uint32 = 0; position < written && !reports.stopped(); position += 1) {
             const id = this.taken(context, rows, work, new Written(position, given.pop()), reports);
-            if (id === null) sound = false;
-            else inputs.append(id);
+            if (id === null) {sound = false;}
+            else {inputs.append(id);}
         }
-        if (!sound || reports.stopped() || (work.operation.effect.lends && !inside(context, rows, node, inputs, reports))) return null;
+        if (!sound || reports.stopped() || (work.operation.effect.lends && !inside(context, rows, node, inputs, reports))) {return null;}
         const view = work.operation.replaces() ? replaced(context, rows, node, inputs.at(0), reports) : null;
         const last = written === 0 ? null : new Arrival(inputAt(work, written - 1).type, view);
         let call = rows.resource(work.operation, this.type, inputs, last);
         call.orders = this.staticOrders;
         const result = rows.expression(node, this.result, call);
         // A function that can change a capture stays one.
-        if (work.operation.replaces() && rows.changes(inputs.at(0))) rows.change(result);
+        if (work.operation.replaces() && rows.changes(inputs.at(0))) {rows.change(result);}
         return result;
     }
 }

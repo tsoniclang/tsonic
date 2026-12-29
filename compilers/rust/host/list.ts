@@ -36,6 +36,6 @@ export function swapRows<Value>(list: mut<List<Value>>, first: uint32, second: u
 
 export function popRow<Value>(list: mut<List<Value>>): Value {
     const count = list.rows.count;
-    if (count === 0) throw new Error("Empty list");
+    if (count === 0) {throw new Error("Empty list");}
     return list.rows.remove(count - 1);
 }

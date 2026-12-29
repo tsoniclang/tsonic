@@ -44,7 +44,7 @@ export function METHODS(): string[] { return methodsNative(); }
 export function STATUS_CODES(): Map<uint32, string> {
     const entries = statusCodesNative();
     let result = new Map<uint32, string>();
-    for (const entry of entries) result.set(entry.code, entry.message);
+    for (const entry of entries) {result.set(entry.code, entry.message);}
     return move(result);
 }
 
@@ -59,7 +59,7 @@ export function validateHeaderName(name: string): void { validateHeaderNameStric
 export function validateHeaderValue(name: string, value: string): void { validateHeaderValueText(name, value); }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 

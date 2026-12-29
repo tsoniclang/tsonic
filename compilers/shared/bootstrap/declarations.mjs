@@ -6,7 +6,7 @@ export function declarations(platform, seed = true) {
         let text = "";
         if (seed) {
             text += 'import type { ' + types + ' } from "tsonic/core";\n';
-            if (reference) text += 'import { reference } from "tsonic/core";\n';
+            if (reference) {text += 'import { reference } from "tsonic/core";\n';}
         }
         modules.push({ source, revision, text: text + header, operations: [] });
     }
@@ -15,7 +15,7 @@ export function declarations(platform, seed = true) {
         const core = seed ? ' from "tsonic/core"' : "";
         const resources = seed ? ' from "tsonic/resources"' : "";
         // Keep the pinned host's local name. Only the current compiler resolves Copy.
-        if (!seed) types = types.replace(/\bImplicitlyCopyable\b/, "Copy as ImplicitlyCopyable");
+        if (!seed) {types = types.replace(/\bImplicitlyCopyable\b/, "Copy as ImplicitlyCopyable");}
         module.text += "export type { " + types + " }" + core + ";\n"
             + "export { " + operations + " }" + core + ";\n"
             + "export { " + errors + " }" + resources + ";\n";

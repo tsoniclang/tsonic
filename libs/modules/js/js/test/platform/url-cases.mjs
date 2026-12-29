@@ -3,7 +3,7 @@ import { pairs, changes } from "./urls.mjs";
 
 function values(rows) {
     const separator = "\\x01";
-    if (rows.some(row => row.some(item => item?.includes("\x01")))) throw new Error("URL contains the separator");
+    if (rows.some(row => row.some(item => item?.includes("\x01")))) {throw new Error("URL contains the separator");}
     return '"' + rows.flat().map(text => JSON.stringify(text ?? "").slice(1, -1)).join(separator) + '"';
 }
 

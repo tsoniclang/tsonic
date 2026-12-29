@@ -16,14 +16,14 @@ function readDefinitions(extra) {
         const tree = ts.createSourceFile(file + ".ts", text, ts.ScriptTarget.Latest);
         assert.equal(tree.parseDiagnostics.length, 0, file);
         for (const row of tree.statements) {
-            if (ts.isClassDeclaration(row)) classes.set(row.name.text, file);
+            if (ts.isClassDeclaration(row)) {classes.set(row.name.text, file);}
             if (ts.isTypeAliasDeclaration(row) && ts.isUnionTypeNode(row.type)) {
                 unions.set(row.name.text, row.type.types.map(part => part.getText(tree)));
             }
-            if (file !== domains || !ts.isVariableStatement(row)) continue;
+            if (file !== domains || !ts.isVariableStatement(row)) {continue;}
             for (const { name, initializer } of row.declarationList.declarations) {
-                if (!initializer || !ts.isNewExpression(initializer)) continue;
-                if (initializer.expression.text === "Kind") kinds.push(name.text);
+                if (!initializer || !ts.isNewExpression(initializer)) {continue;}
+                if (initializer.expression.text === "Kind") {kinds.push(name.text);}
                 if (initializer.expression.text === "ConversionRule") {
                     assert.ok(ts.isStringLiteral(initializer.arguments[0]));
                     conversions.push(initializer.arguments[0].text);
@@ -36,13 +36,13 @@ function readDefinitions(extra) {
 
 function formDefinitions(classes, unions, kinds, conversions) {
     function members(name) {
-        if (unions.has(name)) return unions.get(name).flatMap(members);
+        if (unions.has(name)) {return unions.get(name).flatMap(members);}
         assert.ok(classes.has(name), "No definition of " + name);
         return [name];
     }
     const imports = new Map(), required = new Set();
     function use(file, name) {
-        if (!imports.has(file)) imports.set(file, new Set());
+        if (!imports.has(file)) {imports.set(file, new Set());}
         imports.get(file).add(name);
     }
     function requireAll(group, names) {
@@ -83,7 +83,7 @@ function formDefinitions(classes, unions, kinds, conversions) {
     for (const name of ["Operation/OpenCompute", "Operation/Quoted", "Type/Variable", "Type/SelfType", "Type/Application", "Type/Wildcard",
         "Type/ConstructorType", "Type/StaticValue", "Type/StaticCalculation",
         "Kind/kindVariable", "Kind/kindSelf", "Kind/kindApplication", "Kind/kindWildcard",
-        "Kind/kindTypeConstructor", "Kind/kindStaticValue"]) assert.ok(required.delete(name), "Obsolete distinction for " + name);
+        "Kind/kindTypeConstructor", "Kind/kindStaticValue"]) {assert.ok(required.delete(name), "Obsolete distinction for " + name);}
     return { code, imports, required };
 }
 
@@ -110,9 +110,9 @@ function executableBuiltins(extra) {
     assert.equal(tree.parseDiagnostics.length, 0, file);
     const names = [], labels = new Set();
     for (const row of tree.statements) {
-        if (!ts.isVariableStatement(row)) continue;
+        if (!ts.isVariableStatement(row)) {continue;}
         for (const { name, initializer } of row.declarationList.declarations) {
-            if (!initializer || !ts.isNewExpression(initializer) || initializer.expression.text !== "BuiltIn") continue;
+            if (!initializer || !ts.isNewExpression(initializer) || initializer.expression.text !== "BuiltIn") {continue;}
             const label = initializer.arguments[0];
             assert.ok(ts.isStringLiteral(label) && !labels.has(label.text), name.text);
             labels.add(label.text);

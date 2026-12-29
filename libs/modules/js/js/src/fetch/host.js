@@ -66,7 +66,7 @@ function setFormEntry(form, entry) {
     }
     form.entries[at] = entry;
     for (let i = form.entries.length - 1; i >= 0; i -= 1) {
-        if (i !== at && form.entries[i].name === entry.name) form.entries.splice(i, 1);
+        if (i !== at && form.entries[i].name === entry.name) {form.entries.splice(i, 1);}
     }
 }
 
@@ -140,7 +140,7 @@ export async function nativeParseFormData(bytes, contentType) {
     try {
         const blob = new Blob([bytes], { type: contentType });
         const init = {};
-        if (contentType !== "") init.headers = { "content-type": contentType };
+        if (contentType !== "") {init.headers = { "content-type": contentType };}
         const response = new Response(blob, init);
         const parsed = await response.formData();
         const entries = [];
@@ -196,7 +196,7 @@ export function nativeResponseGuard(response) {
 }
 
 export function nativeFetchGuardCancel(guard, message) {
-    if (guard.canceled || guard.finished) return;
+    if (guard.canceled || guard.finished) {return;}
     guard.canceled = true;
     guard.message = message.length > 0 ? message : "AbortError";
     if (guard.response !== null) {
@@ -237,7 +237,7 @@ export async function nativeFetch(request, guard) {
         guard.request = null;
         return wrapped;
     } catch (error) {
-        if (guard.canceled) throw new Error(guard.message);
+        if (guard.canceled) {throw new Error(guard.message);}
         throw new Error(errorText(error, "Network request failed"));
     }
 }
@@ -246,29 +246,29 @@ export async function nativeFetch(request, guard) {
 
 function requestInitFrom(options, body, defaultDuplex) {
     const init = {};
-    if (options.method !== null) init.method = options.method;
-    if (options.headerPairs !== null) init.headers = new Headers(options.headerPairs.entries.map(pair => [pair.name, pair.value]));
-    if (body !== null) init.body = body;
-    if (options.redirect !== null) init.redirect = options.redirect;
-    if (options.mode !== null) init.mode = options.mode;
-    if (options.credentials !== null) init.credentials = options.credentials;
-    if (options.cache !== null) init.cache = options.cache;
-    if (options.integrity !== null) init.integrity = options.integrity;
-    if (options.keepalive !== null) init.keepalive = options.keepalive;
-    if (options.referrer !== null) init.referrer = options.referrer;
-    if (options.referrerPolicy !== null) init.referrerPolicy = options.referrerPolicy;
+    if (options.method !== null) {init.method = options.method;}
+    if (options.headerPairs !== null) {init.headers = new Headers(options.headerPairs.entries.map(pair => [pair.name, pair.value]));}
+    if (body !== null) {init.body = body;}
+    if (options.redirect !== null) {init.redirect = options.redirect;}
+    if (options.mode !== null) {init.mode = options.mode;}
+    if (options.credentials !== null) {init.credentials = options.credentials;}
+    if (options.cache !== null) {init.cache = options.cache;}
+    if (options.integrity !== null) {init.integrity = options.integrity;}
+    if (options.keepalive !== null) {init.keepalive = options.keepalive;}
+    if (options.referrer !== null) {init.referrer = options.referrer;}
+    if (options.referrerPolicy !== null) {init.referrerPolicy = options.referrerPolicy;}
     const duplex = options.duplex !== null ? options.duplex : defaultDuplex;
-    if (duplex !== null) init.duplex = duplex;
-    if (options.priority !== null) init.priority = options.priority;
+    if (duplex !== null) {init.duplex = duplex;}
+    if (options.priority !== null) {init.priority = options.priority;}
     return init;
 }
 
 export function nativeRequestCreate(base, url, options, body, bytes = null) {
     try {
         let value = null;
-        if (body.text !== null) value = body.text;
-        else if (bytes !== null) value = bytes;
-        else if (body.form !== null) value = platformFormData(body.form);
+        if (body.text !== null) {value = body.text;}
+        else if (bytes !== null) {value = bytes;}
+        else if (body.form !== null) {value = platformFormData(body.form);}
         const init = requestInitFrom(options, value, null);
         const request = base !== null ? new Request(base.request, init) : new Request(url, init);
         return wrapRequest(request, value !== null || base === null || base.replayable);
@@ -286,7 +286,7 @@ export function nativeRequestCreateStream(base, url, options, stream, blobType) 
         }
         return wrapRequest(request, false);
     } catch (error) {
-        if (!stream.locked) stream.cancel(error).catch(() => {});
+        if (!stream.locked) {stream.cancel(error).catch(() => {});}
         throw requestError(error);
     }
 }
@@ -327,8 +327,8 @@ export function nativeRequestClone(request) {
 
 export function nativeRequestReplaceHeaders(request, pairs) {
     const target = request.request.headers;
-    for (const key of Array.from(target.keys())) target.delete(key);
-    for (const pair of pairs) target.append(pair.name, pair.value);
+    for (const key of Array.from(target.keys())) {target.delete(key);}
+    for (const pair of pairs) {target.append(pair.name, pair.value);}
 }
 
 export async function nativeRequestReadAll(request) {
@@ -344,15 +344,15 @@ export function nativeRequestTakeSequence(request) {
 
 function responseInitFrom(status, statusText, headerPairs) {
     const init = { status, statusText };
-    if (headerPairs !== null) init.headers = new Headers(headerPairs.map(pair => [pair.name, pair.value]));
+    if (headerPairs !== null) {init.headers = new Headers(headerPairs.map(pair => [pair.name, pair.value]));}
     return init;
 }
 
 export function nativeResponseCreate(bodyText, bodyForm, status, statusText, headerPairs = null) {
     try {
         let body = null;
-        if (bodyText !== null) body = bodyText;
-        else if (bodyForm !== null) body = platformFormData(bodyForm);
+        if (bodyText !== null) {body = bodyText;}
+        else if (bodyForm !== null) {body = platformFormData(bodyForm);}
         return wrapResponse(new Response(body, responseInitFrom(status, statusText, headerPairs)));
     } catch (error) {
         throw invalidValue(error, "Invalid response");
@@ -377,7 +377,7 @@ export function nativeResponseCreateStream(stream, blobType, status, statusText,
         }
         return wrapResponse(response);
     } catch (error) {
-        if (!stream.locked) stream.cancel(error).catch(() => {});
+        if (!stream.locked) {stream.cancel(error).catch(() => {});}
         throw invalidValue(error, "Invalid response");
     }
 }
@@ -430,7 +430,7 @@ export async function nativeResponseReadAll(response) {
 export async function nativeResponseReadChunk(response) {
     beginBody(response, "chunk");
     const result = await readChunkFrom(response);
-    if (result.done) return { done: true, value: null };
+    if (result.done) {return { done: true, value: null };}
     return { done: false, value: result.value };
 }
 

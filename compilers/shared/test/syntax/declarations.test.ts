@@ -7,7 +7,7 @@ function parsed(text: string, nodes = 0xffffffff, diagnostics = 0xffffffff) {
     const unit = unitOf(text);
     const reports = reportsFor(unit, nodes, diagnostics);
     const parsedFile = parseModule(unit, reports);
-    if (parsedFile === null) assert.fail("expected syntax");
+    if (parsedFile === null) {assert.fail("expected syntax");}
     const syntax = syntaxFor(parsedFile);
     return { reports, syntax };
 }
@@ -186,7 +186,7 @@ test("interface requirements stop at the result, not a fabricated method body", 
     sameSpan(syntax.span(reset), text.indexOf("reset"), text.lastIndexOf("}"));
     const count = syntax.count();
     assert.equal(parsed(text, count).syntax.count(), count);
-    for (let nodes = 0; nodes < count; nodes += 1) assert.equal(refused(text, nodes).stopped(), true);
+    for (let nodes = 0; nodes < count; nodes += 1) {assert.equal(refused(text, nodes).stopped(), true);}
 });
 
 test("a malformed requirement cannot swallow the next module declaration", () => {

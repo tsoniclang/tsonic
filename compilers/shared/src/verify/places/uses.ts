@@ -60,7 +60,7 @@ export class Endings {
 
     leave(this: mut<Endings>, scope: ScopeId, edge: Edge, end: OperationId | null): void {
         const last = this.edge;
-        while (this.rounds.count() <= scope.position) this.rounds.append(0);
+        while (this.rounds.count() <= scope.position) {this.rounds.append(0);}
         // Matched returns can visit the same edge again with a different
         // set of ended scopes. One unwind runs strictly outwards, ending
         // at the root, whose closing operation is absent.
@@ -88,20 +88,20 @@ export class Endings {
         const slot = ledger.rootOf(region);
         const row = ledger.body.rows.slots.at(slot);
         const scope = row.scope;
-        if (scope.position >= this.rounds.count() || this.rounds.at(scope.position) !== this.round) return false;
+        if (scope.position >= this.rounds.count() || this.rounds.at(scope.position) !== this.round) {return false;}
         const open = this.scope;
-        if (open !== null && open.same(scope) && ledger.scopes.rank(slot) >= this.rank) return false;
+        if (open !== null && open.same(scope) && ledger.scopes.rank(slot) >= this.rank) {return false;}
         return !relays(row) && !ledger.storage.behind(region);
     }
 
     // Whether the loan needs one of them.
     needed(ledger: Ledger, support: SupportId): boolean {
-        if (!this.active) return false;
+        if (!this.active) {return false;}
         for (let position: uint32 = 0; position < ledger.supports.entryCount(support); position += 1) {
             const entry = ledger.supports.entryAt(support, position);
-            if (this.ended(ledger, entry.region)) return true;
+            if (this.ended(ledger, entry.region)) {return true;}
             for (let step: uint32 = 0; step < ledger.supports.cells.count(entry.way.needs); step += 1) {
-                if (this.ended(ledger, ledger.supports.cells.at(entry.way.needs, step))) return true;
+                if (this.ended(ledger, ledger.supports.cells.at(entry.way.needs, step))) {return true;}
             }
         }
         return false;
@@ -120,8 +120,8 @@ export class Search {
     }
 
     private first(this: mut<Search>, cell: RegionId): boolean {
-        while (this.seen.count() <= cell.position) this.seen.append(0);
-        if (this.seen.at(cell.position) === this.round) return false;
+        while (this.seen.count() <= cell.position) {this.seen.append(0);}
+        if (this.seen.at(cell.position) === this.round) {return false;}
         this.seen.replace(cell.position, this.round);
         return true;
     }
@@ -134,7 +134,7 @@ export class Search {
 
     // Whether a loan that this one needs is broken, in any order. Most uses end here.
     private fails(this: mut<Search>, ledger: mut<Ledger>, held: Lending, endings: Endings, cell: RegionId, window: Window): boolean {
-        if (!endings.active && !ledger.damaged(held)) return false;
+        if (!endings.active && !ledger.damaged(held)) {return false;}
         this.round += 1;
         let pending = new IdList<Region>();
         this.first(cell);
@@ -142,14 +142,14 @@ export class Search {
         while (pending.count() !== 0) {
             const next = pending.pop();
             const support = ledger.supportOf(held, next);
-            if (broken(ledger, support, window) || endings.needed(ledger, support)) return true;
+            if (broken(ledger, support, window) || endings.needed(ledger, support)) {return true;}
             let near = new IdList<Region>();
             inside(ledger, held, support, near);
             // Parent failures travel with the actual grant. Looking up
             // every parent here combines incompatible paths after a join.
             ledger.work += 1;
             for (let position: uint32 = 0; position < near.count(); position += 1) {
-                if (this.first(near.at(position))) pending.append(near.at(position));
+                if (this.first(near.at(position))) {pending.append(near.at(position));}
             }
         }
         return false;
@@ -157,18 +157,18 @@ export class Search {
 
     // The nearest loan that an operation has broken by itself. Null if the loan in the cell can be used.
     cause(this: mut<Search>, ledger: mut<Ledger>, held: Lending, endings: Endings, cell: RegionId, window: Window): RegionId | null {
-        if (!this.fails(ledger, held, endings, cell, window)) return null;
+        if (!this.fails(ledger, held, endings, cell, window)) {return null;}
         this.round += 1;
         let pending = new IdList<Region>();
         pending.append(cell);
         while (pending.count() !== 0) {
             const next = pending.pop();
-            if (!this.first(next)) continue;
+            if (!this.first(next)) {continue;}
             const support = ledger.supportOf(held, next);
             const failed = broken(ledger, support, window) || endings.needed(ledger, support);
-            if (failed && !explained(ledger, held, endings, support)) return next;
+            if (failed && !explained(ledger, held, endings, support)) {return next;}
             inside(ledger, held, support, pending);
-            if (failed) outside(ledger, held, support, pending);
+            if (failed) {outside(ledger, held, support, pending);}
         }
         return null;
     }
@@ -177,7 +177,7 @@ export class Search {
 function broken(ledger: Ledger, support: SupportId, window: Window): boolean {
     const breaks = ledger.supports.at(support).breaks;
     for (let position: uint32 = 0; position < ledger.supports.operations.count(breaks); position += 1) {
-        if (window.has(ledger.supports.operations.at(breaks, position))) return true;
+        if (window.has(ledger.supports.operations.at(breaks, position))) {return true;}
     }
     return false;
 }
@@ -192,14 +192,14 @@ function explained(ledger: mut<Ledger>, held: Lending, endings: Endings, support
     for (let position: uint32 = 0; position < count; position += 1) {
         const near = ledger.supports.cells.at(cells, position);
         const other = ledger.supportOf(held, near);
-        if (endings.needed(ledger, other)) open = false;
+        if (endings.needed(ledger, other)) {open = false;}
         const breaks = ledger.supports.at(other).breaks;
         all = ledger.supports.operations.union(all, breaks);
     }
-    if (open) return false;
+    if (open) {return false;}
     const own = ledger.supports.at(support).breaks;
     for (let position: uint32 = 0; position < ledger.supports.operations.count(own); position += 1) {
-        if (!ledger.supports.operations.contains(all, ledger.supports.operations.at(own, position))) return false;
+        if (!ledger.supports.operations.contains(all, ledger.supports.operations.at(own, position))) {return false;}
     }
     return true;
 }
@@ -251,9 +251,9 @@ export function loansIn(ledger: mut<Ledger>, held: Lending, region: RegionId, fo
         const cell: RegionId = next;
         next = ledger.storage.after(cell);
         ledger.work += 1;
-        if (held.get(cell) === null) continue;
+        if (held.get(cell) === null) {continue;}
         const part = holder !== null && holder.same(cell);
-        if (part || ledger.storage.regions.reaches(cell, region)) found.append(cell);
+        if (part || ledger.storage.regions.reaches(cell, region)) {found.append(cell);}
     }
 }
 
@@ -273,8 +273,8 @@ function source(ledger: Ledger, entry: Entry): Path {
     const grant = entry.status.grant;
     if (grant !== null) {
         const op = ledger.body.row(grant).operation;
-        if (is<Borrow>(op)) return op.place;
-        if (is<Pin>(op)) return op.place;
+        if (is<Borrow>(op)) {return op.place;}
+        if (is<Pin>(op)) {return op.place;}
     }
     return ledger.rootOf(entry.region);
 }
@@ -295,7 +295,7 @@ function repeated(path: List<Visit>, at: uint32, cell: RegionId): boolean {
     let i: uint32 | null = at;
     while (i !== null) {
         const visit = rowAt(path, i);
-        if (visit.current.cell.same(cell)) return true;
+        if (visit.current.cell.same(cell)) {return true;}
         i = visit.previous;
     }
     return false;
@@ -305,9 +305,9 @@ function repeated(path: List<Visit>, at: uint32, cell: RegionId): boolean {
 function indirect(ledger: Ledger, choices: List<Candidate>, candidate: Candidate): boolean {
     for (let j: uint32 = 0; j < rowCount(choices); j += 1) {
         const other = rowAt(choices, j);
-        if (other.cell.same(candidate.cell)) continue;
-        if (!ledger.supports.cells.contains(other.entry.way.through, candidate.cell)) continue;
-        if (!ledger.supports.cells.contains(candidate.entry.way.through, other.cell)) return true;
+        if (other.cell.same(candidate.cell)) {continue;}
+        if (!ledger.supports.cells.contains(other.entry.way.through, candidate.cell)) {continue;}
+        if (!ledger.supports.cells.contains(candidate.entry.way.through, other.cell)) {return true;}
     }
     return false;
 }
@@ -317,12 +317,12 @@ function parents(ledger: mut<Ledger>, held: Lending, visits: List<Visit>, at: ui
     const cells = entry.way.through;
     for (let j: uint32 = 0; j < ledger.supports.cells.count(cells); j += 1) {
         const cell = ledger.supports.cells.at(cells, j);
-        if (repeated(visits, at, cell)) continue;
+        if (repeated(visits, at, cell)) {continue;}
         const required = ledger.supports.cells.contains(entry.way.needs, cell);
         const support = ledger.supportOf(held, cell);
         for (let k: uint32 = 0; k < ledger.supports.entryCount(support); k += 1) {
             const other = ledger.supports.entryAt(support, k);
-            if (other.status.cut !== null || !ledger.storage.regions.overlaps(entry.region, other.region)) continue;
+            if (other.status.cut !== null || !ledger.storage.regions.overlaps(entry.region, other.region)) {continue;}
             appendRow(result, new Candidate(cell, other, required));
         }
     }
@@ -341,7 +341,7 @@ export function collect(ledger: mut<Ledger>, held: Lending, cell: RegionId, root
     let visits = createList<Visit>();
     for (let i: uint32 = 0; i < ledger.supports.entryCount(support); i += 1) {
         const entry = ledger.supports.entryAt(support, i);
-        if (entry.status.cut === null) visit(ledger, visits, new Candidate(cell, entry, false), null);
+        if (entry.status.cut === null) {visit(ledger, visits, new Candidate(cell, entry, false), null);}
     }
     for (let i: uint32 = 0; i < rowCount(visits); i += 1) {
         let choices = createList<Candidate>();
@@ -349,9 +349,9 @@ export function collect(ledger: mut<Ledger>, held: Lending, cell: RegionId, root
         const before = rowCount(visits);
         for (let j: uint32 = 0; j < rowCount(choices); j += 1) {
             const candidate = rowAt(choices, j);
-            if (!indirect(ledger, choices, candidate)) visit(ledger, visits, candidate, i);
+            if (!indirect(ledger, choices, candidate)) {visit(ledger, visits, candidate, i);}
         }
-        if (rowCount(visits) === before) appendRow(roots, rowAt(visits, i).index);
+        if (rowCount(visits) === before) {appendRow(roots, rowAt(visits, i).index);}
         ledger.work += rowCount(choices) + 1;
     }
 }
@@ -372,7 +372,7 @@ class Occurrence implements ImplicitlyCopyable {
 
 function traceCell(ledger: mut<Ledger>, held: Lending, site: Occurrence, cell: RegionId): void {
     const point = ledger.observing;
-    if (point === null) return;
+    if (point === null) {return;}
     let roots = createList<uint32>();
     collect(ledger, held, cell, roots);
     for (let i: uint32 = 0; i < rowCount(roots); i += 1) {
@@ -382,20 +382,20 @@ function traceCell(ledger: mut<Ledger>, held: Lending, site: Occurrence, cell: R
 }
 
 export function endUses(ledger: mut<Ledger>, held: Lending, slot: SlotId, cells: IdList<Region>): void {
-    if (ledger.observing === null) return;
+    if (ledger.observing === null) {return;}
     const site = new Occurrence(null, slot.position, slot, false);
-    for (let i: uint32 = 0; i < cells.count(); i += 1) traceCell(ledger, held, site, cells.at(i));
+    for (let i: uint32 = 0; i < cells.count(); i += 1) {traceCell(ledger, held, site, cells.at(i));}
 }
 
 export function liveUses(ledger: mut<Ledger>, held: Lending, slot: SlotId, cell: RegionId): void {
-    if (ledger.observing === null) return;
+    if (ledger.observing === null) {return;}
     const site = new Occurrence(ledger.operation(), slot.position, slot, true);
     traceCell(ledger, held, site, cell);
 }
 
 function tracePlace(ledger: mut<Ledger>, held: Lending, site: Occurrence, place: PlaceId, use: OperandUse): void {
     const reach = ledger.reach(held, place);
-    if (reach === null) return;
+    if (reach === null) {return;}
     let cells = new IdList<Region>();
     for (let i: uint32 = 0; i < rowCount(reach.crossed); i += 1) {
         const via = rowAt(reach.crossed, i).way.through;
@@ -409,26 +409,26 @@ function tracePlace(ledger: mut<Ledger>, held: Lending, site: Occurrence, place:
         const direct = ledger.uses.chains.add(new Link(place, use.access, site.operation, false, null));
         ledger.uses.note(site.operation, site.order, new Trace(place, direct, point), false);
     }
-    if (use.action.same(usePut) && !reach.content.owned()) return;
+    if (use.action.same(usePut) && !reach.content.owned()) {return;}
     for (let i: uint32 = 0; i < rowCount(reach.ends); i += 1) {
         const region = rowAt(reach.ends, i).region;
         loansIn(ledger, held, region, cells);
     }
-    for (let i: uint32 = 0; i < cells.count(); i += 1) traceCell(ledger, held, site, cells.at(i));
+    for (let i: uint32 = 0; i < cells.count(); i += 1) {traceCell(ledger, held, site, cells.at(i));}
 }
 
 export function observe(ledger: mut<Ledger>, held: Lending, operation: OperationId, put: boolean): void {
-    if (ledger.observing === null) return;
+    if (ledger.observing === null) {return;}
     const rows = orderedUses(ledger.body, operation);
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const use: OperandUse = rowAt(rows, i);
-        if (put !== use.action.same(usePut)) continue;
+        if (put !== use.action.same(usePut)) {continue;}
         const at = use.subject;
-        if (is<Id<Place>>(at)) tracePlace(ledger, held, new Occurrence(operation, i, at, false), at, use);
+        if (is<Id<Place>>(at)) {tracePlace(ledger, held, new Occurrence(operation, i, at, false), at, use);}
         else if (is<Id<Slot>>(at) && !ledger.storage.bare(at)) {
             const cells = ledger.storage.ofSlot(at);
             const site = new Occurrence(operation, i, at, false);
-            for (let j: uint32 = 0; j < cells.count(); j += 1) traceCell(ledger, held, site, cells.at(j));
+            for (let j: uint32 = 0; j < cells.count(); j += 1) {traceCell(ledger, held, site, cells.at(j));}
         }
     }
 }

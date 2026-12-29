@@ -144,11 +144,11 @@ export class ProgramRows {
         for (let slot: uint32 = 0; slot < actuals.count; slot += 1) {
             const send = types.bounds.declaredThreadBound(owner, slot, sendable);
             const share = types.bounds.declaredThreadBound(owner, slot, shareable);
-            if (!send && !share) continue;
+            if (!send && !share) {continue;}
             const type = types.argument(actuals, slot);
-            if (types.open(type)) continue;
-            if (send) this.nativeBounds.insert(type.position, 1, 0);
-            if (share) this.nativeBounds.insert(type.position, 0, 0);
+            if (types.open(type)) {continue;}
+            if (send) {this.nativeBounds.insert(type.position, 1, 0);}
+            if (share) {this.nativeBounds.insert(type.position, 0, 0);}
         }
     }
 
@@ -157,16 +157,16 @@ export class ProgramRows {
     }
 
     addEvidence(this: mut<ProgramRows>, type: TypeId, copies: boolean, implicit: boolean): void {
-        if (implicit && !copies) throw new Error("Inconsistent copy permission");
+        if (implicit && !copies) {throw new Error("Inconsistent copy permission");}
         const permission: uint32 = implicit ? 2 : copies ? 1 : 0;
-        if (this.copyOf.insert(type.position, 0, permission) !== null) throw new Error("Duplicate layout evidence");
+        if (this.copyOf.insert(type.position, 0, permission) !== null) {throw new Error("Duplicate layout evidence");}
     }
 
     hasEvidence(type: TypeId): boolean { return this.copyOf.lookup(type.position, 0) !== null; }
 
     private permission(type: TypeId): uint32 {
         const answer = this.copyOf.lookup(type.position, 0);
-        if (answer === null) throw new Error("Missing layout evidence");
+        if (answer === null) {throw new Error("Missing layout evidence");}
         return answer;
     }
 
@@ -174,7 +174,7 @@ export class ProgramRows {
     implicit(type: TypeId): boolean { return this.permission(type) === 2; }
 
     addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string, origin: Origin | null): void {
-        if (this.nameOf.insert(declaration.position, 0, rowCount(this.names)) !== null) return;
+        if (this.nameOf.insert(declaration.position, 0, rowCount(this.names)) !== null) {return;}
         appendRow(this.names, name);
         appendRow<Origin | null>(this.declarations, origin);
     }
@@ -182,25 +182,25 @@ export class ProgramRows {
     // Null for a declaration used only to compare forms.
     declarationOrigin(declaration: DeclarationId): Origin | null {
         const position = this.nameOf.lookup(declaration.position, 0);
-        if (position === null) throw new Error("A type without a declaration");
+        if (position === null) {throw new Error("A type without a declaration");}
         return rowAt(this.declarations, position);
     }
 
     nameOfDeclaration(declaration: DeclarationId): borrow<string, this> {
         const position = this.nameOf.lookup(declaration.position, 0);
-        if (position === null) throw new Error("A type without a name");
+        if (position === null) {throw new Error("A type without a name");}
         return rowAt(this.names, position);
     }
 
     classLayout(type: TypeId): borrow<ClassLayout | null, this> {
         const position = this.classOf.lookup(type.position, 0);
-        if (position === null) return this.absent;
+        if (position === null) {return this.absent;}
         return this.classes.at(new Id<ClassLayout>(position));
     }
 
     className(type: TypeId): string {
         const layout: borrow<ClassLayout | null> = this.classLayout(type);
-        if (layout === null) throw new Error("Expected a class");
+        if (layout === null) {throw new Error("Expected a class");}
         return layout.name;
     }
 
@@ -212,34 +212,34 @@ export class ProgramRows {
 
     recordLayout(type: TypeId): borrow<RecordLayout | null, this> {
         const position = this.recordOf.lookup(type.position, 0);
-        if (position === null) return this.absent;
+        if (position === null) {return this.absent;}
         return this.records.at(new Id<RecordLayout>(position));
     }
 
     // The fields of a class or a record. Null for other types.
     fieldsOf(type: TypeId): Run<Field> | null {
         const layout: borrow<ClassLayout | null> = this.classLayout(type);
-        if (layout !== null) return layout.fields;
+        if (layout !== null) {return layout.fields;}
         const record: borrow<RecordLayout | null> = this.recordLayout(type);
         return record === null ? null : record.fields;
     }
 
     interfaceLayout(type: TypeId): borrow<InterfaceLayout | null, this> {
         const position = this.interfaceOf.lookup(type.position, 0);
-        if (position === null) return this.absent;
+        if (position === null) {return this.absent;}
         return this.interfaces.at(new Id<InterfaceLayout>(position));
     }
 
     requirementAt(type: TypeId, position: uint32): Id<Requirement> {
         const layout: borrow<InterfaceLayout | null> = this.interfaceLayout(type);
-        if (layout === null) throw new Error("Missing interface layout");
+        if (layout === null) {throw new Error("Missing interface layout");}
         return this.pool.at(layout.requirements, position);
     }
 
     // The work plan for evaluation and assembly. The complete end kind is Program.cleanup.
     cleanup(type: TypeId): borrow<Cleanup | null, this> {
         const position = this.cleanupOf.lookup(type.position, 0);
-        if (position === null) return this.absent;
+        if (position === null) {return this.absent;}
         return this.cleanups.at(new Id<Cleanup>(position));
     }
 }
@@ -304,7 +304,7 @@ export class Program {
     externals(): uint32 { return this.rows.externals.count(); }
 
     classForm(type: TypeId): ClassForm | null {
-        if (!this.types.kind(type).same(kindNominal)) return null;
+        if (!this.types.kind(type).same(kindNominal)) {return null;}
         return this.rows.classDeclaration(this.types.nominalOwner(type));
     }
 
@@ -333,32 +333,32 @@ export class Program {
 
     // Only an implicit copy can duplicate the representation without calling a body.
     implicit(type: TypeId): boolean {
-        if (laidOut(this.types.kind(type))) return this.rows.implicit(type);
+        if (laidOut(this.types.kind(type))) {return this.rows.implicit(type);}
         return offersCopy(this.types, type, implicitCopy);
     }
 
     // Whether an explicit copy is allowed for a value of this closed type.
     copies(type: TypeId): boolean {
-        if (laidOut(this.types.kind(type))) return this.rows.layoutCopies(type);
+        if (laidOut(this.types.kind(type))) {return this.rows.layoutCopies(type);}
         return offersCopy(this.types, type, explicitCopy);
     }
 
     // The work plan, if present, is authoritative. A plain owner only returns storage.
     cleanup(type: TypeId): EndKind {
-        if (!laidOut(this.types.kind(type))) return new NoEnd();
+        if (!laidOut(this.types.kind(type))) {return new NoEnd();}
         const implicit = this.rows.implicit(type);
         const plan: borrow<Cleanup | null> = this.rows.cleanup(type);
-        if (plan !== null) return plan;
+        if (plan !== null) {return plan;}
         return implicit ? new NoEnd() : new Storage();
     }
 
     validOrigin(origin: Origin): boolean {
-        if (origin.node.position >= this.sites.count()) return false;
+        if (origin.node.position >= this.sites.count()) {return false;}
         const site = this.sites.at(origin.node);
-        if (site.module.position >= this.modules() || site.start > site.end) return false;
+        if (site.module.position >= this.modules() || site.start > site.end) {return false;}
         const source = origin.patternSource;
-        if (source === null) return true;
-        if (source.position >= this.sites.count()) return false;
+        if (source === null) {return true;}
+        if (source.position >= this.sites.count()) {return false;}
         const pattern = this.sites.at(source);
         return pattern.module.same(site.module) && pattern.start <= pattern.end;
     }

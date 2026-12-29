@@ -12,7 +12,7 @@ import type { Assign } from "../../tree/statement.js";
 function projected(plan: Plan, source: Original): boolean {
     for (let i: uint32 = 0; i < source.via.count; i += 1) {
         const id = plan.nesting.via(source.via, i);
-        if (!is<Borrow>(plan.code.body.row(id).operation)) return false;
+        if (!is<Borrow>(plan.code.body.row(id).operation)) {return false;}
     }
     return true;
 }
@@ -26,16 +26,16 @@ export function lendReads(plan: Plan, routine: mut<Routine>): void {
         for (let i: uint32 = 0; i < uses.count; i += 1) {
             const use = code.use(code.at(uses, i));
             const answer = plan.nesting.at(new Site(id, use.order));
-            if (answer === null) continue;
+            if (answer === null) {continue;}
             const source = answer.original;
-            if (source === null || !projected(plan, source) || plan.prefixes.empty.has(source.copy.position)) continue;
+            if (source === null || !projected(plan, source) || plan.prefixes.empty.has(source.copy.position)) {continue;}
             const op = code.body.row(source.copy).operation;
-            if (!is<Copy>(op)) throw new Error("Original must name a copy");
+            if (!is<Copy>(op)) {throw new Error("Original must name a copy");}
             const index = op.result.position;
             const slot = routine.slots[index];
-            if (!slot.type.storage()) continue;
+            if (!slot.type.storage()) {continue;}
             const place = placeValue(plan.shapes, code.body, source.place);
-            if (place === null || place.descriptor || place.constant) continue;
+            if (place === null || place.descriptor || place.constant) {continue;}
             routine.slots[index] = new Variable(slot.type, "in ", slot.scope);
             routine.lent.add(index);
         }
@@ -44,8 +44,8 @@ export function lendReads(plan: Plan, routine: mut<Routine>): void {
 
 export function bindRead(item: mut<Assign>, routine: Routine): void {
     const target: borrow<Reference | null> = item.target;
-    if (target === null || !routine.lent.has(target.slot)) return;
-    if (!is<Reference>(item.value)) throw new Error("Expected a projected value");
+    if (target === null || !routine.lent.has(target.slot)) {return;}
+    if (!is<Reference>(item.value)) {throw new Error("Expected a projected value");}
     item.value.retain = false;
     item.value.take = false;
     item.bind = true;

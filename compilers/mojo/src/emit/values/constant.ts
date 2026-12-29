@@ -42,10 +42,10 @@ function special(link: mut<Link>, single: boolean, high: uint32, low: uint32): E
     const word = single ? low : high;
     const size = word & 0x7fff_ffff;
     const infinity = single ? singleInfinity : doubleInfinity;
-    if (size < infinity) return null;
+    if (size < infinity) {return null;}
     const endless = size === infinity && (single || low === 0);
     let name = single ? runtimeNan32 : runtimeNan64;
-    if (endless) name = single ? runtimeInfinity32 : runtimeInfinity64;
+    if (endless) {name = single ? runtimeInfinity32 : runtimeInfinity64;}
     const binding = link.runtime(name);
     const value = reference(link.tree, binding);
     return endless && word >= signBit ? unary(link.tree, operatorNegate, value) : value;
@@ -83,7 +83,7 @@ function wideInteger(link: mut<Link>, value: Scalar, signed: boolean): Expressio
     const shift = integer(link.tree, 64);
     const top = binary(link.tree, operatorShiftLeft, high, shift);
     const word = binary(link.tree, operatorBitOr, top, low);
-    if (!signed) return word;
+    if (!signed) {return word;}
     const destination = link.plain(intrinsicInt128);
     const cast = typeValue(link.tree, destination);
     return invoke1(link.tree, cast, word);
@@ -92,11 +92,11 @@ function wideInteger(link: mut<Link>, value: Scalar, signed: boolean): Expressio
 function scalar(link: mut<Link>, value: Scalar): ExpressionId {
     const subject = value.kind.domain();
     if (subject !== null) {
-        if (subject.same(domainInt128) || subject.same(domainUInt128)) return wideInteger(link, value, subject.same(domainInt128));
+        if (subject.same(domainInt128) || subject.same(domainUInt128)) {return wideInteger(link, value, subject.same(domainInt128));}
         return number(link, subject, value.bits.word2, value.bits.word3);
     }
-    if (value.kind.same(kindChar)) return integer(link.tree, value.bits.word3);
-    if (value.kind.same(kindBoolean)) return truth(link.tree, value.bits.word3 !== 0);
+    if (value.kind.same(kindChar)) {return integer(link.tree, value.bits.word3);}
+    if (value.kind.same(kindBoolean)) {return truth(link.tree, value.bits.word3 !== 0);}
     throw new Error("Expected a scalar constant");
 }
 
@@ -104,7 +104,7 @@ function scalar(link: mut<Link>, value: Scalar): ExpressionId {
 export function constantOperand(link: mut<Link>, program: Program, id: ConstantId): ExpressionId {
     const row = program.value(id);
     const type = is<AggregateConstant>(row) ? row.type : is<FilledConstant>(row) ? row.type : null;
-    if (type === null || !link.layout.bits.has(type)) return constantValue(link, program, id);
+    if (type === null || !link.layout.bits.has(type)) {return constantValue(link, program, id);}
     const value = shared(link, program, id, type);
     return method0(link.tree, value, "copy");
 }
@@ -112,13 +112,13 @@ export function constantOperand(link: mut<Link>, program: Program, id: ConstantI
 // The initializer itself, including the components of an aggregate.
 export function constantValue(link: mut<Link>, program: Program, id: ConstantId): ExpressionId {
     const constant = program.value(id);
-    if (is<ScalarConstant>(constant)) return scalar(link, constant.value);
-    if (is<TextConstant>(constant)) return text(link.tree, constant.value);
-    if (is<AbsentConstant>(constant)) return link.tree.expressions.add(absent);
-    if (is<AggregateConstant>(constant)) return aggregate(link, program, constant);
-    if (is<FilledConstant>(constant)) return filled(link, program, constant);
+    if (is<ScalarConstant>(constant)) {return scalar(link, constant.value);}
+    if (is<TextConstant>(constant)) {return text(link.tree, constant.value);}
+    if (is<AbsentConstant>(constant)) {return link.tree.expressions.add(absent);}
+    if (is<AggregateConstant>(constant)) {return aggregate(link, program, constant);}
+    if (is<FilledConstant>(constant)) {return filled(link, program, constant);}
     if (is<CallableConstant>(constant)) {
-        if (link.gpu.device !== null) return truth(link.tree, false);
+        if (link.gpu.device !== null) {return truth(link.tree, false);}
         const number = link.names.callables.constant(id);
         return plainFunction(link, constant.type, number);
     }
@@ -128,7 +128,7 @@ export function constantValue(link: mut<Link>, program: Program, id: ConstantId)
 // `loop.keep(3, names)[]`, where the function `names` makes the constant. The backend gives each such constant a number.
 export function kept(frame: mut<Frame>, maker: Id<Binding>, id: ConstantId): ExpressionId {
     const loop = frame.loop;
-    if (loop === null) throw new Error("A function without the loop reads a constant that the loop keeps");
+    if (loop === null) {throw new Error("A function without the loop reads a constant that the loop keeps");}
     const number = integer(frame.link.tree, frame.link.layout.bits.position(id));
     const make = reference(frame.link.tree, maker);
     const pointer = method2(frame.link.tree, loop, "keep", number, make);
@@ -149,17 +149,17 @@ export function writeMaker(link: mut<Link>, binding: Id<Binding>, type: TypeId, 
 
 // A text literal and a module text both have to become a String before the program takes an address.
 export function textPlace(frame: mut<Frame>, id: ConstantId, type: TypeId, value: ExpressionId): ExpressionId {
-    if (!frame.link.program.types.kind(type).same(kindString)) throw new Error("A text loan requires a String");
+    if (!frame.link.program.types.kind(type).same(kindString)) {throw new Error("A text loan requires a String");}
     const form = valueType(frame.link, type);
     return frame.textPlace(id, form, value);
 }
 
 // A constant as a place. The caller takes its address only for a loan that is stored as a pointer.
 export function constantLoan(frame: mut<Frame>, program: Program, id: ConstantId, type: TypeId): ExpressionId {
-    if (loanForm(program, type, false).whole) return constantOperand(frame.link, program, id);
+    if (loanForm(program, type, false).whole) {return constantOperand(frame.link, program, id);}
     const row = program.value(id);
-    if (is<AggregateConstant>(row)) requireLoanType(frame.link, row.type, type);
-    else if (is<FilledConstant>(row)) requireLoanType(frame.link, row.type, type);
+    if (is<AggregateConstant>(row)) {requireLoanType(frame.link, row.type, type);}
+    else if (is<FilledConstant>(row)) {requireLoanType(frame.link, row.type, type);}
     const home = frame.link.layout.bits.home(program, id);
     if (home.same(homeKept)) {
         const known = frame.link.knownValue(id);
@@ -170,7 +170,7 @@ export function constantLoan(frame: mut<Frame>, program: Program, id: ConstantId
         }
         return kept(frame, maker, id);
     }
-    if (home.same(homeStatic)) return shared(frame.link, program, id, type);
+    if (home.same(homeStatic)) {return shared(frame.link, program, id, type);}
     const value = constantValue(frame.link, program, id);
     return textPlace(frame, id, type, value);
 }
@@ -189,7 +189,7 @@ export function inMemory(link: mut<Link>, name: Id<Binding>): ExpressionId {
 // An unnamed static constant gets a name in the module that reads it.
 function shared(link: mut<Link>, program: Program, id: ConstantId, type: TypeId): ExpressionId {
     const known = link.knownValue(id);
-    if (known !== null) return inMemory(link, known);
+    if (known !== null) {return inMemory(link, known);}
     const name = link.value(id);
     const form = valueType(link, type);
     const value = constantValue(link, program, id);
@@ -213,7 +213,7 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
         const part = program.at(constant.components, 0);
         const value = constantValue(link, program, part);
         const arm = activeType(program, constant.type, part);
-        if (arm === null) throw new Error("Expected a checked union constant");
+        if (arm === null) {throw new Error("Expected a checked union constant");}
         return widenValue(link, arm, constant.type, value);
     }
     if (kind.same(kindArray) || kind.same(kindList)) {
@@ -222,11 +222,11 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
     }
     let fields = new IdList<Expression>();
     const whole = link.names.constructors.whole(constant.type);
-    if (whole !== null) fields.append(whichConstructor(link, whole));
+    if (whole !== null) {fields.append(whichConstructor(link, whole));}
     for (let position: uint32 = 0; position < constant.components.count; position += 1) {
         const field = fieldAt(program, constant.type, position);
         const part = program.at(constant.components, position);
-        if (!field.content.owned()) throw new Error("Expected a constant without a loan");
+        if (!field.content.owned()) {throw new Error("Expected a constant without a loan");}
         const given = constantValue(link, program, part);
         const value = whole === null ? packedInput(link, constant.type, position, given) : given;
         fields.append(whole === null ? named(link.tree, fieldName(program, constant.type, field.name), value) : value);
@@ -239,7 +239,7 @@ function filled(link: mut<Link>, program: Program, constant: FilledConstant): Ex
     const type = valueType(link, constant.type);
     const callee = typeValue(link.tree, type);
     const zeros = invoke0(link.tree, callee);
-    if (constant.changes.count === 0) return zeros;
+    if (constant.changes.count === 0) {return zeros;}
     let positions = new IdList<Expression>();
     let values = new IdList<Expression>();
     for (let index: uint32 = 0; index < constant.changes.count; index += 1) {

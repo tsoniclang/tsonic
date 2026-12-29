@@ -67,10 +67,10 @@ export class ObjectValue {
 export type Value = TextValue | TruthValue | NumberValue | ListValue | ObjectValue;
 
 export function placeOf(value: Value): Span {
-    if (is<TextValue>(value)) return value.at;
-    if (is<TruthValue>(value)) return value.at;
-    if (is<NumberValue>(value)) return value.at;
-    if (is<ListValue>(value)) return value.at;
+    if (is<TextValue>(value)) {return value.at;}
+    if (is<TruthValue>(value)) {return value.at;}
+    if (is<NumberValue>(value)) {return value.at;}
+    if (is<ListValue>(value)) {return value.at;}
     return value.at;
 }
 

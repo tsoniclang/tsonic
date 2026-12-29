@@ -37,32 +37,32 @@ export function createModule(request: JavaScriptRequest, linked: Links): origins
 }
 
 function domain(name: string): NumericDomain {
-    if (name === "int8") return domainInt8;
-    if (name === "int16") return domainInt16;
-    if (name === "int32") return domainInt32;
-    if (name === "int64") return domainInt64;
-    if (name === "uint8") return domainUInt8;
-    if (name === "uint16") return domainUInt16;
-    if (name === "uint32") return domainUInt32;
-    if (name === "uint64") return domainUInt64;
-    if (name === "float32") return domainFloat32;
-    if (name === "float64") return domainFloat64;
+    if (name === "int8") {return domainInt8;}
+    if (name === "int16") {return domainInt16;}
+    if (name === "int32") {return domainInt32;}
+    if (name === "int64") {return domainInt64;}
+    if (name === "uint8") {return domainUInt8;}
+    if (name === "uint16") {return domainUInt16;}
+    if (name === "uint32") {return domainUInt32;}
+    if (name === "uint64") {return domainUInt64;}
+    if (name === "float32") {return domainFloat32;}
+    if (name === "float64") {return domainFloat64;}
     throw new Error("Unknown domain");
 }
 
 function operator(name: string): NumericOperator {
-    if (name === "Add") return opAdd;
-    if (name === "Subtract") return opSubtract;
-    if (name === "Multiply") return opMultiply;
-    if (name === "Divide") return opDivide;
-    if (name === "Remainder") return opRemainder;
-    if (name === "BitAnd") return opBitAnd;
-    if (name === "BitOr") return opBitOr;
-    if (name === "BitXor") return opBitXor;
-    if (name === "ShiftLeft") return opShiftLeft;
-    if (name === "ShiftRight") return opShiftRight;
-    if (name === "Negate") return opNegate;
-    if (name === "Complement") return opComplement;
+    if (name === "Add") {return opAdd;}
+    if (name === "Subtract") {return opSubtract;}
+    if (name === "Multiply") {return opMultiply;}
+    if (name === "Divide") {return opDivide;}
+    if (name === "Remainder") {return opRemainder;}
+    if (name === "BitAnd") {return opBitAnd;}
+    if (name === "BitOr") {return opBitOr;}
+    if (name === "BitXor") {return opBitXor;}
+    if (name === "ShiftLeft") {return opShiftLeft;}
+    if (name === "ShiftRight") {return opShiftRight;}
+    if (name === "Negate") {return opNegate;}
+    if (name === "Complement") {return opComplement;}
     throw new Error("Unknown operator");
 }
 

@@ -25,11 +25,11 @@ class Output {
     }
 
     endIfIdle(): void {
-        if (this.pipe !== null && this.stream !== null && !this.stream.isDisturbed()) endUnread(this.pipe);
+        if (this.pipe !== null && this.stream !== null && !this.stream.isDisturbed()) {endUnread(this.pipe);}
     }
 
     async drained(): Task<void> {
-        if (this.stream === null || !this.stream.isDisturbed() || this.stream.isClosed()) return;
+        if (this.stream === null || !this.stream.isDisturbed() || this.stream.isClosed()) {return;}
         try { await this.stream.finished(); }
         catch { }
     }
@@ -74,14 +74,14 @@ class Completion {
     check(): void {
         let guard = this.failure.lock();
         const message = guard.value;
-        if (message !== null) throw new Error(message);
+        if (message !== null) {throw new Error(message);}
     }
 
     notify(list: Listeners<StatusHandler>): void {
         const code = exitCodeOf(this.child);
         const signal = exitSignalOf(this.child);
         for (const entry of list.snapshot()) {
-            if (entry.value.id.load() === 0) continue;
+            if (entry.value.id.load() === 0) {continue;}
             try { entry.value.handler(code, signal); }
             catch (failure) { uncaught(move(failure)); }
         }
@@ -95,9 +95,9 @@ async function monitor(
     try {
         await setImmediate();
         const error = problem(child);
-        if (error !== null) throw new Error(error + ": Child process failed");
+        if (error !== null) {throw new Error(error + ": Child process failed");}
         for (const entry of owner.value.spawn.snapshot()) {
-            if (entry.value.id.load() === 0) continue;
+            if (entry.value.id.load() === 0) {continue;}
             try { entry.value.handler(); }
             catch (failure) { uncaught(move(failure)); }
         }
@@ -156,7 +156,7 @@ export class ChildProcess {
 
     async wait(): Task<ChildExit> {
         const state = this.state.clone();
-        if (!state.value.done.load()) await state.value.wait.next();
+        if (!state.value.done.load()) {await state.value.wait.next();}
         state.value.check();
         return new ChildExit(exitCodeOf(state.value.child), exitSignalOf(state.value.child));
     }

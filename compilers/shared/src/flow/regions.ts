@@ -133,7 +133,7 @@ export class Regions {
     root(this: mut<Regions>, number: uint32): RegionId {
         const next = this.rows.count();
         const known = this.roots.insert(number, 0, next);
-        if (known !== null) return new Id<Region>(known);
+        if (known !== null) {return new Id<Region>(known);}
         this.below.append(0);
         this.rest.append(0);
         return this.rows.add(new Region(rootStep, number, 0, null, null));
@@ -176,7 +176,7 @@ export class Regions {
         const next = this.rows.count();
         const known = index === null ? this.others.insert(parent.position, 1, next)
             : this.elements.insert(parent.position, index, next);
-        if (known !== null) return new Id<Region>(known);
+        if (known !== null) {return new Id<Region>(known);}
         return index === null ? this.add(parent, someStep, 0, 0) : this.add(parent, elementStep, index, 0);
     }
 
@@ -221,26 +221,26 @@ export class Regions {
         let at = id;
         while (true) {
             const row = this.at(at);
-            if (row.depth <= depth || row.parent === null) return at;
-            if (row.form.same(targetStep)) return null;
+            if (row.depth <= depth || row.parent === null) {return at;}
+            if (row.form.same(targetStep)) {return null;}
             at = row.parent;
         }
     }
 
     // Whether the two can have storage in common. Two parts of one place are apart if one step is proved different.
     overlaps(left: RegionId, right: RegionId): boolean {
-        if (this.at(left).root !== this.at(right).root) return false;
+        if (this.at(left).root !== this.at(right).root) {return false;}
         let first = this.cut(left, this.at(right).depth);
         let second = this.cut(right, this.at(left).depth);
         while (first !== null && second !== null) {
-            if (first.same(second)) return true;
-            if (this.parted(first, second)) return false;
+            if (first.same(second)) {return true;}
+            if (this.parted(first, second)) {return false;}
             first = this.base(first);
             second = this.base(second);
-            if (first.same(second)) return true;
+            if (first.same(second)) {return true;}
             const one = this.at(first);
             const other = this.at(second);
-            if (apart(one, other) && !this.meets(first, second)) return false;
+            if (apart(one, other) && !this.meets(first, second)) {return false;}
             first = one.parent;
             second = other.parent;
         }
@@ -252,7 +252,7 @@ export class Regions {
         let at = id;
         while (true) {
             const whole = this.at(at).whole();
-            if (whole === null) return at;
+            if (whole === null) {return at;}
             at = whole;
         }
     }
@@ -261,7 +261,7 @@ export class Regions {
     private halfOf(inner: RegionId, outer: RegionId): boolean {
         let at: RegionId | null = inner;
         while (at !== null) {
-            if (at.same(outer)) return true;
+            if (at.same(outer)) {return true;}
             at = this.at(at).whole();
         }
         return false;
@@ -273,10 +273,10 @@ export class Regions {
         while (true) {
             const row = this.at(at);
             const whole = row.whole();
-            if (whole === null) return false;
+            if (whole === null) {return false;}
             const label = row.label % 2 === 0 ? row.label + 1 : row.label - 1;
             const other = row.inside() ? null : this.halves.lookup(whole.position, label);
-            if (other !== null && this.halfOf(right, new Id<Region>(other))) return true;
+            if (other !== null && this.halfOf(right, new Id<Region>(other))) {return true;}
             at = whole;
         }
     }
@@ -285,7 +285,7 @@ export class Regions {
     common(left: RegionId, right: RegionId): RegionId | null {
         let at: RegionId | null = left;
         while (at !== null) {
-            if (this.halfOf(right, at)) return at;
+            if (this.halfOf(right, at)) {return at;}
             at = this.at(at).whole();
         }
         return null;
@@ -295,13 +295,13 @@ export class Regions {
     private meets(one: RegionId, other: RegionId): boolean {
         const first = this.at(one);
         const second = this.at(other);
-        if (first.form.same(sharedStep) && second.form.same(fieldStep)) return this.covers(one, second);
+        if (first.form.same(sharedStep) && second.form.same(fieldStep)) {return this.covers(one, second);}
         return first.form.same(fieldStep) && second.form.same(sharedStep) && this.covers(other, first);
     }
 
     // Two members can have different fields at one position, so the position alone decides only if the member is not known.
     private covers(shared: RegionId, field: Region): boolean {
-        if (field.member !== 0) return this.lists(shared, field.member, field.label) || this.lists(shared, field.member, unknownPosition);
+        if (field.member !== 0) {return this.lists(shared, field.member, field.label) || this.lists(shared, field.member, unknownPosition);}
         return this.covered.lookup(shared.position, 0) !== null || this.covered.lookup(shared.position, field.label + 1) !== null;
     }
 
@@ -313,13 +313,13 @@ export class Regions {
     // A known index can also invalidate a test through an unknown one.
     // Concrete member fields and fields common to a union have the same issue.
     private anchor(place: RegionId): RegionId {
-        if (this.alternatives.count() === 0) return place;
+        if (this.alternatives.count() === 0) {return place;}
         let root = place;
         let at = place;
         while (true) {
             const parent = this.at(at).parent;
-            if (parent === null) return root;
-            if (this.alternatives.lookup(parent.position, 0) !== null) root = parent;
+            if (parent === null) {return root;}
+            if (this.alternatives.lookup(parent.position, 0) !== null) {root = parent;}
             at = parent;
         }
     }
@@ -340,9 +340,9 @@ export class Regions {
             work += 1;
             if (compare && depth === destination.depth) {
                 work += depth;
-                if (!this.overlaps(place, current)) continue;
+                if (!this.overlaps(place, current)) {continue;}
             }
-            if (depth > destination.depth || (!contents && depth === destination.depth)) found.append(current);
+            if (depth > destination.depth || (!contents && depth === destination.depth)) {found.append(current);}
             let child = this.firstBelow(current);
             while (child !== null) {
                 pending.append(child);
@@ -358,7 +358,7 @@ export class Regions {
         let at = inner;
         while (true) {
             const row = this.at(at);
-            if (row.depth <= depth || row.parent === null) return this.halfOf(at, outer);
+            if (row.depth <= depth || row.parent === null) {return this.halfOf(at, outer);}
             at = row.parent;
         }
     }

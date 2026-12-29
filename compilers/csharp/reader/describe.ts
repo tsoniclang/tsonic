@@ -14,10 +14,10 @@ import { locate, Scope } from "./find";
 // The private alias of an omitted input names its type. The outer
 // parameter mode belongs only to the published member and its key.
 function inputType(form: string): string {
-    if (!form.startsWith("mut<") && !form.startsWith("owned<")) return form;
+    if (!form.startsWith("mut<") && !form.startsWith("owned<")) {return form;}
     const open = form.find("<");
     const close = form.findLast(">");
-    if (open === null || close === null) throw new Error("Incomplete input mode");
+    if (open === null || close === null) {throw new Error("Incomplete input mode");}
     return form.slice(open.next() ?? close, close);
 }
 
@@ -50,7 +50,7 @@ export class Library {
     }
 
     array(this: mut<Library>): void {
-        if (this.known.add("Array")) arrayItems(this.items);
+        if (this.known.add("Array")) {arrayItems(this.items);}
     }
 
     include(this: mut<Library>, scope: Scope, path: string, names: string[], owner: string): void {
@@ -71,7 +71,7 @@ export class Library {
         const fields = source.doc.limit(2, row, 4, 4);
         for (let i = source.doc.get(2, row, 4); i < fields; i += 1) {
             const name = source.doc.text(4, i, 1);
-            if (dependency && (source.doc.get(4, i, 0) & 16) !== 0) continue;
+            if (dependency && (source.doc.get(4, i, 0) & 16) !== 0) {continue;}
             if (name === "value__" && !inherited && !dependency && base(source.doc, row) === "System.Enum") {
                 group.add(enumConstructor(source, path, i));
                 continue;
@@ -84,7 +84,7 @@ export class Library {
         for (let i = source.doc.get(2, row, 5); i < end; i += 1) {
             if ((source.doc.get(6, i, 2) & 7) !== 6) { continue; }
             const name = source.doc.text(6, i, 3);
-            if (dependency && (source.doc.get(6, i, 2) & 16) !== 0) continue;
+            if (dependency && (source.doc.get(6, i, 2) & 16) !== 0) {continue;}
             if ((inherited || dependency) && name === ".ctor") { continue; }
             if (!selected(names, name)) { continue; }
             group.read(scope, path, i);
@@ -110,14 +110,14 @@ export class Library {
             else {
                 let omission = new Omission(item.id, item.owner, item.name, item.reason);
                 let forms: string[] = [];
-                for (const form of item.forms) forms.add(inputType(form));
+                for (const form of item.forms) {forms.add(inputType(form));}
                 omission.forms = move(forms);
                 this.omissions.add(move(omission));
             }
         }
         while (group.omissions.count > 0) {
             let row = group.omissions.pop();
-            if (row === null) continue;
+            if (row === null) {continue;}
             if (!inherited) {
                 this.omissions.add(move(row));
                 continue;
@@ -208,7 +208,7 @@ export class Reader {
             }
         }
         for (const file of inputs.files) {
-            if (!stamps.has(file.path)) stamps.set(file.path, this.assemblies.runtime(file.path));
+            if (!stamps.has(file.path)) {stamps.set(file.path, this.assemblies.runtime(file.path));}
         }
         return move(stamps);
     }
@@ -219,14 +219,14 @@ export class Reader {
         let seen = new Set<string>();
         for (let i: uint32 = 0; i < pending.count; i += 1) {
             const current = pending[i];
-            if (!seen.add(current)) continue;
+            if (!seen.add(current)) {continue;}
             const at = i === 0 ? index : locate(this.assemblies, current);
-            if (at === null) continue;
+            if (at === null) {continue;}
             const doc: borrow<Document> = this.assemblies.rows[at].doc;
             const row = this.assemblies.rows[at].members.names.get(current) ?? 0;
             const isInterface = (doc.get(2, row, 0) & 32) !== 0;
             const cost = doc.count(6) + (isInterface ? doc.count(9) : 0);
-            if (cost > this.assemblies.work) throw new Error("Member work budget exhausted");
+            if (cost > this.assemblies.work) {throw new Error("Member work budget exhausted");}
             this.assemblies.work -= cost;
             const scope = new Scope(this.assemblies.rows[at], names);
             if (current === "System.Enum" && i > 0) {
@@ -236,28 +236,28 @@ export class Reader {
             lib.include(scope, current, members, owner);
             const parent = base(doc, row);
             if (!parent.isEmpty && parent !== "System.Object" && parent !== "System.ValueType") {
-                if (parent !== "System.Enum" || selected(members, "ToString")) pending.add(parent);
+                if (parent !== "System.Enum" || selected(members, "ToString")) {pending.add(parent);}
             }
-            if (isInterface) for (const name of contracts(doc, row)) pending.add(name);
+            if (isInterface) {for (const name of contracts(doc, row)) {pending.add(name);}}
         }
     }
 
     // A referenced receiver is a private module. Resolve each concrete
     // identity once, even for cycles between a factory and its products.
     dependencies(this: mut<Reader>, modules: mut<Library[]>, members: string[]): void {
-        if (members.count === 0) return;
+        if (members.count === 0) {return;}
         let seen = new Set<string>();
         for (const module of modules) {
-            for (const item of module.items) if (item.type) seen.add(item.id);
+            for (const item of module.items) {if (item.type) {seen.add(item.id);}}
         }
         for (let i: uint32 = 0; i < modules.count; i += 1) {
             for (let j: uint32 = 0; j < modules[i].references.count; j += 1) {
-                if (!modules[i].references[j].type) continue;
+                if (!modules[i].references[j].type) {continue;}
                 const id = modules[i].references[j].id;
                 const path = modules[i].references[j].link.owner;
-                if (path === "System.Array" || !seen.add(id)) continue;
+                if (path === "System.Array" || !seen.add(id)) {continue;}
                 const index = locate(this.assemblies, path);
-                if (index === null) throw new Error("Missing referenced type " + path);
+                if (index === null) {throw new Error("Missing referenced type " + path);}
                 let dependency = new Library("reference/" + id);
                 this.surface(dependency, index, path, members);
                 dependency.close(this.assemblies);
@@ -286,7 +286,7 @@ export class Reader {
                 if (index === null) {
                     const attribute = path + "Attribute";
                     const actual = locate(this.assemblies, attribute);
-                    if (actual === null || this.assemblies.rows[actual].project) throw new Error("Missing public type " + path);
+                    if (actual === null || this.assemblies.rows[actual].project) {throw new Error("Missing public type " + path);}
                     const choices = this.marker(space, name);
                     for (const marker of choices) { lib.items.add(marker.describe(name)); }
                     lib.content += this.assemblies.rows[actual].content;
@@ -297,7 +297,7 @@ export class Reader {
         }
         try { lib.close(this.assemblies); } catch (error) { lib.error = error.message; }
         if (lib.items.count === 0 && space.startsWith("source/")) {
-            for (const source of this.assemblies.rows) if (source.project) lib.content += source.content;
+            for (const source of this.assemblies.rows) {if (source.project) {lib.content += source.content;}}
         } else if (lib.items.count === 0) {
             let present = false;
             for (const source of this.assemblies.rows) {

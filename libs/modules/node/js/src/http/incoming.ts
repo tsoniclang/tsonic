@@ -40,7 +40,7 @@ async function* messageValues(handle: owned<IncomingMessageHandle>, reader: owne
             yield move(chunk);
         }
     } finally {
-        if (!complete) destroyIncoming(handle.native());
+        if (!complete) {destroyIncoming(handle.native());}
     }
 }
 
@@ -81,7 +81,7 @@ export class IncomingMessage implements ReadableSource, StreamCompletion {
         const chunk = await reader.read();
         if (chunk === null) {
             const tail = handle.decodeEnd();
-            if (tail.isEmpty()) return null;
+            if (tail.isEmpty()) {return null;}
             return tail;
         }
         return handle.decodeWrite(chunk);

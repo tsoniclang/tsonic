@@ -44,7 +44,7 @@ async function stagePackage(scope, libs, directory, name, prefix, version) {
     const target = join(scope, name);
     await mkdir(target);
     for (const item of ["package.json", ...pkg.files]) {
-        if (!/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(item)) throw Error("Expected a package entry in " + source);
+        if (!/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(item)) {throw Error("Expected a package entry in " + source);}
         await cp(join(source, item), join(target, item), { recursive: true });
     }
     return pkg.name;
@@ -87,8 +87,8 @@ export async function nativeCommand(destination, runtime, libs) {
         const out = join(destination, "src", file);
         await mkdir(dirname(out), { recursive: true });
         await writeFile(out, text);
-        if (native === null) continue;
-        if (file !== "backend/libraries/tool.ts") throw Error("Missing Rust implementation of " + file);
+        if (native === null) {continue;}
+        if (file !== "backend/libraries/tool.ts") {throw Error("Missing Rust implementation of " + file);}
         for (const name of ["workspace.rs", "tool.rs"]) {
             await cp(join(root, "reader", name), join(dirname(out), name));
         }
@@ -96,6 +96,6 @@ export async function nativeCommand(destination, runtime, libs) {
 }
 
 if (import.meta.main) {
-    if (process.argv.length !== 5) throw Error("Usage: node build/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME LIBS");
+    if (process.argv.length !== 5) {throw Error("Usage: node build/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME LIBS");}
     await nativeCommand(...process.argv.slice(2).map(path => resolve(path)));
 }

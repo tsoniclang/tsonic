@@ -5,10 +5,10 @@ import { createSocket as nodeCreateSocket } from "dgram";
 
 export function createSocketNative(family, reuseAddr, ipv6Only, recvBufferSize, sendBufferSize) {
     const options = { type: family };
-    if (reuseAddr !== null) options.reuseAddr = reuseAddr;
-    if (ipv6Only !== null) options.ipv6Only = ipv6Only;
-    if (recvBufferSize !== null) options.recvBufferSize = recvBufferSize;
-    if (sendBufferSize !== null) options.sendBufferSize = sendBufferSize;
+    if (reuseAddr !== null) {options.reuseAddr = reuseAddr;}
+    if (ipv6Only !== null) {options.ipv6Only = ipv6Only;}
+    if (recvBufferSize !== null) {options.recvBufferSize = recvBufferSize;}
+    if (sendBufferSize !== null) {options.sendBufferSize = sendBufferSize;}
     const socket = nodeCreateSocket(options);
     socket.on("error", () => {});
     return socket;
@@ -16,22 +16,22 @@ export function createSocketNative(family, reuseAddr, ipv6Only, recvBufferSize, 
 
 export function setTTLNative(socket, ttl, multicast) {
     try {
-        if (multicast) socket.setMulticastTTL(ttl);
-        else socket.setTTL(ttl);
+        if (multicast) {socket.setMulticastTTL(ttl);}
+        else {socket.setTTL(ttl);}
     } catch (error) { throw coded(error); }
 }
 
 export function setFlagNative(socket, enabled, broadcast) {
     try {
-        if (broadcast) socket.setBroadcast(enabled);
-        else socket.setMulticastLoopback(enabled);
+        if (broadcast) {socket.setBroadcast(enabled);}
+        else {socket.setMulticastLoopback(enabled);}
     } catch (error) { throw coded(error); }
 }
 
 export function membershipNative(socket, group, local, add) {
     try {
-        if (add) socket.addMembership(group, local ?? undefined);
-        else socket.dropMembership(group, local ?? undefined);
+        if (add) {socket.addMembership(group, local ?? undefined);}
+        else {socket.dropMembership(group, local ?? undefined);}
     } catch (error) { throw coded(error); }
 }
 
@@ -41,8 +41,8 @@ function waitFor(socket, event, start) {
             socket.off(event, ready);
             socket.off("error", failed);
             socket.off("close", closed);
-            if (error) reject(error);
-            else resolve();
+            if (error) {reject(error);}
+            else {resolve();}
         }
         function ready() { finish(); }
         function failed(error) { finish(coded(error)); }
@@ -60,8 +60,8 @@ function waitFor(socket, event, start) {
 
 export function bindNative(socket, port, address) {
     return waitFor(socket, "listening", () => {
-        if (address === null) socket.bind(port);
-        else socket.bind(port, address);
+        if (address === null) {socket.bind(port);}
+        else {socket.bind(port, address);}
     });
 }
 
@@ -78,13 +78,13 @@ export function closeSocket(socket) {
 export function sendNative(socket, message, port, address) {
     return new Promise((resolve, reject) => {
         function done(error, bytes) {
-            if (error) reject(coded(error));
-            else resolve(bytes);
+            if (error) {reject(coded(error));}
+            else {resolve(bytes);}
         }
         try {
-            if (port === null) socket.send(message, done);
-            else if (address === null) socket.send(message, port, done);
-            else socket.send(message, port, address, done);
+            if (port === null) {socket.send(message, done);}
+            else if (address === null) {socket.send(message, port, done);}
+            else {socket.send(message, port, address, done);}
         } catch (error) {
             reject(coded(error));
         }
@@ -93,8 +93,8 @@ export function sendNative(socket, message, port, address) {
 
 export function connectNative(socket, port, address) {
     return waitFor(socket, "connect", () => {
-        if (address === null) socket.connect(port);
-        else socket.connect(port, address);
+        if (address === null) {socket.connect(port);}
+        else {socket.connect(port, address);}
     });
 }
 

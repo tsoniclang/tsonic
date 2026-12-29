@@ -39,14 +39,14 @@ export class Decisions implements Question {
 
     // The members of `type` that are in the pattern, and the others.
     private divided(split: Partition): Division {
-        if (this.never(split.matched)) return new Division(surelyFalse, null, null);
-        if (this.never(split.remaining)) return new Division(surelyTrue, null, null);
+        if (this.never(split.matched)) {return new Division(surelyFalse, null, null);}
+        if (this.never(split.remaining)) {return new Division(surelyTrue, null, null);}
         return new Division(undecided, split.matched, split.remaining);
     }
 
     // The members that have the shape. Null if there are none, or if the work is refused.
     private shaped(this: mut<Decisions>, type: TypeId, shape: TypeId, reports: mut<Reports>): IdList<TypeRow> | null {
-        if (this.never(type) || !prepareShape(this.bindings, this.headers, type, this.site, reports)) return null;
+        if (this.never(type) || !prepareShape(this.bindings, this.headers, type, this.site, reports)) {return null;}
         const arms = membersWithShape(this.bindings, this.headers, type, shape);
         return arms.count() === 0 ? null : move(arms);
     }
@@ -55,7 +55,7 @@ export class Decisions implements Question {
         let arms = new IdList<TypeRow>();
         for (let i: uint32 = 0; i < row.arms.count; i += 1) {
             const arm = this.close(rows.pool.at(row.arms, i), reports);
-            if (arm === null) return null;
+            if (arm === null) {return null;}
             arms.append(arm);
         }
         return move(arms);
@@ -64,17 +64,17 @@ export class Decisions implements Question {
     closed(): boolean { return true; }
 
     test(this: mut<Decisions>, rows: BodyRows, row: Test, left: TypeId | null, reports: mut<Reports>): Division | null {
-        if (!reports.admitWork(chargeSpecialization, row.arms.count + 1, this.site)) return null;
+        if (!reports.admitWork(chargeSpecialization, row.arms.count + 1, this.site)) {return null;}
         const declared = this.close(rows.places.at(row.place).type, reports);
-        if (declared === null) return null;
+        if (declared === null) {return null;}
         // A place behind a test of the template has fewer members than the entry can say.
         const type = left === null ? declared : this.common(left, declared, reports);
         const open = row.shape;
         const shape = open === null ? null : this.close(open, reports);
-        if (open !== null && shape === null) return null;
+        if (open !== null && shape === null) {return null;}
         const arms = shape === null ? this.asked(rows, row, reports) : this.shaped(type, shape, reports);
-        if (reports.stopped()) return null;
-        if (arms === null) return new Division(surelyFalse, null, null);
+        if (reports.stopped()) {return null;}
+        if (arms === null) {return new Division(surelyFalse, null, null);}
         const split = divide(this.headers.editTypes(), type, arms, reports, this.site);
         return split === null ? null : this.divided(split);
     }
@@ -87,7 +87,7 @@ export class Decisions implements Question {
 
     field(type: TypeId, position: uint32): string {
         const types = this.headers.types();
-        if (types.kind(type).same(kindRecord)) return types.fieldName(type, position);
+        if (types.kind(type).same(kindRecord)) {return types.fieldName(type, position);}
         const field = this.bindings.fieldAt(types.nominalOwner(type), position);
         return spelling(this.bindings.syntax(), this.bindings.nameNode(field));
     }

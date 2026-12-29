@@ -8,7 +8,7 @@ export async function join(exported, read) {
     const parts = new Map(), text = [];
     const load = async path => {
         if (parts.has(path)) {
-            if (parts.get(path) === null) throw new Error("Modules import each other: " + path);
+            if (parts.get(path) === null) {throw new Error("Modules import each other: " + path);}
             return parts.get(path);
         }
         parts.set(path, null);
@@ -33,7 +33,7 @@ async function scope(path, source, load) {
         const text = source.slice(statement.getStart(file), statement.end);
         if (ts.isImportDeclaration(statement)) {
             const part = await from(statement), bindings = statement.importClause.namedBindings;
-            if (ts.isNamespaceImport(bindings)) body.push("const " + bindings.name.text + " = " + part.name + ";");
+            if (ts.isNamespaceImport(bindings)) {body.push("const " + bindings.name.text + " = " + part.name + ";");}
             else {
                 const names = bindings.elements.map(row => row.propertyName === undefined ? row.name.text : row.propertyName.text + ": " + row.name.text);
                 body.push("const { " + names.join(", ") + " } = " + part.name + ";");
@@ -41,13 +41,13 @@ async function scope(path, source, load) {
         } else if (ts.isExportDeclaration(statement)) {
             const part = statement.moduleSpecifier === undefined ? null : await from(statement), clause = statement.exportClause;
             const rows = clause === undefined ? part.names.map(name => [name, name]) : clause.elements.map(row => [row.name.text, (row.propertyName ?? row.name).text]);
-            for (const [name, value] of rows) exports.set(name, part === null ? value : part.name + "." + value);
+            for (const [name, value] of rows) {exports.set(name, part === null ? value : part.name + "." + value);}
         } else if (statement.modifiers?.[0]?.kind === ts.SyntaxKind.ExportKeyword) {
             const names = ts.isVariableStatement(statement) ? statement.declarationList.declarations.map(row => row.name) : [statement.name];
-            if (!names.every(name => name !== undefined && ts.isIdentifier(name))) throw new Error("Unexpected export in " + path);
-            for (const { text: name } of names) exports.set(name, name);
+            if (!names.every(name => name !== undefined && ts.isIdentifier(name))) {throw new Error("Unexpected export in " + path);}
+            for (const { text: name } of names) {exports.set(name, name);}
             body.push(text.slice("export ".length));
-        } else body.push(text);
+        } else {body.push(text);}
     }
     return { body: body.map(line => line + "\n").join(""), exports };
 }

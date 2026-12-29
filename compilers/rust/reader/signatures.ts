@@ -138,11 +138,11 @@ export function onType(doc: Document, implementation: uint32, item: uint32): boo
 }
 
 export function qualifiedTrait(j: Json, trait: uint32, name: string): string {
-    if (name.isEmpty) return "";
+    if (name.isEmpty) {return "";}
     let parameters: string[] = [];
     const angle = j.get(j.get(trait, "args"), "angle_bracketed");
     for (const arg of j.children(j.get(angle, "args"))) {
-        if (j.get(arg, "type") !== 0) parameters.add("_");
+        if (j.get(arg, "type") !== 0) {parameters.add("_");}
     }
     return parameters.count === 0 ? name : name + "<" + parameters.join(",") + ">";
 }
@@ -202,7 +202,7 @@ export function direct(text: string, copy: boolean): Form {
 }
 
 export function lockInput(identity: string, payload: owned<Form>): Form {
-    if (!payload.error.isEmpty) return move(payload);
+    if (!payload.error.isEmpty) {return move(payload);}
     if (payload.conversion !== "direct" && !payload.conversion.startsWith("param(")) {
         return missing("the lock must borrow its original payload representation");
     }

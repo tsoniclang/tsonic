@@ -1,7 +1,7 @@
 import { Queue } from "../collections/queue";
 
 export function capacityLeft(capacity: int64, pending: uint64): int64 {
-    if (pending > 0x7fffffffffffffff) return -0x7fffffffffffffff;
+    if (pending > 0x7fffffffffffffff) {return -0x7fffffffffffffff;}
     return capacity - int64(pending);
 }
 

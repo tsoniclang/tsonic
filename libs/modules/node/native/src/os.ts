@@ -63,7 +63,7 @@ export function networkInterfaces(): NetworkInterface[] {
     for (const owner of order) {
         let found: NetworkAddress[] = [];
         for (const row of page.rows) {
-            if (row.owner !== owner) continue;
+            if (row.owner !== owner) {continue;}
             found.push(new NetworkAddress(
                 row.address, row.netmask, familyText(row.family), row.mac, row.internal, row.scope
             ));
@@ -85,9 +85,9 @@ export function setPriority(pid: int32, priority: int32): void {
 
 export function tmpdir(): string {
     let folder = env("TMPDIR") ?? "";
-    if (folder.isEmpty()) folder = env("TMP") ?? "";
-    if (folder.isEmpty()) folder = env("TEMP") ?? "";
-    if (folder.isEmpty()) return "/tmp";
+    if (folder.isEmpty()) {folder = env("TMP") ?? "";}
+    if (folder.isEmpty()) {folder = env("TEMP") ?? "";}
+    if (folder.isEmpty()) {return "/tmp";}
     if (folder !== "/" && folder.endsWith("/")) {
         return folder.slice(folder.start(), folder.findLast("/") ?? folder.end());
     }

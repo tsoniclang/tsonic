@@ -21,7 +21,7 @@ export class ExportedNames {
     // False if the module exports something else under this name.
     take(this: mut<ExportedNames>, module: ModuleId, name: string): boolean {
         const word = this.words.intern(name);
-        if (word === null) throw new Error("Too many exported names");
+        if (word === null) {throw new Error("Too many exported names");}
         return this.taken.insert(module.position, word, 0) === null;
     }
 }

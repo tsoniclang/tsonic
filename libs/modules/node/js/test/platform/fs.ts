@@ -9,9 +9,9 @@ import { setImmediate as turn } from "node:timers/promises";
 function isOpen(path: string): boolean {
     for (const fd of readdirSync("/proc/self/fd")) {
         try {
-            if (readlinkSync("/proc/self/fd/" + fd) === path) return true;
+            if (readlinkSync("/proc/self/fd/" + fd) === path) {return true;}
         } catch (error) {
-            if (!error.message.startsWith("ENOENT:")) throw move(error);
+            if (!error.message.startsWith("ENOENT:")) {throw move(error);}
         }
     }
     return false;
@@ -19,7 +19,7 @@ function isOpen(path: string): boolean {
 
 async function acquire(path: string, events: owned<Rc<EventEmitter<string>>>): Task<FileHandle> {
     const file = await open(path, new OpenOptions("r"));
-    if (!isOpen(path)) throw new Error("missing open descriptor");
+    if (!isOpen(path)) {throw new Error("missing open descriptor");}
     events.value.emit("open", "opened");
     return move(file);
 }
@@ -32,7 +32,7 @@ async function lose(path: string, events: owned<Rc<EventEmitter<string>>>, settl
     if (ready !== null) {
         await move(ready);
         await turn();
-        if (!isOpen(path)) throw new Error("settled before release");
+        if (!isOpen(path)) {throw new Error("settled before release");}
     }
     fail();
     const file = await move(pending);
@@ -44,11 +44,11 @@ async function release(path: string, settled: boolean): Task<void> {
     const done = once(events.value, "open");
     try { await lose(path, events.clone(), settled); }
     catch (error) {
-        if (error.message !== "original failure") throw move(error);
+        if (error.message !== "original failure") {throw move(error);}
     }
-    if ((await move(done)) !== "opened") throw new Error("missing completion");
+    if ((await move(done)) !== "opened") {throw new Error("missing completion");}
     await turn();
-    if (isOpen(path)) throw new Error("descriptor retained");
+    if (isOpen(path)) {throw new Error("descriptor retained");}
 }
 
 export async function main(): Task<void> {
@@ -56,12 +56,12 @@ export async function main(): Task<void> {
     let options = new StatOptions();
     options.throwIfNoEntry = false;
     symlinkSync("absent", "link");
-    if (statSync("entry/child", options) !== null) throw new Error("statSync wrong parent");
+    if (statSync("entry/child", options) !== null) {throw new Error("statSync wrong parent");}
     try {
         cpSync("link", "copy");
         throw new Error("copied missing target");
     } catch (error) {
-        if (!error.message.startsWith("ENOENT")) throw move(error);
+        if (!error.message.startsWith("ENOENT")) {throw move(error);}
     }
     if (existsSync("/proc/self/fd")) {
         const path = realpathSync("entry");

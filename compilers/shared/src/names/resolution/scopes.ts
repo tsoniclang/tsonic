@@ -54,8 +54,8 @@ export class Bindings {
         this.symbols = move(symbols);
         this.pairs = new PairIndex();
         // Exports take precedence over names that only occur within a signature.
-        for (let form = this.tree.modules; form < this.tree.formEnd(); form += 1) this.pairTypes(form, true);
-        for (let form = this.tree.modules; form < this.tree.formEnd(); form += 1) this.pairTypes(form, false);
+        for (let form = this.tree.modules; form < this.tree.formEnd(); form += 1) {this.pairTypes(form, true);}
+        for (let form = this.tree.modules; form < this.tree.formEnd(); form += 1) {this.pairTypes(form, false);}
     }
 
     // One bijection for signatures, values and AST order. A re-export keeps the declaration that the link resolved.
@@ -65,11 +65,11 @@ export class Bindings {
         for (let word: uint32 = 0; word < file.parsed.rows.words.count(); word += 1) {
             const own = new Id<string>(file.nameBase + word);
             const type = visible ? this.exportedType(own) : this.localType(own);
-            if (!is<DeclaredType>(type) || !this.tree.outlined(type.site) || this.counterpart(type.owner) !== null) continue;
+            if (!is<DeclaredType>(type) || !this.tree.outlined(type.site) || this.counterpart(type.owner) !== null) {continue;}
             const name = other.findName(file.parsed.rows.words.key(word));
-            if (name === null) continue;
+            if (name === null) {continue;}
             const target = visible ? this.exportedType(name) : this.localType(name);
-            if (!is<DeclaredType>(target)) continue;
+            if (!is<DeclaredType>(target)) {continue;}
             if (this.pairs.insert(target.owner.position, 1, type.owner.position) === null) {
                 this.pairs.insert(type.owner.position, 0, target.owner.position);
             }
@@ -111,15 +111,15 @@ export class Bindings {
         this.declared.append(this.tree);
         const definition = this.tree.definition(id.position);
         const data = this.tree.production(definition);
-        if (!is<ComputedFunction>(data)) throw new Error("Expected the arrow of a text");
-        if (data.names !== null) this.rows.inputs.surround(this.tree, data.names.of(definition), data.own, binders);
+        if (!is<ComputedFunction>(data)) {throw new Error("Expected the arrow of a text");}
+        if (data.names !== null) {this.rows.inputs.surround(this.tree, data.names.of(definition), data.own, binders);}
         let resolver = new Resolver(this.tree, this.declared, this.symbols, this.rows, reports);
         resolver.late(node, id.position);
         if (this.hasAssociated()) {
             for (let i = node; i < this.tree.count(); i += 1) {
                 const site = new Id<Node>(i);
                 const value = this.reads(site) ? this.value(site) : this.inputSource(site);
-                if (is<ConstantValue>(value) && this.associated(value.owner) !== null) this.associations.noOwner(this.tree, site, value.owner, reports);
+                if (is<ConstantValue>(value) && this.associated(value.owner) !== null) {this.associations.noOwner(this.tree, site, value.owner, reports);}
             }
         }
         return id;
@@ -146,8 +146,8 @@ export class Bindings {
     attach(this: mut<Bindings>, id: DeclarationId, item: owned<Item>, reference: NodeId | null): boolean {
         const index = this.tree.items.count();
         const site = this.definition(id);
-        if (this.tree.items.placed(site.position) !== null || !this.tree.items.add(move(item))) return false;
-        if (reference !== null) this.providers.insert(id.position, 0, reference.position);
+        if (this.tree.items.placed(site.position) !== null || !this.tree.items.add(move(item))) {return false;}
+        if (reference !== null) {this.providers.insert(id.position, 0, reference.position);}
         return this.tree.items.place(site.position, index);
     }
 
@@ -177,18 +177,18 @@ export class Bindings {
     // A directive stands between declarations and has only the scope of its module.
     private atModule(site: NodeId): ValueBinding | null {
         const data = this.tree.production(site);
-        if (!is<Identifier>(data)) return null;
+        if (!is<Identifier>(data)) {return null;}
         const name = this.tree.nameId(site, data);
         const value = this.symbols.value(this.declared.heads, name, false);
-        if (value !== null || this.symbols.broken(name, false) || this.symbols.importedType(name) !== null) return value;
+        if (value !== null || this.symbols.broken(name, false) || this.symbols.importedType(name) !== null) {return value;}
         return ambientValue(this.tree, this.symbols, this.declared.heads, site);
     }
 
     attributeValue(site: NodeId): ValueBinding | null {
         const data = this.tree.production(site);
-        if (!is<Member>(data)) return this.atModule(site);
+        if (!is<Member>(data)) {return this.atModule(site);}
         const space = this.atModule(data.receiver.of(site));
-        if (!is<NamespaceValue>(space) || space.typeOnly) return null;
+        if (!is<NamespaceValue>(space) || space.typeOnly) {return null;}
         const name = spelling(this.tree, data.name.of(site));
         const found = this.symbols.member(this.tree, this.declared.heads, space.module, name);
         return found === null || is<MissingMember>(found) ? null : found.value;
@@ -221,7 +221,7 @@ export class Bindings {
             : this.parent(id) !== null ? this.siblings(id) : this.family(nameId(this.tree, this.nameNode(id)));
         if (family !== null) {
             for (let i: uint32 = 0; i < family.count(); i += 1) {
-                if (this.overload(family, i).same(id)) return i;
+                if (this.overload(family, i).same(id)) {return i;}
             }
         }
         throw new Error("Missing declaration in overload family");
@@ -256,7 +256,7 @@ export class Bindings {
 
     typeReference(): DeclarationId {
         const graph = this.rows.graph;
-        if (graph === null) throw new Error("Missing graph schema");
+        if (graph === null) {throw new Error("Missing graph schema");}
         return graph.reference.owner;
     }
 
@@ -271,7 +271,7 @@ export class Bindings {
 
     // Only positions of the allocated declaration table can become ids, including in a computed text.
     declarationAt(position: uint32): DeclarationId {
-        if (position >= this.count()) invalidRange("Invalid declaration");
+        if (position >= this.count()) {invalidRange("Invalid declaration");}
         return new Id<Declaration>(position);
     }
 
@@ -316,7 +316,7 @@ export class Bindings {
         let node = site;
         while (!this.reads(node)) {
             const form = this.tree.production(node);
-            if (!is<Member>(form)) return null;
+            if (!is<Member>(form)) {return null;}
             node = form.receiver.of(node);
         }
         const value = this.value(node);
@@ -332,9 +332,9 @@ export class Bindings {
     // The position in the signature. Null also for an `ast` parameter, which nothing can borrow from.
     originParameter(signature: NodeId, name: NodeId): uint32 | null {
         const slot = this.rows.inputs.parameters.lookup(signature.position, nameId(this.tree, name).position);
-        if (slot === null) return null;
+        if (slot === null) {return null;}
         const list = parameters(this.tree, signature);
-        if (list !== null && this.quoted(this.tree.child(signature, list.first + slot))) return null;
+        if (list !== null && this.quoted(this.tree.child(signature, list.first + slot))) {return null;}
         return this.rows.quoted.signed(this.tree, signature, slot);
     }
 
@@ -351,7 +351,7 @@ export class Bindings {
     signedSlot(id: DeclarationId, slot: uint32): uint32 | null {
         const definition = this.definition(id);
         const list = parameters(this.tree, definition);
-        if (list === null || (slot < list.count && this.quoted(this.tree.child(definition, list.first + slot)))) return null;
+        if (list === null || (slot < list.count && this.quoted(this.tree.child(definition, list.first + slot)))) {return null;}
         return this.rows.quoted.signed(this.tree, definition, slot);
     }
 
@@ -367,7 +367,7 @@ export class Bindings {
     // The node of the parameter at a position of the signature. `node` is a declared function, an arrow or a function type.
     inputNode(node: NodeId, position: uint32): NodeId {
         const list = parameters(this.tree, node);
-        if (list === null) throw new Error("Expected a function");
+        if (list === null) {throw new Error("Expected a function");}
         return this.tree.child(node, list.first + this.rows.quoted.written(this.tree, node, position, false));
     }
 
@@ -441,7 +441,7 @@ export class Bindings {
 
     // A qualified read has a row for the whole member. All other queries require an identifier in a value role.
     value(node: NodeId): ValueBinding | null {
-        if (this.pointed(node)) return this.rows.values.at(node);
+        if (this.pointed(node)) {return this.rows.values.at(node);}
         const data = this.tree.production(node);
         if (!is<Identifier>(data) || (!data.role.same(valueNameRole) && !data.role.same(constructorNameRole)
             && !data.role.same(operatorBaseName) && !data.role.same(decoratorNameRole))) {
@@ -464,32 +464,32 @@ export class Bindings {
             }
         }
         // The finding about a name behind a module is there already.
-        if (value === null && !this.pointed(node)) return missingValue(this.tree, this.symbols, this.declared.heads, node, reports);
+        if (value === null && !this.pointed(node)) {return missingValue(this.tree, this.symbols, this.declared.heads, node, reports);}
         return value;
     }
 
     expressionValue(owner: DeclarationId, node: NodeId): ValueBinding | null {
         const actual = this.ownerOf(node);
-        if (actual === null || !actual.same(owner)) throw new Error("Value outside declaration");
+        if (actual === null || !actual.same(owner)) {throw new Error("Value outside declaration");}
         return this.value(node);
     }
 }
 
 export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | Syntax | null {
-    if (reports.stopped() || !syntax.admitPass(chargeBinding, reports)) return null;
+    if (reports.stopped() || !syntax.admitPass(chargeBinding, reports)) {return null;}
     let tree = move(syntax);
     let declared = new Declarations(tree, closure.takeCore());
-    if (!declared.collect(tree, reports)) return null;
+    if (!declared.collect(tree, reports)) {return null;}
     const symbols = Links.bind(tree, closure, declared.heads, reports);
-    if (symbols === null) return null;
+    if (symbols === null) {return null;}
     let rows = new Resolution(tree);
     let resolver = new Resolver(tree, declared, symbols, rows, reports);
     const ready = resolver.run();
     // A missing graph stops before the embedded declarations. Preserve the tree
     // for reporting the request and reserve null for an exhausted limit.
-    if (rows.missingGraph && !reports.stopped()) return move(tree);
-    if (!ready) return null;
-    if (rows.language !== null) stateLanguage(tree);
+    if (rows.missingGraph && !reports.stopped()) {return move(tree);}
+    if (!ready) {return null;}
+    if (rows.language !== null) {stateLanguage(tree);}
     else if (tree.language() !== null) {
         tree.withdraw();
         declared.withdraw(tree.definitionCount());

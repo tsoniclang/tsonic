@@ -28,7 +28,7 @@ export class Attributes {
     memorySafetyV2(doc: Document): boolean {
         // HasCustomAttribute encodes Module row 1 as (1 << 5) | 7.
         const index = this.index(39, "System.Runtime.CompilerServices.MemorySafetyRulesAttribute");
-        if (index === 0) return false;
+        if (index === 0) {return false;}
         const blob = doc.blob(index);
         return blob.end - blob.at === 8 && blob.bytes.word(blob.at) === 1
             && blob.bytes.long(blob.at + 2) === 2 && blob.bytes.word(blob.at + 6) === 0;

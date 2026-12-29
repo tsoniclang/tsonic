@@ -10,7 +10,7 @@ const reserved = "arguments await break case catch class const continue debugger
 export function freeName(name: string): string { return has(reserved.split(" "), name) ? `${name}_` : name; }
 
 export function has(words: Slice<string>, word: string): boolean {
-    for (const other of words) if (other === word) return true;
+    for (const other of words) {if (other === word) {return true;}}
     return false;
 }
 

@@ -33,27 +33,27 @@ declare function gatherPacked<T extends Numeric, N extends comptime<uint32>>(
 ): T[N];
 
 function range(total: uint32, start: uint32, count: uint32): void {
-    if (start > total || count > total - start) throw new Error("The vector exceeds the slice");
+    if (start > total || count > total - start) {throw new Error("The vector exceeds the slice");}
 }
 
 function indices<N extends comptime<uint32>>(sliceLength: uint32, elementPositions: uint32[N]): void {
     for (const position of elementPositions) {
-        if (position >= sliceLength) throw new Error("The position exceeds the slice");
+        if (position >= sliceLength) {throw new Error("The position exceeds the slice");}
     }
 }
 
 function activeRange(total: uint32, start: uint32, bits: Slice<uint8>): void {
-    if (start > total || bits.len() > total - start) activeTail(total, start, bits);
+    if (start > total || bits.len() > total - start) {activeTail(total, start, bits);}
 }
 
 function activeTail(total: uint32, start: uint32, bits: Slice<uint8>): void {
     for (let i: uint32 = 0; i < bits.len(); i += 1) {
-        if (bits[i] !== 0 && (start > total || i >= total - start)) throw new Error("The mask exceeds the slice");
+        if (bits[i] !== 0 && (start > total || i >= total - start)) {throw new Error("The mask exceeds the slice");}
     }
 }
 
 function conversion(t: TypeAst): { text: string, types: TypeReference[] } {
-    if (!is<BasicType>(t)) throw new Error("Expected a numeric lane type");
+    if (!is<BasicType>(t)) {throw new Error("Expected a numeric lane type");}
     return { text: "x => " + t.name + "(x)", types: [] };
 }
 
@@ -74,7 +74,7 @@ export class Mask<N extends comptime<uint32>> implements Plain, Copy {
     count(): uint32 {
         const bits = this.bytes();
         let total: uint32 = 0;
-        for (const bit of bits) if (bit !== 0) total += 1;
+        for (const bit of bits) {if (bit !== 0) {total += 1;}}
         return total;
     }
 
@@ -100,7 +100,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
 
     constructor(value: T) {
         let values = new T[N]();
-        for (let i: uint32 = 0; i < N; i += 1) values[i] = value;
+        for (let i: uint32 = 0; i < N; i += 1) {values[i] = value;}
         this.packed = pack<T, N>(values);
     }
 
@@ -145,7 +145,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     scatterAt(destination: mut<Slice<T>>, positions: Vector<uint32, N>): void {
         const lanes = positions.lanes();
         const values = this.lanes();
-        for (let i: uint32 = 0; i < N; i += 1) unsafe(() => destination[lanes[i]] = values[i]);
+        for (let i: uint32 = 0; i < N; i += 1) {unsafe(() => destination[lanes[i]] = values[i]);}
     }
 
     static maskedLoad<U extends Numeric, M extends comptime<uint32>>(
@@ -162,7 +162,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
         const bits = mask.bytes();
         let values = fallback.lanes();
         for (let i: uint32 = 0; i < M; i += 1) {
-            if (bits[i] !== 0) values[i] = unsafe(() => source[start + i]);
+            if (bits[i] !== 0) {values[i] = unsafe(() => source[start + i]);}
         }
         return new Vector<U, M>(values);
     }
@@ -176,7 +176,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
         const bits = mask.bytes();
         const values = this.lanes();
         for (let i: uint32 = 0; i < N; i += 1) {
-            if (bits[i] !== 0) unsafe(() => destination[start + i] = values[i]);
+            if (bits[i] !== 0) {unsafe(() => destination[start + i] = values[i]);}
         }
     }
 
@@ -184,7 +184,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
         indices<N>(N, positions);
         const source = this.lanes();
         let result = new T[N]();
-        for (let i: uint32 = 0; i < N; i += 1) result[i] = source[positions[i]];
+        for (let i: uint32 = 0; i < N; i += 1) {result[i] = source[positions[i]];}
         return new Vector<T, N>(result);
     }
 
@@ -214,7 +214,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     ): Vector<U, M> {
         let a = left.lanes();
         const b = right.lanes();
-        for (let i: uint32 = 0; i < M; i += 1) a[i] += b[i];
+        for (let i: uint32 = 0; i < M; i += 1) {a[i] += b[i];}
         return new Vector<U, M>(a);
     }
 
@@ -223,7 +223,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     ): Vector<U, M> {
         let a = left.lanes();
         const b = right.lanes();
-        for (let i: uint32 = 0; i < M; i += 1) a[i] -= b[i];
+        for (let i: uint32 = 0; i < M; i += 1) {a[i] -= b[i];}
         return new Vector<U, M>(a);
     }
 
@@ -232,7 +232,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     ): Vector<U, M> {
         let a = left.lanes();
         const b = right.lanes();
-        for (let i: uint32 = 0; i < M; i += 1) a[i] *= b[i];
+        for (let i: uint32 = 0; i < M; i += 1) {a[i] *= b[i];}
         return new Vector<U, M>(a);
     }
 
@@ -241,7 +241,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     ): Vector<U, M> {
         let a = left.lanes();
         const b = right.lanes();
-        for (let i: uint32 = 0; i < M; i += 1) a[i] /= b[i];
+        for (let i: uint32 = 0; i < M; i += 1) {a[i] /= b[i];}
         return new Vector<U, M>(a);
     }
 
@@ -252,7 +252,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     sum(): T {
         const values = this.lanes();
         let result: T = 0;
-        for (let i: uint32 = 0; i < N; i += 1) result += values[i];
+        for (let i: uint32 = 0; i < N; i += 1) {result += values[i];}
         return result;
     }
 
@@ -264,7 +264,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
         const values = this.lanes();
         let result = values[0];
         for (let i: uint32 = 1; i < N; i += 1) {
-            if (values[i] < result || values[i] !== values[i]) result = values[i];
+            if (values[i] < result || values[i] !== values[i]) {result = values[i];}
         }
         return result;
     }
@@ -273,7 +273,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
         const values = this.lanes();
         let result = values[0];
         for (let i: uint32 = 1; i < N; i += 1) {
-            if (values[i] > result || values[i] !== values[i]) result = values[i];
+            if (values[i] > result || values[i] !== values[i]) {result = values[i];}
         }
         return result;
     }
@@ -282,7 +282,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
         const a = this.lanes();
         const b = other.lanes();
         let bits = new uint8[N]();
-        for (let i: uint32 = 0; i < N; i += 1) bits[i] = a[i] < b[i] ? 1 : 0;
+        for (let i: uint32 = 0; i < N; i += 1) {bits[i] = a[i] < b[i] ? 1 : 0;}
         return new Mask<N>(bits);
     }
 
@@ -290,7 +290,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
         const a = this.lanes();
         const b = other.lanes();
         let bits = new uint8[N]();
-        for (let i: uint32 = 0; i < N; i += 1) bits[i] = a[i] === b[i] ? 1 : 0;
+        for (let i: uint32 = 0; i < N; i += 1) {bits[i] = a[i] === b[i] ? 1 : 0;}
         return new Mask<N>(bits);
     }
 
@@ -299,7 +299,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
         const b = other.lanes();
         const bits = mask.bytes();
         for (let i: uint32 = 0; i < N; i += 1) {
-            if (bits[i] === 0) a[i] = b[i];
+            if (bits[i] === 0) {a[i] = b[i];}
         }
         return new Vector<T, N>(a);
     }
@@ -308,7 +308,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
         const values = this.lanes();
         const convert = code<(x: T) => U>(conversion(ast<U>()));
         let result = new U[N]();
-        for (let i: uint32 = 0; i < N; i += 1) result[i] = convert(values[i]);
+        for (let i: uint32 = 0; i < N; i += 1) {result[i] = convert(values[i]);}
         return new Vector<U, N>(result);
     }
 }

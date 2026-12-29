@@ -8,7 +8,7 @@ export class Index<N extends comptime<uint32>> implements Copy {
     private constructor(at: uint32) { this.at = at; }
 
     static from<M extends comptime<uint32>>(at: uint32): Index<M> {
-        if (at >= M) throw new Error("The index is out of range");
+        if (at >= M) {throw new Error("The index is out of range");}
         return new Index<M>(at);
     }
 

@@ -15,13 +15,13 @@ export function hasParts(syntax: Syntax, name: NodeId): boolean { return is<Part
 export function partNames(syntax: Syntax, root: NodeId, names: mut<NodeList>): void {
     const file = syntax.fileOf(root);
     const found = patternNames(file.parsed, root.position - file.start);
-    for (let index: uint32 = 0; index < found.count(); index += 1) names.append(new Id<Node>(file.start + found.at(index)));
+    for (let index: uint32 = 0; index < found.count(); index += 1) {names.append(new Id<Node>(file.start + found.at(index)));}
 }
 
 // Before and after file placement a local or parameter binds its name in its parent region.
 export function localName(data: Production): Child | null {
-    if (is<Local>(data)) return data.name;
-    if (is<Uninitialized>(data)) return data.name;
+    if (is<Local>(data)) {return data.name;}
+    if (is<Uninitialized>(data)) {return data.name;}
     return is<Parameter>(data) ? data.name : null;
 }
 
@@ -30,9 +30,9 @@ export function localName(data: Production): Child | null {
 export function declaredNames(syntax: Syntax, item: NodeId, names: mut<NodeList>): void {
     const data = syntax.production(item);
     // Directly in a pattern of a module.
-    if (is<Part>(data) || is<RestPart>(data)) partNames(syntax, item, names);
+    if (is<Part>(data) || is<RestPart>(data)) {partNames(syntax, item, names);}
     const child = localName(data);
-    if (child === null) return;
+    if (child === null) {return;}
     const name = child.of(item);
     if (hasParts(syntax, name)) {
         partNames(syntax, name, names);
@@ -40,7 +40,7 @@ export function declaredNames(syntax: Syntax, item: NodeId, names: mut<NodeList>
     }
     if (is<Parameter>(data)) {
         const role = data.role;
-        if (!role.same(arrowParameterRole) && !role.same(catchParameterRole) && !role.same(loopItemRole)) return;
+        if (!role.same(arrowParameterRole) && !role.same(catchParameterRole) && !role.same(loopItemRole)) {return;}
     }
     names.append(item);
 }

@@ -186,7 +186,7 @@ export function received(f: owned<() => int32>): () => int32 { return move(f); }
         const reached = name => api.reachOf(program, entries.indexOf(name));
         const hook = all.indexOf("Bad.end");
         assert.ok(hook >= 0);
-        for (const name of ["run", "view"]) assert.equal(api.reaches(reached(name), hook), false, name);
+        for (const name of ["run", "view"]) {assert.equal(api.reaches(reached(name), hook), false, name);}
         for (const name of ["unused", "direct"]) {
             assert.equal(api.reaches(reached(name), hook), true, name);
             assert.equal(api.localRelease(program, all.indexOf(name)), false, name);

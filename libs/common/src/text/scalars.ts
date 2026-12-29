@@ -6,18 +6,18 @@ export function isEmpty(this: string): boolean { return this === ""; }
 
 export function characterCount(this: string): uint32 {
     let count: uint32 = 0;
-    for (const c of this) count += 1;
+    for (const c of this) {count += 1;}
     return count;
 }
 
 export function byteCount(this: string): uint32 {
     let count: uint32 = 0;
-    for (const c of this) count += utf8Width(c.code);
+    for (const c of this) {count += utf8Width(c.code);}
     return count;
 }
 
 export function fromCode(code: uint32): string | null {
-    if (code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) return null;
+    if (code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) {return null;}
     return scalarText(code);
 }
 
@@ -28,10 +28,10 @@ export function compare(this: string, right: string): int32 {
     while (true) {
         const x = a.code();
         const y = b.code();
-        if (x === null) return y === null ? 0 : -1;
-        if (y === null) return 1;
-        if (x < y) return -1;
-        if (x > y) return 1;
+        if (x === null) {return y === null ? 0 : -1;}
+        if (y === null) {return 1;}
+        if (x < y) {return -1;}
+        if (x > y) {return 1;}
         a = a.next() ?? end(this);
         b = b.next() ?? end(right);
     }
@@ -48,16 +48,16 @@ export function trim(this: string): string {
     let last = end(this);
     while (first.compare(last) !== 0) {
         const value = first.code();
-        if (value === null || !whiteSpace(value)) break;
+        if (value === null || !whiteSpace(value)) {break;}
         first = first.next() ?? last;
     }
     while (last.compare(first) !== 0) {
         const prior = last.previous();
-        if (prior === null) break;
+        if (prior === null) {break;}
         const value = prior.code();
-        if (value === null || !whiteSpace(value)) break;
+        if (value === null || !whiteSpace(value)) {break;}
         last = prior;
     }
-    if (first.compare(start(this)) === 0 && last.compare(end(this)) === 0) return this;
+    if (first.compare(start(this)) === 0 && last.compare(end(this)) === 0) {return this;}
     return slice(this, first, last);
 }

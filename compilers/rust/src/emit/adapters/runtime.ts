@@ -32,7 +32,7 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     const row = forms.program.external(id);
     const role = row.rules.effects.runtime;
     const site = siteOf(forms.program, row.origin);
-    if (role === null) return internal("missing runtime role", site);
+    if (role === null) {return internal("missing runtime role", site);}
     tree.usage.role(role);
     const raw = addresses(role);
     const task = tree.application && (role === "task.suspend" || role === "task.background" || role === "task.spawn");
@@ -57,22 +57,22 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     let element: Type | null = null;
     if (role === "pointer.cast") {
         element = valueType(tree, forms, forms.program.types.argument(row.signature.result, 0));
-        if (element === null) return internal("pointer cast result element", site);
+        if (element === null) {return internal("pointer cast result element", site);}
     } else if (role === "pointer.heapAllocate" || role === "pointer.freeBlock") {
         const actuals = row.application.actuals;
-        if (actuals.count !== 1) return internal("pointer element argument", site);
+        if (actuals.count !== 1) {return internal("pointer element argument", site);}
         element = valueType(tree, forms, forms.program.at(actuals, 0));
-        if (element === null) return internal("pointer element layout", site);
+        if (element === null) {return internal("pointer element layout", site);}
     }
     const place = placeText(forms.program, row.origin);
     const result = contentType(tree, forms, row.signature.result, row.signature.content, false);
-    if (result === null) return internal("runtime result", site);
+    if (result === null) {return internal("runtime result", site);}
     const idle = tree.idle;
     const value = role === "loop.idle" && idle !== null
         ? tree.expressions.add(new Builtin(idle.path, new Run<Expression>(0, 0), idle.fails))
         : slot ? ownerSlot(tree, forms, id, inputs, result) :
         tree.expressions.add(new RuntimeOperation(role, inputs, element, place, worker));
-    if (value === null) return internal("shared slot owner", site);
+    if (value === null) {return internal("shared slot owner", site);}
     let rows = new IdList<Statement>();
     rows.append(tree.addStatement(new Return(value, effects.fails, false)));
     const body = tree.block(rows);
@@ -88,7 +88,7 @@ function ownerSlot(tree: mut<Tree>, forms: Forms, id: ExternalId, inputs: Run<Pa
     const factory = tree.parameters.at(tree.parameters.item(inputs, 0)).name;
     const input = tree.expressions.add(new Variable(factory));
     const role = row.rules.effects.runtime;
-    if (role === null) return null;
+    if (role === null) {return null;}
     const scope: uint32 = role === "loop.slot" ? 1 : role === "thread.slot" ? 2 : 0;
     const previous = tree.ownerSlots.lookup(payload.position, scope);
     if (previous !== null) {
@@ -100,8 +100,8 @@ function ownerSlot(tree: mut<Tree>, forms: Forms, id: ExternalId, inputs: Run<Pa
     tree.ownerSlots.insert(payload.position, scope, id.position);
     const release = forms.layout.releasePolicy(payload);
     const allocate = sharedFunction(builtShared, release !== 0, release === 2);
-    if (allocate === null) return null;
-    if (result.name !== "tsonic_runtime::shared::Concurrent" && (scope === 0 || result.name !== "tsonic_runtime::shared::Local")) return null;
+    if (allocate === null) {return null;}
+    if (result.name !== "tsonic_runtime::shared::Concurrent" && (scope === 0 || result.name !== "tsonic_runtime::shared::Local")) {return null;}
     const call = tree.expressions.add(new Indirect(input, new Run<Expression>(0, 0), true));
     const place = placeText(forms.program, row.origin);
     let slot = new OwnerSlot(result, factory, call, allocate, place);

@@ -26,21 +26,21 @@ export function checkedShape(program: Program, index: uint32): Shape { return pr
 async function extend(add, map) {
     const modules = new Map();
     const link = (name, path) => {
-        if (modules.has(name) && modules.get(name) !== path) throw Error("Conflicting import " + name);
+        if (modules.has(name) && modules.get(name) !== path) {throw Error("Conflicting import " + name);}
         modules.set(name, path);
     };
     await target.extend((path, bytes, external) => {
         if (path === "src/index.ts") {
             const entry = [imports, bytes.toString(), exports].join("\n");
             add("src/host-entries.ts", Buffer.from(entry), null);
-        } else add(path, bytes, external);
+        } else {add(path, bytes, external);}
     }, link);
     await reader.extend((path, bytes, external) => {
-        if (external) return; // The writer supplied the identical shared format declaration.
-        if (path !== "src/index.ts") throw Error("Undeclared reader module " + path);
+        if (external) {return;} // The writer supplied the identical shared format declaration.
+        if (path !== "src/index.ts") {throw Error("Undeclared reader module " + path);}
         add("src/program-reader.ts", bytes, null);
     }, link);
-    for (const [name, path] of modules) map(name, path);
+    for (const [name, path] of modules) {map(name, path);}
 }
 
 await mkdir(".temp", { recursive: true });

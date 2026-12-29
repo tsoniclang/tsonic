@@ -17,30 +17,30 @@ function packing(bits: uint8): boolean {
     const pair = new Int4x2(bits);
     const low = pair.low();
     const high = pair.high();
-    if (low < -8 || low > 7 || high < -8 || high > 7 || Int4x2.from(low, high).bits !== bits) return false;
+    if (low < -8 || low > 7 || high < -8 || high > 7 || Int4x2.from(low, high).bits !== bits) {return false;}
     const value = new Float8(bits).value();
-    if ((bits & 127) === 127) return value !== value;
+    if ((bits & 127) === 127) {return value !== value;}
     return Float8.from(value).bits === bits;
 }
 
 function cpu(): void {
     for (let n: uint32 = 0; n < 256; n += 1) {
-        if (!packing(uint8(n))) throw new Error("byte conversion");
+        if (!packing(uint8(n))) {throw new Error("byte conversion");}
     }
-    if (new Float8(1).value() !== 0.001953125 || new Float8(254).value() !== -448) throw new Error("limits");
-    if (Float8.from(1.0625).value() !== 1 || Float8.from(1.1875).value() !== 1.25) throw new Error("even tie");
-    if (Float8.from(-1000).bits !== 254 || Float8.from(-0.0).bits !== 128) throw new Error("saturation and sign");
+    if (new Float8(1).value() !== 0.001953125 || new Float8(254).value() !== -448) {throw new Error("limits");}
+    if (Float8.from(1.0625).value() !== 1 || Float8.from(1.1875).value() !== 1.25) {throw new Error("even tie");}
+    if (Float8.from(-1000).bits !== 254 || Float8.from(-0.0).bits !== 128) {throw new Error("saturation and sign");}
     const small: float16 = 2;
     const short: bfloat16 = 2;
-    if (sqrt(small) !== 1.4140625 || sqrt(short) !== 1.4140625) throw new Error("small square root");
-    if (!ordinary(4) || min(int32(5), -1) !== -1 || abs(int8(-7)) !== 7) throw new Error("arithmetic");
-    if (abs(log(float64(1))) > 0.0000001 || sqrt(float64(16)) !== 4) throw new Error("double precision");
+    if (sqrt(small) !== 1.4140625 || sqrt(short) !== 1.4140625) {throw new Error("small square root");}
+    if (!ordinary(4) || min(int32(5), -1) !== -1 || abs(int8(-7)) !== 7) {throw new Error("arithmetic");}
+    if (abs(log(float64(1))) > 0.0000001 || sqrt(float64(16)) !== 4) {throw new Error("double precision");}
 }
 
 export async function main(): Task<void> {
     cpu();
     const gpu = await Gpu.first();
-    if (gpu === null) return;
+    if (gpu === null) {return;}
     const values = gpu.empty<uint32>(256);
     gpu.each(values.count, at => {
         const ok = packing(uint8(at.index)) && ordinary(4);
@@ -48,6 +48,6 @@ export async function main(): Task<void> {
     });
     const observed = await values.read();
     for (const value of observed) {
-        if (value !== 1) throw new Error("device arithmetic");
+        if (value !== 1) {throw new Error("device arithmetic");}
     }
 }

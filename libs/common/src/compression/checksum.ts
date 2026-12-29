@@ -1,15 +1,15 @@
 export function crcByte(seed: uint32, byte: uint8): uint32 {
     let value = seed ^ uint32(byte) ^ 0xffffffff;
     for (let bit: uint32 = 0; bit < 8; bit += 1) {
-        if ((value & 1) === 0) value = value >> 1;
-        else value = (value >> 1) ^ 0xedb88320;
+        if ((value & 1) === 0) {value = value >> 1;}
+        else {value = (value >> 1) ^ 0xedb88320;}
     }
     return value ^ 0xffffffff;
 }
 
 export function crc32(data: Slice<uint8>, seed: uint32): uint32 {
     let value = seed;
-    for (const byte of data) value = crcByte(value, byte);
+    for (const byte of data) {value = crcByte(value, byte);}
     return value;
 }
 
@@ -20,7 +20,7 @@ export function adlerByte(seed: uint32, byte: uint8): uint32 {
 
 export function adler32(data: Slice<uint8>): uint32 {
     let value: uint32 = 1;
-    for (const byte of data) value = adlerByte(value, byte);
+    for (const byte of data) {value = adlerByte(value, byte);}
     return value;
 }
 

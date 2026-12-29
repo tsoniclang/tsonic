@@ -103,10 +103,10 @@ export class Destination implements ImplicitlyCopyable {
 
     fits(context: mut<Context>, rows: TypedRows, node: NodeId, value: TypedExpression, reports: mut<Reports>): boolean {
         const site = context.bindings.syntax().span(node);
-        if (accepts(context.headers.types(), this.type, value.type, reports, site)) return true;
-        if (reports.stopped()) return false;
+        if (accepts(context.headers.types(), this.type, value.type, reports, site)) {return true;}
+        if (reports.stopped()) {return false;}
         let places = returnPlaces(context, rows, value, this.type, reports);
-        if (reports.stopped()) return false;
+        if (reports.stopped()) {return false;}
         if (rowCount(places) === 0) {
             this.reject(context, node, value.type, reports);
             return false;
@@ -114,7 +114,7 @@ export class Destination implements ImplicitlyCopyable {
         const related = this.related;
         const first = related === null ? rowAt(places, 0) : context.bindings.syntax().span(related);
         let rest = createList<Span>();
-        for (let position: uint32 = related === null ? 1 : 0; position < rowCount(places); position += 1) appendRow(rest, rowAt(places, position));
+        for (let position: uint32 = related === null ? 1 : 0; position < rowCount(places); position += 1) {appendRow(rest, rowAt(places, position));}
         const detail = new Difference(this.code.diagnostic, term(context, this.type), term(context, value.type));
         reports.report(Finding.compared(detail, site, first, move(rest)));
         return false;

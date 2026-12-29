@@ -50,14 +50,14 @@ export class Lease {
 
     ensureOpen(): void {
         let guard = this.state.lock();
-        if (guard.value.released) throw new Error("ECONNRESET: Request closed");
+        if (guard.value.released) {throw new Error("ECONNRESET: Request closed");}
     }
 
     delay(enabled: boolean): void {
         let guard = this.state.lock();
         guard.value.noDelay = enabled;
         const socket = guard.value.socket;
-        if (socket !== null) configure(socket, new NoDelay(enabled));
+        if (socket !== null) {configure(socket, new NoDelay(enabled));}
     }
 
     keepAlive(enabled: boolean, delay: uint32): void {
@@ -65,19 +65,19 @@ export class Lease {
         guard.value.keep = enabled;
         guard.value.delay = delay;
         const socket = guard.value.socket;
-        if (socket !== null) configure(socket, new KeepAlive(enabled, delay));
+        if (socket !== null) {configure(socket, new KeepAlive(enabled, delay));}
     }
 
     begin(id: uint64): boolean {
         let guard = this.state.lock();
-        if (guard.value.released) return false;
+        if (guard.value.released) {return false;}
         guard.value.reservation = id;
         return true;
     }
 
     connected(socket: Port): void {
         let guard = this.state.lock();
-        if (guard.value.released) throw new Error("ECONNRESET: Request closed");
+        if (guard.value.released) {throw new Error("ECONNRESET: Request closed");}
         configure(socket, new NoDelay(guard.value.noDelay));
         configure(socket, new KeepAlive(guard.value.keep, guard.value.delay));
         guard.value.socket = socket;
@@ -87,13 +87,13 @@ export class Lease {
         let id: uint64 = 0;
         {
             let guard = this.state.lock();
-            if (guard.value.released) return;
+            if (guard.value.released) {return;}
             guard.value.released = true;
             guard.value.socket = null;
             id = guard.value.reservation;
         }
-        if (id !== 0) this.manager.value.leave(id, reuse, upgrade);
-        else this.manager.value.changed.wake();
+        if (id !== 0) {this.manager.value.leave(id, reuse, upgrade);}
+        else {this.manager.value.changed.wake();}
     }
 
     @drop
@@ -125,12 +125,12 @@ export async function acquire(lease: owned<Rc<Lease>>): Task<Connection> {
                 wire.abort();
                 throw new Error("ECONNRESET: Agent destroyed");
             }
-            if (opening) await wire.connect(lease.value.peer.host, lease.value.peer.port);
+            if (opening) {await wire.connect(lease.value.peer.host, lease.value.peer.port);}
             lease.value.connected(wire.socket());
             success = true;
             return move(wire);
         } finally {
-            if (!success) lease.value.end(false, false);
+            if (!success) {lease.value.end(false, false);}
         }
     }
 }

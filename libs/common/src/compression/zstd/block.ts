@@ -5,34 +5,34 @@ import { Table, distribution, single, literalTable, matchTable, offsetTable } fr
 import { LiteralReader } from "./huffman";
 
 export function literalWidth(code: uint32): uint32 {
-    if (code < 16) return 0;
-    if (code < 20) return 1;
-    if (code < 22) return 2;
-    if (code < 24) return 3;
+    if (code < 16) {return 0;}
+    if (code < 20) {return 1;}
+    if (code < 22) {return 2;}
+    if (code < 24) {return 3;}
     return code === 24 ? 4 : code - 19;
 }
 
 export function literalBase(code: uint32): uint32 {
-    if (code < 16) return code;
-    if (code < 20) return 16 + (code - 16) * 2;
-    if (code < 22) return 24 + (code - 20) * 4;
-    if (code < 24) return 32 + (code - 22) * 8;
+    if (code < 16) {return code;}
+    if (code < 20) {return 16 + (code - 16) * 2;}
+    if (code < 22) {return 24 + (code - 20) * 4;}
+    if (code < 24) {return 32 + (code - 22) * 8;}
     return code === 24 ? 48 : power(code - 19);
 }
 
 export function matchWidth(code: uint32): uint32 {
-    if (code < 32) return 0;
-    if (code < 36) return 1;
-    if (code < 42) return 2 + ((code - 36) >> 1);
+    if (code < 32) {return 0;}
+    if (code < 36) {return 1;}
+    if (code < 42) {return 2 + ((code - 36) >> 1);}
     return code === 42 ? 5 : code - 36;
 }
 
 export function matchBase(code: uint32): uint32 {
-    if (code < 32) return code + 3;
-    if (code < 36) return 35 + (code - 32) * 2;
-    if (code < 38) return 43 + (code - 36) * 4;
-    if (code < 40) return 51 + (code - 38) * 8;
-    if (code < 42) return 67 + (code - 40) * 16;
+    if (code < 32) {return code + 3;}
+    if (code < 36) {return 35 + (code - 32) * 2;}
+    if (code < 38) {return 43 + (code - 36) * 4;}
+    if (code < 40) {return 51 + (code - 38) * 8;}
+    if (code < 42) {return 67 + (code - 40) * 16;}
     return code === 42 ? 99 : 3 + power(code - 36);
 }
 
@@ -54,20 +54,20 @@ class History {
     }
 
     add(this: mut<History>, value: uint8): void {
-        if (this.bytes.len() < this.limit) this.bytes.push(value);
+        if (this.bytes.len() < this.limit) {this.bytes.push(value);}
         else {
             this.bytes[this.oldest] = value;
             this.oldest += 1;
-            if (this.oldest === this.limit) this.oldest = 0;
+            if (this.oldest === this.limit) {this.oldest = 0;}
         }
     }
 
     private distance(this: mut<History>, value: uint32, empty: boolean): uint32 {
         if (value <= 3) {
             const repeat = empty ? value + 1 : value;
-            if (repeat === 1) return this.first;
+            if (repeat === 1) {return this.first;}
             const offset = repeat === 2 ? this.second : repeat === 3 ? this.third : this.first - 1;
-            if (repeat !== 2) this.third = this.second;
+            if (repeat !== 2) {this.third = this.second;}
             this.second = this.first;
             this.first = offset;
         } else {
@@ -80,7 +80,7 @@ class History {
 
     match(this: mut<History>, output: mut<uint8[]>, value: uint32, empty: boolean, count: uint32): void {
         const distance = this.distance(value, empty);
-        if (distance === 0 || distance > this.bytes.len()) corrupt("Invalid Zstandard match offset");
+        if (distance === 0 || distance > this.bytes.len()) {corrupt("Invalid Zstandard match offset");}
         for (let i: uint32 = 0; i < count; i += 1) {
             const end = this.bytes.len() < this.limit ? this.bytes.len() : this.oldest;
             const index = distance <= end ? end - distance : this.bytes.len() - (distance - end);
@@ -102,13 +102,13 @@ class Alphabet {
 
     setup(this: mut<Alphabet>, data: Slice<uint8>, mode: uint32): uint32 {
         if (mode === 3) {
-            if (this.table === null) corrupt("Missing prior sequence table");
+            if (this.table === null) {corrupt("Missing prior sequence table");}
             return 0;
         }
         if (mode === 0) {
-            if (this.maximum === 35) this.table = literalTable();
-            else if (this.maximum === 52) this.table = matchTable();
-            else this.table = offsetTable();
+            if (this.maximum === 35) {this.table = literalTable();}
+            else if (this.maximum === 52) {this.table = matchTable();}
+            else {this.table = offsetTable();}
             return 0;
         }
         if (mode === 1) {
@@ -122,7 +122,7 @@ class Alphabet {
     }
 
     current(): borrow<Table, this> {
-        if (this.table === null) return corrupt("Missing sequence table");
+        if (this.table === null) {return corrupt("Missing sequence table");}
         return this.table;
     }
 }
@@ -164,7 +164,7 @@ function execute(
         }
     }
     bits.finish();
-    if (data.len() - next > maximum - output.len()) return corrupt("Excess Zstandard literals");
+    if (data.len() - next > maximum - output.len()) {return corrupt("Excess Zstandard literals");}
     literals(history, output, data.slice(next));
     return move(output);
 }
@@ -187,7 +187,7 @@ export class Blocks {
     }
 
     plain(this: mut<Blocks>, bytes: Slice<uint8>): void {
-        for (const byte of bytes) this.history.add(byte);
+        for (const byte of bytes) {this.history.add(byte);}
     }
 
     decode(this: mut<Blocks>, block: Slice<uint8>): uint8[] {
@@ -195,7 +195,7 @@ export class Blocks {
         const bytes = block.slice(decoded.used);
         const head = little(bytes, 0, 1);
         if (head === 0) {
-            if (bytes.len() !== 1) return corrupt("Trailing bytes after literals");
+            if (bytes.len() !== 1) {return corrupt("Trailing bytes after literals");}
             this.plain(decoded.bytes);
             return replace(decoded.bytes, []);
         }
@@ -208,9 +208,9 @@ export class Blocks {
             count = ((head - 128) << 8) + little(bytes, 1, 1);
             at = 2;
         }
-        if (count === 0 || count > this.maximum / 3) return corrupt("Invalid sequence count");
+        if (count === 0 || count > this.maximum / 3) {return corrupt("Invalid sequence count");}
         const modes = little(bytes, at, 1);
-        if ((modes & 3) !== 0) return corrupt("Reserved sequence mode");
+        if ((modes & 3) !== 0) {return corrupt("Reserved sequence mode");}
         at += 1;
         at += this.lengths.setup(bytes.slice(at), modes >> 6);
         at += this.offsets.setup(bytes.slice(at), (modes >> 4) & 3);

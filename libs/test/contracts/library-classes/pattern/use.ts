@@ -8,10 +8,10 @@ function verdicts(): void {
         throw new Error("Pattern must be read first");
     }
     const flag = literal("a", "ii").error;
-    if (flag === null || !flag.flags || flag.offset !== 1) throw new Error("Repeated flag");
+    if (flag === null || !flag.flags || flag.offset !== 1) {throw new Error("Repeated flag");}
     try { const bad = new RegExp("😀(", "g"); }
     catch (e) {
-        if (e.message === syntax.reason) return;
+        if (e.message === syntax.reason) {return;}
         throw move(e);
     }
     throw new Error("Invalid dynamic pattern");
@@ -20,12 +20,12 @@ function verdicts(): void {
 function captures(): void {
     const input = "😀a";
     const p = input.at16(2);
-    if (p === null) throw new Error("Bad offset");
+    if (p === null) {throw new Error("Bad offset");}
     const hit = /(?<=(?<prefix>😀))a(b)?/.find(input, p);
     if (hit === null || hit.group("prefix") !== "😀" || hit.group(2) !== null || hit.groupEnd(2) !== null ||
-        hit.group(0) !== hit.text()) throw new Error("Capture state");
+        hit.group(0) !== hit.text()) {throw new Error("Capture state");}
     const before = hit.groupStart("prefix");
-    if (before === null || input.offset16(before) !== 0) throw new Error("Earlier context");
+    if (before === null || input.offset16(before) !== 0) {throw new Error("Earlier context");}
 }
 
 function independent(): void {
@@ -34,15 +34,15 @@ function independent(): void {
     const matches = source.findAll("abb");
     let count: uint32 = 0;
     for (const hit of matches) {
-        if (!copy.test("ab")) throw new Error("Clone");
+        if (!copy.test("ab")) {throw new Error("Clone");}
         const nested = source.find("b");
-        if (nested === null || nested.group("letter") !== null) throw new Error("Nested");
-        if (count === 0 && hit.group("letter") !== "a") throw new Error("Changed capture");
+        if (nested === null || nested.group("letter") !== null) {throw new Error("Nested");}
+        if (count === 0 && hit.group("letter") !== "a") {throw new Error("Changed capture");}
         count += 1;
     }
-    if (count !== 2) throw new Error("Shared cursor");
-    for (const hit of matches) count += 1;
-    if (count !== 4) throw new Error("Restart");
+    if (count !== 2) {throw new Error("Shared cursor");}
+    for (const hit of matches) {count += 1;}
+    if (count !== 4) {throw new Error("Restart");}
 }
 
 export function main(): void {
@@ -50,12 +50,12 @@ export function main(): void {
     verdicts();
     captures();
     const empty = new RegExp("");
-    if ("😀".replaceAll(empty, "-") !== "-😀-" || "a".replace(/a/, "$&") !== "$&") throw new Error("Replacement");
-    if ("".split(empty).len() !== 0 || join("aba".split(/(b)/), ".") !== "a.a") throw new Error("Pieces");
+    if ("😀".replaceAll(empty, "-") !== "-😀-" || "a".replace(/a/, "$&") !== "$&") {throw new Error("Replacement");}
+    if ("".split(empty).len() !== 0 || join("aba".split(/(b)/), ".") !== "a.a") {throw new Error("Pieces");}
     const repeated = /a/i;
     const out = "aA".replaceAll(repeated, (m: Match): string => {
-        if (!repeated.test("A")) throw new Error("Nested search");
+        if (!repeated.test("A")) {throw new Error("Nested search");}
         return m.text() + m.text();
     });
-    if (out !== "aaAA") throw new Error("Saved match");
+    if (out !== "aaAA") {throw new Error("Saved match");}
 }

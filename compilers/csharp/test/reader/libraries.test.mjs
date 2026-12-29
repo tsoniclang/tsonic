@@ -27,7 +27,7 @@ test("restore identifies the project and separates compile and runtime assets", 
         targets: {"net11.0": {"Lib/1": {compile: {"ref.dll": {}}, runtime: {"run.dll": {}}}}}
     };
     mkdirSync(join(folder, "lib"));
-    for (const name of ["ref.dll","run.dll"]) writeFileSync(join(folder,"lib",name), "bytes");
+    for (const name of ["ref.dll","run.dll"]) {writeFileSync(join(folder,"lib",name), "bytes");}
     writeFileSync(location, JSON.stringify(data));
     assert.deepEqual(assets(file, "net11.0",evaluation), [
         location, "compile","Lib/1",realpathSync(join(folder,"lib/ref.dll")),
@@ -294,9 +294,9 @@ test("NativeAOT restore keeps SDK packages outside the project requirements in b
     const rows = assets(file,"net11.0",evaluated(file,"")[8]);
     const {dependencies} = JSON.parse(readFileSync(rows[0],"utf8")).project.frameworks["net11.0"];
     for (const name of ["Microsoft.DotNet.ILCompiler", "Microsoft.NET.ILLink.Tasks"])
-        assert.equal(dependencies[name].autoReferenced,true);
+        {assert.equal(dependencies[name].autoReferenced,true);}
     assert.deepEqual(nativeAssets(file),rows);
-    for (let i = 1; i < rows.length; i += 3) assert.ok(!["required","restored"].includes(rows[i]),rows[i+1]);
+    for (let i = 1; i < rows.length; i += 3) {assert.ok(!["required","restored"].includes(rows[i]),rows[i+1]);}
 });
 
 test("native and bootstrap hosts pass the same current and restored package requirements to the reader", () => {
@@ -311,7 +311,7 @@ test("native and bootstrap hosts pass the same current and restored package requ
         Implicit:{target:"Package",version:"[2.0.0, )",autoReferenced:true}
     }}}};
     mkdirSync(join(fixture,"lib"));
-    for (const name of ["compile.dll","runtime.dll"]) writeFileSync(join(fixture,"lib",name),"bytes");
+    for (const name of ["compile.dll","runtime.dll"]) {writeFileSync(join(fixture,"lib",name),"bytes");}
     writeFileSync(join(fixture,"obj/project.assets.json"),JSON.stringify({project:record,
         packageFolders:{[fixture]:{}}, libraries:{"Keep/2":{type:"package",path:"lib"}},
         targets:{"net11.0":{"Keep/2":{compile:{"compile.dll":{}},runtime:{"wrong.dll":{}}}},

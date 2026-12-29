@@ -174,7 +174,7 @@ export function setUserId(kind: int32, isName: boolean, id: uint32, name: string
 
 export function setGroupIds(ids: uint32[]): void {
     let numbers: float64[] = [];
-    for (const id of ids) numbers.push(float64(id));
+    for (const id of ids) {numbers.push(float64(id));}
     jsSetGroupIds(numbers);
 }
 
@@ -294,16 +294,16 @@ function readVersionPair(item: HostVersionPair_Object): VersionPair {
 function readVersionPairList(items: HostVersionPair_Object[]): VersionPair[] {
     let result: VersionPair[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readVersionPair(item));
+    for (const item of items) {result.push(readVersionPair(item));}
     return move(result);
 }
 
 function sendInt32OrNull(item: int32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }

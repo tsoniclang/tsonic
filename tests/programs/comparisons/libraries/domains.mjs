@@ -32,12 +32,12 @@ function* versions() {
 // Try each opening independently. An incomplete outer pair can still contain a complete pair.
 function firstPair(text) {
     for (let start = 0; start < text.length; start++) {
-        if (text[start] !== "(") continue;
+        if (text[start] !== "(") {continue;}
         let depth = 1;
         for (let end = start + 1; end < text.length; end++) {
-            if (text[end] === "(") depth++;
-            if (text[end] === ")") depth--;
-            if (depth === 0) return 10 * start + end;
+            if (text[end] === "(") {depth++;}
+            if (text[end] === ")") {depth--;}
+            if (depth === 0) {return 10 * start + end;}
         }
     }
     return -1;
@@ -49,7 +49,7 @@ function* ranges() {
         for (const [code, text] of texts.entries()) {
             yield { call: "range", with: [code, length], gives: firstPair(text) };
         }
-        if (length < 8) texts = ["x", "(", ")"].flatMap(token => texts.map(text => text + token));
+        if (length < 8) {texts = ["x", "(", ")"].flatMap(token => texts.map(text => text + token));}
     }
 }
 

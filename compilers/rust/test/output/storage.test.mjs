@@ -289,7 +289,7 @@ ${sliced ? "export function slice(items: Slice<string>): borrow<string, items> {
             assert.match(text, /impl View_\d+ for \[tsonic_runtime::Text\]/);
             assert.match(text, /Self::Slice\(p\) => View_\d+::call_\d+\(unsafe \{ &\*p \}/);
             assert.doesNotMatch(text, /::Slice\(Box::new/);
-        } else assert.doesNotMatch(text, /View_\d+_Read/);
+        } else {assert.doesNotMatch(text, /View_\d+_Read/);}
     });
 }
 
@@ -317,8 +317,8 @@ class Value implements Clone {
 export function duplicate(value: Value): Value { return copy(value); }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        if (scalar) assert.match(text, /#\[derive\(Clone, Copy\)\]\s+pub struct Value/);
-        else assert.match(text, /#\[derive\(Clone\)\]\s+pub struct Value/);
+        if (scalar) {assert.match(text, /#\[derive\(Clone, Copy\)\]\s+pub struct Value/);}
+        else {assert.match(text, /#\[derive\(Clone\)\]\s+pub struct Value/);}
     });
 }
 

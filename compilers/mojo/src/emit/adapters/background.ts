@@ -19,12 +19,12 @@ export function startBackground(link: mut<Link>, loop: ExpressionId, task: Expre
 // Ordinary ends of this same callable type have no ticket and never enter this branch.
 export function stopBackground(link: mut<Link>, loop: ExpressionId, ticket: ExpressionId, body: mut<IdList<Statement>>): void {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) throw new Error("Missing executor for a background stop");
+    if (plan === null) {throw new Error("Missing executor for a background stop");}
     const stop = plan.stop;
     const binding = link.instance(stop);
     const callee = reference(link.tree, binding);
     let inputs = new IdList<Expression>();
-    if (link.layout.looped(link.layout.bodies.instance(stop))) inputs.append(loop);
+    if (link.layout.looped(link.layout.bodies.instance(stop))) {inputs.append(loop);}
     inputs.append(ticket);
     const call = invoke(link.tree, callee, inputs);
     add(link, body, new Evaluate(call, true));

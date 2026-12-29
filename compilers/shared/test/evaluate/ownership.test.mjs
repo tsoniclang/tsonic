@@ -43,7 +43,7 @@ function compare(body, starts, seen, name) {
             model.start(body, all.slice(run * 60, (run + 1) * 60));
             runs.push(run * 60);
         } catch (error) {
-            if (!(error instanceof TooLong)) throw error;
+            if (!(error instanceof TooLong)) {throw error;}
             [model.events.length, model.made.length] = before;
             seen.long += 1;
         }
@@ -105,7 +105,7 @@ function several(guarded) {
     for (let seed = seeds.first; seed < seeds.first + seeds.count; seed += 1) {
         const body = generate(seed, true, guarded, false, false);
         let finds = findings(body);
-        while (finds.length !== 0 && repair(body, finds)) finds = findings(body);
+        while (finds.length !== 0 && repair(body, finds)) {finds = findings(body);}
         if (finds.length !== 0) { seen.refused += 1; continue; }
         compare(body, [1, 2, 3, 4].map(run => seed * 16 + run), seen, "seed " + seed);
         seen.bodies += 1;

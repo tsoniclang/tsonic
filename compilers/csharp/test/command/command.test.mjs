@@ -10,7 +10,7 @@ import test from "node:test";
 function invoke(cwd, action, status) {
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const result = spawnSync(process.execPath, [entry, action], { cwd, encoding: "utf8" });
-    if (result.error) throw result.error;
+    if (result.error) {throw result.error;}
     const report = result.stdout + result.stderr;
     assert.equal(result.status, status, report);
     return report;
@@ -22,7 +22,7 @@ test("new, check, build, source finding and refusal preserve the last good outpu
         const report = invoke(cwd, command, 0);
         assert.match(report, /dotnet new console/);
         assert.doesNotMatch(report, /AllowUnsafeBlocks/);
-        for (const name of ["Trim","Aot","SingleFile"]) assert.ok(report.includes(`<Enable${name}Analyzer>false</Enable${name}Analyzer>`));
+        for (const name of ["Trim","Aot","SingleFile"]) {assert.ok(report.includes(`<Enable${name}Analyzer>false</Enable${name}Analyzer>`));}
         assert.match(report, /handbook\/csharp\/build/);
     }
     assert.equal(existsSync(join(cwd, "app.csproj")), false);
@@ -181,7 +181,7 @@ export declare class Right implements Copy { static read(): int32; }`);
 }`);
     invoke(cwd,"build",0);
     const code = moduleSource(cwd);
-    for (const name of ["Left","Right"]) assert.ok(code.includes("global::answer." + name + ".read()"));
+    for (const name of ["Left","Right"]) {assert.ok(code.includes("global::answer." + name + ".read()"));}
     execFileSync("dotnet", ["run","--project","Example.csproj"], {cwd,timeout:30000});
 });
 
@@ -237,7 +237,7 @@ export declare function answer(): int32;`);
 export function main(): void { if (answer() !== 42) throw new Error("provider"); }`);
     const restore = () => execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     restore();
-    for (const action of ["check","build"]) assert.match(invoke(cwd, action, 1), /CSHARP_PROJECT.*dotnet add reference.*provider\.csproj.*dotnet restore/);
+    for (const action of ["check","build"]) {assert.match(invoke(cwd, action, 1), /CSHARP_PROJECT.*dotnet add reference.*provider\.csproj.*dotnet restore/);}
     const project = join(cwd, "Example.csproj");
     writeFileSync(project, readFileSync(project, "utf8").replace("</ItemGroup>",
         '<ProjectReference Include="node_modules/provider/provider.csproj" /></ItemGroup>'));
@@ -346,7 +346,7 @@ function arithmetic(source, status = 0) {
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync("dotnet", ["restore", "Example.csproj"], { cwd });
     const report = invoke(cwd, "build", status);
-    if (status !== 0) return report;
+    if (status !== 0) {return report;}
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });
     return moduleSource(cwd);
 }
@@ -571,9 +571,9 @@ test("source modules keep stable partial files and accurate call locations", () 
     const calls = [];
     for (const line of worker[1].split("\n")) {
         const marker = /#line (\d+)/.exec(line);
-        if (marker) logical = Number(marker[1]);
+        if (marker) {logical = Number(marker[1]);}
         else {
-            if (/^\s*F\d+\(\);/.test(line)) calls.push(logical);
+            if (/^\s*F\d+\(\);/.test(line)) {calls.push(logical);}
             logical++;
         }
     }

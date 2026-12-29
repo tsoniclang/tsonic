@@ -24,7 +24,7 @@ export class RowMarks {
 
     // The rows that were added since the last call have this number.
     fill(this: mut<RowMarks>, rows: uint32, number: uint32): void {
-        while (this.numbers.count() < rows) this.numbers.append(number);
+        while (this.numbers.count() < rows) {this.numbers.append(number);}
     }
 
     // `current` is the number for the rows that came after the last call.

@@ -23,12 +23,12 @@ const nameOf = node => ts.isTypeReferenceNode(node) && ts.isIdentifier(node.type
 
 // An expression with a value of the type, or null. `aliases` has the type aliases and the classes of the source.
 function value(node, aliases, seed, depth = 0) {
-    if (depth > 6) return null;
+    if (depth > 6) {return null;}
     const inner = next => value(next, aliases, seed, depth + 1);
-    if (ts.isParenthesizedTypeNode(node)) return inner(node.type);
-    if (node.kind === ts.SyntaxKind.BooleanKeyword) return seed % 2 === 0 ? "true" : "false";
-    if (node.kind === ts.SyntaxKind.StringKeyword) return JSON.stringify("ab".repeat(seed + 1));
-    if (ts.isLiteralTypeNode(node)) return node.getText();
+    if (ts.isParenthesizedTypeNode(node)) {return inner(node.type);}
+    if (node.kind === ts.SyntaxKind.BooleanKeyword) {return seed % 2 === 0 ? "true" : "false";}
+    if (node.kind === ts.SyntaxKind.StringKeyword) {return JSON.stringify("ab".repeat(seed + 1));}
+    if (ts.isLiteralTypeNode(node)) {return node.getText();}
     if (ts.isArrayTypeNode(node)) {
         const items = [0, 1].map(next => value(node.elementType, aliases, seed + next, depth + 1));
         return items.includes(null) ? null : `[${items.join(", ")}]`;
@@ -37,41 +37,41 @@ function value(node, aliases, seed, depth = 0) {
         const fields = node.members.map(member => ts.isPropertySignature(member) && member.type ? [member.name.getText(), inner(member.type)] : [null, null]);
         return fields.some(([, given]) => given === null) ? null : `{ ${fields.map(row => row.join(": ")).join(", ")} }`;
     }
-    if (ts.isUnionTypeNode(node)) return inner(node.types[seed % node.types.length]);
+    if (ts.isUnionTypeNode(node)) {return inner(node.types[seed % node.types.length]);}
     const name = nameOf(node);
-    if (name === null) return null;
-    if (integers.has(name)) return String(seed + 1);
-    if (name === "Sequence") return "beginItems(failingItems())";
-    if (name === "Owner") return "new Owner<HeldItems>(new HeldItems([beginItems(failingItems())]))";
+    if (name === null) {return null;}
+    if (integers.has(name)) {return String(seed + 1);}
+    if (name === "Sequence") {return "beginItems(failingItems())";}
+    if (name === "Owner") {return "new Owner<HeldItems>(new HeldItems([beginItems(failingItems())]))";}
     const alias = aliases.get(name);
-    if (alias === undefined || node.typeArguments) return null;
+    if (alias === undefined || node.typeArguments) {return null;}
     return ts.isClassDeclaration(alias) ? created(alias, inner) : inner(alias);
 }
 
 function created(declaration, value) {
     const made = declaration.members.find(ts.isConstructorDeclaration);
-    if (made === undefined) return null;
+    if (made === undefined) {return null;}
     const inputs = made.parameters.map(({ type }) => type === undefined ? null : value(wrappers.has(nameOf(type)) ? type.typeArguments[0] : type));
     return inputs.includes(null) ? null : `new ${declaration.name.text}(${inputs.join(", ")})`;
 }
 
 // The members of a shape, also of several that are joined, or null.
 function fieldsOf(node, aliases) {
-    if (ts.isTypeLiteralNode(node)) return node.members.map(member => member.getText().replace(/[;,]$/, ""));
-    if (ts.isParenthesizedTypeNode(node)) return fieldsOf(node.type, aliases);
+    if (ts.isTypeLiteralNode(node)) {return node.members.map(member => member.getText().replace(/[;,]$/, ""));}
+    if (ts.isParenthesizedTypeNode(node)) {return fieldsOf(node.type, aliases);}
     const alias = nameOf(node) === null || node.typeArguments ? undefined : aliases.get(nameOf(node));
     return alias === undefined || ts.isClassDeclaration(alias) ? null : fieldsOf(alias, aliases);
 }
 
 // The numeric types of a bound, or null if it has something else.
 function numbersOf(node, aliases) {
-    if (ts.isParenthesizedTypeNode(node)) return numbersOf(node.type, aliases);
+    if (ts.isParenthesizedTypeNode(node)) {return numbersOf(node.type, aliases);}
     if (ts.isUnionTypeNode(node)) {
         const members = node.types.map(member => numbersOf(member, aliases));
         return members.includes(null) ? null : members.flat();
     }
     const name = nameOf(node);
-    if (integers.has(name)) return [name];
+    if (integers.has(name)) {return [name];}
     const alias = aliases.get(name);
     return alias === undefined || node.typeArguments || ts.isClassDeclaration(alias) ? null : numbersOf(alias, aliases);
 }
@@ -79,7 +79,7 @@ function numbersOf(node, aliases) {
 // Whether each class that the text of a type names can be copied as the bound asks.
 function copied(type, bound, aliases) {
     const asked = /\b(Copy|Clone)\b/.exec(bound)?.[1];
-    if (asked === undefined) return true;
+    if (asked === undefined) {return true;}
     return [...aliases].filter(([name, row]) => ts.isClassDeclaration(row) && new RegExp(`\\b${name}\\b`).test(type)).every(([, row]) =>
         (row.heritageClauses ?? []).some(clause => clause.types.some(({ expression }) => [asked, "Copy"].includes(expression.getText()))));
 }
@@ -87,10 +87,10 @@ function copied(type, bound, aliases) {
 // Types with what the bound asks for: each of its numeric types, a list, records with more fields, or the classes of the source that name all of its
 // interfaces. None if the bound depends on another type parameter or if the source has no such class.
 function fitting(bound, names, aliases) {
-    if (names.some(name => new RegExp(`\\b${name}\\b`).test(bound.getText()))) return [];
+    if (names.some(name => new RegExp(`\\b${name}\\b`).test(bound.getText()))) {return [];}
     const parts = (ts.isIntersectionTypeNode(bound) ? [...bound.types] : [bound]).filter(part => !capabilities.has(nameOf(part)));
     const numbers = parts.length === 1 ? numbersOf(parts[0], aliases) : null;
-    if (numbers !== null) return numbers;
+    if (numbers !== null) {return numbers;}
     const fields = parts.map(part => fieldsOf(part, aliases));
     if (!fields.includes(null)) {
         const all = fields.flat().join(", "), copied = /\b(Copy|Clone)\b/.test(bound.getText());
@@ -108,9 +108,9 @@ function written(node, types) {
     const source = node.getSourceFile(), changes = [];
     const visit = next => {
         const name = nameOf(next);
-        if (name !== null && types.has(name)) changes.push([next.getStart(), next.end, types.get(name)]);
-        else if (ts.isIdentifier(next) && types.has(next.text) && !ts.isPropertyAccessExpression(next.parent)) changes.push([next.getStart(), next.end, types.get(next.text)]);
-        else ts.forEachChild(next, visit);
+        if (name !== null && types.has(name)) {changes.push([next.getStart(), next.end, types.get(name)]);}
+        else if (ts.isIdentifier(next) && types.has(next.text) && !ts.isPropertyAccessExpression(next.parent)) {changes.push([next.getStart(), next.end, types.get(next.text)]);}
+        else {ts.forEachChild(next, visit);}
     };
     visit(node);
     let text = "", from = node.getStart();
@@ -126,7 +126,7 @@ function asked(body, names) {
     const shapes = new Set();
     const visit = node => {
         if (ts.isCallExpression(node) && ["has", "is"].includes(node.expression.getText())) {
-            for (const type of node.typeArguments ?? []) if (!names.some(name => new RegExp(`\\b${name}\\b`).test(type.getText()))) shapes.add(type.getText());
+            for (const type of node.typeArguments ?? []) {if (!names.some(name => new RegExp(`\\b${name}\\b`).test(type.getText()))) {shapes.add(type.getText());}}
         }
         ts.forEachChild(node, visit);
     };
@@ -142,7 +142,7 @@ function emptyCounts(body) {
     function visit(node) {
         if (ts.isNewExpression(node) && node.arguments?.length === 0 && ts.isElementAccessExpression(node.expression)) {
             const count = node.expression.argumentExpression;
-            if (ts.isIdentifier(count)) names.add(count.text);
+            if (ts.isIdentifier(count)) {names.add(count.text);}
         }
         ts.forEachChild(node, visit);
     }
@@ -156,18 +156,18 @@ function choices(declaration, aliases) {
     const bounds = nodes.map(node => node?.getText() ?? ""), fixed = declaration.typeParameters.map(domain);
     const free = bounds.map(bound => bound === "" || bound.split("&").every(row => row.trim() === "" || capabilities.has(row.trim())));
     const own = nodes.map((node, i) => free[i] || fixed[i] ? null : fitting(node, names, aliases));
-    if (own.some(row => row?.length === 0) || fixed.some(kind => kind && (!scalars.has(kind) || kind === "string"))) return [];
+    if (own.some(row => row?.length === 0) || fixed.some(kind => kind && (!scalars.has(kind) || kind === "string"))) {return [];}
     const throwing = bound => bound === "" ? "Sequence<int32>" : null;
     const shapes = asked(declaration.body, names), plain = ["int32", ...shapes, ...shapes.map(shape => `${shape} | { other: int32 }`)];
     const empty = emptyCounts(declaration.body);
     const constant = (i, seed) => fixed[i] === "boolean" ? String(seed % 2 === 0) : empty.has(names[i]) ? "0" : String(seed + 1);
     const row = (type, seed) => bounds.map((_, i) => fixed[i] ? constant(i, seed) : own[i] ? own[i][seed % own[i].length] : type);
     const most = Math.max(plain.length, ...own.map(types => types?.length ?? 0)), lists = [];
-    for (let seed = 0; seed < most; seed += 1) lists.push(row(plain[seed % plain.length], seed));
-    for (const type of plain) for (let at = 0; at < names.length; at += 1) {
-        if (!free[at] || throwing(bounds[at]) === null) continue;
+    for (let seed = 0; seed < most; seed += 1) {lists.push(row(plain[seed % plain.length], seed));}
+    for (const type of plain) {for (let at = 0; at < names.length; at += 1) {
+        if (!free[at] || throwing(bounds[at]) === null) {continue;}
         lists.push(row(type, 1).map((kept, i) => i === at ? throwing(bounds[i]) : kept));
-    }
+    }}
     const fit = lists.filter(list => list.every((type, i) => fixed[i] || copied(type, bounds[i], aliases)));
     return [...new Map(fit.map(list => [list.join(), list])).values()];
 }
@@ -176,44 +176,44 @@ function choices(declaration, aliases) {
 function caller(declaration, types, aliases, callee) {
     const lines = [], inputs = [];
     for (const [i, parameter] of declaration.parameters.entries()) {
-        if (parameter.initializer || parameter.questionToken || parameter.dotDotDotToken || !parameter.type) return null;
+        if (parameter.initializer || parameter.questionToken || parameter.dotDotDotToken || !parameter.type) {return null;}
         let type = typeOf(written(parameter.type, types)), wrapper = nameOf(type);
-        if (wrappers.has(wrapper)) type = type.typeArguments[0];
-        else wrapper = null;
+        if (wrappers.has(wrapper)) {type = type.typeArguments[0];}
+        else {wrapper = null;}
         const given = value(type, aliases, i);
-        if (given === null) return null;
+        if (given === null) {return null;}
         lines.push(`let given${i}: ${type.getText()} = ${given};`);
         inputs.push(wrapper === "owned" ? `move(given${i})` : `given${i}`);
     }
     const result = declaration.type === undefined ? null : typeOf(written(declaration.type, types)), name = result === null ? null : nameOf(result);
-    if (result === null) return null;
+    if (result === null) {return null;}
     const call = `${callee}(${inputs.join(", ")})`, text = result.getText();
-    if (name === "Sequence") return `export function run(): int32 { ${lines.join(" ")} let n: int32 = 0; for (const item of ${call}) n += 1; return n; }`;
+    if (name === "Sequence") {return `export function run(): int32 { ${lines.join(" ")} let n: int32 = 0; for (const item of ${call}) n += 1; return n; }`;}
     if (name === "Task") {
         const inside = result.typeArguments[0].getText();
         return scalars.has(inside) ? `export async function run(): Task<${inside}> { ${lines.join(" ")} return await ${call}; }`
             : inside === "void" ? `export async function run(): Task<int32> { ${lines.join(" ")} await ${call}; return 1; }` : null;
     }
-    if (scalars.has(text)) return `export function run(): ${text} { ${lines.join(" ")} return ${call}; }`;
-    if (text === "void") return `export function run(): int32 { ${lines.join(" ")} ${call}; return 1; }`;
+    if (scalars.has(text)) {return `export function run(): ${text} { ${lines.join(" ")} return ${call}; }`;}
+    if (text === "void") {return `export function run(): int32 { ${lines.join(" ")} ${call}; return 1; }`;}
     return `export function run(): int32 { ${lines.join(" ")} const result = ${call}; return 1; }`;
 }
 
 // For each choice `{ name, generic, written }`: two texts that export the function `run`.
 export function* pairs(text) {
-    if (/\brun\b/.test(text)) text = text.replace(/\brun\b/g, "runs");
+    if (/\brun\b/.test(text)) {text = text.replace(/\brun\b/g, "runs");}
     const source = parse(text), aliases = new Map();
     for (const row of source.statements) {
-        if (ts.isTypeAliasDeclaration(row) && !row.typeParameters) aliases.set(row.name.text, row.type);
-        if (ts.isClassDeclaration(row) && row.name) aliases.set(row.name.text, row);
+        if (ts.isTypeAliasDeclaration(row) && !row.typeParameters) {aliases.set(row.name.text, row.type);}
+        if (ts.isClassDeclaration(row) && row.name) {aliases.set(row.name.text, row);}
     }
     for (const row of source.statements) {
-        if (!ts.isFunctionDeclaration(row) || !row.typeParameters || !row.body || !row.name) continue;
+        if (!ts.isFunctionDeclaration(row) || !row.typeParameters || !row.body || !row.name) {continue;}
         for (const list of choices(row, aliases)) {
             const constants = [];
             const argumentsOf = row.typeParameters.map((parameter, i) => {
                 const kind = domain(parameter);
-                if (!kind) return list[i];
+                if (!kind) {return list[i];}
                 const local = "chosen" + i;
                 constants.push(`const ${local}: ${kind} = ${list[i]};`);
                 return local;
@@ -221,7 +221,7 @@ export function* pairs(text) {
             const types = new Map(row.typeParameters.map((parameter, i) => [parameter.name.text, /[|&]/.test(list[i]) ? `(${list[i]})` : argumentsOf[i]]));
             const name = row.name.text, copy = `${name}Written`;
             const [first, second] = [caller(row, types, aliases, `${name}<${argumentsOf.join(", ")}>`), caller(row, types, aliases, copy)];
-            if (first === null) continue;
+            if (first === null) {continue;}
             const kind = `${row.modifiers?.some(next => next.kind === ts.SyntaxKind.AsyncKeyword) ? "async " : ""}function${row.asteriskToken ? "*" : ""}`;
             const inputs = row.parameters.map(parameter => written(parameter, types)).join(", ");
             const body = `${kind} ${copy}(${inputs}): ${written(row.type, types)} ${written(row.body, types)}`;
@@ -245,9 +245,9 @@ function* comparisons(compiler, samples, families, counts) {
     const seen = new Set();
     for (const { name, content } of samples) {
         const text = Array.isArray(content.source) ? content.source.join("\n") : content.source;
-        if (content.accepted === undefined || content.limits !== undefined || typeof text !== "string" || name === endless) continue;
+        if (content.accepted === undefined || content.limits !== undefined || typeof text !== "string" || name === endless) {continue;}
         for (const pair of pairs(text)) {
-            if (seen.has(pair.generic)) continue;
+            if (seen.has(pair.generic)) {continue;}
             seen.add(pair.generic);
             const select = source => prepare(compiler, source, content.turn, true);
             const written = select(pair.written);
@@ -281,8 +281,8 @@ export async function writtenComparisons(compiler, options) {
     for (const key of families) {
         const [first] = answers.get(key + " generic"), [second] = answers.get(key + " written");
         assert.deepEqual(first, second, key);
-        if ("throws" in first) extra.thrown++;
-        else extra.equal++;
+        if ("throws" in first) {extra.thrown++;}
+        else {extra.equal++;}
     }
     assert.ok(extra.equal > 300 && extra.thrown > 75, JSON.stringify(extra));
     return { ...counts, ...extra };

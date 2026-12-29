@@ -36,7 +36,7 @@ export class DescribedFunction {
         this.text = `${prefix}${this.name}${overload.text};`;
         this.fails = row.raises;
         let changes: boolean[] = [];
-        for (const change of overload.changes) changes.add(change);
+        for (const change of overload.changes) {changes.add(change);}
         this.changes = move(changes);
         this.anyThread = !method && independent(home, row.signature, version);
         this.condition = evidence(overload.resultKind || needsNothing(home, row.signature, version), row.name, row.text);
@@ -148,15 +148,15 @@ class Library {
         let result: uint32[] = [];
         for (let position: uint32 = 0; position < this.modules.count; position += 1) {
             const path = this.modules[position].path;
-            if (path !== specifier && !inside(path, specifier)) continue;
+            if (path !== specifier && !inside(path, specifier)) {continue;}
             if (handleOf(this.modules[position], name, true) !== null) {
-                if (path === specifier) return [position];
+                if (path === specifier) {return [position];}
                 result.add(position);
                 continue;
             }
             for (const row of this.modules[position].functions) {
-                if (row.name !== name) continue;
-                if (path === specifier) return [position];
+                if (row.name !== name) {continue;}
+                if (path === specifier) {return [position];}
                 result.add(position);
                 break;
             }
@@ -166,14 +166,14 @@ class Library {
 
     // Whether the package has a module or a folder with this name.
     has(specifier: string): boolean {
-        for (const module of this.modules) if (module.path === specifier || module.path.startsWith(`${specifier}.`)) return true;
+        for (const module of this.modules) {if (module.path === specifier || module.path.startsWith(`${specifier}.`)) {return true;}}
         return false;
     }
 
     structed(specifier: string, name: string): boolean {
         for (const module of this.modules) {
-            if (module.path !== specifier && !inside(module.path, specifier)) continue;
-            for (const row of module.structs) if (row.name === name) return true;
+            if (module.path !== specifier && !inside(module.path, specifier)) {continue;}
+            for (const row of module.structs) {if (row.name === name) {return true;}}
         }
         return false;
     }
@@ -229,7 +229,7 @@ export class Descriptions {
 
     read(this: mut<Descriptions>, specifier: string, names: string[], reader: mut<Reader>): string | NotFound {
         const found = find(specifier, this.folders);
-        if (found === null) return new NotFound(this.folders.count === 0 ? "There is no environment of pixi here." : `No package in ${this.folders.join(", ")} has this name.`);
+        if (found === null) {return new NotFound(this.folders.count === 0 ? "There is no environment of pixi here." : `No package in ${this.folders.join(", ")} has this name.`);}
         if (!this.libraries.has(found.path)) {
             reader.inputs.add(found.path);
             const own = found.name === "std" ? pinned : this.installation.version(found.name);
@@ -242,12 +242,12 @@ export class Descriptions {
             }
         }
         const library: borrow<Library | NotFound> = this.libraries[found.path];
-        if (is<NotFound>(library)) return new NotFound(library.reason);
-        if (!library.has(specifier)) return new NotFound(`The package ${found.path} has no module ${specifier}.`);
+        if (is<NotFound>(library)) {return new NotFound(library.reason);}
+        if (!library.has(specifier)) {return new NotFound(`The package ${found.path} has no module ${specifier}.`);}
         const id = library.identity;
         const instance = id.version === "" ? id.name : `${id.name}@${id.version}`;
-        if (!this.modules.has(specifier)) this.modules.set(specifier, new DescribedModule(instance, specifier, id, ""));
-        for (const name of names) describe(library, specifier, name, this.modules, reader);
+        if (!this.modules.has(specifier)) {this.modules.set(specifier, new DescribedModule(instance, specifier, id, ""));}
+        for (const name of names) {describe(library, specifier, name, this.modules, reader);}
         return instance;
     }
 
@@ -256,33 +256,33 @@ export class Descriptions {
     source(this: mut<Descriptions>, owner: string, specifier: string, path: string,
         names: string[], reader: mut<Reader>): string | NotFound {
         let root = path;
-        for (const part of specifier.split("/")) if (part !== ".") root = dirname(root);
+        for (const part of specifier.split("/")) {if (part !== ".") {root = dirname(root);}}
         if (!reader.roots.has(owner)) {
             const index = reader.roots.count;
             reader.roots.set(owner, new SourceRoot(root, index));
         }
         const home = reader.roots[owner];
-        if (home.path !== root) return new NotFound(`Two source roots for ${owner}`);
+        if (home.path !== root) {return new NotFound(`Two source roots for ${owner}`);}
         const end = specifier.findLast(".mojo");
-        if (end === null) return new NotFound(`Missing Mojo suffix on ${specifier}`);
+        if (end === null) {return new NotFound(`Missing Mojo suffix on ${specifier}`);}
         let module = home.name;
         const relative = specifier.slice(specifier.start, end);
         for (const part of relative.split("/")) {
-            if (part === ".") continue;
-            if (part.isEmpty || part.contains(".") || part.contains("`")) return new NotFound(`Invalid Mojo module component in ${specifier}`);
+            if (part === ".") {continue;}
+            if (part.isEmpty || part.contains(".") || part.contains("`")) {return new NotFound(`Invalid Mojo module component in ${specifier}`);}
             module = modulePath(module, part);
         }
-        if (this.modules.has(module)) return new NotFound(`${specifier} and ${this.modules[module].specifier} name the same Mojo module`);
+        if (this.modules.has(module)) {return new NotFound(`${specifier} and ${this.modules[module].specifier} name the same Mojo module`);}
         reader.inputs.add(path);
         const instance = `file@${owner}`;
         try {
             const identity = new PackageIdentity(instance, "", contentOf(path));
             const file = documentOf(this.folder, path, runtime(), false, module);
-            if (file.count !== 1) return new NotFound(`Mojo did not describe ${specifier} as a module`);
+            if (file.count !== 1) {return new NotFound(`Mojo did not describe ${specifier} as a module`);}
             const library = new Library(identity, move(file));
             this.modules.set(module, new DescribedModule(instance, module, identity, specifier));
             for (const name of names) {
-                if (!sourceDeclaration(library.modules[0], name, this.modules[module], reader)) describe(library, module, name, this.modules, reader);
+                if (!sourceDeclaration(library.modules[0], name, this.modules[module], reader)) {describe(library, module, name, this.modules, reader);}
             }
             return instance;
         } catch (error) {
@@ -295,8 +295,8 @@ export class Descriptions {
 function describe(library: Library, specifier: string, name: string, modules: mut<Map<string, DescribedModule>>, reader: mut<Reader>): void {
     const homes = library.homes(specifier, name);
     if (homes.count !== 1) {
-        if (homes.count > 1) modules[specifier].omissions.add(new DescribedOmission(`${specifier}#${name}`, name, "several modules of the package have it", null));
-        else if (library.structed(specifier, name)) modules[specifier].omissions.add(new DescribedOmission(`${specifier}#${name}`, name, "it is a struct. A class in a native file can use it", null));
+        if (homes.count > 1) {modules[specifier].omissions.add(new DescribedOmission(`${specifier}#${name}`, name, "several modules of the package have it", null));}
+        else if (library.structed(specifier, name)) {modules[specifier].omissions.add(new DescribedOmission(`${specifier}#${name}`, name, "it is a struct. A class in a native file can use it", null));}
         return;
     }
     const home: borrow<DocModule> = library.modules[homes[0]];
@@ -306,8 +306,8 @@ function describe(library: Library, specifier: string, name: string, modules: mu
     }
     const forward = home.path !== specifier;
     const handle: borrow<DocStruct | null> = handleOf(home, name, true);
-    if (handle !== null) describeHandle(library.identity, home.path, handle, modules[home.path], reader);
-    else describeFunctions(specifier, home, name, modules, reader);
+    if (handle !== null) {describeHandle(library.identity, home.path, handle, modules[home.path], reader);}
+    else {describeFunctions(specifier, home, name, modules, reader);}
     if (forward && modules[home.path].first.has(name)) {
         const first = modules[home.path].first[name];
         modules[specifier].passed.set(freeName(name), first);
@@ -325,34 +325,34 @@ function query(method: DocFunction): boolean {
 }
 
 function staticOwner(row: DocStruct): boolean {
-    for (const parameter of row.parameters) if (!parameter.given) return false;
-    for (const method of row.functions) if (query(method)) return true;
+    for (const parameter of row.parameters) {if (!parameter.given) {return false;}}
+    for (const method of row.functions) {if (query(method)) {return true;}}
     return false;
 }
 
 function handleOf(home: DocModule, name: string, methods: boolean): borrow<DocStruct | null, home> {
-    if (name.isEmpty || name.startsWith("_")) return null;
-    for (const row of home.functions) if (row.name === name) return null;
+    if (name.isEmpty || name.startsWith("_")) {return null;}
+    for (const row of home.functions) {if (row.name === name) {return null;}}
     let found: uint32 | null = null;
     for (let i: uint32 = 0; i < home.structs.count; i += 1) {
         const row: borrow<DocStruct> = home.structs[i];
-        if (row.name !== name) continue;
-        if (found !== null || (!valueHandle(row) && !(methods && staticOwner(row)))) return null;
+        if (row.name !== name) {continue;}
+        if (found !== null || (!valueHandle(row) && !(methods && staticOwner(row)))) {return null;}
         found = i;
     }
-    if (found === null) return null;
+    if (found === null) {return null;}
     return home.structs[found];
 }
 
 function linked(id: string, module: string, row: DocFunction, owner: string, overload: Overload): NativeLink {
     let link = new NativeLink(id, module, owner, row, new Before(0, false, ""));
-    if (overload.resultKind) link.required.add(new Requirement(row.inputs.count, [], "DType", 0));
-    for (const conversion of overload.conversions) link.conversions.add(conversion);
+    if (overload.resultKind) {link.required.add(new Requirement(row.inputs.count, [], "DType", 0));}
+    for (const conversion of overload.conversions) {link.conversions.add(conversion);}
     return move(link);
 }
 
 function describeHandle(identity: PackageIdentity, home: string, row: DocStruct, module: mut<DescribedModule>, reader: mut<Reader>): void {
-    if (module.handles.has(row.name)) return;
+    if (module.handles.has(row.name)) {return;}
     const link = new HandleLink(home, row.name);
     const path = `${home}.${row.name}`;
     let item = new DescribedHandle(link);
@@ -360,18 +360,18 @@ function describeHandle(identity: PackageIdentity, home: string, row: DocStruct,
     let repeated = new Set<string>();
     let queries = new Set<string>();
     for (const method of row.functions) {
-        if (query(method) && !queries.add(method.name)) repeated.add(method.name);
+        if (query(method) && !queries.add(method.name)) {repeated.add(method.name);}
     }
     for (const method of row.functions) {
-        if (method.name.startsWith("_")) continue;
+        if (method.name.startsWith("_")) {continue;}
         if (method.fixed) {
-            if (!query(method)) continue;
+            if (!query(method)) {continue;}
             if (repeated.has(method.name)) {
                 const id = functionId(path, method.signature, `omitted${item.omissions.count}`);
                 item.omissions.add(new DescribedOmission(id, freeName(method.name), "several static methods have these inputs", null));
                 continue;
             }
-        } else if (!valueHandle(row) || method.inputs.count === 0 || method.inputs[0].name !== "self") continue;
+        } else if (!valueHandle(row) || method.inputs.count === 0 || method.inputs[0].name !== "self") {continue;}
         const call = new CallForm(row.name, "", identity.name === "std");
         const overloads = overloadsOf(method, call);
         if (is<Omission>(overloads)) {
@@ -380,7 +380,7 @@ function describeHandle(identity: PackageIdentity, home: string, row: DocStruct,
             continue;
         }
         for (const overload of overloads) {
-            if (!known.add(`${method.name}#${overload.form}`)) continue;
+            if (!known.add(`${method.name}#${overload.form}`)) {continue;}
             const described = new DescribedFunction(path, method, overload, identity.version, true);
             reader.links.add(linked(described.id, home, method, row.name, overload));
             item.methods.add(move(described));
@@ -399,14 +399,14 @@ function describeFunctions(specifier: string, home: DocModule, name: string, mod
     let omitted = new Map<string, uint32>();
     for (const converts of [false, true]) {
         for (const row of home.functions) {
-            if (row.name !== name) continue;
+            if (row.name !== name) {continue;}
             const local = row.resultPath === `/${home.declared.split(".").join("/")}/${row.result}`;
             const handle: borrow<DocStruct | null> = local ? handleOf(home, row.result, false) : null;
             const call = new CallForm("", handle === null ? "" : handle.name, identity.name === "std");
             const overloads = scalarCast(home.path, row.signature, identity.version) ? scalarCasts()
                 : scalarKeep(home.path, row.signature, identity.version) ? scalarKeeps() : overloadsOf(row, call);
             if (is<Omission>(overloads)) {
-                if (converts) continue;
+                if (converts) {continue;}
                 const first = functionId(specifier, row.signature, "omitted");
                 const number: uint32 = omitted.has(first) ? omitted[first] + 1 : 1;
                 omitted.set(first, number);
@@ -414,14 +414,14 @@ function describeFunctions(specifier: string, home: DocModule, name: string, mod
                 modules[specifier].omissions.add(new DescribedOmission(id, freeName(name), overloads.reason, overloads.apart ? row.inputs.count : null));
                 continue;
             }
-            if (declared) continue;
-            if (handle !== null) describeHandle(identity, home.path, handle, modules[home.path], reader);
+            if (declared) {continue;}
+            if (handle !== null) {describeHandle(identity, home.path, handle, modules[home.path], reader);}
             for (const overload of overloads) {
-                if (overload.converts() !== converts) continue;
-                if (!known.add(overload.form)) continue;
+                if (overload.converts() !== converts) {continue;}
+                if (!known.add(overload.form)) {continue;}
                 const described = new DescribedFunction(home.path, row, overload, identity.version, false);
                 reader.links.add(linked(described.id, home.path, row, "", overload));
-                if (!modules[home.path].first.has(name)) modules[home.path].first.set(name, described.id);
+                if (!modules[home.path].first.has(name)) {modules[home.path].first.set(name, described.id);}
                 modules[home.path].functions.add(move(described));
             }
         }
@@ -431,50 +431,50 @@ function describeFunctions(specifier: string, home: DocModule, name: string, mod
 // §37. Match the documented calling convention. Only the checked declaration can grant a region.
 function boundedMethod(row: DocFunction, payload: string): string {
     const generic = !payload.isEmpty;
-    if (row.fixed || row.waits || row.inputs.count === 0 || row.inputs[0].name !== "self" || row.result !== "") return "";
+    if (row.fixed || row.waits || row.inputs.count === 0 || row.inputs[0].name !== "self" || row.result !== "") {return "";}
     const receiver = row.inputs[0].convention;
-    if (receiver !== "imm" && receiver !== "ref") return "";
-    if (generic && row.inputs.count === 1 && row.parameters.count === 0 && !row.raises) return "notify";
-    if (row.inputs.count !== 2 || !row.raises || !row.inputs[1].positional() || row.parameters.count !== 1) return "";
+    if (receiver !== "imm" && receiver !== "ref") {return "";}
+    if (generic && row.inputs.count === 1 && row.parameters.count === 0 && !row.raises) {return "notify";}
+    if (row.inputs.count !== 2 || !row.raises || !row.inputs[1].positional() || row.parameters.count !== 1) {return "";}
     const parameter: borrow<DocParameter> = row.parameters[0];
-    if (!parameter.inferred) return "";
+    if (!parameter.inferred) {return "";}
     const value: borrow<DocInput> = row.inputs[1];
-    if (!generic && parameter.path === "/tsonic_runtime/task/Transfer" && value.type === parameter.name && value.convention === "var") return "receiver";
-    if (!generic || parameter.path !== "/std/builtin/bool/Bool" || value.path !== "/tsonic_runtime/mutex/Guard" || value.convention !== "mut") return "";
+    if (!generic && parameter.path === "/tsonic_runtime/task/Transfer" && value.type === parameter.name && value.convention === "var") {return "receiver";}
+    if (!generic || parameter.path !== "/std/builtin/bool/Bool" || value.path !== "/tsonic_runtime/mutex/Guard" || value.convention !== "mut") {return "";}
     const form = typeText(value.type);
-    if (form === null || form.inputs.count !== 3 || form.inputs[2].text() !== parameter.name) return "";
+    if (form === null || form.inputs.count !== 3 || form.inputs[2].text() !== parameter.name) {return "";}
     const held = form.inputs[0].text();
     const origin = form.inputs[1].text();
-    if (origin !== "Read" && origin !== "ImmUnsafeAnyOrigin") return "";
+    if (origin !== "Read" && origin !== "ImmUnsafeAnyOrigin") {return "";}
     return held === `Self.${payload}` || held === payload ? "exclusive" : "";
 }
 
 function boundedHandle(home: DocModule, row: DocStruct, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
-    if (!row.movable || !row.deinitable || row.parameters.count > 1) return false;
+    if (!row.movable || !row.deinitable || row.parameters.count > 1) {return false;}
     const generic = row.parameters.count === 1;
     const payload = generic ? row.parameters[0].name : "";
-    if (generic && (row.parameters[0].path !== "/std/traits/movable/Movable" || row.parameters[0].given)) return false;
+    if (generic && (row.parameters[0].path !== "/std/traits/movable/Movable" || row.parameters[0].given)) {return false;}
     // Field rows have no identity path. A dependent field cannot establish a phantom parameter.
     if (generic) {
         for (const field of row.fields) {
             const type = typeText(field.type);
-            if (type === null || type.inputs.count !== 0 || type.name === payload || type.name.startsWith("Self.")) return false;
+            if (type === null || type.inputs.count !== 0 || type.name === payload || type.name.startsWith("Self.")) {return false;}
         }
     }
     let names = new Set<string>();
     let matched = false;
     for (const method of row.functions) {
-        if (method.name.startsWith("_")) continue;
+        if (method.name.startsWith("_")) {continue;}
         const form = boundedMethod(method, payload);
-        if (form === "" || !names.add(method.name)) return false;
-        if (form !== "notify") matched = true;
+        if (form === "" || !names.add(method.name)) {return false;}
+        if (form !== "notify") {matched = true;}
     }
-    if (!matched) return false;
+    if (!matched) {return false;}
     let link = new HandleLink(home.path, row.name);
     link.phantom = generic;
     let item = new DescribedHandle(link);
     for (const method of row.functions) {
-        if (method.name.startsWith("_")) continue;
+        if (method.name.startsWith("_")) {continue;}
         const form = boundedMethod(method, payload);
         const text = form === "receiver" ? "(job: owned<() => void>): void" : form === "exclusive" ? "(g: mut<Guard<T>>): void" : "(): void";
         const overload = new Overload(text, form, [], [], false);
@@ -482,7 +482,7 @@ function boundedHandle(home: DocModule, row: DocStruct, module: mut<DescribedMod
         described.boundary = form;
         let native = linked(described.id, home.path, method, row.name, overload);
         native.boundary = form;
-        for (const input of method.inputs) native.conversions.add("");
+        for (const input of method.inputs) {native.conversions.add("");}
         native.conversions.add("");
         reader.links.add(move(native));
         item.methods.add(move(described));
@@ -494,9 +494,9 @@ function boundedHandle(home: DocModule, row: DocStruct, module: mut<DescribedMod
 }
 
 function boundedFunction(home: DocModule, row: DocFunction, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
-    if (!row.raises || row.waits || row.parameters.count === 0 || row.inputs.count === 0) return false;
-    for (const parameter of row.parameters) if (!parameter.inferred || parameter.given) return false;
-    for (const input of row.inputs) if (!input.positional()) return false;
+    if (!row.raises || row.waits || row.parameters.count === 0 || row.inputs.count === 0) {return false;}
+    for (const parameter of row.parameters) {if (!parameter.inferred || parameter.given) {return false;}}
+    for (const input of row.inputs) {if (!input.positional()) {return false;}}
     const trait = row.parameters[0].callback;
     const fresh = home.tokens.has(trait);
     const first: borrow<DocInput> = row.inputs[0];
@@ -504,25 +504,25 @@ function boundedFunction(home: DocModule, row: DocFunction, module: mut<Describe
     let owner: string;
     if (fresh) {
         if (row.parameters.count !== 1 || row.inputs.count !== 2 || row.result !== "" || first.path !== "/tsonic_runtime/loop/Loop"
-            || first.convention !== "mut" || row.inputs[1].convention !== "imm" || row.inputs[1].type !== row.parameters[0].name) return false;
+            || first.convention !== "mut" || row.inputs[1].convention !== "imm" || row.inputs[1].type !== row.parameters[0].name) {return false;}
         owner = home.tokens[trait];
         text = `(body: (s: ${freeName(owner)}) => void): void`;
     } else {
         if (row.parameters.count !== 2 || row.inputs.count !== 1 || first.path !== "/tsonic_runtime/mutex/Mutex" || first.convention !== "ref"
-            || row.parameters[0].path !== "/std/traits/movable/Movable" || row.parameters[1].path !== "/std/builtin/bool/Bool") return false;
+            || row.parameters[0].path !== "/std/traits/movable/Movable" || row.parameters[1].path !== "/std/builtin/bool/Bool") {return false;}
         const payload = row.parameters[0].name;
         const mutex = typeText(first.type);
-        if (mutex === null || mutex.inputs.count !== 2 || mutex.inputs[0].text() !== payload || mutex.inputs[1].text() !== row.parameters[1].name) return false;
+        if (mutex === null || mutex.inputs.count !== 2 || mutex.inputs[0].text() !== payload || mutex.inputs[1].text() !== row.parameters[1].name) {return false;}
         const result = typeText(row.result);
-        if (result === null || result.inputs.count !== 1 || result.inputs[0].text() !== payload) return false;
-        if (row.resultPath !== `/${home.declared.split(".").join("/")}/${result.name}`) return false;
+        if (result === null || result.inputs.count !== 1 || result.inputs[0].text() !== payload) {return false;}
+        if (row.resultPath !== `/${home.declared.split(".").join("/")}/${result.name}`) {return false;}
         owner = result.name;
         text = `<T>(mutex: Mutex<T>): ${freeName(owner)}<T>`;
     }
     if (!module.handles.has(owner)) {
-        for (const entry of home.structs) if (entry.name === owner && !boundedHandle(home, entry, module, reader)) return false;
+        for (const entry of home.structs) {if (entry.name === owner && !boundedHandle(home, entry, module, reader)) {return false;}}
     }
-    if (!module.handles.has(owner) || module.handles[owner].link.phantom === fresh) return false;
+    if (!module.handles.has(owner) || module.handles[owner].link.phantom === fresh) {return false;}
     const form = fresh ? "fresh" : "mutex";
     const overload = new Overload(text, form, [], [], false);
     let described = new DescribedFunction(home.path, row, overload, "", false);
@@ -531,7 +531,7 @@ function boundedFunction(home: DocModule, row: DocFunction, module: mut<Describe
     link.boundary = form;
     link.conversions.add("");
     link.conversions.add("");
-    if (fresh) link.callbacks.add(new CallbackLink(0, home.path, row.parameters[0].bound));
+    if (fresh) {link.callbacks.add(new CallbackLink(0, home.path, row.parameters[0].bound));}
     reader.links.add(move(link));
     module.first.set(row.name, described.id);
     module.functions.add(move(described));
@@ -541,51 +541,51 @@ function boundedFunction(home: DocModule, row: DocFunction, module: mut<Describe
 // A typed address in a source binding keeps the nominal role of the installed
 // pointer. Mojo narrows a mutable argument to a read-only origin implicitly.
 function wordType(text: string, path: string, result: boolean): string | null {
-    if (has(wholeNumbers, text) && path === `/std/simd/#${text.lower()}`) return text.lower();
-    if (path !== "/std/memory/pointer/Pointer") return null;
+    if (has(wholeNumbers, text) && path === `/std/simd/#${text.lower()}`) {return text.lower();}
+    if (path !== "/std/memory/pointer/Pointer") {return null;}
     const type = typeText(text);
-    if (type === null || type.name !== "Pointer" || type.inputs.count !== 2) return null;
+    if (type === null || type.name !== "Pointer" || type.inputs.count !== 2) {return null;}
     const element = type.inputs[0].text();
     const origin = type.inputs[1].text();
-    if (!has(wholeNumbers, element)) return null;
-    if (origin !== "MutUntrackedOrigin" && (result || origin !== "ImmUntrackedOrigin")) return null;
+    if (!has(wholeNumbers, element)) {return null;}
+    if (origin !== "MutUntrackedOrigin" && (result || origin !== "ImmUntrackedOrigin")) {return null;}
     return `Pointer<${element.lower()}>`;
 }
 
 function sourceWords(row: DocFunction): Overload | null {
-    if (row.waits || row.signature.contains(" where ")) return null;
+    if (row.waits || row.signature.contains(" where ")) {return null;}
     if (row.parameters.count > 0) {
-        if (row.parameters.count !== 1 || row.inputs.count !== 0 || row.result !== "UInt64" || row.resultPath !== "/std/simd/#uint64") return null;
+        if (row.parameters.count !== 1 || row.inputs.count !== 0 || row.result !== "UInt64" || row.resultPath !== "/std/simd/#uint64") {return null;}
         const parameter: borrow<DocParameter> = row.parameters[0];
-        if (parameter.inferred || parameter.given || parameter.path !== "/std/traits/anytype/AnyType") return null;
+        if (parameter.inferred || parameter.given || parameter.path !== "/std/traits/anytype/AnyType") {return null;}
         return new Overload("<T extends Plain>(): uint64", "layout", [""], [], false);
     }
     const result = row.result.isEmpty ? "void" : wordType(row.result, row.resultPath, true);
-    if (result === null) return null;
+    if (result === null) {return null;}
     let address = result.startsWith("Pointer<");
     let inputs: string[] = [];
     let conversions: string[] = [];
     for (const input of row.inputs) {
-        if (!input.positional() || input.convention !== "imm") return null;
+        if (!input.positional() || input.convention !== "imm") {return null;}
         const type = wordType(input.type, input.path, false);
-        if (type === null) return null;
-        if (type.startsWith("Pointer<")) address = true;
+        if (type === null) {return null;}
+        if (type.startsWith("Pointer<")) {address = true;}
         inputs.add(`${freeName(input.name)}: ${type}`);
         conversions.add("");
     }
-    if (!address) return null;
+    if (!address) {return null;}
     conversions.add("");
     return new Overload(`(${inputs.join(", ")}): ${result}`, "address", move(conversions), [], false);
 }
 
 function sourceFunction(home: DocModule, row: DocFunction, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
     const form = sourceWords(row);
-    if (form === null) return boundedFunction(home, row, module, reader);
+    if (form === null) {return boundedFunction(home, row, module, reader);}
     let item = new DescribedFunction(home.path, row, form, "", false);
     item.boundary = form.form;
     let link = linked(item.id, home.path, row, "", form);
-    if (form.form === "address") module.addresses = true;
-    else link.boundary = form.form;
+    if (form.form === "address") {module.addresses = true;}
+    else {link.boundary = form.form;}
     module.first.set(row.name, item.id);
     module.functions.add(move(item));
     reader.links.add(move(link));
@@ -593,13 +593,13 @@ function sourceFunction(home: DocModule, row: DocFunction, module: mut<Described
 }
 
 function sourceDeclaration(home: DocModule, name: string, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
-    if (name.isEmpty || name.startsWith("_")) return false;
-    if (module.first.has(name)) return true;
+    if (name.isEmpty || name.startsWith("_")) {return false;}
+    if (module.first.has(name)) {return true;}
     let matches: uint32 = 0;
-    for (const row of home.structs) if (row.name === name) matches += 1;
-    for (const row of home.functions) if (row.name === name) matches += 1;
-    if (matches !== 1) return false;
-    for (const row of home.structs) if (row.name === name) return boundedHandle(home, row, module, reader);
-    for (const row of home.functions) if (row.name === name) return sourceFunction(home, row, module, reader);
+    for (const row of home.structs) {if (row.name === name) {matches += 1;}}
+    for (const row of home.functions) {if (row.name === name) {matches += 1;}}
+    if (matches !== 1) {return false;}
+    for (const row of home.structs) {if (row.name === name) {return boundedHandle(home, row, module, reader);}}
+    for (const row of home.functions) {if (row.name === name) {return sourceFunction(home, row, module, reader);}}
     return false;
 }

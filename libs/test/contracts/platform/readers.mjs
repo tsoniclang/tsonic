@@ -37,7 +37,7 @@ function network(source) {
         const publicModule = source(module + ".ts");
         const installed = functions(publicModule);
         const forwarded = publicModule.match(/export\s*\{([^}]+)\}\s*from "\.\.\/bridge\//);
-        if (forwarded) installed.push(...forwarded[1].split(",").map(name => name.trim()));
+        if (forwarded) {installed.push(...forwarded[1].split(",").map(name => name.trim()));}
         const path = new URL("../../../platform/rust/src/" + module + ".ts", import.meta.url);
         assert.deepEqual(installed.sort(), functions(readFileSync(path, "utf8")).sort());
     }
@@ -53,7 +53,7 @@ export function checkReaders(directory, withNetwork) {
     const facts = JSON.parse(stop[1]);
     assert.equal(facts.runtime, "failure.damaged");
     assert.equal(facts.fails, false);
-    if (withNetwork) network(source);
+    if (withNetwork) {network(source);}
     const transfer = source(withNetwork ? "bridge/transfer.ts" : "transfer.ts");
     assert.match(transfer, /if \(status !== 0\) unexpected\(status, reply\);\s*padding\(reply, 4\);\s*return int32\(signed\(reply, 0, 4\)\);/);
     corruptPadding(source("wire/fixed.ts"));

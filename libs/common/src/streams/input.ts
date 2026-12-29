@@ -18,14 +18,14 @@ export class CodecInput {
 
     ready(): boolean {
         const error = this.failure;
-        if (error !== null) throw new Error(error);
+        if (error !== null) {throw new Error(error);}
         return this.pending;
     }
 
     begin(this: mut<CodecInput>, size: uint32, finish: boolean): void {
-        if (this.ready()) throw new Error("Still processing the previous input");
+        if (this.ready()) {throw new Error("Still processing the previous input");}
         if (this.ended) {
-            if (size === 0) return;
+            if (size === 0) {return;}
             this.fail("Unexpected bytes after compressed data");
             throw new Error("Unexpected bytes after compressed data");
         }
@@ -49,7 +49,7 @@ export class CodecInput {
     }
 
     fail(this: mut<CodecInput>, message: string): void {
-        if (this.failure === null) this.failure = message;
+        if (this.failure === null) {this.failure = message;}
         this.consumed(true);
     }
 }

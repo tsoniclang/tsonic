@@ -27,7 +27,7 @@ function check(text, ambient = false) {
     api.addModule(project, "app", "main.ts", Buffer.from(text));
     api.addModule(project, "lib", "tools.ts", Buffer.from(tools));
     api.mapModule(project, "app", "tools", "lib", "tools.ts");
-    if (ambient) api.useAmbient(project, "app", "tools", "tsonic.json", 10, 15);
+    if (ambient) {api.useAmbient(project, "app", "tools", "tsonic.json", 10, 15);}
     api.addRoot(project, "app", "main.ts");
     const result = api.checkSource(project);
     assert.equal(result.issue, null);
@@ -226,9 +226,9 @@ for (const [key, access, extra, returns] of [
         [operators.${name}](this: ${input}): ${result} { throw new Error("unused"); }
     }${root}`;
     // A mutable result cannot name a read receiver as its origin. Origin checking precedes hook matching.
-    if (partner) refuses(key + " refuses a read source for an exclusive result", "ORIGIN01",
-        decl(wrong + extra, "mut<int32, ~this~>", key));
-    else refuses(key + " refuses the wrong receiver mode", "OP02", decl(wrong + extra, returns));
+    if (partner) {refuses(key + " refuses a read source for an exclusive result", "ORIGIN01",
+        decl(wrong + extra, "mut<int32, ~this~>", key));}
+    else {refuses(key + " refuses the wrong receiver mode", "OP02", decl(wrong + extra, returns));}
     refuses(key + " refuses an extra input", "OP02", decl(access + extra + ", x: int32", returns));
 }
 refuses("the read projection cannot be optional", "OP02", `

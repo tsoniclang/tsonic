@@ -59,18 +59,18 @@ class LoanCheck {
             const type = stepType(this.body.step(this.body.at(place.steps, i - 1)));
             const prior = planner.plan(type, this.site, reports);
             const child = planner.plan(stepType(step), this.site, reports);
-            if (prior === null || child === null) return this.refuse(reports, "Cannot establish the packed field layout");
+            if (prior === null || child === null) {return this.refuse(reports, "Cannot establish the packed field layout");}
             let next: PackedProjection | null = null;
             if (is<FieldStep>(step)) {
                 const offset = planner.offset(type, prior, step.position);
-                if (offset !== null) next = at.project(offset, byteLimit);
-            } else if (is<ElementStep>(step)) next = this.element(at, step, child);
-            if (next === null) return this.refuse(reports, "Cannot prove this packed address");
+                if (offset !== null) {next = at.project(offset, byteLimit);}
+            } else if (is<ElementStep>(step)) {next = this.element(at, step, child);}
+            if (next === null) {return this.refuse(reports, "Cannot prove this packed address");}
             at = next;
         }
         const leaf = planner.plan(place.type, this.site, reports);
-        if (leaf === null) return this.refuse(reports, "Cannot establish the packed result layout");
-        if (at.aligned(leaf.alignment)) return true;
+        if (leaf === null) {return this.refuse(reports, "Cannot establish the packed result layout");}
+        if (at.aligned(leaf.alignment)) {return true;}
         return this.refuse(reports, "This packed field is unaligned. Read or assign it by value");
     }
 
@@ -81,7 +81,7 @@ class LoanCheck {
             const offset = planner.offset(type, parent, step.position);
             return offset === null ? null : at.project(offset, byteLimit);
         }
-        if (!is<ElementStep>(step)) return null;
+        if (!is<ElementStep>(step)) {return null;}
         const child = planner.plan(step.type, this.site, reports);
         return child === null ? null : this.element(at, step, child);
     }
@@ -94,13 +94,13 @@ class LoanCheck {
         for (let j: uint32 = 0; j < step.fields.count; j += 1) {
             const row = this.body.rows.members.at(this.body.at(step.fields, j));
             const parent = planner.plan(row.member, this.site, reports);
-            if (parent === null || !parent.marked) continue;
+            if (parent === null || !parent.marked) {continue;}
             const position = row.position;
-            if (position === null) return this.refuse(reports, "Cannot establish the packed field position");
+            if (position === null) {return this.refuse(reports, "Cannot establish the packed field position");}
             const field = new FieldStep(position, step.type);
             const at = this.field(planner, row.member, parent, field, reports);
-            if (at === null) return this.refuse(reports, "Cannot prove this packed address");
-            if (!this.project(planner, place, i + 1, at, reports)) return false;
+            if (at === null) {return this.refuse(reports, "Cannot prove this packed address");}
+            if (!this.project(planner, place, i + 1, at, reports)) {return false;}
             checked = true;
         }
         return checked;
@@ -108,7 +108,7 @@ class LoanCheck {
 
     check(planner: mut<PlacementPlanner>, id: OperationId, op: Borrow, reports: mut<Reports>): boolean {
         const place = this.body.place(op.place);
-        if (!reports.admitWork(chargePublication, 1 + place.steps.count, this.bindings.syntax().span(this.site))) return false;
+        if (!reports.admitWork(chargePublication, 1 + place.steps.count, this.bindings.syntax().span(this.site))) {return false;}
         const root = place.root;
         let type = is<Id<Slot>>(root) ? this.body.slot(root).type : this.program.constant(root).type;
         for (let i: uint32 = 0; i < place.steps.count; i += 1) {
@@ -122,20 +122,20 @@ class LoanCheck {
             const parent = planner.plan(type, this.site, reports);
             if (is<SharedStep>(step)) {
                 if (!this.alternatives(planner, place, i, step, reports)) {
-                    if (reports.stopped() || reports.hasErrors()) return false;
+                    if (reports.stopped() || reports.hasErrors()) {return false;}
                     type = step.type;
                     continue;
                 }
             } else if (parent !== null && parent.marked) {
                 const at = this.field(planner, type, parent, step, reports);
-                if (at === null) return this.refuse(reports, "Cannot prove this packed address");
-                if (!this.project(planner, place, i + 1, at, reports)) return false;
+                if (at === null) {return this.refuse(reports, "Cannot prove this packed address");}
+                if (!this.project(planner, place, i + 1, at, reports)) {return false;}
             } else {
                 type = stepType(step);
                 continue;
             }
             const leaf = planner.plan(place.type, this.site, reports);
-            if (leaf === null) return false;
+            if (leaf === null) {return false;}
             planner.output.record(this.number, new AddressDemand(id, op.place, this.body.row(id).origin, leaf.alignment));
             break;
         }
@@ -144,19 +144,19 @@ class LoanCheck {
 }
 
 export function packedStorage(program: Program, bindings: Bindings, reports: mut<Reports>): PackedStorage | null {
-    if (!hasPacking(program.attributes)) return new PackedStorage();
+    if (!hasPacking(program.attributes)) {return new PackedStorage();}
     let result = new PackedStorage();
     let planner = new PlacementPlanner(program, bindings, result);
-    if (!planner.publish(reports)) return null;
+    if (!planner.publish(reports)) {return null;}
     const bodies = new BodyList(program);
     for (let number: uint32 = 0; number < bodies.count; number += 1) {
         const code = bodies.code(program, number);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const row = code.body.row(id);
             const op = row.operation;
-            if (!is<Borrow>(op) || code.body.place(op.place).steps.count === 0) continue;
+            if (!is<Borrow>(op) || code.body.place(op.place).steps.count === 0) {continue;}
             const loan = new LoanCheck(program, bindings, code.body, number, row.origin.node);
-            if (!loan.check(planner, id, op, reports)) return null;
+            if (!loan.check(planner, id, op, reports)) {return null;}
         }
     }
     return move(result);

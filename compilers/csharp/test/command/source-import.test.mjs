@@ -10,7 +10,7 @@ import test from "node:test";
 function project(main, first = "reader/packages/assets.cs") {
     const cwd = mkdtempSync(join(tmpdir(), "ordinary source "));
     application(cwd);
-    for (const dir of ["left", "right"]) mkdirSync(join(cwd, "src", dir), {recursive: true});
+    for (const dir of ["left", "right"]) {mkdirSync(join(cwd, "src", dir), {recursive: true});}
     copyFileSync(first, join(cwd, "src/left/tools.cs"));
     copyFileSync("test/cost/waits/clock.cs", join(cwd, "src/right/tools.cs"));
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');

@@ -35,40 +35,40 @@ import { textOfType } from "../../../src/program/types/type-text.js";
 
 function carrierStep(step: Storage | Interior): string {
     if (is<Storage>(step)) {
-        if (is<Allocate>(step.action)) return "Allocate";
-        if (is<Capacity>(step.action)) return "Capacity";
-        if (is<Put>(step.action)) return "Put";
-        if (is<Read>(step.action)) return "Read";
-        if (is<Edit>(step.action)) return "Edit";
-        if (is<Take>(step.action)) return "Take";
-        if (is<End>(step.action)) return "End";
-        if (is<Transfer>(step.action)) return "Transfer";
-        if (is<Slide>(step.action)) return "Slide";
-        if (is<Free>(step.action)) return "Free";
+        if (is<Allocate>(step.action)) {return "Allocate";}
+        if (is<Capacity>(step.action)) {return "Capacity";}
+        if (is<Put>(step.action)) {return "Put";}
+        if (is<Read>(step.action)) {return "Read";}
+        if (is<Edit>(step.action)) {return "Edit";}
+        if (is<Take>(step.action)) {return "Take";}
+        if (is<End>(step.action)) {return "End";}
+        if (is<Transfer>(step.action)) {return "Transfer";}
+        if (is<Slide>(step.action)) {return "Slide";}
+        if (is<Free>(step.action)) {return "Free";}
     }
     if (is<Interior>(step)) {
-        if (is<Enclose>(step.action)) return "Enclose";
-        if (is<Open>(step.action)) return "Open";
-        if (is<Exclusive>(step.action)) return "Exclusive";
-        if (is<Access>(step.action)) return "Access";
-        if (is<Inspect>(step.action)) return "Inspect";
+        if (is<Enclose>(step.action)) {return "Enclose";}
+        if (is<Open>(step.action)) {return "Open";}
+        if (is<Exclusive>(step.action)) {return "Exclusive";}
+        if (is<Access>(step.action)) {return "Access";}
+        if (is<Inspect>(step.action)) {return "Inspect";}
     }
     throw new Error("Missing carrier action");
 }
 
 function listStep(step: ListAction): string {
     const action = step.action;
-    if (is<Len>(action)) return "Len";
-    if (is<Push>(action)) return "Push";
-    if (is<Pop>(action)) return "Pop";
-    if (is<Insert>(action)) return "Insert";
-    if (is<Append>(action)) return "Append";
-    if (is<AppendOwned>(action)) return "AppendOwned";
-    if (is<Remove>(action)) return "Remove";
-    if (is<Swap>(action)) return "Swap";
-    if (is<Clear>(action)) return "Clear";
-    if (is<Resize>(action)) return "Resize";
-    if (is<Reserve>(action)) return "Reserve";
+    if (is<Len>(action)) {return "Len";}
+    if (is<Push>(action)) {return "Push";}
+    if (is<Pop>(action)) {return "Pop";}
+    if (is<Insert>(action)) {return "Insert";}
+    if (is<Append>(action)) {return "Append";}
+    if (is<AppendOwned>(action)) {return "AppendOwned";}
+    if (is<Remove>(action)) {return "Remove";}
+    if (is<Swap>(action)) {return "Swap";}
+    if (is<Clear>(action)) {return "Clear";}
+    if (is<Resize>(action)) {return "Resize";}
+    if (is<Reserve>(action)) {return "Reserve";}
     throw new Error("Unknown list action");
 }
 
@@ -78,21 +78,21 @@ export function machineSteps(program: Program): string {
     for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
         const op = code.body.rows.operations.at(id).operation;
-        if (is<Split>(op)) appendText(result, "Split");
-        if (!is<Call>(op) || !is<MachineTarget>(op.target)) continue;
+        if (is<Split>(op)) {appendText(result, "Split");}
+        if (!is<Call>(op) || !is<MachineTarget>(op.target)) {continue;}
         const action = op.target.operation;
         if (is<ScalarUnit>(action)) {
-            if (is<FromCode>(action.action)) appendText(result, "FromCode");
-            if (is<CharCode>(action.action)) appendText(result, "CharCode");
-            if (is<Code8>(action.action)) appendText(result, "Code8");
-            if (is<Code16>(action.action)) appendText(result, "Code16");
+            if (is<FromCode>(action.action)) {appendText(result, "FromCode");}
+            if (is<CharCode>(action.action)) {appendText(result, "CharCode");}
+            if (is<Code8>(action.action)) {appendText(result, "Code8");}
+            if (is<Code16>(action.action)) {appendText(result, "Code16");}
         }
-        if (is<ReplaceValue>(action)) appendText(result, "ReplaceValue");
-        if (is<Storage | Interior>(action)) appendText(result, carrierStep(action));
-        if (is<ListAction>(action)) appendText(result, listStep(action));
-        if (is<SliceAction>(action)) appendText(result, is<Part>(action.action) ? "Part" : "PartToChange");
-        if (is<ErrorAction>(action)) appendText(result, (is<NativeError>(action.action) ? "NativeError" : "Error"));
-        if (code.fails(id)) appendText(result, "!");
+        if (is<ReplaceValue>(action)) {appendText(result, "ReplaceValue");}
+        if (is<Storage | Interior>(action)) {appendText(result, carrierStep(action));}
+        if (is<ListAction>(action)) {appendText(result, listStep(action));}
+        if (is<SliceAction>(action)) {appendText(result, is<Part>(action.action) ? "Part" : "PartToChange");}
+        if (is<ErrorAction>(action)) {appendText(result, (is<NativeError>(action.action) ? "NativeError" : "Error"));}
+        if (code.fails(id)) {appendText(result, "!");}
     }
     return finishText(result);
 }
@@ -118,16 +118,16 @@ export function resultText(program: Program, position: uint32): string { return 
 export function runtimeRole(program: Program, position: uint32): string | null { return at(program, position).rules.effects.runtime; }
 export function foreignLink(program: Program, field: uint32): string {
     const link = at(program, 0).rules.effects.foreign;
-    if (link === null) return "";
+    if (link === null) {return "";}
     return field === 0 ? link.symbol : link.archive;
 }
 export function classField(program: Program, index: uint32, field: uint32): string {
     const type = new Id<TypeRow>(index);
     const form = program.classForm(type);
-    if (form === null) return "none";
+    if (form === null) {return "none";}
     const layout = program.classLayout(type);
     const id = form.external ?? "local";
-    if (layout !== null && (layout.form.external ?? "local") !== id) throw new Error("Conflicting declaration identity");
+    if (layout !== null && (layout.form.external ?? "local") !== id) {throw new Error("Conflicting declaration identity");}
     const role = form.runtime ?? "";
     const mode = program.types.open(type) ? "open" : "closed";
     return field === 0 ? id : field === 1 ? role : mode;
@@ -138,11 +138,11 @@ export function hiddenContent(program: Program, name: string): string {
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
         const form = program.classForm(type);
-        if (form === null || (form.external ?? "") !== name || program.types.open(type)) continue;
+        if (form === null || (form.external ?? "") !== name || program.types.open(type)) {continue;}
         const first = parts.first(type);
-        if (first === 0) return "absent";
+        if (first === 0) {return "absent";}
         const edge = parts.edge(first);
-        if (parts.next(first) !== 0 || !edge.owned || edge.inline || !edge.exposure || edge.signature) return "bad storage";
+        if (parts.next(first) !== 0 || !edge.owned || edge.inline || !edge.exposure || edge.signature) {return "bad storage";}
         return is<DeliveryPart>(edge.path) ? "pending" : "stored";
     }
     return "missing";
@@ -155,7 +155,7 @@ export function countInput(program: Program, slot: uint32): uint32 | null {
 export function callbackContext(program: Program, name: string): string {
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const external = at(program, i);
-        if (external.name !== name) continue;
+        if (external.name !== name) {continue;}
         const context = external.rules.parameter(0).executor;
         return context === null ? "caller" : context.fresh ? "fresh" : "receiver";
     }
@@ -175,9 +175,9 @@ export function valueCount(program: Program, position: uint32): uint32 {
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < program.rows.constants.count(); i += 1) {
         const row = program.rows.constants.at(new Id<Constant>(i));
-        if (!is<CallableConstant>(row)) continue;
+        if (!is<CallableConstant>(row)) {continue;}
         const target = row.target;
-        if (is<Id<ExternalKey>>(target) && target.position === position) count += 1;
+        if (is<Id<ExternalKey>>(target) && target.position === position) {count += 1;}
     }
     return count;
 }
@@ -185,7 +185,7 @@ export function valueCount(program: Program, position: uint32): uint32 {
 export function closedType(program: Program, name: string): uint32 {
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
-        if (!program.types.open(type) && !program.types.at(type).patterned && textOfType(program, type) === name) return i;
+        if (!program.types.open(type) && !program.types.at(type).patterned && textOfType(program, type) === name) {return i;}
     }
     throw new Error("Missing closed type");
 }
@@ -194,7 +194,7 @@ export function instanceCount(program: Program): uint32 { return program.rows.in
 
 export function classConditions(program: Program, position: uint32, send: boolean): string {
     const promise: borrow<ThreadPromise | null> = program.threadPromise(new Id<TypeRow>(position), send ? sendable : shareable);
-    if (promise === null) return "absent";
+    if (promise === null) {return "absent";}
     let result = createText();
     for (let i: uint32 = 0; i < promise.count(); i += 1) {
         appendText(result, promise.capability(i).name);
@@ -217,7 +217,7 @@ export function needsExecutor(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const selected = select(program, choices);
-    if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
+    if (is<SelectionIssue>(selected)) {throw new Error("Expected one valid entry");}
     return selected.needsExecutor(selected.bodies.instance(program.entry(0).instance));
 }
 
@@ -225,10 +225,10 @@ export function needsExecutorValue(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const selected = select(program, choices);
-    if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
+    if (is<SelectionIssue>(selected)) {throw new Error("Expected one valid entry");}
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
-        if (program.types.kind(type).same(kindCallable) && selected.needsExecutorValue(type)) return true;
+        if (program.types.kind(type).same(kindCallable) && selected.needsExecutorValue(type)) {return true;}
     }
     return false;
 }
@@ -237,7 +237,7 @@ export function startsTask(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const selected = select(program, choices);
-    if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
+    if (is<SelectionIssue>(selected)) {throw new Error("Expected one valid entry");}
     const calls = new Callers(program, selected);
     return calls.startsTask().body(selected.bodies.instance(program.entry(0).instance));
 }
@@ -246,7 +246,7 @@ export function selectedBody(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const selected = select(program, choices);
-    if (is<SelectionIssue>(selected)) return false;
+    if (is<SelectionIssue>(selected)) {return false;}
     return rowCount(selected.entries) === 1 && selected.index.entry(program.entry(0).instance);
 }
 
@@ -266,29 +266,29 @@ export function signaturePath(program: Program, method: boolean): boolean {
     if (!method) {
         const field = contents.edge(contents.first(type));
         const path = field.path;
-        if (!is<FieldPart>(path) || path.position !== 0 || !field.owned) return false;
+        if (!is<FieldPart>(path) || path.position !== 0 || !field.owned) {return false;}
         type = field.type;
     }
     const first = contents.first(type);
     const input = contents.edge(first).path;
-    if (!is<InputPart>(input) || input.position !== 0) return false;
+    if (!is<InputPart>(input) || input.position !== 0) {return false;}
     const second = contents.next(first);
     const next = contents.edge(second).path;
     const owner = input.requirement;
-    if (!method) return owner === null && is<ResultPart>(next) && next.requirement === null;
+    if (!method) {return owner === null && is<ResultPart>(next) && next.requirement === null;}
     // A method has its receiver before the written input.
     const layout = program.interfaceLayout(type);
-    if (layout === null || owner === null || !owner.same(program.at(layout.requirements, 0))) return false;
-    if (!is<InputPart>(next) || next.position !== 1) return false;
+    if (layout === null || owner === null || !owner.same(program.at(layout.requirements, 0))) {return false;}
+    if (!is<InputPart>(next) || next.position !== 1) {return false;}
     const result = contents.edge(contents.next(second)).path;
-    if (!is<ResultPart>(result)) return false;
+    if (!is<ResultPart>(result)) {return false;}
     const written = next.requirement;
     const output = result.requirement;
     return written !== null && owner.same(written) && output !== null && owner.same(output);
 }
 
 export function activeText(program: Program): boolean {
-    if (program.constants() !== 1) return false;
+    if (program.constants() !== 1) {return false;}
     const c = program.constant(new Id<ModuleConstantKey>(0));
     const arm = activeType(program, c.type, c.value);
     return arm !== null && program.types.kind(arm).same(kindString) && optionalPayload(program, c.type) === null;
@@ -300,13 +300,13 @@ export function optionalPath(program: Program): boolean {
     const payload = optionalPayload(program, root);
     let path = createList<uint32>();
     const original = bindingType(program, root, path);
-    if (payload === null || original === null || !root.same(original)) return false;
+    if (payload === null || original === null || !root.same(original)) {return false;}
     appendRow<uint32>(path, 0);
     const list = bindingType(program, root, path);
-    if (list === null || !payload.same(list)) return false;
+    if (list === null || !payload.same(list)) {return false;}
     appendRow<uint32>(path, 0);
     const item = bindingType(program, root, path);
-    if (item === null || !program.types.kind(item).same(kindString)) return false;
+    if (item === null || !program.types.kind(item).same(kindString)) {return false;}
     appendRow<uint32>(path, 0);
     let bad = createList<uint32>();
     appendRow<uint32>(bad, 1);
@@ -322,31 +322,31 @@ export function forwarded(program: Program): uint32 {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const selected = select(program, choices);
-    if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
+    if (is<SelectionIssue>(selected)) {throw new Error("Expected one valid entry");}
     const jobs = new Suppliers(program, selected);
     for (let i: uint32 = 0; i < selected.bodies.instances; i += 1) {
-        if (!selected.index.body(i) || selected.index.entry(new Id<InstanceKey>(i))) continue;
+        if (!selected.index.body(i) || selected.index.entry(new Id<InstanceKey>(i))) {continue;}
         const body: borrow<Body> = selected.bodies.code(program, i).body;
-        if (body.inputs.count !== 3) continue;
-        if (selected.indirectCaller(i)) throw new Error("Direct helper marked as indirect");
+        if (body.inputs.count !== 3) {continue;}
+        if (selected.indirectCaller(i)) {throw new Error("Direct helper marked as indirect");}
         const one = body.rows.pool.at<Slot>(body.inputs, 1);
         const two = body.rows.pool.at<Slot>(body.inputs, 2);
-        if (!jobs.carriesJob(i, one) || jobs.carriesJob(i, two)) continue;
+        if (!jobs.carriesJob(i, one) || jobs.carriesJob(i, two)) {continue;}
         const answers = jobs.resolve(program, selected, i, one);
-        if (answers === null) return 0;
+        if (answers === null) {return 0;}
         let score: uint32 = 0;
         for (let j: uint32 = 0; j < rowCount(answers); j += 1) {
             const answer = rowAt(answers, j);
             const source = answer.source;
             if (is<Id<OperationRow>>(source)) {
                 const rows: borrow<BodyRows> = selected.bodies.code(program, answer.body).body.rows;
-                if (!jobs.carriesJob(answer.body, buildAt(rows, source).result)) throw new Error("Missing build");
+                if (!jobs.carriesJob(answer.body, buildAt(rows, source).result)) {throw new Error("Missing build");}
                 const closure = selected.bodies.closure(buildAt(rows, source).body);
-                if (!selected.indirectCaller(closure)) throw new Error("Missing indirect closure");
+                if (!selected.indirectCaller(closure)) {throw new Error("Missing indirect closure");}
                 score += 1;
             } else {
-                if (answer.operation === null || answer.position !== 1) throw new Error("Missing named input");
-                if (!selected.indirectCaller(selected.bodies.instance(source))) throw new Error("Missing indirect supplier");
+                if (answer.operation === null || answer.position !== 1) {throw new Error("Missing named input");}
+                if (!selected.indirectCaller(selected.bodies.instance(source))) {throw new Error("Missing indirect supplier");}
                 score += 10;
             }
         }
@@ -359,7 +359,7 @@ export function interfaceExecutor(program: Program, release: boolean): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const selected = select(program, choices);
-    if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
+    if (is<SelectionIssue>(selected)) {throw new Error("Expected one valid entry");}
     const type = program.instance(rowAt(selected.entries, 0).instance).signature.result;
     return release ? selected.needsExecutorRelease(type) : selected.needsExecutorRequirement(program.requirementAt(type, 0));
 }
@@ -368,7 +368,7 @@ export function selectedResultEnd(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const selected = select(program, choices);
-    if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
+    if (is<SelectionIssue>(selected)) {throw new Error("Expected one valid entry");}
     return selected.endWork(program.instance(rowAt(selected.entries, 0).instance).signature.result);
 }
 
@@ -378,22 +378,22 @@ function endsOnFailure(code: Verified, id: Id<OperationRow>, slot: Id<Slot>): bo
         const start = code.at(starts, i);
         const site = code.start(start).site;
         const answer = code.answer(start);
-        if (!is<Edge>(site) || !site.way.same(wayFailed) || !is<Possible>(answer)) continue;
+        if (!is<Edge>(site) || !site.way.same(wayFailed) || !is<Possible>(answer)) {continue;}
         let count: uint32 = 0;
         for (let at = code.route(answer.route).first; at !== null; at = code.action(at).then) {
             const work = code.action(at).work;
-            if (!is<RunEnd>(work)) continue;
+            if (!is<RunEnd>(work)) {continue;}
             const root = code.body.place(code.release(work.step).place).root;
-            if (is<Id<Slot>>(root) && root.same(slot)) count += 1;
+            if (is<Id<Slot>>(root) && root.same(slot)) {count += 1;}
         }
-        if (count === 1) return true;
+        if (count === 1) {return true;}
     }
     return false;
 }
 
 function deniedJobEnds(code: Verified, job: Id<Slot>): boolean {
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        if (is<Call>(code.body.row(id).operation) && endsOnFailure(code, id, job)) return true;
+        if (is<Call>(code.body.row(id).operation) && endsOnFailure(code, id, job)) {return true;}
     }
     return false;
 }
@@ -402,9 +402,9 @@ export function jobs(program: Program, later: boolean): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
     const selected = select(program, choices);
-    if (is<SelectionIssue>(selected)) return selected.reason;
+    if (is<SelectionIssue>(selected)) {return selected.reason;}
     const number = selected.bodies.instance(program.entry(0).instance);
-    if (selected.needsExecutor(number)) return "Executor leaked to caller";
+    if (selected.needsExecutor(number)) {return "Executor leaked to caller";}
     const code = selected.bodies.code(program, number);
     const plain = program.rows.plainJob;
     const fresh = program.rows.freshJob;
@@ -415,20 +415,20 @@ export function jobs(program: Program, later: boolean): string {
     let retired = false;
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
-        if (!is<Call>(op)) continue;
-        if (pending !== null && endsOnFailure(code, id, pending)) retired = true;
+        if (!is<Call>(op)) {continue;}
+        if (pending !== null && endsOnFailure(code, id, pending)) {retired = true;}
         const original = op.target;
         if (plain === null) {
-            if (!is<Id<ExternalKey>>(original) || op.inputs.count === 0) continue;
+            if (!is<Id<ExternalKey>>(original) || op.inputs.count === 0) {continue;}
             const job = code.body.taken(code.body.at(op.inputs, 0));
             appendText(result, "D");
-            if (later && is<Id<Slot>>(job)) retired = deniedJobEnds(code, job);
+            if (later && is<Id<Slot>>(job)) {retired = deniedJobEnds(code, job);}
             continue;
         }
-        if (!is<Id<InstanceKey>>(original) || !plain.same(original)) continue;
+        if (!is<Id<InstanceKey>>(original) || !plain.same(original)) {continue;}
         const target = selected.index.target(number, id, op);
-        if (!is<Id<InstanceKey>>(target)) return "Expected direct job call";
-        if (selected.failures.operation(program, number, id)) return "Fallible transfer";
+        if (!is<Id<InstanceKey>>(target)) {return "Expected direct job call";}
+        if (selected.failures.operation(program, number, id)) {return "Fallible transfer";}
         pending = op.result;
         if (plain.same(target)) {
             appendText(result, "P");
@@ -436,10 +436,10 @@ export function jobs(program: Program, later: boolean): string {
         } else if (fresh !== null && fresh.same(target)) {
             appendText(result, "F");
             wrapped = true;
-        } else return "Unknown job target";
+        } else {return "Unknown job target";}
     }
-    if (later && !retired) return "No cleanup on failure";
-    if (plain !== null && direct !== selected.index.body(selected.bodies.instance(plain))) return "Plain demand";
-    if (fresh !== null && wrapped !== selected.index.body(selected.bodies.instance(fresh))) return "Fresh demand";
+    if (later && !retired) {return "No cleanup on failure";}
+    if (plain !== null && direct !== selected.index.body(selected.bodies.instance(plain))) {return "Plain demand";}
+    if (fresh !== null && wrapped !== selected.index.body(selected.bodies.instance(fresh))) {return "Fresh demand";}
     return finishText(result);
 }

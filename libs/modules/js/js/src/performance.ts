@@ -179,8 +179,8 @@ function filterByName(
 ): PerformanceEntry[] {
     let result: PerformanceEntry[] = [];
     for (const entry of entries) {
-        if (entry.name !== name) continue;
-        if (type !== null && entry.entryType !== type) continue;
+        if (entry.name !== name) {continue;}
+        if (type !== null && entry.entryType !== type) {continue;}
         result.push(snapshotEntry(entry));
     }
     return move(result);
@@ -366,6 +366,6 @@ function sendNativeMeasureOptions(item: NativeMeasureOptions): HostNativeMeasure
 function readNativePerformanceEntryList(items: HostNativePerformanceEntry_Object[]): NativePerformanceEntry[] {
     let result: NativePerformanceEntry[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readNativePerformanceEntry(item));
+    for (const item of items) {result.push(readNativePerformanceEntry(item));}
     return move(result);
 }

@@ -284,9 +284,9 @@ export class Contracts {
         const base = previous === null ? type : previous.base;
         const contract = new ValueContract(base, sends || (previous !== null && previous.sends),
             shares || (previous !== null && previous.shares), once || (previous !== null && previous.once));
-        if (contract.key() === 0) return base;
+        if (contract.key() === 0) {return base;}
         const known = this.entries.insert(base.position, contract.key(), rows.count());
-        if (known !== null) return new Id<TypeRow>(known);
+        if (known !== null) {return new Id<TypeRow>(known);}
         const row: TypeRow = rows.at(base);
         return rows.add(new TypeRow(row.shape, row.open, row.patterned, contract));
     }
@@ -316,18 +316,18 @@ export class TypeRow implements ImplicitlyCopyable {
 
     kind(): Kind {
         const shape: borrow<Type> = this.shape;
-        if (is<Primitive>(shape)) return shape.domain;
-        if (is<Wildcard>(shape)) return kindWildcard;
-        if (is<SelfType>(shape)) return kindSelf;
-        if (is<Variable>(shape)) return kindVariable;
-        if (is<ConstructorType>(shape)) return kindTypeConstructor;
-        if (is<StaticValue | StaticCalculation>(shape)) return kindStaticValue;
-        if (is<ClassType>(shape)) return kindNominal;
-        if (is<InterfaceType>(shape)) return kindInterface;
-        if (is<LibraryType>(shape)) return new Kind(shape.family);
-        if (is<Application>(shape)) return kindApplication;
-        if (is<Signature>(shape)) return kindCallable;
-        if (is<RecordType>(shape)) return kindRecord;
+        if (is<Primitive>(shape)) {return shape.domain;}
+        if (is<Wildcard>(shape)) {return kindWildcard;}
+        if (is<SelfType>(shape)) {return kindSelf;}
+        if (is<Variable>(shape)) {return kindVariable;}
+        if (is<ConstructorType>(shape)) {return kindTypeConstructor;}
+        if (is<StaticValue | StaticCalculation>(shape)) {return kindStaticValue;}
+        if (is<ClassType>(shape)) {return kindNominal;}
+        if (is<InterfaceType>(shape)) {return kindInterface;}
+        if (is<LibraryType>(shape)) {return new Kind(shape.family);}
+        if (is<Application>(shape)) {return kindApplication;}
+        if (is<Signature>(shape)) {return kindCallable;}
+        if (is<RecordType>(shape)) {return kindRecord;}
         return kindUnion;
     }
 }

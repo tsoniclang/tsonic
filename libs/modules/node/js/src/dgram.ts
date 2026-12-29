@@ -188,7 +188,7 @@ export class Socket {
         return listenClose(this.handle.socket, move(handler));
     }
     private ensureOpen(): void {
-        if (this.isClosed()) throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");
+        if (this.isClosed()) {throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");}
     }
     private async bindTask(port: uint32, address: string | null): Task<void> {
         checkPort(port);
@@ -235,7 +235,7 @@ export class Socket {
         port: uint32 | null,
         address: string | null
     ): Task<uint32> {
-        if (port !== null) checkPort(port);
+        if (port !== null) {checkPort(port);}
         const state = this.state.clone();
         const native = this.handle.socket.clone();
         const sendWake = this.sendWake.clone();

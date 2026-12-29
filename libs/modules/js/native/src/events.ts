@@ -66,14 +66,14 @@ export class Event {
     target(): EventTarget | null { return this.destination.clone(); }
 
     currentTarget(): EventTarget | null {
-        if (!this.active) return null;
+        if (!this.active) {return null;}
         return this.destination.clone();
     }
 
     defaultPrevented(): boolean { return this.prevented; }
 
     preventDefault(this: mut<Event>): void {
-        if (this.cancelable) this.prevented = true;
+        if (this.cancelable) {this.prevented = true;}
     }
 
     // There are no ancestors to visit on a standalone EventTarget.
@@ -84,19 +84,19 @@ export class Event {
     composedPath(): EventTarget[] {
         let result: EventTarget[] = [];
         const current = this.currentTarget();
-        if (current !== null) result.push(move(current));
+        if (current !== null) {result.push(move(current));}
         return move(result);
     }
 
     deliver(this: mut<Event>, delivery: Delivery): boolean {
-        if (this.active) throw new Error("ERR_EVENT_RECURSION: Event is already being dispatched");
+        if (this.active) {throw new Error("ERR_EVENT_RECURSION: Event is already being dispatched");}
         this.destination = delivery.target.clone();
         this.active = true;
         try {
             for (const item of delivery.items) {
-                if (this.immediate) break;
-                if (item.subscription.isClosed()) continue;
-                if (item.once) closeSubscriptionValue(item.subscription);
+                if (this.immediate) {break;}
+                if (item.subscription.isClosed()) {continue;}
+                if (item.once) {closeSubscriptionValue(item.subscription);}
                 try {
                     item.callback.value.listener(this);
                 } catch (error) {
@@ -185,15 +185,15 @@ function closeSubscriptionValue(subscription: EventSubscription): void {
 
 function detachEntry(weak: Weak<Mutex<TargetState>>, id: uint64): void {
     const state = weak.upgrade();
-    if (state === null) return;
+    if (state === null) {return;}
     let removed: Rc<Entry<ListenerEntry>> | null = null;
     {
         let guard = state.value.lock();
         removed = guard.value.entries.remove(id);
     }
-    if (removed === null) return;
+    if (removed === null) {return;}
     const link = removed.value.handler.signalLink.clone();
-    if (link !== null) closeSubscriptionValue(link);
+    if (link !== null) {closeSubscriptionValue(link);}
 }
 
 function addListener(
@@ -268,7 +268,7 @@ export class EventTarget implements Clone {
         {
             let guard = this.state.value.lock();
             for (const entry of guard.value.entries.entries) {
-                if (entry.value.handler.type === event.type) items.push(entry.value.handler.item.clone());
+                if (entry.value.handler.type === event.type) {items.push(entry.value.handler.item.clone());}
             }
         }
         const delivery = new Delivery(this, move(items));

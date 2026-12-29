@@ -22,9 +22,9 @@ const everyRow: uint32 = 0xffff_ffff;
 // The modules of the program in the order of their keys, then the files for all targets in the same order, then the source of
 // the language.
 export function compareUnits(left: UnitSource, right: UnitSource): int32 {
-    if (left.key().language() !== right.key().language()) return left.key().compare(right.key());
-    if (left.key().language() && (left.key().module === "") !== (right.key().module === "")) return left.key().module === "" ? 1 : -1;
-    if (left.form() !== right.form()) return left.form() ? 1 : -1;
+    if (left.key().language() !== right.key().language()) {return left.key().compare(right.key());}
+    if (left.key().language() && (left.key().module === "") !== (right.key().module === "")) {return left.key().module === "" ? 1 : -1;}
+    if (left.form() !== right.form()) {return left.form() ? 1 : -1;}
     return left.key().compare(right.key());
 }
 
@@ -36,7 +36,7 @@ function placesOf(sources: List<ParsedFile>): PairIndex {
         if (position !== 0 && compareUnits(rowAt(sources, position - 1).unit(), file.unit()) >= 0) {
             throw new Error("Unordered project sources");
         }
-        if (!file.unit().form() && !file.unit().key().language()) places.insert(file.unit().id().position, 0, position);
+        if (!file.unit().form() && !file.unit().key().language()) {places.insert(file.unit().id().position, 0, position);}
     }
     return move(places);
 }
@@ -71,17 +71,17 @@ export class Syntax {
         this.items = move(items);
         this.files = createList<SyntaxFile>();
         const count = rowCount(sources);
-        if (count === 0) throw new Error("Missing project roots");
+        if (count === 0) {throw new Error("Missing project roots");}
         let places = placesOf(sources);
         this.modules = places.count();
         let end = count;
-        while (end > 0 && rowAt(sources, end - 1).unit().key().language()) end -= 1;
+        while (end > 0 && rowAt(sources, end - 1).unit().key().language()) {end -= 1;}
         this.formsEnd = end;
         this.inner = end < count && rowAt(sources, count - 1).unit().key().module === "" ? count - 1 : null;
         this.settled = count;
         this.texts = createList<uint32 | null>();
         this.places = move(places);
-        for (let left: uint32 = 0; left < count - 1 - left; left += 1) swapRows(sources, left, count - 1 - left);
+        for (let left: uint32 = 0; left < count - 1 - left; left += 1) {swapRows(sources, left, count - 1 - left);}
         this.units = new Uint32Vector(everyRow);
         this.definitions = new Uint32Vector(everyRow);
         this.patterns = new PairIndex();
@@ -93,11 +93,11 @@ export class Syntax {
             appendRow(this.files, new SyntaxFile(popRow(sources), position, start, names, null));
             const file: borrow<ParsedFile> = rowAt(this.files, position).parsed;
             names += file.rows.words.count();
-            for (let index: uint32 = 0; index < file.count(); index += 1) this.units.append(position);
+            for (let index: uint32 = 0; index < file.count(); index += 1) {this.units.append(position);}
         }
         this.names = names;
         this.firsts = new Uint32Vector(everyRow);
-        for (let position: uint32 = 0; position < count; position += 1) this.outline(position);
+        for (let position: uint32 = 0; position < count; position += 1) {this.outline(position);}
         this.firsts.append(this.definitions.count());
     }
 
@@ -110,7 +110,7 @@ export class Syntax {
             const local = file.rows.offsets.at(index);
             const data = file.rows.production(local);
             if (!is<Routine>(data) && !is<Contract>(data) && !is<TypeAlias>(data) && !is<ModuleConstant>(data)
-                && !is<ComputedFunction>(data)) continue;
+                && !is<ComputedFunction>(data)) {continue;}
             const owner = this.definitions.count();
             this.definitions.append(start + local);
             this.parents.append(0);
@@ -125,7 +125,7 @@ export class Syntax {
                 }
             }
             this.ends.append(end);
-            if (!is<ModuleConstant>(data)) continue;
+            if (!is<ModuleConstant>(data)) {continue;}
             const found = patternNames(file, local + data.name.offset);
             for (let name: uint32 = 0; name < found.count(); name += 1) {
                 const position = start + found.at(name);
@@ -141,7 +141,7 @@ export class Syntax {
     append(this: mut<Syntax>, parsed: owned<ParsedFile>, home: uint32): void {
         const position = this.fileCount();
         const number = parsed.unit().key().text();
-        if (number === null) throw new Error("Expected a text");
+        if (number === null) {throw new Error("Expected a text");}
         exchangeRow<uint32 | null>(this.texts, number - 1, position);
         const start = this.count();
         const nodes = parsed.count();
@@ -149,11 +149,11 @@ export class Syntax {
         for (let word: uint32 = 0; word < parsed.rows.words.count(); word += 1) {
             const known = this.file(home).findName(parsed.rows.words.key(word));
             words.append(known === null ? this.names : known.position);
-            if (known === null) this.names += 1;
+            if (known === null) {this.names += 1;}
         }
         const scope = new Scope(home, move(words));
         appendRow(this.files, new SyntaxFile(move(parsed), position, start, 0, move(scope)));
-        for (let index: uint32 = 0; index < nodes; index += 1) this.units.append(position);
+        for (let index: uint32 = 0; index < nodes; index += 1) {this.units.append(position);}
         this.firsts.pop();
         this.outline(position);
         this.firsts.append(this.definitions.count());
@@ -190,7 +190,7 @@ export class Syntax {
 
     // Takes the source of the language away. It is the last one, so nothing else changes its number.
     withdraw(this: mut<Syntax>): void {
-        if (this.inner === null) throw new Error("The project does not have the source of the language");
+        if (this.inner === null) {throw new Error("The project does not have the source of the language");}
         this.inner = null;
         this.settled -= 1;
         const file = popRow(this.files);
@@ -229,7 +229,7 @@ export class Syntax {
         // The size of the source of the language is always the same.
         for (let position: uint32 = 0; position < this.formEnd(); position += 1) {
             const file = this.file(position);
-            if (!reports.admitWork(phase, file.parsed.count(), this.span(file.root()))) return false;
+            if (!reports.admitWork(phase, file.parsed.count(), this.span(file.root()))) {return false;}
         }
         return true;
     }
@@ -247,7 +247,7 @@ export class Syntax {
     inForce(form: uint32): uint32 {
         const module = this.file(form).parsed.unit().inForce();
         const position = module === null ? null : this.places.lookup(module.position, 0);
-        if (position === null) throw new Error("Expected a file for all targets");
+        if (position === null) {throw new Error("Expected a file for all targets");}
         return position;
     }
 
@@ -260,7 +260,7 @@ export class Syntax {
     // Null for a module that nothing reaches, and for a text that was refused before it became a file.
     find(key: ModuleKey): uint32 | null {
         const text = key.text();
-        if (text !== null) return rowAt(this.texts, text - 1);
+        if (text !== null) {return rowAt(this.texts, text - 1);}
         return this.among(key, 0, this.modules) ?? this.among(key, this.modules, this.settled);
     }
 
@@ -271,9 +271,9 @@ export class Syntax {
             const width = limit - start;
             const middle = start + (width - width % 2) / 2;
             const order = this.file(middle).parsed.unit().key().compare(key);
-            if (order === 0) return middle;
-            if (order < 0) start = middle + 1;
-            else limit = middle;
+            if (order === 0) {return middle;}
+            if (order < 0) {start = middle + 1;}
+            else {limit = middle;}
         }
         return null;
     }
@@ -291,7 +291,7 @@ export class Syntax {
     // The function that a call names. A finding about `code` stands there.
     calleeSpan(call: NodeId): Span {
         const data = this.production(call);
-        if (!is<Call>(data)) throw new Error("Expected a call");
+        if (!is<Call>(data)) {throw new Error("Expected a call");}
         return this.span(data.callee.of(call));
     }
 

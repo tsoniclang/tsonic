@@ -133,8 +133,8 @@ for (const error of [null, failure]) {
 for (const operation of [waitConnect, endSocket, writeSocketString]) {
     const target = new Socket();
     target.on("error", () => {});
-    if (operation === waitConnect) connectSocketPathNode(target, "./absent-test-listener.sock");
-    else target.cork();
+    if (operation === waitConnect) {connectSocketPathNode(target, "./absent-test-listener.sock");}
+    else {target.cork();}
     const result = operation(target, "held");
     target.destroy(failure);
     target.emit("close");

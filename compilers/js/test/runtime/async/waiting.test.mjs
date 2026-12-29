@@ -9,7 +9,7 @@ test("a sequence closes the regions around each of its suspensions", async () =>
     const events = (...expected) => assert.deepEqual(api.events(), expected);
     events();
     function advance(sequence, values, ...ended) {
-        for (const value of values) assert.deepEqual(sequence.next(), { done: false, value });
+        for (const value of values) {assert.deepEqual(sequence.next(), { done: false, value });}
         assert.deepEqual(sequence.return(), { done: true, value: undefined });
         assert.equal(sequence.next().done, true);
         events(...ended);

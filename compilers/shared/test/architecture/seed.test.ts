@@ -11,14 +11,14 @@ const inputs = new Set([...portable, ...host]);
 // Only the closed verifier may obtain the constructor. Check the original
 // export name so a rename, a namespace or a re-export cannot bypass this.
 function checkVerified(file: string, path: string, node: ts.ImportDeclaration | ts.ExportDeclaration): void {
-    if (file === "verify/checks/verify.ts" || !path.endsWith("/verified.js")) return;
-    if (join(file, "..", path).replaceAll(sep, "/") !== "core/bodies/verified.js") return;
+    if (file === "verify/checks/verify.ts" || !path.endsWith("/verified.js")) {return;}
+    if (join(file, "..", path).replaceAll(sep, "/") !== "core/bodies/verified.js") {return;}
     const names = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
-    if (ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly) return;
-    if (names === undefined && ts.isImportDeclaration(node)) return;
+    if (ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly) {return;}
+    if (names === undefined && ts.isImportDeclaration(node)) {return;}
     assert.ok(names && (ts.isNamedImports(names) || ts.isNamedExports(names)), file + " exposes the Verified constructor");
     for (const item of names.elements) {
-        if ((item.propertyName ?? item.name).text === "Verified") assert.ok(item.isTypeOnly, file + " imports the Verified constructor");
+        if ((item.propertyName ?? item.name).text === "Verified") {assert.ok(item.isTypeOnly, file + " imports the Verified constructor");}
     }
 }
 
@@ -31,8 +31,8 @@ function dependencies(file: string, source: string): Map<string, boolean> {
         }
         if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
             const path = node.moduleSpecifier;
-            if (path === undefined) return;
-            if (!ts.isStringLiteral(path)) assert.fail(file + ": expected a module path");
+            if (path === undefined) {return;}
+            if (!ts.isStringLiteral(path)) {assert.fail(file + ": expected a module path");}
             checkVerified(file, path.text, node);
             const typeOnly = ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly;
             imports.set(path.text, !typeOnly || imports.get(path.text) === true);
@@ -56,8 +56,8 @@ function importsOf(file: string, source: string): string[] {
         const target = local ? join(file, "..", path.slice(0, -3) + ".ts").replaceAll(sep, "/") : path;
         assert.ok((local ? inputs.has(target) : path.startsWith("node:")) && allowed(file, target),
             file + " cannot import " + path);
-        if (local && !host.includes(target)) checkImport(file, target);
-        if (local && value) runtime.push(target);
+        if (local && !host.includes(target)) {checkImport(file, target);}
+        if (local && value) {runtime.push(target);}
     }
     return runtime;
 }
@@ -66,14 +66,14 @@ function checkCycles(graph: Map<string, string[]>) {
     const done = new Set<string>();
     const visiting = new Set<string>();
     function visit(file: string): void {
-        if (done.has(file)) return;
+        if (done.has(file)) {return;}
         assert.ok(!visiting.has(file), "Runtime cycle " + [...visiting, file].join(" -> "));
         visiting.add(file);
-        for (const target of graph.get(file) ?? []) visit(target);
+        for (const target of graph.get(file) ?? []) {visit(target);}
         visiting.delete(file);
         done.add(file);
     }
-    for (const file of graph.keys()) visit(file);
+    for (const file of graph.keys()) {visit(file);}
 }
 
 // The part index assigns all chapters of a subject to the same owner.
@@ -83,7 +83,7 @@ function chapters(directory: string): Map<string, string> {
     const table = index.split("| Part | Contents | File |")[1]!.split("\n\n")[0]!;
     for (const line of table.split("\n")) {
         const part = /^\| (\d+) \|/.exec(line);
-        if (!part) continue;
+        if (!part) {continue;}
         for (const link of line.matchAll(/\]\(([^)]+\.md)\)/g)) {
             const file = link[1]!;
             assert.ok(!parts.has(file), "Duplicate chapter " + file);
@@ -95,7 +95,7 @@ function chapters(directory: string): Map<string, string> {
         .map(name => name.replaceAll(sep, "/"));
     const command = "../../../../cli/command/design/";
     for (const file of readdirSync(join(directory, command), { recursive: true, encoding: "utf8" })) {
-        if (file.endsWith(".md")) files.push(command + file);
+        if (file.endsWith(".md")) {files.push(command + file);}
     }
     assert.deepEqual([...parts.keys()].sort(), files.sort());
     return parts;
@@ -150,17 +150,17 @@ test("the written files of each stage match the low-level design", () => {
         const text = readFileSync(join(directory, file), "utf8");
         for (const line of text.split("\n")) {
             // An unquoted source path in the first column assigns ownership. Quoted paths are references.
-            if (!/^\| (?:[\w.-]+\/|index(?: |$))/.test(line)) continue;
+            if (!/^\| (?:[\w.-]+\/|index(?: |$))/.test(line)) {continue;}
             const row = /^\| ((?:[a-z][a-z0-9-]*\/)*[a-z0-9-]+)( \(not written yet\))? \|/.exec(line);
             assert.ok(row, file + " has an invalid file row " + line);
             const path = row[1] + ".ts";
             assert.ok(!planned.has(path) && !written.has(path), "duplicate design entry " + path);
-            if (!row[2]) owners.set(path, part);
+            if (!row[2]) {owners.set(path, part);}
             (row[2] ? planned : written).add(path);
         }
     }
     const files = filesOf("src");
-    for (const file of files) assert.ok(!planned.has(file), "still marked as planned " + file);
+    for (const file of files) {assert.ok(!planned.has(file), "still marked as planned " + file);}
     assert.deepEqual([...written].sort(), files, "source files and chapter rows");
     assert.deepEqual([...written].sort(), [...portable, ...standalone, ...selfBuild].sort(), "build inputs and chapter rows");
     checkMap(owners);
@@ -170,13 +170,13 @@ test("the written files of each stage match the low-level design", () => {
 test("the driver supplies every portable body and host declaration in root order", async () => {
     const { frontend } = await import("@tsonic/host/build");
     assert.equal(inputs.size, portable.length + host.length);
-    for (const file of standalone) assert.equal(dependencies(file, readFileSync(join("src", file), "utf8")).size, 0, file);
+    for (const file of standalone) {assert.equal(dependencies(file, readFileSync(join("src", file), "utf8")).size, 0, file);}
     const project = await frontend();
     assert.deepEqual(project.spec.roots, [...portable, ...host]);
     assert.deepEqual(project.files.map(unit => unit.path), [...portable, ...host]);
     for (const {path,bytes,external} of project.files) {
-        if (host.includes(path)) assert.ok(external, path);
-        else assert.deepEqual(bytes, readFileSync(join("src", path)), path);
+        if (host.includes(path)) {assert.ok(external, path);}
+        else {assert.deepEqual(bytes, readFileSync(join("src", path)), path);}
     }
 });
 
@@ -187,7 +187,7 @@ test("each compiler host receives the shared bodies and its own text units", asy
         const other = encoding === "utf8" ? "units16" : "units8";
         const expected = new Map<string, string>();
         for (const path of selfBuild) {
-            if (path.endsWith("/" + other + ".ts")) continue;
+            if (path.endsWith("/" + other + ".ts")) {continue;}
             const name = path.split("/").at(-1)!.replace(/^units(8|16)/, "units");
             const root = name === "format.ts" ? "backend/src" : "frontend";
             const source = readFileSync(join("src", path), "utf8");
@@ -215,11 +215,11 @@ test("a source uses everything that a module of the platform declares", async ()
                 const names = node.importClause?.namedBindings;
                 assert.ok(names !== undefined && ts.isNamedImports(names), path + ": expected named imports");
                 const target = join(path, "..", node.moduleSpecifier.text.slice(0, -3) + ".ts").replaceAll(sep, "/");
-                for (const { propertyName, name } of names.elements) used.add(target + " " + (propertyName ?? name).text);
+                for (const { propertyName, name } of names.elements) {used.add(target + " " + (propertyName ?? name).text);}
             }
-            if (external === undefined) continue;
+            if (external === undefined) {continue;}
             if (ts.isExportDeclaration(node) && node.exportClause !== undefined && ts.isNamedExports(node.exportClause)) {
-                for (const { name } of node.exportClause.elements) declared.push(path + " " + name.text);
+                for (const { name } of node.exportClause.elements) {declared.push(path + " " + name.text);}
             } else if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isTypeAliasDeclaration(node))
                 && node.modifiers?.some(row => row.kind === ts.SyntaxKind.ExportKeyword)) {
                 declared.push(path + " " + node.name?.text);
@@ -268,7 +268,7 @@ test("the inventory sees type edges and re-exports, and refuses dynamic loading"
         'import checker = require("checker");',
         'const checker = require("checker");',
         'const checker = import(moduleName);',
-    ]) assert.throws(() => dependencies("sample.ts", statement), /static ESM/);
+    ]) {assert.throws(() => dependencies("sample.ts", statement), /static ESM/);}
 });
 
 test("only the checked source contract is exported", async () => {

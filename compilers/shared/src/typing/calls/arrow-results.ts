@@ -56,20 +56,20 @@ export class ArrowResults {
             const trial = new Attempt(context, rows, reports);
             const ready = solution.ready(context, arrow.pattern, arrow.site.arrow, arrow.argument, reports);
             trial.discard(context, rows, reports);
-            if (reports.stopped()) return false;
+            if (reports.stopped()) {return false;}
             if (ready === null) {
                 appendRow(rest, arrow);
                 continue;
             }
             const body = arrow.site.given(context, rows, ready.body, reports);
-            if (reports.stopped()) return false;
-            if (body !== null && body.claims) context.trials.needsClaim = true;
-            if (body === null) sound = false;
+            if (reports.stopped()) {return false;}
+            if (body !== null && body.claims) {context.trials.needsClaim = true;}
+            if (body === null) {sound = false;}
             else if (body.claims && !solution.call.claims) {
                 // The choice with claims comes after this one.
                 context.trials.withheld = true;
                 sound = false;
-            } else if (body.type !== null) appendRow(found, new Evidence(ready.pattern, body.type, arrow.argument));
+            } else if (body.type !== null) {appendRow(found, new Evidence(ready.pattern, body.type, arrow.argument));}
         }
         this.waiting = move(rest);
         return sound;
@@ -80,13 +80,13 @@ export class ArrowResults {
         reports: mut<Reports>): boolean {
         while (rowCount(this.waiting) !== 0) {
             let found = createList<Evidence>();
-            if (!this.round(context, rows, solution, found, reports)) return false;
-            if (rowCount(found) === 0) return true;
+            if (!this.round(context, rows, solution, found, reports)) {return false;}
+            if (rowCount(found) === 0) {return true;}
             for (let i: uint32 = 0; i < rowCount(found); i += 1) {
                 const body = rowAt(found, i);
                 const other = solution.give(context, body.pattern, body.type, body.argument, reports);
-                if (reports.stopped()) return false;
-                if (other === null) continue;
+                if (reports.stopped()) {return false;}
+                if (other === null) {continue;}
                 const syntax = context.bindings.syntax();
                 reports.report(Finding.plain(issueCALL06, syntax.span(body.argument), syntax.span(other)));
                 return false;

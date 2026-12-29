@@ -44,7 +44,7 @@ class Surface {
     }
 
     private visit(this: mut<Surface>, node: uint32): void {
-        if (this.seen.at(node) !== 0) return;
+        if (this.seen.at(node) !== 0) {return;}
         this.seen.replace(node, 1);
         this.pending.append(node);
     }
@@ -55,13 +55,13 @@ class Surface {
     }
 
     private type(this: mut<Surface>, user: uint32, type: TypeId | null): void {
-        if (type === null) return;
+        if (type === null) {return;}
         const node = this.base + type.position;
         this.dependency(user, node);
     }
 
     private root(this: mut<Surface>, site: NodeId, owner: DeclarationId | null): void {
-        if (owner === null) return;
+        if (owner === null) {return;}
         this.sites.append(site);
         this.roots.append(owner);
         this.visit(owner.position);
@@ -72,20 +72,20 @@ class Surface {
         for (let word: uint32 = 0; word < source.parsed.rows.words.count(); word += 1) {
             const name = new Id<string>(source.nameBase + word);
             const site = bindings.exportSite(name);
-            if (site === null) continue;
+            if (site === null) {continue;}
             const type = bindings.exportedType(name);
-            if (is<DeclaredType>(type)) this.root(site, type.owner);
+            if (is<DeclaredType>(type)) {this.root(site, type.owner);}
             const value = bindings.exportedValue(name);
             if (is<Family>(value)) {
-                for (let i: uint32 = 0; i < value.count(); i += 1) this.root(site, bindings.overload(value, i));
-            } else this.root(site, firstSource(value));
+                for (let i: uint32 = 0; i < value.count(); i += 1) {this.root(site, bindings.overload(value, i));}
+            } else {this.root(site, firstSource(value));}
         }
     }
 
     private parameters(this: mut<Surface>, bindings: Bindings, headers: Headers, owner: DeclarationId): void {
         const syntax = bindings.syntax();
         const list = typeParameters(syntax, bindings.definition(owner));
-        if (list === null) return;
+        if (list === null) {return;}
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             this.type(owner.position, headers.typeAt(syntax.child(list, slot)));
         }
@@ -101,15 +101,15 @@ class Surface {
             return;
         }
         this.parameters(bindings, headers, owner);
-        if (is<CallableHeader>(header)) this.type(node, header.signature);
-        else if (is<AliasHeader>(header)) this.type(node, header.target);
-        else if (is<FieldHeader>(header)) this.type(node, header.type);
-        else if (is<ConstantHeader>(header)) this.type(node, header.type);
+        if (is<CallableHeader>(header)) {this.type(node, header.signature);}
+        else if (is<AliasHeader>(header)) {this.type(node, header.target);}
+        else if (is<FieldHeader>(header)) {this.type(node, header.type);}
+        else if (is<ConstantHeader>(header)) {this.type(node, header.type);}
         else if (is<ClassHeader | InterfaceHeader>(header)) {
-            if (is<ClassHeader>(header)) this.type(node, header.type);
-            else this.type(node, header.self);
+            if (is<ClassHeader>(header)) {this.type(node, header.type);}
+            else {this.type(node, header.self);}
             for (let i = node + 1; i < bindings.count() && syntax.belongsTo(i, node); i += 1) {
-                if (publicMember(bindings, bindings.declarationAt(i))) this.dependency(node, i);
+                if (publicMember(bindings, bindings.declarationAt(i))) {this.dependency(node, i);}
             }
         }
     }
@@ -121,7 +121,7 @@ class Surface {
         this.type(node, types.bounds.binderDomain(owner, slot));
         this.type(node, types.bounds.shape(owner, slot));
         this.type(node, types.bounds.defaultType(owner, slot));
-        if (!types.bounds.hasEntries(owner, slot)) return;
+        if (!types.bounds.hasEntries(owner, slot)) {return;}
         for (let i: uint32 = 0; i < types.bounds.binderArity(owner, slot); i += 1) {
             this.type(node, types.parameterAt(owner, types.bounds.entry(owner, slot, i)));
         }
@@ -131,20 +131,20 @@ class Surface {
         const types = headers.types();
         const type = new Id<TypeRow>(node - this.base);
         const shape = types.at(type).shape;
-        if (is<ClassType>(shape)) this.dependency(node, shape.declaration.position);
-        else if (is<InterfaceType>(shape)) this.dependency(node, shape.declaration.position);
-        else if (is<Signature>(shape)) this.type(node, shape.result);
-        else if (is<Application>(shape)) this.type(node, shape.head);
-        else if (is<ConstructorType>(shape)) this.type(node, shape.template);
-        else if (is<Variable>(shape)) this.variable(headers, node, shape);
+        if (is<ClassType>(shape)) {this.dependency(node, shape.declaration.position);}
+        else if (is<InterfaceType>(shape)) {this.dependency(node, shape.declaration.position);}
+        else if (is<Signature>(shape)) {this.type(node, shape.result);}
+        else if (is<Application>(shape)) {this.type(node, shape.head);}
+        else if (is<ConstructorType>(shape)) {this.type(node, shape.template);}
+        else if (is<Variable>(shape)) {this.variable(headers, node, shape);}
         const parts = children(shape);
         if (parts !== null) {
-            for (let slot: uint32 = 0; slot < parts.count; slot += 1) this.type(node, types.argument(parts, slot));
+            for (let slot: uint32 = 0; slot < parts.count; slot += 1) {this.type(node, types.argument(parts, slot));}
         }
         for (let i: uint32 = 0; i < headers.claimCount(type); i += 1) {
             const claim = headers.claim(type, i).environment;
             this.dependency(node, claim.owner.position);
-            for (let slot: uint32 = 0; slot < claim.count; slot += 1) this.type(node, types.argument(claim.actuals, slot));
+            for (let slot: uint32 = 0; slot < claim.count; slot += 1) {this.type(node, types.argument(claim.actuals, slot));}
         }
     }
 
@@ -154,7 +154,7 @@ class Surface {
             const origin = this.origins.at(node);
             for (let edge = this.uses.first(node); edge !== 0; edge = this.uses.next(edge)) {
                 const user = this.uses.target(edge);
-                if (this.origins.at(user) !== 0) continue;
+                if (this.origins.at(user) !== 0) {continue;}
                 this.origins.replace(user, origin);
                 this.native.append(user);
             }
@@ -162,24 +162,24 @@ class Surface {
     }
 
     check(this: mut<Surface>, bindings: Bindings, headers: Headers, reports: mut<Reports>): boolean {
-        if (this.sites.count() === 0) return true;
+        if (this.sites.count() === 0) {return true;}
         const syntax = bindings.syntax();
         const start = syntax.span(this.sites.at(0));
         while (this.pending.count() !== 0) {
-            if (!reports.admitWork(chargeRelation, 1, start)) return false;
+            if (!reports.admitWork(chargeRelation, 1, start)) {return false;}
             const node = this.pending.pop();
-            if (node < this.base) this.declaration(bindings, headers, bindings.declarationAt(node));
-            else this.contents(headers, node);
+            if (node < this.base) {this.declaration(bindings, headers, bindings.declarationAt(node));}
+            else {this.contents(headers, node);}
         }
         this.spread();
         let last: NodeId | null = null;
         for (let i: uint32 = 0; i < this.roots.count(); i += 1) {
             const source = this.origins.at(this.roots.at(i).position);
             const site = this.sites.at(i);
-            if (source === 0 || (last !== null && last.same(site))) continue;
+            if (source === 0 || (last !== null && last.same(site))) {continue;}
             last = site;
             const related = bindings.nameNode(bindings.declarationAt(source - 1));
-            if (!reports.report(Finding.named(issueLINK08, syntax.span(site), spelling(syntax, site), syntax.span(related)))) return false;
+            if (!reports.report(Finding.named(issueLINK08, syntax.span(site), spelling(syntax, site), syntax.span(related)))) {return false;}
         }
         return true;
     }
@@ -189,8 +189,8 @@ export function checkPublicForms(bindings: Bindings, headers: Headers, reports: 
     const syntax = bindings.syntax();
     let surface: Surface | null = null;
     for (let i: uint32 = 0; i < syntax.formEnd(); i += 1) {
-        if (!syntax.file(i).parsed.unit().shared) continue;
-        if (surface === null) surface = new Surface(bindings.count(), headers.types().count());
+        if (!syntax.file(i).parsed.unit().shared) {continue;}
+        if (surface === null) {surface = new Surface(bindings.count(), headers.types().count());}
         surface.collect(bindings, i);
     }
     return surface === null || surface.check(bindings, headers, reports);

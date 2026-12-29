@@ -33,5 +33,5 @@ test("each kind of detail has its facts, and null for the others", () => {
         types: { expected: "List", expectedSource: "int32[]", actual: "Nominal", actualSource: "Metres" },
         missing: { spelling: "add", actual: "Array", actualSource: "string[1]" },
     };
-    for (const [name, facts] of Object.entries(details)) assert.deepEqual({ ...client[name]() }, { ...none, ...facts }, name);
+    for (const [name, facts] of Object.entries(details)) {assert.deepEqual({ ...client[name]() }, { ...none, ...facts }, name);}
 });

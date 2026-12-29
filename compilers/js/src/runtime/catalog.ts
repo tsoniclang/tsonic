@@ -63,14 +63,14 @@ export function allocatesResult(key: string): boolean {
 
 // The command and the emitter both use the checked operation key.
 export function provided(key: string): RuntimeFunction | null {
-    if (key === "simd.pack" || key === "simd.lanes") return copyLanes;
-    if (key === "simd.store") return storeLanes;
-    if (key === "failure.detail") return detail;
-    if (key === "failure.claim") return claim;
-    if (key === "task.suspend") return suspend;
-    if (key === "task.background") return startBackground;
-    if (key === "task.uncaught") return uncaught;
-    if (key === "task.microtask") return microtask;
+    if (key === "simd.pack" || key === "simd.lanes") {return copyLanes;}
+    if (key === "simd.store") {return storeLanes;}
+    if (key === "failure.detail") {return detail;}
+    if (key === "failure.claim") {return claim;}
+    if (key === "task.suspend") {return suspend;}
+    if (key === "task.background") {return startBackground;}
+    if (key === "task.uncaught") {return uncaught;}
+    if (key === "task.microtask") {return microtask;}
     return null;
 }
 

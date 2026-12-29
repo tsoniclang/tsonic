@@ -28,7 +28,7 @@ function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, valu
     const count = rowCount(values);
     const list = rowAt(values, count - 3);
     const position = rowAt(values, count - 2);
-    if (position === null || !is<Id<Slot>>(list)) return;
+    if (position === null || !is<Id<Slot>>(list)) {return;}
     const site = new Origin(row.node, roleWritten);
     const place = through(frame, list);
     const length = lengthOf(frame, row.node, place, call.type);
@@ -38,51 +38,51 @@ function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, valu
 }
 
 function listAction(op: BuiltIn): ListActionKind {
-    if (op.same(builtCount)) return new Len();
-    if (op.same(builtExchange)) return new Swap();
-    if (op.same(builtAdd)) return new Push();
-    if (op.same(builtInsert)) return new Insert();
-    if (op.same(builtPop)) return new Pop();
-    if (op.same(builtRemove)) return new Remove();
-    if (op.same(builtClear)) return new Clear();
-    if (op.same(builtResize)) return new Resize();
-    if (op.same(builtReserve)) return new Reserve();
+    if (op.same(builtCount)) {return new Len();}
+    if (op.same(builtExchange)) {return new Swap();}
+    if (op.same(builtAdd)) {return new Push();}
+    if (op.same(builtInsert)) {return new Insert();}
+    if (op.same(builtPop)) {return new Pop();}
+    if (op.same(builtRemove)) {return new Remove();}
+    if (op.same(builtClear)) {return new Clear();}
+    if (op.same(builtResize)) {return new Resize();}
+    if (op.same(builtReserve)) {return new Reserve();}
     throw new Error("Unknown operation of a list");
 }
 
 function carrierTarget(op: BuiltIn, type: TypeId): MachineTarget | null {
-    if (op.same(builtBlockAllocate)) return new MachineTarget(new Storage(new Allocate()), type, null);
-    if (op.same(builtBlockCapacity)) return new MachineTarget(new Storage(new Capacity()), type, null);
-    if (op.same(builtBlockPut)) return new MachineTarget(new Storage(new Put()), type, null);
-    if (op.same(builtBlockRead)) return new MachineTarget(new Storage(new Read()), type, null);
-    if (op.same(builtBlockEdit)) return new MachineTarget(new Storage(new Edit()), type, null);
-    if (op.same(builtBlockTake)) return new MachineTarget(new Storage(new Take()), type, null);
-    if (op.same(builtBlockEnd)) return new MachineTarget(new Storage(new End()), type, null);
-    if (op.same(builtBlockTransfer)) return new MachineTarget(new Storage(new Transfer()), type, null);
-    if (op.same(builtBlockSlide)) return new MachineTarget(new Storage(new Slide()), type, null);
-    if (op.same(builtBlockFree)) return new MachineTarget(new Storage(new Free()), type, null);
-    if (op.same(builtCellEnclose)) return new MachineTarget(new Interior(new Enclose()), type, null);
-    if (op.same(builtCellOpen)) return new MachineTarget(new Interior(new Open()), type, null);
-    if (op.same(builtCellExclusive)) return new MachineTarget(new Interior(new Exclusive()), type, null);
-    if (op.same(builtCellAccess)) return new MachineTarget(new Interior(new Access()), type, null);
-    if (op.same(builtCellInspect)) return new MachineTarget(new Interior(new Inspect()), type, null);
+    if (op.same(builtBlockAllocate)) {return new MachineTarget(new Storage(new Allocate()), type, null);}
+    if (op.same(builtBlockCapacity)) {return new MachineTarget(new Storage(new Capacity()), type, null);}
+    if (op.same(builtBlockPut)) {return new MachineTarget(new Storage(new Put()), type, null);}
+    if (op.same(builtBlockRead)) {return new MachineTarget(new Storage(new Read()), type, null);}
+    if (op.same(builtBlockEdit)) {return new MachineTarget(new Storage(new Edit()), type, null);}
+    if (op.same(builtBlockTake)) {return new MachineTarget(new Storage(new Take()), type, null);}
+    if (op.same(builtBlockEnd)) {return new MachineTarget(new Storage(new End()), type, null);}
+    if (op.same(builtBlockTransfer)) {return new MachineTarget(new Storage(new Transfer()), type, null);}
+    if (op.same(builtBlockSlide)) {return new MachineTarget(new Storage(new Slide()), type, null);}
+    if (op.same(builtBlockFree)) {return new MachineTarget(new Storage(new Free()), type, null);}
+    if (op.same(builtCellEnclose)) {return new MachineTarget(new Interior(new Enclose()), type, null);}
+    if (op.same(builtCellOpen)) {return new MachineTarget(new Interior(new Open()), type, null);}
+    if (op.same(builtCellExclusive)) {return new MachineTarget(new Interior(new Exclusive()), type, null);}
+    if (op.same(builtCellAccess)) {return new MachineTarget(new Interior(new Access()), type, null);}
+    if (op.same(builtCellInspect)) {return new MachineTarget(new Interior(new Inspect()), type, null);}
     return null;
 }
 
 export function resourceTarget(call: ResourceCall, clone: InstanceId | null): MachineTarget {
     const op = call.operation;
     const direct = carrierTarget(op, call.type);
-    if (direct !== null) return direct;
-    if (op.same(builtCharacter)) return new MachineTarget(new ScalarUnit(new FromCode()), call.type, null);
-    if (op.same(builtCharCode)) return new MachineTarget(new ScalarUnit(new CharCode()), call.type, null);
-    if (op.same(builtCode8)) return new MachineTarget(new ScalarUnit(new Code8()), call.type, null);
-    if (op.same(builtCode16)) return new MachineTarget(new ScalarUnit(new Code16()), call.type, null);
+    if (direct !== null) {return direct;}
+    if (op.same(builtCharacter)) {return new MachineTarget(new ScalarUnit(new FromCode()), call.type, null);}
+    if (op.same(builtCharCode)) {return new MachineTarget(new ScalarUnit(new CharCode()), call.type, null);}
+    if (op.same(builtCode8)) {return new MachineTarget(new ScalarUnit(new Code8()), call.type, null);}
+    if (op.same(builtCode16)) {return new MachineTarget(new ScalarUnit(new Code16()), call.type, null);}
     const last = call.input;
     const view = last === null ? null : last.view;
-    if (op.replaces()) return new MachineTarget(new ReplaceValue(), call.type, view);
-    if (op.same(builtErrorText)) return new MachineTarget(new ErrorAction(new Message()), call.type, null);
-    if (op.same(builtPart)) return new MachineTarget(new SliceAction(new Part()), call.type, null);
-    if (op.same(builtPartToChange)) return new MachineTarget(new SliceAction(new PartToChange()), call.type, null);
+    if (op.replaces()) {return new MachineTarget(new ReplaceValue(), call.type, view);}
+    if (op.same(builtErrorText)) {return new MachineTarget(new ErrorAction(new Message()), call.type, null);}
+    if (op.same(builtPart)) {return new MachineTarget(new SliceAction(new Part()), call.type, null);}
+    if (op.same(builtPartToChange)) {return new MachineTarget(new SliceAction(new PartToChange()), call.type, null);}
     if (op.family.same(familyList)) {
         return new MachineTarget(new ListAction(listAction(op), clone), call.type, null);
     }
@@ -90,9 +90,9 @@ export function resourceTarget(call: ResourceCall, clone: InstanceId | null): Ma
 }
 
 export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: mut<List<Taken | null>>): SlotId | null {
-    if (call.operation.same(builtInsert)) admit(frame, row, call, values);
+    if (call.operation.same(builtInsert)) {admit(frame, row, call, values);}
     const run = argumentsOf(frame, call.count, values);
-    if (run === null) return null;
+    if (run === null) {return null;}
     const mode = call.operation.resultMode();
     const result = resultOfExpression(frame, row.type, mode);
     const target = resourceTarget(call, call.operation.same(builtResize) ? frame.targets.resize(call.type) : null);

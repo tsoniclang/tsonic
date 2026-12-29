@@ -20,7 +20,7 @@ export class Editor implements Copy {
     }
 
     read(data: owned<uint8[] | null>): string[] {
-        if (data === null) return this.handle.read();
+        if (data === null) {return this.handle.read();}
         return this.handle.read(data);
     }
 
@@ -58,7 +58,7 @@ export function createEditor(options: EditorOptions): Editor {
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 

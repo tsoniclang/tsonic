@@ -15,10 +15,10 @@ export class NumericBits implements ImplicitlyCopyable {
     }
 
     fits(width: uint32): boolean {
-        if (width === 128) return true;
-        if (this.word0 !== 0 || this.word1 !== 0) return false;
-        if (width === 64) return true;
-        if (this.word2 !== 0) return false;
+        if (width === 128) {return true;}
+        if (this.word0 !== 0 || this.word1 !== 0) {return false;}
+        if (width === 64) {return true;}
+        if (this.word2 !== 0) {return false;}
         return width === 32 || (width < 32 && (this.word3 >> width) === 0);
     }
 

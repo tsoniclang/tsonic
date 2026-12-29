@@ -261,7 +261,7 @@ function readNetworkAddressSnapshot(item: HostNetworkAddressSnapshot_Object): Ne
 function readNetworkAddressSnapshotList(items: HostNetworkAddressSnapshot_Object[]): NetworkAddressSnapshot[] {
     let result: NetworkAddressSnapshot[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readNetworkAddressSnapshot(item));
+    for (const item of items) {result.push(readNetworkAddressSnapshot(item));}
     return move(result);
 }
 
@@ -275,7 +275,7 @@ function readNetworkInterfaceSnapshot(item: HostNetworkInterfaceSnapshot_Object)
 function readNetworkInterfaceSnapshotList(items: HostNetworkInterfaceSnapshot_Object[]): NetworkInterfaceSnapshot[] {
     let result: NetworkInterfaceSnapshot[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readNetworkInterfaceSnapshot(item));
+    for (const item of items) {result.push(readNetworkInterfaceSnapshot(item));}
     return move(result);
 }
 
@@ -289,7 +289,7 @@ function readConstantEntry(item: HostConstantEntry_Object): ConstantEntry {
 function readConstantEntryList(items: HostConstantEntry_Object[]): ConstantEntry[] {
     let result: ConstantEntry[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readConstantEntry(item));
+    for (const item of items) {result.push(readConstantEntry(item));}
     return move(result);
 }
 

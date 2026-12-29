@@ -96,22 +96,22 @@ export class Demands {
         const row = this.inputs.insert(owner.number, input, count) ?? count;
         const next = this.nodes.count();
         const known = this.nodes.insert(row, part, next);
-        if (known !== null) return new Id<Demand>(known);
+        if (known !== null) {return new Id<Demand>(known);}
         appendRow(this.rows, new Consequences());
         this.done.append(0);
         return new Id<Demand>(next);
     }
 
     mark(this: mut<Demands>, node: DemandId): void {
-        if (this.done.at(node.position) !== 0) return;
+        if (this.done.at(node.position) !== 0) {return;}
         this.done.replace(node.position, 1);
         this.pending.append(node);
     }
 
     // If a body does the first one, its caller does the second one.
     pass(this: mut<Demands>, callee: DemandId, caller: DemandId): void {
-        if (this.known.insert(callee.position, caller.position, 0) !== null) return;
-        if (this.done.at(callee.position) !== 0) this.mark(caller);
+        if (this.known.insert(callee.position, caller.position, 0) !== null) {return;}
+        if (this.done.at(callee.position) !== 0) {this.mark(caller);}
         let row: mut<Consequences> = editRow(this.rows, callee.position);
         row.callers.append(caller);
     }
@@ -130,11 +130,11 @@ export class Demands {
     // After the last body. False if there is a finding or if the work is refused.
     solve(this: mut<Demands>, reports: mut<Reports>): boolean {
         const before = reports.findingCount();
-        if (!report(this.direct, reports)) return false;
+        if (!report(this.direct, reports)) {return false;}
         while (this.pending.count() !== 0) {
             const node = this.pending.pop();
             const count = rowAt(this.rows, node.position).callers.count();
-            if (!report(rowAt(this.rows, node.position).findings, reports)) return false;
+            if (!report(rowAt(this.rows, node.position).findings, reports)) {return false;}
             for (let position: uint32 = 0; position < count; position += 1) {
                 const caller = rowAt(this.rows, node.position).callers.at(position);
                 this.mark(caller);
@@ -149,11 +149,11 @@ function report(findings: List<Refusal>, reports: mut<Reports>): boolean {
         const refusal = rowAt(findings, position);
         const row = refusal.finding;
         const before = reports.findingCount();
-        if (!reports.report(Finding.hinted(row.code, row.site, row.related, row.advice))) return false;
-        if (refusal.request === null) continue;
+        if (!reports.report(Finding.hinted(row.code, row.site, row.related, row.advice))) {return false;}
+        if (refusal.request === null) {continue;}
         let sites = createList<Span>();
         appendRow(sites, refusal.request);
-        if (!reports.attachRequests(before, move(sites))) return false;
+        if (!reports.attachRequests(before, move(sites))) {return false;}
     }
     return true;
 }
@@ -174,10 +174,10 @@ export const compareRetained = new ComparisonPurpose("retained");
 
 // Column of a point in the comparison index.
 function column(purpose: ComparisonPurpose): uint32 {
-    if (purpose.same(compareAccess)) return 0;
-    if (purpose.same(compareParent)) return 1;
-    if (purpose.same(compareTransfer)) return 2;
-    if (purpose.same(compareRetained)) return 3;
+    if (purpose.same(compareAccess)) {return 0;}
+    if (purpose.same(compareParent)) {return 1;}
+    if (purpose.same(compareTransfer)) {return 2;}
+    if (purpose.same(compareRetained)) {return 3;}
     throw new Error("Unknown comparison purpose");
 }
 
@@ -229,7 +229,7 @@ class Incoming {
     }
 
     answered(): boolean {
-        if (this.seeded && this.seeds.count() === 0) return false;
+        if (this.seeded && this.seeds.count() === 0) {return false;}
         return this.proof !== null || this.seeded || this.premises.count() !== 0;
     }
 }
@@ -250,7 +250,7 @@ class Question {
     expect(this: mut<Question>, edge: uint32): uint32 {
         const next = rowCount(this.incoming);
         const seen = this.positions.insert(edge, 0, next);
-        if (seen !== null) return seen;
+        if (seen !== null) {return seen;}
         appendRow(this.incoming, new Incoming(edge));
         return next;
     }
@@ -258,7 +258,7 @@ class Question {
     // Keep the predecessor set. An old answer is no longer evidence.
     reopen(this: mut<Question>): void {
         this.seeding = null;
-        while (rowCount(this.incoming) !== 0) popRow(this.incoming);
+        while (rowCount(this.incoming) !== 0) {popRow(this.incoming);}
         for (let i: uint32 = 0; i < this.positions.count(); i += 1) {
             appendRow(this.incoming, new Incoming(this.positions.leftAt(i)));
         }
@@ -285,21 +285,21 @@ class Propagation {
     constructor(count: uint32) {
         this.callers = createList<Callers>();
         this.pending = new IdList<Request>();
-        for (let i: uint32 = 0; i < count; i += 1) appendRow(this.callers, new Callers());
+        for (let i: uint32 = 0; i < count; i += 1) {appendRow(this.callers, new Callers());}
     }
 
     schedule(this: mut<Propagation>, id: RequestId): void {
         let row = editRow(this.callers, id.position);
-        if (row.scheduled) return;
+        if (row.scheduled) {return;}
         row.scheduled = true;
         this.pending.append(id);
     }
 
     prepare(this: mut<Propagation>, id: RequestId, question: Question, answers: mut<Observations>): boolean {
-        if (rowCount(question.incoming) === 0) return false;
+        if (rowCount(question.incoming) === 0) {return false;}
         for (let i: uint32 = 0; i < rowCount(question.incoming); i += 1) {
             const edge = rowAt(question.incoming, i);
-            if (!edge.answered()) return false;
+            if (!edge.answered()) {return false;}
             if (edge.seeded || edge.proof !== null) {
                 answers.enter(id.position);
                 this.schedule(id);
@@ -321,9 +321,9 @@ class Propagation {
         for (let i = first; i < end; i += 1) {
             const left = through.left ?? answers.leftAt(index, i);
             const right = through.right ?? answers.rightAt(index, i);
-            if (answers.together(target, left, right)) changed = true;
+            if (answers.together(target, left, right)) {changed = true;}
         }
-        if (changed) this.schedule(through.target);
+        if (changed) {this.schedule(through.target);}
     }
 
     run(this: mut<Propagation>, answers: mut<Observations>): boolean {
@@ -340,7 +340,7 @@ class Propagation {
             editRow(this.callers, index).sent = end;
         }
         // A cycle without an input or an exclusion cannot support an empty answer.
-        for (let i: uint32 = 0; i < rowCount(this.callers); i += 1) if (!answers.reached(i)) return false;
+        for (let i: uint32 = 0; i < rowCount(this.callers); i += 1) {if (!answers.reached(i)) {return false;}}
         return true;
     }
 }
@@ -379,7 +379,7 @@ export class Comparisons implements ComparisonAnswers {
         const q = this.subjects.insert(left, right, pair) ?? pair;
         const next = this.count();
         const known = this.keys.insert(p, q, next);
-        if (known !== null) return new Id<Request>(known);
+        if (known !== null) {return new Id<Request>(known);}
         appendRow(this.rows, new Question(new Request(point, left, right, kind)));
         this.settled = false;
         return new Id<Request>(next);
@@ -389,8 +389,8 @@ export class Comparisons implements ComparisonAnswers {
         const site = this.positions.lookup(point, column(kind));
         const pair = this.subjects.lookup(left, right);
         const id = site === null || pair === null ? null : this.keys.lookup(site, pair);
-        if (id === null) throw new Error("Missing comparison");
-        if (!this.settled) throw new Error("Unsettled comparison");
+        if (id === null) {throw new Error("Missing comparison");}
+        if (!this.settled) {throw new Error("Unsettled comparison");}
         return new Id<Request>(id);
     }
 
@@ -410,7 +410,7 @@ export class Comparisons implements ComparisonAnswers {
 
     expect(this: mut<Comparisons>, id: RequestId, edge: uint32): void {
         let row = editRow(this.rows, id.position);
-        if (row.positions.lookup(edge, 0) !== null) return;
+        if (row.positions.lookup(edge, 0) !== null) {return;}
         row.expect(edge);
         this.settled = false;
     }
@@ -420,7 +420,7 @@ export class Comparisons implements ComparisonAnswers {
         let row = editRow(this.rows, id.position);
         const index = row.expect(edge);
         let incoming = editRow(row.incoming, index);
-        if (incoming.proof !== null) throw new Error("Excluded comparison has a seed");
+        if (incoming.proof !== null) {throw new Error("Excluded comparison has a seed");}
         incoming.seeded = true;
         row.seeding = index;
     }
@@ -428,9 +428,9 @@ export class Comparisons implements ComparisonAnswers {
     offer(this: mut<Comparisons>, id: RequestId, left: uint32, right: uint32): void {
         let row = editRow(this.rows, id.position);
         const active = row.seeding;
-        if (active === null) throw new Error("Missing edge of comparison seed");
+        if (active === null) {throw new Error("Missing edge of comparison seed");}
         let incoming = editRow(row.incoming, active);
-        if (incoming.seeds.insert(left, right, 0) === null) this.settled = false;
+        if (incoming.seeds.insert(left, right, 0) === null) {this.settled = false;}
     }
 
     exclude(this: mut<Comparisons>, id: RequestId, edge: uint32, proof: uint32): void {
@@ -438,8 +438,8 @@ export class Comparisons implements ComparisonAnswers {
         let row = editRow(this.rows, id.position);
         const index = row.expect(edge);
         let incoming = editRow(row.incoming, index);
-        if (incoming.seeded || incoming.premises.count() !== 0) throw new Error("Excluded comparison has a predecessor");
-        if (incoming.proof !== null && incoming.proof !== proof) throw new Error("Inconsistent comparison proofs");
+        if (incoming.seeded || incoming.premises.count() !== 0) {throw new Error("Excluded comparison has a predecessor");}
+        if (incoming.proof !== null && incoming.proof !== proof) {throw new Error("Inconsistent comparison proofs");}
         incoming.proof = proof;
     }
 
@@ -453,7 +453,7 @@ export class Comparisons implements ComparisonAnswers {
         let row = editRow(this.rows, id.position);
         const index = row.expect(edge);
         let incoming = editRow(row.incoming, index);
-        if (incoming.proof !== null) throw new Error("Excluded comparison has a premise");
+        if (incoming.proof !== null) {throw new Error("Excluded comparison has a premise");}
         incoming.premises.append(premise);
         appendRow(incoming.mappings, new Projection(id, left, right));
     }
@@ -464,13 +464,13 @@ export class Comparisons implements ComparisonAnswers {
     }
 
     solve(this: mut<Comparisons>): boolean {
-        if (this.settled) return true;
+        if (this.settled) {return true;}
         let propagation = new Propagation(this.count());
         let answers = new Observations();
         for (let i: uint32 = 0; i < this.count(); i += 1) {
-            if (!propagation.prepare(new Id<Request>(i), rowAt(this.rows, i), answers)) return false;
+            if (!propagation.prepare(new Id<Request>(i), rowAt(this.rows, i), answers)) {return false;}
         }
-        if (!propagation.run(answers)) return false;
+        if (!propagation.run(answers)) {return false;}
         this.answers = move(answers);
         this.settled = true;
         return true;
@@ -482,7 +482,7 @@ export class Comparisons implements ComparisonAnswers {
     settledAt(index: uint32): boolean { return this.settled && this.answers.reached(index); }
 
     accounts(index: uint32, edge: uint32): boolean {
-        if (!this.settledAt(index)) return false;
+        if (!this.settledAt(index)) {return false;}
         const row = rowAt(this.rows, index);
         return row.positions.lookup(edge, 0) !== null;
     }
@@ -490,12 +490,12 @@ export class Comparisons implements ComparisonAnswers {
     exclusion(id: RequestId, edge: uint32): uint32 | null {
         const row = rowAt(this.rows, id.position);
         const pos = row.positions.lookup(edge, 0);
-        if (!this.settled || pos === null) throw new Error("Missing comparison predecessor");
+        if (!this.settled || pos === null) {throw new Error("Missing comparison predecessor");}
         return rowAt(row.incoming, pos).proof;
     }
 
     paired(id: RequestId, left: uint32, right: uint32): boolean {
-        if (!this.settled || !this.answers.reached(id.position)) throw new Error("Unsettled comparison");
+        if (!this.settled || !this.answers.reached(id.position)) {throw new Error("Unsettled comparison");}
         return this.answers.paired(id.position, left, right);
     }
 }

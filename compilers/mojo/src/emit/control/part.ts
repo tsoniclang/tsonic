@@ -70,18 +70,18 @@ export function ended(frame: mut<Frame>): Part {
 }
 
 export function goOn(frame: mut<Frame>, part: Part): void {
-    for (let position: uint32 = 0; position < part.statements.count(); position += 1) frame.include(part.statements.at(position));
+    for (let position: uint32 = 0; position < part.statements.count(); position += 1) {frame.include(part.statements.at(position));}
     const value = part.value;
-    if (value !== null) frame.push(value);
+    if (value !== null) {frame.push(value);}
 }
 
 // A branch with the values of its sides. If only one side has a value, the other one leaves, and this one goes on without a block.
 export function merge(frame: mut<Frame>, test: ExpressionId, before: uint32, yes: mut<Part>, no: mut<Part>): void {
     const first = yes.value;
     const second = no.value;
-    if (first === null && second === null) return branch(frame, test, yes.statements, no.statements);
+    if (first === null && second === null) {return branch(frame, test, yes.statements, no.statements);}
     frame.height = before > yes.height ? before : yes.height;
-    if (no.height > frame.height) frame.height = no.height;
+    if (no.height > frame.height) {frame.height = no.height;}
     if (first === null) {
         branch(frame, test, yes.statements, new IdList<Statement>());
         return goOn(frame, no);
@@ -115,7 +115,7 @@ export function merge(frame: mut<Frame>, test: ExpressionId, before: uint32, yes
 
 // Mojo does not find the type of `x if test else None`.
 function missing(link: mut<Link>, type: Id<Type>, value: ExpressionId): ExpressionId {
-    if (!is<AbsentLiteral>(link.tree.expressions.at(value))) return value;
+    if (!is<AbsentLiteral>(link.tree.expressions.at(value))) {return value;}
     const callee = typeValue(link.tree, type);
     return invoke1(link.tree, callee, value);
 }
@@ -127,20 +127,20 @@ function handed(tree: mut<Tree>, open: Open, value: ExpressionId): ExpressionId 
 
 // The shared proof supplies the order, observations and exits. Mojo also needs integer patterns.
 export function cases(frame: mut<Frame>, source: Source, scopes: Scopes, id: OperationId, test: ExpressionId): Cases | null {
-    if (frame.link.gpu.device !== null) return null;
+    if (frame.link.gpu.device !== null) {return null;}
     const row = frame.link.tree.expressions.at(test);
-    if (!is<Binary>(row) || !row.operator.same(operatorEqual)) return null;
+    if (!is<Binary>(row) || !row.operator.same(operatorEqual)) {return null;}
     const left = is<IntegerLiteral>(frame.link.tree.expressions.at(row.left));
-    if (!left && !is<IntegerLiteral>(frame.link.tree.expressions.at(row.right))) return null;
+    if (!left && !is<IntegerLiteral>(frame.link.tree.expressions.at(row.right))) {return null;}
     const proof = source.cases(id);
-    if (proof === null) return null;
+    if (proof === null) {return null;}
     let keys = new IdList<Expression>();
     for (let i: uint32 = 0; i < proof.count(); i += 1) {
         const branch = proof.at(i);
         const key = branch.key;
-        if (scopes.singleWay(branch.choice) !== null || !is<Id<Constant>>(key)) return null;
+        if (scopes.singleWay(branch.choice) !== null || !is<Id<Constant>>(key)) {return null;}
         const value = constantOperand(frame.link, source.program, key);
-        if (!is<IntegerLiteral>(frame.link.tree.expressions.at(value))) return null;
+        if (!is<IntegerLiteral>(frame.link.tree.expressions.at(value))) {return null;}
         keys.append(value);
     }
     return new Cases(move(proof), left ? row.right : row.left, move(keys));
@@ -163,7 +163,7 @@ export class Cases {
 
     private store(this: mut<Cases>, frame: mut<Frame>, part: mut<Part>): void {
         const open = part.value;
-        if (open === null) return;
+        if (open === null) {return;}
         if (this.result === null) {
             const binding = frame.link.tree.bindings.add(new Binding(null));
             frame.statement(new Variable(binding, open.type, null));
@@ -171,7 +171,7 @@ export class Cases {
             this.result = new Open(target, open.type, open.held, true, open.moves);
         }
         const result = this.result;
-        if (result === null) throw new Error("Missing match binding");
+        if (result === null) {throw new Error("Missing match binding");}
         const value = holding(frame.link, open.value, open.held);
         const input = handed(frame.link.tree, open, value);
         part.statements.append(frame.link.tree.addStatement(new Assign(result.value, input)));
@@ -190,7 +190,7 @@ export class Cases {
         const arms = frame.link.tree.cases.run(this.entries);
         frame.statement(new Match(this.subject, arms, body));
         const result = this.result;
-        if (result === null) return;
+        if (result === null) {return;}
         const value = behind(frame.link.tree, result.value, result.held);
         frame.push(new Open(value, result.type, result.held, true, result.moves));
     }

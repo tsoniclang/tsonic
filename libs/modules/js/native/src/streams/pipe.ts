@@ -20,7 +20,7 @@ class Changes implements Monitor {
     }
 
     check(): void {
-        if (this.signal !== null) this.signal.throwIfAborted();
+        if (this.signal !== null) {this.signal.throwIfAborted();}
         let error: string | null;
         if (this.reading) {
             let guard = this.target.controller.state.value.lock();
@@ -29,7 +29,7 @@ class Changes implements Monitor {
             let guard = this.source.controller.state.value.lock();
             error = guard.value.error;
         }
-        if (error !== null) throw new Error(error);
+        if (error !== null) {throw new Error(error);}
     }
 
     changed(): Waiters {
@@ -49,7 +49,7 @@ class Pipe {
     readonly options: PipeToOptions;
 
     constructor(source: NativeReadableStream, target: NativeWritableStream, options: PipeToOptions) {
-        if (target.locked()) throw new Error("ERR_STREAM_LOCKED: WritableStream is locked");
+        if (target.locked()) {throw new Error("ERR_STREAM_LOCKED: WritableStream is locked");}
         this.reader = new NativeReadableStreamDefaultReader(source);
         this.port = new NativeWritableStreamDefaultWriter(target);
         this.writer = new WritableStreamDefaultWriter(this.port);
@@ -62,7 +62,7 @@ class Pipe {
 
     listen(): EventSubscription | null {
         let signal = this.options.signal.clone();
-        if (signal === null) return null;
+        if (signal === null) {return null;}
         signal.throwIfAborted();
         const reads = this.monitor(false).changed();
         const writes = this.monitor(true).changed();
@@ -90,21 +90,21 @@ async function transfer(pipe: owned<Pipe>): Task<void> {
         while (true) {
             await status(pipe.port.clone(), true, pipe.monitor(false));
             const result = await take(pipe.reader.clone(), null, pipe.monitor(true));
-            if (result.done) break;
+            if (result.done) {break;}
             const { done, value } = move(result);
-            if (value !== null) await pipe.writer.write(move(value));
+            if (value !== null) {await pipe.writer.write(move(value));}
         }
-        if (!(pipe.options.preventClose ?? false)) await pipe.writer.close();
+        if (!(pipe.options.preventClose ?? false)) {await pipe.writer.close();}
     } catch (error) {
         const abort = !pipe.targetFailed() && !(pipe.options.preventAbort ?? false);
         const cancel = !pipe.sourceFailed() && !(pipe.options.preventCancel ?? false);
         let pending: Task<void> | null = null;
-        if (abort) pending = pipe.writer.abort(error.message);
-        if (cancel) await cancelRead(pipe.reader.source.clone(), pipe.reader.id, error.message);
-        if (pending !== null) await move(pending);
+        if (abort) {pending = pipe.writer.abort(error.message);}
+        if (cancel) {await cancelRead(pipe.reader.source.clone(), pipe.reader.id, error.message);}
+        if (pending !== null) {await move(pending);}
         throw move(error);
     } finally {
-        if (listener !== null) listener.close();
+        if (listener !== null) {listener.close();}
         pipe.reader.release();
         pipe.writer.releaseLock();
     }

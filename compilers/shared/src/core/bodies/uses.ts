@@ -35,13 +35,13 @@ export class OperandUse implements ImplicitlyCopyable {
 }
 
 function receiver(op: Operation | null): Recipient {
-    if (is<Write>(op)) return op.place;
-    if (is<Call>(op)) return new Callee();
-    if (is<Background>(op)) return new Thread();
-    if (is<ArrayBuild>(op)) return op.result;
-    if (is<ClosureBuild>(op)) return op.result;
-    if (is<InterfaceBuild>(op)) return op.result;
-    if (is<Widen>(op)) return op.result;
+    if (is<Write>(op)) {return op.place;}
+    if (is<Call>(op)) {return new Callee();}
+    if (is<Background>(op)) {return new Thread();}
+    if (is<ArrayBuild>(op)) {return op.result;}
+    if (is<ClosureBuild>(op)) {return op.result;}
+    if (is<InterfaceBuild>(op)) {return op.result;}
+    if (is<Widen>(op)) {return op.result;}
     return new None();
 }
 
@@ -67,9 +67,9 @@ class Accesses implements InputSink {
 
     input(this: mut<Accesses>, value: SlotInput): void {
         // The root is already part of the subject of path().
-        if (value.place !== null) return;
-        if (is<Complete>(this.op)) appendRow(this.rows, new OperandUse(useChange, value.slot, new None(), mutablePassing));
-        else this.operand(value.slot, value.taken);
+        if (value.place !== null) {return;}
+        if (is<Complete>(this.op)) {appendRow(this.rows, new OperandUse(useChange, value.slot, new None(), mutablePassing));}
+        else {this.operand(value.slot, value.taken);}
     }
 
     constant(this: mut<Accesses>, id: ConstantId, take: boolean): void { this.operand(id, take); }
@@ -77,12 +77,12 @@ class Accesses implements InputSink {
 
     path(this: mut<Accesses>, id: PlaceId): void {
         const op = this.op;
-        if (is<Write>(op)) return;
-        if (is<Borrow>(op)) appendRow(this.rows, new OperandUse(useLend, id, op.result, op.access));
-        else if (is<Pin>(op)) appendRow(this.rows, new OperandUse(useLend, id, op.result, readPassing));
+        if (is<Write>(op)) {return;}
+        if (is<Borrow>(op)) {appendRow(this.rows, new OperandUse(useLend, id, op.result, op.access));}
+        else if (is<Pin>(op)) {appendRow(this.rows, new OperandUse(useLend, id, op.result, readPassing));}
         else if (is<Move>(op)) {
             appendRow(this.rows, new OperandUse(useTake, id, op.result, this.body.slot(op.result).content));
-        } else appendRow(this.rows, new OperandUse(useRead, id, new None(), readPassing));
+        } else {appendRow(this.rows, new OperandUse(useRead, id, new None(), readPassing));}
     }
 
     private put(this: mut<Accesses>, slot: SlotId): void {
@@ -93,7 +93,7 @@ class Accesses implements InputSink {
         if (is<Leave>(op)) {
             // Only the pending return acquires the slot. A displaced return still needs its Lose.
             const exit = op.exit;
-            if (is<ReturnExit>(exit) && exit.value !== null) this.operand(exit.value, true);
+            if (is<ReturnExit>(exit) && exit.value !== null) {this.operand(exit.value, true);}
         } else if (is<Write>(op)) {
             const root = this.body.place(op.place);
             const slot = root.root;
@@ -101,12 +101,12 @@ class Accesses implements InputSink {
             appendRow(this.rows, new OperandUse(usePut, op.place, new None(), access));
         } else if (is<Parts>(op)) {
             const parts = partSlots(this.body, op);
-            for (let i: uint32 = 0; i < parts.count(); i += 1) this.put(parts.at(i));
+            for (let i: uint32 = 0; i < parts.count(); i += 1) {this.put(parts.at(i));}
         } else {
             const back = returnedTo(op);
-            if (back !== null) this.put(back);
+            if (back !== null) {this.put(back);}
             const result = resultOf(op);
-            if (result !== null) this.put(result);
+            if (result !== null) {this.put(result);}
         }
     }
 }
@@ -128,9 +128,9 @@ export function endUses(place: PlaceId): List<OperandUse> {
 }
 
 export function endType(body: Body, facts: Facts, work: Work): TypeId | null {
-    if (is<RunEnd>(work)) return facts.releases.at(work.step).type;
-    if (is<EndRemaining>(work)) return body.slot(facts.parts.at(work.parts).source).type;
-    if (!is<Lose>(work)) return null;
+    if (is<RunEnd>(work)) {return facts.releases.at(work.step).type;}
+    if (is<EndRemaining>(work)) {return body.slot(facts.parts.at(work.parts).source).type;}
+    if (!is<Lose>(work)) {return null;}
     const lost = work.result;
     return is<Value>(lost) && lost.mode.owned() ? lost.type : null;
 }
@@ -140,7 +140,7 @@ export function orderedActionUses(body: Body, facts: Facts, id: ActionId): List<
     const work = facts.actions.at(id).work;
     if (is<RunEnd>(work)) {
         const place = facts.releases.at(work.step).place;
-        if (body.place(place).steps.count === 0) return endUses(place);
+        if (body.place(place).steps.count === 0) {return endUses(place);}
     }
     let uses = createList<OperandUse>();
     let out = new Accesses(body, null, uses);
@@ -153,7 +153,7 @@ export function orderedActionUses(body: Body, facts: Facts, id: ActionId): List<
         appendRow(out.rows, new OperandUse(useEnd, slot, new None(), body.slot(slot).content));
     } else if (is<Lose>(work)) {
         const lost = work.result;
-        if (is<Value>(lost)) appendRow(out.rows, new OperandUse(useEnd, lost.slot, new None(), lost.mode));
+        if (is<Value>(lost)) {appendRow(out.rows, new OperandUse(useEnd, lost.slot, new None(), lost.mode));}
     }
     return move(uses);
 }

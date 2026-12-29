@@ -31,7 +31,7 @@ import type { Waiting } from "./waiting.js";
 // A constant of a file for all targets calls a function of such a file. Its body does not count, so it cannot run.
 export function unread(bindings: Bindings, id: DeclarationId, site: NodeId | null, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
-    if (site === null || !syntax.outlined(bindings.definition(id))) return false;
+    if (site === null || !syntax.outlined(bindings.definition(id))) {return false;}
     const name = bindings.nameNode(id);
     reports.report(Finding.named(issueLINK08, syntax.span(site), spelling(syntax, name), syntax.span(name)));
     return true;
@@ -48,11 +48,11 @@ class Names {
     }
 
     add(this: mut<Names>, site: NodeId, type: TypeId): void {
-        if (this.seen.insert(type.position, 0, 0) === null) appendRow(this.found, new Named(site, type));
+        if (this.seen.insert(type.position, 0, 0) === null) {appendRow(this.found, new Named(site, type));}
     }
 
     push(work: mut<List<Step>>): void {
-        for (let i = rowCount(this.found); i > 0; i -= 1) appendRow<Step>(work, rowAt(this.found, i - 1));
+        for (let i = rowCount(this.found); i > 0; i -= 1) {appendRow<Step>(work, rowAt(this.found, i - 1));}
     }
 }
 
@@ -61,15 +61,15 @@ class Names {
 export function headersOf(bindings: Bindings, tasks: HeaderTasks, step: Named, work: mut<List<Step>>): void {
     const shape = tasks.types().at(step.type).shape;
     const owner = is<ClassType>(shape) ? shape.declaration : is<InterfaceType>(shape) ? shape.declaration : null;
-    if (owner === null) return;
+    if (owner === null) {return;}
     for (let next = owner.position + 1; next < bindings.count(); next += 1) {
-        if (!bindings.syntax().belongsTo(next, owner.position)) return;
+        if (!bindings.syntax().belongsTo(next, owner.position)) {return;}
         const id = bindings.declarationAt(next);
-        if (is<ClassType>(shape) && !bindings.hasDropDecorator(id) && !is<Field>(bindings.syntax().production(bindings.definition(id)))) continue;
-        if (tasks.at(id) !== null) continue;
+        if (is<ClassType>(shape) && !bindings.hasDropDecorator(id) && !is<Field>(bindings.syntax().production(bindings.definition(id)))) {continue;}
+        if (tasks.at(id) !== null) {continue;}
         const key = tasks.dependency(id);
-        if (key !== null) appendRow<Step>(work, new NeedHeader(step.site, key));
-        if (tasks.waitsForResult(id)) appendRow<Step>(work, new NeedResult(step.site, id, false));
+        if (key !== null) {appendRow<Step>(work, new NeedHeader(step.site, key));}
+        if (tasks.waitsForResult(id)) {appendRow<Step>(work, new NeedResult(step.site, id, false));}
     }
 }
 
@@ -81,10 +81,10 @@ export function followMember(bindings: Bindings, tasks: mut<HeaderTasks>, step: 
         appendRow<Step>(work, signatureNeeded(tasks, step.site, answer));
         return true;
     }
-    if (!answer || reports.hasErrors()) return false;
+    if (!answer || reports.hasErrors()) {return false;}
     popRow(work);
     const method = tasks.implementation(step.head, step.required);
-    if (method !== null) appendRow<Step>(work, new Helper(step.site, method));
+    if (method !== null) {appendRow<Step>(work, new Helper(step.site, method));}
     return true;
 }
 
@@ -104,10 +104,10 @@ export class Walk {
     // Whoever gets a value of the interface can call every function behind it. Nobody knows which one here.
     private implementing(site: NodeId, head: NodeId, seen: DeclarationId, work: mut<List<Step>>, reports: mut<Reports>): boolean {
         const members = requirements(this.bindings, seen);
-        if (!reports.admitWork(chargeDependency, members.count(), this.bindings.syntax().span(site))) return false;
+        if (!reports.admitWork(chargeDependency, members.count(), this.bindings.syntax().span(site))) {return false;}
         for (let i = members.count(); i > 0; i -= 1) {
             const method = this.headers.implementation(head, members.at(i - 1));
-            if (method !== null) appendRow<Step>(work, new Helper(site, method));
+            if (method !== null) {appendRow<Step>(work, new Helper(site, method));}
             else if (is<ClassType>(this.headers.types().at(this.headers.bound(head).receiver).shape)) {
                 appendRow<Step>(work, new NeedMember(site, head, members.at(i - 1)));
             }
@@ -124,7 +124,7 @@ export class Walk {
             const actual = this.headers.types().argument(actuals, slot);
             for (let i: uint32 = 0; i < bounds; i += 1) {
                 const seen = this.headers.claim(variable, i).environment.owner;
-                if (!this.claimed(new Named(site, actual), seen, work, reports)) return false;
+                if (!this.claimed(new Named(site, actual), seen, work, reports)) {return false;}
             }
         }
         return true;
@@ -135,33 +135,33 @@ export class Walk {
         const receiver = this.headers.claimant(argument.type);
         for (let i: uint32 = 0; i < this.headers.claimCount(receiver); i += 1) {
             const claim = this.headers.claim(receiver, i);
-            if (!claim.environment.owner.same(seen)) continue;
-            if (!this.implementing(argument.site, claim.head, seen, work, reports)) return false;
+            if (!claim.environment.owner.same(seen)) {continue;}
+            if (!this.implementing(argument.site, claim.head, seen, work, reports)) {return false;}
         }
         return true;
     }
 
     private argumentsOf(names: mut<Names>, site: NodeId, actuals: TypeRange): void {
-        for (let i: uint32 = 0; i < actuals.count; i += 1) names.add(site, this.headers.types().argument(actuals, i));
+        for (let i: uint32 = 0; i < actuals.count; i += 1) {names.add(site, this.headers.types().argument(actuals, i));}
     }
 
     private signature(names: mut<Names>, site: NodeId, type: TypeId): void {
         const types = this.headers.types();
-        for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) names.add(site, types.parameterType(type, i));
+        for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {names.add(site, types.parameterType(type, i));}
         names.add(site, types.resultType(type));
     }
 
     // A requirement has no body of its own, and an external operation has none here.
     private selected(this: mut<Walk>, names: mut<Names>, site: NodeId, target: Selected, work: mut<List<Step>>,
         reports: mut<Reports>): boolean {
-        if (target.owner !== null) names.add(site, target.owner);
+        if (target.owner !== null) {names.add(site, target.owner);}
         this.argumentsOf(names, site, target.actuals);
-        if (!this.bounded(site, target.declaration, target.actuals, work, reports)) return false;
-        if (target.header.external !== null) this.signature(names, site, target.header.signature);
-        if (target.bound !== null || target.header.external !== null) return true;
+        if (!this.bounded(site, target.declaration, target.actuals, work, reports)) {return false;}
+        if (target.header.external !== null) {this.signature(names, site, target.header.signature);}
+        if (target.bound !== null || target.header.external !== null) {return true;}
         const syntax = this.bindings.syntax();
-        if (bodyOf(syntax, this.bindings.definition(target.declaration)) === null) return true;
-        if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return false;
+        if (bodyOf(syntax, this.bindings.definition(target.declaration)) === null) {return true;}
+        if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) {return false;}
         appendRow<Step>(work, new Helper(site, target.declaration));
         return true;
     }
@@ -170,11 +170,11 @@ export class Walk {
         const value = row.meaning;
         names.add(row.node, row.type);
         if (is<ModuleRead>(value) && value.value === null) {
-            if (!reports.admitWork(chargeDependency, 1, this.bindings.syntax().span(row.node))) return false;
+            if (!reports.admitWork(chargeDependency, 1, this.bindings.syntax().span(row.node))) {return false;}
             appendRow<Step>(work, new Reach(row.node, this.bindings.whole(this.inputs.at(value.position))));
         }
-        if (is<Shown>(value)) return this.implementing(row.node, value.head, this.headers.types().nominalOwner(row.type), work, reports);
-        if (is<DirectCall>(value)) return this.selected(names, row.node, value.target, work, reports);
+        if (is<Shown>(value)) {return this.implementing(row.node, value.head, this.headers.types().nominalOwner(row.type), work, reports);}
+        if (is<DirectCall>(value)) {return this.selected(names, row.node, value.target, work, reports);}
         return !is<FunctionReference>(value) || this.selected(names, row.node, value.target, work, reports);
     }
 
@@ -182,7 +182,7 @@ export class Walk {
     private body(this: mut<Walk>, names: mut<Names>, body: TypedBody, work: mut<List<Step>>, reports: mut<Reports>): boolean {
         const rows: borrow<TypedRows> = body.rows;
         for (let i = rowCount(rows.arrows); i > 0; i -= 1) {
-            if (!this.body(names, rowAt(rows.arrows, i - 1), work, reports)) return false;
+            if (!this.body(names, rowAt(rows.arrows, i - 1), work, reports)) {return false;}
         }
         names.add(rows.statements.at(body.root).node, body.result.type);
         for (let i: uint32 = 0; i < rows.locals.count(); i += 1) {
@@ -190,7 +190,7 @@ export class Walk {
             names.add(local.site, local.type);
         }
         for (let i = rows.expressions.count(); i > 0; i -= 1) {
-            if (!this.row(names, rows.expressions.at(rows.expressionAt(i - 1)), work, reports)) return false;
+            if (!this.row(names, rows.expressions.at(rows.expressionAt(i - 1)), work, reports)) {return false;}
         }
         return true;
     }
@@ -199,9 +199,9 @@ export class Walk {
     follow(this: mut<Walk>, body: TypedBody, work: mut<List<Step>>, reports: mut<Reports>): boolean {
         let names = new Names();
         let code = createList<Step>();
-        if (!this.body(names, body, code, reports)) return false;
+        if (!this.body(names, body, code, reports)) {return false;}
         names.push(work);
-        for (let i: uint32 = 0; i < rowCount(code); i += 1) appendRow<Step>(work, rowAt(code, i));
+        for (let i: uint32 = 0; i < rowCount(code); i += 1) {appendRow<Step>(work, rowAt(code, i));}
         return true;
     }
 
@@ -212,17 +212,17 @@ export class Walk {
         const rows: borrow<TypedRows> = bodyAt(outer, place.body);
         const needed = operandRows(rows, place.row);
         for (let i: uint32 = 0; i < needed.count(); i += 1) {
-            if (needed.at(i) === 0) continue;
+            if (needed.at(i) === 0) {continue;}
             const row = rows.expressions.at(rows.expressionAt(i));
             const value = row.meaning;
-            if (is<ArrowValue>(value) && !this.body(names, rowAt(rows.arrows, value.body), work, reports)) return false;
-            if (!this.row(names, row, work, reports)) return false;
+            if (is<ArrowValue>(value) && !this.body(names, rowAt(rows.arrows, value.body), work, reports)) {return false;}
+            if (!this.row(names, row, work, reports)) {return false;}
         }
         const key = waiting.key();
         if (key !== null) {
-            if (key.owner !== null) names.add(waiting.place, key.owner);
+            if (key.owner !== null) {names.add(waiting.place, key.owner);}
             this.argumentsOf(names, waiting.place, key.actuals);
-            if (!this.bounded(waiting.place, key.declaration(), key.actuals, work, reports)) return false;
+            if (!this.bounded(waiting.place, key.declaration(), key.actuals, work, reports)) {return false;}
         }
         names.push(work);
         return true;
@@ -239,7 +239,7 @@ export class Walk {
     private declared(names: mut<Names>, site: NodeId, owner: DeclarationId): void {
         for (let i: uint32 = 0; i < this.bindings.fieldCount(owner); i += 1) {
             const field = this.headers.at(this.bindings.fieldAt(owner, i));
-            if (is<FieldHeader>(field)) names.add(site, field.type);
+            if (is<FieldHeader>(field)) {names.add(site, field.type);}
         }
     }
 
@@ -250,24 +250,24 @@ export class Walk {
         const shape = types.at(step.type).shape;
         const site = step.site;
         let names = new Names();
-        if (is<UnionType>(shape)) this.argumentsOf(names, site, shape.alternatives);
-        if (is<RecordType>(shape)) this.argumentsOf(names, site, shape.fields);
-        if (is<LibraryType>(shape)) this.argumentsOf(names, site, shape.actuals);
-        if (is<Application>(shape)) this.argumentsOf(names, site, shape.actuals);
-        if (is<Signature>(shape)) this.signature(names, site, step.type);
-        if (is<ConstructorType>(shape)) names.add(site, shape.template);
+        if (is<UnionType>(shape)) {this.argumentsOf(names, site, shape.alternatives);}
+        if (is<RecordType>(shape)) {this.argumentsOf(names, site, shape.fields);}
+        if (is<LibraryType>(shape)) {this.argumentsOf(names, site, shape.actuals);}
+        if (is<Application>(shape)) {this.argumentsOf(names, site, shape.actuals);}
+        if (is<Signature>(shape)) {this.signature(names, site, step.type);}
+        if (is<ConstructorType>(shape)) {names.add(site, shape.template);}
         if (is<ClassType>(shape)) {
-            if (!this.applied(names, step, shape.declaration, work, reports)) return false;
+            if (!this.applied(names, step, shape.declaration, work, reports)) {return false;}
             this.declared(names, site, shape.declaration);
             const hook = this.headers.dropHook(shape.declaration);
-            if (hook !== null) appendRow<Step>(work, new Helper(site, hook));
+            if (hook !== null) {appendRow<Step>(work, new Helper(site, hook));}
         }
         if (is<InterfaceType>(shape)) {
-            if (!this.applied(names, step, shape.declaration, work, reports)) return false;
+            if (!this.applied(names, step, shape.declaration, work, reports)) {return false;}
             const members = requirements(this.bindings, shape.declaration);
             for (let i: uint32 = 0; i < members.count(); i += 1) {
                 const member = this.headers.at(members.at(i));
-                if (is<CallableHeader>(member)) this.signature(names, site, member.signature);
+                if (is<CallableHeader>(member)) {this.signature(names, site, member.signature);}
             }
         }
         names.push(work);

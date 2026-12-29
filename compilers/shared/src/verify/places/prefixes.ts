@@ -24,7 +24,7 @@ import { is, type mut, type uint32 } from "../../platform/core.js";
 import { Append, AppendOwned, ListAction, MachineTarget, Part, Push, SliceAction } from "../../core/operations/machine.js";
 
 function input(body: Body, items: Run<Taken>, at: uint32): SlotId | null {
-    if (at >= items.count) return null;
+    if (at >= items.count) {return null;}
     const value = body.rows.taken.at(body.rows.pool.at(items, at));
     return is<Id<Slot>>(value) ? value : null;
 }
@@ -38,8 +38,8 @@ function store(body: Body, facts: Facts, block: Block): OperationId | null {
     let id = last(body, block);
     while (id !== null) {
         const op = body.row(id).operation;
-        if (!is<Scope>(op)) return is<Write>(op) && delivers(facts, id) ? id : null;
-        if (!delivers(facts, id)) return null;
+        if (!is<Scope>(op)) {return is<Write>(op) && delivers(facts, id) ? id : null;}
+        if (!delivers(facts, id)) {return null;}
         id = last(body, op.body);
     }
     return null;
@@ -50,9 +50,9 @@ function armSlot(body: Body, id: OperationId | null): SlotId | null {
 }
 
 function forwards(body: Body, op: Operation): SlotId | null {
-    if (is<Join>(op)) return input(body, op.parts, 0);
-    if (is<Widen>(op)) return is<Id<Slot>>(op.value) ? op.value : null;
-    if (is<Write>(op)) return is<Id<Slot>>(op.value) ? op.value : null;
+    if (is<Join>(op)) {return input(body, op.parts, 0);}
+    if (is<Widen>(op)) {return is<Id<Slot>>(op.value) ? op.value : null;}
+    if (is<Write>(op)) {return is<Id<Slot>>(op.value) ? op.value : null;}
     return is<Move>(op) ? wholeSlot(body, op.place) : null;
 }
 
@@ -61,40 +61,40 @@ function occupied(facts: Facts, write: OperationId): boolean {
     let found = false;
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const start = facts.pool.at(starts, i);
-        if (!is<Replace>(facts.starts.at(start).site) || !is<Possible>(facts.answers.at(start))) continue;
+        if (!is<Replace>(facts.starts.at(start).site) || !is<Possible>(facts.answers.at(start))) {continue;}
         const prior = facts.replaced.at(start);
-        if (prior === null || !is<Occupied>(facts.replacements.at(prior))) return false;
+        if (prior === null || !is<Occupied>(facts.replacements.at(prior))) {return false;}
         found = true;
     }
     return found;
 }
 
 export function equalStep(a: Step, b: Step): boolean {
-    if (is<FieldStep>(a)) return is<FieldStep>(b) && a.position === b.position;
-    if (is<SharedStep>(a)) return is<SharedStep>(b) && a.name === b.name;
-    if (is<ArmStep>(a)) return is<ArmStep>(b) && a.type.same(b.type);
-    if (is<TargetStep>(a)) return is<TargetStep>(b);
-    if (!is<ElementStep>(b)) return false;
+    if (is<FieldStep>(a)) {return is<FieldStep>(b) && a.position === b.position;}
+    if (is<SharedStep>(a)) {return is<SharedStep>(b) && a.name === b.name;}
+    if (is<ArmStep>(a)) {return is<ArmStep>(b) && a.type.same(b.type);}
+    if (is<TargetStep>(a)) {return is<TargetStep>(b);}
+    if (!is<ElementStep>(b)) {return false;}
     const left = a.index;
     const right = b.index;
-    if (is<Id<Slot>>(left)) return is<Id<Slot>>(right) && left.same(right);
+    if (is<Id<Slot>>(left)) {return is<Id<Slot>>(right) && left.same(right);}
     return !is<Id<Slot>>(right) && left.same(right);
 }
 
 // Widen can put the same active payload back under its existing tag.
 function sameStorage(body: Body, source: PlaceId, target: PlaceId): boolean {
-    if (source.same(target)) return true;
+    if (source.same(target)) {return true;}
     const from = body.place(source);
     const to = body.place(target);
     const root = from.root;
     const other = to.root;
-    if (!is<Id<Slot>>(root) || !is<Id<Slot>>(other) || !root.same(other)) return false;
-    if (from.steps.count < to.steps.count) return false;
+    if (!is<Id<Slot>>(root) || !is<Id<Slot>>(other) || !root.same(other)) {return false;}
+    if (from.steps.count < to.steps.count) {return false;}
     for (let i: uint32 = 0; i < from.steps.count; i += 1) {
         const step = body.step(body.at(from.steps, i));
         if (i < to.steps.count) {
-            if (!equalStep(step, body.step(body.at(to.steps, i)))) return false;
-        } else if (!is<ArmStep>(step)) return false;
+            if (!equalStep(step, body.step(body.at(to.steps, i)))) {return false;}
+        } else if (!is<ArmStep>(step)) {return false;}
     }
     return true;
 }
@@ -104,24 +104,24 @@ function sameStorage(body: Body, source: PlaceId, target: PlaceId): boolean {
 function touches(body: Body, source: PlaceId, changed: Subject): boolean {
     const from = body.place(source);
     const root = from.root;
-    if (!is<Id<Slot>>(root)) return true;
+    if (!is<Id<Slot>>(root)) {return true;}
     const place = is<Id<Place>>(changed) ? body.place(changed) : null;
     const slot = place === null ? (is<Id<Slot>>(changed) ? changed : null)
         : (is<Id<Slot>>(place.root) ? place.root : null);
-    if (slot === null) return false;
+    if (slot === null) {return false;}
     if (root.same(slot)) {
-        if (place === null) return true;
+        if (place === null) {return true;}
         for (let i: uint32 = 0; i < from.steps.count && i < place.steps.count; i += 1) {
             const left = body.step(body.at(from.steps, i));
             const right = body.step(body.at(place.steps, i));
-            if (equalStep(left, right)) continue;
+            if (equalStep(left, right)) {continue;}
             return !is<FieldStep>(left) || !is<FieldStep>(right);
         }
         return true;
     }
     for (let i: uint32 = 0; i < from.steps.count; i += 1) {
         const index = selector(body.step(body.at(from.steps, i)));
-        if (index !== null && index.same(slot)) return true;
+        if (index !== null && index.same(slot)) {return true;}
     }
     return false;
 }
@@ -129,14 +129,14 @@ function touches(body: Body, source: PlaceId, changed: Subject): boolean {
 function changes(body: Body, facts: Facts, source: PlaceId, uses: Run<Use>): boolean {
     for (let i: uint32 = 0; i < uses.count; i += 1) {
         const use = facts.uses.at(facts.pool.at(uses, i));
-        if (use.action.same(useRead) || use.action.same(useLend)) continue;
-        if (touches(body, source, use.subject)) return true;
+        if (use.action.same(useRead) || use.action.same(useLend)) {continue;}
+        if (touches(body, source, use.subject)) {return true;}
         // Consuming a read loan does not change its referent. A mutable
         // receiver or a captured mutable grant can change its backing.
-        if (use.access.read() || use.action.same(usePut)) continue;
+        if (use.access.read() || use.action.same(usePut)) {continue;}
         for (let j: uint32 = 0; j < use.support.count; j += 1) {
             const support = facts.supports.at(facts.pool.at(use.support, j));
-            if (support.access.mutable() && touches(body, source, support.backing)) return true;
+            if (support.access.mutable() && touches(body, source, support.backing)) {return true;}
         }
     }
     return false;
@@ -149,24 +149,24 @@ function cleanupChanges(body: Body, facts: Facts, source: PlaceId, id: Operation
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const start = facts.pool.at(starts, i);
         const site = facts.starts.at(start).site;
-        if (is<Edge>(site) && (site.way.same(wayFailed) || site.way.same(wayClosed) || site.way.same(wayLeft))) continue;
-        if (!is<Edge | Replace | Shorten>(site)) continue;
+        if (is<Edge>(site) && (site.way.same(wayFailed) || site.way.same(wayClosed) || site.way.same(wayLeft))) {continue;}
+        if (!is<Edge | Replace | Shorten>(site)) {continue;}
         const answer = facts.answers.at(start);
-        if (!is<Possible>(answer)) continue;
+        if (!is<Possible>(answer)) {continue;}
         const first = facts.routes.at(answer.route).first;
-        if (first === null) continue;
+        if (first === null) {continue;}
         let todo = new IdList<Action>();
         todo.append(first);
         while (todo.count() !== 0) {
             const action = todo.pop();
-            if (changes(body, facts, source, facts.actionUses.at(action))) return true;
+            if (changes(body, facts, source, facts.actionUses.at(action))) {return true;}
             const row = facts.actions.at(action);
             const choice = row.work;
             if (is<Select>(choice)) {
-                if (choice.yes !== null) todo.append(choice.yes);
-                if (choice.no !== null) todo.append(choice.no);
+                if (choice.yes !== null) {todo.append(choice.yes);}
+                if (choice.no !== null) {todo.append(choice.no);}
             }
-            if (row.then !== null) todo.append(row.then);
+            if (row.then !== null) {todo.append(row.then);}
         }
     }
     return false;
@@ -199,7 +199,7 @@ class Passage {
 
     stable(body: Body, facts: Facts, place: PlaceId, id: OperationId): boolean {
         const row = facts.operations.at(id);
-        if (!row.outcome.reached) return true;
+        if (!row.outcome.reached) {return true;}
         return !changes(body, facts, place, row.uses) && !cleanupChanges(body, facts, place, id);
     }
 
@@ -208,12 +208,12 @@ class Passage {
         while (rowCount(pending) !== 0) {
             const block = popRow(pending);
             const end = last(body, block);
-            if (end === null || !facts.operations.at(end).outcome.completes) continue;
+            if (end === null || !facts.operations.at(end).outcome.completes) {continue;}
             for (let i: uint32 = 0; i < block.count; i += 1) {
                 const next = body.operation(block, i);
-                if (!this.stable(body, facts, place, next)) return false;
+                if (!this.stable(body, facts, place, next)) {return false;}
                 const children = blocksOf(body.row(next).operation);
-                for (let j: uint32 = 0; j < rowCount(children); j += 1) appendRow(pending, rowAt(children, j));
+                for (let j: uint32 = 0; j < rowCount(children); j += 1) {appendRow(pending, rowAt(children, j));}
             }
         }
         return true;
@@ -263,17 +263,17 @@ class Links {
                 const prior = this.makers.at(slot.position);
                 this.makers.replace(slot.position, prior === 0 ? i + 1 : 0xffff_ffff);
             }
-            if (is<Call>(op)) this.append(body, id, op);
+            if (is<Call>(op)) {this.append(body, id, op);}
         }
         for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
             const id = new Id<OperationRow>(i);
             const op = body.row(id).operation;
-            if (is<Choose>(op)) this.choice(body, facts, id, op);
+            if (is<Choose>(op)) {this.choice(body, facts, id, op);}
         }
     }
 
     private source(slot: SlotId | null): OperationId | null {
-        if (slot === null) return null;
+        if (slot === null) {return null;}
         const maker = this.makers.at(slot.position);
         return maker === 0 || maker === 0xffff_ffff ? null : new Id<OperationRow>(maker - 1);
     }
@@ -281,28 +281,28 @@ class Links {
     private choice(this: mut<Links>, body: Body, facts: Facts, id: OperationId, op: Choose): void {
         const yes = armSlot(body, store(body, facts, op.yes));
         const no = armSlot(body, store(body, facts, op.no));
-        if (yes !== null && no !== null && !yes.same(no)) return;
+        if (yes !== null && no !== null && !yes.same(no)) {return;}
         const slot = yes ?? no;
-        if (slot === null || !isTemporary(body.slot(slot))) return;
+        if (slot === null || !isTemporary(body.slot(slot))) {return;}
         if (yes === null || no === null) {
             const other = last(body, yes === null ? op.yes : op.no);
-            if (other === null || delivers(facts, other)) return;
+            if (other === null || delivers(facts, other)) {return;}
         }
         this.makers.replace(slot.position, id.position + 1);
     }
 
     private append(this: mut<Links>, body: Body, id: OperationId, call: Call): void {
         const target = call.target;
-        if (!is<MachineTarget>(target) || !is<ListAction>(target.operation)) return;
-        if (!is<Append | AppendOwned | Push>(target.operation.action)) return;
+        if (!is<MachineTarget>(target) || !is<ListAction>(target.operation)) {return;}
+        if (!is<Append | AppendOwned | Push>(target.operation.action)) {return;}
         const loan = this.source(input(body, call.inputs, 0));
-        if (loan === null) return;
+        if (loan === null) {return;}
         const access = body.row(loan).operation;
-        if (!is<Borrow>(access)) return;
+        if (!is<Borrow>(access)) {return;}
         const list = wholeSlot(body, access.place);
-        if (list === null || !isTemporary(body.slot(list))) return;
+        if (list === null || !isTemporary(body.slot(list))) {return;}
         const prior = this.source(list);
-        if (prior === null) return;
+        if (prior === null) {return;}
         this.previous.replace(id.position, prior.position + 1);
         const fills = this.fills.at(list.position);
         this.fills.replace(list.position, fills + 1);
@@ -310,14 +310,14 @@ class Links {
     }
 
     private direct(this: mut<Links>, facts: mut<Facts>, ids: mut<IdList<PrefixSource>>, id: OperationId | null): void {
-        if (id === null) return;
+        if (id === null) {return;}
         this.todo.append(id);
         ids.append(facts.sources.add(new Direct(id)));
     }
 
     private arm(this: mut<Links>, facts: mut<Facts>, ids: mut<IdList<PrefixSource>>, choice: OperationId,
         yes: boolean, id: OperationId | null): void {
-        if (id === null) return;
+        if (id === null) {return;}
         this.todo.append(id);
         ids.append(facts.sources.add(new Arm(choice, yes, id)));
     }
@@ -332,7 +332,7 @@ class Links {
             this.arm(facts, ids, id, false, no);
         } else if (is<Call>(op)) {
             const prior = this.previous.at(id.position);
-            if (prior !== 0) this.direct(facts, ids, new Id<OperationRow>(prior - 1));
+            if (prior !== 0) {this.direct(facts, ids, new Id<OperationRow>(prior - 1));}
             const target = op.target;
             if (this.spread(body, id, op) !== null || readPart(target)) {
                 const arg: uint32 = readPart(target) ? 0 : 2;
@@ -342,7 +342,7 @@ class Links {
         } else {
             const slot = forwards(body, op);
             const source = this.source(slot);
-            if (slot !== null && isTemporary(body.slot(slot))) this.direct(facts, ids, source);
+            if (slot !== null && isTemporary(body.slot(slot))) {this.direct(facts, ids, source);}
         }
         return facts.pool.run(ids);
     }
@@ -351,19 +351,19 @@ class Links {
     // slice, an owned append, or a spread after leading items cannot give.
     private spread(body: Body, id: OperationId, call: Call): PlaceId | null {
         const target = call.target;
-        if (!borrowedSpread(target)) return null;
+        if (!borrowedSpread(target)) {return null;}
         const before = this.previous.at(id.position);
-        if (before === 0) return null;
+        if (before === 0) {return null;}
         const build = body.row(new Id<OperationRow>(before - 1)).operation;
-        if (!is<ArrayBuild>(build) || build.elements.count !== 0) return null;
+        if (!is<ArrayBuild>(build) || build.elements.count !== 0) {return null;}
         const view = this.source(input(body, call.inputs, 2));
-        if (view === null) return null;
+        if (view === null) {return null;}
         const part = body.row(view).operation;
-        if (!is<Call>(part) || part.inputs.count !== 1) return null;
+        if (!is<Call>(part) || part.inputs.count !== 1) {return null;}
         const method = part.target;
-        if (!readPart(method)) return null;
+        if (!readPart(method)) {return null;}
         const loan = this.source(input(body, part.inputs, 0));
-        if (loan === null) return null;
+        if (loan === null) {return null;}
         const source = body.row(loan).operation;
         return is<Borrow>(source) && source.access.read() ? source.place : null;
     }
@@ -371,59 +371,59 @@ class Links {
     // Compound assignment holds the destination through a temporary loan.
     private original(body: Body, place: PlaceId): PlaceId {
         const slot = behind(body, place);
-        if (slot === null || !isTemporary(body.slot(slot))) return place;
+        if (slot === null || !isTemporary(body.slot(slot))) {return place;}
         const id = this.source(slot);
-        if (id === null) return place;
+        if (id === null) {return place;}
         const op = body.row(id).operation;
         return is<Borrow>(op) ? op.place : place;
     }
 
     private supplier(body: Body, pending: mut<IdList<OperationRow>>, slot: SlotId | null): void {
-        if (slot === null || !isTemporary(body.slot(slot))) return;
+        if (slot === null || !isTemporary(body.slot(slot))) {return;}
         const id = this.source(slot);
-        if (id !== null) pending.append(id);
+        if (id !== null) {pending.append(id);}
     }
 
     // Follow only the value supplied as another part. An independent call
     // can observe the old place and finish before this construction takes it.
     private repeated(body: Body, facts: Facts, place: PlaceId, op: Operation): boolean {
-        if (!is<Join>(op) && !(is<Call>(op) && borrowedSpread(op.target))) return false;
+        if (!is<Join>(op) && !(is<Call>(op) && borrowedSpread(op.target))) {return false;}
         let pending = new IdList<OperationRow>();
         if (is<Join>(op)) {
-            for (let i: uint32 = 1; i < op.parts.count; i += 1) this.supplier(body, pending, input(body, op.parts, i));
-        } else if (is<Call>(op)) this.supplier(body, pending, input(body, op.inputs, 2));
+            for (let i: uint32 = 1; i < op.parts.count; i += 1) {this.supplier(body, pending, input(body, op.parts, i));}
+        } else if (is<Call>(op)) {this.supplier(body, pending, input(body, op.inputs, 2));}
         const source = this.original(body, place);
         while (pending.count() !== 0) {
             const part = body.row(pending.pop()).operation;
             const from = is<Copy>(part) ? part.place : is<Borrow>(part) ? part.place : is<Move>(part) ? part.place : null;
             if (from !== null) {
-                if (sameStorage(body, this.original(body, from), source)) return true;
+                if (sameStorage(body, this.original(body, from), source)) {return true;}
                 this.supplier(body, pending, wholeSlot(body, from));
             } else if (is<Choose>(part)) {
                 const yes = store(body, facts, part.yes);
                 const no = store(body, facts, part.no);
-                if (yes !== null) pending.append(yes);
-                if (no !== null) pending.append(no);
+                if (yes !== null) {pending.append(yes);}
+                if (no !== null) {pending.append(no);}
             } else if (is<Call>(part)) {
                 const target = part.target;
                 if (readPart(target)) {
                     this.supplier(body, pending, input(body, part.inputs, 0));
                 }
-            } else if (is<Write | Widen>(part)) this.supplier(body, pending, forwards(body, part));
+            } else if (is<Write | Widen>(part)) {this.supplier(body, pending, forwards(body, part));}
         }
         return false;
     }
 
     unchanged(body: Body, facts: Facts, place: PlaceId, read: OperationId, write: OperationId): boolean {
-        if (!facts.operations.at(read).outcome.completes || cleanupChanges(body, facts, place, read)) return false;
+        if (!facts.operations.at(read).outcome.completes || cleanupChanges(body, facts, place, read)) {return false;}
         let id = this.passage.next(read);
         while (id !== null) {
-            if (id.same(write)) return true;
-            if (!this.passage.stable(body, facts, place, id)) return false;
+            if (id.same(write)) {return true;}
+            if (!this.passage.stable(body, facts, place, id)) {return false;}
             const op = body.row(id).operation;
-            if (is<Choose | Scope | Protect | Loop | Advance>(op) && !this.passage.nested(body, facts, place, op)) return false;
+            if (is<Choose | Scope | Protect | Loop | Advance>(op) && !this.passage.nested(body, facts, place, op)) {return false;}
             // Only the linked construction on this arm can take this prefix.
-            if (this.seen.at(id.position) === write.position + 1 && this.repeated(body, facts, place, op)) return false;
+            if (this.seen.at(id.position) === write.position + 1 && this.repeated(body, facts, place, op)) {return false;}
             id = this.passage.next(id);
         }
         return false;
@@ -433,16 +433,16 @@ class Links {
         const op = body.row(id).operation;
         const place = is<Copy>(op) && body.row(id).origin.role.same(roleImplicitCopy) ? op.place
             : is<Call>(op) ? this.spread(body, id, op) : null;
-        if (place === null) return false;
+        if (place === null) {return false;}
         const dest = body.row(write).operation;
-        if (!is<Write>(dest) || !sameStorage(body, place, dest.place) || !occupied(facts, write)) return false;
+        if (!is<Write>(dest) || !sameStorage(body, place, dest.place) || !occupied(facts, write)) {return false;}
         return this.unchanged(body, facts, place, id, write);
     }
 
     link(this: mut<Links>, body: Body, facts: mut<Facts>, write: OperationId, value: Taken): Run<Prefix> {
-        if (!is<Id<Slot>>(value) || !isTemporary(body.slot(value))) return new Run<Prefix>(0, 0);
+        if (!is<Id<Slot>>(value) || !isTemporary(body.slot(value))) {return new Run<Prefix>(0, 0);}
         const source = this.source(value);
-        if (source === null) return new Run<Prefix>(0, 0);
+        if (source === null) {return new Run<Prefix>(0, 0);}
         this.todo.clear();
         this.todo.append(source);
         let found = false;
@@ -450,11 +450,11 @@ class Links {
         const start = facts.sources.count();
         for (let i: uint32 = 0; i < this.todo.count(); i += 1) {
             const id = this.todo.at(i);
-            if (this.seen.at(id.position) === write.position + 1) continue;
+            if (this.seen.at(id.position) === write.position + 1) {continue;}
             this.seen.replace(id.position, write.position + 1);
             const op = body.row(id).operation;
-            if (is<Join>(op)) found = true;
-            if (is<Call>(op) && this.spread(body, id, op) !== null) found = true;
+            if (is<Join>(op)) {found = true;}
+            if (is<Call>(op) && this.spread(body, id, op) !== null) {found = true;}
             const result = filled(body, op);
             if (result !== null && this.uses.at(result.position) !== this.fills.at(result.position) + 1) {
                 found = false;
@@ -464,8 +464,8 @@ class Links {
             const give = this.gives(body, facts, id, write);
             ids.append(facts.prefixes.add(new Prefix(id, sources, give)));
         }
-        if (found) return facts.pool.run(ids);
-        while (facts.sources.count() > start) facts.sources.pop();
+        if (found) {return facts.pool.run(ids);}
+        while (facts.sources.count() > start) {facts.sources.pop();}
         while (ids.count() !== 0) {
             ids.pop();
             facts.prefixes.pop();

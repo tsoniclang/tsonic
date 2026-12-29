@@ -20,11 +20,11 @@ const owners = new Map([
 ]);
 
 function numeric(type) {
-    if (!type) return false;
-    if (ts.isConditionalExpression(type)) return numeric(type.whenTrue) && numeric(type.whenFalse);
-    if (ts.isStringLiteralLike(type)) return /^(?:[iu](?:8|16|32|64|size)|f(?:32|64))$/.test(type.text);
-    if (ts.isPropertyAccessExpression(type)) return type.name.text === "name" && ts.isIdentifier(type.expression) && type.expression.text === "to";
-    if (!ts.isCallExpression(type) || !ts.isIdentifier(type.expression) || type.expression.text !== "concat") return false;
+    if (!type) {return false;}
+    if (ts.isConditionalExpression(type)) {return numeric(type.whenTrue) && numeric(type.whenFalse);}
+    if (ts.isStringLiteralLike(type)) {return /^(?:[iu](?:8|16|32|64|size)|f(?:32|64))$/.test(type.text);}
+    if (ts.isPropertyAccessExpression(type)) {return type.name.text === "name" && ts.isIdentifier(type.expression) && type.expression.text === "to";}
+    if (!ts.isCallExpression(type) || !ts.isIdentifier(type.expression) || type.expression.text !== "concat") {return false;}
     const [prefix, width] = type.arguments;
     return type.arguments.length === 2 && ts.isStringLiteralLike(prefix) && /^[iu]$/.test(prefix.text)
         && ts.isIdentifier(width) && width.text === "width";
@@ -32,21 +32,21 @@ function numeric(type) {
 
 function construction(allow, name, args) {
     const files = owners.get(name);
-    if (files) allow(name, files);
+    if (files) {allow(name, files);}
     if (name === "Address") {
-        if (args[2]?.kind !== ts.SyntaxKind.TrueKeyword) allow("raw Address", raw);
-        if (args[2]?.kind !== ts.SyntaxKind.FalseKeyword) allow("reference Address", reference);
+        if (args[2]?.kind !== ts.SyntaxKind.TrueKeyword) {allow("raw Address", raw);}
+        if (args[2]?.kind !== ts.SyntaxKind.FalseKeyword) {allow("reference Address", reference);}
     }
-    if (name === "Cast") assert.ok(numeric(args[1]), "Cast requires a numeric destination");
+    if (name === "Cast") {assert.ok(numeric(args[1]), "Cast requires a numeric destination");}
 }
 
 function names(tree) {
     const result = new Map();
     for (const entry of tree.statements) {
-        if (!ts.isImportDeclaration(entry)) continue;
+        if (!ts.isImportDeclaration(entry)) {continue;}
         const bindings = entry.importClause?.namedBindings;
-        if (!bindings || !ts.isNamedImports(bindings)) continue;
-        for (const name of bindings.elements) result.set(name.name.text, (name.propertyName ?? name.name).text);
+        if (!bindings || !ts.isNamedImports(bindings)) {continue;}
+        for (const name of bindings.elements) {result.set(name.name.text, (name.propertyName ?? name.name).text);}
     }
     return result;
 }
@@ -81,16 +81,16 @@ function inspect(tree) {
             construction(allow, name, node.arguments ?? []);
         }
         if (ts.isPropertyAccessExpression(node)) {
-            if (node.name.text === "markReference") allow("markReference", ["tree/tree", "routine"]);
-            if (node.name.text === "bindElement") allow("bindElement", ["body"]);
+            if (node.name.text === "markReference") {allow("markReference", ["tree/tree", "routine"]);}
+            if (node.name.text === "bindElement") {allow("bindElement", ["body"]);}
         }
         if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
-            if (/^cast(?:_mut|_const)?$/.test(node.text)) allow("pointer method", ["values/union"]);
+            if (/^cast(?:_mut|_const)?$/.test(node.text)) {allow("pointer method", ["values/union"]);}
             if (/&raw\b|\.cast(?:_mut|_const)?\b|\bas\s+\*(?:mut|const)\b/.test(node.text)) {
                 if (node.text === "pointer.cast" && (file === "emit/adapters/runtime" || file === "printer/runtime")
                     && ts.isBinaryExpression(node.parent)
-                    && [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(node.parent.operatorToken.kind)) return;
-                if (file === "printer/runtime" && runtimeCasts.has(node.text)) return;
+                    && [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(node.parent.operatorToken.kind)) {return;}
+                if (file === "printer/runtime" && runtimeCasts.has(node.text)) {return;}
                 allow("pointer spelling", ["printer/code", "printer/names", "printer/statement", "printer/step", "printer/parts"]);
             }
         }
@@ -104,9 +104,9 @@ export function checkAccess(files, choices) {
     for (const [file, text] of files) {
         const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
         for (const row of tree.statements) {
-            if (ts.isClassDeclaration(row) && row.name && choices.get(row.name.text) === file) declarations.set(row.name.text, file);
+            if (ts.isClassDeclaration(row) && row.name && choices.get(row.name.text) === file) {declarations.set(row.name.text, file);}
         }
         inspect(tree);
     }
-    for (const [name, file] of choices) assert.equal(declarations.get(name), file, file + " must declare " + name);
+    for (const [name, file] of choices) {assert.equal(declarations.get(name), file, file + " must declare " + name);}
 }

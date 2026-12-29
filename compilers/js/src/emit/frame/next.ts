@@ -12,13 +12,13 @@ export function directNext(code: Verified, operation: OperationId): OperationId 
     for (let position: uint32 = 0; position < starts.count; position += 1) {
         const id = code.at(starts, position);
         const site = code.start(id).site;
-        if (!is<Edge>(site) || !site.way.same(wayCompleted)) continue;
+        if (!is<Edge>(site) || !site.way.same(wayCompleted)) {continue;}
         const answer = code.answer(id);
-        if (!is<Possible>(answer)) continue;
+        if (!is<Possible>(answer)) {continue;}
         const route = code.route(answer.route);
         const to = route.to;
-        if (route.first !== null || !is<Next>(to)) return null;
-        if (next !== null && !next.same(to.operation)) return null;
+        if (route.first !== null || !is<Next>(to)) {return null;}
+        if (next !== null && !next.same(to.operation)) {return null;}
         next = to.operation;
     }
     return next;

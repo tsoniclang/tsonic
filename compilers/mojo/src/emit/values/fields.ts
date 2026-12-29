@@ -29,7 +29,7 @@ export function scheduledBox(link: Link, union: TypeId): boolean {
 }
 
 export function boxedType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
-    if (scheduledBox(link, union)) return armType(link, arm);
+    if (scheduledBox(link, union)) {return armType(link, arm);}
     const owner = link.library("std.memory", "OwnedPointer");
     const inner = valueType(link, arm);
     return typeOf1(link, owner, inner);
@@ -42,9 +42,9 @@ export function fieldValue(link: mut<Link>, value: ExpressionId, arm: TypeId): E
 
 // A projected place needs a pointer only when the arm does not carry the whole read by itself.
 export function readField(link: mut<Link>, arm: TypeId, place: ExpressionId): ExpressionId {
-    if (loanForm(link.program, arm, false).whole) return place;
+    if (loanForm(link.program, arm, false).whole) {return place;}
     const row = link.tree.expressions.at(place);
-    if (is<Load>(row) && row.change !== null && row.change === false) return row.pointer;
+    if (is<Load>(row) && row.change !== null && row.change === false) {return row.pointer;}
     const pointer = link.tree.expressions.add(intrinsicPointer);
     const input = named(link.tree, "to", place);
     return invoke1(link.tree, pointer, input);
@@ -56,15 +56,15 @@ export function makeFields(link: mut<Link>, union: TypeId, form: Id<Type>, arm: 
     inputs.append(integer(link.tree, tag));
     for (let i: uint32 = 0; i < link.program.types.memberCount(union); i += 1) {
         const type = link.program.types.member(union, i);
-        if (absence(link.program, type)) continue;
+        if (absence(link.program, type)) {continue;}
         // A consumed absent owner supplies its None once, to the first empty field.
-        if (tag === 0 && inputs.count() === 1) inputs.append(item);
-        else if (!arm.same(type)) inputs.append(link.tree.expressions.add(absent));
+        if (tag === 0 && inputs.count() === 1) {inputs.append(item);}
+        else if (!arm.same(type)) {inputs.append(link.tree.expressions.add(absent));}
         else if (bare(link, item)) {
             const width = valueType(link, arm);
             const callee = typeValue(link.tree, width);
             inputs.append(invoke1(link.tree, callee, item));
-        } else inputs.append(item);
+        } else {inputs.append(item);}
     }
     const constructor = typeValue(link.tree, form);
     return invoke(link.tree, constructor, inputs);

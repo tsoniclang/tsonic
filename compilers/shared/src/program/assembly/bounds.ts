@@ -24,8 +24,8 @@ import type { Program } from "../rows/program.js";
 
 function matchesIndex(body: Body, step: ElementStep, operand: Operand): boolean {
     const index = step.index;
-    if (!is<Id<Slot>>(index)) return is<Id<Constant>>(operand) && index.same(operand);
-    if (!is<Id<Place>>(operand)) return false;
+    if (!is<Id<Slot>>(index)) {return is<Id<Constant>>(operand) && index.same(operand);}
+    if (!is<Id<Place>>(operand)) {return false;}
     const slot = wholeSlot(body, operand);
     return slot !== null && slot.same(index);
 }
@@ -33,18 +33,18 @@ function matchesIndex(body: Body, step: ElementStep, operand: Operand): boolean 
 function sameCollection(body: Body, counted: Place, place: Place, depth: uint32): boolean {
     const root = place.root;
     const other = counted.root;
-    if (is<Id<Slot>>(root) ? !is<Id<Slot>>(other) || !root.same(other) : is<Id<Slot>>(other) || !root.same(other)) return false;
-    if (counted.steps.count !== depth) return false;
+    if (is<Id<Slot>>(root) ? !is<Id<Slot>>(other) || !root.same(other) : is<Id<Slot>>(other) || !root.same(other)) {return false;}
+    if (counted.steps.count !== depth) {return false;}
     for (let i: uint32 = 0; i < depth; i += 1) {
         const a = body.step(body.at(place.steps, i));
         const b = body.step(body.at(counted.steps, i));
-        if (!stepType(a).same(stepType(b)) || !equalStep(a, b)) return false;
+        if (!stepType(a).same(stepType(b)) || !equalStep(a, b)) {return false;}
     }
     return true;
 }
 
 function unsignedConstant(program: Program, id: ConstantId): uint32 | null {
-    if (id.position >= program.values()) return null;
+    if (id.position >= program.values()) {return null;}
     const value = program.value(id);
     return is<ScalarConstant>(value) && value.value.kind.same(kindUInt32) ? value.value.bits.word3 : null;
 }
@@ -75,17 +75,17 @@ class ProjectionChecks implements InputSink {
 
     private counted(id: OperationId, length: PlaceId, place: Place, depth: uint32): boolean {
         const slot = wholeSlot(this.body, length);
-        if (slot === null) return false;
+        if (slot === null) {return false;}
         const source = this.fillers.source(slot);
-        if (source === null || !this.before(source, id)) return false;
+        if (source === null || !this.before(source, id)) {return false;}
         const op = this.body.row(source).operation;
-        if (!is<Call>(op) || op.inputs.count !== 1) return false;
+        if (!is<Call>(op) || op.inputs.count !== 1) {return false;}
         const target = op.target;
-        if (!is<MachineTarget>(target) || !is<ListAction>(target.operation) || !is<Len>(target.operation.action)) return false;
+        if (!is<MachineTarget>(target) || !is<ListAction>(target.operation) || !is<Len>(target.operation.action)) {return false;}
         const receiver = this.body.taken(this.body.at(op.inputs, 0));
-        if (!is<Id<Slot>>(receiver)) return false;
+        if (!is<Id<Slot>>(receiver)) {return false;}
         const loan = this.fillers.loan(receiver);
-        if (loan === null) return false;
+        if (loan === null) {return false;}
         const base = this.body.place(loan.place);
         return target.type.same(base.type) && sameCollection(this.body, base, place, depth);
     }
@@ -94,16 +94,16 @@ class ProjectionChecks implements InputSink {
         const program: borrow<Program> = this.program;
         const fixed = program.types.kind(type).same(kindArray);
         if (is<Id<Slot>>(index)) {
-            if (index.position >= this.body.slotCount()) return false;
+            if (index.position >= this.body.slotCount()) {return false;}
             const op = this.fillers.only(index);
             const root = place.root;
             return is<Advance>(op) && is<Element>(op.item) && is<Id<Slot>>(root) && root.same(op.source)
                 && depth === 1 && is<TargetStep>(this.body.step(this.body.at(place.steps, 0)));
         }
         const n = unsignedConstant(program, index);
-        if (n === null) return false;
+        if (n === null) {return false;}
         // A list or slice with a default needs a proof in the arm of each use.
-        if (!fixed) return true;
+        if (!fixed) {return true;}
         const limit = program.types.size(program.types.extent(type));
         return limit !== null && n < limit;
     }
@@ -111,22 +111,22 @@ class ProjectionChecks implements InputSink {
     element(place: Place, depth: uint32, type: TypeId, step: ElementStep): boolean {
         const program: borrow<Program> = this.program;
         const kind = program.types.kind(type);
-        if (!kind.same(kindArray) && !lengthVaries(kind)) return false;
-        if (!program.types.argument(type, 0).same(step.type)) return false;
+        if (!kind.same(kindArray) && !lengthVaries(kind)) {return false;}
+        if (!program.types.argument(type, 0).same(step.type)) {return false;}
         const bound = step.bound;
-        if (bound === null) return this.known(place, depth, type, step.index);
+        if (bound === null) {return this.known(place, depth, type, step.index);}
         const index = step.index;
         if (is<Id<Slot>>(index)) {
-            if (index.position >= this.body.slotCount() || !program.types.kind(this.body.slot(index).type).same(kindUInt32)) return false;
-        } else if (unsignedConstant(program, index) === null) return false;
-        if (bound >= this.body.operationCount()) return false;
+            if (index.position >= this.body.slotCount() || !program.types.kind(this.body.slot(index).type).same(kindUInt32)) {return false;}
+        } else if (unsignedConstant(program, index) === null) {return false;}
+        if (bound >= this.body.operationCount()) {return false;}
         const id = new Id<OperationRow>(bound);
         const op = this.body.row(id).operation;
-        if (!is<Bound>(op) || !op.comparison.same(below) || !matchesIndex(this.body, step, op.index)) return false;
+        if (!is<Bound>(op) || !op.comparison.same(below) || !matchesIndex(this.body, step, op.index)) {return false;}
         const length = op.length;
-        if (lengthVaries(kind)) return is<Id<Place>>(length) && this.counted(id, length, place, depth);
+        if (lengthVaries(kind)) {return is<Id<Place>>(length) && this.counted(id, length, place, depth);}
         const size = program.types.size(program.types.extent(type));
-        if (size === null || !is<Id<Constant>>(length)) return false;
+        if (size === null || !is<Id<Constant>>(length)) {return false;}
         const limit = unsignedConstant(program, length);
         return limit !== null && limit === size;
     }
@@ -139,22 +139,22 @@ class ProjectionChecks implements InputSink {
             const op = this.body.row(owner).operation;
             const yes = this.outline.inside(owner) === block;
             block = this.outline.spot(owner).block;
-            if (!is<Choose>(op) || !yes) continue;
+            if (!is<Choose>(op) || !yes) {continue;}
             const test = op.test;
-            if (!is<Id<Place>>(test)) continue;
+            if (!is<Id<Place>>(test)) {continue;}
             const slot = wholeSlot(this.body, test);
-            if (slot === null) continue;
+            if (slot === null) {continue;}
             const id = this.fillers.source(slot);
-            if (id === null || !this.before(id, owner)) continue;
+            if (id === null || !this.before(id, owner)) {continue;}
             const check = this.body.row(id).operation;
             const n = unsignedConstant(this.program, index);
-            if (n === null) return false;
-            if (!is<Compare>(check) || !check.relation.same(relationLess)) continue;
+            if (n === null) {return false;}
+            if (!is<Compare>(check) || !check.relation.same(relationLess)) {continue;}
             const left = check.left;
             const right = check.right;
-            if (!is<Id<Constant>>(left) || !is<Id<Place>>(right)) continue;
+            if (!is<Id<Constant>>(left) || !is<Id<Place>>(right)) {continue;}
             const at = unsignedConstant(this.program, left);
-            if (at !== null && at === n && this.counted(id, right, place, depth)) return true;
+            if (at !== null && at === n && this.counted(id, right, place, depth)) {return true;}
         }
         return false;
     }
@@ -167,17 +167,17 @@ class ProjectionChecks implements InputSink {
         const steps = place.steps;
         for (let i: uint32 = 0; i < steps.count; i += 1) {
             const step = this.body.step(this.body.at(steps, i));
-            if (!is<ElementStep>(step)) continue;
+            if (!is<ElementStep>(step)) {continue;}
             const bound = step.bound;
             const index = step.index;
             if (bound !== null) {
-                if (!this.before(new Id<OperationRow>(bound), this.use)) this.valid = false;
+                if (!this.before(new Id<OperationRow>(bound), this.use)) {this.valid = false;}
             } else if (is<Id<Slot>>(index)) {
                 const source = this.fillers.source(index);
-                if (source !== null && is<Advance>(this.body.row(source).operation) && !this.before(source, this.use)) this.valid = false;
+                if (source !== null && is<Advance>(this.body.row(source).operation) && !this.before(source, this.use)) {this.valid = false;}
             } else {
                 const base = collectionType(this.program, this.body, place, i);
-                if (lengthVaries(this.program.types.kind(base)) && !this.present(place, i, index)) this.valid = false;
+                if (lengthVaries(this.program.types.kind(base)) && !this.present(place, i, index)) {this.valid = false;}
             }
         }
     }
@@ -187,21 +187,21 @@ class ProjectionChecks implements InputSink {
             const id = new Id<OperationRow>(i);
             this.use = id;
             visitInputs(this, body.rows, body.row(id).operation);
-            if (!this.valid) return false;
+            if (!this.valid) {return false;}
         }
         return true;
     }
 }
 
 function collectionType(program: Program, body: Body, place: Place, depth: uint32): TypeId {
-    if (depth !== 0) return stepType(body.step(body.at(place.steps, depth - 1)));
+    if (depth !== 0) {return stepType(body.step(body.at(place.steps, depth - 1)));}
     const root = place.root;
     return is<Id<Slot>>(root) ? body.slot(root).type : program.constant(root).type;
 }
 
 function member(program: Program, type: TypeId, part: TypeId): boolean {
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-        if (program.types.member(type, i).same(part)) return true;
+        if (program.types.member(type, i).same(part)) {return true;}
     }
     return false;
 }
@@ -210,21 +210,21 @@ function member(program: Program, type: TypeId, part: TypeId): boolean {
 // the same public field with this name at the stated layout position.
 function shared(program: Program, body: Body, type: TypeId, step: SharedStep): boolean {
     const count = program.types.memberCount(type);
-    if (step.fields.count === 0 || step.fields.count > count || !fits(step.fields.first, step.fields.count, body.rows.pool.count())) return false;
+    if (step.fields.count === 0 || step.fields.count > count || !fits(step.fields.first, step.fields.count, body.rows.pool.count())) {return false;}
     let members = new PairIndex();
-    for (let i: uint32 = 0; i < count; i += 1) members.insert(program.types.member(type, i).position, 0, i + 1);
+    for (let i: uint32 = 0; i < count; i += 1) {members.insert(program.types.member(type, i).position, 0, i + 1);}
     for (let i: uint32 = 0; i < step.fields.count; i += 1) {
         const id = body.at(step.fields, i);
-        if (id.position >= body.rows.members.count()) return false;
+        if (id.position >= body.rows.members.count()) {return false;}
         const item = body.member(id);
         const available = members.lookup(item.member.position, 0);
-        if (available === null || available === 0) return false;
+        if (available === null || available === 0) {return false;}
         members.replaceAt(available - 1, 0);
         const fields = program.fieldsOf(item.member);
         const position = item.position;
-        if (fields === null || position === null || position >= fields.count) return false;
+        if (fields === null || position === null || position >= fields.count) {return false;}
         const field = program.field(program.at(fields, position));
-        if (field.restricted || !field.content.owned() || field.name !== step.name || !field.type.same(step.type)) return false;
+        if (field.restricted || !field.content.owned() || field.name !== step.name || !field.type.same(step.type)) {return false;}
     }
     return true;
 }
@@ -233,14 +233,14 @@ function shared(program: Program, body: Body, type: TypeId, step: SharedStep): b
 // field and a field owned by the wrong type both invalidate the path.
 function loanField(program: Program, type: TypeId, step: FieldStep): boolean | null {
     const fields = program.fieldsOf(type);
-    if (fields === null || step.position >= fields.count) return null;
+    if (fields === null || step.position >= fields.count) {return null;}
     const field = program.field(program.at(fields, step.position));
-    if (!step.type.same(field.type)) return null;
+    if (!step.type.same(field.type)) {return null;}
     return !field.content.owned();
 }
 
 function validPayload(program: Program, type: TypeId, step: ArmStep | SharedStep, body: Body): boolean {
-    if (is<SharedStep>(step)) return shared(program, body, type, step);
+    if (is<SharedStep>(step)) {return shared(program, body, type, step);}
     const kind = program.types.kind(type);
     return kind.same(kindUnion) && member(program, type, step.type);
 }
@@ -252,32 +252,32 @@ export function validPlaces(program: Program, body: Body): boolean {
     for (let i: uint32 = 0; i < body.rows.places.count(); i += 1) {
         const place = body.place(new Id<Place>(i));
         const root = place.root;
-        if (is<Id<Slot>>(root) ? root.position >= body.slotCount() : root.position >= program.constants()) return false;
+        if (is<Id<Slot>>(root) ? root.position >= body.slotCount() : root.position >= program.constants()) {return false;}
         let type = collectionType(program, body, place, 0);
-        if (type.position >= program.types.count()) return false;
+        if (type.position >= program.types.count()) {return false;}
         let loan = is<Id<Slot>>(root) && !body.slot(root).content.owned();
         const steps = place.steps;
-        if (!fits(steps.first, steps.count, body.rows.pool.count())) return false;
+        if (!fits(steps.first, steps.count, body.rows.pool.count())) {return false;}
         for (let j: uint32 = 0; j < steps.count; j += 1) {
             const id = body.at(steps, j);
-            if (id.position >= body.rows.steps.count()) return false;
+            if (id.position >= body.rows.steps.count()) {return false;}
             const step: Step = body.step(id);
-            if (stepType(step).position >= program.types.count()) return false;
-            if (loan !== is<TargetStep>(step)) return false;
+            if (stepType(step).position >= program.types.count()) {return false;}
+            if (loan !== is<TargetStep>(step)) {return false;}
             loan = false;
             if (is<FieldStep>(step)) {
                 const next = loanField(program, type, step);
-                if (next === null) return false;
+                if (next === null) {return false;}
                 loan = next;
             } else if (is<TargetStep>(step)) {
-                if (!step.type.same(type)) return false;
+                if (!step.type.same(type)) {return false;}
             } else if (is<ElementStep>(step)) {
-                if (checks === null) checks = new ProjectionChecks(program, body);
-                if (!checks.element(place, j, type, step)) return false;
-            } else if (!validPayload(program, type, step, body)) return false;
+                if (checks === null) {checks = new ProjectionChecks(program, body);}
+                if (!checks.element(place, j, type, step)) {return false;}
+            } else if (!validPayload(program, type, step, body)) {return false;}
             type = stepType(step);
         }
-        if (!type.same(place.type)) return false;
+        if (!type.same(place.type)) {return false;}
     }
     return checks === null || checks.ordered(body);
 }

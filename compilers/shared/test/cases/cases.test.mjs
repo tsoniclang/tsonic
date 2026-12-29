@@ -17,7 +17,7 @@ function missingRuns(groups, references) {
     const accepted = new Map();
     for (const group of groups) {
         for (const { name, content } of group.cases) {
-            if (content.accepted === undefined) continue;
+            if (content.accepted === undefined) {continue;}
             assert.ok(!accepted.has(name), "ambiguous case " + name);
             accepted.set(name, group);
         }
@@ -37,7 +37,7 @@ function missingRuns(groups, references) {
         const runs = linked.has(group) || group.cases.some(({ content }) => content.calls?.length > 0);
         if (group.noRuntime !== undefined) {
             assert.ok(positive && !runs && typeof group.noRuntime === "string" && group.noRuntime.trim(), identity);
-        } else if (positive && !runs) missing.push(identity);
+        } else if (positive && !runs) {missing.push(identity);}
     }
     return missing;
 }
@@ -127,7 +127,7 @@ test("a smaller budget cannot replace the ordinary program or silently change it
         prepare: () => ({ program, outcome: ordinary }),
         check({ limits }) {
             tried.add(limits.bytes);
-            if (limits.bytes < 7) return { limited: { dimension: "bytes" } };
+            if (limits.bytes < 7) {return { limited: { dimension: "bytes" } };}
             return limits.bytes === 7 ? smallest : ordinary;
         },
         call(project, inputs, checked) {
@@ -187,7 +187,7 @@ test("every case has the outcome that it says", async () => {
     const wrong = [];
     for (const [name, content] of cases) {
         const { result, differences } = await judge(current, content);
-        if (result !== "agrees") wrong.push(name + " " + result + " " + differences.join("; "));
+        if (result !== "agrees") {wrong.push(name + " " + result + " " + differences.join("; "));}
     }
     assert.deepEqual(wrong, []);
 });
@@ -196,12 +196,12 @@ test("every call gives its answer in the interpreter or its exact refusal at the
     const wrong = [];
     let evaluated = 0, refused = 0;
     for (const [name, content] of cases) {
-        if (!content.calls) continue;
+        if (!content.calls) {continue;}
         for (const call of content.calls) {
-            if (call.evaluation === undefined) evaluated++;
-            else refused++;
+            if (call.evaluation === undefined) {evaluated++;}
+            else {refused++;}
         }
-        for (const problem of evaluationProblems(content)) wrong.push(name + " " + problem);
+        for (const problem of evaluationProblems(content)) {wrong.push(name + " " + problem);}
     }
     assert.deepEqual(wrong, []);
     assert.ok(evaluated > 1400, evaluated + " calls");

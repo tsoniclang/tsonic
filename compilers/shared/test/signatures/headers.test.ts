@@ -6,7 +6,7 @@ import { bound } from "../fixtures/declarations.ts";
 test("headers share semantic result and callable types", () => {
     const { syntax, reports, bindings } = bound("function helper(): boolean {}\nexport function main(): void {}\nfunction third(): boolean {}");
     const headers = resolveHeaders(bindings, reports);
-    if (headers === null) assert.fail("Unexpected stop during header resolution");
+    if (headers === null) {assert.fail("Unexpected stop during header resolution");}
     assert.equal(headers.count(), 3);
     assert.equal(reports.errorCount(), 0);
     const types = headers.types();
@@ -32,7 +32,7 @@ test("headers share semantic result and callable types", () => {
 test("opposite result order keeps semantic kinds", () => {
     const { syntax, reports, bindings } = bound("function a(): void {} function b(): boolean {}");
     const headers = resolveHeaders(bindings, reports);
-    if (headers === null) assert.fail("Unexpected stop during header resolution");
+    if (headers === null) {assert.fail("Unexpected stop during header resolution");}
     assert.equal(headers.count(), 2);
     const first = bindings.declarationAt(0);
     const second = bindings.declarationAt(1);
@@ -49,7 +49,7 @@ test("duplicate declarations resolve independent headers with only BIND01", () =
     const { syntax, reports, bindings } = bound("function a(): boolean {} function a(): void {}");
     assert.equal(reports.errorCount(), 0);
     const headers = resolveHeaders(bindings, reports);
-    if (headers === null) assert.fail("Unexpected stop during header resolution");
+    if (headers === null) {assert.fail("Unexpected stop during header resolution");}
     assert.equal(headers.count(), 2);
     const first = bindings.declarationAt(0);
     const second = bindings.declarationAt(1);

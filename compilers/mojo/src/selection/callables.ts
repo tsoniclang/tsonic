@@ -58,11 +58,11 @@ export class Callables {
         }
         // Each selected delivery contributes once, after all its builds have supplied their access.
         for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
-            if (this.deliveries.at(position) === 0) continue;
+            if (this.deliveries.at(position) === 0) {continue;}
             const delivery = program.delivery(new Id<DeliveryKey>(position));
             const type = delivery.seen;
             const previous = this.readArms.at(type.position);
-            if (previous === 0xffff_ffff) continue;
+            if (previous === 0xffff_ffff) {continue;}
             let reads = this.owners.at(position) === 0 && !order.selection.outside.gives(type);
             for (let i: uint32 = 0; reads && i < delivery.functions.count; i += 1) {
                 const id = program.at(delivery.functions, i);
@@ -73,10 +73,10 @@ export class Callables {
         }
         for (let position: uint32 = 0; position < program.values(); position += 1) {
             const constant = program.value(new Id<Constant>(position));
-            if (!is<CallableConstant>(constant)) continue;
+            if (!is<CallableConstant>(constant)) {continue;}
             const target = constant.target;
-            if (is<Id<InstanceKey>>(target) && !order.selection.index.body(bodies.instance(target)) && !program.kernels.deviceOnly(target.position)) continue;
-            if (is<Id<ExternalKey>>(target) && !order.selection.index.external(target)) continue;
+            if (is<Id<InstanceKey>>(target) && !order.selection.index.body(bodies.instance(target)) && !program.kernels.deviceOnly(target.position)) {continue;}
+            if (is<Id<ExternalKey>>(target) && !order.selection.index.external(target)) {continue;}
             this.add(constant.type, target);
             this.constants.replace(position, rowCount(this.rows));
         }
@@ -90,10 +90,10 @@ export class Callables {
                 this.add(rows.slot(operation.result).type, operation.body);
                 this.closures.replace(operation.body.position, rowCount(this.rows));
             }
-            if (!is<InterfaceBuild>(operation)) continue;
+            if (!is<InterfaceBuild>(operation)) {continue;}
             const id = operation.delivery;
-            if (operation.access.owned()) this.owners.replace(id.position, 1);
-            if (this.deliveries.at(id.position) !== 0) continue;
+            if (operation.access.owned()) {this.owners.replace(id.position, 1);}
+            if (this.deliveries.at(id.position) !== 0) {continue;}
             this.add(program.delivery(id).seen, id);
             this.deliveries.replace(id.position, rowCount(this.rows));
         }
@@ -102,17 +102,17 @@ export class Callables {
     private add(this: mut<Callables>, type: TypeId, target: ClosureId | InstanceId | DeliveryId | ExternalId): void {
         const last = this.ends.at(type.position);
         let number: uint32 = 0;
-        if (last !== 0) number = rowAt(this.rows, last - 1).number + 1;
+        if (last !== 0) {number = rowAt(this.rows, last - 1).number + 1;}
         appendRow(this.rows, new Callable(target, number));
         this.rest.append(0);
         const row = rowCount(this.rows);
-        if (last === 0) this.heads.replace(type.position, row);
-        else this.rest.replace(last - 1, row);
+        if (last === 0) {this.heads.replace(type.position, row);}
+        else {this.rest.replace(last - 1, row);}
         this.ends.replace(type.position, row);
     }
 
     private number(row: uint32): uint32 {
-        if (row === 0) throw new Error("A function that was not found before");
+        if (row === 0) {throw new Error("A function that was not found before");}
         return rowAt(this.rows, row - 1).number;
     }
 
@@ -134,7 +134,7 @@ export class Callables {
             const target = row.target;
             const body = is<Id<ClosureKey>>(target) ? program.instances() + target.position
                 : is<Id<InstanceKey>>(target) ? target.position : null;
-            if (body !== null && (program.kernels.deviceOnly(body) || hosts.at(body, 0) !== null)) continue;
+            if (body !== null && (program.kernels.deviceOnly(body) || hosts.at(body, 0) !== null)) {continue;}
             appendRow(result, row);
         }
         return move(result);

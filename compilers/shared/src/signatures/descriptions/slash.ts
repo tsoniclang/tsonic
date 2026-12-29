@@ -15,7 +15,7 @@ import type { Headers } from "../contracts/completed.js";
 import { CallableHeader } from "../types/publication.js";
 
 function problem(types: Types, type: TypeId): boolean {
-    if (!types.kind(type).same(kindRecord) || types.argumentCount(type) !== 3) return false;
+    if (!types.kind(type).same(kindRecord) || types.argumentCount(type) !== 3) {return false;}
     const flags = types.fieldPosition(type, "flags");
     const offset = types.fieldPosition(type, "offset");
     const reason = types.fieldPosition(type, "reason");
@@ -29,26 +29,26 @@ function constantPayload(types: Types, type: TypeId): boolean {
     for (let n: uint32 = 0; n < types.memberCount(type); n += 1) {
         const kind = types.kind(types.member(type, n));
         if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindChar) && !kind.same(kindString)
-            && !kind.same(kindNominal) && !kind.same(kindRecord) && !kind.same(kindArray) && !kind.same(kindList)) return false;
+            && !kind.same(kindNominal) && !kind.same(kindRecord) && !kind.same(kindArray) && !kind.same(kindList)) {return false;}
     }
     return true;
 }
 
 export function slashPayload(types: Types, result: TypeId): TypeId | null {
-    if (types.open(result) || !types.kind(result).same(kindUnion) || types.alternativeCount(result) !== 2) return null;
+    if (types.open(result) || !types.kind(result).same(kindUnion) || types.alternativeCount(result) !== 2) {return null;}
     let payload: TypeId | null = null;
     for (let n: uint32 = 0; n < 2; n += 1) {
         const arm = types.alternative(result, n);
-        if (!types.kind(arm).same(kindRecord) || types.argumentCount(arm) !== 2) return null;
+        if (!types.kind(arm).same(kindRecord) || types.argumentCount(arm) !== 2) {return null;}
         const value = types.fieldPosition(arm, "value");
         const error = types.fieldPosition(arm, "error");
-        if (value === null || error === null) return null;
+        if (value === null || error === null) {return null;}
         const data = types.argument(arm, value);
         const fault = types.argument(arm, error);
         if (types.kind(fault).same(kindAbsence)) {
-            if (payload !== null || !constantPayload(types, data)) return null;
+            if (payload !== null || !constantPayload(types, data)) {return null;}
             payload = data;
-        } else if (!types.kind(data).same(kindAbsence) || !problem(types, fault)) return null;
+        } else if (!types.kind(data).same(kindAbsence) || !problem(types, fault)) {return null;}
     }
     return payload;
 }
@@ -57,18 +57,18 @@ function factory(bindings: Bindings, headers: Headers, id: DeclarationId): boole
     const syntax = bindings.syntax();
     const site = bindings.definition(id);
     const form = syntax.production(site);
-    if (!is<Routine>(form) || form.body === null || form.parameters.inputs.count !== 2 || bindings.typeCount(id) !== 0) return false;
+    if (!is<Routine>(form) || form.body === null || form.parameters.inputs.count !== 2 || bindings.typeCount(id) !== 0) {return false;}
     const family = bindings.family(nameId(syntax, bindings.nameNode(id)));
     const row = headers.at(id);
     if (family === null || family.count() !== 1 || !is<CallableHeader>(row)
-        || row.receiver !== null || row.external !== null || row.suspension !== null) return false;
+        || row.receiver !== null || row.external !== null || row.suspension !== null) {return false;}
     const types = headers.types();
-    if (types.parameterCount(row.signature) !== 2 || !types.binding(types.resultBindingId(row.signature)).access.value()) return false;
+    if (types.parameterCount(row.signature) !== 2 || !types.binding(types.resultBindingId(row.signature)).access.value()) {return false;}
     for (let n: uint32 = 0; n < 2; n += 1) {
         const parameter = syntax.production(syntax.child(site, form.parameters.inputs.first + n));
-        if (!is<Parameter>(parameter) || !parameter.role.same(ordinaryParameter)) return false;
+        if (!is<Parameter>(parameter) || !parameter.role.same(ordinaryParameter)) {return false;}
         const input = types.input(row.signature, n);
-        if (!input.access.read() || !types.kind(input.type).same(kindString)) return false;
+        if (!input.access.read() || !types.kind(input.type).same(kindString)) {return false;}
     }
     return slashPayload(types, row.bodyResult) !== null;
 }
@@ -79,9 +79,9 @@ export function bindSlash(bindings: Bindings, headers: Headers, reports: mut<Rep
     let valid = true;
     for (let n: uint32 = 0; n < bindings.slashCount(); n += 1) {
         const row = bindings.slashAt(n);
-        if (factory(bindings, headers, row.declaration)) continue;
+        if (factory(bindings, headers, row.declaration)) {continue;}
         valid = false;
-        if (!reports.report(Finding.unavailable(issueLINK07, row.nameSpan, "slash", signature))) return false;
+        if (!reports.report(Finding.unavailable(issueLINK07, row.nameSpan, "slash", signature))) {return false;}
     }
     return valid;
 }

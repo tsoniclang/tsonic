@@ -9,15 +9,15 @@ const { compiler } = await import(new URL("current.mjs", cases));
 const { chains, compareChains, compareTrees } = await import(new URL("generated/chains.mjs", cases));
 const engine = compiler(api, emit);
 
-for (const chain of chains) test(chain.title, async context => {
+for (const chain of chains) {test(chain.title, async context => {
     context.diagnostic(JSON.stringify(await compareChains(engine, [chain])));
-});
+});}
 
 test("random values whose types can own each other are released as the plan says", async context => {
     context.diagnostic(JSON.stringify(await compareTrees(engine, 24)));
 });
 
-for (const count of [10, 20, 40]) test(count + " fallible owners share one exit suffix", async () => {
+for (const count of [10, 20, 40]) {test(count + " fallible owners share one exit suffix", async () => {
     const order = Array.from({ length: count }, (_, i) => count - i);
     const inputs = order.map(i => "a" + i + ": owned<Sequence<int32>>").join(", ");
     const { api, text } = await run(`
@@ -31,16 +31,16 @@ for (const count of [10, 20, 40]) test(count + " fallible owners share one exit 
             try { yield n; }
             finally {
                 log.push(n);
-                if (failures.includes(n)) throw new Error("end " + n);
+                if (failures.includes(n)) {throw new Error("end " + n);}
             }
         }
         const tokens = order.toReversed().map(n => token(n));
-        for (const item of tokens) item.next();
-        if (failures.length) assert.throws(() => api.finish(...tokens), { message: "end " + failures.at(-1) });
-        else assert.equal(api.finish(...tokens), 42);
+        for (const item of tokens) {item.next();}
+        if (failures.length) {assert.throws(() => api.finish(...tokens), { message: "end " + failures.at(-1) });}
+        else {assert.equal(api.finish(...tokens), 42);}
         assert.deepEqual(log, order);
     }
-});
+});}
 
 test("a later end replaces a pending error even with undefined", async () => {
     const { api } = await run(`

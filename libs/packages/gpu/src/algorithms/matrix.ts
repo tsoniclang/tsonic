@@ -3,7 +3,7 @@ import { type Buffer, type Gpu, plane } from "../core";
 import type { Numeric } from "./linear";
 
 function area(width: uint32, height: uint32): uint32 {
-    if (height !== 0 && width > 4294967295 / height) throw new Error("GPU grid size exceeds uint32");
+    if (height !== 0 && width > 4294967295 / height) {throw new Error("GPU grid size exceeds uint32");}
     return width * height;
 }
 
@@ -13,14 +13,14 @@ export class Grid2<T extends Plain> implements Copy {
     readonly height: uint32;
 
     constructor(values: Buffer<T>, width: uint32, height: uint32) {
-        if (area(width, height) !== values.count) throw new Error("GPU plane dimensions do not match the buffer");
+        if (area(width, height) !== values.count) {throw new Error("GPU plane dimensions do not match the buffer");}
         this.values = values;
         this.width = width;
         this.height = height;
     }
 
     index(x: uint32, y: uint32): uint32 {
-        if (x >= this.width || y >= this.height) throw new Error("GPU plane index out of range");
+        if (x >= this.width || y >= this.height) {throw new Error("GPU plane index out of range");}
         return y * this.width + x;
     }
 }
@@ -32,7 +32,7 @@ export class Grid3<T extends Plain> implements Copy {
     readonly depth: uint32;
 
     constructor(values: Buffer<T>, width: uint32, height: uint32, depth: uint32) {
-        if (area(area(width, height), depth) !== values.count) throw new Error("GPU volume dimensions do not match the buffer");
+        if (area(area(width, height), depth) !== values.count) {throw new Error("GPU volume dimensions do not match the buffer");}
         this.values = values;
         this.width = width;
         this.height = height;
@@ -40,7 +40,7 @@ export class Grid3<T extends Plain> implements Copy {
     }
 
     index(x: uint32, y: uint32, z: uint32): uint32 {
-        if (x >= this.width || y >= this.height || z >= this.depth) throw new Error("GPU volume index out of range");
+        if (x >= this.width || y >= this.height || z >= this.depth) {throw new Error("GPU volume index out of range");}
         return (z * this.height + y) * this.width + x;
     }
 }
@@ -64,10 +64,10 @@ export function multiply<T extends Numeric>(gpu: Gpu, left: Grid2<T>, right: Gri
     const width = right.width;
     const height = left.height;
     const inner = left.width;
-    if (right.height !== inner) throw new Error("GPU product dimensions do not match");
+    if (right.height !== inner) {throw new Error("GPU product dimensions do not match");}
     const out = gpu.empty<T>(area(width, height));
     const result = new Grid2<T>(out, width, height);
-    if (out.count === 0 || inner === 0) return result;
+    if (out.count === 0 || inner === 0) {return result;}
     const a = left.values;
     const b = right.values;
     const tiles = groups(inner);
@@ -93,7 +93,7 @@ export function multiply<T extends Numeric>(gpu: Gpu, left: Grid2<T>, right: Gri
             }
             at.barrier();
         }
-        if (x < width && y < height) at.cells(out).store(y * width + x, total);
+        if (x < width && y < height) {at.cells(out).store(y * width + x, total);}
     });
     return result;
 }

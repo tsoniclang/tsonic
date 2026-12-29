@@ -9,7 +9,7 @@ import { open, plainSymbol } from "./program.mjs";
 export function describe(folder, uses, members, inputs) {
     const program = open(uses.map(row => row.library), inputs);
     const answer = new Description(program, folder, new Set(members));
-    for (const { library, names } of uses) answer.library(library, names);
+    for (const { library, names } of uses) {answer.library(library, names);}
     return answer.finish();
 }
 
@@ -55,7 +55,7 @@ class Description {
     // Only the types that a kept declaration names are described.
     #need(text) {
         for (const key of marks(text)) {
-            if (this.#listed.has(key)) continue;
+            if (this.#listed.has(key)) {continue;}
             this.#listed.add(key);
             const type = this.homes.byKey.get(key);
             this.#queue.push(type);
@@ -73,8 +73,8 @@ class Description {
                 continue;
             }
             row.asked.set(name, new Set([library.runtime]));
-            if (exported === null) this.#omit(row, null, name, "a module without valid declarations");
-            else this.#attempt(row, null, name, () => this.#export(row, library, exported, name));
+            if (exported === null) {this.#omit(row, null, name, "a module without valid declarations");}
+            else {this.#attempt(row, null, name, () => this.#export(row, library, exported, name));}
         }
     }
 
@@ -82,7 +82,7 @@ class Description {
         try {
             read();
         } catch (error) {
-            if (!(error instanceof Unsupported)) throw error;
+            if (!(error instanceof Unsupported)) {throw error;}
             this.#omit(row, owner, name, error.message);
         }
     }
@@ -90,8 +90,8 @@ class Description {
     #export(row, library, exported, name) {
         const found = exported.get(name);
         if (!found) {
-            if (exported.has("export=")) reject("an export assignment");
-            if (exported.has("default") && exported.size === 1) reject("a default export instead of a named export");
+            if (exported.has("export=")) {reject("an export assignment");}
+            if (exported.has("default") && exported.size === 1) {reject("a default export instead of a named export");}
             row.absent.push(name);
             return;
         }
@@ -103,28 +103,28 @@ class Description {
             const form = this.forms.object(node, at, true);
             const own = this.homes.byKey.get(marks(form.text)[0]);
             this.#need(form.text);
-            if (own.home !== row.home || own.name !== name) row.passes.push({ name, id: own.key });
-            if (ts.isClassDeclaration(node)) this.#constructors.set(own.key, access);
+            if (own.home !== row.home || own.name !== name) {row.passes.push({ name, id: own.key });}
+            if (ts.isClassDeclaration(node)) {this.#constructors.set(own.key, access);}
             return;
         }
-        if (!access) reject(unloaded);
+        if (!access) {reject(unloaded);}
         const own = freeName(name, other => exported.has(other)), start = row.items.length;
-        if (ts.isFunctionDeclaration(node)) this.#calls(row, null, own, node, { kind: "function", access, at });
-        else if (ts.isVariableDeclaration(node)) this.#value(row, null, own, node, { access, at });
-        else reject("unsupported " + ts.SyntaxKind[node.kind]);
+        if (ts.isFunctionDeclaration(node)) {this.#calls(row, null, own, node, { kind: "function", access, at });}
+        else if (ts.isVariableDeclaration(node)) {this.#value(row, null, own, node, { access, at });}
+        else {reject("unsupported " + ts.SyntaxKind[node.kind]);}
         if (own !== name) {
-            for (const item of row.items.slice(start)) item.native = name;
+            for (const item of row.items.slice(start)) {item.native = name;}
             row.passes.push({ name, id: row.items[start].id });
         }
     }
 
     #calls(row, owner, name, node, site) {
-        if (node.questionToken) reject("optional method");
+        if (node.questionToken) {reject("optional method");}
         const params = this.forms.parameters(node, site.at, true);
         const result = site.kind === "new" ? nothing : this.forms.read(node.type, inside(site.at, "result"), false);
         const inputs = [];
         for (const item of params) {
-            if (item.optional) this.#operation(row, owner, name, { inputs, result }, site);
+            if (item.optional) {this.#operation(row, owner, name, { inputs, result }, site);}
             inputs.push(item.rest ? { ...item, convert: { ...item.convert, kind: "spread" } } : item);
         }
         this.#operation(row, owner, name, { inputs, result }, site);
@@ -132,7 +132,7 @@ class Description {
 
     #omit(row, owner, name, reason) {
         const id = digest(row.home.key, owner?.key ?? null, name, "omitted", reason);
-        if (this.#left.has(id)) return;
+        if (this.#left.has(id)) {return;}
         this.#left.add(id);
         const label = owner ? owner.name + "." + name : name;
         row.omitted.push({ id, owner: owner?.key ?? null, name, inputs: null,
@@ -151,18 +151,18 @@ class Description {
             inputs: call.inputs.map(item => ({ text: item.held ?? item.text, kind: item.kind, values: item.values ?? null })) });
         const { facts } = row;
         facts.push(...operation(id, "program"));
-        if (result.text === "never") facts.push(["stateFact", id, "whole", 0, "ends", "no"]);
+        if (result.text === "never") {facts.push(["stateFact", id, "whole", 0, "ends", "no"]);}
         for (const [index, item] of call.inputs.entries()) {
             facts.push(...(item === origin ? [["stateFact", id, "input", index, "escapes", "result"]] : lent(id, index, { text: texts[index] })));
-            if (item.calls === true) facts.push(...callable(id, "input", index));
+            if (item.calls === true) {facts.push(...callable(id, "input", index));}
         }
-        for (const [place, called] of (result.places ?? []).entries()) if (called) facts.push(...callable(id, "result", place));
+        for (const [place, called] of (result.places ?? []).entries()) {if (called) {facts.push(...callable(id, "result", place));}}
         row.links.push({ id, kind, access, owner: owner?.name ?? null, name, signature: 0,
             types: call.inputs.map(item => [item.nativeType ?? item.text]), inputs: call.inputs.map(item => item.convert), result: result.convert });
         return id;
     }
 
-    #add(row, owner, item) { if (owner === null) row.items.push(item); else owner.item.members.push(item); }
+    #add(row, owner, item) { if (owner === null) {row.items.push(item);} else {owner.item.members.push(item);} }
 
     #value(row, owner, name, node, { access, at }) {
         if (!node.questionToken && node.type && ts.isFunctionTypeNode(node.type)) {
@@ -171,12 +171,12 @@ class Description {
         }
         const read = input => {
             const form = this.forms.read(node.type, inside(at, input ? "value" : "result"), input);
-            if (form.kind === "void" || form.kind === "never") reject("field without a value");
+            if (form.kind === "void" || form.kind === "never") {reject("field without a value");}
             return node.questionToken ? nullable(form, input ? "undefined" : "both") : form;
         };
         const result = read(false);
         this.#operation(row, owner, name, { inputs: [], result }, { kind: "read", access });
-        if (!owner || annotated(node, flags.Readonly)) return;
+        if (!owner || annotated(node, flags.Readonly)) {return;}
         const value = { name: "value", ...read(true) };
         this.#operation(row, owner, name, { inputs: [value], result: nothing }, { kind: "write", access });
     }
@@ -187,7 +187,7 @@ class Description {
             const copy = type.handle === true || type.copy;
             type.item = { id: type.key, name: type.name, native: type.native, text: "export declare class " + type.name + (copy ? " implements Copy" : ""), members: [] };
             row.items.push(type.item);
-            if (type.handle === true) this.#handle(row, type); else this.#data(row, type);
+            if (type.handle === true) {this.#handle(row, type);} else {this.#data(row, type);}
         }
         return this.#render();
     }
@@ -197,7 +197,7 @@ class Description {
         row.facts.push(["stateFact", type.key, "whole", 0, "category", "value"]);
         const maker = digest(type.key, "constructor");
         for (const field of this.forms.data.get(type)) {
-            if (field.optional && !this.spelled.has(field.name)) continue;
+            if (field.optional && !this.spelled.has(field.name)) {continue;}
             this.#need(field.form.text);
             const id = digest(type.key, field.name);
             type.item.members.push({ id, name: field.name, native: field.name, text: field.name + ": " + field.form.text + ";" });
@@ -224,42 +224,42 @@ class Description {
         const at = { home: type.home, name: type.name, receiver: type };
         const groups = new Map();
         this.#members(type.node, groups, new Set());
-        if (access !== undefined && !groups.has("constructor")) groups.set("constructor", [{ parameters: [] }]);
+        if (access !== undefined && !groups.has("constructor")) {groups.set("constructor", [{ parameters: [] }]);}
         for (const [key, nodes] of groups) {
             const node = nodes[0], make = key === "constructor", name = key.replace(/^static /, "");
             const direct = make || key !== name;
-            if (direct && access === undefined || !make && !this.spelled.has(name)) continue;
+            if (direct && access === undefined || !make && !this.spelled.has(name)) {continue;}
             this.#attempt(row, type, name, () => {
-                if (nodes.length > 1) reject("overloaded signatures");
-                if (direct && !access) reject(unloaded);
-                if ((node.kind && hidden(node)) || (make && annotated(type.node, flags.Abstract))) reject("a non-public constructor or member");
+                if (nodes.length > 1) {reject("overloaded signatures");}
+                if (direct && !access) {reject(unloaded);}
+                if ((node.kind && hidden(node)) || (make && annotated(type.node, flags.Abstract))) {reject("a non-public constructor or member");}
                 const site = { at: inside(at, name), access: direct ? access : null };
                 if (make || ts.isMethodDeclaration(node) || ts.isMethodSignature(node)) {
                     this.#calls(row, own, name, node, { ...site, kind: make ? "new" : direct ? "static" : "method" });
                 } else if (!direct && (ts.isPropertySignature(node) || ts.isPropertyDeclaration(node))) {
                     this.#value(row, own, name, node, site);
-                } else reject("unsupported class member");
+                } else {reject("unsupported class member");}
             });
         }
     }
 
     #members(node, groups, visited) {
-        if (visited.has(node)) return;
+        if (visited.has(node)) {return;}
         visited.add(node);
         const own = new Map();
         for (const item of node.members) {
-            if (item.name && ts.isPrivateIdentifier(item.name)) continue;
+            if (item.name && ts.isPrivateIdentifier(item.name)) {continue;}
             const name = (annotated(item, flags.Static) ? "static " : "") + memberName(item);
-            if (!own.has(name)) own.set(name, []);
+            if (!own.has(name)) {own.set(name, []);}
             own.get(name).push(item);
         }
-        for (const [key, items] of own) if (!groups.has(key)) groups.set(key, items);
+        for (const [key, items] of own) {if (!groups.has(key)) {groups.set(key, items);}}
         for (const clause of node.heritageClauses ?? []) {
-            if (clause.token !== ts.SyntaxKind.ExtendsKeyword) continue;
+            if (clause.token !== ts.SyntaxKind.ExtendsKeyword) {continue;}
             for (const base of clause.types) {
                 const symbol = plainSymbol(this.checker, this.checker.getSymbolAtLocation(base.expression));
                 const declaration = symbol?.declarations?.[0];
-                if (declaration?.members) this.#members(declaration, groups, visited);
+                if (declaration?.members) {this.#members(declaration, groups, visited);}
             }
         }
     }
@@ -274,13 +274,13 @@ class Description {
             const foreign = [...new Set(texts.flatMap(item => marks(item.text)))].map(key => known.get(key)).filter(type => type.home !== row.home);
             for (const type of foreign.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : 1)) {
                 let name = type.name;
-                for (let count = 2; taken.has(name); count += 1) name = type.name + "_" + count;
+                for (let count = 2; taken.has(name); count += 1) {name = type.name + "_" + count;}
                 taken.add(name);
                 refers.set(type.key, name);
             }
-            for (const item of texts) item.text = unmark(item.text, key => refers.get(key) ?? known.get(key).name);
+            for (const item of texts) {item.text = unmark(item.text, key => refers.get(key) ?? known.get(key).name);}
             // A program can also import the names of the reader, such as `Name_Object`.
-            for (const [id, name] of refers) if (row.absent.includes(name)) row.passes.push({ name, id });
+            for (const [id, name] of refers) {if (row.absent.includes(name)) {row.passes.push({ name, id });}}
             const absent = row.absent.filter(name => !taken.has(name));
             const { instance, module, native, content, origin } = row.home;
             modules.push({ instance, module, native, content, origin, libraries: row.libraries, items: row.items, refers: [...refers].map(([id, name]) => ({ name, id })),

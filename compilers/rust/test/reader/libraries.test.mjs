@@ -587,7 +587,7 @@ test("standard imports require matching sources and target libraries", () => {
     assert.equal(read()[0], "");
     const standalone = join(folder, "standalone");
     mkdirSync(standalone);
-    for (const item of ["bin", "lib"]) symlinkSync(join(installed, item), join(standalone, item), "dir");
+    for (const item of ["bin", "lib"]) {symlinkSync(join(installed, item), join(standalone, item), "dir");}
     env.RUSTUP_HOME = join(folder, "empty");
     writeFileSync(env.RUSTC, version + 'echo "$PWD/standalone"\n');
     assert.equal(read()[0], "");

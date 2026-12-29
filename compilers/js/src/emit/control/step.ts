@@ -36,28 +36,28 @@ function suspension(code: Verified, point: OperationId, limit: SlotId, index: Sl
     const starts = code.starts(point);
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const id = code.at(starts, i);
-        if (!is<Suspend>(code.start(id).site) || !is<Possible>(code.answer(id))) continue;
+        if (!is<Suspend>(code.start(id).site) || !is<Possible>(code.answer(id))) {continue;}
         const frame = code.frame(id);
-        if (!frame.point.same(point) || frame.waiting !== null || frame.outstanding !== null) return false;
+        if (!frame.point.same(point) || frame.waiting !== null || frame.outstanding !== null) {return false;}
         const result = frame.ready;
-        if (ready === null ? result !== null : result === null || !result.same(ready)) return false;
-        if (frame.deliveries.count !== 1) return false;
+        if (ready === null ? result !== null : result === null || !result.same(ready)) {return false;}
+        if (frame.deliveries.count !== 1) {return false;}
         const delivery = code.delivery(code.at(frame.deliveries, 0));
-        if (!delivery.kind.same(frameRequest) || !is<Possible>(code.answer(delivery.start))) return false;
+        if (!delivery.kind.same(frameRequest) || !is<Possible>(code.answer(delivery.start))) {return false;}
         const close = code.answer(frame.close);
-        if (!is<Possible>(close)) return false;
+        if (!is<Possible>(close)) {return false;}
         const route = code.route(close.route);
-        if (route.first !== null || !is<Closer>(route.to)) return false;
+        if (route.first !== null || !is<Closer>(route.to)) {return false;}
         let bound = false;
         let counter = false;
         for (let j: uint32 = 0; j < frame.live.count; j += 1) {
             const live = code.livePlace(code.at(frame.live, j));
-            if (live.parts !== null || live.stableAddress || live.supports.count !== 0 || live.indices.count !== 0) return false;
+            if (live.parts !== null || live.stableAddress || live.supports.count !== 0 || live.indices.count !== 0) {return false;}
             const slot = wholeSlot(code.body, live.place);
-            if (slot === null) return false;
-            if (slot.same(limit)) bound = true;
-            else if (index !== null && slot.same(index)) counter = true;
-            else return false;
+            if (slot === null) {return false;}
+            if (slot.same(limit)) {bound = true;}
+            else if (index !== null && slot.same(index)) {counter = true;}
+            else {return false;}
         }
         return bound && (index === null || counter);
     }
@@ -66,12 +66,12 @@ function suspension(code: Verified, point: OperationId, limit: SlotId, index: Sl
 
 function less(source: Source, head: Scope, index: SlotId, limit: SlotId): boolean {
     const body: borrow<Body> = source.code.body;
-    if (head.body.count !== 4) return false;
+    if (head.body.count !== 4) {return false;}
     const left = body.row(body.operation(head.body, 0)).operation;
     const right = body.row(body.operation(head.body, 1)).operation;
     const test = body.row(body.operation(head.body, 2)).operation;
-    if (!is<Copy>(left) || !direct(source, left.place, index) || !is<Copy>(right) || !direct(source, right.place, limit)) return false;
-    if (!is<Compare>(test) || !test.relation.same(relationLess)) return false;
+    if (!is<Copy>(left) || !direct(source, left.place, index) || !is<Copy>(right) || !direct(source, right.place, limit)) {return false;}
+    if (!is<Compare>(test) || !test.relation.same(relationLess)) {return false;}
     const a = test.left;
     const b = test.right;
     return is<Id<Place>>(a) && direct(source, a, left.result) && is<Id<Place>>(b) && direct(source, b, right.result);
@@ -80,44 +80,44 @@ function less(source: Source, head: Scope, index: SlotId, limit: SlotId): boolea
 function counted(source: Source, id: OperationId, loop: Loop, index: SlotId, limit: SlotId): boolean {
     const body: borrow<Body> = source.code.body;
     const guard = source.header(id);
-    if (guard === null || !is<LoopBody>(guard.phase) || loop.body.count !== 2) return false;
+    if (guard === null || !is<LoopBody>(guard.phase) || loop.body.count !== 2) {return false;}
     const head = body.row(body.operation(loop.body, 0)).operation;
-    if (!is<Scope>(head) || !less(source, head, index, limit)) return false;
+    if (!is<Scope>(head) || !less(source, head, index, limit)) {return false;}
     const round = body.row(body.operation(loop.body, 1)).operation;
-    if (!is<Scope>(round) || round.body.count !== 2) return false;
+    if (!is<Scope>(round) || round.body.count !== 2) {return false;}
     const read = body.row(body.operation(round.body, 0)).operation;
     const point = body.operation(round.body, 1);
     const send = body.row(point).operation;
-    if (!is<Copy>(read) || !direct(source, read.place, index) || !is<Yield>(send)) return false;
+    if (!is<Copy>(read) || !direct(source, read.place, index) || !is<Yield>(send)) {return false;}
     const item = send.value;
-    if (!is<Id<Slot>>(item) || !item.same(read.result) || !suspension(source.code, point, limit, index, item)) return false;
+    if (!is<Id<Slot>>(item) || !item.same(read.result) || !suspension(source.code, point, limit, index, item)) {return false;}
     const shape = source.layout.shapes.at(source.slot(index).type);
-    if (!is<NumberShape>(shape) || (!shape.domain.same(domainInt32) && !shape.domain.same(domainUInt32))) return false;
+    if (!is<NumberShape>(shape) || (!shape.domain.same(domainInt32) && !shape.domain.same(domainUInt32))) {return false;}
     return unitAdvance(source, loop, index, shape.domain);
 }
 
 function eligible(source: Source): boolean {
-    if (!source.form.same(sequenceForm) || source.code.frameRowCount() !== 2) return false;
+    if (!source.form.same(sequenceForm) || source.code.frameRowCount() !== 2) {return false;}
     const body: borrow<Body> = source.code.body;
-    if (body.inputs.count !== 1 || body.captures.count !== 0) return false;
+    if (body.inputs.count !== 1 || body.captures.count !== 0) {return false;}
     const limit = body.at(body.inputs, 0);
-    if (source.addressed(limit) || source.boxed(limit)) return false;
+    if (source.addressed(limit) || source.boxed(limit)) {return false;}
     let order = new IdList<OperationRow>();
     scan(source, body.root, order);
-    if (order.count() !== 4) return false;
+    if (order.count() !== 4) {return false;}
     const start = order.at(0);
-    if (!is<Start>(body.row(start).operation) || !suspension(source.code, start, limit, null, null)) return false;
+    if (!is<Start>(body.row(start).operation) || !suspension(source.code, start, limit, null, null)) {return false;}
     const end = body.row(order.at(3)).operation;
-    if (!is<Leave>(end) || !is<ReturnExit>(end.exit)) return false;
+    if (!is<Leave>(end) || !is<ReturnExit>(end.exit)) {return false;}
     const initial = body.row(order.at(1)).operation;
     const loop = body.row(order.at(2)).operation;
-    if (!is<Write>(initial) || !is<Loop>(loop)) return false;
+    if (!is<Write>(initial) || !is<Loop>(loop)) {return false;}
     const value = initial.value;
-    if (!is<Id<Constant>>(value)) return false;
+    if (!is<Id<Constant>>(value)) {return false;}
     const zero = source.program.value(value);
-    if (!is<ScalarConstant>(zero) || zero.value.bits.word3 !== 0) return false;
+    if (!is<ScalarConstant>(zero) || zero.value.bits.word3 !== 0) {return false;}
     const index = wholeSlot(body, initial.place);
-    if (index === null || !isLocal(source.slot(index)) || !source.slot(index).type.same(source.slot(limit).type)) return false;
+    if (index === null || !isLocal(source.slot(index)) || !source.slot(index).type.same(source.slot(limit).type)) {return false;}
     return counted(source, order.at(2), loop, index, limit);
 }
 
@@ -194,7 +194,7 @@ function iterator(link: mut<Link>, maker: Id<Binding>, input: Id<Binding>): void
 }
 
 export function stepFactory(link: mut<Link>, source: Source): Written | null {
-    if (!eligible(source)) return null;
+    if (!eligible(source)) {return null;}
     const maker = link.tree.bindings.add(new Binding("Steps"));
     const input = link.tree.bindings.add(new Binding("limit"));
     iterator(link, maker, input);

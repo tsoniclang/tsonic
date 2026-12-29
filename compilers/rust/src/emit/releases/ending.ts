@@ -76,19 +76,19 @@ function sameExit(code: Verified, left: RouteId, right: RouteId): boolean {
     const b = code.arrival(right);
     const w = a.waiting;
     const v = b.waiting;
-    if (w === null ? v !== null : v === null || !w.same(v)) return false;
+    if (w === null ? v !== null : v === null || !w.same(v)) {return false;}
     const c = a.closing;
     const d = b.closing;
-    if (c === null ? d !== null : d === null || !c.same(d)) return false;
+    if (c === null ? d !== null : d === null || !c.same(d)) {return false;}
     const x = code.route(left).to;
     const y = code.route(right).to;
-    if (is<CallerError>(x) && is<CallerError>(y)) return x.error.same(y.error);
+    if (is<CallerError>(x) && is<CallerError>(y)) {return x.error.same(y.error);}
     if (is<Closer>(x) && is<Closer>(y)) {
         const e = x.error;
         const f = y.error;
         return e !== null && f !== null && e.same(f);
     }
-    if (is<Handler>(x) && is<Handler>(y)) return x.protect.same(y.protect) && x.error.same(y.error);
+    if (is<Handler>(x) && is<Handler>(y)) {return x.protect.same(y.protect) && x.error.same(y.error);}
     return is<Finalizer>(x) && is<Finalizer>(y) && x.waiting.same(y.waiting);
 }
 
@@ -116,12 +116,12 @@ export class Ending {
         const starts = this.code.starts(id);
         for (let i: uint32 = 0; i < starts.count; i += 1) {
             const start = this.code.at(starts, i);
-            if (!is<Shorten>(this.code.start(start).site)) continue;
+            if (!is<Shorten>(this.code.start(start).site)) {continue;}
             const answer = this.code.answer(start);
-            if (!is<Possible>(answer)) continue;
+            if (!is<Possible>(answer)) {continue;}
             const action = this.code.route(answer.route).first;
-            if (action === null || !is<EndRemaining>(this.code.action(action).work)) throw new Error("Missing detached range");
-            if (this.plan.fails(action)) failures.append(failedEnd(this.code, action, this.code.start(start)));
+            if (action === null || !is<EndRemaining>(this.code.action(action).work)) {throw new Error("Missing detached range");}
+            if (this.plan.fails(action)) {failures.append(failedEnd(this.code, action, this.code.start(start)));}
         }
         return move(failures);
     }
@@ -129,15 +129,15 @@ export class Ending {
     // Only the operation's own error can take the short path. A failed end,
     // saved exit or flag update still needs the checked statements.
     propagates(ids: IdList<Start>): boolean {
-        if (ids.count() !== 1 || this.frame.waits || this.frame.yields || !this.frame.layout.selection.failures.body(this.frame.uses.body)) return false;
+        if (ids.count() !== 1 || this.frame.waits || this.frame.yields || !this.frame.layout.selection.failures.body(this.frame.uses.body)) {return false;}
         const id = ids.at(0);
         const start = this.code.start(id);
-        if (!is<Edge>(start.site) || start.waiting !== null || start.closing !== null) return false;
-        if (this.plan.changes(id).count() !== 0) return false;
+        if (!is<Edge>(start.site) || start.waiting !== null || start.closing !== null) {return false;}
+        if (this.plan.changes(id).count() !== 0) {return false;}
         const answer = this.code.answer(id);
-        if (!is<Possible>(answer)) return false;
+        if (!is<Possible>(answer)) {return false;}
         const arrival = this.code.arrival(answer.route);
-        if (arrival.waiting !== null || arrival.closing !== null) return false;
+        if (arrival.waiting !== null || arrival.closing !== null) {return false;}
         const route = this.code.route(answer.route);
         const reason = route.reason;
         const to = route.to;
@@ -145,7 +145,7 @@ export class Ending {
     }
 
     block(tree: mut<Tree>, ids: IdList<Start>, closed: boolean): Block | null {
-        if (ids.count() === 0) return null;
+        if (ids.count() === 0) {return null;}
         let rows = new IdList<Statement>();
         this.paths(tree, ids, closed, rows);
         return tree.block(rows);
@@ -158,15 +158,15 @@ export class Ending {
             const id = ids.at(i);
             const start = this.code.start(id);
             const waiting = start.waiting;
-            if (waiting !== null && !tree.saved(this.frame.uses.body, waiting.position)) continue;
+            if (waiting !== null && !tree.saved(this.frame.uses.body, waiting.position)) {continue;}
             const answer = this.code.answer(id);
-            if (!is<Possible>(answer)) throw new Error("Impossible start in Rust block");
+            if (!is<Possible>(answer)) {throw new Error("Impossible start in Rust block");}
             const to = this.code.route(answer.route).to;
             const resume = is<ResumeWaiting>(to);
-            if (ids.count() === 1 && !resume) return this.enter(tree, id, closed, out, null);
+            if (ids.count() === 1 && !resume) {return this.enter(tree, id, closed, out, null);}
             let rows = new IdList<Statement>();
             this.enter(tree, id, closed, rows, null);
-            if (rows.count() !== 0) work = true;
+            if (rows.count() !== 0) {work = true;}
             const block = tree.block(rows);
             arms.add(tree, this.code, start, block, resume);
         }
@@ -178,7 +178,7 @@ export class Ending {
 
     private enter(tree: mut<Tree>, id: StartId, closed: boolean, out: mut<IdList<Statement>>, saved: Held | null): void {
         const answer = this.code.answer(id);
-        if (!is<Possible>(answer)) throw new Error("Impossible departure");
+        if (!is<Possible>(answer)) {throw new Error("Impossible departure");}
         this.flags.on(tree, this.plan, id, out);
         const start = this.code.start(id);
         const site = start.site;
@@ -190,18 +190,18 @@ export class Ending {
     // collection projection only the checked old end may take the value.
     private freeze(tree: mut<Tree>, site: Replace, id: RouteId, out: mut<IdList<Statement>>): Held | null {
         const first = this.code.route(id).first;
-        if (first === null || !this.plan.work(first) || !is<RunEnd>(this.code.action(first).work)) return null;
+        if (first === null || !this.plan.work(first) || !is<RunEnd>(this.code.action(first).work)) {return null;}
         const op = this.code.body.row(site.write).operation;
-        if (!is<Write>(op)) throw new Error("Expected a checked replacement");
+        if (!is<Write>(op)) {throw new Error("Expected a checked replacement");}
         const path = this.code.body.place(op.place);
         for (let i: uint32 = 0; i < path.steps.count; i += 1) {
-            if (is<FieldStep>(this.code.body.step(this.code.body.at(path.steps, i)))) continue;
+            if (is<FieldStep>(this.code.body.step(this.code.body.at(path.steps, i)))) {continue;}
             const target = place(tree, this.frame, this.program, this.code, new Access(op.place, true, false));
-            if (target === null) throw new Error("Missing projected destination");
+            if (target === null) {throw new Error("Missing projected destination");}
             const location = tree.expressions.add(new Address(target, true, false));
             const address = hold(tree, out, "dest", location);
             const value = taken(tree, this.frame, this.program, op.value);
-            if (value === null) throw new Error("Missing replacement input");
+            if (value === null) {throw new Error("Missing replacement input");}
             return new Held(site.write, first, address, hold(tree, out, "incoming", value));
         }
         return null;
@@ -215,13 +215,13 @@ export class Ending {
             const id = current;
             const action = this.code.action(id);
             current = action.then;
-            if (!this.plan.fails(id)) continue;
+            if (!this.plan.fails(id)) {continue;}
             const answer = action.failure;
-            if (!is<Possible>(answer)) throw new Error("Missing checked end failure");
+            if (!is<Possible>(answer)) {throw new Error("Missing checked end failure");}
             const next = this.code.route(answer.route).first;
-            if (current === null ? next !== null : next === null || !current.same(next)) return null;
-            if (current !== null) joins = true;
-            if (!sameExit(this.code, failure === null ? answer.route : failure, answer.route)) return null;
+            if (current === null ? next !== null : next === null || !current.same(next)) {return null;}
+            if (current !== null) {joins = true;}
+            if (!sameExit(this.code, failure === null ? answer.route : failure, answer.route)) {return null;}
             failure = answer.route;
         }
         return joins ? failure : null;
@@ -242,7 +242,7 @@ export class Ending {
                 const end = this.code.release(work.step);
                 const path = this.code.body.place(end.place);
                 const root = path.root;
-                if (is<Id<Slot>>(root) && path.steps.count === 0 && this.frame.name(root).position === source) return current;
+                if (is<Id<Slot>>(root) && path.steps.count === 0 && this.frame.name(root).position === source) {return current;}
             }
             current = action.then;
         }
@@ -253,12 +253,12 @@ export class Ending {
     // or nested walk may still have work to do before the binding expires.
     private implicit(tree: Tree, id: RouteId, action: ActionId, at: Position): boolean {
         const to = this.code.route(id).to;
-        if (!is<Caller | CallerError>(to) || at.closed || at.held !== null || at.joined) return false;
-        if (this.frame.waits || this.frame.yields || this.frame.layout.rounds.consumer(this.frame.uses.body)) return false;
-        if (this.code.action(action).then !== null || !this.plan.work(action)) return false;
+        if (!is<Caller | CallerError>(to) || at.closed || at.held !== null || at.joined) {return false;}
+        if (this.frame.waits || this.frame.yields || this.frame.layout.rounds.consumer(this.frame.uses.body)) {return false;}
+        if (this.code.action(action).then !== null || !this.plan.work(action)) {return false;}
         const slot = wholeEnd(this.code, action);
-        if (slot === null || this.frame.building(slot) || this.frame.pending(this.code, slot)) return false;
-        if (tree.bindings.at(this.frame.name(slot)).manual) return false;
+        if (slot === null || this.frame.building(slot) || this.frame.pending(this.code, slot)) {return false;}
+        if (tree.bindings.at(this.frame.name(slot)).manual) {return false;}
         return this.frame.layout.drops(this.program, this.code.body.slot(slot).type);
     }
 
@@ -282,7 +282,7 @@ export class Ending {
         const failure = this.common(first);
         if (source === null && first !== null && this.implicit(tree, id, first, at)) {
             this.flags.on(tree, this.plan, first, out);
-        } else if (failure === null) this.actions(tree, first, at, out, null);
+        } else if (failure === null) {this.actions(tree, first, at, out, null);}
         else {
             let rows = new IdList<Statement>();
             let failed = new IdList<Statement>();
@@ -296,29 +296,29 @@ export class Ending {
 
     private destination(tree: mut<Tree>, id: RouteId, out: mut<IdList<Statement>>, start: Start | Context | null): void {
         const to = this.code.route(id).to;
-        if (is<First | Next | Completed | Paused>(to)) return;
+        if (is<First | Next | Completed | Paused>(to)) {return;}
         if (is<ResumeWaiting>(to)) {
             const resume = this.code.waiting(to.waiting).resume;
             return this.route(tree, resume, new Position(this.code.arrival(id), false, null, false), out);
         }
-        if (is<Finalizer>(to)) out.append(tree.pause(this.frame.uses.body, save(this.code, to.waiting)));
-        else if (is<AfterLoop>(to)) out.append(tree.addStatement(exitLoop(to.loop.position)));
+        if (is<Finalizer>(to)) {out.append(tree.pause(this.frame.uses.body, save(this.code, to.waiting)));}
+        else if (is<AfterLoop>(to)) {out.append(tree.addStatement(exitLoop(to.loop.position)));}
         else if (is<LoopStep>(to)) {
-            if (!fallsThrough(this.code, this.frame, start, to.loop.position)) out.append(tree.addStatement(nextIteration(to.loop.position)));
+            if (!fallsThrough(this.code, this.frame, start, to.loop.position)) {out.append(tree.addStatement(nextIteration(to.loop.position)));}
         }
-        else if (is<LoopBody>(to)) return;
-        else if (is<Handler>(to)) out.append(tree.addStatement(new CatchError(this.frame.name(to.error))));
+        else if (is<LoopBody>(to)) {return;}
+        else if (is<Handler>(to)) {out.append(tree.addStatement(new CatchError(this.frame.name(to.error))));}
         else if (is<CallerError>(to)) {
-            if (this.frame.waits || this.frame.yields) out.append(tree.addStatement(new Finish(null, true, false)));
-            else out.append(tree.addStatement(new Return(null, false, true)));
-        } else if (is<Closer>(to)) out.append(tree.addStatement(new Finish(null, to.error !== null, true)));
+            if (this.frame.waits || this.frame.yields) {out.append(tree.addStatement(new Finish(null, true, false)));}
+            else {out.append(tree.addStatement(new Return(null, false, true)));}
+        } else if (is<Closer>(to)) {out.append(tree.addStatement(new Finish(null, to.error !== null, true)));}
         else if (is<Caller>(to)) {
             const result = to.result;
             const value = is<Value>(result) ? this.result(tree, result) : null;
-            if (this.frame.waits || this.frame.yields) out.append(tree.addStatement(new Finish(value, false, false)));
-            else out.append(tree.addStatement(new Return(value, this.frame.layout.selection.failures.body(this.frame.uses.body), false)));
-        } else if (is<Stop>(to)) this.stop(tree, out);
-        else throw new Error("Unknown destination");
+            if (this.frame.waits || this.frame.yields) {out.append(tree.addStatement(new Finish(value, false, false)));}
+            else {out.append(tree.addStatement(new Return(value, this.frame.layout.selection.failures.body(this.frame.uses.body), false)));}
+        } else if (is<Stop>(to)) {this.stop(tree, out);}
+        else {throw new Error("Unknown destination");}
     }
 
     stop(tree: mut<Tree>, out: mut<IdList<Statement>>): void {
@@ -343,39 +343,39 @@ export class Ending {
 
     private result(tree: mut<Tree>, value: Value): Id<Expression> {
         const receiver = this.frame.building(value.slot);
-        if (receiver && this.frame.assembled) return this.assemble(tree, value.slot);
+        if (receiver && this.frame.assembled) {return this.assemble(tree, value.slot);}
         const answer = taken(tree, this.frame, this.program, value.slot);
-        if (answer === null) throw new Error("Missing checked result");
+        if (answer === null) {throw new Error("Missing checked result");}
         const binding = this.frame.name(value.slot);
         if (receiver && tree.bindings.at(binding).guarded !== 0) {
             return tree.expressions.add(new Detached(binding, null, answer));
         }
-        if (!this.frame.pending(this.code, value.slot)) return answer;
+        if (!this.frame.pending(this.code, value.slot)) {return answer;}
         const held = tree.expressions.add(new Method(answer, "take"));
         return tree.expressions.add(new Method(held, "unwrap"));
     }
 
     private install(tree: mut<Tree>, work: Install, out: mut<IdList<Statement>>): void {
         const write = this.code.body.row(work.write).operation;
-        if (!is<Write>(write)) throw new Error("Expected checked install");
+        if (!is<Write>(write)) {throw new Error("Expected checked install");}
         if (this.frame.uses.placedStore(this.program, this.code, work.write, write)) {
             const root = this.code.body.place(write.place).root;
             if (is<Id<Slot>>(root) && !this.frame.pending(this.code, root) && !tree.bindings.at(this.frame.name(root)).manual) {
                 const value = written(tree, this.frame, this.program, this.code, work.write);
-                if (value === null) throw new Error("Missing placed input");
+                if (value === null) {throw new Error("Missing placed input");}
                 tree.substitute(this.frame.name(root), value);
                 return;
             }
         }
         const store = transfer(tree, this.frame, this.program, this.code, work.write);
-        if (store === null) throw new Error("Missing Rust installation");
+        if (store === null) {throw new Error("Missing Rust installation");}
         out.append(tree.addStatement(store));
     }
 
     private actions(tree: mut<Tree>, first: ActionId | null, at: Position, out: mut<IdList<Statement>>, until: ActionId | null): void {
         let current = first;
         while (current !== null) {
-            if (until !== null && current.same(until)) return;
+            if (until !== null && current.same(until)) {return;}
             const id = current;
             const action = this.code.action(id);
             const work = action.work;
@@ -401,14 +401,14 @@ export class Ending {
                     const test = this.flags.value(tree, when.flag);
                     const branch = new Branch(test, tree.block(guarded), tree.block(new IdList<Statement>()));
                     out.append(tree.addStatement(branch));
-                } else this.run(tree, id, step, out);
+                } else {this.run(tree, id, step, out);}
             } else {
                 this.flags.on(tree, this.plan, id, out);
-                if (!this.plan.work(id)) continue;
+                if (!this.plan.work(id)) {continue;}
                 if (is<Install>(work)) {
                     // A granted FirstStore contributes its input to the literal.
                     // Its flag changes above still belong to this action.
-                    if (this.frame.uses.literalField(work.write) !== null) continue;
+                    if (this.frame.uses.literalField(work.write) !== null) {continue;}
                     const held = at.held;
                     if (held !== null && held.write.same(work.write)) {
                         const target = tree.dereference(held.address);
@@ -422,7 +422,7 @@ export class Ending {
                         const owner = this.result(tree, result);
                         this.end(tree, id, owner, at, out);
                     }
-                } else throw new Error("Missing Rust end of remaining parts");
+                } else {throw new Error("Missing Rust end of remaining parts");}
             }
         }
     }
@@ -430,27 +430,27 @@ export class Ending {
     // A Yield without an item duty starts directly with an unrelated end.
     // A pending wait always disposes its own outstanding work first.
     private claim(context: Start | Context, release: Release): boolean {
-        if (!is<Start>(context)) return false;
+        if (!is<Start>(context)) {return false;}
         const edge = context.site;
-        if (!is<Edge>(edge)) return false;
+        if (!is<Edge>(edge)) {return false;}
         const op = this.code.body.row(edge.operation).operation;
         return !is<Yield>(op) || is<IfReady>(release.when);
     }
 
     private run(tree: mut<Tree>, id: ActionId, at: Position, out: mut<IdList<Statement>>): void {
         const work = this.code.action(id).work;
-        if (!is<RunEnd>(work)) throw new Error("Expected checked end");
+        if (!is<RunEnd>(work)) {throw new Error("Expected checked end");}
         this.flags.on(tree, this.plan, id, out);
         const release = this.code.release(work.step);
-        if (at.closed) return this.end(tree, id, null, at, out);
-        if (is<IfReady>(release.when)) throw new Error("IfReady requires pending offer");
+        if (at.closed) {return this.end(tree, id, null, at, out);}
+        if (is<IfReady>(release.when)) {throw new Error("IfReady requires pending offer");}
         const held = at.held;
         const owner = held !== null && held.end.same(id)
             ? tree.verified(new Method(held.address, "read")) : this.owner(tree, release);
         // A plain end can still need the iterative release of recursive storage.
         if (!this.frame.layout.releasing.has(release.type)) {
             out.append(tree.addStatement(new Destroy(owner, true, false)));
-        } else this.end(tree, id, owner, at, out);
+        } else {this.end(tree, id, owner, at, out);}
     }
 
     private owner(tree: mut<Tree>, release: Release): Id<Expression> {
@@ -458,15 +458,15 @@ export class Ending {
         const path = code.body.place(release.place);
         const root = path.root;
         const separate = this.frame.assembled && is<Id<Slot>>(root) && this.frame.building(root);
-        if (separate && path.steps.count === 0 && is<Id<Slot>>(root)) return this.assemble(tree, root);
+        if (separate && path.steps.count === 0 && is<Id<Slot>>(root)) {return this.assemble(tree, root);}
         const value = place(tree, this.frame, this.program, code, new Access(release.place, false, false));
-        if (value === null) throw new Error("Missing checked end place");
-        if (separate || !is<Id<Slot>>(root)) return value;
+        if (value === null) {throw new Error("Missing checked end place");}
+        if (separate || !is<Id<Slot>>(root)) {return value;}
         if (this.frame.pending(code, root)) {
             const held = tree.expressions.add(new Method(value, "take"));
             return tree.expressions.add(new Method(held, "unwrap"));
         }
-        if (!this.frame.building(root) && !tree.bindings.at(this.frame.name(root)).manual) return value;
+        if (!this.frame.building(root) && !tree.bindings.at(this.frame.name(root)).manual) {return value;}
         const address = tree.expressions.add(new Address(value, false, false));
         const read = tree.verified(new Method(address, "read"));
         return detached(tree, this.frame, code, release.place, read);
@@ -474,8 +474,8 @@ export class Ending {
 
     private endType(id: ActionId): TypeId {
         const work = this.code.action(id).work;
-        if (is<RunEnd>(work)) return this.code.release(work.step).type;
-        if (is<Lose>(work) && is<Value>(work.result)) return this.code.body.slot(work.result.slot).type;
+        if (is<RunEnd>(work)) {return this.code.release(work.step).type;}
+        if (is<Lose>(work) && is<Value>(work.result)) {return this.code.body.slot(work.result.slot).type;}
         throw new Error("Missing type for a released owner");
     }
 
@@ -490,8 +490,8 @@ export class Ending {
         }
         const failed = failedEnd(this.code, id, at.context);
         let rows = new IdList<Statement>();
-        if (at.joined) this.flags.on(tree, this.plan, failed, rows);
-        else this.enter(tree, failed, false, rows, at.held);
+        if (at.joined) {this.flags.on(tree, this.plan, failed, rows);}
+        else {this.enter(tree, failed, false, rows, at.held);}
         const body = tree.block(rows);
         out.append(tree.addStatement(new End(value, body, at.joined, executor)));
     }

@@ -60,7 +60,7 @@ export class Slots {
     }
 
     append(this: mut<Slots>, slot: Slot): void {
-        if (slot.site !== null) this.filled += 1;
+        if (slot.site !== null) {this.filled += 1;}
         appendRow(this.rows, slot);
     }
 
@@ -69,21 +69,21 @@ export class Slots {
 
     copy(): Slots {
         let result = new Slots(this.declaration);
-        for (let i: uint32 = 0; i < this.count(); i += 1) result.append(this.at(i));
-        for (let i: uint32 = 0; i < rowCount(this.unions); i += 1) appendRow(result.unions, rowAt(this.unions, i));
+        for (let i: uint32 = 0; i < this.count(); i += 1) {result.append(this.at(i));}
+        for (let i: uint32 = 0; i < rowCount(this.unions); i += 1) {appendRow(result.unions, rowAt(this.unions, i));}
         return move(result);
     }
 
     takeUnions(this: mut<Slots>): List<UnionEquation> {
         let equations = createList<UnionEquation>();
-        for (let i: uint32 = 0; i < rowCount(this.unions); i += 1) appendRow(equations, rowAt(this.unions, i));
+        for (let i: uint32 = 0; i < rowCount(this.unions); i += 1) {appendRow(equations, rowAt(this.unions, i));}
         this.unions = createList<UnionEquation>();
         return move(equations);
     }
 
     variable(types: Types, pattern: TypeId): uint32 | null {
         const shape = types.at(pattern).shape;
-        if (!is<Variable>(shape) || !shape.asked || !shape.declaration.same(this.declaration)) return null;
+        if (!is<Variable>(shape) || !shape.asked || !shape.declaration.same(this.declaration)) {return null;}
         return shape.position;
     }
 
@@ -94,19 +94,19 @@ export class Slots {
         pending.append(pattern);
         while (pending.count() !== 0) {
             const type = pending.pop();
-            if (!types.open(type) || seen.insert(type.position, 0, 0) !== null) continue;
-            if (!reports.admitWork(chargeCandidate, 1, site)) return false;
+            if (!types.open(type) || seen.insert(type.position, 0, 0) !== null) {continue;}
+            if (!reports.admitWork(chargeCandidate, 1, site)) {return false;}
             const position = this.variable(types, type);
             if (position !== null) {
-                if (this.at(position).site === null) return true;
+                if (this.at(position).site === null) {return true;}
                 continue;
             }
             const shape = types.at(type).shape;
             const parts = children(shape);
-            if (parts === null) continue;
-            for (let i: uint32 = 0; i < parts.count; i += 1) pending.append(types.argument(parts, i));
-            if (is<Signature>(shape)) pending.append(shape.result);
-            else if (is<Application>(shape)) pending.append(shape.head);
+            if (parts === null) {continue;}
+            for (let i: uint32 = 0; i < parts.count; i += 1) {pending.append(types.argument(parts, i));}
+            if (is<Signature>(shape)) {pending.append(shape.result);}
+            else if (is<Application>(shape)) {pending.append(shape.head);}
         }
         return false;
     }
@@ -124,7 +124,7 @@ export class Slots {
     bind(this: mut<Slots>, position: uint32, type: TypeId, site: NodeId, literal: boolean): boolean {
         const slot = this.at(position);
         if (slot.site !== null) {
-            if ((literal && !slot.literal) || slot.type.same(type)) return true;
+            if ((literal && !slot.literal) || slot.type.same(type)) {return true;}
             this.clash = slot.site;
             return false;
         }
@@ -152,7 +152,7 @@ export class Equations {
     }
 
     add(this: mut<Equations>, pattern: TypeId, actual: TypeId): void {
-        if (this.seen.insert(pattern.position, actual.position, 0) !== null) return;
+        if (this.seen.insert(pattern.position, actual.position, 0) !== null) {return;}
         this.patterns.append(pattern);
         this.values.append(actual);
     }
@@ -167,11 +167,11 @@ export class Equations {
         }
         for (let i: uint32 = 0; i <= count; i += 1) {
             const part = written(context, arrow, i);
-            if (part === null) continue;
+            if (part === null) {continue;}
             const result = i === count;
             const access = result ? new PassingMode(types.resultBinding(pattern).access) : types.parameterAccess(pattern, i);
-            if (access.same(part.access)) this.add(result ? types.resultType(pattern) : types.parameterType(pattern, i), part.type);
-            else this.misfit = true;
+            if (access.same(part.access)) {this.add(result ? types.resultType(pattern) : types.parameterType(pattern, i), part.type);}
+            else {this.misfit = true;}
         }
     }
 
@@ -181,18 +181,18 @@ export class Equations {
         this.misfit = this.misfit || !matches(types, pattern, actual);
         if (is<Signature>(p) && is<Signature>(a)) {
             const count = p.inputs.count;
-            if (count !== a.inputs.count) return true;
-            if (!reports.admitWork(chargeCandidate, count, site)) return false;
+            if (count !== a.inputs.count) {return true;}
+            if (!reports.admitWork(chargeCandidate, count, site)) {return false;}
             for (let i: uint32 = 0; i < count; i += 1) {
-                if (!types.parameterAccess(pattern, i).same(types.parameterAccess(actual, i))) return true;
+                if (!types.parameterAccess(pattern, i).same(types.parameterAccess(actual, i))) {return true;}
             }
             this.add(p.result, a.result);
-            for (let i = count; i > 0; i -= 1) this.add(types.parameterType(pattern, i - 1), types.parameterType(actual, i - 1));
+            for (let i = count; i > 0; i -= 1) {this.add(types.parameterType(pattern, i - 1), types.parameterType(actual, i - 1));}
         } else if (sameHead(types, pattern, actual)) {
             const count = types.argumentCount(pattern);
-            if (count !== types.argumentCount(actual)) return true;
-            if (!reports.admitWork(chargeCandidate, count, site)) return false;
-            for (let i = count; i > 0; i -= 1) this.add(types.argument(pattern, i - 1), types.argument(actual, i - 1));
+            if (count !== types.argumentCount(actual)) {return true;}
+            if (!reports.admitWork(chargeCandidate, count, site)) {return false;}
+            for (let i = count; i > 0; i -= 1) {this.add(types.argument(pattern, i - 1), types.argument(actual, i - 1));}
         }
         return true;
     }
@@ -205,16 +205,16 @@ export class Equations {
             const left = this.patterns.pop();
             const right = this.values.pop();
             if (!types.open(left)) {
-                if (!left.same(right)) this.misfit = true;
+                if (!left.same(right)) {this.misfit = true;}
                 continue;
             }
-            if (!reports.admitWork(chargeCandidate, 1, span)) return false;
+            if (!reports.admitWork(chargeCandidate, 1, span)) {return false;}
             const slot = slots.variable(types, left);
             if (slot !== null) {
-                if (!slots.bind(slot, right, this.site, false)) return false;
+                if (!slots.bind(slot, right, this.site, false)) {return false;}
             } else if (types.kind(left).same(kindUnion)) {
-                if (!left.same(right)) appendRow(slots.unions, new UnionEquation(left, right, this.site));
-            } else if (!this.expand(types, left, right, span, reports)) return false;
+                if (!left.same(right)) {appendRow(slots.unions, new UnionEquation(left, right, this.site));}
+            } else if (!this.expand(types, left, right, span, reports)) {return false;}
         }
         return true;
     }
@@ -222,15 +222,15 @@ export class Equations {
 
 // Whether the outermost form of an open pattern is that of the type.
 function matches(types: Types, pattern: TypeId, actual: TypeId): boolean {
-    if (pattern.same(actual)) return true;
+    if (pattern.same(actual)) {return true;}
     const p = types.at(pattern).shape;
-    if (!is<Signature>(p)) return sameHead(types, pattern, actual) && types.argumentCount(pattern) === types.argumentCount(actual);
+    if (!is<Signature>(p)) {return sameHead(types, pattern, actual) && types.argumentCount(pattern) === types.argumentCount(actual);}
     const a = types.at(actual).shape;
-    if (!is<Signature>(a) || p.inputs.count !== a.inputs.count) return false;
+    if (!is<Signature>(a) || p.inputs.count !== a.inputs.count) {return false;}
     for (let i: uint32 = 0; i < p.inputs.count; i += 1) {
-        if (!types.parameterAccess(pattern, i).same(types.parameterAccess(actual, i))) return false;
+        if (!types.parameterAccess(pattern, i).same(types.parameterAccess(actual, i))) {return false;}
     }
     const access = types.resultBinding(pattern).access;
-    if (!access.same(types.resultBinding(actual).access)) return false;
+    if (!access.same(types.resultBinding(actual).access)) {return false;}
     return access.value() || types.resultBindingId(pattern).same(types.resultBindingId(actual));
 }

@@ -156,12 +156,12 @@ export class Headers {
     constructorNamed(this: mut<Headers>, bindings: Bindings, written: NodeId): TypeId | null {
         const syntax = bindings.syntax();
         let name = written;
-        while (is<GroupedType>(syntax.production(name))) name = syntax.child(name, 0);
+        while (is<GroupedType>(syntax.production(name))) {name = syntax.child(name, 0);}
         const target = is<Identifier>(syntax.production(name)) ? bindings.sourceType(name) : null;
-        if (!is<DeclaredType>(target) || is<InterfaceHeader>(this.at(target.owner))) return null;
+        if (!is<DeclaredType>(target) || is<InterfaceHeader>(this.at(target.owner))) {return null;}
         const count = typeParameterCount(syntax, target.site);
         const template = this.typeAt(target.site);
-        if (count === 0 || template === null || !this.table.bounds.takesTypes(target.owner)) return null;
+        if (count === 0 || template === null || !this.table.bounds.takesTypes(target.owner)) {return null;}
         return this.table.constructorType(target.owner, count, template);
     }
 
@@ -205,8 +205,8 @@ export class Headers {
         const type = header.signature;
         const result = constructed ?? this.table.resultType(type);
         const signature = finishedSignature(this.table, type, result, site, reports);
-        if (signature === null) return null;
-        if (signature.same(type)) return header;
+        if (signature === null) {return null;}
+        if (signature.same(type)) {return header;}
         return new CallableHeader(signature, header.receiver, header.bodyResult, header.external, header.suspension);
     }
 
@@ -233,7 +233,7 @@ export class Headers {
 
     requireThread(this: mut<Headers>, syntax: Syntax, claim: ThreadClaim, reports: mut<Reports>): boolean {
         const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
-        if (!bounds.supports(claim, reports)) return false;
+        if (!bounds.supports(claim, reports)) {return false;}
         appendRow(this.claims, claim);
         return true;
     }
@@ -250,7 +250,7 @@ export class Headers {
 
     claimMark(): uint32 { return rowCount(this.claims); }
     rewindClaims(this: mut<Headers>, mark: uint32): void {
-        while (rowCount(this.claims) > mark) popRow(this.claims);
+        while (rowCount(this.claims) > mark) {popRow(this.claims);}
     }
 
     // The definitions of the methods behind a claim on an open type.
@@ -275,7 +275,7 @@ export class Headers {
 
     claim(type: TypeId, slot: uint32): Contract {
         const group = this.members.contracts.groupIndex(type);
-        if (group === null) throw new Error("Missing claim group");
+        if (group === null) {throw new Error("Missing claim group");}
         return this.members.contracts.inGroup(this.members.contracts.group(group), slot);
     }
 
@@ -286,14 +286,14 @@ export class Headers {
         const variable = this.table.parameter(filled.parameter.declaration, filled.parameter.position);
         const claims: borrow<Contracts> = this.members.contracts;
         const index = claims.groupIndex(variable);
-        if (index === null) return null;
+        if (index === null) {return null;}
         const actual = filled.actual;
         const receiver = this.claimant(actual);
         const group = claims.group(index);
         for (let i: uint32 = 0; i < group.count(); i += 1) {
             const bound = claims.inGroup(group, i);
             let search = new ClaimSearch(this.table, this.formation.substitutions, claims, reports, site);
-            if (search.find(receiver, actual, bound, filled.enclosing, filled.scope) === null) return bound.head;
+            if (search.find(receiver, actual, bound, filled.enclosing, filled.scope) === null) {return bound.head;}
         }
         return null;
     }
@@ -310,7 +310,7 @@ export class Headers {
         const receiver = this.claimant(type);
         const owner = this.table.nominalOwner(seen);
         let inputs = new IdList<TypeRow>();
-        for (let slot: uint32 = 0; slot < this.table.argumentCount(seen); slot += 1) inputs.append(this.table.argument(seen, slot));
+        for (let slot: uint32 = 0; slot < this.table.argumentCount(seen); slot += 1) {inputs.append(this.table.argument(seen, slot));}
         let search = new ClaimSearch(this.table, this.formation.substitutions, this.members.contracts, reports, site);
         return search.matching(receiver, type, owner, inputs, false);
     }
@@ -332,7 +332,7 @@ export class Headers {
 
     receiverAccess(id: DeclarationId): PassingMode | null {
         const header = this.at(id);
-        if (is<CallableHeader>(header)) return header.receiver;
+        if (is<CallableHeader>(header)) {return header.receiver;}
         return this.openResult(id) ? this.declarations.opening(id).receiver : null;
     }
 
@@ -345,7 +345,7 @@ export class Headers {
 
     parameter(id: DeclarationId, position: uint32): Input {
         const header = this.at(id);
-        if (is<CallableHeader>(header)) return this.table.input(header.signature, position);
+        if (is<CallableHeader>(header)) {return this.table.input(header.signature, position);}
         const open = this.declarations.opening(id);
         return new Input(open.inputs.types().at(position), open.inputs.access(position));
     }
@@ -359,7 +359,7 @@ export class Headers {
     // a file for all targets that is not in force does not count.
     hasBody(bindings: Bindings, id: DeclarationId): boolean {
         const header = this.at(id);
-        if (!is<CallableHeader>(header) || header.external !== null || bindings.syntax().outlined(bindings.definition(id))) return false;
+        if (!is<CallableHeader>(header) || header.external !== null || bindings.syntax().outlined(bindings.definition(id))) {return false;}
         const owner = bindings.parent(id);
         return owner === null || !is<InterfaceHeader>(this.at(owner));
     }
@@ -389,17 +389,17 @@ export class Headers {
     resolveComponent(this: mut<Headers>, bindings: Bindings, type: TypeId, field: DeclarationId, site: Span,
         reports: mut<Reports>): TypeId | null {
         const known = this.component(type, field);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         if (!this.table.open(type)) {
             const start = this.table.layouts.components.count();
             if (!this.formation.components(bindings, this.table, type, reports)
-                || !this.formation.finishComponents(bindings, this.table, start, reports)) return null;
+                || !this.formation.finishComponents(bindings, this.table, start, reports)) {return null;}
             return this.component(type, field);
         }
         const header = this.at(field);
-        if (!is<FieldHeader>(header)) throw new Error("Expected field of a class");
+        if (!is<FieldHeader>(header)) {throw new Error("Expected field of a class");}
         const projected = this.formation.substitutions.member(this.table, type, header.type, reports, site);
-        if (projected !== null) this.table.layouts.components.insert(type.position, field.position, projected.position);
+        if (projected !== null) {this.table.layouts.components.insert(type.position, field.position, projected.position);}
         return projected;
     }
 
@@ -414,7 +414,7 @@ export class Headers {
         if (!is<FieldHeader>(entry) || !is<ClassType>(receiver) || !receiver.declaration.same(entry.owner)) {
             throw new Error("Field does not belong to receiver");
         }
-        if (receiver.actuals.count === 0) return entry.type;
+        if (receiver.actuals.count === 0) {return entry.type;}
         const index = this.table.layouts.components.lookup(type.position, field.position);
         return index === null ? null : new Id<TypeRow>(index);
     }

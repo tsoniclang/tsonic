@@ -10,22 +10,22 @@ export function build(api, { modules, roots, library, maps, limits, ambients = [
     api.limitAnalysis(project, limits.depth, limits.work, limits.instances);
     api.limitEvaluation(project, limits.evaluationSteps, limits.evaluationFrames, limits.evaluationBytes);
     for (const row of modules) {
-        if (row.form) api.addForm(project, row.instance, row.module, row.bytes);
-        else api.addModule(project, row.instance, row.module, row.bytes);
+        if (row.form) {api.addForm(project, row.instance, row.module, row.bytes);}
+        else {api.addModule(project, row.instance, row.module, row.bytes);}
         api.nameModule(project, row.logical, row.logical, row.path);
     }
-    for (const [instance, module] of roots) api.addRoot(project, instance, module);
-    for (const [owner, specifier, [instance, module]] of maps) api.mapModule(project, owner, specifier, instance, module);
+    for (const [instance, module] of roots) {api.addRoot(project, instance, module);}
+    for (const [owner, specifier, [instance, module]] of maps) {api.mapModule(project, owner, specifier, instance, module);}
     const explicit = new Set();
     for (const { instance, specifier, path, start, end } of ambients) {
         if (!explicit.has(instance)) {
             api.beginAutoImports(project, instance, path, start, end);
             explicit.add(instance);
         }
-        if (specifier !== null) api.useAmbient(project, instance, specifier, path, start, end);
+        if (specifier !== null) {api.useAmbient(project, instance, specifier, path, start, end);}
     }
     // The answer of a target comes after everything else.
-    for (const row of libraries) describe(api, project, row);
+    for (const row of libraries) {describe(api, project, row);}
     state(api, project, statements);
     return project;
 }
@@ -35,9 +35,9 @@ const inText = ({ text, start, end }) => ({ text: { at: excerpt(text, start, end
 const place = ({ instance, module, start, end, text }) => ({ module: [instance, module], start, end, ...text === null ? {} : inText(text) });
 
 export function outcomeOf(api, { program, issue, diagnostics, limit }) {
-    if (program !== null) return { accepted: api.programEntries(program).map(entry => entry.name) };
-    if (issue !== null) return { invalid: { ...issue } };
-    if (limit !== null) return { limited: { dimension: limit.dimension, used: limit.used, requested: String(limit.requested) } };
+    if (program !== null) {return { accepted: api.programEntries(program).map(entry => entry.name) };}
+    if (issue !== null) {return { invalid: { ...issue } };}
+    if (limit !== null) {return { limited: { dimension: limit.dimension, used: limit.used, requested: String(limit.requested) } };}
     return { refused: diagnostics.map(({ site, related, applications, ...details }) => ({
         ...details, ...place(site), related: related.map(place), applications: applications.map(row => ({ name: row.name, ...place(row.site) })),
     })) };

@@ -69,10 +69,10 @@ class Turn implements ImplicitlyCopyable {
 }
 
 function reasonOf(kind: Kind): string {
-    if (kind.same(kindCallable)) return "A function is no data.";
-    if (kind.same(kindInterface)) return "An interface does not say which class is behind it.";
-    if (kind.same(kindSlice)) return "It is a loan.";
-    if (kind.same(kindVoid) || kind.same(kindNever)) return "It has no values.";
+    if (kind.same(kindCallable)) {return "A function is no data.";}
+    if (kind.same(kindInterface)) {return "An interface does not say which class is behind it.";}
+    if (kind.same(kindSlice)) {return "It is a loan.";}
+    if (kind.same(kindVoid) || kind.same(kindNever)) {return "It has no values.";}
     return "This type of the language is not shown.";
 }
 
@@ -114,15 +114,15 @@ export class TypeSearch {
         let next: uint32 | null = from;
         while (next !== null) {
             const visit: Visit = rowAt(this.visits, next);
-            if (visit.from !== null) appendRow(turns, visit.step);
+            if (visit.from !== null) {appendRow(turns, visit.step);}
             next = visit.from;
         }
         const count = rowCount(turns);
-        if (count === 0) return "";
+        if (count === 0) {return "";}
         let text = createText();
         appendText(text, " The way to it: ");
         for (let position: uint32 = 0; position < count && position < steps; position += 1) {
-            if (position !== 0) appendText(text, ", ");
+            if (position !== 0) {appendText(text, ", ");}
             appendText(text, rowAt(turns, count - 1 - position));
         }
         appendText(text, count > steps ? ", and so on." : ".");
@@ -152,20 +152,20 @@ export class TypeSearch {
         while (next !== null) {
             const row: Visit = rowAt(this.visits, next);
             if (types.kind(row.type).same(kindNominal)) {
-                if (last === null) last = row.type;
+                if (last === null) {last = row.type;}
                 classes.append(types.nominalOwner(row.type));
             }
             next = row.from;
         }
         const limit = "It leads to more types than the project can have instances.";
-        if (last === null) return this.refuseWith(issueAST06, headers, visit, limit, reports);
+        if (last === null) {return this.refuseWith(issueAST06, headers, visit, limit, reports);}
         const syntax = this.bindings.syntax();
         let trail = createList<Span>();
-        if (this.asked.written !== null) appendRow(trail, this.asked.written);
+        if (this.asked.written !== null) {appendRow(trail, this.asked.written);}
         let known = new PairIndex();
         for (let position = classes.count(); position > 0 && known.count() < 3; position -= 1) {
             const id = classes.at(position - 1);
-            if (known.insert(id.position, 0, 0) === null) appendRow(trail, syntax.span(this.bindings.nameNode(id)));
+            if (known.insert(id.position, 0, 0) === null) {appendRow(trail, syntax.span(this.bindings.nameNode(id)));}
         }
         const text = settledText(this.bindings, headers, last);
         const site = syntax.span(this.bindings.nameNode(types.nominalOwner(last)));
@@ -176,8 +176,8 @@ export class TypeSearch {
     // Whether a value of the type can hold a loan, also in a private field. Null if the work is refused.
     private holdsLoan(headers: Headers, type: TypeId, reports: mut<Reports>): boolean | null {
         const paths = expandOrigins(headers.types(), type, true, reports, this.asked.site);
-        if (paths !== null) return rowCount(paths) !== 0;
-        if (reports.stopped()) return null;
+        if (paths !== null) {return rowCount(paths) !== 0;}
+        if (reports.stopped()) {return null;}
         throw new Error("Missing loan paths of a closed type");
     }
 
@@ -187,7 +187,7 @@ export class TypeSearch {
         const owner = headers.types().nominalOwner(type);
         const id = this.bindings.initializer(owner);
         if (id === null) {
-            if (this.bindings.fieldCount(owner) !== 0) return null;
+            if (this.bindings.fieldCount(owner) !== 0) {return null;}
             return new Construction(createList<DescribedInput>(), createList<DescribedField>());
         }
         const family = this.bindings.openSiblings(id);
@@ -195,11 +195,11 @@ export class TypeSearch {
         let tie = false;
         for (let slot: uint32 = 0; family !== null && slot < family.count(); slot += 1) {
             const next = this.fitting(headers, type, this.bindings.overload(family, slot), fields, reports);
-            if (reports.stopped()) return null;
-            if (next === null) continue;
+            if (reports.stopped()) {return null;}
+            if (next === null) {continue;}
             const known: uint32 | null = best === null ? null : rowCount(best.inputs);
             const count = rowCount(next.inputs);
-            if (known !== null && count <= known) tie = tie || count === known;
+            if (known !== null && count <= known) {tie = tie || count === known;}
             else {
                 best = move(next);
                 tie = false;
@@ -214,29 +214,29 @@ export class TypeSearch {
         const form = syntax.production(node);
         const header = headers.at(id);
         const list = parameters(syntax, node);
-        if (!is<Constructor>(form) || !is<CallableHeader>(header) || list === null) return null;
+        if (!is<Constructor>(form) || !is<CallableHeader>(header) || list === null) {return null;}
         const signature = headers.received(type, header.signature, this.asked.site, reports);
-        if (signature === null) return null;
+        if (signature === null) {return null;}
         let used = new PairIndex();
         let inputs = createList<DescribedInput>();
         for (let position: uint32 = 0; position < list.count; position += 1) {
             const input = headers.types().input(signature, position);
             const parameter = syntax.child(node, list.first + position);
             const data = syntax.production(parameter);
-            if (!is<Parameter>(data) || input.access.mutable()) return null;
+            if (!is<Parameter>(data) || input.access.mutable()) {return null;}
             const site = data.name.of(parameter);
             const name = hasParts(syntax, site) ? "" : spelling(syntax, site);
             let found: uint32 | null = null;
             for (let slot: uint32 = 0; slot < rowCount(fields); slot += 1) {
                 const field: DescribedField = rowAt(fields, slot);
-                if (field.name === name && field.type.same(input.type)) found = slot;
+                if (field.name === name && field.type.same(input.type)) {found = slot;}
             }
-            if (found === null || used.insert(found, 0, 0) !== null) return null;
+            if (found === null || used.insert(found, 0, 0) !== null) {return null;}
             appendRow(inputs, new DescribedInput(name, input.type, input.access.owned(), data.role.same(restParameter)));
         }
         let missing = createList<DescribedField>();
         for (let slot: uint32 = 0; slot < rowCount(fields); slot += 1) {
-            if (used.lookup(slot, 0) === null) appendRow(missing, rowAt(fields, slot));
+            if (used.lookup(slot, 0) === null) {appendRow(missing, rowAt(fields, slot));}
         }
         return new Construction(move(inputs), move(missing));
     }
@@ -245,11 +245,11 @@ export class TypeSearch {
         const type = rowAt(this.visits, position).type;
         const owner: DeclarationId = headers.types().nominalOwner(type);
         const header = headers.at(owner);
-        if (!is<ClassHeader>(header)) throw new Error("Expected a class");
-        if (header.reference) return this.refuse(headers, position, "It has an identity, and a copy of its data would be another object.", reports);
-        if (header.rule !== null) return this.refuse(headers, position, "It belongs to the platform, and nothing says what it contains.", reports);
+        if (!is<ClassHeader>(header)) {throw new Error("Expected a class");}
+        if (header.reference) {return this.refuse(headers, position, "It has an identity, and a copy of its data would be another object.", reports);}
+        if (header.rule !== null) {return this.refuse(headers, position, "It belongs to the platform, and nothing says what it contains.", reports);}
         const count = this.bindings.fieldCount(owner);
-        if (!reports.admitWork(chargeSpecialization, count, this.asked.site)) return false;
+        if (!reports.admitWork(chargeSpecialization, count, this.asked.site)) {return false;}
         const syntax = this.bindings.syntax();
         let fields = createList<DescribedField>();
         let inside = createList<Visit>();
@@ -258,22 +258,22 @@ export class TypeSearch {
             const id = this.bindings.fieldAt(owner, slot);
             const form = syntax.production(this.bindings.definition(id));
             const field = headers.at(id);
-            if (!is<FieldHeader>(field)) throw new Error("Missing field header");
+            if (!is<FieldHeader>(field)) {throw new Error("Missing field header");}
             if (is<Field>(form) && form.restricted) {
                 hidden = true;
                 continue;
             }
             const content = headers.resolveComponent(this.bindings, type, id, this.asked.site, reports);
-            if (content === null) return false;
+            if (content === null) {return false;}
             const name = spelling(syntax, this.bindings.nameNode(id));
             appendRow(fields, new DescribedField(name, content));
             appendRow(inside, new Visit(content, position, joined("field ", name), !field.access.value()));
         }
         appendRow(this.pending, new Turn(position, true));
         this.enter(inside);
-        if (output.hasClass(type)) return true;
+        if (output.hasClass(type)) {return true;}
         const construction = this.construction(headers, type, fields, reports);
-        if (reports.stopped()) return false;
+        if (reports.stopped()) {return false;}
         const flags = new ClassFlags(hidden, headers.dropHook(owner) !== null, headers.requiresFinish(owner));
         output.addClass(type, new DescribedClass(move(fields), move(construction), flags));
         return true;
@@ -281,7 +281,7 @@ export class TypeSearch {
 
     // The first one is followed first.
     private enter(this: mut<TypeSearch>, inside: List<Visit>): void {
-        for (let position = rowCount(inside); position > 0; position -= 1) this.push(rowAt(inside, position - 1));
+        for (let position = rowCount(inside); position > 0; position -= 1) {this.push(rowAt(inside, position - 1));}
     }
 
     // Of the members that no AST shows and that have no place in the order, the first one by its text.
@@ -291,9 +291,9 @@ export class TypeSearch {
         let text = "";
         for (let position: uint32 = 0; position < types.alternativeCount(union); position += 1) {
             const member = types.alternative(union, position);
-            if (ranked(types.kind(member))) continue;
+            if (ranked(types.kind(member))) {continue;}
             const written = settledText(this.bindings, headers, member);
-            if (least !== null && compareScalars(written, text) >= 0) continue;
+            if (least !== null && compareScalars(written, text) >= 0) {continue;}
             least = member;
             text = written;
         }
@@ -327,15 +327,15 @@ export class TypeSearch {
 
     private unionOf(this: mut<TypeSearch>, headers: Headers, position: uint32, output: mut<Descriptions>, reports: mut<Reports>): boolean {
         const type = rowAt(this.visits, position).type;
-        if (!reports.admitWork(chargeSpecialization, headers.types().alternativeCount(type), this.asked.site)) return false;
+        if (!reports.admitWork(chargeSpecialization, headers.types().alternativeCount(type), this.asked.site)) {return false;}
         const foreign = this.foreign(headers, type);
         if (foreign !== null) {
             this.push(new Visit(foreign, position, "member", false));
             return true;
         }
-        if (!this.order.prepare(headers, type, reports)) return false;
+        if (!this.order.prepare(headers, type, reports)) {return false;}
         const pair = this.order.refused(type);
-        if (pair !== null) return this.unordered(headers, position, pair, reports);
+        if (pair !== null) {return this.unordered(headers, position, pair, reports);}
         let members = createList<TypeId>();
         let inside = createList<Visit>();
         for (let slot: uint32 = 0; slot < this.order.count(type); slot += 1) {
@@ -344,28 +344,28 @@ export class TypeSearch {
             appendRow(inside, new Visit(member, position, "member", false));
         }
         this.enter(inside);
-        if (!output.hasUnion(type)) output.addUnion(type, new DescribedUnion(move(members), this.order.absent(type)));
+        if (!output.hasUnion(type)) {output.addUnion(type, new DescribedUnion(move(members), this.order.absent(type)));}
         return true;
     }
 
     private open(this: mut<TypeSearch>, headers: mut<Headers>, position: uint32, output: mut<Descriptions>, reports: mut<Reports>): boolean {
         const type = rowAt(this.visits, position).type;
         const kind = headers.types().kind(type);
-        if (basic(kind)) return true;
-        if (kind.same(kindUnion)) return this.unionOf(headers, position, output, reports);
-        if (kind.same(kindNominal)) return this.classOf(headers, position, output, reports);
+        if (basic(kind)) {return true;}
+        if (kind.same(kindUnion)) {return this.unionOf(headers, position, output, reports);}
+        if (kind.same(kindNominal)) {return this.classOf(headers, position, output, reports);}
         const types: borrow<Types> = headers.types();
         let inside = createList<Visit>();
         if (kind.same(kindRecord)) {
             const count = types.argumentCount(type);
-            if (!reports.admitWork(chargeSpecialization, count, this.asked.site)) return false;
+            if (!reports.admitWork(chargeSpecialization, count, this.asked.site)) {return false;}
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 appendRow(inside, new Visit(types.argument(type, slot), position, joined("field ", types.fieldName(type, slot)), false));
             }
         } else if (kind.same(kindList) || kind.same(kindArray)) {
-            if (!reports.admitWork(chargeSpecialization, 1, this.asked.site)) return false;
+            if (!reports.admitWork(chargeSpecialization, 1, this.asked.site)) {return false;}
             appendRow(inside, new Visit(types.argument(type, 0), position, "element", false));
-        } else return this.refuse(headers, position, reasonOf(kind), reports);
+        } else {return this.refuse(headers, position, reasonOf(kind), reports);}
         this.enter(inside);
         return true;
     }
@@ -374,9 +374,9 @@ export class TypeSearch {
     private argumentsOf(headers: Headers, output: mut<Descriptions>, pending: mut<IdList<TypeRow>>): void {
         for (let i: uint32 = 0; i < rowCount(this.visits); i += 1) {
             const type = rowAt(this.visits, i).type;
-            if (output.shows(type)) continue;
+            if (output.shows(type)) {continue;}
             output.show(type);
-            if (!headers.types().kind(type).same(kindNominal)) continue;
+            if (!headers.types().kind(type).same(kindNominal)) {continue;}
             for (let j: uint32 = 0; j < headers.types().argumentCount(type); j += 1) {
                 pending.append(headers.types().argument(type, j));
             }
@@ -384,20 +384,20 @@ export class TypeSearch {
     }
 
     follow(this: mut<TypeSearch>, headers: mut<Headers>, subject: TypeId, output: mut<Descriptions>, reports: mut<Reports>): boolean {
-        if (!this.required(headers, subject, output, reports)) return false;
+        if (!this.required(headers, subject, output, reports)) {return false;}
         let pending = new IdList<TypeRow>();
         this.argumentsOf(headers, output, pending);
         let tried = new PairIndex();
         while (pending.count() !== 0) {
             const type = pending.pop();
-            if (output.shows(type) || tried.insert(type.position, 0, 0) !== null) continue;
-            if (!ranked(headers.types().kind(type))) continue;
+            if (output.shows(type) || tried.insert(type.position, 0, 0) !== null) {continue;}
+            if (!ranked(headers.types().kind(type))) {continue;}
             let search = new TypeSearch(this.bindings, this.asked);
             const trial = reports.beginTrial();
             const shown = search.required(headers, type, output, reports);
             const clear = reports.discardTrial(trial);
-            if (reports.stopped()) return false;
-            if (shown && clear) search.argumentsOf(headers, output, pending);
+            if (reports.stopped()) {return false;}
+            if (shown && clear) {search.argumentsOf(headers, output, pending);}
         }
         return true;
     }
@@ -409,15 +409,15 @@ export class TypeSearch {
             const visit: Visit = rowAt(this.visits, turn.visit);
             if (turn.leaving) {
                 const holds = this.holdsLoan(headers, visit.type, reports);
-                if (holds === null) return false;
-                if (holds) return this.refuse(headers, turn.visit, "It holds a loan, or something that can hold one, where nobody else can see it.", reports);
+                if (holds === null) {return false;}
+                if (holds) {return this.refuse(headers, turn.visit, "It holds a loan, or something that can hold one, where nobody else can see it.", reports);}
                 continue;
             }
-            if (visit.lent) return this.refuse(headers, turn.visit, "It is a loan.", reports);
-            if (this.seen.insert(visit.type.position, 0, 0) !== null) continue;
-            if (this.seen.count() > reports.mostInstances()) return this.exceed(headers, turn.visit, reports);
-            if (!reports.admitWork(chargeSpecialization, 1, this.asked.site)) return false;
-            if (!this.open(headers, turn.visit, output, reports)) return false;
+            if (visit.lent) {return this.refuse(headers, turn.visit, "It is a loan.", reports);}
+            if (this.seen.insert(visit.type.position, 0, 0) !== null) {continue;}
+            if (this.seen.count() > reports.mostInstances()) {return this.exceed(headers, turn.visit, reports);}
+            if (!reports.admitWork(chargeSpecialization, 1, this.asked.site)) {return false;}
+            if (!this.open(headers, turn.visit, output, reports)) {return false;}
         }
         return true;
     }

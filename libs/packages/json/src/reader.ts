@@ -28,20 +28,20 @@ export class Document {
     // Outside validated strings, only whitespace has a code at most 32.
     space(at: Position): Position {
         let p = at;
-        while (this.code(p) <= 32) p = advance(p);
+        while (this.code(p) <= 32) {p = advance(p);}
         return p;
     }
 
     root(): Place { return { at: this.space(this.source.start()), id: 0 }; }
 
     kind(p: Place): uint32 {
-        if (p.at.compare(this.source.end()) === 0) return nullKind;
+        if (p.at.compare(this.source.end()) === 0) {return nullKind;}
         const c = this.code(p.at);
-        if (c === 123) return objectKind;
-        if (c === 91) return arrayKind;
-        if (c === 34) return stringKind;
-        if (c === 110) return nullKind;
-        if (c === 116 || c === 102) return booleanKind;
+        if (c === 123) {return objectKind;}
+        if (c === 91) {return arrayKind;}
+        if (c === 34) {return stringKind;}
+        if (c === 110) {return nullKind;}
+        if (c === 116 || c === 102) {return booleanKind;}
         return numberKind;
     }
 
@@ -87,7 +87,7 @@ export class Document {
         let at = advance(start);
         while (true) {
             const c = this.code(at);
-            if (c <= 32 || c === 44 || c === 93 || c === 125 || c === endCode) return at;
+            if (c <= 32 || c === 44 || c === 93 || c === 125 || c === endCode) {return at;}
             at = advance(at);
         }
     }
@@ -114,7 +114,7 @@ export class Document {
             let t = new Token(this.source, p.at);
             t.text(false);
             end = t.at;
-        } else end = this.endOfWord(p.at);
+        } else {end = this.endOfWord(p.at);}
         let next: Place = { at: end, id };
         this.after(next);
         return move(next);
@@ -132,7 +132,7 @@ export class Document {
         let child = this.first(p);
         let n: uint32 = 0;
         while (this.more(child)) {
-            if (obj) child = this.member(child);
+            if (obj) {child = this.member(child);}
             child = this.next(child);
             n += 1;
         }
@@ -167,7 +167,7 @@ export class Document {
                 p.at = this.space(after);
                 return;
             }
-            if (this.more(p) && this.matches(p, key)) return;
+            if (this.more(p) && this.matches(p, key)) {return;}
         }
         let child = this.first(parent);
         while (this.more(child)) {
@@ -187,7 +187,7 @@ export class Document {
     }
 
     require(p: Place, kind: uint32, name: string): void {
-        if (this.kind(p) !== kind) throw this.error(p, "expected " + name);
+        if (this.kind(p) !== kind) {throw this.error(p, "expected " + name);}
     }
 
     required(parent: Place, key: string, label: string, child: mut<Place>): void {

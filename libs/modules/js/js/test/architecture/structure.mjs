@@ -37,7 +37,7 @@ for (const line of inventory.split("\n").filter(row => row.startsWith("| ")).sli
 const visited = new Set();
 function validate(name, stack = []) {
     assert(!stack.includes(name), "Module cycle " + [...stack, name].join(" → "));
-    if (visited.has(name)) return;
+    if (visited.has(name)) {return;}
     const current = modules.get(name);
     assert(current, "Unknown module " + name);
     for (const imported of current.allowed) {
@@ -47,7 +47,7 @@ function validate(name, stack = []) {
     }
     visited.add(name);
 }
-for (const name of modules.keys()) validate(name);
+for (const name of modules.keys()) {validate(name);}
 
 const owners = new Map();
 const content = new Map();
@@ -58,17 +58,17 @@ for (const file of [...named, ...documents]) {
     const folder = posix.dirname(file);
     for (const part of folder.split("/")) {
         assert(!["internal", "misc", "common", "helpers"].includes(part), "Folder without a subject " + folder);
-        if (part === "support") assert.equal(folder, "test/support");
+        if (part === "support") {assert.equal(folder, "test/support");}
     }
     assert.notEqual(folder, "test", "Ungrouped test " + file);
     const source = text(file);
     content.set(file, source);
     const lines = source.split("\n").length - Number(source.endsWith("\n"));
     assert(lines <= 1050, file + " has " + lines + " lines, limit 1050");
-    if (posix.basename(file) === "__init__.mojo") continue;
-    if (!groups.has(folder)) groups.set(folder, new Set());
+    if (posix.basename(file) === "__init__.mojo") {continue;}
+    if (!groups.has(folder)) {groups.set(folder, new Set());}
     groups.get(folder).add(posix.basename(file).replace(/\.(d\.ts|ts|js|mjs|mojo|json|md|out|err|warnings)$/, ""));
-    if (!file.endsWith(".md")) continue;
+    if (!file.endsWith(".md")) {continue;}
     for (const match of source.matchAll(/^### Files of ([a-z0-9_-]+)\n\n((?:- .+\n)+)/gm)) {
         const name = match[1];
         const mod = modules.get(name);
@@ -90,7 +90,7 @@ for (const [folder, units] of groups) {
         const [word] = unit.split(/[-_]/);
         prefixes.set(word, (prefixes.get(word) ?? 0) + 1);
     }
-    for (const [word, count] of prefixes) assert(count < 3, folder + " has " + count + " units starting with " + word);
+    for (const [word, count] of prefixes) {assert(count < 3, folder + " has " + count + " units starting with " + word);}
 }
 same(owners.keys(), named, "Files in the package and the module parts");
 function filesFromReference(folder) {
@@ -104,12 +104,12 @@ for (const [name, mod] of modules) {
         assert(cases.length && cases.every(file => file.startsWith(mod.tests + "/")), name + " test folder");
     } else if (mod.tests.startsWith("../test/cases/")) {
         assert(filesFromReference(mod.tests), name + " common test folder");
-    } else assert(named.some(file => file.startsWith(mod.tests + "/")), name + " test folder");
-    if (!native && mod.layer !== "tests") assert.equal(mod.tests, "../test/cases/" + name);
+    } else {assert(named.some(file => file.startsWith(mod.tests + "/")), name + " test folder");}
+    if (!native && mod.layer !== "tests") {assert.equal(mod.tests, "../test/cases/" + name);}
     const folders = new Set(mod.files.filter(file => !file.startsWith("../test/cases/")).map(dirname));
     same(folders, mod.folders, name + " folders");
     for (const folder of folders) {
-        if (folder === "src") continue;
+        if (folder === "src") {continue;}
         assert(!subjects.has(folder), "Multiple owners for " + folder);
         subjects.add(folder);
     }
@@ -162,7 +162,7 @@ for (const [file, name] of owners) {
         const other = file.endsWith(".js") ? file.slice(0, -3) + ".d.ts" : file.slice(0, -5) + ".js";
         assert.equal(owners.get(other), name, "Missing or misplaced source pair for " + file);
     }
-    if (!/\.(ts|js|mjs|mojo)$/.test(file)) continue;
+    if (!/\.(ts|js|mjs|mojo)$/.test(file)) {continue;}
     const check = (functionName, line, span, count) => {
         const where = file + ":" + line + " " + functionName;
         assert(span <= 120, where + " spans " + span + " lines");
@@ -171,7 +171,7 @@ for (const [file, name] of owners) {
     const source = content.get(file);
     const links = file.endsWith(".mojo") ? mojo(file, source, content, check) : types(file, source, check);
     for (const path of links) {
-        if (file === "test/architecture/native-files.test.mjs" && path === "../../../test/architecture/js-dependencies.mjs") continue;
+        if (file === "test/architecture/native-files.test.mjs" && path === "../../../test/architecture/js-dependencies.mjs") {continue;}
         const target = owners.get(path);
         assert(target, file + " imports unknown path " + path);
         assert(target === name || modules.get(name).allowed.includes(target), file + " imports " + target);
@@ -182,5 +182,5 @@ for (const [file, name] of owners) {
     }
 }
 assert.deepEqual([...exceptions], [], "Unused input exceptions");
-if (!native) checkRetention(join(root, "src"), new Map());
+if (!native) {checkRetention(join(root, "src"), new Map());}
 console.log(modules.size + " modules, " + owners.size + " files checked");

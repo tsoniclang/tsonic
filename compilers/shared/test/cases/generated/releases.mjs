@@ -69,20 +69,20 @@ class Programs {
     type(depth, union = true) {
         const forms = ["class", "hooked", "record", "list", "array", "map", "shared", ...union ? ["optional", "union"] : []];
         const form = depth === 0 ? "leaf" : forms[this.below(forms.length)];
-        if (form === "leaf") return this.leaf(this.below(2) === 0 ? "Hook" : "Wait");
-        if (form === "class" || form === "hooked") return this.owner(depth, form === "hooked");
+        if (form === "leaf") {return this.leaf(this.below(2) === 0 ? "Hook" : "Wait");}
+        if (form === "class" || form === "hooked") {return this.owner(depth, form === "hooked");}
         const inside = this.type(depth - 1, form !== "optional" && form !== "union"), one = `(${inside.text})`;
         const several = make => () => {
             const rows = [inside.value(), inside.value()];
             return { text: make(rows.map(row => row.text)), order: releaseOrder(rows).flatMap(row => row.order) };
         };
-        if (form === "list") return { text: `${one}[]`, value: several(rows => `[${rows.join(", ")}]`) };
-        if (form === "array") return { text: `${one}[2]`, value: several(rows => `[${rows.join(", ")}]`) };
-        if (form === "map") return { text: `Items<${inside.text}>`, value: several(rows => this.map(inside.text, rows)) };
-        if (form === "shared") return { text: `Owner<${inside.text}>`, value: () => {
+        if (form === "list") {return { text: `${one}[]`, value: several(rows => `[${rows.join(", ")}]`) };}
+        if (form === "array") {return { text: `${one}[2]`, value: several(rows => `[${rows.join(", ")}]`) };}
+        if (form === "map") {return { text: `Items<${inside.text}>`, value: several(rows => this.map(inside.text, rows)) };}
+        if (form === "shared") {return { text: `Owner<${inside.text}>`, value: () => {
             const { text, order } = inside.value();
             return { text: `new Owner<${inside.text}>(${text})`, order };
-        } };
+        } };}
         if (form === "record") {
             const second = this.leaf("Hook");
             return { text: `{ x: ${inside.text}, y: ${second.text} }`, value: () => {
@@ -166,11 +166,11 @@ export async function compareReleases(compiler, size, options, fixture = sequenc
     function* programs() {
         for (let seed = 1; seed <= size; seed += 1) {
             const { text, expected, several: more } = released(seed, fixture);
-            if (more) several += 1;
+            if (more) {several += 1;}
             yield { name: "nested " + seed, source: text, ...fixture.modules, boundary: true, calls: [{ call: "run", gives: expected }] };
         }
     }
     const { counts } = await runSet(compiler, programs(), options);
-    if (size >= 80) assert.ok(several > 50, `${several} programs with several errors`);
+    if (size >= 80) {assert.ok(several > 50, `${several} programs with several errors`);}
     return { first: 1, last: size, several, ...counts };
 }

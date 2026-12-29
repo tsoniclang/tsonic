@@ -11,12 +11,12 @@ const work = mkdtempSync(join(tmpdir(), "tsonic-dist-")), own = join(work, "tson
 const runtime = join(work, "common");
 after(() => rmSync(work, { recursive: true }));
 before(() => {
-    for (const name of ["LICENSE", "README.md", "package.json", "dist", "src", "build", "command", "reader", "runtime"]) cpSync(name, join(own, name), { recursive: true });
-    for (const name of ["package.json", "src", "bootstrap", "../../cli/command/src", "LICENSE.md"]) cpSync(join(frontend, name), join(host, name), { recursive: true });
-    for (const name of ["package.json", "src", "node-types"]) cpSync(join(nodeLibrary, name), join(library, name), { recursive: true });
+    for (const name of ["LICENSE", "README.md", "package.json", "dist", "src", "build", "command", "reader", "runtime"]) {cpSync(name, join(own, name), { recursive: true });}
+    for (const name of ["package.json", "src", "bootstrap", "../../cli/command/src", "LICENSE.md"]) {cpSync(join(frontend, name), join(host, name), { recursive: true });}
+    for (const name of ["package.json", "src", "node-types"]) {cpSync(join(nodeLibrary, name), join(library, name), { recursive: true });}
     cpSync(join(common, "src"), join(runtime, "src"), { recursive: true });
     mkdirSync(join(own, "node_modules/@tsonic"), { recursive: true });
-    for (const [folder, name] of [[host, "@tsonic/host"], [runtime, "@tsonic/common"], [library, "@tsonic/node-js"], [resolve("node_modules/typescript"), "typescript"]]) symlinkSync(folder, join(own, "node_modules", name));
+    for (const [folder, name] of [[host, "@tsonic/host"], [runtime, "@tsonic/common"], [library, "@tsonic/node-js"], [resolve("node_modules/typescript"), "typescript"]]) {symlinkSync(folder, join(own, "node_modules", name));}
 });
 
 function run(program, ...words) {
@@ -26,7 +26,7 @@ function run(program, ...words) {
 const checked = () => run(process.execPath, "build/check-dist.mjs"), packed = () => run("npm", "pack", "--dry-run", "--silent");
 
 test("the same files in another place belong to this dist", () => {
-    for (const { status, text } of [checked(), packed()]) assert.equal(status, 0, text);
+    for (const { status, text } of [checked(), packed()]) {assert.equal(status, 0, text);}
 });
 
 for (const [name, path] of [["another frontend", join(host, "src/index.ts")], ["a frontend with another command", join(host, "../../cli/command/src/run.ts")],

@@ -45,14 +45,14 @@ export class Numbers {
     // A private operand can call a free local whose arrow belongs to the surrounding function.
     known(arrow: NodeId): ClosureId | null {
         const position = this.positions.lookup(arrow.position, 0);
-        if (position !== null) return new Id<ClosureKey>(position);
-        if (this.operand) return null;
+        if (position !== null) {return new Id<ClosureKey>(position);}
+        if (this.operand) {return null;}
         throw new Error("Arrow outside of the group");
     }
 
     at(arrow: NodeId): ClosureId {
         const value = this.known(arrow);
-        if (value === null) throw new Error("A built closure must belong to its group");
+        if (value === null) {throw new Error("A built closure must belong to its group");}
         return value;
     }
 }
@@ -193,13 +193,13 @@ export class Frame {
     // The same projection may be expanded on different arms. Each builds its own core step.
     remember(this: mut<Frame>, element: ExpressionId, step: Id<Step>): void {
         const prior = this.indices.insert(element.position, 0, this.steps.count());
-        if (prior === null) this.steps.append(step);
-        else this.steps.replace(prior, step);
+        if (prior === null) {this.steps.append(step);}
+        else {this.steps.replace(prior, step);}
     }
 
     index(element: ExpressionId): Id<Step> {
         const at = this.indices.lookup(element.position, 0);
-        if (at === null) throw new Error("Missing evaluated array index");
+        if (at === null) {throw new Error("Missing evaluated array index");}
         return this.steps.at(at);
     }
 
@@ -216,10 +216,10 @@ export class Frame {
     // The slot for the value of a return that stands here.
     returning(this: mut<Frame>): SlotId | null {
         const result = this.result;
-        if (result === null || this.object !== null) return this.object;
+        if (result === null || this.object !== null) {return this.object;}
         const last = this.results.count() - 1;
         const known = this.results.at(last);
-        if (known !== 0) return new Id<Slot>(known - 1);
+        if (known !== 0) {return new Id<Slot>(known - 1);}
         const slot = this.builder.result(result.type, result.content);
         this.results.replace(last, slot.position + 1);
         return slot;
@@ -233,9 +233,9 @@ export class Frame {
         let left = passed;
         for (let i = rowCount(this.blocks); i > 0; i -= 1) {
             const loop = rowAt(this.blocks, i - 1).loop;
-            if (loop === null) break;
-            if (inner !== null && inner.same(loop)) continue;
-            if (left === 0) return loop;
+            if (loop === null) {break;}
+            if (inner !== null && inner.same(loop)) {continue;}
+            if (left === 0) {return loop;}
             inner = loop;
             left -= 1;
         }
@@ -243,7 +243,7 @@ export class Frame {
     }
 
     declare(this: mut<Frame>, id: LocalId, local: Local): void {
-        if (id.position < this.locals.count()) throw new Error("Unexpected order of local declarations");
+        if (id.position < this.locals.count()) {throw new Error("Unexpected order of local declarations");}
         const inner = this.scope();
         const scope = this.naming ?? inner;
         const slot = local.name === null ? this.builder.loan(local.type, local.content, inner)
@@ -254,7 +254,7 @@ export class Frame {
 
     slot(local: LocalId): SlotId {
         const entry = this.locals.at(local.position);
-        if (entry === 0) throw new Error("Expected a local of this body with a slot");
+        if (entry === 0) {throw new Error("Expected a local of this body with a slot");}
         return new Id<Slot>(entry - 1);
     }
 
@@ -321,7 +321,7 @@ export class Frame {
     }
 
     finish(this: owned<Frame>): Body {
-        if (rowCount(this.blocks) !== 1) throw new Error("Unfinished control blocks");
+        if (rowCount(this.blocks) !== 1) {throw new Error("Unfinished control blocks");}
         const root = this.end();
         const empty = new Builder();
         const builder = move(this.builder);

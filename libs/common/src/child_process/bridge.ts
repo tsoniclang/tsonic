@@ -23,7 +23,7 @@ export class Handle {
     take(): Files {
         let guard = this.pending.lock();
         const files = replace(guard.value, null);
-        if (files === null) throw new Error("EBADF: Child ports already claimed");
+        if (files === null) {throw new Error("EBADF: Child ports already claimed");}
         return move(files);
     }
 }
@@ -36,7 +36,7 @@ export function begin(plan: owned<Request>): Handle {
 export function ports(handle: Handle): Ports { return endpoints(handle.take()); }
 
 function transfer(file: owned<File | null>): int32 | null {
-    if (file === null) return null;
+    if (file === null) {return null;}
     return intoDescriptor(move(file));
 }
 

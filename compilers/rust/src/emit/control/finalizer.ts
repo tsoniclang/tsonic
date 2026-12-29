@@ -27,17 +27,17 @@ export class Arms {
 
     add(this: mut<Arms>, tree: mut<Tree>, code: Verified, start: Start, body: Block, resume: boolean): void {
         const waiting = start.waiting;
-        if (waiting === null) throw new Error("Missing waiting id for contextual edge");
+        if (waiting === null) {throw new Error("Missing waiting id for contextual edge");}
         const row = code.waiting(waiting);
         const label = this.label;
-        if (label !== null && label !== row.protect.position) throw new Error("Inconsistent waiting owners");
+        if (label !== null && label !== row.protect.position) {throw new Error("Inconsistent waiting owners");}
         this.label = row.protect.position;
         this.rows.append(tree.addStatement(new Resume(waiting.position, body, resume && save(code, waiting).failure)));
     }
 
     finish(tree: mut<Tree>): Cases {
         const label = this.label;
-        if (label === null) throw new Error("Missing waiting arms");
+        if (label === null) {throw new Error("Missing waiting arms");}
         return new Cases(label, tree.block(this.rows));
     }
 }

@@ -70,16 +70,16 @@ function directed(reason: Reason, to: Destination): Route { return new Route(rea
 
 function returning(body: Body, exit: ReturnExit): Returning {
     const slot = exit.value;
-    if (slot === null) return new Returning(new Void());
+    if (slot === null) {return new Returning(new Void());}
     const row = body.rows.slots.at(slot);
     return new Returning(new Value(slot, row.type, row.content));
 }
 
 function leaving(body: Body, op: Leave, error: SlotId): Reason {
     const exit = op.exit;
-    if (is<ReturnExit>(exit)) return returning(body, exit);
-    if (is<BreakExit>(exit)) return new Breaking(exit.loop);
-    if (is<ContinueExit>(exit)) return new Continuing(exit.loop);
+    if (is<ReturnExit>(exit)) {return returning(body, exit);}
+    if (is<BreakExit>(exit)) {return new Breaking(exit.loop);}
+    if (is<ContinueExit>(exit)) {return new Continuing(exit.loop);}
     return new Raising(error);
 }
 
@@ -126,7 +126,7 @@ class Fixture {
 
     private child(owner: OperationId, side: uint32): Id<Block> {
         const block = this.children.lookup(owner.position + 1, side);
-        if (block === null) throw new Error("No such fixture block");
+        if (block === null) {throw new Error("No such fixture block");}
         return new Id<Block>(block);
     }
 
@@ -146,20 +146,20 @@ class Fixture {
             const start = this.register(new FailedEnd(id), event.failed(), tail.failure, null);
             this.boundaries.add(scope.position, start);
             failure = this.facts.answers.at(start);
-        } else failure = new Impossible(this.facts.proofs.add(new NoSuchOutcome()));
+        } else {failure = new Impossible(this.facts.proofs.add(new NoSuchOutcome()));}
         return this.facts.actions.add(new Action(scope, work, tail.normal, failure, new Run<FlagChange>(0, 0)));
     }
 
     // A failing hook continues through the remaining ends. Its path
     // already contains the suffix of every enclosing selection.
     private sequence(this: mut<Fixture>, group: uint32, scope: ScopeId, rest: Tail, event: Event): ActionId | null {
-        if (group === 0) return rest.normal;
+        if (group === 0) {return rest.normal;}
         const run: Run<Piece> = rowAt(this.draft.batches, group - 1);
         let tail = rest;
         for (let i = run.count; i > 0; i -= 1) {
             const item: Piece = rowAt(this.draft.pieces, run.first + i - 1);
             let work: Work;
-            if (is<Release>(item)) work = new RunEnd(this.facts.releases.add(item));
+            if (is<Release>(item)) {work = new RunEnd(this.facts.releases.add(item));}
             else {
                 const selected = new Tail(null, tail.failure);
                 const yes = this.sequence(item.yes, scope, selected, event);
@@ -178,7 +178,7 @@ class Fixture {
     private group(mark: ScopeId, event: Event): uint32 {
         for (let i: uint32 = 0; i < rowCount(this.draft.exits); i += 1) {
             const end = rowAt(this.draft.exits, i);
-            if (end.mark === mark.position && end.operation === event.operation.position && end.event === event.kind) return end.group;
+            if (end.mark === mark.position && end.operation === event.operation.position && end.event === event.kind) {return end.group;}
         }
         return 0;
     }
@@ -191,7 +191,7 @@ class Fixture {
 
     private atEnd(this: mut<Fixture>, mark: ScopeId, parent: Id<Block> | null, event: Event, path: Route): Route {
         const group = this.group(mark, event);
-        if (group === 0) return path;
+        if (group === 0) {return path;}
         const reason = new Raising(this.error);
         const outside = parent === null ? directed(reason, new CallerError(this.error))
             : this.depart(parent, event.failed(), reason, event.waiting);
@@ -204,10 +204,10 @@ class Fixture {
         let here = block.position;
         while (true) {
             const item = rowAt(this.blocks, here);
-            if (item.owner === 0) return rootScope();
+            if (item.owner === 0) {return rootScope();}
             const id = new Id<OperationRow>(item.owner - 1);
             const op = this.body.rows.operations.at(id).operation;
-            if (is<Scope>(op)) return op.mark;
+            if (is<Scope>(op)) {return op.mark;}
             here = this.parents.at(id.position);
         }
         throw new Error("Invalid fixture parent");
@@ -217,12 +217,12 @@ class Fixture {
         const item = rowAt(this.blocks, block.position);
         const id = new Id<OperationRow>(item.owner - 1);
         const op = this.body.rows.operations.at(id).operation;
-        if (!is<Protect>(op)) throw new Error("Not a protected block");
+        if (!is<Protect>(op)) {throw new Error("Not a protected block");}
         const parent = new Id<Block>(this.parents.at(id.position));
-        if (item.ordinal === 0 && is<Raising>(reason) && op.handler !== null) return directed(reason, new Handler(id, op.handler.error));
+        if (item.ordinal === 0 && is<Raising>(reason) && op.handler !== null) {return directed(reason, new Handler(id, op.handler.error));}
         if (item.last && op.finalizer !== null) {
-            if (active === null) throw new Error("No pending departure");
-            if (is<Normal>(reason)) return directed(reason, new ResumeWaiting(active));
+            if (active === null) {throw new Error("No pending departure");}
+            if (is<Normal>(reason)) {return directed(reason, new ResumeWaiting(active));}
             const previous = this.facts.waiting.at(active).parent;
             return this.depart(parent, event, reason, previous);
         }
@@ -230,7 +230,7 @@ class Fixture {
         // replaced have gone. Later ends see the restored parent.
         const later = op.finalizer === null ? event : new Event(event.operation, event.kind, active);
         const resume = is<Normal>(reason) ? directed(reason, new Completed(id)) : this.depart(parent, later, reason, active);
-        if (op.finalizer === null) return resume;
+        if (op.finalizer === null) {return resume;}
         const route = this.facts.routes.add(resume);
         const saved = this.facts.waiting.add(new Waiting(id, reason, route, active, null));
         const body = this.child(id, op.handler === null ? 1 : 2);
@@ -242,8 +242,8 @@ class Fixture {
     private depart(this: mut<Fixture>, block: Id<Block>, event: Event, reason: Reason, active: WaitingId | null): Route {
         const item = rowAt(this.blocks, block.position);
         if (item.owner === 0) {
-            if (is<Breaking>(reason)) return directed(reason, new AfterLoop(reason.loop));
-            if (is<Continuing>(reason)) return directed(reason, new LoopStep(reason.loop));
+            if (is<Breaking>(reason)) {return directed(reason, new AfterLoop(reason.loop));}
+            if (is<Continuing>(reason)) {return directed(reason, new LoopStep(reason.loop));}
             const caller: Destination = is<Raising>(reason) ? new CallerError(this.error)
                 : new Caller(is<Returning>(reason) ? reason.result : new Void());
             return this.atEnd(rootScope(), null, event, directed(reason, caller));
@@ -251,15 +251,15 @@ class Fixture {
         const id = new Id<OperationRow>(item.owner - 1);
         const op = this.body.rows.operations.at(id).operation;
         const parent = new Id<Block>(this.parents.at(id.position));
-        if (is<Protect>(op)) return this.guard(block, event, reason, active);
+        if (is<Protect>(op)) {return this.guard(block, event, reason, active);}
         if (is<Loop>(op)) {
             if (is<Normal>(reason) || (is<Continuing>(reason) && op.mark.same(reason.loop))) {
                 return directed(reason, item.ordinal === 0 ? new LoopStep(op.mark) : new LoopBody(op.mark));
             }
-            if (is<Breaking>(reason) && op.mark.same(reason.loop)) return directed(reason, new AfterLoop(op.mark));
+            if (is<Breaking>(reason) && op.mark.same(reason.loop)) {return directed(reason, new AfterLoop(op.mark));}
         }
         const path = is<Normal>(reason) ? directed(reason, new Completed(id)) : this.depart(parent, event, reason, active);
-        if (!is<Scope>(op)) return path;
+        if (!is<Scope>(op)) {return path;}
         return this.atEnd(op.mark, parent, event, path);
     }
 
@@ -279,7 +279,7 @@ class Fixture {
         let occupancy: ReplacementId;
         if (group !== 0) {
             const root = this.body.rows.places.at(op.place).root;
-            if (!is<Id<Slot>>(root)) throw new Error("Constant destination");
+            if (!is<Id<Slot>>(root)) {throw new Error("Constant destination");}
             const parts = this.facts.parts.add(new RemainingParts(root, new Whole(), reverseDeclaration));
             occupancy = this.facts.replacements.add(new Occupied(parts));
             const reason = new Raising(this.error);
@@ -287,7 +287,7 @@ class Fixture {
             const put = this.facts.actions.add(new Action(here.scope, work, path.first, impossible, new Run<FlagChange>(0, 0)));
             const failed = new Route(path.reason, put, path.to);
             first = this.sequence(group, here.scope, new Tail(install, failed), event);
-        } else occupancy = this.facts.replacements.add(new FirstStore());
+        } else {occupancy = this.facts.replacements.add(new FirstStore());}
         const path = new Route(new Normal(), first, new Completed(id));
         const start = this.register(new Replace(id), event, path, occupancy);
         this.sites.add(id.position, start);
@@ -296,12 +296,12 @@ class Fixture {
     private shorten(this: mut<Fixture>, here: Visit, id: OperationId, op: Call): void {
         const target = elementUse(op.target);
         if (target === null || !target.use.releases) {
-            if (!is<MachineTarget>(op.target)) return;
+            if (!is<MachineTarget>(op.target)) {return;}
             const action = op.target.operation;
-            if (!is<Storage>(action) || !is<End>(action.action)) return;
+            if (!is<Storage>(action) || !is<End>(action.action)) {return;}
         }
         const source = this.body.taken(this.body.at(op.inputs, 0));
-        if (!is<Id<Slot>>(source)) throw new Error("No collection for the range");
+        if (!is<Id<Slot>>(source)) {throw new Error("No collection for the range");}
         const parts = this.facts.parts.add(new RemainingParts(source, new Range(id), descendingIndex));
         const event = new Event(id, "shorten", here.waiting);
         const reason = new Raising(this.error);
@@ -328,12 +328,12 @@ class Fixture {
             this.edge(id, wayLeft, waiting, path);
             return;
         }
-        if (is<Write>(op)) this.replacement(visit, id, op);
-        if (is<Call>(op)) this.shorten(visit, id, op);
-        if (is<Scope>(op)) this.childBlock(visit, id, 0, op.mark);
+        if (is<Write>(op)) {this.replacement(visit, id, op);}
+        if (is<Call>(op)) {this.shorten(visit, id, op);}
+        if (is<Scope>(op)) {this.childBlock(visit, id, 0, op.mark);}
         else if (is<Protect>(op)) {
             this.childBlock(visit, id, 0, visit.scope);
-            if (op.handler !== null) this.childBlock(visit, id, 1, visit.scope);
+            if (op.handler !== null) {this.childBlock(visit, id, 1, visit.scope);}
         } else if (is<Choose | Loop>(op)) {
             const first = this.childBlock(visit, id, 0, visit.scope);
             const second = this.childBlock(visit, id, 1, visit.scope);
@@ -347,7 +347,7 @@ class Fixture {
             const path = this.depart(visit.block, issue, reason, waiting);
             this.edge(id, wayFailed, waiting, path);
         }
-        if (id.position < this.draft.completes.count() && this.draft.completes.at(id.position) === 0) return;
+        if (id.position < this.draft.completes.count() && this.draft.completes.at(id.position) === 0) {return;}
         const done = new Event(id, wayCompleted.label, waiting);
         const path = next === null ? this.depart(visit.block, done, new Normal(), waiting) : directed(new Normal(), new Next(next));
         this.edge(id, wayCompleted, waiting, path);
@@ -377,7 +377,7 @@ class Fixture {
                 const unless = update.unless === 0 ? null : new Id<Flag>(update.unless - 1);
                 for (let k: uint32 = 0; k < rowCount(this.events); k += 1) {
                     const event = rowAt(this.events, k);
-                    if (event.operation.position !== update.operation || event.kind !== update.event) continue;
+                    if (event.operation.position !== update.operation || event.kind !== update.event) {continue;}
                     const change = new FlagChange(new Id<Start>(k), unless, new Id<Flag>(i), update.value);
                     changes.append(this.facts.changes.add(change));
                 }

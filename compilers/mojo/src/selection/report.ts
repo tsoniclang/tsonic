@@ -30,7 +30,7 @@ export class ReportRequests {
             const effects = row.rules.effects;
             const delayed = produces(program.types.kind(row.signature.result));
             const role = effects.runtime ?? "";
-            if (role !== "failure.detail" && role !== "failure.claim" && !effects.mayFail && !(delayed && (effects.executionMayFail || effects.closeMayFail))) continue;
+            if (role !== "failure.detail" && role !== "failure.claim" && !effects.mayFail && !(delayed && (effects.executionMayFail || effects.closeMayFail))) {continue;}
             const request = providers.adapter(id, factory);
             appendRow(requests, request);
         }
@@ -40,21 +40,21 @@ export class ReportRequests {
             for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
                 const id = new Id<OperationRow>(i);
                 const operation = body.row(id).operation;
-                if (!is<Call>(operation)) continue;
+                if (!is<Call>(operation)) {continue;}
                 const target = operation.target;
-                if (!is<MachineTarget>(target)) continue;
+                if (!is<MachineTarget>(target)) {continue;}
                 const row = target.operation;
-                if (!is<ErrorAction>(row) || is<NativeError>(row.action)) continue;
+                if (!is<ErrorAction>(row) || is<NativeError>(row.action)) {continue;}
                 const request = providers.operation(index, id, factory);
                 appendRow(requests, request);
             }
         }
-        if (executor !== null) providers.executor(executor);
+        if (executor !== null) {providers.executor(executor);}
         if (idle !== null) {
             for (let i: uint32 = 0; i < program.externals(); i += 1) {
                 const id = new Id<ExternalKey>(i);
                 const role = program.external(id).rules.effects.runtime;
-                if (role !== null && role === "loop.idle") providers.adapter(id, idle);
+                if (role !== null && role === "loop.idle") {providers.adapter(id, idle);}
             }
         }
         this.factory = factory;
@@ -65,7 +65,7 @@ export class ReportRequests {
     check(program: Program, plan: ProviderPlan): Refusal | null {
         for (let i: uint32 = 0; i < rowCount(this.requests); i += 1) {
             const use = plan.get(rowAt(this.requests, i));
-            if (use === null) continue;
+            if (use === null) {continue;}
             if (!use.source.same(this.factory)) {
                 return new Refusal("MOJO_LINK", "Incompatible failure report factory", siteOf(program, use.site.origin));
             }

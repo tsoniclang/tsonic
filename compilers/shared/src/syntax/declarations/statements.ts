@@ -78,7 +78,7 @@ class Body {
         }
         const boundary = this.scanner.lineBefore() || this.scanner.kind().same(tokenEnd)
             || (!is<ModuleConstant>(form) && this.scanner.kind().same(tokenRBrace));
-        if (!boundary) return failure(this.scanner, this.reports, "Semicolon", production);
+        if (!boundary) {return failure(this.scanner, this.reports, "Semicolon", production);}
         this.close(form, mark);
         return true;
     }
@@ -87,10 +87,10 @@ class Body {
         let frames = new Frames(depth);
         while (readExpression(this.scanner, this.events, frames, readValue, this.reports)) {
             const count = rowCount(frames.rows);
-            if (count === 0) return true;
+            if (count === 0) {return true;}
             // A block arrow suspends its surrounding expression until the closing brace.
             const outside = this.labels.begin();
-            if (!this.nestedBlock(depth + count)) return false;
+            if (!this.nestedBlock(depth + count)) {return false;}
             this.labels.end(outside);
         }
         return false;
@@ -99,17 +99,17 @@ class Body {
     // `[a, b] = value` or `({ a, b } = value)`. The parentheses belong to the assignment.
     private distribution(this: mut<Body>, depth: uint32, mark: Start): boolean {
         const group = this.scanner.kind().same(tokenLParen);
-        if (!this.reports.admitNodes(chargeStatement, 3, this.scanner.span()) || (group && !this.next())) return false;
-        if (!readPlaces(this.scanner, this.events, this.reports, depth, readValue)) return false;
+        if (!this.reports.admitNodes(chargeStatement, 3, this.scanner.span()) || (group && !this.next())) {return false;}
+        if (!readPlaces(this.scanner, this.events, this.reports, depth, readValue)) {return false;}
         // assignsParts saw the assignment after these brackets before readPlaces read the destinations.
-        if (!this.scanner.kind().same(tokenAssign)) return failure(this.scanner, this.reports, "Assign", "ExpressionStatement");
-        if (!this.next() || !this.expression(depth)) return false;
+        if (!this.scanner.kind().same(tokenAssign)) {return failure(this.scanner, this.reports, "Assign", "ExpressionStatement");}
+        if (!this.next() || !this.expression(depth)) {return false;}
         const data = write(new Children(this.events, mark.first), simpleAssignment);
         if (!group) {
             this.close(data, mark);
             return true;
         }
-        if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, this.reports, "RParen", "ExpressionStatement");
+        if (!this.scanner.kind().same(tokenRParen)) {return failure(this.scanner, this.reports, "RParen", "ExpressionStatement");}
         this.events.close(data, this.scanner.range(mark.start, this.scanner.end()), mark.first);
         return this.next();
     }
@@ -117,7 +117,7 @@ class Body {
     // `++n`
     private stepped(this: mut<Body>, depth: uint32, mark: Start, operator: AssignmentOperator): boolean {
         const site = this.scanner.span();
-        if (!this.reports.admitNodes(chargeExpression, 2, site) || !this.next() || !this.expression(depth)) return false;
+        if (!this.reports.admitNodes(chargeExpression, 2, site) || !this.next() || !this.expression(depth)) {return false;}
         const end = this.events.lastEnd();
         this.events.leaf(stepLiteral, site);
         const data = write(new Children(this.events, mark.first), operator);
@@ -126,17 +126,17 @@ class Body {
     }
 
     private update(this: mut<Body>, depth: uint32, mark: Start): boolean {
-        if (assignsParts(this.scanner)) return this.distribution(depth, mark);
+        if (assignsParts(this.scanner)) {return this.distribution(depth, mark);}
         const before = stepping(this.scanner.kind());
-        if (before !== null) return this.reports.admitNodes(chargeStatement, 1, this.scanner.span()) && this.stepped(depth, mark, before);
-        if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span()) || !this.expression(depth)) return false;
+        if (before !== null) {return this.reports.admitNodes(chargeStatement, 1, this.scanner.span()) && this.stepped(depth, mark, before);}
+        if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span()) || !this.expression(depth)) {return false;}
         const step = this.scanner.lineBefore() ? null : stepping(this.scanner.kind());
         const operator = step ?? assignment(this.scanner.kind());
-        if (operator === null) return true;
+        if (operator === null) {return true;}
         const site = this.scanner.span();
-        if (!this.reports.admitNodes(chargeExpression, step === null ? 1 : 2, site) || !this.next()) return false;
-        if (step !== null) this.events.leaf(stepLiteral, site);
-        else if (!this.expression(depth)) return false;
+        if (!this.reports.admitNodes(chargeExpression, step === null ? 1 : 2, site) || !this.next()) {return false;}
+        if (step !== null) {this.events.leaf(stepLiteral, site);}
+        else if (!this.expression(depth)) {return false;}
         const data = write(new Children(this.events, mark.first), operator);
         this.close(data, mark);
         return true;
@@ -146,18 +146,18 @@ class Body {
         const first = this.events.count();
         const constant = keyword(this.scanner, "const");
         const site = this.scanner.span();
-        if (!this.reports.admitNodes(chargeStatement, 2, site) || !this.next()) return null;
+        if (!this.reports.admitNodes(chargeStatement, 2, site) || !this.next()) {return null;}
         const parts = beginsParts(this.scanner.kind());
         if (parts) {
-            if (!readParts(this.scanner, this.events, this.reports, depth, readValue)) return null;
-        } else if (!binding(this.scanner, this.events, this.reports)) return null;
+            if (!readParts(this.scanner, this.events, this.reports, depth, readValue)) {return null;}
+        } else if (!binding(this.scanner, this.events, this.reports)) {return null;}
         const annotated = this.scanner.kind().same(tokenColon);
         if (annotated) {
-            if (!this.reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.next()) return null;
-            if (!readType(this.scanner, this.events, this.reports, "Local", depth)) return null;
+            if (!this.reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.next()) {return null;}
+            if (!readType(this.scanner, this.events, this.reports, "Local", depth)) {return null;}
         }
         if (this.scanner.kind().same(tokenAssign)) {
-            if (!this.next() || !this.expression(depth)) return null;
+            if (!this.next() || !this.expression(depth)) {return null;}
             return localBinding(new Children(this.events, first), constant ? localConst : localLet);
         }
         if (annotated && !constant && !parts) {
@@ -171,19 +171,19 @@ class Body {
     constant(this: mut<Body>, start: uint32, exported: boolean): boolean {
         const mark = new Start(this.events.count(), start, this.scanner.end());
         const local = this.local(0);
-        if (!is<Local>(local)) return false;
+        if (!is<Local>(local)) {return false;}
         const value = new ModuleConstant(local.name, local.annotation, local.value, exported, false);
         return this.terminated(value, mark, "Local");
     }
 
     private returned(this: mut<Body>, depth: uint32): boolean {
         if (this.scanner.lineBefore()) {
-            if (!startsExpression(this.scanner)) return true;
+            if (!startsExpression(this.scanner)) {return true;}
             this.reports.report(Finding.plain(issueSYN12, this.scanner.span(), null));
             return false;
         }
         const token = this.scanner.kind();
-        if (token.same(tokenSemicolon) || token.same(tokenRBrace) || token.same(tokenEnd)) return true;
+        if (token.same(tokenSemicolon) || token.same(tokenRBrace) || token.same(tokenEnd)) {return true;}
         return this.expression(depth);
     }
 
@@ -192,20 +192,20 @@ class Body {
         const throwing = keyword(this.scanner, "throw");
         const yielding = keyword(this.scanner, "yield");
         const breaking = keyword(this.scanner, "break");
-        if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span()) || !this.next()) return false;
+        if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span()) || !this.next()) {return false;}
         if (returned) {
-            if (!this.returned(depth)) return false;
+            if (!this.returned(depth)) {return false;}
             const result = new Return(new Children(this.events, mark.first).optional(0));
             return this.terminated(result, mark, "Return");
         }
         if (throwing || yielding) {
             const production: Production = throwing ? "Throw" : "Yield";
             const relaying = yielding && !this.scanner.lineBefore() && this.scanner.kind().same(tokenStar);
-            if (relaying && !this.next()) return false;
+            if (relaying && !this.next()) {return false;}
             if (this.scanner.lineBefore() || !startsExpression(this.scanner)) {
                 return failure(this.scanner, this.reports, "Expression", production);
             }
-            if (!this.expression(depth)) return false;
+            if (!this.expression(depth)) {return false;}
             const command = new Evaluation(throwing ? evaluateThrow : relaying ? evaluateRelay : evaluateYield, new Child(1));
             return this.terminated(command, mark, production);
         }
@@ -215,9 +215,9 @@ class Body {
         if (named) {
             const passed = this.labels.passed(this.scanner.spelling());
             const site = this.scanner.span();
-            if (passed === null) return this.mislabelled(site, null, noLabel);
+            if (passed === null) {return this.mislabelled(site, null, noLabel);}
             loops = passed;
-            if (!this.next()) return false;
+            if (!this.next()) {return false;}
         }
         const exit = new LoopExit(breaking, loops, named);
         return this.terminated(exit, new Start(mark.first, mark.start, end), breaking ? "Break" : "Continue");
@@ -231,12 +231,12 @@ class Body {
     // `rows: for (…) …`
     private labelled(this: mut<Body>, depth: uint32): boolean {
         const label = new Label(this.scanner.spelling(), this.scanner.span());
-        if (!this.next() || !this.next()) return false;
-        if (this.scanner.kind().same(tokenError)) return false;
-        if (!this.beginsLoop()) return this.mislabelled(label.site, null, noLoop);
+        if (!this.next() || !this.next()) {return false;}
+        if (this.scanner.kind().same(tokenError)) {return false;}
+        if (!this.beginsLoop()) {return this.mislabelled(label.site, null, noLoop);}
         const other = this.labels.passed(label.name);
         const first = other === null ? null : this.labels.site(other);
-        if (first !== null) return this.mislabelled(label.site, first, secondLabel);
+        if (first !== null) {return this.mislabelled(label.site, first, secondLabel);}
         return this.loop(depth, label);
     }
 
@@ -253,12 +253,12 @@ class Body {
 
     private doLoop(this: mut<Body>, depth: uint32): boolean {
         const mark = this.start();
-        if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next() || !this.child(depth + 1, "Do")) return false;
-        if (!keyword(this.scanner, "while")) return failure(this.scanner, this.reports, "While", "Do");
-        if (!this.next() || !this.opened("Do") || !this.expression(depth + 1)) return false;
-        if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, this.reports, "RParen", "Do");
+        if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next() || !this.child(depth + 1, "Do")) {return false;}
+        if (!keyword(this.scanner, "while")) {return failure(this.scanner, this.reports, "While", "Do");}
+        if (!this.next() || !this.opened("Do") || !this.expression(depth + 1)) {return false;}
+        if (!this.scanner.kind().same(tokenRParen)) {return failure(this.scanner, this.reports, "RParen", "Do");}
         const close = this.scanner.end();
-        if (!this.next()) return false;
+        if (!this.next()) {return false;}
         const end = this.scanner.kind().same(tokenSemicolon) ? this.scanner.end() : close;
         const parts = new Children(this.events, mark.first);
         const command = new DoLoop(parts.at(0), parts.at(1));
@@ -273,20 +273,20 @@ class Body {
             return value !== null && this.terminated(value, mark, "Local");
         }
         if (keyword(this.scanner, "return") || keyword(this.scanner, "throw") || keyword(this.scanner, "yield")
-            || keyword(this.scanner, "break") || keyword(this.scanner, "continue")) return this.transfer(depth, mark);
+            || keyword(this.scanner, "break") || keyword(this.scanner, "continue")) {return this.transfer(depth, mark);}
         if (!this.begins()) {
-            if (!this.scanner.kind().same(tokenEnd)) return unsupported(this.scanner, this.reports, "Block");
+            if (!this.scanner.kind().same(tokenEnd)) {return unsupported(this.scanner, this.reports, "Block");}
             return failure(this.scanner, this.reports, "RBrace", "Block");
         }
-        if (!this.update(depth, mark)) return false;
+        if (!this.update(depth, mark)) {return false;}
         return this.terminated(new Evaluation(evaluateStatement, new Child(1)), mark, "ExpressionStatement");
     }
 
     block(this: mut<Body>, depth: uint32): boolean {
         const mark = this.start();
-        if (!this.next()) return false;
+        if (!this.next()) {return false;}
         while (!this.scanner.kind().same(tokenRBrace)) {
-            if (!this.statement(depth)) return false;
+            if (!this.statement(depth)) {return false;}
         }
         const data = new Block(new Children(this.events, mark.first).from(0));
         this.events.close(data, this.scanner.range(mark.start, this.scanner.end()), mark.first);
@@ -306,18 +306,18 @@ class Body {
 
     private handler(this: mut<Body>, depth: uint32): boolean {
         const mark = this.start();
-        if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next()) return false;
+        if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next()) {return false;}
         if (this.scanner.kind().same(tokenLParen)) {
-            if (!this.next()) return false;
+            if (!this.next()) {return false;}
             const parameter = this.scanner.span();
             if (!this.reports.admitNodes(chargeStatement, 2, parameter)
-                || !binding(this.scanner, this.events, this.reports)) return false;
-            if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, this.reports, "RParen", "Catch");
+                || !binding(this.scanner, this.events, this.reports)) {return false;}
+            if (!this.scanner.kind().same(tokenRParen)) {return failure(this.scanner, this.reports, "RParen", "Catch");}
             const data = catchInput(new Children(this.events, mark.first), catchParameterRole);
             this.events.close(data, parameter, mark.first);
-            if (!this.next()) return false;
+            if (!this.next()) {return false;}
         }
-        if (!this.protectedBlock(depth + 1, "Catch")) return false;
+        if (!this.protectedBlock(depth + 1, "Catch")) {return false;}
         const parts = new Children(this.events, mark.first);
         const data = new Handler(parts.count === 2 ? parts.at(0) : null, parts.last());
         this.close(data, mark);
@@ -326,52 +326,52 @@ class Body {
 
     private protection(this: mut<Body>, depth: uint32): boolean {
         const mark = this.start();
-        if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next()) return false;
-        if (!this.protectedBlock(depth + 1, "Try")) return false;
+        if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next()) {return false;}
+        if (!this.protectedBlock(depth + 1, "Try")) {return false;}
         const handler = keyword(this.scanner, "catch") ? this.events.nextChild(mark.first) : null;
-        if (handler !== null && !this.handler(depth + 1)) return false;
+        if (handler !== null && !this.handler(depth + 1)) {return false;}
         let last: Child | null = null;
         if (keyword(this.scanner, "finally")) {
             last = this.events.nextChild(mark.first);
             const finalizer = this.start();
-            if (!this.reports.enter(chargeStatement, depth + 1, this.scanner.span()) || !this.next()) return false;
-            if (!this.protectedBlock(depth + 2, "Finally")) return false;
+            if (!this.reports.enter(chargeStatement, depth + 1, this.scanner.span()) || !this.next()) {return false;}
+            if (!this.protectedBlock(depth + 2, "Finally")) {return false;}
             this.close(new Finalizer(new Child(1)), finalizer);
-        } else if (handler === null) return failure(this.scanner, this.reports, "CatchOrFinally", "Try");
+        } else if (handler === null) {return failure(this.scanner, this.reports, "CatchOrFinally", "Try");}
         const data = new Protected(new Child(1), handler, last);
         this.close(data, mark);
         return true;
     }
 
     private initializer(this: mut<Body>, depth: uint32): boolean {
-        if (this.scanner.kind().same(tokenSemicolon)) return this.next();
+        if (this.scanner.kind().same(tokenSemicolon)) {return this.next();}
         const mark = this.start();
         let form: Command = new Evaluation(evaluateStatement, new Child(1));
         if (keyword(this.scanner, "const") || keyword(this.scanner, "let")) {
             const local = this.local(depth);
-            if (local === null) return false;
+            if (local === null) {return false;}
             form = local;
         } else {
-            if (!this.begins()) return failure(this.scanner, this.reports, "Expression", "For");
-            if (!this.update(depth, mark)) return false;
+            if (!this.begins()) {return failure(this.scanner, this.reports, "Expression", "For");}
+            if (!this.update(depth, mark)) {return false;}
         }
-        if (!this.scanner.kind().same(tokenSemicolon)) return failure(this.scanner, this.reports, "Semicolon", "For");
+        if (!this.scanner.kind().same(tokenSemicolon)) {return failure(this.scanner, this.reports, "Semicolon", "For");}
         return this.terminated(form, mark, "For");
     }
 
     private forEach(this: mut<Body>, mark: Start, depth: uint32, waits: boolean): boolean {
         const site = this.scanner.span();
-        if (!keyword(this.scanner, "const")) return failure(this.scanner, this.reports, "Const", "For");
-        if (!this.reports.admitNodes(chargeStatement, 2, site) || !this.next()) return false;
+        if (!keyword(this.scanner, "const")) {return failure(this.scanner, this.reports, "Const", "For");}
+        if (!this.reports.admitNodes(chargeStatement, 2, site) || !this.next()) {return false;}
         const start = this.scanner.start();
         const first = this.events.count();
         if (beginsParts(this.scanner.kind())) {
-            if (!readParts(this.scanner, this.events, this.reports, depth + 1, readValue)) return false;
-        } else if (!binding(this.scanner, this.events, this.reports)) return false;
+            if (!readParts(this.scanner, this.events, this.reports, depth + 1, readValue)) {return false;}
+        } else if (!binding(this.scanner, this.events, this.reports)) {return false;}
         const end = this.events.lastEnd();
         const item = catchInput(new Children(this.events, first), loopItemRole);
         this.events.close(item, this.scanner.range(start, end), first);
-        if (!this.next() || !this.expression(depth + 1) || !this.controlBody(depth, "For")) return false;
+        if (!this.next() || !this.expression(depth + 1) || !this.controlBody(depth, "For")) {return false;}
         const parts = new Children(this.events, mark.first);
         const data = new ForEach(parts.at(0), parts.at(1), parts.at(2), waits);
         this.close(data, mark);
@@ -379,28 +379,28 @@ class Body {
     }
 
     private forLoop(this: mut<Body>, mark: Start, depth: uint32): boolean {
-        if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next()) return false;
+        if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next()) {return false;}
         const waits = keyword(this.scanner, "await");
-        if (waits && !this.next()) return false;
-        if (!this.opened("For")) return false;
-        if (beginsVisit(this.scanner)) return this.forEach(mark, depth, waits);
-        if (waits) return unsupported(this.scanner, this.reports, "For");
+        if (waits && !this.next()) {return false;}
+        if (!this.opened("For")) {return false;}
+        if (beginsVisit(this.scanner)) {return this.forEach(mark, depth, waits);}
+        if (waits) {return unsupported(this.scanner, this.reports, "For");}
         const initial = this.scanner.kind().same(tokenSemicolon) ? null : this.events.nextChild(mark.first);
-        if (!this.initializer(depth + 1)) return false;
+        if (!this.initializer(depth + 1)) {return false;}
         const test = this.scanner.kind().same(tokenSemicolon) ? null : this.events.nextChild(mark.first);
-        if (test !== null && !this.expression(depth + 1)) return false;
-        if (!this.scanner.kind().same(tokenSemicolon)) return failure(this.scanner, this.reports, "Semicolon", "For");
-        if (!this.next()) return false;
+        if (test !== null && !this.expression(depth + 1)) {return false;}
+        if (!this.scanner.kind().same(tokenSemicolon)) {return failure(this.scanner, this.reports, "Semicolon", "For");}
+        if (!this.next()) {return false;}
         let step: Child | null = null;
         if (!this.scanner.kind().same(tokenRParen)) {
             step = this.events.nextChild(mark.first);
             const update = this.start();
-            if (!this.begins()) return failure(this.scanner, this.reports, "Expression", "For");
-            if (!this.update(depth + 1, update)) return false;
+            if (!this.begins()) {return failure(this.scanner, this.reports, "Expression", "For");}
+            if (!this.update(depth + 1, update)) {return false;}
             this.close(new Evaluation(evaluateForUpdate, new Child(1)), update);
         }
         const body = this.events.nextChild(mark.first);
-        if (!this.controlBody(depth, "For")) return false;
+        if (!this.controlBody(depth, "For")) {return false;}
         this.close(new ForLoop(initial, test, step, body), mark);
         return true;
     }
@@ -409,19 +409,19 @@ class Body {
     private caseLabel(this: mut<Body>, depth: uint32): boolean {
         const other = keyword(this.scanner, "default");
         if (other) {
-            if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) return false;
+            if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) {return false;}
             this.events.leaf(caseOther, this.scanner.span());
         }
-        if (!this.next() || (!other && !this.asked(depth))) return false;
-        if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "Switch");
+        if (!this.next() || (!other && !this.asked(depth))) {return false;}
+        if (!this.scanner.kind().same(tokenColon)) {return failure(this.scanner, this.reports, "Colon", "Switch");}
         return this.next();
     }
 
     private asked(this: mut<Body>, depth: uint32): boolean {
         const absent = keyword(this.scanner, "null");
-        if (!absent && !beginsTest(this.scanner)) return this.expression(depth);
-        if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) return false;
-        if (!absent) return readTest(this.scanner, this.events, this.reports, depth);
+        if (!absent && !beginsTest(this.scanner)) {return this.expression(depth);}
+        if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) {return false;}
+        if (!absent) {return readTest(this.scanner, this.events, this.reports, depth);}
         this.events.leaf(caseAbsent, this.scanner.span());
         return this.next();
     }
@@ -429,23 +429,23 @@ class Body {
     // The cases in a row and their body. Whether `default` is the last of them, or null after a finding.
     private clause(this: mut<Body>, depth: uint32): boolean | null {
         const mark = this.start();
-        if (!this.reports.enter(chargeStatement, depth, this.scanner.span())) return null;
+        if (!this.reports.enter(chargeStatement, depth, this.scanner.span())) {return null;}
         let last = false;
         while (beginsCase(this.scanner) && !last) {
             last = keyword(this.scanner, "default");
-            if (!this.caseLabel(depth + 1)) return null;
+            if (!this.caseLabel(depth + 1)) {return null;}
         }
         const body = this.start();
         if (this.scanner.kind().same(tokenRBrace) || beginsCase(this.scanner)) {
             failure(this.scanner, this.reports, "Statement", "Switch");
             return null;
         }
-        if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) return null;
+        if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) {return null;}
         if (this.scanner.kind().same(tokenSemicolon)) {
-            if (!this.next()) return null;
+            if (!this.next()) {return null;}
         } else {
             while (!this.scanner.kind().same(tokenRBrace) && !beginsCase(this.scanner)) {
-                if (!this.statement(depth + 1)) return null;
+                if (!this.statement(depth + 1)) {return null;}
             }
         }
         const block = new Block(new Children(this.events, body.first).from(0));
@@ -458,16 +458,16 @@ class Body {
 
     private choice(this: mut<Body>, depth: uint32): boolean {
         const mark = this.start();
-        if (!this.openControl(depth, "Switch") || !this.expression(depth + 1)) return false;
-        if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, this.reports, "RParen", "Switch");
-        if (!this.next()) return false;
-        if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, this.reports, "LBrace", "Switch");
-        if (!this.next()) return false;
+        if (!this.openControl(depth, "Switch") || !this.expression(depth + 1)) {return false;}
+        if (!this.scanner.kind().same(tokenRParen)) {return failure(this.scanner, this.reports, "RParen", "Switch");}
+        if (!this.next()) {return false;}
+        if (!this.scanner.kind().same(tokenLBrace)) {return failure(this.scanner, this.reports, "LBrace", "Switch");}
+        if (!this.next()) {return false;}
         let last = false;
         while (!this.scanner.kind().same(tokenRBrace)) {
-            if (last || !beginsCase(this.scanner)) return failure(this.scanner, this.reports, last ? "RBrace" : "Case", "Switch");
+            if (last || !beginsCase(this.scanner)) {return failure(this.scanner, this.reports, last ? "RBrace" : "Case", "Switch");}
             const found = this.clause(depth + 1);
-            if (found === null) return false;
+            if (found === null) {return false;}
             last = found;
         }
         const parts = new Children(this.events, mark.first);
@@ -492,23 +492,23 @@ class Body {
     }
 
     private opened(this: mut<Body>, production: Production): boolean {
-        if (!this.scanner.kind().same(tokenLParen)) return failure(this.scanner, this.reports, "LParen", production);
+        if (!this.scanner.kind().same(tokenLParen)) {return failure(this.scanner, this.reports, "LParen", production);}
         return this.next();
     }
 
     private controlBody(this: mut<Body>, depth: uint32, production: Production): boolean {
-        if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, this.reports, "RParen", production);
+        if (!this.scanner.kind().same(tokenRParen)) {return failure(this.scanner, this.reports, "RParen", production);}
         return this.next() && this.child(depth + 1, production);
     }
 
     private control(this: mut<Body>, depth: uint32): boolean {
         const mark = this.start();
-        if (keyword(this.scanner, "for")) return this.forLoop(mark, depth);
+        if (keyword(this.scanner, "for")) {return this.forLoop(mark, depth);}
         const branch = keyword(this.scanner, "if");
         const production: Production = branch ? "If" : "While";
-        if (!this.openControl(depth, production) || !this.expression(depth + 1) || !this.controlBody(depth, production)) return false;
+        if (!this.openControl(depth, production) || !this.expression(depth + 1) || !this.controlBody(depth, production)) {return false;}
         if (branch && keyword(this.scanner, "else")) {
-            if (!this.next() || !this.child(depth + 1, production)) return false;
+            if (!this.next() || !this.child(depth + 1, production)) {return false;}
         }
         const parts = new Children(this.events, mark.first);
         const result: Statement = branch ? new Branch(parts.at(0), parts.at(1), parts.optional(2))
@@ -518,12 +518,12 @@ class Body {
     }
 
     private statement(this: mut<Body>, depth: uint32): boolean {
-        if (this.scanner.kind().same(tokenLBrace)) return this.nestedBlock(depth);
-        if (keyword(this.scanner, "if")) return this.control(depth);
-        if (this.beginsLoop()) return this.loop(depth, null);
-        if (keyword(this.scanner, "try")) return this.protection(depth);
-        if (keyword(this.scanner, "switch")) return this.choice(depth);
-        if (beginsLabel(this.scanner)) return this.labelled(depth);
+        if (this.scanner.kind().same(tokenLBrace)) {return this.nestedBlock(depth);}
+        if (keyword(this.scanner, "if")) {return this.control(depth);}
+        if (this.beginsLoop()) {return this.loop(depth, null);}
+        if (keyword(this.scanner, "try")) {return this.protection(depth);}
+        if (keyword(this.scanner, "switch")) {return this.choice(depth);}
+        if (beginsLabel(this.scanner)) {return this.labelled(depth);}
         return this.simple(depth);
     }
 }
@@ -536,7 +536,7 @@ export function readBlock(scanner: mut<Scanner>, events: mut<Completions>, repor
 export function readDirective(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     let frames = new Frames(0);
     frames.directive = true;
-    if (!readExpression(scanner, events, frames, readValue, reports)) return false;
+    if (!readExpression(scanner, events, frames, readValue, reports)) {return false;}
     return rowCount(frames.rows) === 0 || failure(scanner, reports, "Attribute", "Declaration");
 }
 

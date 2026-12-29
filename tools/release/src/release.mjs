@@ -25,7 +25,7 @@ export function stageBackend(folder, target, version) {
     const data = base(target, version);
     const optionalDependencies = Object.fromEntries(hosts.map(host => [data.name + "-" + suffix(host), version]));
     mkdirSync(folder);
-    for (const name of ["program.mjs", "LICENSE"]) copyFileSync(join(launcher, name === "program.mjs" ? "src" : "", name), join(folder, name));
+    for (const name of ["program.mjs", "LICENSE"]) {copyFileSync(join(launcher, name === "program.mjs" ? "src" : "", name), join(folder, name));}
     const dependencies = { [commonPackage]: version };
     const runtime = {
         package: commonPackage, platform: platformPackage(target),
@@ -52,7 +52,7 @@ export function stageBackend(folder, target, version) {
 // The caller supplies a fresh installation tree with its executable, runtime and notices.
 export function stageBinary(folder, target, version, host) {
     const data = base(target, version);
-    if (!hosts.includes(host)) throw new Error("Expected a supported host.");
+    if (!hosts.includes(host)) {throw new Error("Expected a supported host.");}
     const name = data.name + "-" + suffix(host), path = "bin/tsonic-" + target;
     chmodSync(join(folder, path), 0o755);
     const reader = join(folder, "node_modules/typescript/package.json");
@@ -81,8 +81,8 @@ export function runtimeSources(key, source, input) {
     const rust = key === "rust";
     const project = join(source, "runtime");
     const names = files(project).filter(file => file.endsWith(rust ? ".rs" : ".cs"));
-    if (rust) names.push("Cargo.toml");
-    else names.push("inspection/Fields.cs");
+    if (rust) {names.push("Cargo.toml");}
+    else {names.push("inspection/Fields.cs");}
     for (const file of names) {
         let expected = readFileSync(join(file === "inspection/Fields.cs" ? join(source, "reader") : project, file));
         if (rust && file === "lib.rs") {
@@ -103,13 +103,13 @@ export function runtimeSources(key, source, input) {
         const used = readFileSync(join(input, list), "utf8").trim().split(/\r?\n/);
         assert.ok(used.includes("reader/Bridge.cs") && used.includes("reader/Exports.cs"), list);
         for (const file of used) {
-            if (/^reader\/[\w.-]+\.cs$/.test(file)) names.push(file);
-            else assert.ok(names.includes(file), file);
+            if (/^reader\/[\w.-]+\.cs$/.test(file)) {names.push(file);}
+            else {assert.ok(names.includes(file), file);}
         }
         names.push(list, "inspection/Fields.dll");
     }
     assert.equal(new Set(names).size, names.length, key);
-    for (const file of names) assert.ok(readFileSync(join(input, file)).length, file);
+    for (const file of names) {assert.ok(readFileSync(join(input, file)).length, file);}
     return names;
 }
 
@@ -158,25 +158,25 @@ export function stageNative(key, source, installation, notices, work) {
 }
 
 export function nativeArchives(key, source, args) {
-    if (args.length !== 3) throw new Error("Expected INSTALL NOTICES FRESH_DIRECTORY");
+    if (args.length !== 3) {throw new Error("Expected INSTALL NOTICES FRESH_DIRECTORY");}
     const [installation, notices, destination] = args.map(path => resolve(path));
     mkdirSync(destination);
     const folders = stageNative(key, source, installation, notices, destination);
-    for (const folder of folders) console.log(pack(folder, destination));
+    for (const folder of folders) {console.log(pack(folder, destination));}
 }
 
 // Make an archive from the exact file list used at installation.
 export function stageLauncher(source, folder) {
     mkdirSync(folder, { recursive: true });
-    for (const file of ["package.json", "README.md", "LICENSE"]) copyFileSync(join(source, file), join(folder, file));
-    for (const file of ["start.mjs", "program.mjs", "settings.mjs"]) copyFileSync(join(source, "src", file), join(folder, file));
+    for (const file of ["package.json", "README.md", "LICENSE"]) {copyFileSync(join(source, file), join(folder, file));}
+    for (const file of ["start.mjs", "program.mjs", "settings.mjs"]) {copyFileSync(join(source, "src", file), join(folder, file));}
     mkdirSync(join(folder, "types"));
     copyFileSync(join(source, "types/index.d.ts"), join(folder, "types/index.d.ts"));
     return folder;
 }
 
 export function pack(source, destination) {
-    if (source === launcher) source = stageLauncher(source, join(destination, "launcher"));
+    if (source === launcher) {source = stageLauncher(source, join(destination, "launcher"));}
     const result = execFileSync("npm", ["pack", "--ignore-scripts", "--offline", "--json", "--pack-destination", destination], {
         cwd: source, encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
     });
@@ -219,13 +219,13 @@ export function distribution(library, texts, snapshot) {
         const file = "lib" + part + extension;
         files.set("lib/" + file, join(library, file));
     }
-    for (const [original, name] of notices) files.set(name, join(texts, original));
+    for (const [original, name] of notices) {files.set(name, join(texts, original));}
     return files;
 }
 
 export function includeDistribution(binary, files, source, frontend) {
     mkdirSync(join(binary, "lib"));
-    for (const [path, original] of files) copyFileSync(original, join(binary, path));
+    for (const [path, original] of files) {copyFileSync(original, join(binary, path));}
     copyFileSync(join(frontend, "LICENSE.md"), join(binary, "NOTICE-frontend.md"));
     writeFileSync(join(binary, "LICENSE"), license + readFileSync(join(source, "LICENSE"), "utf8"));
 }
@@ -266,8 +266,8 @@ const requiredFiles = new Map([
 ]);
 
 function runtimeEdges(name, version) {
-    if (name === commonPackage) return Object.fromEntries(platformPackages.map(key => [key, version]));
-    if (serviceTargets.some(key => platformPackage(key) === name)) return { [servicePackage]: version };
+    if (name === commonPackage) {return Object.fromEntries(platformPackages.map(key => [key, version]));}
+    if (serviceTargets.some(key => platformPackage(key) === name)) {return { [servicePackage]: version };}
     return {};
 }
 
@@ -318,7 +318,7 @@ export function checkLibrary(path, manifest, settings, version) {
     assert.ok(manifest.files.includes("src") && manifest.files.includes("tsonic.json"), path);
     assert.equal(new Set(manifest.files).size, manifest.files.length, path);
     const extra = requiredFiles.get(manifest.name) ?? [];
-    for (const file of extra) assert.ok(manifest.files.includes(file), path + " needs " + file);
+    for (const file of extra) {assert.ok(manifest.files.includes(file), path + " needs " + file);}
     for (const file of manifest.files) {
         assert.ok(["src", "tsonic.json", "pixi.toml", "Cargo.toml", name + ".csproj"].includes(file)
             || extra.includes(file) || (provider && file === "docs/differences.md"), path + " has unexpected file " + file);
@@ -328,7 +328,7 @@ export function checkLibrary(path, manifest, settings, version) {
 // Checkout paths are independent of the installed package names.
 function libraryEntries(keys) {
     const entries = new Map([["libs/service", servicePackage]]);
-    for (const key of targets.keys()) entries.set("libs/platform/" + key, platformPackage(key));
+    for (const key of targets.keys()) {entries.set("libs/platform/" + key, platformPackage(key));}
     entries.set("libs/common", commonPackage);
     for (const suffix of new Set([...keys].map(providerSuffix))) {
         entries.set("libs/modules/node/" + suffix, "@tsonic/node-" + suffix);

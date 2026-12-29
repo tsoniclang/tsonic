@@ -24,8 +24,8 @@ function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances 
         api.addForm(project, "app", path, Buffer.from(text));
         api.nameModule(project, path, path, path);
     }
-    if (executor) addExecutor(api, project);
-    for (const path of roots) api.addRoot(project, "app", path);
+    if (executor) {addExecutor(api, project);}
+    for (const path of roots) {api.addRoot(project, "app", path);}
     const result = api.checkSource(project);
     assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);
     assert.ok(result.program, result.limit?.dimension ?? result.issue);
@@ -36,7 +36,7 @@ const range = count => Array.from({ length: count }, (_, i) => i);
 // Every type of a slot has an answer, and only what has a copy is copied.
 function agrees(program) {
     const without = new Set();
-    for (const type of api.slotTypes(program)) try { api.copies(program, type); } catch { without.add(api.typeText(program, type)); }
+    for (const type of api.slotTypes(program)) {try { api.copies(program, type); } catch { without.add(api.typeText(program, type)); }}
     assert.deepEqual([...without], []);
     assert.equal(api.consistent(program), true);
     assert.deepEqual([...new Set(api.idleRows(program))], [0]);
@@ -100,14 +100,14 @@ test("the types of a signature have a layout, also if the body gives no value of
     const named = ["class Named {}", "class Named { readonly n: int32; constructor() { this.n = 1; } }", "interface Named { show(): string; }"];
     const forms = [["function*", "Sequence<Named>"], ["async function*", "AsyncSequence<Named>"], ["async function", "Task<Named>"],
         ["function*", "Sequence<{ part: Named }>"], ["async function*", "AsyncSequence<Named | null>"], ["function", "Named"]];
-    for (const declared of named) for (const [form, result] of forms) for (const body of ["", "throw new Error(\"none\");"]) {
-        if (body === "" && !form.endsWith("*")) continue;
+    for (const declared of named) {for (const [form, result] of forms) {for (const body of ["", "throw new Error(\"none\");"]) {
+        if (body === "" && !form.endsWith("*")) {continue;}
         const source = `${declared}\nexport ${form} run(): ${result} { ${body} }`;
         const program = compile({ "entry.ts": source });
         assert.deepEqual([...range(api.classCount(program)).map(i => api.className(program, i)),
             ...range(api.interfaceCount(program)).map(i => api.interfaceName(program, i))], ["Named"], source);
         agrees(program);
-    }
+    }}}
 });
 
 test("the program says which types have a copy", () => {
@@ -133,7 +133,7 @@ export function run(a: Plain, b: Written, c: Small, d: View, e: CopiedView, f: E
         "{ a: Written }": true, "{ a: View }": false, "{ a: CopiedView }": true, "{ a: Editor }": false, "Written | null": true,
         "{ a: Written | null, b: int32 }": true, "int32[]": false, "{ a: int32[] }": false, "Plain[2]": false,
         "() => int32": false, int32: true, string: true };
-    for (const [name, answer] of Object.entries(expected)) assert.equal(answers[name], answer, `${name} in ${JSON.stringify(answers)}`);
+    for (const [name, answer] of Object.entries(expected)) {assert.equal(answers[name], answer, `${name} in ${JSON.stringify(answers)}`);}
     const union = parts => Object.entries(answers).find(([text]) => text.split(" | ").sort().join() === [...parts].sort().join())?.[1];
     assert.equal(union(["Written", "Small", "null"]), true);
     assert.equal(union(["Written", "Plain"]), false);
@@ -189,8 +189,8 @@ export function run(a: Plain, b: View, c: Editor, d: Outer, e: Around, f: Handle
         Screen: ["interfaces"], Tree: [] });
     const group = name => api.group(rows, known.get(name));
     assert.notEqual(group("Tree"), null);
-    for (const name of ["Leaf", "Leaf[]"]) assert.equal(group(name), group("Tree"), name);
-    for (const name of ["Plain", "Holder", "Upward", "Marker<Tree>", "Marker<Upward>", "View"]) assert.equal(group(name), null, name);
+    for (const name of ["Leaf", "Leaf[]"]) {assert.equal(group(name), group("Tree"), name);}
+    for (const name of ["Plain", "Holder", "Upward", "Marker<Tree>", "Marker<Upward>", "View"]) {assert.equal(group(name), null, name);}
 });
 
 test("a line and a column for each offset", () => {
@@ -307,7 +307,7 @@ function forget<T>(items: mut<Bag<T>>): void { items.clear(); }
 ${order.map(([name, input, call]) => `export function ${name}(${input}): void { ${call}(items); }`).join("\n")}
 ` });
         const fails = new Map(range(api.instanceCount(program)).map(i => [api.instanceText(program, i), api.failing(program, i)]));
-        for (const [name, , , expected] of functions) assert.equal(fails.get(name), expected, name);
+        for (const [name, , , expected] of functions) {assert.equal(fails.get(name), expected, name);}
     }
 });
 
@@ -362,9 +362,9 @@ test("the rows that are left are used, whatever stands in the branches", () => {
         "return x.v + (n > 1 ? twice(n) : n > 0 ? twice(n + 1) : 3);",
         "let list: int32[] = [x.v, 2, 3]; let [, high]: mut<Slice<int32>> = list.split(1); high[0] = n; return list[1];",
         "const list: int32[3] = [x.v, 2, 3]; for (let i: uint32 = 0; i < 3; i += 1) { const [low, high] = list.split(i); if (n > 2) return high[0]; }"];
-    for (const body of branches) for (const given of ["1", "{ v: 1 }"]) agrees(compile({ "entry.ts": [
+    for (const body of branches) {for (const given of ["1", "{ v: 1 }"]) {agrees(compile({ "entry.ts": [
         "function twice(value: int32): int32 { return value * 2; }", tested.replace("BODY", body),
-        `export function run(): int32 { return f(${given}, 1); }`].join("\n") }));
+        `export function run(): int32 { return f(${given}, 1); }`].join("\n") }));}}
 });
 
 test("cursor calls keep user sites even with a target counterpart", () => {
@@ -525,7 +525,7 @@ test("public type codes and selected aliases are independent of the other entrie
     const before = names(source);
     const after = names("export function extra(): { x: boolean } { return { x: true }; }\n" + source.replace("Row | null", "null | Row"));
     assert.deepEqual(Object.keys(before).sort(), ["maybe", "pair", "tell", "weigh"]);
-    for (const name of Object.keys(before)) assert.deepEqual(after[name], before[name]);
+    for (const name of Object.keys(before)) {assert.deepEqual(after[name], before[name]);}
     assert.equal(before.weigh[0], "Row");
     assert.equal(before.pair[0], "");
     assert.equal(new Set(Object.values(before).map(row => row[1])).size, 4);

@@ -214,8 +214,8 @@ export class Arms {
     }
 
     private take(this: mut<Arms>, context: mut<Context>, answer: boolean, reports: mut<Reports>): void {
-        if (answer) context.flow.collect(this.answers.yes, context.headers.editTypes(), this.site, reports);
-        else context.flow.collect(this.answers.no, context.headers.editTypes(), this.site, reports);
+        if (answer) {context.flow.collect(this.answers.yes, context.headers.editTypes(), this.site, reports);}
+        else {context.flow.collect(this.answers.no, context.headers.editTypes(), this.site, reports);}
     }
 
     short(this: mut<Arms>, context: mut<Context>, decisive: boolean, reports: mut<Reports>): void {
@@ -228,11 +228,11 @@ export class Arms {
 
     capture(this: mut<Arms>, context: mut<Context>, rows: TypedRows, id: ExpressionId, reports: mut<Reports>): void {
         // An arm that never returns leaves nothing behind.
-        if (!this.reached || (this.entered && !context.exits.active)) return;
+        if (!this.reached || (this.entered && !context.exits.active)) {return;}
         this.continues = true;
         const arm = context.flow.split(rows, id, context.headers.editTypes(), this.site, reports);
-        if (arm.enter(context.flow.facts, true)) this.take(context, true, reports);
-        if (arm.enter(context.flow.facts, false)) this.take(context, false, reports);
+        if (arm.enter(context.flow.facts, true)) {this.take(context, true, reports);}
+        if (arm.enter(context.flow.facts, false)) {this.take(context, false, reports);}
     }
 
     finish(this: owned<Arms>, context: mut<Context>, id: ExpressionId, reports: mut<Reports>): void {

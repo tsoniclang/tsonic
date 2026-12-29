@@ -27,7 +27,7 @@ import { active, testsTwice } from "../values/union.js";
 function compared(frame: mut<Frame>, source: Source, compare: Compare, value: Operand): ExpressionId {
     const result = operand(frame, source, value);
     const subject = compare.subject;
-    if (!is<PlainSubject>(subject) || !subject.same(compareIdentity) || !is<Id<Place>>(value)) return result;
+    if (!is<PlainSubject>(subject) || !subject.same(compareIdentity) || !is<Id<Place>>(value)) {return result;}
     const place = source.place(value);
     const type = typeAfter(source.code.body, place, place.steps.count, source.rootType(place));
     return is<ViewShape>(source.layout.shapes.at(type)) && source.layout.classes.delivery(type) === null ? member(frame.link.tree, result, "value") : result;
@@ -36,7 +36,7 @@ function compared(frame: mut<Frame>, source: Source, compare: Compare, value: Op
 // Whether the operation names this type. It can name none.
 function names(source: Source, operation: Test, type: TypeId): boolean {
     for (let position: uint32 = 0; position < operation.arms.count; position += 1) {
-        if (source.code.body.at(operation.arms, position).same(type)) return true;
+        if (source.code.body.at(operation.arms, position).same(type)) {return true;}
     }
     return false;
 }
@@ -49,12 +49,12 @@ function test(frame: mut<Frame>, source: Source, operation: Test): ExpressionId 
     if (arms.count === 0 || !is<UnionShape>(source.layout.shapes.at(union))) {
         const root = place.root;
         // The answer is known. A nested value is computed here.
-        if (is<Id<Slot>>(root) && source.nested(root) && !frame.stable(value)) frame.statement(new Evaluate(value));
+        if (is<Id<Slot>>(root) && source.nested(root) && !frame.stable(value)) {frame.statement(new Evaluate(value));}
         return frame.link.tree.expressions.add(new TruthLiteral(names(source, operation, union)));
     }
     const twice = arms.count > 1 || testsTwice(source.layout, union, source.code.body.at(arms, 0));
     // A variable cannot change inside one expression.
-    if (twice && !is<Reference>(frame.link.tree.expressions.at(value))) value = frame.keep(value, null);
+    if (twice && !is<Reference>(frame.link.tree.expressions.at(value))) {value = frame.keep(value, null);}
     let result = active(frame.link.tree, source.layout, union, value, source.code.body.at(arms, 0));
     for (let position: uint32 = 1; position < arms.count; position += 1) {
         const next = active(frame.link.tree, source.layout, union, value, source.code.body.at(arms, position));
@@ -83,7 +83,7 @@ export function compute(frame: mut<Frame>, source: Source, homes: Homes, id: Ope
     }
     const value = valueOf(frame, source, id, operation);
     const result = resultOf(operation);
-    if (result !== null) give(frame, source, homes, result, new Stored(value, null));
+    if (result !== null) {give(frame, source, homes, result, new Stored(value, null));}
 }
 
 function valueOf(frame: mut<Frame>, source: Source, id: OperationId,
@@ -106,13 +106,13 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId,
     if (is<Not>(operation)) {
         const value = operand(frame, source, operation.operand);
         const row = frame.link.tree.expressions.at(value);
-        if (is<Negation>(row) && row.operator.same(operatorNot)) return row.operand;
+        if (is<Negation>(row) && row.operator.same(operatorNot)) {return row.operand;}
         return unary(frame.link.tree, operatorNot, value);
     }
     if (is<Convert>(operation)) {
         const value = operand(frame, source, operation.operand);
         return convert(frame, operation, value, operation.fails ? faultSite(source, id, "Convert") : null);
     }
-    if (is<Test>(operation)) return test(frame, source, operation);
+    if (is<Test>(operation)) {return test(frame, source, operation);}
     throw new Error("Expected a closed value operation");
 }

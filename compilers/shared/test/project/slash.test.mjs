@@ -121,7 +121,7 @@ test("a repeated driver slot and an unknown driver slot are refused on admission
     for (const slots of [["launch", "launch"], ["suspend"]]) {
         const p = project();
         add(p, "driver", "entry.ts", launch);
-        for (const slot of slots) api.addDriver(p, slot, "driver", "entry.ts", "launch");
+        for (const slot of slots) {api.addDriver(p, slot, "driver", "entry.ts", "launch");}
         const result = api.checkSource(p);
         assert.equal(result.program, null);
         assert.equal(result.issue?.field, "driver");

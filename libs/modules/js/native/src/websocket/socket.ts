@@ -75,11 +75,11 @@ export class Socket implements Clone {
     }
 
     private start(target: Rc<Destination>): void {
-        if (this.phase() !== 0) return;
+        if (this.phase() !== 0) {return;}
         try {
             const cancel = background(run((this).clone(), target.clone()));
             let guard = this.state.value.lock();
-            if (guard.value.phase === 0) guard.value.cancelOpening = move(cancel);
+            if (guard.value.phase === 0) {guard.value.cancelOpening = move(cancel);}
         } catch (error) {
             this.finish(new WebSocketCloseEvent(1006, "", false), error.message);
         }
@@ -104,7 +104,7 @@ export class Socket implements Clone {
         let retired: Cancel | null = null;
         {
             let guard = this.state.value.lock();
-            if (guard.value.phase !== 0) throw new Error("WebSocket closed during connection");
+            if (guard.value.phase !== 0) {throw new Error("WebSocket closed during connection");}
             guard.value.protocol = protocol;
             guard.value.phase = 1;
             retired = replace(guard.value.cancelOpening, null);
@@ -120,7 +120,7 @@ export class Socket implements Clone {
         }
         const socket = (this).clone();
         try {
-            if (cancel !== null) cancel();
+            if (cancel !== null) {cancel();}
         } finally {
             try { this.connection.abort(); }
             finally {
@@ -133,14 +133,14 @@ export class Socket implements Clone {
 
     send(opcode: uint8, data: Slice<uint8>): void {
         const phase = this.phase();
-        if (phase === 0) throw new Error("ERR_INVALID_STATE: WebSocket is not open");
-        if (phase !== 1) return;
+        if (phase === 0) {throw new Error("ERR_INVALID_STATE: WebSocket is not open");}
+        if (phase !== 1) {return;}
         const frame = new Out(opcode, data);
         {
             let guard = this.state.value.lock();
             const queued = add(guard.value.queued, frame.size);
-            if (opcode === 10) guard.value.pong = move(frame);
-            else guard.value.frames.push(move(frame));
+            if (opcode === 10) {guard.value.pong = move(frame);}
+            else {guard.value.frames.push(move(frame));}
             guard.value.queued = queued;
         }
         this.output.wake();
@@ -148,7 +148,7 @@ export class Socket implements Clone {
 
     close(code: int32, reason: string): void {
         const phase = this.phase();
-        if (phase >= 2) return;
+        if (phase >= 2) {return;}
         if (phase === 0) {
             this.cancelOpening();
             return;
@@ -170,8 +170,8 @@ export class Socket implements Clone {
 
     take(): Out | null {
         let guard = this.state.value.lock();
-        if (guard.value.pong !== null) return replace(guard.value.pong, null);
-        if (guard.value.frames.len() === 0) return null;
+        if (guard.value.pong !== null) {return replace(guard.value.pong, null);}
+        if (guard.value.frames.len() === 0) {return null;}
         const i = guard.value.cursor;
         const next = replace(guard.value.frames[i], null);
         guard.value.cursor += 1;
@@ -197,7 +197,7 @@ export class Socket implements Clone {
         let retired: Cancel | null = null;
         {
             let guard = this.state.value.lock();
-            if (guard.value.phase === 3) return;
+            if (guard.value.phase === 3) {return;}
             guard.value.phase = 3;
             deadline = replace(guard.value.deadline, null);
             retired = replace(guard.value.cancelOpening, null);
@@ -206,14 +206,14 @@ export class Socket implements Clone {
             guard.value.cursor = 0;
             guard.value.queued = 0;
         }
-        try { if (deadline !== null) deadline.cancel(); }
+        try { if (deadline !== null) {deadline.cancel();} }
         catch (error) { reportError(move(error)); }
         try { this.connection.abort(); }
         catch (error) { reportError(move(error)); }
         this.opened.end();
         this.messages.end();
         try {
-            if (failure !== null) this.errors.emit(failure, false);
+            if (failure !== null) {this.errors.emit(failure, false);}
         } finally {
             this.errors.end();
             try { this.closes.emit(event, true); }
@@ -233,7 +233,7 @@ async function write(socket: owned<Socket>): Task<void> {
             const { data, size, last } = move(frame);
             await socket.connection.write(move(data));
             socket.wrote(size);
-            if (last) return;
+            if (last) {return;}
         }
     } catch (error) {
         socket.connection.abort();
@@ -255,22 +255,22 @@ async function receive(socket: owned<Socket>, first: owned<uint8[]>): Task<WebSo
                 socket.close(item.code, item.text);
                 return new WebSocketCloseEvent(item.code, item.text, true);
             }
-            if (item.opcode === 9) socket.send(10, item.bytes);
+            if (item.opcode === 9) {socket.send(10, item.bytes);}
             if (socket.phase() === 1) {
-                if (item.opcode === 1) socket.messages.emit(new WebSocketMessage(item.text), false);
-                if (item.opcode === 2) socket.messages.emit(new WebSocketMessage(item.bytes), false);
+                if (item.opcode === 1) {socket.messages.emit(new WebSocketMessage(item.text), false);}
+                if (item.opcode === 2) {socket.messages.emit(new WebSocketMessage(item.bytes), false);}
             }
             continue;
         }
         const bytes = await socket.connection.read(65536);
-        if (bytes === null) throw new Error("WebSocket ended without a close frame");
+        if (bytes === null) {throw new Error("WebSocket ended without a close frame");}
         decoder.put(move(bytes));
     }
 }
 
 async function run(socket: owned<Socket>, site: owned<Rc<Destination>>): Task<void> {
     try {
-        if (socket.phase() !== 0) throw new Error("WebSocket closed during connection");
+        if (socket.phase() !== 0) {throw new Error("WebSocket closed during connection");}
         const opening = await handshake(socket.connection.clone(), move(site));
         const { protocol, first } = move(opening);
         socket.open(protocol);
@@ -283,7 +283,7 @@ async function run(socket: owned<Socket>, site: owned<Rc<Destination>>): Task<vo
             await socket.connection.close();
         } catch (error) {
             // The peer's valid close determines the event even if its reply fails.
-            if (!event.wasClean) throw move(error);
+            if (!event.wasClean) {throw move(error);}
         }
         socket.finish(event, event.wasClean ? null : "Invalid WebSocket frame");
     } catch (error) {

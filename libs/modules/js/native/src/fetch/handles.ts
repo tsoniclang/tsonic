@@ -6,7 +6,7 @@ export class FetchInput<T extends Clone> {
     constructor() { this.value = null; }
     get(): T {
         const result = this.value.clone();
-        if (result === null) throw new Error("ERR_INVALID_ARG_VALUE: Missing fetch input");
+        if (result === null) {throw new Error("ERR_INVALID_ARG_VALUE: Missing fetch input");}
         return move(result);
     }
 }

@@ -62,8 +62,8 @@ export type Term = ReadInput | ReadField | Written | Named;
 export type TermId = Id<Term>;
 
 export function termType(term: Term): TypeId {
-    if (is<ReadInput>(term)) return term.type;
-    if (is<ReadField>(term)) return term.type;
+    if (is<ReadInput>(term)) {return term.type;}
+    if (is<ReadField>(term)) {return term.type;}
     return is<Written>(term) ? term.type : term.type;
 }
 
@@ -112,7 +112,7 @@ export class ClosedTypes {
 
     type(id: TypeId): TypeId {
         const type = this.rows.lookup(id.position, 0);
-        if (type === null) throw new Error("Missing type of an arrow");
+        if (type === null) {throw new Error("Missing type of an arrow");}
         return new Id<TypeRow>(type);
     }
 }
@@ -130,9 +130,9 @@ class Moved {
     private id(id: TermId): TermId { return new Id<Term>(id.position - this.from + this.to); }
 
     term(term: Term, type: TypeId): Term {
-        if (is<ReadInput>(term)) return new ReadInput(term.position, type);
-        if (is<ReadField>(term)) return new ReadField(this.id(term.object), term.name, type);
-        if (is<Written>(term)) return new Written(term.value, type);
+        if (is<ReadInput>(term)) {return new ReadInput(term.position, type);}
+        if (is<ReadField>(term)) {return new ReadField(this.id(term.object), term.name, type);}
+        if (is<Written>(term)) {return new Written(term.value, type);}
         return new Named(term.name, this.id(term.first), term.second === null ? null : this.id(term.second), type);
     }
 }
@@ -160,7 +160,7 @@ export class Quotations {
     // The terms from `firstTerm` to the last one that was written are those of the quotation.
     add(this: mut<Quotations>, place: NodeId, inputs: TypeList, firstTerm: uint32): QuotationId {
         const first = this.inputs.count();
-        for (let position: uint32 = 0; position < inputs.count(); position += 1) this.inputs.append(inputs.at(position));
+        for (let position: uint32 = 0; position < inputs.count(); position += 1) {this.inputs.append(inputs.at(position));}
         const result = new Id<Term>(this.terms.count() - 1);
         return this.rows.add(new Quotation(place, first, inputs.count(), firstTerm, result));
     }
@@ -170,14 +170,14 @@ export class Quotations {
         while (this.rows.count() > count) {
             const row: Quotation = this.rows.pop();
             this.inputs.truncate(row.firstInput);
-            while (this.terms.count() > row.firstTerm) this.terms.pop();
+            while (this.terms.count() > row.firstTerm) {this.terms.pop();}
         }
     }
 
     // Every type in the rows of the quotation, some of them more than once.
     collect(id: QuotationId, types: mut<TypeList>): void {
         const quotation: Quotation = this.at(id);
-        for (let position: uint32 = 0; position < quotation.inputCount; position += 1) types.append(this.input(quotation, position));
+        for (let position: uint32 = 0; position < quotation.inputCount; position += 1) {types.append(this.input(quotation, position));}
         for (let position = quotation.firstTerm; position <= quotation.result.position; position += 1) {
             types.append(termType(this.term(new Id<Term>(position))));
         }
@@ -187,7 +187,7 @@ export class Quotations {
     take(this: mut<Quotations>, source: Quotations, id: QuotationId): QuotationId {
         const quotation = source.at(id);
         let inputs = new IdList<TypeRow>();
-        for (let position: uint32 = 0; position < quotation.inputCount; position += 1) inputs.append(source.input(quotation, position));
+        for (let position: uint32 = 0; position < quotation.inputCount; position += 1) {inputs.append(source.input(quotation, position));}
         const start = this.terms.count();
         const moved = new Moved(quotation.firstTerm, start);
         for (let position = quotation.firstTerm; position <= quotation.result.position; position += 1) {
@@ -201,7 +201,7 @@ export class Quotations {
     close(this: mut<Quotations>, id: QuotationId, map: ClosedTypes): QuotationId {
         const quotation: Quotation = this.at(id);
         let inputs = new IdList<TypeRow>();
-        for (let position: uint32 = 0; position < quotation.inputCount; position += 1) inputs.append(map.type(this.input(quotation, position)));
+        for (let position: uint32 = 0; position < quotation.inputCount; position += 1) {inputs.append(map.type(this.input(quotation, position)));}
         const start = this.terms.count();
         const moved = new Moved(quotation.firstTerm, start);
         for (let position = quotation.firstTerm; position <= quotation.result.position; position += 1) {
@@ -235,7 +235,7 @@ export class QuotedArguments {
 
     at(place: NodeId, owner: TypeId | null, actuals: TypeRange): Quotes {
         const quotes = this.find(place, owner, actuals);
-        if (quotes === null) throw new Error("Missing arrows of a call");
+        if (quotes === null) {throw new Error("Missing arrows of a call");}
         return quotes;
     }
 
@@ -243,20 +243,20 @@ export class QuotedArguments {
     private reserve(this: mut<QuotedArguments>, owner: TypeId | null, actuals: TypeRange, quotes: Quotes): boolean {
         const next = this.receivers.count();
         const receiver = this.receivers.insert(quotes.place.position, owner === null ? 0 : owner.position + 1, next) ?? next;
-        if (this.calls.insert(receiver, actuals.domain, rowCount(this.quotes)) !== null) return false;
+        if (this.calls.insert(receiver, actuals.domain, rowCount(this.quotes)) !== null) {return false;}
         appendRow(this.quotes, new Quotes(quotes.place, new Id<Quotation>(this.rows.count()), quotes.count));
         return true;
     }
 
     // What a call in a checked body gives.
     keep(this: mut<QuotedArguments>, owner: TypeId | null, actuals: TypeRange, source: Quotations, quotes: Quotes): void {
-        if (!this.reserve(owner, actuals, quotes)) return;
-        for (let i: uint32 = 0; i < quotes.count; i += 1) this.rows.take(source, new Id<Quotation>(quotes.first.position + i));
+        if (!this.reserve(owner, actuals, quotes)) {return;}
+        for (let i: uint32 = 0; i < quotes.count; i += 1) {this.rows.take(source, new Id<Quotation>(quotes.first.position + i));}
     }
 
     // What the same call gives in an instance of the function around it.
     close(this: mut<QuotedArguments>, owner: TypeId | null, actuals: TypeRange, quotes: Quotes, map: ClosedTypes): void {
-        if (!this.reserve(owner, actuals, quotes)) return;
-        for (let i: uint32 = 0; i < quotes.count; i += 1) this.rows.close(new Id<Quotation>(quotes.first.position + i), map);
+        if (!this.reserve(owner, actuals, quotes)) {return;}
+        for (let i: uint32 = 0; i < quotes.count; i += 1) {this.rows.close(new Id<Quotation>(quotes.first.position + i), map);}
     }
 }

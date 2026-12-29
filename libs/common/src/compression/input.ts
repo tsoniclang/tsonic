@@ -37,7 +37,7 @@ export class Input {
     // DEFLATE fields need at most sixteen bits. Never prefetch past a field.
     read(this: mut<Input>, count: uint32): uint32 | null {
         while (this.width < count) {
-            if (this.left() === 0) return null;
+            if (this.left() === 0) {return null;}
             const next = this.byte();
             this.bits |= uint32(next) << this.width;
             this.width += 8;

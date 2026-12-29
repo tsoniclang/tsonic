@@ -18,7 +18,7 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         row.mode === runningIndependent && out.direct ? directSequence : row.mode;
     const yields = mode === pinSequence || mode === pinAsyncSequence;
     if (future === null) {
-        if (mode === directSequence || mode === runningIndependent) return;
+        if (mode === directSequence || mode === runningIndependent) {return;}
         if (yields) {
             out.text("let ready");
             out.text(index);
@@ -31,20 +31,20 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         return;
     }
     const manual = tree.bindings.at(row.target).manual;
-    if (manual) out.text("unsafe { ");
+    if (manual) {out.text("unsafe { ");}
     out.text(binding(tree, row.target));
     out.text(manual ? ".write(" : " = ");
     if (mode === directSequence) {
         walkerInputs(out, tree, row);
     } else if (mode === immediateTask || mode === runningIndependent) {
         expression(out, tree, future);
-        if (mode === immediateTask) out.text(".await");
+        if (mode === immediateTask) {out.text(".await");}
     } else if (yields) {
         const call = tree.expressions.at(future);
-        if (!is<Invoke>(call)) throw new Error("Missing local producer call");
+        if (!is<Invoke>(call)) {throw new Error("Missing local producer call");}
         if (call.contract) {
             out.text("unsafe { tsonic_runtime::sequence::local::<_, _, ");
-        } else out.text("tsonic_runtime::sequence::local::<_, _, ");
+        } else {out.text("tsonic_runtime::sequence::local::<_, _, ");}
         out.text(mode === pinAsyncSequence ? "true" : "false");
         out.text(">(&mut pin");
         out.text(index);
@@ -67,32 +67,32 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         expression(out, tree, future);
         taskResult(out, row.release, null);
     }
-    if (manual) out.text(") }");
+    if (manual) {out.text(") }");}
     out.text(";");
 }
 
 function walkerInputs(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     const future = row.future;
-    if (future === null) throw new Error("Expected a direct synchronous maker");
+    if (future === null) {throw new Error("Expected a direct synchronous maker");}
     const call = tree.expressions.at(future);
-    if (!is<Invoke>(call)) throw new Error("Missing synchronous producer inputs");
+    if (!is<Invoke>(call)) {throw new Error("Missing synchronous producer inputs");}
     out.text("tsonic_runtime::sequence::Direct::Live(crate::");
     out.text(call.item.module);
     out.text("::Walk_");
     out.text(call.item.worker);
     out.text("(");
     for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
-        if (i !== 0) out.text(", ");
+        if (i !== 0) {out.text(", ");}
         expression(out, tree, tree.expressions.item(call.inputs, i));
     }
     out.text("))");
 }
 
 function driverResult(out: mut<Writer>, entry: DriverCall, argumentsText: string): void {
-    if (!entry.fails) out.text("Ok(");
+    if (!entry.fails) {out.text("Ok(");}
     out.text(entry.path);
     out.text(argumentsText);
-    if (!entry.fails) out.text(")");
+    if (!entry.fails) {out.text(")");}
 }
 
 function wakeRight(out: mut<Writer>, row: Driver): void {
@@ -102,13 +102,13 @@ function wakeRight(out: mut<Writer>, row: Driver): void {
     out.text("    impl Wake for Right {\n");
     out.text("        fn wake(self: Arc<Self>) { self.wake_by_ref(); }\n");
     out.text("        fn wake_by_ref(self: &Arc<Self>) {\n            ");
-    if (row.entries.post.fails) out.text("if let Err(error) = ");
+    if (row.entries.post.fails) {out.text("if let Err(error) = ");}
     out.text(row.entries.post.path);
     out.text("(&self.port, self.ticket)");
     if (row.entries.post.fails) {
         out.text(" ");
         damaged(out, "format_args!(\"Could not deliver an executor wake: {:?}\", error)");
-    } else out.text(";");
+    } else {out.text(";");}
     out.text("\n        }\n    }\n");
 }
 
@@ -166,9 +166,9 @@ export function printDriver(out: mut<Writer>, row: Driver, usage: Usage): void {
         reply(out);
         taskMethods(out, usage);
         beginTask(out);
-        if (usage.background) background(out, row);
+        if (usage.background) {background(out, row);}
         const wait = row.subscription;
-        if (wait !== null) suspension(out, row, wait);
+        if (wait !== null) {suspension(out, row, wait);}
         const calls = row.pool;
         if (calls !== null) {
             workCell(out);

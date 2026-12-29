@@ -20,9 +20,9 @@ export function converts(frame: Frame, from: TypeId, to: TypeId): boolean {
 
 // The proof of which arms are possible is in the checked body. Keep the actual source storage type.
 export function widen(frame: mut<Frame>, row: TypedExpression, from: TypeId, to: TypeId, value: Taken | null): Taken | null {
-    if (value === null || !converts(frame, from, to)) return value;
+    if (value === null || !converts(frame, from, to)) {return value;}
     const mode: PassingMode | null = is<Id<Slot>>(value) ? frame.builder.rows.slots.at(value).content : null;
-    if (mode !== null && mode.mutable()) throw new Error("Cannot change through a converted value");
+    if (mode !== null && mode.mutable()) {throw new Error("Cannot change through a converted value");}
     const scope = frame.scope();
     const result = mode === null || mode.owned() ? frame.temporary(to) : frame.builder.loan(to, mode, scope);
     frame.emit(new Origin(row.node, roleWritten), new Widen(result, from, to, value));
@@ -41,13 +41,13 @@ export function test(frame: mut<Frame>, subject: TypedExpression, check: Tested,
     if (shape === null) {
         if (frame.targets.kind(matched).same(kindUnion)) {
             const count = frame.targets.alternativeCount(matched);
-            for (let i: uint32 = 0; i < count; i += 1) arms.append(frame.targets.alternative(matched, i));
-        } else arms.append(matched);
+            for (let i: uint32 = 0; i < count; i += 1) {arms.append(frame.targets.alternative(matched, i));}
+        } else {arms.append(matched);}
     }
     const matchedArms = frame.builder.rows.pool.run(arms);
     const origin = new Origin(subject.node, roleCondition);
     frame.emit(origin, new Test(result, place, matchedArms, shape === null ? null : shape.type, subject.type));
-    if (!deferred || !check.question.retain) return result;
+    if (!deferred || !check.question.retain) {return result;}
     const present = frame.temporary(logical);
     const absent = frame.builder.place(result);
     frame.emit(origin, new Not(present, absent));
@@ -55,7 +55,7 @@ export function test(frame: mut<Frame>, subject: TypedExpression, check: Tested,
 }
 
 export function tested(frame: mut<Frame>, subject: TypedExpression, check: Tested, value: Taken | null): Taken | null {
-    if (value === null) return null;
+    if (value === null) {return null;}
     const known = check.known;
     if (known !== null) {
         const logical = frame.targets.primitive(kindBoolean);

@@ -28,7 +28,7 @@ export class Lines {
     // For offsets outside of the compiler.
     outside(units: Units): Lines {
         let result = new Lines();
-        for (let line: uint32 = 1; line < this.count(); line += 1) result.begin(units.outside(this.starts.at(line)));
+        for (let line: uint32 = 1; line < this.count(); line += 1) {result.begin(units.outside(this.starts.at(line)));}
         return move(result);
     }
 

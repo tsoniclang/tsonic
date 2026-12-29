@@ -49,10 +49,10 @@ export class Bits {
         this.tags = zeros(program.types.count());
         for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
             const type = rowAt(selection.demand, i).subject;
-            if (!is<Id<TypeRow>>(type)) continue;
+            if (!is<Id<TypeRow>>(type)) {continue;}
             const position = type.position;
-            if (boxes.has(type) || !simple(program, type)) this.others.replace(position, 1);
-            if (tagged(program, type) && !plainType(program, type)) this.tags.replace(position, 1);
+            if (boxes.has(type) || !simple(program, type)) {this.others.replace(position, 1);}
+            if (tagged(program, type) && !plainType(program, type)) {this.tags.replace(position, 1);}
         }
         places.spread(this.others);
         places.spread(this.tags);
@@ -62,38 +62,38 @@ export class Bits {
             const id = new Id<Constant>(position);
             const home = this.home(program, id);
             // The loan of a union is a value of its own.
-            if (!home.same(homeKept) || unionConstant(program, id)) continue;
+            if (!home.same(homeKept) || unionConstant(program, id)) {continue;}
             this.last += 1;
             this.numbers.replace(position, this.last);
         }
         let texts = false;
         for (let position: uint32 = 0; position < program.constants(); position += 1) {
             const value = program.constant(new Id<ModuleConstantKey>(position)).value;
-            if (is<TextConstant>(program.value(value))) texts = true;
+            if (is<TextConstant>(program.value(value))) {texts = true;}
             const home = this.home(program, value);
-            if (!home.same(homeKept) || this.numbers.at(value.position) !== 0) continue;
+            if (!home.same(homeKept) || this.numbers.at(value.position) !== 0) {continue;}
             this.last += 1;
             this.numbers.replace(value.position, this.last);
         }
-        if (texts) this.escaping(program, selection.bodies, selection.loans);
+        if (texts) {this.escaping(program, selection.bodies, selection.loans);}
     }
 
     // A module text that can be returned, stored in another object or lent to outside code needs a place beyond this call.
     private escaping(this: mut<Bits>, program: Program, bodies: BodyList, loans: LoanFlow): void {
         let leaves = zeros(loans.nodes.count());
         leaves.replace(loans.nodes.outside, 1);
-        for (let body: uint32 = 0; body < bodies.count; body += 1) leaves.replace(loans.nodes.slots.result(program, bodies, body), 1);
+        for (let body: uint32 = 0; body < bodies.count; body += 1) {leaves.replace(loans.nodes.slots.result(program, bodies, body), 1);}
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const fields = program.fieldsOf(new Id<TypeRow>(i));
-            if (fields === null) continue;
-            for (let field: uint32 = 0; field < fields.count; field += 1) leaves.replace(loans.nodes.field(program.at(fields, field)), 1);
+            if (fields === null) {continue;}
+            for (let field: uint32 = 0; field < fields.count; field += 1) {leaves.replace(loans.nodes.field(program.at(fields, field)), 1);}
         }
         loans.towardsOrigins(leaves, zeros(loans.edgeCount()));
         for (let position: uint32 = 0; position < program.constants(); position += 1) {
             const id = new Id<ModuleConstantKey>(position);
             const value = program.constant(id).value;
-            if (!is<TextConstant>(program.value(value)) || this.numbers.at(value.position) !== 0) continue;
-            if (leaves.at(loans.nodes.constant(id)) === 0) continue;
+            if (!is<TextConstant>(program.value(value)) || this.numbers.at(value.position) !== 0) {continue;}
+            if (leaves.at(loans.nodes.constant(id)) === 0) {continue;}
             this.last += 1;
             this.numbers.replace(value.position, this.last);
         }
@@ -106,9 +106,9 @@ export class Bits {
 
     home(program: Program, id: ConstantId): ConstantHome {
         const row = program.value(id);
-        if (is<TextConstant>(row) && this.numbers.at(id.position) !== 0) return homeKept;
-        if (is<AggregateConstant>(row)) return this.has(row.type) ? homeStatic : homeKept;
-        if (is<FilledConstant>(row)) return this.has(row.type) ? homeStatic : homeKept;
+        if (is<TextConstant>(row) && this.numbers.at(id.position) !== 0) {return homeKept;}
+        if (is<AggregateConstant>(row)) {return this.has(row.type) ? homeStatic : homeKept;}
+        if (is<FilledConstant>(row)) {return this.has(row.type) ? homeStatic : homeKept;}
         return homeInline;
     }
 
@@ -128,20 +128,20 @@ function unionConstant(program: Program, id: ConstantId): boolean {
 function simple(program: Program, type: TypeId): boolean {
     const kind = program.types.kind(type);
     // Dispatch values carry an origin even when the current arm is absent.
-    if (dispatched(kind)) return false;
-    if (kind.same(kindUnion) || kind.same(kindArray) || plainType(program, type)) return true;
-    if (!ownStruct(program, type)) return false;
+    if (dispatched(kind)) {return false;}
+    if (kind.same(kindUnion) || kind.same(kindArray) || plainType(program, type)) {return true;}
+    if (!ownStruct(program, type)) {return false;}
     // A wider native alignment can put the arm in a block. It then needs a copy and an end.
     const row = program.classLayout(type);
     if (row !== null) {
         const request = program.attributes.find(row.origin, attrAlign);
-        if (request !== null && program.attributes.alignment(request) > 8) return false;
+        if (request !== null && program.attributes.alignment(request) > 8) {return false;}
     }
     const fields = program.fieldsOf(type);
     // A type that no value of the running program has.
-    if (fields === null) return false;
+    if (fields === null) {return false;}
     for (let position: uint32 = 0; position < fields.count; position += 1) {
-        if (!fieldAt(program, type, position).content.owned()) return false;
+        if (!fieldAt(program, type, position).content.owned()) {return false;}
     }
     const cleanup = program.cleanup(type);
     return !is<Cleanup>(cleanup) || cleanup.hook === null;

@@ -67,15 +67,15 @@ export class Course {
     // delayed contract. An unresolved producer cannot exclude either way.
     private delayed(slot: SlotId, close: boolean): boolean {
         const call = producer(this.body.rows, this.fillers, slot);
-        if (call === null) return true;
+        if (call === null) {return true;}
         const external = externalOfTarget(call.target);
         if (external !== null) {
             return close ? this.evidence.closeMayFail(external) : this.evidence.executionMayFail(external);
         }
         const body = bodyOfTarget(call.target);
-        if (body === null || !this.effects.contained(body)) return true;
+        if (body === null || !this.effects.contained(body)) {return true;}
         // A contained producer's inferred effects can grow when its types close.
-        if (this.asking.same(askEffects) || this.always() || this.opens()) return true;
+        if (this.asking.same(askEffects) || this.always() || this.opens()) {return true;}
         return close ? this.effects.closeMayFail(body) : this.effects.executionMayFail(body);
     }
 
@@ -94,7 +94,7 @@ export function inputOf(body: Body, row: Call, position: uint32): Taken {
 export function calleeOf(body: Body, row: Call): TypeId | null {
     const target = row.target;
     let value: Taken | null = null;
-    if (is<ValueTarget>(target)) value = target.callee;
-    else if (is<SlotTarget>(target)) value = inputOf(body, row, 0);
+    if (is<ValueTarget>(target)) {value = target.callee;}
+    else if (is<SlotTarget>(target)) {value = inputOf(body, row, 0);}
     return is<Id<Slot>>(value) ? body.rows.slots.at(value).type : null;
 }

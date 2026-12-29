@@ -47,7 +47,7 @@ export class Early {
     // Establish the local types needed to project the calls of this question.
     private sizes(headers: mut<Headers>, bodies: mut<Bodies>, inputs: Initializers, evaluations: mut<Evaluations>,
         reports: mut<Reports>): boolean {
-        if (!this.reached.applied || !headers.types().computes()) return true;
+        if (!this.reached.applied || !headers.types().computes()) {return true;}
         const asked: borrow<Asked | null> = this.asked;
         const empty: Source | null = null;
         const source: borrow<Source | null> = asked === null ? empty : asked.source;
@@ -56,22 +56,22 @@ export class Early {
         progress.definitions = this.bindings.count();
         for (let round: uint32 = 0; ; round += 1) {
             const waiting = bodies.waiting(roots, headers, progress, reports);
-            if (reports.stopped()) return false;
-            if (rowCount(waiting) === 0) return true;
-            if (!reports.checkDepth(chargeSpecialization, round, this.bindings.syntax().span(rowAt(waiting, 0).place))) return false;
+            if (reports.stopped()) {return false;}
+            if (rowCount(waiting) === 0) {return true;}
+            if (!reports.checkDepth(chargeSpecialization, round, this.bindings.syntax().span(rowAt(waiting, 0).place))) {return false;}
             let values = new IdList<Declaration>();
             for (let i: uint32 = 0; i < this.reached.constants.count(); i += 1) {
                 const id = this.reached.constants.at(i);
-                if (this.constant === null || !this.constant.same(id)) values.append(id);
+                if (this.constant === null || !this.constant.same(id)) {values.append(id);}
             }
             const part = new Reached(move(values), new IdList<Declaration>(), true, move(waiting), new OnlyCalls());
             let calls = new Demand(this.bindings, demandGroup);
             let code = new ProgramRows();
             const none: Asked | null = null;
             let group = new PrivateGroup(this.bindings, inputs, part, none);
-            if (!group.verify(headers, bodies, calls, code, reports)) return false;
+            if (!group.verify(headers, bodies, calls, code, reports)) {return false;}
             let execution = new Execution(this.bindings, group, bodies, calls, move(code));
-            if (!execution.texts(headers, evaluations, group.textCount(), reports) || reports.hasErrors()) return false;
+            if (!execution.texts(headers, evaluations, group.textCount(), reports) || reports.hasErrors()) {return false;}
         }
     }
 
@@ -86,15 +86,15 @@ export class Early {
             return null;
         }
         const position = this.constant === null ? group.end() : headers.module(this.constant);
-        if (position === null) throw new Error("Constant without a number");
+        if (position === null) {throw new Error("Constant without a number");}
         let execution = new Execution(this.bindings, group, bodies, demand, move(code));
         const term = execution.ask(headers, evaluations, position, reports);
         this.missing = execution.missing;
-        for (let i: uint32 = 0; i < rowCount(execution.sites); i += 1) appendRow(this.sites, rowAt(execution.sites, i));
+        for (let i: uint32 = 0; i < rowCount(execution.sites); i += 1) {appendRow(this.sites, rowAt(execution.sites, i));}
         for (let i: uint32 = 0; i < this.reached.constants.count(); i += 1) {
             const id = this.reached.constants.at(i);
             const number = headers.module(id);
-            if (number !== null && execution.refused(headers, number)) this.failed.append(id);
+            if (number !== null && execution.refused(headers, number)) {this.failed.append(id);}
         }
         return term;
     }

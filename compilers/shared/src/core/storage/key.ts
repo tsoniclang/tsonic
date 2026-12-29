@@ -15,7 +15,7 @@ export class InstanceKey implements ImplicitlyCopyable {
     readonly quotes: NodeId | null;
 
     constructor(declaration: DeclarationId | null, owner: TypeId | null, actuals: TypeRange, quotes: NodeId | null) {
-        if (declaration === null && (owner === null || actuals.count !== 0 || quotes !== null)) throw new Error("Invalid copy key");
+        if (declaration === null && (owner === null || actuals.count !== 0 || quotes !== null)) {throw new Error("Invalid copy key");}
         this.source = declaration;
         this.owner = owner;
         this.actuals = actuals;
@@ -26,7 +26,7 @@ export class InstanceKey implements ImplicitlyCopyable {
 
     declaration(): DeclarationId {
         const source = this.source;
-        if (source === null) throw new Error("A structural copy has no written declaration");
+        if (source === null) {throw new Error("A structural copy has no written declaration");}
         return source;
     }
 }

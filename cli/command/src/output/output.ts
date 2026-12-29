@@ -93,19 +93,19 @@ export class Output {
 
     private add(this: mut<Output>, path: string, content: owned<Contents>): void {
         const right = staysInside(path) && cleaned(path) === path && !path.isEmpty && path !== marker;
-        if (!right || !this.enter(path)) throw new Error(`The target gave a wrong or double path for a file: ${path}`);
+        if (!right || !this.enter(path)) {throw new Error(`The target gave a wrong or double path for a file: ${path}`);}
         this.files.set(path, move(content));
     }
 
     // Whether nothing else has this path, and no folder of it is a file or a link.
     private enter(this: mut<Output>, path: string): boolean {
-        if (this.files.has(path) || this.folders.has(path)) return false;
+        if (this.files.has(path) || this.folders.has(path)) {return false;}
         let parts = path.split("/");
         parts.pop();
         let folder = "";
         for (const part of parts) {
             folder = joined(folder, part);
-            if (this.files.has(folder)) return false;
+            if (this.files.has(folder)) {return false;}
             this.folders.add(folder);
         }
         return true;

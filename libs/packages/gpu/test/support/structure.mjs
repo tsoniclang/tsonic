@@ -27,14 +27,14 @@ function inventory(folder) {
     const units = new Set();
     for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {
         const file = posix.join(folder, entry.name);
-        if (entry.isDirectory()) inventory(file);
+        if (entry.isDirectory()) {inventory(file);}
         else {
             assert(entry.isFile(), "Unexpected entry " + file);
             const source = text(file);
             const lines = source.split("\n").length - Number(source.endsWith("\n"));
             assert(lines <= 1050, file + " has " + lines + " lines");
             files.set(file, source);
-            if (entry.name === "__init__.mojo" && !source.trim()) continue;
+            if (entry.name === "__init__.mojo" && !source.trim()) {continue;}
         }
         units.add(stem(entry.name));
     }
@@ -64,7 +64,7 @@ function describe(page) {
         }
     }
     for (const path of paths(source).filter(item => item.startsWith("test/"))) {
-        if (/\.(mojo|ts|mjs)$/.test(path)) claim(path, page);
+        if (/\.(mojo|ts|mjs)$/.test(path)) {claim(path, page);}
     }
 }
 
@@ -74,10 +74,10 @@ function checkManifest() {
     assert.deepEqual(manifest.targets, ["js", "mojo"]);
     const entries = [];
     for (const name of files.keys()) {
-        if (!name.startsWith("src/") || !name.endsWith(".ts")) continue;
-        if (name.endsWith(".d.ts")) assert(files.has(stem(name) + ".js"), "Missing JavaScript source for " + name);
-        else if (/\.(js|mojo)\.ts$/.test(name)) assert(files.has(stem(name) + ".ts"), "Missing shared form for " + name);
-        else entries.push(name);
+        if (!name.startsWith("src/") || !name.endsWith(".ts")) {continue;}
+        if (name.endsWith(".d.ts")) {assert(files.has(stem(name) + ".js"), "Missing JavaScript source for " + name);}
+        else if (/\.(js|mojo)\.ts$/.test(name)) {assert(files.has(stem(name) + ".ts"), "Missing shared form for " + name);}
+        else {entries.push(name);}
     }
     const roots = ["core", "math", "algorithms"];
     same(entries, [...roots, ...manifest.internal].map(name => "src/" + name + ".ts"), "Public and internal modules");
@@ -126,7 +126,7 @@ function inspect(file, source) {
     const links = file.endsWith(".mojo") ? mojo(file, plain, files, check) : types(file, source, check);
     for (const link of links) {
         assert(files.has(link), file + " imports an unknown file " + link);
-        if (!file.startsWith("src/")) continue;
+        if (!file.startsWith("src/")) {continue;}
         assert(link.startsWith("src/"), file + " imports " + link);
         modules.get(owners.get(file)).actual.add(owners.get(link));
     }
@@ -135,15 +135,15 @@ function inspect(file, source) {
 const checked = new Set();
 function validate(name, stack = []) {
     assert(!stack.includes(name), "Cycle " + [...stack, name].join(" → "));
-    if (checked.has(name)) return;
+    if (checked.has(name)) {return;}
     const row = modules.get(name);
     assert(row, "Unknown module " + name);
     same(row.actual, row.imports, name + " imports");
-    for (const other of row.imports) validate(other, [...stack, name]);
+    for (const other of row.imports) {validate(other, [...stack, name]);}
     checked.add(name);
 }
 
-for (const folder of ["docs", "src", "test"]) inventory(folder);
+for (const folder of ["docs", "src", "test"]) {inventory(folder);}
 for (const page of documents) {
     claim(page, page);
     describe(page);
@@ -152,7 +152,7 @@ claim("src/__init__.mojo", "package");
 same(owners.keys(), files.keys(), "Documented package inventory");
 checkManifest();
 for (const [file, source] of files) {
-    if (/\.(ts|m?js|mojo)$/.test(file)) inspect(file, source);
+    if (/\.(ts|m?js|mojo)$/.test(file)) {inspect(file, source);}
 }
-for (const name of modules.keys()) validate(name);
+for (const name of modules.keys()) {validate(name);}
 console.log(modules.size + " GPU modules, " + files.size + " files checked");

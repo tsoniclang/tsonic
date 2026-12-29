@@ -5,7 +5,7 @@ import { unsafe } from "lang:unsafe";
 import { replace } from "../ownership";
 
 function successor(n: uint32): uint32 {
-    if (n === 4294967295) throw new Error("Too many references");
+    if (n === 4294967295) {throw new Error("Too many references");}
     return n + 1;
 }
 
@@ -24,7 +24,7 @@ export class LocalCount implements ThreadBound {
 
     upgrade(): boolean {
         const n: uint32 = unsafe(() => inspect(this.count));
-        if (n === 0) return false;
+        if (n === 0) {return false;}
         const next = successor(n);
         replace(unsafe(() => access(this.count)), next);
         return true;
@@ -45,7 +45,7 @@ export class AtomicCount {
     // The caller holds a live claim. A rejected increment is paid back
     // before any callback or failure. See the concurrency bound in the LLD.
     retain(): void {
-        if (fetchAdd<uint32, 0>(this.count, 1) < 2147483648) return;
+        if (fetchAdd<uint32, 0>(this.count, 1) < 2147483648) {return;}
         fetchAdd<uint32, 0>(this.count, 4294967295);
         throw new Error("Too many references");
     }
@@ -55,9 +55,9 @@ export class AtomicCount {
     upgrade(): boolean {
         let n = load<uint32, 0>(this.count);
         while (n !== 0) {
-            if (n >= 2147483648) throw new Error("Too many references");
+            if (n >= 2147483648) {throw new Error("Too many references");}
             const seen = compareExchange<uint32, 0, 0>(this.count, n, n + 1);
-            if (seen === n) return true;
+            if (seen === n) {return true;}
             n = seen;
         }
         return false;
@@ -65,7 +65,7 @@ export class AtomicCount {
 
     release(): boolean {
         // Exactly one claim pays for this wrapping subtraction.
-        if (fetchAdd<uint32, 2>(this.count, 4294967295) !== 1) return false;
+        if (fetchAdd<uint32, 2>(this.count, 4294967295) !== 1) {return false;}
         // This acquire observes the terminal zero and the release sequence.
         return load<uint32, 1>(this.count) === 0;
     }

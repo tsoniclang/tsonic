@@ -10,7 +10,7 @@ const { applications, runApplication } = await import(new URL("../../../tests/pr
 function runProgram(files, inputs) {
     const cwd = sandbox({ "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: ["js"] }) });
     mkdirSync(join(cwd, "src"));
-    for (const [name, text] of Object.entries(files)) write(cwd, "src/" + name, text);
+    for (const [name, text] of Object.entries(files)) {write(cwd, "src/" + name, text);}
     write(cwd, "src/console.mjs", 'export function print(text) { process.stdout.write(text + "\\n"); }\n');
     run(cwd, [command, "build"]);
     const child = spawnSync(process.execPath, ["out/js/start.mjs", ...inputs], { cwd, timeout: 15000, encoding: "utf8" });
@@ -18,4 +18,4 @@ function runProgram(files, inputs) {
     return { code: child.status, output: child.stdout, errors: child.stderr };
 }
 
-for (const name of applications) test(name, () => runApplication(name, runProgram));
+for (const name of applications) {test(name, () => runApplication(name, runProgram));}

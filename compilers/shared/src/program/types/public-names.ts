@@ -37,7 +37,7 @@ class Code {
         let at: uint32 = 0;
         while (true) {
             const scalar = scalarAt(text, at);
-            if (scalar === null) break;
+            if (scalar === null) {break;}
             this.word(scalar);
             at += unitWidth(scalar);
         }
@@ -89,8 +89,8 @@ function origins(program: Program, type: TypeId, code: mut<Code>): void {
         for (let j: uint32 = 0; j < origin.fieldCount(); j += 1) {
             const step = binding.field(i, j);
             const field = declaredField(step);
-            if (field !== null) code.declaration(program, field);
-            else code.text(program.types.stepName(step) ?? "");
+            if (field !== null) {code.declaration(program, field);}
+            else {code.text(program.types.stepName(step) ?? "");}
         }
     }
 }
@@ -111,15 +111,15 @@ class Codes {
         let known = new PairIndex();
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
-            if (program.types.open(type)) continue;
+            if (program.types.open(type)) {continue;}
             let code = new Code();
             this.describe(program, type, code);
-            if (!code.published) continue;
+            if (!code.published) {continue;}
             this.digits.replace(i, 8);
             this.first.replace(i, code.first);
             this.second.replace(i, code.second);
             const prior = known.insert(code.first, 0, i);
-            if (prior === null) continue;
+            if (prior === null) {continue;}
             this.digits.replace(prior, 16);
             this.digits.replace(i, 16);
         }
@@ -128,24 +128,24 @@ class Codes {
     collided(type: TypeId): boolean { return this.digits.at(type.position) === 16; }
 
     name(type: TypeId): string {
-        if (this.digits.at(type.position) === 0) throw new Error("The type has no published identity");
+        if (this.digits.at(type.position) === 0) {throw new Error("The type has no published identity");}
         let text = createText();
         hexadecimal(text, this.first.at(type.position));
-        if (this.collided(type)) hexadecimal(text, this.second.at(type.position));
+        if (this.collided(type)) {hexadecimal(text, this.second.at(type.position));}
         return finishText(text);
     }
 
     private compare(left: TypeId, right: TypeId): int32 {
         const a = this.first.at(left.position);
         const b = this.first.at(right.position);
-        if (a !== b) return a < b ? -1 : 1;
+        if (a !== b) {return a < b ? -1 : 1;}
         const x = this.second.at(left.position);
         const y = this.second.at(right.position);
         return x === y ? 0 : x < y ? -1 : 1;
     }
 
     private part(code: mut<Code>, type: TypeId): void {
-        if (this.digits.at(type.position) === 0) code.published = false;
+        if (this.digits.at(type.position) === 0) {code.published = false;}
         code.word(this.first.at(type.position));
         code.word(this.second.at(type.position));
     }
@@ -154,9 +154,9 @@ class Codes {
         const kind = program.types.kind(type);
         code.text(labelOf(kind));
         const shape = program.types.at(type).shape;
-        if (is<ClassType>(shape)) code.declaration(program, shape.declaration);
-        if (is<InterfaceType>(shape)) code.declaration(program, shape.declaration);
-        if (is<ConstructorType>(shape)) code.declaration(program, shape.declaration);
+        if (is<ClassType>(shape)) {code.declaration(program, shape.declaration);}
+        if (is<InterfaceType>(shape)) {code.declaration(program, shape.declaration);}
+        if (is<ConstructorType>(shape)) {code.declaration(program, shape.declaration);}
         if (is<StaticValue>(shape)) {
             this.part(code, shape.domain);
             code.word(shape.bits.word0);
@@ -170,7 +170,7 @@ class Codes {
                 return this.compare(program.types.alternative(type, a), program.types.alternative(type, b));
             });
             code.word(count);
-            for (let i: uint32 = 0; i < count; i += 1) this.part(code, program.types.alternative(type, order.at(i)));
+            for (let i: uint32 = 0; i < count; i += 1) {this.part(code, program.types.alternative(type, order.at(i)));}
         } else if (kind.same(kindCallable)) {
             const count = program.types.parameterCount(type);
             code.word(count);
@@ -185,7 +185,7 @@ class Codes {
             const count = program.types.argumentCount(type);
             code.word(count);
             for (let i: uint32 = 0; i < count; i += 1) {
-                if (kind.same(kindRecord)) code.text(program.types.fieldName(type, i));
+                if (kind.same(kindRecord)) {code.text(program.types.fieldName(type, i));}
                 this.part(code, program.types.argument(type, i));
             }
         }
@@ -203,10 +203,10 @@ export class TypeNames {
         this.roots = zeros(program.rows.modules.count());
         this.primary = new PairIndex();
         this.aliases = createList<ExportedAlias>();
-        for (let i: uint32 = 0; i < rowCount(entries); i += 1) this.roots.replace(rowAt(entries, i).root.position, 1);
+        for (let i: uint32 = 0; i < rowCount(entries); i += 1) {this.roots.replace(rowAt(entries, i).root.position, 1);}
         for (let i: uint32 = 0; i < program.rows.aliases.count(); i += 1) {
             const row = program.rows.aliases.at(new Id<ExportedAlias>(i));
-            if (!this.selected(row.root)) continue;
+            if (!this.selected(row.root)) {continue;}
             this.primary.insert(row.type.position, 0, rowCount(this.aliases));
             appendRow(this.aliases, row);
         }
@@ -218,7 +218,7 @@ export class TypeNames {
 
     alias(type: TypeId): ExportedAlias | null {
         const index = this.primary.lookup(type.position, 0);
-        if (index === null) return null;
+        if (index === null) {return null;}
         return rowAt(this.aliases, index);
     }
 }

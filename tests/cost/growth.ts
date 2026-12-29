@@ -6,12 +6,12 @@ class Writer {
 
 export function localText(count: int32, piece: string): uint32 {
     let output = "";
-    for (let i: int32 = 0; i < count; i += 1) output += piece;
+    for (let i: int32 = 0; i < count; i += 1) {output += piece;}
     return output.byteCount;
 }
 
 export function fieldText(count: int32, piece: string): uint32 {
     let writer = new Writer();
-    for (let i: int32 = 0; i < count; i += 1) writer.put(piece);
+    for (let i: int32 = 0; i < count; i += 1) {writer.put(piece);}
     return writer.output.byteCount;
 }

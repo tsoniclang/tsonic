@@ -20,7 +20,7 @@ function localDayOf(milliseconds: int64): int32 {
 
 function fromLocal(parts: int32[7]): int64 {
     const result = nativeLocalInstant(wallMilliseconds(parts));
-    if (!inRange(result)) throw new Error("ERR_OUT_OF_RANGE: Date is outside the supported range");
+    if (!inRange(result)) {throw new Error("ERR_OUT_OF_RANGE: Date is outside the supported range");}
     return result;
 }
 
@@ -85,7 +85,7 @@ export class Date {
         seconds: int32,
         milliseconds: int32
     ): int64 | null {
-        if (month < 0 || month > 11) return null;
+        if (month < 0 || month > 11) {return null;}
         return millisecondsOf({ year, month: month + 1, day, hours, minutes, seconds, milliseconds });
     }
 

@@ -26,9 +26,9 @@ function fillable(context: mut<Context>, rows: TypedRows, place: Destined, repor
     const row = rows.expressions.at(place.id);
     const site = context.bindings.syntax().span(row.node);
     const parts = partitionAbsence(context.headers.editTypes(), row.type, reports, site);
-    if (parts === null) return false;
+    if (parts === null) {return false;}
     const types = context.headers.types();
-    if (!types.kind(parts.matched).same(kindNever)) return true;
+    if (!types.kind(parts.matched).same(kindNever)) {return true;}
     const declared = rights(context, rows, row).site;
     const origin = declared === null ? null : context.bindings.syntax().span(declared);
     reports.report(Finding.hinted(issueASSIGN01, site, origin, always));
@@ -38,15 +38,15 @@ function fillable(context: mut<Context>, rows: TypedRows, place: Destined, repor
 // The place is evaluated once. Its value decides whether there is an assignment.
 export function settle(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Assignment, reports: mut<Reports>): Settling | null {
     const place = Destined.open(context, rows, data.target.of(node), data.operator, reports);
-    if (place === null) return null;
+    if (place === null) {return null;}
     const role = data.operator;
     let test: ExpressionId = place.read;
     if (role.same(coalesceAssign)) {
-        if (!fillable(context, rows, place, reports)) return null;
+        if (!fillable(context, rows, place, reports)) {return null;}
         const present = presence(context, rows, place.read, reports);
-        if (present === null) return null;
+        if (present === null) {return null;}
         test = present.test;
-    } else if (!condition(context, rows.expressions.at(place.read), reports)) return null;
+    } else if (!condition(context, rows.expressions.at(place.read), reports)) {return null;}
     const site = context.bindings.syntax().span(node);
     const when = role.same(andAssign);
     const fork = context.flow.split(rows, test, context.headers.editTypes(), site, reports);
@@ -57,9 +57,9 @@ export function settle(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     const type = rows.expressions.at(place.id).type;
     const value = checkExpression(context, rows, new Request(written, type, false), reports);
     const store = value === null ? null : place.take(context, rows, value, written, reports);
-    if (context.exits.active) context.flow.collect(end, context.headers.editTypes(), site, reports);
+    if (context.exits.active) {context.flow.collect(end, context.headers.editTypes(), site, reports);}
     context.exits.active = fork.enter(context.flow.facts, !when) && active;
-    if (context.exits.active) context.flow.collect(end, context.headers.editTypes(), site, reports);
+    if (context.exits.active) {context.flow.collect(end, context.headers.editTypes(), site, reports);}
     context.exits.active = end.resume(context.flow.facts);
     return store === null ? null : new Settling(test, when, store);
 }

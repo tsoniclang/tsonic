@@ -23,10 +23,10 @@ import { Application, type ConstructorUse } from "../inputs/kinds.js";
 
 function permitsThread(bounds: ThreadBounds, bound: Variable, claim: ThreadClaim,
     claims: mut<List<ThreadClaim>>, reports: mut<Reports>): boolean {
-    if (!bounds.types.bounds.threadBound(bound.declaration, bound.position, claim.capability)) return true;
+    if (!bounds.types.bounds.threadBound(bound.declaration, bound.position, claim.capability)) {return true;}
     // No result travels for void. A use in a value position is checked separately.
-    if (claim.capability.send && bounds.types.kind(claim.type).same(kindVoid)) return true;
-    if (!bounds.supports(claim, reports)) return false;
+    if (claim.capability.send && bounds.types.kind(claim.type).same(kindVoid)) {return true;}
+    if (!bounds.supports(claim, reports)) {return false;}
     appendRow(claims, claim);
     return true;
 }
@@ -70,7 +70,7 @@ export function permitsThreads(bounds: ThreadBounds, parameter: Variable, input:
 
 // Whether each value of the type is of one of the scalar types in the bound. A union of them is no member.
 function permitsScalars(types: Types, set: ScalarSet | null, actual: TypeId): boolean {
-    if (set === null) return true;
+    if (set === null) {return true;}
     const given = types.scalars(actual);
     return given !== null && set.contains(given);
 }
@@ -82,10 +82,10 @@ function nonNullable(types: Types, type: TypeId): boolean {
     for (let i: uint32 = 0; i < count; i += 1) {
         const item = union ? types.alternative(type, i) : type;
         const kind = types.kind(item);
-        if (kind.same(kindAbsence) || kind.same(kindVoid)) return false;
-        if (!kind.same(kindVariable)) continue;
+        if (kind.same(kindAbsence) || kind.same(kindVoid)) {return false;}
+        if (!kind.same(kindVariable)) {continue;}
         const variable = types.variable(item);
-        if (!types.bounds.nonNullBound(variable.declaration, variable.position)) return false;
+        if (!types.bounds.nonNullBound(variable.declaration, variable.position)) {return false;}
     }
     return true;
 }
@@ -93,12 +93,12 @@ function nonNullable(types: Types, type: TypeId): boolean {
 export function permitsValue(types: Types, parameter: Variable, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
     const owner = parameter.declaration;
     const slot = parameter.position;
-    if (!permitsScalars(types, types.bounds.numbers(owner, slot), actual)) return false;
-    if (types.bounds.nonNullBound(owner, slot) && !nonNullable(types, actual)) return false;
-    if (types.bounds.plainBound(owner, slot) && !supportsPlain(types, actual, reports, site)) return false;
+    if (!permitsScalars(types, types.bounds.numbers(owner, slot), actual)) {return false;}
+    if (types.bounds.nonNullBound(owner, slot) && !nonNullable(types, actual)) {return false;}
+    if (types.bounds.plainBound(owner, slot) && !supportsPlain(types, actual, reports, site)) {return false;}
     const transfer = types.bounds.transferBound(owner, slot);
-    if (transfer === null) return true;
-    if (types.kind(actual).same(kindVoid)) return false;
+    if (transfer === null) {return true;}
+    if (types.kind(actual).same(kindVoid)) {return false;}
     return supportsCopy(types, actual, transfer.implicit() ? implicitCopy : explicitCopy, reports, site);
 }
 
@@ -107,10 +107,10 @@ export function actualsOf(syntax: Syntax, application: Application, types: mut<T
     reports: mut<Reports>): TypeList | null {
     const owner = application.owner;
     let actuals = new IdList<TypeRow>();
-    for (let slot: uint32 = 0; slot < application.first(); slot += 1) actuals.append(types.parameter(owner, slot));
+    for (let slot: uint32 = 0; slot < application.first(); slot += 1) {actuals.append(types.parameter(owner, slot));}
     for (let slot = application.first(); slot < application.last(syntax); slot += 1) {
         const actual = formation.annotations.get(application.site(syntax, slot));
-        if (actual === null) return null;
+        if (actual === null) {return null;}
         actuals.append(actual);
     }
     return formation.substitutions.complete(types, owner, actuals, reports, syntax.span(application.target)) ? move(actuals) : null;
@@ -135,15 +135,15 @@ export class Applications {
         const total = rowCount(formation.work().kinds.applications);
         for (let index = first; index < total; index += 1) {
             const application: Application | ConstructorUse = rowAt(formation.work().kinds.applications, index);
-            if (!is<Application>(application)) continue;
+            if (!is<Application>(application)) {continue;}
             const target = application.target;
             const owner = application.owner;
             const parameters = typeParameters(syntax, syntax.definition(owner.position));
-            if (parameters === null) throw new Error("Missing constrained binder");
+            if (parameters === null) {throw new Error("Missing constrained binder");}
             const count = application.last(syntax);
-            if (!reports.admitWork(chargeConformance, count, syntax.span(target))) return false;
+            if (!reports.admitWork(chargeConformance, count, syntax.span(target))) {return false;}
             const actuals = actualsOf(syntax, application, types, formation, reports);
-            if (actuals === null) continue;
+            if (actuals === null) {continue;}
             let context: Environment | null = null;
             for (let slot = application.first(); slot < count; slot += 1) {
                 const transfer = types.bounds.transferBound(owner, slot);
@@ -151,37 +151,37 @@ export class Applications {
                 const needsValue = transfer !== null || group !== null || types.bounds.plainBound(owner, slot)
                     || types.bounds.nonNullBound(owner, slot)
                     || types.bounds.threadBound(owner, slot, shareable);
-                if (!needsValue && !types.bounds.threadBound(owner, slot, sendable)) continue;
+                if (!needsValue && !types.bounds.threadBound(owner, slot, sendable)) {continue;}
                 const binder = syntax.child(parameters, slot);
                 const site = syntax.span(application.site(syntax, slot));
                 const actual = actuals.at(slot);
-                if (types.kind(actual).same(kindWildcard)) continue;
-                if (needsValue && types.kind(actual).same(kindVariable)) formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);
+                if (types.kind(actual).same(kindWildcard)) {continue;}
+                if (needsValue && types.kind(actual).same(kindVariable)) {formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);}
                 const bounds = new ThreadBounds(syntax, types, formation.annotations);
                 const input = new ThreadInput(actual, site);
                 const parameter = new Variable(owner, slot, false);
                 const valid = !(needsValue && types.kind(actual).same(kindVoid)) && permitsValue(types, parameter, actual, reports, site);
                 if (!valid || !permitsThreads(bounds, parameter, input, this.found, reports)) {
                     const code = valid ? issueSEND01 : issueBOUND01;
-                    if (reports.stopped() || !reports.report(Finding.plain(code, site, syntax.span(binder)))) return false;
+                    if (reports.stopped() || !reports.report(Finding.plain(code, site, syntax.span(binder)))) {return false;}
                     continue;
                 }
-                if (group === null) continue;
+                if (group === null) {continue;}
                 const required = claims.group(group);
                 if (context === null) {
                     context = formation.substitutions.bind(types, owner, actuals, reports, syntax.span(target));
-                    if (reports.stopped()) return false;
-                    if (context === null) break;
+                    if (reports.stopped()) {return false;}
+                    if (context === null) {break;}
                 }
                 const receiver = types.kind(actual).same(kindNominal)
                     ? formation.annotations.get(syntax.definition(types.nominalOwner(actual).position)) : actual;
-                if (receiver === null) throw new Error("Missing receiver declaration");
+                if (receiver === null) {throw new Error("Missing receiver declaration");}
                 for (let position: uint32 = 0; position < required.count(); position += 1) {
-                    if (!reports.admitWork(chargeConformance, 1, site)) return false;
+                    if (!reports.admitWork(chargeConformance, 1, site)) {return false;}
                     const bound = claims.inGroup(required, position);
                     let search = new ClaimSearch(types, formation.substitutions, claims, reports, site);
                     if (search.find(receiver, actual, bound, null, context) === null) {
-                        if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(bound.head)))) return false;
+                        if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(bound.head)))) {return false;}
                     }
                 }
             }

@@ -67,8 +67,8 @@ function watch(entry, claim, path, descriptor) {
             }
             change(poll, state, claim, path);
         } finally {
-            if (descriptor) closeSync(readiness.readInt32LE());
-            else assert.equal(entry("bridge/io", "close")(readiness, 16n, reply, 24n), 0);
+            if (descriptor) {closeSync(readiness.readInt32LE());}
+            else {assert.equal(entry("bridge/io", "close")(readiness, 16n, reply, 24n), 0);}
         }
     } finally {
         assert.equal(retire(state, 16n, reply, 24n), 0);

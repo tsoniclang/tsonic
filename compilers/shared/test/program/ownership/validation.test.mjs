@@ -31,9 +31,9 @@ test("P5 checks the written tree, including unreachable rows and the active loop
 });
 
 test("P1 follows constant values without forbidding shared components or recursive type references", () => {
-    for (const good of ["dag", "forward", "sparse", "deep"]) assert.equal(client.constantGraph(good), true, good);
+    for (const good of ["dag", "forward", "sparse", "deep"]) {assert.equal(client.constantGraph(good), true, good);}
     for (const bad of ["component run", "change run", "self", "cycle", "element cycle", "bad child", "bad change", "repeated position",
-        "descending"]) refused(() => client.constantGraph(bad), bad);
+        "descending"]) {refused(() => client.constantGraph(bad), bad);}
 });
 
 test("P1 checks every applied signature including receiver and result binding", () => {
@@ -48,7 +48,7 @@ test("P5 accepts constants twice but consumes a taken temporary only once per op
         assert.equal(client.operands(good), true, good);
     }
     for (const bad of ["duplicate", "unknown slot", "unknown taken", "bad run", "aliased split", "local split",
-        "aliased output", "missing element", "tail alias"]) refused(() => client.operands(bad), bad);
+        "aliased output", "missing element", "tail alias"]) {refused(() => client.operands(bad), bad);}
 });
 
 test("P6 covers entry and each empty occurrence exactly once, even without any work", () => {
@@ -61,7 +61,7 @@ test("P6 covers entry and each empty occurrence exactly once, even without any w
 });
 
 test("P2 and P6 follow the saved installation through a failing old end", () => {
-    for (const good of ["valid", "first store", "outer failure", "same field"]) assert.equal(client.replacePlan(good), true, good);
+    for (const good of ["valid", "first store", "outer failure", "same field"]) {assert.equal(client.replacePlan(good), true, good);}
     for (const bad of ["missing install", "reinstall on outer failure", "failure loses value", "install twice", "repeated end", "wrong slot",
         "foreign place", "wrong write", "install fails", "aliased success", "if ready", "wrong flag", "different field", "wrong type"]) {
         refused(() => client.replacePlan(bad), bad);
@@ -76,7 +76,7 @@ test("P5 and P6 number occurrences in written preorder and distinguish identical
 
 test("P2 and P6 replay the outstanding task and the root ticket exactly once", () => {
     assert.equal(client.ticketOwners("valid"), true);
-    for (const bad of ["forget ticket", "end ticket twice", "cut cleanup"]) refused(() => client.ticketOwners(bad), bad);
+    for (const bad of ["forget ticket", "end ticket twice", "cut cleanup"]) {refused(() => client.ticketOwners(bad), bad);}
 });
 
 test("Ticket crosses the production publication boundary including its failed and closed waits", () => {
@@ -96,9 +96,9 @@ test("Ticket crosses the production publication boundary including its failed an
 });
 
 test("P6 jumps use the matching loop and the reason of an uncaught error survives a close", () => {
-    for (const good of ["break", "continue", "continue step", "failed close"]) assert.equal(client.transfers(good), true, good);
+    for (const good of ["break", "continue", "continue step", "failed close"]) {assert.equal(client.transfers(good), true, good);}
     for (const bad of ["break to step", "continue after", "other loop", "close to handler", "closed as ordinary",
-        "lost close error", "changed error"]) refused(() => client.transfers(bad), bad);
+        "lost close error", "changed error"]) {refused(() => client.transfers(bad), bad);}
     for (const bad of ["break to step", "false finalizer", "other protect", "handler beside", "stale arrival"]) {
         refused(() => client.ticketMutation(bad), bad);
     }
@@ -108,7 +108,7 @@ test("P6 displaces just the waiting rows crossed by an error or a jump from a fi
     for (const good of ["error outward", "break outward", "local break", "leave close"]) {
         assert.equal(client.nestedTransfer(good), true, good);
     }
-    for (const bad of ["keep displaced", "drop outer", "keep close"]) refused(() => client.nestedTransfer(bad), bad);
+    for (const bad of ["keep displaced", "drop outer", "keep close"]) {refused(() => client.nestedTransfer(bad), bad);}
 });
 
 test("P5 checks the index read before both the incoming transfer and old end", () => {

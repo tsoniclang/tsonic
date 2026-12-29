@@ -18,22 +18,22 @@ export class Reader {
     remaining(): uint32 { return this.end - this.at; }
 
     bound(this: mut<Reader>, count: uint32): void {
-        if (count > this.remaining()) throw malformed();
+        if (count > this.remaining()) {throw malformed();}
         this.end = this.at + count;
     }
 
     finish(this: mut<Reader>): void {
-        if (this.remaining() !== 0) throw malformed();
+        if (this.remaining() !== 0) {throw malformed();}
         this.end = this.bytes.len();
     }
 
     skip(this: mut<Reader>, count: uint32): void {
-        if (count > this.remaining()) throw malformed();
+        if (count > this.remaining()) {throw malformed();}
         this.at += count;
     }
 
     byte(this: mut<Reader>): uint32 {
-        if (this.at >= this.end) throw malformed();
+        if (this.at >= this.end) {throw malformed();}
         const value = this.bytes[this.at];
         this.at += 1;
         return uint32(value);
@@ -57,7 +57,7 @@ export class Reader {
         decodeUtf8(state, this.bytes.slice(first, this.at), false, out);
         finishUtf8(state, false, out);
         const value = fromBytes(out);
-        if (value === null) throw malformed();
+        if (value === null) {throw malformed();}
         return value;
     }
 
@@ -86,23 +86,23 @@ export class Reader {
             const length = uint32(this.bytes[cursor]);
             cursor += 1;
             if (length === 0) {
-                if (!jumped) this.at = cursor;
+                if (!jumped) {this.at = cursor;}
                 return text;
             }
             if ((length & 192) === 192) {
-                if (cursor >= bound) throw malformed();
+                if (cursor >= bound) {throw malformed();}
                 const target = ((length & 63) << 8) | uint32(this.bytes[cursor]);
-                if (target < 12 || target >= begin) throw malformed();
-                if (!jumped) this.at = cursor + 1;
+                if (target < 12 || target >= begin) {throw malformed();}
+                if (!jumped) {this.at = cursor + 1;}
                 jumped = true;
                 bound = begin;
                 cursor = target;
                 continue;
             }
-            if (length > 63 || length > bound - cursor) throw malformed();
+            if (length > 63 || length > bound - cursor) {throw malformed();}
             size += length + 1;
-            if (size > 255) throw malformed();
-            if (!text.isEmpty()) text += ".";
+            if (size > 255) {throw malformed();}
+            if (!text.isEmpty()) {text += ".";}
             text += labelText(this.bytes.slice(cursor, cursor + length));
             cursor += length;
         }

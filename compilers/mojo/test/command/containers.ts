@@ -13,7 +13,7 @@ function action(n: int32): Action {
 }
 
 function optional(fn: owned<Action | null>): void {
-    if (fn !== null) fn();
+    if (fn !== null) {fn();}
 }
 
 export function main(): void {
@@ -21,7 +21,7 @@ export function main(): void {
     first.value.run();
     optional(action(2));
     const list: Action[] = [action(3)];
-    for (const item of list) item();
+    for (const item of list) {item();}
     const held = action(4);
     const run = move((): void => { held(); });
     run();

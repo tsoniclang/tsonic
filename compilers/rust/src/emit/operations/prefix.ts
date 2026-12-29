@@ -27,23 +27,23 @@ import { tag } from "../values/union.js";
 // their supplied predecessor, independently of the order of prefix rows.
 function fixed(code: Verified, write: OperationId, outline: Outline, program: Program): boolean {
     const op = code.body.row(write).operation;
-    if (!is<Write>(op)) return false;
+    if (!is<Write>(op)) {return false;}
     const type = code.body.place(op.place).type;
-    if (!program.types.kind(type).same(kindList)) return false;
+    if (!program.types.kind(type).same(kindList)) {return false;}
     const kind = program.types.kind(program.types.argument(type, 0));
-    if (!kind.numeric() && !kind.same(kindIndex) && !kind.same(kindChar) && !kind.same(kindBoolean)) return false;
+    if (!kind.numeric() && !kind.same(kindIndex) && !kind.same(kindChar) && !kind.same(kindBoolean)) {return false;}
     const block = outline.spot(write).block;
     const steps = code.prefix(write);
     for (let i: uint32 = 0; i < steps.count; i += 1) {
         const row = code.prefixRow(code.at(steps, i));
-        if (outline.spot(row.step).block !== block) return false;
+        if (outline.spot(row.step).block !== block) {return false;}
         const fill = code.body.row(row.step).operation;
-        if (!is<Call>(fill) || row.canGive) continue;
+        if (!is<Call>(fill) || row.canGive) {continue;}
         const target = fill.target;
-        if (!is<MachineTarget>(target)) return false;
+        if (!is<MachineTarget>(target)) {return false;}
         const op = target.operation;
-        if (is<SliceAction>(op) && is<Part>(op.action)) continue;
-        if (!is<ListAction>(op) || !is<Push>(op.action) || code.fails(row.step) || row.sources.count !== 1) return false;
+        if (is<SliceAction>(op) && is<Part>(op.action)) {continue;}
+        if (!is<ListAction>(op) || !is<Push>(op.action) || code.fails(row.step) || row.sources.count !== 1) {return false;}
     }
     return true;
 }
@@ -53,13 +53,13 @@ function scalarFills(tree: mut<Tree>, code: Verified, write: OperationId, next: 
     for (let i: uint32 = 0; i < steps.count; i += 1) {
         const row = code.prefixRow(code.at(steps, i));
         const fill = code.body.row(row.step).operation;
-        if (!is<Call>(fill)) continue;
+        if (!is<Call>(fill)) {continue;}
         const target = fill.target;
-        if (!is<MachineTarget>(target)) continue;
+        if (!is<MachineTarget>(target)) {continue;}
         const op = target.operation;
-        if (!is<ListAction>(op) || !is<Push>(op.action)) continue;
+        if (!is<ListAction>(op) || !is<Push>(op.action)) {continue;}
         const before = code.source(code.at(row.sources, 0));
-        if (!is<Direct>(before)) throw new Error("Expected a straight list suffix");
+        if (!is<Direct>(before)) {throw new Error("Expected a straight list suffix");}
         next.replace(before.step.position, row.step.position + 1);
         saved.replace(row.step.position, tree.bindings.add(new Binding(0, null, false, null)).position + 1);
     }
@@ -88,13 +88,13 @@ export class Prefixes {
                 let choice = false;
                 for (let i: uint32 = 0; i < steps.count; i += 1) {
                     const row = code.prefixRow(code.at(steps, i));
-                    if (row.canGive) grant = true;
+                    if (row.canGive) {grant = true;}
                     for (let j: uint32 = 0; j < row.sources.count; j += 1) {
-                        if (is<Arm>(code.source(code.at(row.sources, j)))) choice = true;
+                        if (is<Arm>(code.source(code.at(row.sources, j)))) {choice = true;}
                     }
                 }
-                if (!grant) continue;
-                if (!choice && fixed(code, id, outline, program)) scalarFills(tree, code, id, next, saved);
+                if (!grant) {continue;}
+                if (!choice && fixed(code, id, outline, program)) {scalarFills(tree, code, id, next, saved);}
                 let marker: uint32 = 1;
                 if (choice) {
                     const name = tree.bindings.add(new Binding(0, null, false, null));
@@ -104,10 +104,10 @@ export class Prefixes {
                 }
                 for (let i: uint32 = 0; i < steps.count; i += 1) {
                     const row = code.prefixRow(code.at(steps, i));
-                    if (row.canGive) given.replace(row.step.position, marker);
+                    if (row.canGive) {given.replace(row.step.position, marker);}
                     for (let j: uint32 = 0; j < row.sources.count; j += 1) {
                         const source = code.source(code.at(row.sources, j));
-                        if (is<Arm>(source)) reset.replace(source.choice.position, marker);
+                        if (is<Arm>(source)) {reset.replace(source.choice.position, marker);}
                     }
                 }
             }
@@ -120,10 +120,10 @@ export class Prefixes {
 
     fill(tree: Tree, id: OperationId, statement: Statement): Statement {
         const name: uint32 = this.saved.count() === 0 ? 0 : this.saved.at(id.position);
-        if (name === 0) return statement;
-        if (!is<Evaluate>(statement)) throw new Error("Expected a list addition");
+        if (name === 0) {return statement;}
+        if (!is<Evaluate>(statement)) {throw new Error("Expected a list addition");}
         const value = tree.expressions.at(statement.value);
-        if (!is<Builtin>(value) || value.inputs.count !== 2) throw new Error("Expected list and element");
+        if (!is<Builtin>(value) || value.inputs.count !== 2) {throw new Error("Expected list and element");}
         return new Hold(new Id<Binding>(name - 1), tree.expressions.item(value.inputs, 1));
     }
 
@@ -138,39 +138,39 @@ export class Prefixes {
     // Preserve all ordinary operand evaluation and the source itself.
     // Join builds a suffix. A copying spread leaves the fresh Vec empty.
     prepare(tree: mut<Tree>, frame: Frame, code: Verified, id: OperationId, out: mut<IdList<Statement>>): boolean {
-        if (this.given.count() === 0) return false;
+        if (this.given.count() === 0) {return false;}
         const before = this.reset.at(id.position);
-        if (before > 1) out.append(mark(tree, before, 0));
+        if (before > 1) {out.append(mark(tree, before, 0));}
         const marker = this.given.at(id.position);
-        if (marker === 0) return false;
-        if (marker > 1) out.append(mark(tree, marker, id.position + 1));
+        if (marker === 0) {return false;}
+        if (marker > 1) {out.append(mark(tree, marker, id.position + 1));}
         const op = code.body.row(id).operation;
         if (is<Copy>(op)) {
             const empty = tree.expressions.add(new TextValue("", true));
             const result = frame.name(op.result);
-            if (tree.bindings.at(result).manual) out.append(tree.addStatement(new Assign(result, empty)));
-            else tree.substitute(result, empty);
-        } else if (!is<Call>(op)) throw new Error("Expected a checked copying append");
+            if (tree.bindings.at(result).manual) {out.append(tree.addStatement(new Assign(result, empty)));}
+            else {tree.substitute(result, empty);}
+        } else if (!is<Call>(op)) {throw new Error("Expected a checked copying append");}
         return true;
     }
 
     replace(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Id<Statement> | null {
         const steps = code.prefix(id);
-        if (steps.count === 0) return null;
+        if (steps.count === 0) {return null;}
         let work = new IdList<Statement>();
         for (let i: uint32 = 0; i < steps.count; i += 1) {
             const row = code.prefixRow(code.at(steps, i));
-            if (!row.canGive) continue;
+            if (!row.canGive) {continue;}
             const marker = this.given.at(row.step.position);
             const active = marker > 1 ? new PrefixArm(new Id<Binding>(marker - 2), row.step.position + 1) : null;
             const op = code.body.row(id).operation;
-            if (!is<Write>(op)) throw new Error("Prefix without Write");
+            if (!is<Write>(op)) {throw new Error("Prefix without Write");}
             const elements = is<Call>(code.body.row(row.step).operation) ? this.elements(tree, row.step) : null;
             const growth = grow(tree, frame, program, code, new Replace(op, row.step, active, elements));
             work.append(tree.addStatement(growth));
         }
-        if (work.count() === 0) return null;
-        if (work.count() === 1) return work.at(0);
+        if (work.count() === 0) {return null;}
+        if (work.count() === 1) {return work.at(0);}
         const group = tree.block(work);
         return tree.addStatement(new Group(group));
     }
@@ -197,9 +197,9 @@ class Replace implements ImplicitlyCopyable {
 function grow(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, at: Replace): Grow {
     const op = code.body.row(at.source).operation;
     const value = at.write.value;
-    if (!is<Id<Slot>>(value)) throw new Error("Missing prefix value");
+    if (!is<Id<Slot>>(value)) {throw new Error("Missing prefix value");}
     const target = place(tree, frame, program, code, new Access(at.write.place, true, false));
-    if (target === null) throw new Error("Missing prefix destination");
+    if (target === null) {throw new Error("Missing prefix destination");}
     const name = frame.name(value);
     // Grow swaps the two values. A manual slot changes through its pointer.
     const manual = tree.bindings.at(name).manual;
@@ -213,9 +213,9 @@ function grow(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, a
         const member = code.body.place(op.place).type;
         return new Grow(old, next, at.active, program.types.kind(type).same(kindUnion) ? tag(forms, type, member, false) : null, null);
     }
-    if (!is<Call>(op)) throw new Error("Missing prefix append");
+    if (!is<Call>(op)) {throw new Error("Missing prefix append");}
     const call = op.target;
-    if (!is<MachineTarget>(call) || !is<ListAction>(call.operation)) throw new Error("Expected a list append");
+    if (!is<MachineTarget>(call) || !is<ListAction>(call.operation)) {throw new Error("Expected a list append");}
     const arm = program.types.kind(type).same(kindUnion) ? tag(forms, type, call.type, false) : null;
     return new Grow(old, next, at.active, arm, at.elements);
 }

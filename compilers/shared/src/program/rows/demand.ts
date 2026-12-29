@@ -81,18 +81,18 @@ export class DemandIndex {
         this.constants = zeros(program.values());
         this.deliveries = zeros(program.deliveries());
         this.releases = zeros(program.types.count());
-        for (let i: uint32 = 0; i < rowCount(entries); i += 1) this.exposed.replace(rowAt(entries, i).instance.position, 1);
+        for (let i: uint32 = 0; i < rowCount(entries); i += 1) {this.exposed.replace(rowAt(entries, i).instance.position, 1);}
         for (let i: uint32 = 0; i < rowCount(demand); i += 1) {
             const row = rowAt(demand, i);
             const id = row.subject;
-            if (is<Id<InstanceKey>>(id) && row.reason === "Code") this.code.replace(bodies.instance(id), 1);
-            else if (is<Id<ClosureKey>>(id) && row.reason === "Code") this.code.replace(bodies.closure(id), 1);
-            else if (is<Id<ExternalKey>>(id) && row.reason === "External") this.providers.replace(id.position, 1);
-            else if (is<Id<Constant>>(id)) this.constants.replace(id.position, 1);
+            if (is<Id<InstanceKey>>(id) && row.reason === "Code") {this.code.replace(bodies.instance(id), 1);}
+            else if (is<Id<ClosureKey>>(id) && row.reason === "Code") {this.code.replace(bodies.closure(id), 1);}
+            else if (is<Id<ExternalKey>>(id) && row.reason === "External") {this.providers.replace(id.position, 1);}
+            else if (is<Id<Constant>>(id)) {this.constants.replace(id.position, 1);}
             else if (is<Id<DeliveryKey>>(id)) {
-                if (row.reason === "Owned") this.deliveries.replace(id.position, 2);
-                else if (this.deliveries.at(id.position) === 0) this.deliveries.replace(id.position, 1);
-            } else if (is<Id<TypeRow>>(id) && row.reason === "End") this.releases.replace(id.position, 1);
+                if (row.reason === "Owned") {this.deliveries.replace(id.position, 2);}
+                else if (this.deliveries.at(id.position) === 0) {this.deliveries.replace(id.position, 1);}
+            } else if (is<Id<TypeRow>>(id) && row.reason === "End") {this.releases.replace(id.position, 1);}
         }
     }
 

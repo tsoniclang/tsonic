@@ -17,8 +17,8 @@ function spelling(part: Type): string {
 function name(args: string[], output: string): string {
     const action = output === "void";
     let fields: string[] = [];
-    for (const arg of args) fields.add(arg);
-    if (!action) fields.add(output);
+    for (const arg of args) {fields.add(arg);}
+    if (!action) {fields.add(output);}
     const suffix = fields.count === 0 ? "" : `<${fields.join(", ")}>`;
     return "global::System." + (action ? "Action" : "Func") + suffix;
 }
@@ -27,9 +27,9 @@ function name(args: string[], output: string): string {
 // shared signature supplies argument mode and the program supplies
 // exactly the same callable alternatives as an ordinary invocation.
 export function delegateName(program: Program, id: TypeId): string | null {
-    if (!program.types.kind(id).same(kindCallable) || program.types.parameterCount(id) > 16) return null;
+    if (!program.types.kind(id).same(kindCallable) || program.types.parameterCount(id) > 16) {return null;}
     const result = transport(program, program.types.resultType(id));
-    if (result === null || !program.types.resultBinding(id).access.value()) return null;
+    if (result === null || !program.types.resultBinding(id).access.value()) {return null;}
     let args: string[] = [];
     for (let i: uint32 = 0; i < program.types.parameterCount(id); i += 1) {
         const parameterType = program.types.parameterType(id, i);
@@ -39,7 +39,7 @@ export function delegateName(program: Program, id: TypeId): string | null {
             continue;
         }
         const part = transport(program, parameterType);
-        if (part === null || parameterAccess.mutable() || part.keyword === "void") return null;
+        if (part === null || parameterAccess.mutable() || part.keyword === "void") {return null;}
         args.add(spelling(part));
     }
     return name(args, spelling(result));
@@ -47,7 +47,7 @@ export function delegateName(program: Program, id: TypeId): string | null {
 
 function exported(program: Program, id: TypeId, mode: PassingMode, later: boolean): Transport | null {
     const native = delegateName(program, id);
-    if (native === null || (later && !mode.owned())) return null;
+    if (native === null || (later && !mode.owned())) {return null;}
     let type = new Type("global::Tsonic.Runtime.Binding");
     type.borrowed = mode.read();
     let slot = new Transport(type, type, 0, native);
@@ -59,21 +59,21 @@ function exported(program: Program, id: TypeId, mode: PassingMode, later: boolea
 
 function singleMethod(program: Program, id: TypeId, consuming: boolean): Transport | null {
     const row: borrow<InterfaceLayout | null> = program.interfaceLayout(id);
-    if (row === null || row.requirements.count !== 1) return null;
+    if (row === null || row.requirements.count !== 1) {return null;}
     const sig = program.requirement(program.requirementAt(id, 0)).signature;
-    if (sig.inputs.count > 17) return null;
+    if (sig.inputs.count > 17) {return null;}
     const result = transport(program, sig.result);
-    if (result === null || !sig.content.owned()) return null;
+    if (result === null || !sig.content.owned()) {return null;}
     let args: string[] = [];
     for (let j: uint32 = 0; j < sig.inputs.count; j += 1) {
         const input = program.input(program.at(sig.inputs, j));
-        if (input.content.mutable()) return null;
+        if (input.content.mutable()) {return null;}
         if (j === 0) {
-            if (consuming ? !input.content.owned() : !input.content.read()) return null;
+            if (consuming ? !input.content.owned() : !input.content.read()) {return null;}
             continue;
         }
         const part = transport(program, input.type);
-        if (part === null || part.keyword === "void") return null;
+        if (part === null || part.keyword === "void") {return null;}
         args.add(spelling(part));
     }
     let type = new Type("global::Tsonic.Runtime.Binding");
@@ -86,11 +86,11 @@ function singleMethod(program: Program, id: TypeId, consuming: boolean): Transpo
 
 // Public delegates enter the same dispatch table as provider delegates.
 export function hostInput(program: Program, id: TypeId, mode: PassingMode): Transport | null {
-    if (mode.mutable()) return null;
+    if (mode.mutable()) {return null;}
     const method = program.interfaceLayout(id) !== null;
-    if (method && !mode.owned() || !method && !mode.read()) return null;
+    if (method && !mode.owned() || !method && !mode.read()) {return null;}
     const selected = method ? singleMethod(program, id, true) : exported(program, id, mode, false);
-    if (selected === null) return null;
+    if (selected === null) {return null;}
     const binding = new Type("global::Tsonic.Runtime.Binding");
     let slot = new Transport(binding, binding, 0, selected.native);
     slot.callback = id.position;
@@ -101,15 +101,15 @@ export function hostInput(program: Program, id: TypeId, mode: PassingMode): Tran
 function member(program: Program, id: TypeId): TypeId | null {
     const value: borrow<ClassLayout | null> = program.classLayout(id);
     const release = program.cleanup(id);
-    if (value === null || value.fields.count !== 1 || !ownStruct(program, id) || (is<Cleanup>(release) && release.hook !== null)) return null;
+    if (value === null || value.fields.count !== 1 || !ownStruct(program, id) || (is<Cleanup>(release) && release.hook !== null)) {return null;}
     const field: Field = fieldAt(program, id, 0);
     return field.content.owned() && program.types.kind(field.type).same(kindCallable) ? field.type : null;
 }
 
 function record(layout: mut<Layout>, program: Program, id: TypeId, slot: Transport | null): Transport | null {
-    if (slot === null) return null;
+    if (slot === null) {return null;}
     const type = layout.select(program, id);
-    if (type === null || type.indirect || type.separate) return null;
+    if (type === null || type.indirect || type.separate) {return null;}
     let value = new Transport(type, slot.scalar, 0, slot.native);
     value.conversion = "DelegateRecord";
     value.callback = slot.callback;
@@ -117,18 +117,18 @@ function record(layout: mut<Layout>, program: Program, id: TypeId, slot: Transpo
 }
 
 export function callback(program: Program, layout: mut<Layout>, id: TypeId, mode: PassingMode, rules: ParameterRule): Transport | null {
-    if (!rules.calls.stated || rules.calls.refusal !== null) return null;
-    if (rules.calls.later && !rules.retained) return null;
-    if (mode.read() && !rules.calls.later && program.interfaceLayout(id) !== null) return singleMethod(program, id, false);
+    if (!rules.calls.stated || rules.calls.refusal !== null) {return null;}
+    if (rules.calls.later && !rules.retained) {return null;}
+    if (mode.read() && !rules.calls.later && program.interfaceLayout(id) !== null) {return singleMethod(program, id, false);}
     const field = member(program, id);
-    if (field !== null && mode.owned() && !rules.calls.later) return record(layout, program, id, exported(program, field, mode, false));
-    if (!program.types.kind(id).same(kindList)) return exported(program, id, mode, rules.calls.later);
-    if (!mode.owned() || !rules.calls.later) return null;
+    if (field !== null && mode.owned() && !rules.calls.later) {return record(layout, program, id, exported(program, field, mode, false));}
+    if (!program.types.kind(id).same(kindList)) {return exported(program, id, mode, rules.calls.later);}
+    if (!mode.owned() || !rules.calls.later) {return null;}
     const item = program.types.argument(id, 0);
     const native = delegateName(program, item);
-    if (native === null) return null;
+    if (native === null) {return null;}
     const block = layout.select(program, id);
-    if (block === null) return null;
+    if (block === null) {return null;}
     let slot = new Transport(block, new Type("global::Tsonic.Runtime.Binding"), 0, native);
     slot.callback = item.position;
     slot.retained = rules.calls.later;
@@ -152,7 +152,7 @@ class Results {
             const part = transport(program, id);
             return part === null ? null : new Transport(part, part, 0, spelling(part));
         }
-        if (!this.active.add(id.position) || !program.types.resultBinding(id).access.value()) return null;
+        if (!this.active.add(id.position) || !program.types.resultBinding(id).access.value()) {return null;}
         let args: string[] = [];
         let inputs: Transport[] = [];
         for (let i: uint32 = 0; i < program.types.parameterCount(id); i += 1) {
@@ -160,25 +160,25 @@ class Results {
             const parameterAccess = program.types.parameterAccess(id, i);
             const rule = rules.place(this.position);
             this.position += 1;
-            if (parameterAccess.mutable()) return null;
+            if (parameterAccess.mutable()) {return null;}
             const part = transport(program, parameterType);
             if (part !== null) {
-                if (part.keyword === "void") return null;
+                if (part.keyword === "void") {return null;}
                 let scalar = new Transport(part, part, 0, spelling(part));
-                if (parameterAccess.read()) scalar.mode = "in ";
+                if (parameterAccess.read()) {scalar.mode = "in ";}
                 args.add(scalar.native);
                 inputs.add(scalar);
             } else {
-                if (!rule.stated || rule.refusal !== null) return null;
+                if (!rule.stated || rule.refusal !== null) {return null;}
                 const slot = exported(program, parameterType, parameterAccess, rule.later);
-                if (slot === null) return null;
+                if (slot === null) {return null;}
                 args.add(slot.native);
                 inputs.add(slot);
             }
         }
         const output = this.result(program, program.types.resultType(id), rules);
-        if (output === null) return null;
-        if (args.count > 16) return null;
+        if (output === null) {return null;}
+        if (args.count > 16) {return null;}
         const native = name(args, output.native);
         let call = new DelegateCall(id.position, native, output);
         call.inputs = move(inputs);
@@ -192,7 +192,7 @@ class Results {
 
 export function delegateResult(program: Program, layout: mut<Layout>, id: TypeId, rules: InputRules, calls: mut<DelegateCall[]>): Transport | null {
     const field = member(program, id);
-    if (field === null && !program.types.kind(id).same(kindCallable)) return null;
+    if (field === null && !program.types.kind(id).same(kindCallable)) {return null;}
     let search = new Results();
     const value = search.result(program, field ?? id, rules);
     calls = replace(search.calls, []);

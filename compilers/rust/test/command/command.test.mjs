@@ -118,7 +118,7 @@ export async function main(): Task<void> { await left("one"); await right("two")
     const accepted = build();
     assert.equal(accepted.status, 0, accepted.stderr);
     const text = readFileSync(join(app, "out/rust/main.rs"), "utf8");
-    for (const side of ["left", "right"]) assert.ok(text.includes("calc::" + side + "::" + side + "("));
+    for (const side of ["left", "right"]) {assert.ok(text.includes("calc::" + side + "::" + side + "("));}
     // Immediate failure and completion failure must be checked on opposite sides of task creation.
     write(root + "src/right.rs", `pub fn right(_: &str) -> std::io::Result<impl std::future::Future<Output=std::io::Result<()>> + use<>> {
         let at = std::env::var("FAIL_AT").unwrap_or_default();
@@ -142,7 +142,7 @@ export async function main(): Task<void> { await left("one"); await right("two")
     for (const at of ["", "entry", "poll"]) {
         const run = execute(dir, "cargo", ["run", "--offline", "--quiet"], { FAIL_AT: at });
         assert.equal(run.status, at ? 1 : 0, run.stderr);
-        if (at) assert.ok(run.stderr.includes(at + " fault"), run.stderr);
+        if (at) {assert.ok(run.stderr.includes(at + " fault"), run.stderr);}
     }
     write(root + "src/left.rs", "pub fn left(text: &str) -> impl std::future::Future<Output=()> + '_ { async move { let _ = text.len(); } }");
     const refused = build();
@@ -217,7 +217,7 @@ export declare class ${n} { private constructor(); static read(): int32; }`).joi
     const result = spawnSync(process.execPath, [await executable(), "build"], { cwd: app, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
     const code = readFileSync(join(app, "out/rust/main.rs"), "utf8");
-    for (const name of names) assert.ok(code.includes("::" + name + "::read()"));
+    for (const name of names) {assert.ok(code.includes("::" + name + "::read()"));}
 });
 
 test("an unreachable first overload keeps its source position", async () => {
@@ -559,8 +559,8 @@ libc = "0.2"
         const run = execute(dir, "cargo", ["run", "--offline", "--locked", "--quiet"]);
         assert.equal(run.status, item.code, item.name + " " + run.stderr);
         assert.equal(readFileSync(join(dir, "trace"), "utf8"), item.trace, item.name);
-        if (item.error) assert.ok(run.stderr.split("\n").includes(item.error), run.stderr);
-        else assert.equal(run.stderr, "", item.name);
+        if (item.error) {assert.ok(run.stderr.split("\n").includes(item.error), run.stderr);}
+        else {assert.equal(run.stderr, "", item.name);}
     }
 });
 

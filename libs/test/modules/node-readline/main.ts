@@ -6,7 +6,7 @@ export function main(): void {
     const output = new PassThrough();
     const lines = createInterface(move(input), move(output));
     lines.setPrompt("p>");
-    if (lines.getPrompt() !== "p>") throw new Error("prompt");
+    if (lines.getPrompt() !== "p>") {throw new Error("prompt");}
     lines.close();
 }
 

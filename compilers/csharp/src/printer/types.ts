@@ -38,10 +38,10 @@ export class Symbols {
         let products = new Map<uint32, string>();
         let fields = new Map<string, string[]>();
         for (const type of types) {
-            if (type.stack) this.stackProducts.add(type.id);
+            if (type.stack) {this.stackProducts.add(type.id);}
             products.set(type.id, type.type.keyword);
             let members: string[] = [];
-            for (const name of type.names) members.add(name);
+            for (const name of type.names) {members.add(name);}
             fields.set(type.type.keyword, move(members));
         }
         this.products = move(products);
@@ -52,17 +52,17 @@ export class Symbols {
         let taken = new Set<string>();
         taken.add("M0");
         for (const row of tree.methods) {
-            if (row.authored.isEmpty) continue;
+            if (row.authored.isEmpty) {continue;}
             const receiver = row.receiver;
             if (receiver !== null) {
                 const owner = row.slots[receiver].type.keyword;
-                if (row.constructs) constructors.set(row.method, owner);
-                else members.add(row.method);
+                if (row.constructs) {constructors.set(row.method, owner);}
+                else {members.add(row.method);}
                 names.set(row.method, row.authored);
-            } else names.set(row.method, distinct(row.authored, taken));
+            } else {names.set(row.method, distinct(row.authored, taken));}
         }
         for (const row of tree.methods) {
-            if (!row.authored.isEmpty) continue;
+            if (!row.authored.isEmpty) {continue;}
             names.set(row.method, distinct(`F${row.method}`, taken));
         }
         this.methods = move(names);
@@ -77,14 +77,14 @@ export class Symbols {
         this.slots = ["v0"];
         this.defaults = ["v0 = default!"];
         this.constants = new Map<uint32, string>();
-        for (const item of tree.constants) this.constants.set(item.id, `M0.C${item.id}.Storage`);
+        for (const item of tree.constants) {this.constants.set(item.id, `M0.C${item.id}.Storage`);}
         this.positions(tree);
     }
 
     private positions(this: mut<Symbols>, tree: Tree): void {
         let next: uint32 = 0;
         for (const row of tree.methods) {
-            if (row.sites.count !== 0) this.offsets.set(row.method, next);
+            if (row.sites.count !== 0) {this.offsets.set(row.method, next);}
             next += row.sites.count;
             while (this.slots.count < row.slots.count) {
                 const name = `v${this.slots.count}`;
@@ -100,7 +100,7 @@ export class Symbols {
 
     spelling(name: string): string {
         const prefix = "global::Tsonic.Runtime.";
-        if (!this.runtime || !name.contains(prefix)) return name;
+        if (!this.runtime || !name.contains(prefix)) {return name;}
         const parts = name.split(prefix);
         let result = parts[0];
         for (let i: uint32 = 1; i < parts.count; i += 1) {
@@ -108,10 +108,10 @@ export class Symbols {
             let id = "";
             for (const character of part) {
                 const code = character.code;
-                if (code === 60 || code === 62 || code === 44 || code === 91 || code === 63) break;
+                if (code === 60 || code === 62 || code === 44 || code === 91 || code === 63) {break;}
                 id += string.fromCode(code) ?? "";
             }
-            if (id.contains(".") || this.hidden.has(id) || this.scope.has(id)) result += prefix;
+            if (id.contains(".") || this.hidden.has(id) || this.scope.has(id)) {result += prefix;}
             result += part;
         }
         return result;
@@ -119,13 +119,13 @@ export class Symbols {
 
     product(id: uint32): string {
         const name = this.products.get(id);
-        if (name === null) throw new Error("Missing C# product");
+        if (name === null) {throw new Error("Missing C# product");}
         return name;
     }
 
     field(name: string, index: uint32): string {
         const fields: borrow<string[] | null> = this.fields.get(name);
-        if (fields === null || index >= fields.count) throw new Error("Missing C# field");
+        if (fields === null || index >= fields.count) {throw new Error("Missing C# field");}
         return fields[index];
     }
 
@@ -135,7 +135,7 @@ export class Symbols {
 
     method(id: uint32): string {
         const name = this.methods.get(id);
-        if (name === null) throw new Error("Missing method name");
+        if (name === null) {throw new Error("Missing method name");}
         return name;
     }
 
@@ -144,28 +144,28 @@ export class Symbols {
         let taken = new Set<string>();
         reserve(row, taken);
         this.nullable = new Set<uint32>();
-        if (row.captures.count !== 0) taken.add("context");
+        if (row.captures.count !== 0) {taken.add("context");}
         if (row.outcome !== null) {
             taken.add("flow");
             taken.add("Execute");
             taken.add("Interrupted");
             taken.add("wasInterrupted");
         }
-        if (row.savesFailure) taken.add("lastRelease");
-        if (row.collecting || row.fallible) taken.add("releaseError");
-        for (const flag of row.flags) taken.add(`flag${flag}`);
-        for (const scope of row.selectors) taken.add(`case${scope}`);
-        for (const id of row.kept) taken.add(`loan${id}`);
-        for (const name of row.sourceNames) this.slots[name.key] = distinct(name.value, taken);
+        if (row.savesFailure) {taken.add("lastRelease");}
+        if (row.collecting || row.fallible) {taken.add("releaseError");}
+        for (const flag of row.flags) {taken.add(`flag${flag}`);}
+        for (const scope of row.selectors) {taken.add(`case${scope}`);}
+        for (const id of row.kept) {taken.add(`loan${id}`);}
+        for (const name of row.sourceNames) {this.slots[name.key] = distinct(name.value, taken);}
         for (let i: uint32 = 0; i < row.slots.count; i += 1) {
-            if (!row.sourceNames.has(i)) this.slots[i] = distinct(`v${i}`, taken);
-            if (row.receiver !== null && row.receiver === i) this.slots[i] = "this";
+            if (!row.sourceNames.has(i)) {this.slots[i] = distinct(`v${i}`, taken);}
+            if (row.receiver !== null && row.receiver === i) {this.slots[i] = "this";}
             this.defaults[i] = this.slots[i] + " = default!";
-            if (!row.slots[i].optional.isEmpty) this.nullable.add(i);
+            if (!row.slots[i].optional.isEmpty) {this.nullable.add(i);}
             const form = row.slots[i].type.listForm;
-            if (!form.isEmpty && form !== "slice") this.lists.set(i, form);
+            if (!form.isEmpty && form !== "slice") {this.lists.set(i, form);}
         }
-        for (const alias of row.aliases) this.slots[alias.key] = this.slots[alias.value];
+        for (const alias of row.aliases) {this.slots[alias.key] = this.slots[alias.value];}
         this.patternLocal = distinct("arm", taken);
         this.cleanupFailure = distinct("failure", taken);
         this.taskFailure = distinct("error", taken);
@@ -174,9 +174,9 @@ export class Symbols {
     }
 
     site(method: uint32, index: uint32 | null): string {
-        if (index === null) return "";
+        if (index === null) {return "";}
         const offset = this.offsets.get(method);
-        if (offset === null) throw new Error("Missing check site range");
+        if (offset === null) {throw new Error("Missing check site range");}
         return `global::Tsonic.Runtime.M0.SiteBase + ${offset + index}U`;
     }
 }
@@ -193,12 +193,12 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
     let positions = new Map<string, uint32>();
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
         const variable: borrow<Variable> = row.slots[slot];
-        if (row.receiver !== null && slot === row.receiver) continue;
-        if (row.omitted.has(slot) || row.atBinding.has(slot) || variable.captured || inputs.has(slot)) continue;
+        if (row.receiver !== null && slot === row.receiver) {continue;}
+        if (row.omitted.has(slot) || row.atBinding.has(slot) || variable.captured || inputs.has(slot)) {continue;}
         const type = symbols.spelling(typeName(variable.type));
         if (variable.mode !== "") {
             const mode = variable.mode === "in " ? "ref readonly" : "ref";
-            if (row.kept.has(slot)) lines.add(`        Loan<${type}> loan${slot} = default;`);
+            if (row.kept.has(slot)) {lines.add(`        Loan<${type}> loan${slot} = default;`);}
             lines.add(`        ${type} vacant${slot} = default!;`);
             lines.add(`        scoped ${mode} ${type} ${symbols.slots[slot]} = ref vacant${slot};`);
             continue;
@@ -214,9 +214,9 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
         if (index === null) {
             positions.set(binding, declarations.count);
             declarations.add([name]);
-        } else declarations[index].add(name);
+        } else {declarations[index].add(name);}
     }
-    for (const entry of positions) lines.add(`        ${entry.key} ${declarations[entry.value].join(", ")};`);
+    for (const entry of positions) {lines.add(`        ${entry.key} ${declarations[entry.value].join(", ")};`);}
 }
 
 export function cell(symbols: Symbols, lines: mut<string[]>, slot: uint32, type: string, initial: string): void {
@@ -228,24 +228,24 @@ function conflicts(tree: Tree, types: Struct[]): Set<string> {
     let hidden = new Set<string>();
     for (const type of types) {
         hidden.add(type.type.keyword);
-        for (const name of type.names) hidden.add(name);
+        for (const name of type.names) {hidden.add(name);}
     }
-    for (const row of tree.methods) if (!row.authored.isEmpty) hidden.add(row.authored);
+    for (const row of tree.methods) {if (!row.authored.isEmpty) {hidden.add(row.authored);}}
     return move(hidden);
 }
 
 function immediateBodies(tree: Tree): Set<uint32> {
     let ids = new Set<uint32>();
-    for (const row of tree.methods) if (row.onlyReady) ids.add(row.method);
+    for (const row of tree.methods) {if (row.onlyReady) {ids.add(row.method);}}
     return move(ids);
 }
 
 function reserve(row: Routine, taken: mut<Set<string>>): void {
     taken.add("M0");
-    for (const input of row.inputs) if (row.kept.has(input)) taken.add(`input${input}`);
-    for (const cell of row.cells) taken.add(`storage${cell.key}`);
+    for (const input of row.inputs) {if (row.kept.has(input)) {taken.add(`input${input}`);}}
+    for (const cell of row.cells) {taken.add(`storage${cell.key}`);}
     for (let id: uint32 = 0; id < row.slots.count; id += 1) {
-        if (!row.slots[id].mode.isEmpty && !row.atBinding.has(id)) taken.add(`vacant${id}`);
+        if (!row.slots[id].mode.isEmpty && !row.atBinding.has(id)) {taken.add(`vacant${id}`);}
     }
     for (const item of row.nodes) {
         if (is<Guard>(item)) {
@@ -261,12 +261,12 @@ function reserve(row: Routine, taken: mut<Set<string>>): void {
                 taken.add(`done${item.operation}`);
                 taken.add(`interrupted${item.operation}`);
             }
-        } else if (is<Loop>(item) && row.outcome !== null) taken.add(`closingLoop${item.mark}`);
-        else if (is<If>(item) && is<IfReleaseFailed>(item.test)) taken.add(`fault${item.test.start}`);
+        } else if (is<Loop>(item) && row.outcome !== null) {taken.add(`closingLoop${item.mark}`);}
+        else if (is<If>(item) && is<IfReleaseFailed>(item.test)) {taken.add(`fault${item.test.start}`);}
         else if (is<BeginScan>(item)) {
             taken.add(`scan${item.source}`);
-            if (item.bounded) taken.add(`extent${item.source}`);
-        } else if (is<Scan>(item)) taken.add(`more${item.result}`);
+            if (item.bounded) {taken.add(`extent${item.source}`);}
+        } else if (is<Scan>(item)) {taken.add(`more${item.result}`);}
         else if (is<RequestItem>(item)) {
             const id = item.result;
             taken.add(`more${id}`);

@@ -29,7 +29,7 @@ class PreparedFetch implements Clone {
 
 function prepareString(input: string, init: RequestInit | null): PreparedFetch {
     const request = createNativeRequest(null, input, init);
-    if (init === null) return new PreparedFetch(request, null);
+    if (init === null) {return new PreparedFetch(request, null);}
     return new PreparedFetch(request, init.signal);
 }
 
@@ -37,15 +37,15 @@ function prepareRequest(base: Request, init: RequestInit | null): PreparedFetch 
     let target = new FetchInput<NativeRequest>();
     base.prepare(target);
     const baseHandle = target.get();
-    if (init === null) return new PreparedFetch(baseHandle, base.signal);
+    if (init === null) {return new PreparedFetch(baseHandle, base.signal);}
     const handle = createNativeRequest(baseHandle, "", init);
-    if (init.signal !== null) return new PreparedFetch(handle, init.signal);
+    if (init.signal !== null) {return new PreparedFetch(handle, init.signal);}
     return new PreparedFetch(handle, base.signal);
 }
 
 async function fetchPrepared(request: NativeRequest, signal: AbortSignal | null): Task<Response> {
     const guard = createFetchGuard();
-    if (signal !== null && signal.aborted()) throw new Error(abortMessage(signal));
+    if (signal !== null && signal.aborted()) {throw new Error(abortMessage(signal));}
     const hold = new BodyHold(guard, signal);
     const response = await nativeFetch(request, guard);
     return new Response(response, move(hold));

@@ -62,28 +62,28 @@ export const slotIterate = new SlotOperator(true, 10, "operators.iterate");
 export const slotNext = new SlotOperator(true, 11, "operators.next");
 
 export function operatorSlot(operator: NumericOperator | null): SlotOperator | null {
-    if (operator === null) return null;
-    if (operator.same(opAdd)) return slotAdd;
-    if (operator.same(opSubtract)) return slotSubtract;
-    if (operator.same(opMultiply)) return slotMultiply;
-    if (operator.same(opDivide)) return slotDivide;
-    if (operator.same(opRemainder)) return slotRemainder;
+    if (operator === null) {return null;}
+    if (operator.same(opAdd)) {return slotAdd;}
+    if (operator.same(opSubtract)) {return slotSubtract;}
+    if (operator.same(opMultiply)) {return slotMultiply;}
+    if (operator.same(opDivide)) {return slotDivide;}
+    if (operator.same(opRemainder)) {return slotRemainder;}
     return null;
 }
 
 export function operatorKey(name: string): SlotOperator | null {
-    if (name === "clone") return slotClone;
-    if (name === "index") return slotIndex;
-    if (name === "indexMut") return slotIndexMut;
-    if (name === "deref") return slotDeref;
-    if (name === "derefMut") return slotDerefMut;
-    if (name === "iterate") return slotIterate;
-    if (name === "next") return slotNext;
-    if (name === "add") return slotAdd;
-    if (name === "subtract") return slotSubtract;
-    if (name === "multiply") return slotMultiply;
-    if (name === "divide") return slotDivide;
-    if (name === "remainder") return slotRemainder;
+    if (name === "clone") {return slotClone;}
+    if (name === "index") {return slotIndex;}
+    if (name === "indexMut") {return slotIndexMut;}
+    if (name === "deref") {return slotDeref;}
+    if (name === "derefMut") {return slotDerefMut;}
+    if (name === "iterate") {return slotIterate;}
+    if (name === "next") {return slotNext;}
+    if (name === "add") {return slotAdd;}
+    if (name === "subtract") {return slotSubtract;}
+    if (name === "multiply") {return slotMultiply;}
+    if (name === "divide") {return slotDivide;}
+    if (name === "remainder") {return slotRemainder;}
     return null;
 }
 

@@ -79,7 +79,7 @@ async function* globEntries(
     try {
         while (true) {
             const name = await reader.next();
-            if (name === null) return;
+            if (name === null) {return;}
             yield name;
         }
     } finally {
@@ -307,7 +307,7 @@ async function* opendirSequence(path: owned<string>): AsyncSequence<Dirent> {
     try {
         while (true) {
             const entry = await reader.next();
-            if (entry === null) return;
+            if (entry === null) {return;}
             yield toDirent(entry);
         }
     } finally {

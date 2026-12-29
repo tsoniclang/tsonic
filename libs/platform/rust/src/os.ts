@@ -53,42 +53,42 @@ function field(raw: Slice<c_char>): string {
 
 export function kernelSnapshot(): string[5] {
     let data = unsafe(() => zeroed<utsname>());
-    if (unsafe(() => uname(data)) < 0) throw IoError.last_os_error();
+    if (unsafe(() => uname(data)) < 0) {throw IoError.last_os_error();}
     return [field(data.sysname), field(data.nodename), field(data.release), field(data.version), field(data.machine)];
 }
 
 function clearError(cell: Pointer<int32> | null): void {
-    if (cell === null) throw new Error("Missing thread error cell");
+    if (cell === null) {throw new Error("Missing thread error cell");}
     unsafe(() => cell.write(0));
 }
 
 export function priority(pid: int32, value: int32 | null): int32 {
     const process = uint32(pid);
     if (value !== null) {
-        if (unsafe(() => setpriority(PRIO_PROCESS, process, value)) < 0) throw IoError.last_os_error();
+        if (unsafe(() => setpriority(PRIO_PROCESS, process, value)) < 0) {throw IoError.last_os_error();}
         return value;
     }
-    if (linux()) clearError(unsafe(() => __errno_location()));
-    else clearError(unsafe(() => __error()));
+    if (linux()) {clearError(unsafe(() => __errno_location()));}
+    else {clearError(unsafe(() => __error()));}
     const result = unsafe(() => getpriority(PRIO_PROCESS, process));
     if (result === -1) {
         const error = IoError.last_os_error();
         const code = error.raw_os_error();
-        if (code === null) throw move(error);
-        if (code !== 0) throw move(error);
+        if (code === null) {throw move(error);}
+        if (code !== 0) {throw move(error);}
     }
     return result;
 }
 
 function readValue<T extends Plain>(key: string, cell: mut<T[1]>): void {
-    if (linux()) throw new Error("Darwin sysctl required");
+    if (linux()) {throw new Error("Darwin sysctl required");}
     else {
         const name = cString(key);
         const size = size_of<T>();
         let length: uint64[1] = [size];
         const output = unsafe(() => address<T>(cell.slice(0)));
-        if (unsafe(() => sysctlbyname(name, output.cast<uint8>(), length.slice(0), null, 0)) < 0) throw IoError.last_os_error();
-        if (length[0] !== size) throw new Error("Unexpected sysctl value size");
+        if (unsafe(() => sysctlbyname(name, output.cast<uint8>(), length.slice(0), null, 0)) < 0) {throw IoError.last_os_error();}
+        if (length[0] !== size) {throw new Error("Unexpected sysctl value size");}
     }
 }
 
@@ -101,12 +101,12 @@ function fixedLoad(value: float64): int64 {
 }
 
 export function systemQuery(query: MachineQuery): Capacity | BootTime | Load {
-    if (linux()) throw new Error("Darwin system query required");
+    if (linux()) {throw new Error("Darwin system query required");}
     if (is<ReadCapacity>(query)) {
         let memory: uint64[1] = [0];
         readValue<uint64>("hw.memsize", memory);
         const size = memory[0];
-        if (size > uint64(9223372036854775807)) throw new Error("EOVERFLOW: Physical memory size");
+        if (size > uint64(9223372036854775807)) {throw new Error("EOVERFLOW: Physical memory size");}
         const capacity: Capacity = { bytes: int64(size) };
         return move(capacity);
     }
@@ -124,8 +124,8 @@ export function systemQuery(query: MachineQuery): Capacity | BootTime | Load {
     }
     let values: float64[3] = [0.0, 0.0, 0.0];
     const count = unsafe(() => getloadavg(values.slice(0), 3));
-    if (count < 0) throw IoError.last_os_error();
-    if (count !== 3) throw new Error("Missing system load average");
+    if (count < 0) {throw IoError.last_os_error();}
+    if (count !== 3) {throw new Error("Missing system load average");}
     const load: Load = {
         one: fixedLoad(values[0]), five: fixedLoad(values[1]), fifteen: fixedLoad(values[2]), scale: int64(4294967296)
     };
@@ -133,18 +133,18 @@ export function systemQuery(query: MachineQuery): Capacity | BootTime | Load {
 }
 
 export function machPort(): uint32 {
-    if (linux()) throw new Error("Darwin host port required");
-    else return unsafe(() => mach_host_self());
+    if (linux()) {throw new Error("Darwin host port required");}
+    else {return unsafe(() => mach_host_self());}
 }
 
 function setting(key: int32): int64 {
     const result = unsafe(() => sysconf(key));
-    if (result <= 0) throw new Error("Missing system configuration value");
+    if (result <= 0) {throw new Error("Missing system configuration value");}
     return result;
 }
 
 export function readPages(port: uint32): VmPages {
-    if (linux()) throw new Error("Darwin VM query required");
+    if (linux()) {throw new Error("Darwin VM query required");}
     else {
         let record: vm_statistics64[1] = [unsafe(() => zeroed<vm_statistics64>())];
         let count: uint32[1] = [HOST_VM_INFO64_COUNT];
@@ -153,8 +153,8 @@ export function readPages(port: uint32): VmPages {
         }
         const words = unsafe(() => address<vm_statistics64>(record.slice(0))).cast<int32>();
         const code = unsafe(() => host_statistics64(port, HOST_VM_INFO64, words, count.slice(0)));
-        if (code !== KERN_SUCCESS) throw new Error(`VM statistics failed (${code})`);
-        if (count[0] !== HOST_VM_INFO64_COUNT) throw new Error("Short VM statistics");
+        if (code !== KERN_SUCCESS) {throw new Error(`VM statistics failed (${code})`);}
+        if (count[0] !== HOST_VM_INFO64_COUNT) {throw new Error("Short VM statistics");}
         const pages = record[0];
         return {
             free: int64(pages.free_count), inactive: int64(pages.inactive_count),
@@ -164,17 +164,17 @@ export function readPages(port: uint32): VmPages {
 }
 
 function modelName(): string {
-    if (linux()) throw new Error("Darwin CPU query required");
+    if (linux()) {throw new Error("Darwin CPU query required");}
     else {
         const name = cString("machdep.cpu.brand_string");
         let length: uint64[1] = [0];
-        if (unsafe(() => sysctlbyname(name, null, length.slice(0), null, 0)) < 0) throw IoError.last_os_error();
+        if (unsafe(() => sysctlbyname(name, null, length.slice(0), null, 0)) < 0) {throw IoError.last_os_error();}
         const capacity = length[0];
-        if (capacity === 0 || capacity > uint64(4294967295)) throw new Error("Invalid CPU model length");
+        if (capacity === 0 || capacity > uint64(4294967295)) {throw new Error("Invalid CPU model length");}
         let bytes: uint8[] = [];
         bytes.resize(uint32(capacity), 0);
         const output = unsafe(() => address<uint8>(bytes.slice(0)));
-        if (unsafe(() => sysctlbyname(name, output, length.slice(0), null, 0)) < 0) throw IoError.last_os_error();
+        if (unsafe(() => sysctlbyname(name, output, length.slice(0), null, 0)) < 0) {throw IoError.last_os_error();}
         const size = length[0];
         if (size === 0 || size > uint64(bytes.len()) || bytes[uint32(size) - 1] !== 0) {
             throw new Error("Invalid CPU model string");
@@ -185,18 +185,18 @@ function modelName(): string {
 
 // The full number of words is checked against processors times width.
 function tick(words: Pointer<uint32>, start: uint32, field: uint32, width: uint32): uint32 {
-    if (field >= width) throw new Error("Invalid processor state index");
+    if (field >= width) {throw new Error("Invalid processor state index");}
     return unsafe(() => unsafe(() => words.offset(int64(start + field))).read());
 }
 
 export function readCpus(port: uint32): CpuSample[] {
-    if (linux()) throw new Error("Darwin CPU query required");
+    if (linux()) {throw new Error("Darwin CPU query required");}
     else {
         const model = modelName();
         let frequency: uint64[1] = [0];
         readValue<uint64>("hw.cpufrequency", frequency);
         const mhz = frequency[0] / 1000000;
-        if (mhz > uint64(4294967295)) throw new Error("EOVERFLOW: CPU speed");
+        if (mhz > uint64(4294967295)) {throw new Error("EOVERFLOW: CPU speed");}
         const factor = 1000.0 / float64(setting(_SC_CLK_TCK));
         let processorsOut: uint32[1] = [0];
         let countOut: uint32[1] = [0];
@@ -204,8 +204,8 @@ export function readCpus(port: uint32): CpuSample[] {
         const code = unsafe(() => host_processor_info(
             port, PROCESSOR_CPU_LOAD_INFO, processorsOut.slice(0), words, countOut.slice(0)
         ));
-        if (code !== KERN_SUCCESS) throw new Error(`Processor statistics failed (${code})`);
-        if (words === null) throw new Error("Missing processor statistics");
+        if (code !== KERN_SUCCESS) {throw new Error(`Processor statistics failed (${code})`);}
+        if (words === null) {throw new Error("Missing processor statistics");}
         const base = words;
         const count = countOut[0];
         try {
@@ -230,7 +230,7 @@ export function readCpus(port: uint32): CpuSample[] {
             return move(rows);
         } finally {
             const status = unsafe(() => munmap(base.cast<uint8>(), uint64(count) * size_of<int32>()));
-            if (status !== 0) throw IoError.last_os_error();
+            if (status !== 0) {throw IoError.last_os_error();}
         }
     }
 }

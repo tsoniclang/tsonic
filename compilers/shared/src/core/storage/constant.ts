@@ -101,13 +101,13 @@ export type ConstantId = Id<Constant>;
 // Only text has an implicit type. Numeric literals carry the type chosen
 // at this use, including after the substitution of an application.
 export function storedType(row: Constant): TypeId | null {
-    if (is<TextConstant>(row)) return null;
-    if (is<TypeKeyConstant>(row)) return row.type;
-    if (is<StaticConstant>(row)) return row.type;
-    if (is<ScalarConstant>(row)) return row.type;
-    if (is<AbsentConstant>(row)) return row.type;
-    if (is<AggregateConstant>(row)) return row.type;
-    if (is<FilledConstant>(row)) return row.type;
-    if (is<CallableConstant>(row)) return row.type;
+    if (is<TextConstant>(row)) {return null;}
+    if (is<TypeKeyConstant>(row)) {return row.type;}
+    if (is<StaticConstant>(row)) {return row.type;}
+    if (is<ScalarConstant>(row)) {return row.type;}
+    if (is<AbsentConstant>(row)) {return row.type;}
+    if (is<AggregateConstant>(row)) {return row.type;}
+    if (is<FilledConstant>(row)) {return row.type;}
+    if (is<CallableConstant>(row)) {return row.type;}
     return row.type;
 }

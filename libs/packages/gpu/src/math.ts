@@ -9,7 +9,7 @@ import {
 type Numeric = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | float16 | bfloat16 | float32 | float64;
 
 export function abs<T extends Numeric>(x: T): T {
-    if (x === 0) return 0;
+    if (x === 0) {return 0;}
     return x < 0 ? 0 - x : x;
 }
 

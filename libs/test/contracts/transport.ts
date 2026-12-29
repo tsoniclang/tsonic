@@ -4,7 +4,7 @@ function refused(protocol: string): void {
     try {
         requirePlain(protocol);
     } catch (error) {
-        if (error.message !== "ERR_TLS_UNAVAILABLE: TLS is not part of the library") throw move(error);
+        if (error.message !== "ERR_TLS_UNAVAILABLE: TLS is not part of the library") {throw move(error);}
         return;
     }
     throw new Error("accepted a secure transport");
@@ -20,5 +20,5 @@ function checks(): boolean {
 
 const verified = comptime(checks());
 export function main(): void {
-    if (!verified || !checks()) throw new Error("transport check");
+    if (!verified || !checks()) {throw new Error("transport check");}
 }

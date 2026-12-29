@@ -33,7 +33,7 @@ function invoke(service, operation, input, status, extra = []) {
     const { symbols, functions, module } = service;
     const entry = functions[symbols.entry([module, operation])];
     assert.equal(entry(input, BigInt(input.length), ...extra, output, 24n), status, operation);
-    if (status !== 1 && status !== 2) return output;
+    if (status !== 1 && status !== 2) {return output;}
     const slot = output.readBigUInt64LE();
     const turn = output.readBigUInt64LE(8);
     const n = output.readBigUInt64LE(16);
@@ -61,7 +61,7 @@ function roundTrip(service) {
     const flags = counted(Buffer.from([1, 0, 1]));
     const matches = Buffer.from([0, 0, 0, 0, 2, 0, 0, 0]);
     assert.deepEqual(invoke(service, "selected", flags, 1), Buffer.concat([size(2), matches]));
-    for (let i = 0; i < two.length; i++) invoke(service, "transfer", two.subarray(0, i), 3);
+    for (let i = 0; i < two.length; i++) {invoke(service, "transfer", two.subarray(0, i), 3);}
     invoke(service, "transfer", Buffer.concat([two, size(0)]), 3);
     invoke(service, "transfer", size(0x100000000n), 3);
     invoke(service, "transfer", size(0xffffffff), 3);

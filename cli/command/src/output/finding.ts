@@ -57,9 +57,9 @@ export class Findings {
         let after: uint32 | null = null;
         for (let count: uint32 = 0; count < fields.wrongs.count;) {
             const next = following(fields.wrongs, after);
-            if (next === null) break;
+            if (next === null) {break;}
             for (const wrong of fields.wrongs) {
-                if (wrong.at.start !== next) continue;
+                if (wrong.at.start !== next) {continue;}
                 this.wrong(file, wrong);
                 count += 1;
             }
@@ -74,8 +74,8 @@ function following(wrongs: Wrong[], after: uint32 | null): uint32 | null {
     let found: uint32 | null = null;
     for (const wrong of wrongs) {
         const start = wrong.at.start;
-        if (after !== null && start <= after) continue;
-        if (found === null || start < found) found = start;
+        if (after !== null && start <= after) {continue;}
+        if (found === null || start < found) {found = start;}
     }
     return found;
 }

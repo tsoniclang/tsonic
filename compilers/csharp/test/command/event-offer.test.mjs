@@ -108,8 +108,8 @@ function check(folder, mode, trace, failure = "") {
     assert.equal(result.status, failure ? 1 : 0, mode + " " + (result.error ?? result.stderr));
     assert.equal(read("trace"), trace, mode);
     assert.equal(read("handler"), read("owner"), mode);
-    if (!failure) assert.equal(result.stderr, "");
-    else assert.equal(result.stderr.trim().split(/\r?\n/)[0], "Error: " + failure);
+    if (!failure) {assert.equal(result.stderr, "");}
+    else {assert.equal(result.stderr.trim().split(/\r?\n/)[0], "Error: " + failure);}
 }
 
 test("selected offer follows the registry independently of the broker and is called once per failure", () => {

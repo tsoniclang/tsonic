@@ -20,8 +20,8 @@ function field(code: Verified, block: Block, position: uint32): Place | null {
     let id = code.body.operation(block, position);
     while (code.reached(id)) {
         const op = code.body.row(id).operation;
-        if (is<Write>(op)) return code.body.place(op.place);
-        if (!is<Scope>(op) || op.body.count !== 1) return null;
+        if (is<Write>(op)) {return code.body.place(op.place);}
+        if (!is<Scope>(op) || op.body.count !== 1) {return null;}
         id = code.body.operation(op.body, 0);
     }
     return null;
@@ -32,18 +32,18 @@ function field(code: Verified, block: Block, position: uint32): Place | null {
 export function bindArm(tree: mut<Tree>, ending: Ending, block: Block, first: uint32, out: mut<IdList<Statement>>): uint32 {
     const code: borrow<Verified> = ending.code;
     const next = first + 1;
-    if (next >= block.count) return next;
+    if (next >= block.count) {return next;}
     const place = field(code, block, first);
-    if (place === null || place.steps.count < 2) return next;
+    if (place === null || place.steps.count < 2) {return next;}
     const root = place.root;
     const arm = code.body.step(code.body.at(place.steps, 0));
-    if (!is<Id<Slot>>(root) || !is<ArmStep>(arm)) return next;
+    if (!is<Id<Slot>>(root) || !is<ArmStep>(arm)) {return next;}
     const frame = ending.frame;
     const name = frame.name(root);
-    if (tree.bindings.at(name).manual || frame.building(root) || frame.layout.boxes.has(arm.type)) return next;
+    if (tree.bindings.at(name).manual || frame.building(root) || frame.layout.boxes.has(arm.type)) {return next;}
     let last = first;
-    while (last + 1 < block.count && field(code, block, last + 1) !== null && stableArm(code, block, last, last + 1)) last += 1;
-    if (last === first) return next;
+    while (last + 1 < block.count && field(code, block, last + 1) !== null && stableArm(code, block, last, last + 1)) {last += 1;}
+    if (last === first) {return next;}
     const binding = tree.bindings.add(new Binding(0, "payload", false, null));
     const owner = tree.place(name, true, true);
     let hold = new Hold(binding, owner);

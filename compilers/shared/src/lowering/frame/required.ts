@@ -30,10 +30,10 @@ export function freePlaces(rows: TypedRows, range: Range): List<Enclosed> {
         const id = rows.expressionAt(i);
         const row = rows.expressions.at(id);
         const form = row.meaning;
-        if (!is<Read | Building>(form)) continue;
+        if (!is<Read | Building>(form)) {continue;}
         const region = rows.places.at(id);
-        if (region === null) throw new Error("A free local needs a region");
-        if (seen.insert(region.position, 0, 0) !== null) continue;
+        if (region === null) {throw new Error("A free local needs a region");}
+        if (seen.insert(region.position, 0, 0) !== null) {continue;}
         if (is<Building>(form)) {
             const name = new SlotName("this", new Origin(row.node, roleWritten));
             appendRow(inputs, new Enclosed(row.type, ownedPassing, name, region));

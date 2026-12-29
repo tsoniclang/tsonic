@@ -33,17 +33,17 @@ export function createTransform(
 }
 
 function sendInt32OrNull(item: int32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 
 function sendInt64OrNull(item: int64 | null): string | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return `${item}`;
 }
 

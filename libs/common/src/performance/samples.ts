@@ -39,14 +39,14 @@ export class Samples {
     }
 
     add(this: mut<Samples>, value: uint64): void {
-        if (value < this.minimum) this.minimum = value;
-        if (value > this.maximum) this.maximum = value;
+        if (value < this.minimum) {this.minimum = value;}
+        if (value > this.maximum) {this.maximum = value;}
         this.count += 1;
         const difference = float64(value) - this.total;
         this.total += difference / float64(this.count);
         this.squares += difference * (float64(value) - this.total);
         const index = bucket(value);
-        if (index >= this.counts.len()) this.counts.resize(index + 1, 0);
+        if (index >= this.counts.len()) {this.counts.resize(index + 1, 0);}
         this.counts[index] += 1;
     }
 
@@ -61,7 +61,7 @@ export class Samples {
         let total: uint64 = 0;
         for (let i: uint32 = 0; i < this.counts.len(); i += 1) {
             total += this.counts[i];
-            if (total === 0 || float64(total) < target) continue;
+            if (total === 0 || float64(total) < target) {continue;}
             const high = upper(i);
             return float64(high > this.maximum ? this.maximum : high);
         }
@@ -81,16 +81,16 @@ class Monitor {
     }
 
     tick(this: mut<Monitor>, time: int64): void {
-        if (this.timer === null) return;
+        if (this.timer === null) {return;}
         const before = this.last;
         this.last = time;
-        if (before !== null) this.samples.add(uint64(time - before));
+        if (before !== null) {this.samples.add(uint64(time - before));}
     }
 }
 
 function tick(weak: Weak<Mutex<Monitor>>): void {
     const monitor = weak.upgrade();
-    if (monitor === null) return;
+    if (monitor === null) {return;}
     let guard = monitor.value.lock();
     guard.value.tick(now(false));
 }
@@ -106,7 +106,7 @@ export class NativeDelay {
 
     enable(): boolean {
         let guard = this.monitor.value.lock();
-        if (guard.value.timer !== null) return false;
+        if (guard.value.timer !== null) {return false;}
         const weak = this.monitor.downgrade();
         const timer = new TimerHandle(move((): void => { tick(weak); }), this.resolution, true);
         timer.unref();
@@ -121,7 +121,7 @@ export class NativeDelay {
             let guard = this.monitor.value.lock();
             timer = replace(guard.value.timer, null);
         }
-        if (timer === null) return false;
+        if (timer === null) {return false;}
         timer.close();
         return true;
     }

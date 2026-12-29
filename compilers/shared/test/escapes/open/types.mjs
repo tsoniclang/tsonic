@@ -107,18 +107,18 @@ function program(form, { value, shape, lender, store, use }, make) {
 // The stores take turns, unless `every` is set.
 export function* programs(every = false) {
     let turn = 0;
-    for (const shape of shapes) for (const lender of lenders) for (const use of uses) {
-        if (lender.bound && shape.at === undefined) continue;
+    for (const shape of shapes) {for (const lender of lenders) {for (const use of uses) {
+        if (lender.bound && shape.at === undefined) {continue;}
         turn += 1;
-        for (const value of values) for (const [position, store] of stores.filter(row => row.copied === undefined || row.copied === value.copied).entries()) {
-            if (!value.copied && use.id !== "object-of-the-caller") continue;
-            if (!every && position !== turn % 3) continue;
+        for (const value of values) {for (const [position, store] of stores.filter(row => row.copied === undefined || row.copied === value.copied).entries()) {
+            if (!value.copied && use.id !== "object-of-the-caller") {continue;}
+            if (!every && position !== turn % 3) {continue;}
             const row = { value, shape, lender, store, use };
             const name = [shape.id, lender.id, use.id, value.id, store.id].join(" / ");
             for (const lent of [true, false]) {
                 const make = lent ? value.lent : value.free;
                 yield { name: `${name} / ${lent ? "lent" : "free"}`, wrong: lent && (!use.right || shape.stays === true), closed: program("class", row, make), open: program("open", row, make), instance: program("instance", row, make) };
             }
-        }
-    }
+        }}
+    }}}
 }

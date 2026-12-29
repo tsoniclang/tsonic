@@ -17,13 +17,13 @@ before(async () => {
     });
     await mkdir(resolve(".temp"), { recursive: true });
     directory = await mkdtemp(resolve(".temp/machine-"));
-    for (const [name, file] of await runtimeFiles()) await copyFile(file, join(directory, name));
+    for (const [name, file] of await runtimeFiles()) {await copyFile(file, join(directory, name));}
     runtime = name => import(pathToFileURL(join(directory, name)));
     const files = new Map();
     for (let i = 0; i < 41; i++) {
         for (const specialized of [false, true]) {
             const file = client.fileFor(i, specialized, 0);
-            if (!files.has(file)) files.set(file, await runtime(file));
+            if (!files.has(file)) {files.set(file, await runtime(file));}
         }
     }
     invoke = (index, specialized = false, width = 0) => {
@@ -58,7 +58,7 @@ test("block loans keep the real index, range moves preserve holes, end detaches 
     const a = allocate(6, kind), b = allocate(6, kind);
     assert.ok(a instanceof Int32Array);
     assert.equal(capacity(a), 6);
-    for (let i = 0; i < 4; i++) put(a, i, i);
+    for (let i = 0; i < 4; i++) {put(a, i, i);}
     assert.equal(read(a, 0), a);
     edit(a, 1)[1] = 9;
     assert.throws(() => put(a, 0, 0));
@@ -101,7 +101,7 @@ test("block loans keep the real index, range moves preserve holes, end detaches 
 test("interior loans and replacement preserve backing and owner identity", () => {
     const old = {}, next = {};
     const owner = { item: invoke(10)(old) };
-    for (const index of [12, 13, 14]) assert.equal(invoke(index)(owner, "item"), owner);
+    for (const index of [12, 13, 14]) {assert.equal(invoke(index)(owner, "item"), owner);}
     assert.equal(invoke(40)(owner, "item", next), old);
     assert.equal(invoke(11)(owner.item), next);
 });
@@ -151,7 +151,7 @@ test("list growth preserves a completed prefix and failure while cutting retires
     assert.equal(invoke(21)(list), 3);
     let calls = 0;
     assert.throws(() => invoke(31)(list, 7, 5, x => {
-        if (++calls === 3) throw Error("copy");
+        if (++calls === 3) {throw Error("copy");}
         return x;
     }, null), /copy/);
     assert.deepEqual(list, [6, 3, 2, 5, 5]);
@@ -214,7 +214,7 @@ function checked(text) {
     client.nameModule(project, "main.ts", "main.ts", "main.ts");
     client.addRoot(project, "app", "main.ts");
     const result = client.checkSource(project);
-    if (result.program === null) throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    if (result.program === null) {throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));}
     return result.program;
 }
 

@@ -30,7 +30,7 @@ function storage(program, code, length, element = program.int32) {
 test("both overlaps move cells, whole-place exchange acts on the lent slot, End makes a hole", () => {
     const p = new Program(), c = p.code(), a = storage(p, c, 4), b = storage(p, c, 3);
     const val = n => ({ constant: p.number(n) }), out = c.output(p.int32);
-    for (const i of [0, 1, 2]) a.put(i, val(i + 4));
+    for (const i of [0, 1, 2]) {a.put(i, val(i + 4));}
     a.slide(1, 0, 3);
     a.slide(0, 1, 3);
     a.slide(3, 3, 0);

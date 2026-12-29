@@ -9,7 +9,7 @@ import type { TypedExpression } from "../../typing/rows/expressions.js";
 import type { Frame } from "./frame.js";
 
 export function createError(frame: mut<Frame>, row: TypedExpression, source: Taken | null, native: boolean): SlotId | null {
-    if (source === null) return null;
+    if (source === null) {return null;}
     let inputs = new IdList<Taken>();
     inputs.append(frame.builder.rows.taken.add(source));
     const run = frame.builder.rows.pool.run(inputs);

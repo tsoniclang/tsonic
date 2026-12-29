@@ -29,7 +29,7 @@ class BodyState {
     }
 
     take(this: mut<BodyState>): ReadableStream | null {
-        if (this.used) consumed();
+        if (this.used) {consumed();}
         this.used = true;
         return replace(this.stream, null);
     }
@@ -38,7 +38,7 @@ class BodyState {
         if (!this.chunked) {
             const stream = this.take();
             this.chunked = true;
-            if (stream !== null) this.reader = stream.getReader();
+            if (stream !== null) {this.reader = stream.getReader();}
         }
         return this.reader.clone();
     }
@@ -49,19 +49,19 @@ function store(stream: owned<ReadableStream | null>): Rc<Mutex<BodyState>> {
 }
 
 async function collect(stream: owned<ReadableStream | null>): Task<uint8[]> {
-    if (stream === null) return [];
+    if (stream === null) {return [];}
     let chunks: uint8[][] = [];
     for await (const chunk of stream.values()) {
-        if (chunk.len() > 0) chunks.push(move(chunk));
+        if (chunk.len() > 0) {chunks.push(move(chunk));}
     }
-    if (chunks.len() === 1) return chunks.remove(0);
+    if (chunks.len() === 1) {return chunks.remove(0);}
     return joinBytes(chunks);
 }
 
 async function read(
     state: owned<Rc<Mutex<BodyState>>>, reader: owned<ReadableStreamDefaultReader | null>
 ): Task<uint8[] | null> {
-    if (reader === null) return null;
+    if (reader === null) {return null;}
     const result = await reader.read();
     if (!result.done) {
         const { done, value } = move(result);
@@ -147,8 +147,8 @@ export class BodyHold implements Clone {
 
     clone(): BodyHold {
         let guard = this.state.value.lock();
-        if (guard.value.used) consumed();
-        if (guard.value.stream === null) return new BodyHold();
+        if (guard.value.used) {consumed();}
+        if (guard.value.stream === null) {return new BodyHold();}
         const branches = guard.value.stream.tee();
         guard.value.stream = (branches[0]).clone();
         return new BodyHold((branches[1]).clone(), this.type);

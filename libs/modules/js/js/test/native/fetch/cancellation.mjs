@@ -14,7 +14,7 @@ for (const takeReader of [false, true]) {
         }
     });
     const body = wrapResponse(new Response(source));
-    if (takeReader) assert.equal((await readChunkFrom(body)).value[0], 7);
+    if (takeReader) {assert.equal((await readChunkFrom(body)).value[0], 7);}
     assert.equal(source.locked, takeReader);
     cancelWrapper(body, "first cancellation");
     cancelWrapper(body, "repeated cancellation");
@@ -70,7 +70,7 @@ for (const canceled of [false, true]) {
     const wrapper = wrapResponse(new Response(new ReadableStream({ start(c) { source = c; } })));
     const reading = readChunkFrom(wrapper);
     source.error(canceled ? "read error" : null);
-    if (canceled) cancelWrapper(wrapper, "abort requested");
+    if (canceled) {cancelWrapper(wrapper, "abort requested");}
     await assert.rejects(reading, canceled ? /^Error: abort requested$/ : /^Error: Body read failed$/);
 }
 

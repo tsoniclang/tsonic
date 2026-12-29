@@ -47,7 +47,7 @@ export async function withFrames(check) {
         }
         return failure;
     } finally {
-        for (const socket of peers) socket.destroy();
+        for (const socket of peers) {socket.destroy();}
         server.close();
     }
 }
@@ -60,11 +60,11 @@ function replies(socket, frames) {
         pending = Buffer.concat([pending, data]);
         while (pending.length >= 6) {
             const length = pending[1] & 127;
-            if (!(pending[0] & 128) || !(pending[1] & 128) || length > 125) return socket.destroy();
-            if (pending.length < 6 + length) return;
+            if (!(pending[0] & 128) || !(pending[1] & 128) || length > 125) {return socket.destroy();}
+            if (pending.length < 6 + length) {return;}
             const tag = pending[0] & 15;
             const body = pending.subarray(6, 6 + length);
-            for (let i = 0; i < length; i++) body[i] ^= pending[2 + i % 4];
+            for (let i = 0; i < length; i++) {body[i] ^= pending[2 + i % 4];}
             frames.push([tag, body.toString("hex")]);
             pending = pending.subarray(6 + length);
             if (tag === 8) {

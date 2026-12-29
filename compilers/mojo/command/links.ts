@@ -17,38 +17,38 @@ const code = "MOJO_LINK";
 
 function supply(options: mut<MojoOptions>, row: NativeLink): void {
     linkFunction(options, row.id, row.module, row.owner, row.name);
-    for (const conversion of row.conversions) linkValue(options, conversion);
-    for (const callback of row.callbacks) linkCallback(options, callback.input, callback.module, callback.trait);
+    for (const conversion of row.conversions) {linkValue(options, conversion);}
+    for (const callback of row.callbacks) {linkCallback(options, callback.input, callback.module, callback.trait);}
     linkNeeds(options, row.raises, row.looped, row.state);
-    if (!row.boundary.isEmpty) options.links.boundary(row.boundary);
+    if (!row.boundary.isEmpty) {options.links.boundary(row.boundary);}
 }
 
 // One declaration may have several applications with distinct result types.
 function parameters(options: mut<MojoOptions>, found: NativeLink, position: uint32): void {
     for (const requirement of found.required) {
         let path = createList<uint32>();
-        for (const index of requirement.path) appendRow(path, index);
-        for (const trait of requirement.bound.split(" & ")) linkParameter(options, position, requirement.input, path, trait);
-        if (requirement.explicit !== null) linkExplicit(options, position, requirement.explicit);
+        for (const index of requirement.path) {appendRow(path, index);}
+        for (const trait of requirement.bound.split(" & ")) {linkParameter(options, position, requirement.input, path, trait);}
+        if (requirement.explicit !== null) {linkExplicit(options, position, requirement.explicit);}
     }
 }
 
 export function supplied(program: Program, order: OutputOrder, options: mut<MojoOptions>, reader: Reader): void {
     for (const row of reader.handles) {
         linkClass(options, row.id, row.module, row.name);
-        if (row.phantom) options.links.unstored(row.id);
+        if (row.phantom) {options.links.unstored(row.id);}
     }
     let needed = new Map<string, uint32>();
     for (let i: uint32 = 0; i < reader.links.count; i += 1) {
         const row: borrow<NativeLink> = reader.links[i];
         supply(options, row);
-        if (row.required.count > 0) needed.set(row.id, i);
+        if (row.required.count > 0) {needed.set(row.id, i);}
     }
-    if (needed.count === 0) return;
+    if (needed.count === 0) {return;}
     for (let i: uint32 = 0; i < order.externals.count(); i += 1) {
         const key = order.externals.at(i);
         const id = program.external(key).rules.id;
-        if (needed.has(id)) parameters(options, reader.links[needed[id]], key.position);
+        if (needed.has(id)) {parameters(options, reader.links[needed[id]], key.position);}
     }
 }
 
@@ -59,10 +59,10 @@ export function link(program: Program, order: OutputOrder, plan: Plan, options: 
         const use = rowAt(order.selection.demand, order.providers.at(i));
         const at = siteOf(program, use.origin);
         const key = use.subject;
-        if (!is<Id<ExternalKey>>(key)) continue;
+        if (!is<Id<ExternalKey>>(key)) {continue;}
         const external = program.external(key);
         const foreign = external.rules.effects.foreign;
-        if (foreign === null) continue;
+        if (foreign === null) {continue;}
         const linux = plan.linux;
         if (linux === null) {
             output.refuseAt(at.instance, at.source, at.start, code, "No archive target for this Mojo installation");
@@ -70,7 +70,7 @@ export function link(program: Program, order: OutputOrder, plan: Plan, options: 
         }
         const owner = program.module(external.module).packageInstance;
         const path = output.archive(owner, foreign.archive, linux ? "linux" : "macos", foreign.symbol);
-        if (path === null) return [];
+        if (path === null) {return [];}
         options.links.archive(key);
         if (!included.has(path)) { included.add(path); archives.add(path); }
     }

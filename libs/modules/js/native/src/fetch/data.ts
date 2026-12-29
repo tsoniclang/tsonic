@@ -11,12 +11,12 @@ import { NativeResponse, Response } from "./response";
 
 function media(text: string): string {
     const fallback = "text/plain;charset=US-ASCII";
-    if (text === "") return fallback;
+    if (text === "") {return fallback;}
     const type = text.startsWith(";") ? "text/plain" + text : text;
     const delimiter = type.find(";") ?? type.end();
     const name = type.slice(type.start(), delimiter).trim().toLowercase();
     const pieces = name.split("/");
-    if (pieces.len() !== 2) return fallback;
+    if (pieces.len() !== 2) {return fallback;}
     try {
         validateToken(pieces[0]);
         validateToken(pieces[1]);
@@ -34,7 +34,7 @@ async function* once(data: owned<uint8[]>, signal: owned<AbortSignal>): AsyncSeq
 export function dataResponse(url: URL, signal: AbortSignal): Response {
     const source = url.pathname() + url.search();
     const comma = source.find(",");
-    if (comma === null) throw new Error("fetch failed");
+    if (comma === null) {throw new Error("fetch failed");}
     let type = source.slice(source.start(), comma).trim();
     const payload = source.slice(comma.next() ?? source.end());
     let bytes = percentBytes(payload.toBytes());
@@ -42,9 +42,9 @@ export function dataResponse(url: URL, signal: AbortSignal): Response {
     if (last !== null && type.slice(last.next() ?? type.end()).trim().toLowercase() === "base64") {
         type = type.slice(type.start(), last).trim();
         const encoded = fromBytes(bytes);
-        if (encoded === null) throw new Error("fetch failed");
+        if (encoded === null) {throw new Error("fetch failed");}
         const decoded = decodeText(encoded, false);
-        if (decoded === null) throw new Error("fetch failed");
+        if (decoded === null) {throw new Error("fetch failed");}
         bytes = move(decoded);
     }
     let headers = new Headers();

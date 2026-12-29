@@ -15,8 +15,8 @@ test("both native generations reproduce the bootstrap files", { skip: process.en
     const root = join(destination, "generation-1/out/csharp");
     let files = 0, bytes = 0, links = 0;
     for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
-        if (entry.isSymbolicLink()) links += 1;
-        if (!entry.isFile()) continue;
+        if (entry.isSymbolicLink()) {links += 1;}
+        if (!entry.isFile()) {continue;}
         files += 1;
         bytes += (await stat(join(entry.parentPath, entry.name))).size;
     }

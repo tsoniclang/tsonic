@@ -13,7 +13,7 @@ export function records(receive) {
     return chunk => {
         const lines = (pending + chunk).split("\n");
         pending = lines.pop();
-        for (const line of lines) receive(JSON.parse(line));
+        for (const line of lines) {receive(JSON.parse(line));}
     };
 }
 
@@ -44,7 +44,7 @@ export async function results(request, names) {
     for (let left = names, round = 0; left.length > 0; round += 1) {
         const { status, said } = await start({ ...request, names: left }, join(request.work, "request" + round + ".json"), found);
         left = left.filter(name => !found.has(name));
-        if (left.length === 0) break;
+        if (left.length === 0) {break;}
         found.set(left[0], { name: left[0], times: {}, failed: "The process ended with " + status + ". " + (said.match(/^.*(?:Error|FATAL).*$/m)?.[0] ?? "") });
         left = left.slice(1);
     }

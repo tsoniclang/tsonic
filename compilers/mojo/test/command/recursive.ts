@@ -4,7 +4,7 @@ import { listen } from "./listener";
 function again(left: int32): void {
     listen(move((): void => {
         log(left);
-        if (left > 0) again(left - 1);
+        if (left > 0) {again(left - 1);}
     }));
 }
 

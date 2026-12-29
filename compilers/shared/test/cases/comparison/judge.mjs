@@ -9,7 +9,7 @@ export function requests(calls) {
 
 function checked(compiler, project, content, outcome) {
     const differences = compare(project, content, outcome);
-    for (const dimension of content.cuts ?? []) differences.push(...cut(compiler.check, project, dimension, outcome));
+    for (const dimension of content.cuts ?? []) {differences.push(...cut(compiler.check, project, dimension, outcome));}
     return differences;
 }
 
@@ -29,12 +29,12 @@ export function found(compiler, content) {
 export async function judge(compiler, content) {
     let called = false;
     const { project, outcome, program, differences: findings, failed } = found(compiler, content);
-    if (failed !== undefined) return { result: "differs", differences: findings, failed, called };
+    if (failed !== undefined) {return { result: "differs", differences: findings, failed, called };}
     let differences = findings;
     if (differences.length === 0 && content.calls !== undefined) {
         const results = await compiler.call(project, requests(content.calls), program);
         called = results !== null;
-        if (called) differences = results.failed === undefined ? compareCalls(content.calls, results.calls) : ["not emitted: " + results.failed];
+        if (called) {differences = results.failed === undefined ? compareCalls(content.calls, results.calls) : ["not emitted: " + results.failed];}
     }
     return { result: differences.length === 0 ? "agrees" : "differs", differences, outcome, called };
 }

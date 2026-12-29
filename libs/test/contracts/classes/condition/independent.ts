@@ -14,7 +14,7 @@ class Storage {
 class Grant implements MustNotSuspend, ThreadBound {
     private readonly data: borrow<Storage, data>;
     constructor(data: Storage) {
-        if (compareExchange<boolean, 1, 0>(data.held, false, true)) throw new Error("Busy");
+        if (compareExchange<boolean, 1, 0>(data.held, false, true)) {throw new Error("Busy");}
         this.data = data;
     }
     [operators.deref](this: Grant): borrow<uint32, this> {
@@ -29,11 +29,11 @@ class Grant implements MustNotSuspend, ThreadBound {
 // A predicate consumes an exclusive reborrow. The waiting primitive
 // must return with exactly the same grant, including on failure.
 function until(g: mut<Grant>, wait: (x: mut<Grant>) => void): void {
-    while (g.value === 0) wait(g);
+    while (g.value === 0) {wait(g);}
 }
 export function main(): void {
     const state = new Storage();
     let g = new Grant(state);
     until(g, (x: mut<Grant>): void => { x.value = 1; });
-    if (g.value !== 1) throw new Error("Predicate");
+    if (g.value !== 1) {throw new Error("Predicate");}
 }

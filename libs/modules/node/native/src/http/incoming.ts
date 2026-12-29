@@ -11,27 +11,27 @@ async function read(input: owned<Rc<Input>>): Task<uint8[] | null> {
     const number = input.value.readers.join();
     try {
         const wait = input.value.readers.wait(number);
-        if (wait !== null) await move(wait);
+        if (wait !== null) {await move(wait);}
         const wire = input.value.exchange.value.wire();
         while (true) {
             let part: uint8[] | null = null;
             {
                 let guard = input.value.body.lock();
-                if (!guard.value.done()) part = guard.value.read();
+                if (!guard.value.done()) {part = guard.value.read();}
             }
             input.value.finish();
-            if (part !== null || input.value.done()) return move(part);
-            if (wire === null || input.value.exchange.value.closed.load()) throw premature();
+            if (part !== null || input.value.done()) {return move(part);}
+            if (wire === null || input.value.exchange.value.closed.load()) {throw premature();}
             const bytes = await wire.read(16384);
             input.value.exchange.value.idle.touch();
             let guard = input.value.body.lock();
-            if (bytes === null) guard.value.end();
-            else guard.value.put(move(bytes));
+            if (bytes === null) {guard.value.end();}
+            else {guard.value.put(move(bytes));}
         }
     } catch (error) {
         const exchange = input.value.exchange.clone();
-        if (exchange.value.lease === null && error.message.startsWith("HPE_")) exchange.value.reject(error);
-        else input.value.abort();
+        if (exchange.value.lease === null && error.message.startsWith("HPE_")) {exchange.value.reject(error);}
+        else {input.value.abort();}
         report(input.value.errors, error);
         throw move(error);
     } finally {
@@ -72,7 +72,7 @@ export class IncomingMessage implements ReadableSource, StreamCompletion {
         const input = this.handle.input.clone();
         const bytes = await read(input.clone());
         let guard = input.value.text.lock();
-        if (bytes !== null) return guard.value.write(bytes);
+        if (bytes !== null) {return guard.value.write(bytes);}
         const tail = guard.value.end();
         return tail.isEmpty() ? null : tail;
     }
@@ -101,7 +101,7 @@ export class IncomingMessage implements ReadableSource, StreamCompletion {
     async finished(): Task<void> {
         const input = this.handle.input.clone();
         while (!input.value.done()) {
-            if (input.value.exchange.value.closed.load()) throw input.value.exchange.value.failureOrClosed();
+            if (input.value.exchange.value.closed.load()) {throw input.value.exchange.value.failureOrClosed();}
             await input.value.exchange.value.changed.next();
         }
     }

@@ -12,7 +12,7 @@ function check(source, depth = 128, definitions = null) {
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, depth, 100000000, 1000);
     api.limitEvaluation(project, 100000, 128, 1000000);
-    if (definitions !== null) api.addModule(project, "app", "types.ts", Buffer.from(definitions + graphImports));
+    if (definitions !== null) {api.addModule(project, "app", "types.ts", Buffer.from(definitions + graphImports));}
     api.addModule(project, "app", "entry.ts", Buffer.from(source + graphImports + 'import { drop } from "lang:classes";'));
     api.addRoot(project, "app", "entry.ts");
     return api.checkSource(project);
@@ -105,7 +105,7 @@ test("the program that a backend receives has no arrow of an ast parameter, neit
     for (const source of [
         "function holds(test: ast<(x: int32) => boolean>): int32 { return 1; } export function run(): int32 { return holds(x => x > 18); }",
         "function holds<T>(test: ast<(x: T) => boolean>): int32 { return 1; } function via<T>(): int32 { return holds<T>(x => true); } export function run(): int32 { return via<int32>(); }",
-    ]) assert.equal(api.quotationCount(check(source).program), 0);
+    ]) {assert.equal(api.quotationCount(check(source).program), 0);}
 });
 
 test("aliases leading to syntax stay available to Tsonic imports only", () => {

@@ -19,7 +19,7 @@ function launch({ cwd }, fail) {
         const env = { ...counting, ...(fail ? failure : {}) };
         const result = run(cwd, [program], { status: fail ? 1 : 0, env });
         assert.deepEqual(events(result.stdout), trace);
-        if (fail) assert.match(result.stderr, /Error: observation failed/);
+        if (fail) {assert.match(result.stderr, /Error: observation failed/);}
     };
     const count = counted(cwd, counting => start("out/start.mjs", counting));
     assert.deepEqual([count("main"), count("readSamples"), count("read")], [[1], [2], [8]]);
@@ -57,7 +57,7 @@ for (const worker of [false, true]) {
 
 // Only a program that the frontend has accepted is linked.
 test("the source is accepted without the native file", () => {
-    for (const worker of [false, true]) application(sources(), { worker, missing: true, reject: /^events\.ts:7:1 JS_PROVIDER There is no native file events\.mjs for observe\.\n/ });
+    for (const worker of [false, true]) {application(sources(), { worker, missing: true, reject: /^events\.ts:7:1 JS_PROVIDER There is no native file events\.mjs for observe\.\n/ });}
 });
 
 test("a local conversion shadows the intrinsic", () => {

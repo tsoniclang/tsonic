@@ -13,7 +13,7 @@ function special(b: uint8): uint32 {
 
 export function decodeWindows1252(input: Slice<uint8>, out: mut<uint8[]>): void {
     for (const b of input) {
-        if (b >= 0x80 && b <= 0x9F) addUtf8(out, special(b));
-        else addUtf8(out, uint32(b));
+        if (b >= 0x80 && b <= 0x9F) {addUtf8(out, special(b));}
+        else {addUtf8(out, uint32(b));}
     }
 }

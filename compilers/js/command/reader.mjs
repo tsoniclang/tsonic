@@ -18,14 +18,14 @@ export function runtime() { return fileURLToPath(new URL("dist/runtime/", root))
 // One object per defining binding. Aliases and re-exports refer to the same object.
 function declaration(ts, node) {
     const methods = [];
-    if (node && ts.isClassLike(node)) for (const member of node.members) {
-        if (!member.modifiers?.some(mark => mark.kind === ts.SyntaxKind.StaticKeyword)) continue;
+    if (node && ts.isClassLike(node)) {for (const member of node.members) {
+        if (!member.modifiers?.some(mark => mark.kind === ts.SyntaxKind.StaticKeyword)) {continue;}
         const init = member.initializer;
-        if (!ts.isMethodDeclaration(member) && !(init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)))) continue;
+        if (!ts.isMethodDeclaration(member) && !(init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)))) {continue;}
         const name = member.name;
-        if (ts.isIdentifier(name) || ts.isStringLiteral(name)) methods.push(name.text);
-        else if (ts.isComputedPropertyName(name) && ts.isStringLiteral(name.expression)) methods.push(name.expression.text);
-    }
+        if (ts.isIdentifier(name) || ts.isStringLiteral(name)) {methods.push(name.text);}
+        else if (ts.isComputedPropertyName(name) && ts.isStringLiteral(name.expression)) {methods.push(name.expression.text);}
+    }}
     return { methods };
 }
 
@@ -36,16 +36,16 @@ function definitions(ts, row, module) {
     function bind(name, value) {
         if (ts.isIdentifier(name)) {
             locals.set(name.text, declaration(ts, value));
-            if (expose) direct.set(name.text, { local: name.text });
-        } else for (const element of name.elements) if (!ts.isOmittedExpression(element)) bind(element.name);
+            if (expose) {direct.set(name.text, { local: name.text });}
+        } else {for (const element of name.elements) {if (!ts.isOmittedExpression(element)) {bind(element.name);}}}
     }
     if (ts.isVariableStatement(row)) {
-        for (const item of row.declarationList.declarations) bind(item.name, item.initializer);
+        for (const item of row.declarationList.declarations) {bind(item.name, item.initializer);}
     } else if (ts.isClassDeclaration(row) || ts.isFunctionDeclaration(row)) {
         const binding = declaration(ts, row);
-        if (row.name) locals.set(row.name.text, binding);
-        if (expose) direct.set(marked(ts.SyntaxKind.DefaultKeyword) ? "default" : row.name.text, binding);
-    } else if (ts.isExportAssignment(row)) direct.set("default", declaration(ts, row.expression));
+        if (row.name) {locals.set(row.name.text, binding);}
+        if (expose) {direct.set(marked(ts.SyntaxKind.DefaultKeyword) ? "default" : row.name.text, binding);}
+    } else if (ts.isExportAssignment(row)) {direct.set("default", declaration(ts, row.expression));}
 }
 
 function statements(ts, file) {
@@ -54,20 +54,20 @@ function statements(ts, file) {
         const from = row.moduleSpecifier?.text;
         if (ts.isExportDeclaration(row)) {
             const clause = row.exportClause;
-            if (!clause) module.stars.push(from);
-            else if (ts.isNamespaceExport(clause)) module.direct.set(clause.name.text, { from });
-            else for (const element of clause.elements) {
+            if (!clause) {module.stars.push(from);}
+            else if (ts.isNamespaceExport(clause)) {module.direct.set(clause.name.text, { from });}
+            else {for (const element of clause.elements) {
                 module.direct.set(element.name.text, { from, local: (element.propertyName ?? element.name).text });
-            }
+            }}
         } else if (ts.isImportDeclaration(row) && row.importClause) {
             const { name, namedBindings } = row.importClause;
-            if (name) module.locals.set(name.text, { from, local: "default" });
-            if (!namedBindings) continue;
-            if (ts.isNamespaceImport(namedBindings)) module.locals.set(namedBindings.name.text, { from });
-            else for (const item of namedBindings.elements) {
+            if (name) {module.locals.set(name.text, { from, local: "default" });}
+            if (!namedBindings) {continue;}
+            if (ts.isNamespaceImport(namedBindings)) {module.locals.set(namedBindings.name.text, { from });}
+            else {for (const item of namedBindings.elements) {
                 module.locals.set(item.name.text, { from, local: (item.propertyName ?? item.name).text });
-            }
-        } else definitions(ts, row, module);
+            }}
+        } else {definitions(ts, row, module);}
     }
     return module;
 }
@@ -77,10 +77,10 @@ function modules(ts, path, inputs) {
     const files = new Map();
     function read(url) {
         if (url?.protocol === "node:") {
-            if (!files.has(url.href)) files.set(url.href, builtin(url.href, dirname(path)));
+            if (!files.has(url.href)) {files.set(url.href, builtin(url.href, dirname(path)));}
             return files.get(url.href);
         }
-        if (!url || url.protocol !== "file:") return null;
+        if (!url || url.protocol !== "file:") {return null;}
         let file, key, text;
         try {
             const requested = fileURLToPath(url);
@@ -88,13 +88,13 @@ function modules(ts, path, inputs) {
             // Two spellings can name the same module. Either path can be inside the output.
             inputs.add(requested);
             key = pathToFileURL(file).href + url.search + url.hash;
-            if (files.has(key)) return files.get(key);
+            if (files.has(key)) {return files.get(key);}
             text = readFileSync(file, "utf8");
         } catch {
             return null;
         }
         const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
-        if (source.parseDiagnostics.length) return null;
+        if (source.parseDiagnostics.length) {return null;}
         const module = statements(ts, source), children = new Map();
         files.set(key, module);
         module.resolve = name => {
@@ -116,28 +116,28 @@ function resolveExport(root, name) {
     let found;
     while (pending.length) {
         const [module, requested] = pending.pop();
-        if (!module) return null;
-        if (!seen.has(module)) seen.set(module, new Set());
+        if (!module) {return null;}
+        if (!seen.has(module)) {seen.set(module, new Set());}
         const names = seen.get(module);
-        if (names.has(requested)) continue;
+        if (names.has(requested)) {continue;}
         names.add(requested);
         let ref = module.direct.get(requested);
         if (!ref) {
-            if (requested !== "default") for (const star of module.stars) pending.push([module.resolve(star), requested]);
+            if (requested !== "default") {for (const star of module.stars) {pending.push([module.resolve(star), requested]);}}
             continue;
         }
-        if (!ref.methods && ref.from === undefined) ref = module.locals.get(ref.local);
-        if (!ref) return null;
+        if (!ref.methods && ref.from === undefined) {ref = module.locals.get(ref.local);}
+        if (!ref) {return null;}
         if (ref.from !== undefined) {
             const other = module.resolve(ref.from);
-            if (!other) return null;
+            if (!other) {return null;}
             if (ref.local !== undefined) {
                 pending.push([other, ref.local]);
                 continue;
             }
             ref = other.namespace;
         }
-        if (found && found !== ref) return null;
+        if (found && found !== ref) {return null;}
         found = ref;
     }
     return found;
@@ -156,17 +156,17 @@ export function exported(path) {
 function exportedNames(root) {
     const names = new Set(), visited = new Set([root]);
     for (const module of visited) {
-        if (!module) return [];
-        for (const name of module.direct.keys()) if (name !== "default") names.add(name);
-        for (const star of module.stars) visited.add(module.resolve(star));
+        if (!module) {return [];}
+        for (const name of module.direct.keys()) {if (name !== "default") {names.add(name);}}
+        for (const star of module.stars) {visited.add(module.resolve(star));}
     }
     const result = [];
     for (const name of names) {
-        if (name.includes("#")) continue;
+        if (name.includes("#")) {continue;}
         const binding = resolveExport(root, name);
-        if (!binding) continue;
+        if (!binding) {continue;}
         result.push(name);
-        for (const method of binding.methods) result.push(name + "#" + method);
+        for (const method of binding.methods) {result.push(name + "#" + method);}
     }
     return result;
 }
@@ -209,7 +209,7 @@ function builtin(url, folder) {
 // How a module in `folder` imports the native files of libraries: by the name of the package, because npm can put the library
 // elsewhere when the program is installed, or by the path if Node finds another file or none with this name.
 export function named(folder, paths) {
-    if (paths.length === 0) return [];
+    if (paths.length === 0) {return [];}
     const files = paths.map(path => realpathSync(path));
     const names = files.map(file => {
         const owner = packageOf(file);
@@ -228,7 +228,7 @@ export function readLibraries(folder, requests, members, inputs) {
     // Reject a requested, unsupported export at the import itself. A bad
     // sibling in the same package cannot hide a usable name.
     const answers = found.map((library, index) => {
-        if (!library.found) return library;
+        if (!library.found) {return library;}
         const home = modules.find(row => row.libraries.includes(library));
         const absent = home.omitted.find(item => item.owner === null && requests[index].names.includes(item.name));
         return absent ? { found: false, reason: absent.reason } : library;
@@ -237,22 +237,22 @@ export function readLibraries(folder, requests, members, inputs) {
 }
 
 export function libraryLinks(folder, requests, sites, modules, inputs = new Set()) {
-    if (modules.length === 0) return [];
+    if (modules.length === 0) {return [];}
     const { loadsFrom } = load("../reader/find.mjs"), { contentOf } = load("../reader/homes.mjs");
     const selected = new Set(sites.map(site => site.id)), imports = [], files = new Set();
-    for (const row of modules) for (const link of row.links) {
-        if (!selected.has(link.id) || !link.access) continue;
-        if (link.access.source) files.add(link.access.source);
-        else imports.push(link.access.module);
-    }
+    for (const row of modules) {for (const link of row.links) {
+        if (!selected.has(link.id) || !link.access) {continue;}
+        if (link.access.source) {files.add(link.access.source);}
+        else {imports.push(link.access.module);}
+    }}
     const installed = loadsFrom(folder, imports), sources = new Map();
     const loads = access => {
-        if (!access.source) return installed(access);
+        if (!access.source) {return installed(access);}
         const { source, types, files } = access;
         try {
-            if (files.size !== 1 || !files.has(realpathSync(source)) || realpathSync(source.slice(0, -3) + ".d.ts") !== types) return false;
-            if (access.how !== "named") return true;
-            if (!sources.has(source)) sources.set(source, sourceModule(source, inputs));
+            if (files.size !== 1 || !files.has(realpathSync(source)) || realpathSync(source.slice(0, -3) + ".d.ts") !== types) {return false;}
+            if (access.how !== "named") {return true;}
+            if (!sources.has(source)) {sources.set(source, sourceModule(source, inputs));}
             return !!resolveExport(sources.get(source), access.name);
         } catch { return false; }
     };
@@ -280,17 +280,17 @@ export function* hostSteps(row, from) {
         return;
     }
     yield ["function", id, constructs ? "native new" : "native", from, "named", declaringClass ?? name];
-    if (declaringClass !== null && !constructs) yield ["static", name];
+    if (declaringClass !== null && !constructs) {yield ["static", name];}
 }
 
 function compilerAssignments(folder, inputs) {
     const file = join(folder, "package.json");
-    if (!existsSync(file)) return null;
+    if (!existsSync(file)) {return null;}
     inputs.add(file);
     const pkg = JSON.parse(readFileSync(file, "utf8"));
-    if (pkg.name !== "tsonic-js" || pkg.private !== true) return null;
+    if (pkg.name !== "tsonic-js" || pkg.private !== true) {return null;}
     const assigned = pkg.tsonicCompilerHosts;
-    if (assigned === null || typeof assigned !== "object") return null;
+    if (assigned === null || typeof assigned !== "object") {return null;}
     return assigned;
 }
 
@@ -301,20 +301,20 @@ function verifiedHost(folder, module, host, inputs) {
 }
 
 function* compilerLinks(folder, output, sites, inputs) {
-    if (!folder || !sites.some(site => site.instance === "project")) return;
+    if (!folder || !sites.some(site => site.instance === "project")) {return;}
     const assigned = compilerAssignments(folder, inputs);
-    if (!assigned) return;
+    if (!assigned) {return;}
     const record = fileURLToPath(new URL("dist/compiler/hosts.json", root));
     inputs.add(record);
     const hosts = new Map(JSON.parse(readFileSync(record, "utf8")));
     const verified = new Map();
     for (const { id, instance, module, name } of sites) {
         const host = hosts.get(module);
-        if (instance !== "project" || !host || assigned[module] !== host.role) continue;
-        if (!verified.has(module)) verified.set(module, verifiedHost(folder, module, host, inputs));
-        if (!verified.get(module)) continue;
+        if (instance !== "project" || !host || assigned[module] !== host.role) {continue;}
+        if (!verified.has(module)) {verified.set(module, verifiedHost(folder, module, host, inputs));}
+        if (!verified.get(module)) {continue;}
         const row = host.operations.find(item => item.id === id && item.name === name);
-        if (!row) continue;
+        if (!row) {continue;}
         const file = fileURLToPath(new URL(host.role === "platform" ? "dist/compiler/platform.mjs" : "command/reader.mjs", root));
         inputs.add(file);
         yield* hostSteps(row, pathTo(output, file));
@@ -346,9 +346,9 @@ export class Reader {
 
     link(folder) {
         this.#start(libraryLinks(folder, this.#uses, this.#sites, this.#modules, this.#inputs));
-        if (this.#steps.at(-1)?.[0] === "refuse") return;
+        if (this.#steps.at(-1)?.[0] === "refuse") {return;}
         this.#steps.push(...compilerLinks(this.#project, folder, this.#sites, this.#inputs));
-        for (const input of this.#inputs) this.#steps.push(["inputFile", input]);
+        for (const input of this.#inputs) {this.#steps.push(["inputFile", input]);}
     }
 
     #start(steps) {
@@ -365,7 +365,7 @@ export class Reader {
 
     #value(position, form) {
         const value = this.#steps[this.#at][position + 1];
-        if (typeof value !== form) throw new Error("Expected a " + form + " at " + position + " of " + JSON.stringify(this.#steps[this.#at]));
+        if (typeof value !== form) {throw new Error("Expected a " + form + " at " + position + " of " + JSON.stringify(this.#steps[this.#at]));}
         return value;
     }
 

@@ -30,11 +30,11 @@ export class Port implements Clone {
             let notify = false;
             {
                 let guard = this.inbox.value.lock();
-                if (guard.value.closed()) return;
-                if (guard.value.full()) throw new Error("Channel capacity exceeded");
+                if (guard.value.closed()) {return;}
+                if (guard.value.full()) {throw new Error("Channel capacity exceeded");}
                 notify = guard.value.admit(ticket);
             }
-            if (notify) this.writer.signal();
+            if (notify) {this.writer.signal();}
         } catch { damaged("Cannot post a ticket to the sleeping executor"); }
     }
 
@@ -51,8 +51,8 @@ export class Port implements Clone {
     retire(force: boolean): boolean {
         {
             let guard = this.inbox.value.lock();
-            if (guard.value.closed()) return true;
-            if (!force && guard.value.pending()) return false;
+            if (guard.value.closed()) {return true;}
+            if (!force && guard.value.pending()) {return false;}
             guard.value.abandon();
         }
         this.writer.signal();

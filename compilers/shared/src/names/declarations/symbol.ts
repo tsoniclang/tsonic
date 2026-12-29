@@ -77,17 +77,17 @@ export class Families {
     constructor() { this.tails = createList<DeclarationList>(); }
 
     at(family: Family, position: uint32): DeclarationId {
-        if (position === 0) return family.first;
+        if (position === 0) {return family.first;}
         const rest = family.rest;
-        if (rest === null || position >= family.count()) invalidRange("Invalid overload");
+        if (rest === null || position >= family.count()) {invalidRange("Invalid overload");}
         return rowAt(this.tails, rest.position).at(position - 1);
     }
 
     extend(this: mut<Families>, family: Family, id: DeclarationId): Family {
         const key = family.rest ?? new Id<DeclarationList>(rowCount(this.tails));
-        if (family.rest === null) appendRow(this.tails, new IdList<Declaration>());
+        if (family.rest === null) {appendRow(this.tails, new IdList<Declaration>());}
         let members = editRow(this.tails, key.position);
-        if (members.count() !== family.count() - 1) throw new Error("Stale overload family");
+        if (members.count() !== family.count() - 1) {throw new Error("Stale overload family");}
         members.append(id);
         return new Family(family.first, key, family.count() + 1);
     }
@@ -150,21 +150,21 @@ export type ValueBinding = SourceValue | CoreDeclaration | LocalValue | Paramete
     | NamespaceValue;
 
 export function firstSource(value: ValueBinding | null): DeclarationId | null {
-    if (is<Family>(value)) return value.first;
-    if (is<ClassValue>(value)) return value.owner;
-    if (is<ConstantValue>(value)) return value.owner;
+    if (is<Family>(value)) {return value.first;}
+    if (is<ClassValue>(value)) {return value.owner;}
+    if (is<ConstantValue>(value)) {return value.owner;}
     return null;
 }
 
 // Whether two names that are exported mean the same declaration.
 export function sameType(left: TypeTarget | null, right: TypeTarget | null): boolean {
-    if (is<DeclaredType>(left)) return is<DeclaredType>(right) && left.site.same(right.site);
+    if (is<DeclaredType>(left)) {return is<DeclaredType>(right) && left.site.same(right.site);}
     return is<CoreDeclaration>(left) && is<CoreDeclaration>(right) && left.id.same(right.id);
 }
 
 export function sameValue(left: ValueBinding | null, right: ValueBinding | null): boolean {
-    if (is<CoreDeclaration>(left)) return is<CoreDeclaration>(right) && left.id.same(right.id);
-    if (is<Family>(left) && is<Family>(right) && left.count() !== right.count()) return false;
+    if (is<CoreDeclaration>(left)) {return is<CoreDeclaration>(right) && left.id.same(right.id);}
+    if (is<Family>(left) && is<Family>(right) && left.count() !== right.count()) {return false;}
     const first = firstSource(left);
     const second = firstSource(right);
     return first !== null && second !== null && first.same(second);
@@ -185,7 +185,7 @@ export class NamedLink implements ImplicitlyCopyable {
     readonly value: ValueBinding | null;
 
     constructor(type: TypeTarget | null, value: ValueBinding | null) {
-        if (type === null && value === null) throw new Error("Empty named binding");
+        if (type === null && value === null) {throw new Error("Empty named binding");}
         this.type = type;
         this.value = value;
     }

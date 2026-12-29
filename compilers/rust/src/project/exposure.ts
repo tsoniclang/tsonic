@@ -50,7 +50,7 @@ function projection(program: Program, names: TypeNames, type: TypeId, layout: La
             return new Projection(type, home, concat(view.name, suffix), viewName(type), "interface");
         }
     }
-    if (program.types.kind(type).same(kindMap)) return null;
+    if (program.types.kind(type).same(kindMap)) {return null;}
     const alias = names.alias(type);
     const home = alias === null ? null : program.module(program.site(alias.origin).module);
     const code = names.code(type);
@@ -73,7 +73,7 @@ function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustP
     } else if (fields !== null) {
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const field = program.field(program.at(fields, i));
-            if (!field.restricted) appendRow(item.parts, concat(field.name, concat(": ", partName(program, names, field.type))));
+            if (!field.restricted) {appendRow(item.parts, concat(field.name, concat(": ", partName(program, names, field.type))));}
         }
     } else if (tagged(program, type)) {
         for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
@@ -86,7 +86,7 @@ function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustP
         appendRow(item.parts, concat("result: ", partName(program, names, program.types.resultType(type))));
     } else {
         const view: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
-        if (view === null) return;
+        if (view === null) {return;}
         for (let i: uint32 = 0; i < view.requirements.count; i += 1) {
             const signature = program.requirement(program.requirementAt(type, i)).signature;
             appendRow(item.parts, concat("call_", concat(decimal(i), concat(": ", partName(program, names, signature.result)))));
@@ -104,17 +104,17 @@ export class Spellings {
     add(this: mut<Spellings>, name: string, home: Module | null): void {
         this.note(name);
         // A qualified path contains :: and cannot be a source identifier.
-        if (home !== null) this.note(qualified(home.name, publicIdentifier(name)));
+        if (home !== null) {this.note(qualified(home.name, publicIdentifier(name)));}
     }
     private note(this: mut<Spellings>, name: string): void {
-        if (this.seen.lookup(name) !== null) this.repeated.intern(name);
-        else this.seen.intern(name);
+        if (this.seen.lookup(name) !== null) {this.repeated.intern(name);}
+        else {this.seen.intern(name);}
     }
     private spelling(name: string, home: Module | null, word: string): string {
-        if (this.repeated.lookup(name) === null) return word;
-        if (home === null) return qualified("", word);
+        if (this.repeated.lookup(name) === null) {return word;}
+        if (home === null) {return qualified("", word);}
         const path = qualified(home.name, word);
-        if (this.repeated.lookup(qualified(home.name, publicIdentifier(name))) === null) return path;
+        if (this.repeated.lookup(qualified(home.name, publicIdentifier(name))) === null) {return path;}
         return concat("ts0_package_", concat(publicWord(home.packageInstance), concat("::", path)));
     }
     get(name: string, home: Module | null): string {
@@ -134,7 +134,7 @@ export function exposeTypes(root: mut<Tree>, program: Program, structs: OutputSt
     let counts = zeros(program.types.count());
     for (let i: uint32 = 0; i < program.aliases(); i += 1) {
         const alias = program.alias(i);
-        if (!names.selected(alias.root)) continue;
+        if (!names.selected(alias.root)) {continue;}
         const key = alias.type.position;
         const count = counts.at(key);
         aliases.insert(key, count, i);
@@ -145,13 +145,13 @@ export function exposeTypes(root: mut<Tree>, program: Program, structs: OutputSt
     for (let i: uint32 = 0; i < structs.exposed + structs.sequences.count(); i += 1) {
         const type = i < structs.exposed ? structs.types.at(i) : structs.sequences.at(i - structs.exposed);
         const row = projection(program, names, type, layout);
-        if (row === null) continue;
+        if (row === null) {continue;}
         spellings.add(row.source, row.home);
         for (let j: uint32 = 0; j < counts.at(type.position); j += 1) {
             const index = aliases.lookup(type.position, j);
-            if (index === null) continue;
+            if (index === null) {continue;}
             const alias = program.alias(index);
-            if (alias.name !== row.source) spellings.add(alias.name, program.module(alias.root));
+            if (alias.name !== row.source) {spellings.add(alias.name, program.module(alias.root));}
         }
         appendRow(rows, move(row));
     }
@@ -168,16 +168,16 @@ export function exposeTypes(root: mut<Tree>, program: Program, structs: OutputSt
         parts(program, names, row.type, item);
         for (let j: uint32 = 0; j < counts.at(row.type.position); j += 1) {
             const index = aliases.lookup(row.type.position, j);
-            if (index === null) continue;
+            if (index === null) {continue;}
             const alias = program.alias(index);
-            if (alias.name === row.source) continue;
+            if (alias.name === row.source) {continue;}
             const second = spellings.get(alias.name, program.module(alias.root));
-            if (second === name) continue;
+            if (second === name) {continue;}
             root.publicNames.add(new PublicName(row.target, second, representation));
             appendRow(item.aliases, second);
         }
-        if (layout.sliced(row.type)) root.publicNames.add(new PublicName(concat(row.target, "_Read"), spellings.helper(row.source, row.home, "_Read"), null));
-        if (tagged(program, row.type)) root.publicNames.add(new PublicName(loanName(row.type), spellings.helper(row.source, row.home, "_Loan"), null));
+        if (layout.sliced(row.type)) {root.publicNames.add(new PublicName(concat(row.target, "_Read"), spellings.helper(row.source, row.home, "_Read"), null));}
+        if (tagged(program, row.type)) {root.publicNames.add(new PublicName(loanName(row.type), spellings.helper(row.source, row.home, "_Loan"), null));}
         appendRow(result, move(item));
     }
     return move(result);

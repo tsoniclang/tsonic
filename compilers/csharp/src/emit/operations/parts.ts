@@ -19,11 +19,11 @@ export function unpack(program: Program, rows: Body, operation: Unpack, routine:
         const slot = rows.at(operation.parts, i);
         let value = new Reference(operation.value.position);
         const owner = rows.slot(operation.value).type;
-        if (identity(program, owner)) value.fields.add(new Member("object", owner.position));
+        if (identity(program, owner)) {value.fields.add(new Member("object", owner.position));}
         value.fields.add(fieldMember(owner.position, i));
         const output = routine.slots[slot.position];
         const loan = output.mode !== "";
-        if (loan) value.fields.add(new Member("Value", null));
+        if (loan) {value.fields.add(new Member("Value", null));}
         const install = !loan && output.type.storage();
         value.take = install;
         let assign = new Assign(slot.position, move(value));
@@ -34,7 +34,7 @@ export function unpack(program: Program, rows: Body, operation: Unpack, routine:
 }
 
 function range(destination: uint32, source: uint32, start: uint32, end: uint32, routine: mut<Routine>): void {
-    if (start >= end) return;
+    if (start >= end) {return;}
     let append = new CollectionCall(destination, "", "Range");
     append.arguments.add(new Reference(source));
     append.arguments.add(localLiteral(new Type("uint"), 0, start));
@@ -50,20 +50,20 @@ export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, id: Oper
     const program: borrow<Program> = shapes.program;
     const type = rows.slot(row.value).type;
     const form = sequenceType(shapes, type);
-    if (form === null || !form.block) return false;
+    if (form === null || !form.block) {return false;}
     const slot = row.value.position;
     const count = row.count;
     const skipped = row.others.skipped;
     const tail = row.others.tail;
-    if (count !== null) routine.add(new Assign(count.position, new CollectionCall(slot, "", "Count")));
-    if (skipped !== null) clear(skipped.position, routine);
+    if (count !== null) {routine.add(new Assign(count.position, new CollectionCall(slot, "", "Count")));}
+    if (skipped !== null) {clear(skipped.position, routine);}
     const element = program.types.argument(type, 0);
     const partition = pattern(rows, id);
-    if (tail !== null) clear(tail.position, routine);
+    if (tail !== null) {clear(tail.position, routine);}
     for (let i: uint32 = 0; i < partition.count(); i += 1) {
         const part = partition.at(i);
         const destination = part.destination;
-        if (destination !== null) range(destination.position, slot, part.first, part.after ?? 4294967295, routine);
+        if (destination !== null) {range(destination.position, slot, part.first, part.after ?? 4294967295, routine);}
     }
     for (let i: uint32 = 0; i < row.named.count; i += 1) {
         const named = rows.element(rows.at(row.named, i));
@@ -87,7 +87,7 @@ export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, id: Oper
         for (let i = partition.count(); i > 0; i -= 1) {
             const part = partition.at(i - 1);
             const after: uint32 = part.after ?? 4294967295;
-            if (part.destination !== null || part.first >= after) continue;
+            if (part.destination !== null || part.first >= after) {continue;}
             let call = new CollectionCall(slot, "", "EndRange");
             call.arguments.add(localLiteral(new Type("uint"), 0, part.first));
             call.arguments.add(localLiteral(new Type("uint"), 0, after));

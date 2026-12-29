@@ -29,10 +29,10 @@ export function sendHandles(port: Endpoint, data: Slice<uint8>, handles: Slice<E
     const lease = port.acquire();
     let rights: Lease[] = [];
     rights.reserve(handles.len());
-    for (const item of handles) rights.push(item.acquire());
+    for (const item of handles) {rights.push(item.acquire());}
     let descriptors: int32[] = [];
     descriptors.reserve(rights.len());
-    for (const right of rights) descriptors.push(right.descriptor());
+    for (const right of rights) {descriptors.push(right.descriptor());}
     return send(lease.descriptor(), data, descriptors);
 }
 
@@ -46,7 +46,7 @@ export function receiveHandles(port: Endpoint, data: mut<Slice<uint8>>): Packet 
     files.reserve(253);
     handles.reserve(253);
     const packet = receive(lease.descriptor(), data);
-    if (packet === null) return null;
+    if (packet === null) {return null;}
     for (let i: uint32 = 0; i < packet.used; i += 1) {
         files.push(new SafeFileHandle(int64(packet.handles[i]), true));
     }

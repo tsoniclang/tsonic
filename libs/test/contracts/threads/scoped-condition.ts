@@ -15,14 +15,14 @@ export function main(): void {
             writer.value.ready = true;
             changed.notifyOne();
         });
-        while (!g.value.ready) changed.wait(g);
+        while (!g.value.ready) {changed.wait(g);}
     });
 
     const other = new Mutex<State>(new State());
     let wrong = other.lock();
     try { changed.wait(wrong); }
     catch (e) {
-        if (e.message !== "The condition belongs to another mutex") throw move(e);
+        if (e.message !== "The condition belongs to another mutex") {throw move(e);}
         // A mismatched identity fails before unlocking.
         wrong.value.ready = true;
         return;

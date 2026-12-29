@@ -12,6 +12,6 @@ export function sources() {
 // `missing` leaves out the native file.
 export function application(files = sources(), { worker = false, missing = false, ...rest } = {}) {
     const cwd = sandbox(files);
-    if (!missing) write(cwd, "events.mjs", fixture("events.mjs"));
+    if (!missing) {write(cwd, "events.mjs", fixture("events.mjs"));}
     return compile(files, { cwd, worker, ...rest });
 }

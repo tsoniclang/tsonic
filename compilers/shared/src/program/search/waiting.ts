@@ -54,22 +54,22 @@ class Found {
     }
 
     add(this: mut<Found>, row: Waiting): void {
-        if (this.seen.insert(row.place.position, row.instance, 0) === null) appendRow(this.rows, row);
+        if (this.seen.insert(row.place.position, row.instance, 0) === null) {appendRow(this.rows, row);}
     }
 
     direct(this: mut<Found>, owner: DeclarationId, rows: TypedRows): void {
         for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             const meaning = row.meaning;
-            if (is<Required>(meaning) && meaning.made) this.add(new Waiting(row.node, owner, null, true, 0));
+            if (is<Required>(meaning) && meaning.made) {this.add(new Waiting(row.node, owner, null, true, 0));}
         }
-        for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) this.direct(owner, rowAt(rows.arrows, i).rows);
+        for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {this.direct(owner, rowAt(rows.arrows, i).rows);}
     }
 }
 
 // Whether one of them is in an application of a generic function.
 export function hasApplication(waiting: List<Waiting>): boolean {
-    for (let i: uint32 = 0; i < rowCount(waiting); i += 1) if (rowAt(waiting, i).application !== null) return true;
+    for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {if (rowAt(waiting, i).application !== null) {return true;}}
     return false;
 }
 
@@ -113,7 +113,7 @@ export class Progress {
         let position = first === null ? null : first.position;
         while (position !== null) {
             const key = followed.keys.at(position);
-            if (key.made() || !generic(bindings, headers, key.declaration())) break;
+            if (key.made() || !generic(bindings, headers, key.declaration())) {break;}
             const reason = followed.requests.at(new Id<InstanceKey>(position));
             appendRow(result, new Application(appliedText(bindings, headers, key, this.reader), reason.place));
             position = reason.asker;
@@ -138,7 +138,7 @@ export class Roots {
 
     seed(headers: mut<Headers>, search: mut<Search>, reports: mut<Reports>): void {
         const source: borrow<Source | null> = this.source;
-        if (source !== null) search.demand.calls(headers, source.declaration, source.body, reports);
+        if (source !== null) {search.demand.calls(headers, source.declaration, source.body, reports);}
         for (let i: uint32 = 0; i < this.ready.count() && !reports.stopped(); i += 1) {
             const item = this.constants.source(this.ready.at(i));
             search.demand.calls(headers, item.declaration, item.body, reports);
@@ -155,12 +155,12 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
     const bindings: borrow<Bindings> = roots.bindings;
     let search = new Search(bindings);
     search.resume(exchangeRow(progress.followed, 0, new Followed()), progress.claimed);
-    if (!progress.seeded) roots.seed(headers, search, reports);
+    if (!progress.seeded) {roots.seed(headers, search, reports);}
     progress.seeded = true;
     const first = progress.definitions;
     for (let i = first; i < bindings.count(); i += 1) {
         const id = bindings.declarationAt(i);
-        if (!headers.hasBody(bindings, id) || generic(bindings, headers, id)) continue;
+        if (!headers.hasBody(bindings, id) || generic(bindings, headers, id)) {continue;}
         search.demand.reserveDefinition(headers, id, reports);
     }
     const previous = rowCount(progress.pending);
@@ -168,9 +168,9 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
     let index: uint32 = 0;
     while (true) {
         const position = index < previous ? rowAt(progress.pending, index) : search.next(headers, templates, reports);
-        if (index < previous) index += 1;
+        if (index < previous) {index += 1;}
         if (position === null) {
-            if (search.answer(headers, reports)) continue;
+            if (search.answer(headers, reports)) {continue;}
             break;
         }
         const application = new Applied(search.demand.key(position), search.demand.requested(position));
@@ -192,7 +192,7 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
         }
         for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
             const target = rowAt(requests, i);
-            if (target.made) progress.texts.add(new Waiting(target.fragment, application.key.declaration(), application, true, position + 1));
+            if (target.made) {progress.texts.add(new Waiting(target.fragment, application.key.declaration(), application, true, position + 1));}
         }
     }
     progress.pending = move(resume);
@@ -202,7 +202,7 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
     // The search has checked them. One with a finding is not there.
     for (let i = first; i < bindings.count(); i += 1) {
         const id = bindings.declarationAt(i);
-        if (!bindings.hasRequests(id) || !templates.sources.has(id) || generic(bindings, headers, id)) continue;
+        if (!bindings.hasRequests(id) || !templates.sources.has(id) || generic(bindings, headers, id)) {continue;}
         progress.texts.direct(id, templates.sources.at(id).rows());
     }
     return rowCount(sizes) !== 0 || headers.types().calculations.waiting() ? ordered(sizes) : progress.takeTexts();
@@ -210,7 +210,7 @@ export function waitingIn(roots: Roots, headers: mut<Headers>, templates: mut<Te
 
 function waitingForOwner(headers: mut<Headers>, application: Applied): boolean {
     const owner = application.key.owner;
-    if (owner === null) return false;
+    if (owner === null) {return false;}
     const actuals = headers.types().actuals(owner);
     headers.editTypes().calculations.require(application.key.declaration(), actuals, application.site);
     return headers.types().calculations.waiting();
@@ -221,11 +221,11 @@ function ordered(rows: List<Waiting>): List<Waiting> {
     const order = new OrderedPositions(count, (left, right) => {
         const before = rowAt(rows, left);
         const after = rowAt(rows, right);
-        if (!before.place.same(after.place)) return before.place.position < after.place.position ? -1 : 1;
+        if (!before.place.same(after.place)) {return before.place.position < after.place.position ? -1 : 1;}
         return before.instance === after.instance ? 0 : before.instance < after.instance ? -1 : 1;
     });
     let result = createList<Waiting>();
-    for (let i: uint32 = 0; i < count; i += 1) appendRow(result, rowAt(rows, order.at(i)));
+    for (let i: uint32 = 0; i < count; i += 1) {appendRow(result, rowAt(rows, order.at(i)));}
     return move(result);
 }
 
@@ -233,7 +233,7 @@ function ordered(rows: List<Waiting>): List<Waiting> {
 function missing(headers: Headers, key: InstanceKey): NodeId | null {
     for (let i: uint32 = 0; ; i += 1) {
         const term = headers.types().calculation(key.declaration(), i);
-        if (term === null) return null;
-        if (headers.calculated(term.site, key.owner, key.actuals.domain) === null) return new Id<Node>(term.site);
+        if (term === null) {return null;}
+        if (headers.calculated(term.site, key.owner, key.actuals.domain) === null) {return new Id<Node>(term.site);}
     }
 }

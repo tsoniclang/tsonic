@@ -56,11 +56,11 @@ function addListener(socket, eventName, listener, deliver) {
     const token = { socket, eventName, handler: null, call: keep(listener) };
     token.handler = event => {
         const once = eventName === "open" || eventName === "close";
-        if (once) detach(token);
+        if (once) {detach(token);}
         try {
             deliver(token.call, event);
         } finally {
-            if (once) token.call.end();
+            if (once) {token.call.end();}
         }
     };
     socket.addEventListener(eventName, token.handler);
@@ -73,8 +73,8 @@ export function nativeWebSocketOnOpen(socket, listener) {
 
 export function nativeWebSocketOnMessage(socket, listener) {
     return addListener(socket, "message", listener, (call, { data }) => {
-        if (typeof data === "string") call(true, data, new Uint8Array(0));
-        else call(false, "", new Uint8Array(data));
+        if (typeof data === "string") {call(true, data, new Uint8Array(0));}
+        else {call(false, "", new Uint8Array(data));}
     });
 }
 
@@ -91,6 +91,6 @@ export function nativeWebSocketOnClose(socket, listener) {
 }
 
 export function nativeWebSocketRemove(token) {
-    if (token.socket !== null) detach(token);
+    if (token.socket !== null) {detach(token);}
     token.call.end();
 }

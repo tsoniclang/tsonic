@@ -20,11 +20,11 @@ export type { Retained };
 export function wholeEnd(code: Verified, id: ActionId): SlotId | null {
     const action = code.action(id);
     const work = action.work;
-    if (!is<RunEnd>(work) || !is<Impossible>(action.failure)) return null;
+    if (!is<RunEnd>(work) || !is<Impossible>(action.failure)) {return null;}
     const end = code.release(work.step);
-    if (!is<Always>(end.when)) return null;
+    if (!is<Always>(end.when)) {return null;}
     const slot = wholeSlot(code.body, end.place);
-    if (slot === null) return null;
+    if (slot === null) {return null;}
     const row = code.body.slot(slot);
     return row.content.owned() && row.type.same(end.type) ? slot : null;
 }
@@ -39,8 +39,8 @@ export class Projection {
     constructor(program: Program, scope: BodyList | Selection, body: uint32, retained: List<Retained>) {
         const bodies: borrow<BodyList> = is<BodyList>(scope) ? scope : scope.bodies;
         const code = bodies.code(program, body);
-        if (is<BodyList>(scope) || !scope.index.body(body)) this.actions = new Actions(program, code, retained, null);
-        else this.actions = new Actions(program, code, retained, scope);
+        if (is<BodyList>(scope) || !scope.index.body(body)) {this.actions = new Actions(program, code, retained, null);}
+        else {this.actions = new Actions(program, code, retained, scope);}
         this.bits = new Flags(code, this.actions);
         this.regions = new Regions(code, this.actions, this.bits);
     }

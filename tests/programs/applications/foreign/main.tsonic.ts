@@ -4,7 +4,7 @@ import { print } from "./console.js";
 class R { n: int32; next: R[]; constructor(n: int32) { this.n = n; this.next = []; } value(): int32 { return this.n; } @drop end(this: mut<R>): void { print(`end ${this.n}`); } }
 class Plain { n: int32; constructor(n: int32) { this.n = n; } value(): int32 { return this.n; } @drop end(this: mut<Plain>): void { print(`plain ${this.n}`); } }
 
-function each(rows: string[], f: (x: string) => void): void { for (const row of rows) f(row); }
+function each(rows: string[], f: (x: string) => void): void { for (const row of rows) {f(row);} }
 function owned1(x: owned<int32[]>): uint32 { return x.len(); }
 function seen(x: Slice<int32>): int32 { return x[0]; }
 function names(): string[] { return ["one", "two"]; }

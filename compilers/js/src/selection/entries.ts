@@ -27,7 +27,7 @@ class Visible {
     }
 
     add(this: mut<Visible>, type: TypeId): void {
-        if (this.seen.at(type.position) !== 0) return;
+        if (this.seen.at(type.position) !== 0) {return;}
         this.seen.replace(type.position, 1);
         this.open.append(type.position);
     }
@@ -35,7 +35,7 @@ class Visible {
     fields(this: mut<Visible>, program: Program, shape: ObjectShape): void {
         for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
             const field = program.field(program.at(shape.fields, i));
-            if (!field.restricted) this.add(field.type);
+            if (!field.restricted) {this.add(field.type);}
         }
     }
 
@@ -44,7 +44,7 @@ class Visible {
         if (is<ObjectShape>(shape) && shape.form === null) {
             this.fields(program, shape);
         } else if (is<UnionShape>(shape)) {
-            for (let position: uint32 = 0; position < shape.count; position += 1) this.add(program.types.alternative(type, position));
+            for (let position: uint32 = 0; position < shape.count; position += 1) {this.add(program.types.alternative(type, position));}
         } else if (is<FunctionShape>(shape)) {
             for (let position: uint32 = 0; position < program.types.parameterCount(type); position += 1) {
                 this.add(program.types.parameterType(type, position));
@@ -54,21 +54,21 @@ class Visible {
     }
 
     private parts(this: mut<Visible>, program: Program, type: TypeId, shape: Shape): void {
-        if (is<ArrayShape>(shape)) this.add(shape.element);
-        else if (is<ListShape>(shape)) this.add(shape.element);
-        else if (is<SliceShape>(shape)) this.add(shape.element);
+        if (is<ArrayShape>(shape)) {this.add(shape.element);}
+        else if (is<ListShape>(shape)) {this.add(shape.element);}
+        else if (is<SliceShape>(shape)) {this.add(shape.element);}
         else if (is<ResourceShape>(shape) && produces(program.types.kind(type))) {
             const payload = shape.payload;
-            if (payload !== null) this.add(payload);
-        } else this.several(program, type, shape);
+            if (payload !== null) {this.add(payload);}
+        } else {this.several(program, type, shape);}
     }
 
     // A union with a member that is stored beside its value, or null.
     marked(this: mut<Visible>, program: Program, layout: Layout): TypeId | null {
         for (let next: uint32 = 0; next < this.open.count(); next += 1) {
             const type = new Id<TypeRow>(this.open.at(next));
-            if (!layout.shapes.closed(type)) continue;
-            if (layout.shapes.tagged(type)) return type;
+            if (!layout.shapes.closed(type)) {continue;}
+            if (layout.shapes.tagged(type)) {return type;}
             this.parts(program, type, layout.shapes.at(type));
         }
         return null;
@@ -78,7 +78,7 @@ class Visible {
 // A class can hide its representation. Its transparent fields must pass
 // the same test as an entry before they can be described to a caller.
 export function opaque(program: Program, layout: Layout, shape: ObjectShape): boolean {
-    if (shape.form === null) return false;
+    if (shape.form === null) {return false;}
     let visible = new Visible(program.types.count());
     visible.fields(program, shape);
     return visible.marked(program, layout) !== null;
@@ -106,7 +106,7 @@ export class TakeBack {
         this.entry = receiver.entry;
         this.parameter = receiver.parameter;
         let parts = createList<string>();
-        for (let i: uint32 = 0; i < rowCount(path); i += 1) appendRow(parts, rowAt(path, i));
+        for (let i: uint32 = 0; i < rowCount(path); i += 1) {appendRow(parts, rowAt(path, i));}
         this.path = move(parts);
     }
 }
@@ -115,11 +115,11 @@ export class TakeBack {
 function component(program: Program, owner: TypeId, part: TypeEdge): string | null {
     const kind = program.types.kind(owner);
     const path = part.path;
-    if (is<DeliveryPart>(path)) return kind.same(kindTask) ? "delivery" : "item";
-    if (!part.owned) return null;
-    if (is<ArmPart>(path)) return textOfType(program, part.type);
+    if (is<DeliveryPart>(path)) {return kind.same(kindTask) ? "delivery" : "item";}
+    if (!part.owned) {return null;}
+    if (is<ArmPart>(path)) {return textOfType(program, part.type);}
     if (is<ArgumentPart>(path)) {
-        if (kind.same(kindList) || kind.same(kindArray)) return "element";
+        if (kind.same(kindList) || kind.same(kindArray)) {return "element";}
     }
     if (is<FieldPart>(path) && kind.same(kindRecord)) {
         return concat("field:", program.types.fieldName(owner, path.position));
@@ -144,7 +144,7 @@ export class Receivers {
             const signature = program.instance(rowAt(selection.entries, i - 1).instance).signature;
             for (let j = signature.inputs.count; j !== 0; j -= 1) {
                 const input = program.input(program.at(signature.inputs, j - 1));
-                if (!input.content.owned()) continue;
+                if (!input.content.owned()) {continue;}
                 const key = input.type.position;
                 appendRow(this.inputs, new Receiver(i - 1, j - 1, this.heads.at(key)));
                 this.heads.replace(key, rowCount(this.inputs));
@@ -154,7 +154,7 @@ export class Receivers {
 
     private collect(type: TypeId, path: mut<List<string>>, rows: mut<List<TakeBack>>): TypeId | null {
         const contents: borrow<TypeContents> = this.selection.contents;
-        if (!this.selection.hasDuty(type)) return null;
+        if (!this.selection.hasDuty(type)) {return null;}
         const first = this.heads.at(type.position);
         if (first !== 0) {
             for (let i = first; i !== 0; ) {
@@ -166,15 +166,15 @@ export class Receivers {
         }
         const kind = this.program.types.kind(type);
         if (!produces(kind) && !kind.same(kindList) && !kind.same(kindArray)
-            && !kind.same(kindRecord) && !kind.same(kindUnion)) return type;
+            && !kind.same(kindRecord) && !kind.same(kindUnion)) {return type;}
         for (let at = contents.first(type); at !== 0; at = contents.next(at)) {
             const part = contents.edge(at);
             const name = component(this.program, type, part);
-            if (name === null) continue;
+            if (name === null) {continue;}
             appendRow(path, name);
             const missing = this.collect(part.type, path, rows);
             popRow(path);
-            if (missing !== null) return missing;
+            if (missing !== null) {return missing;}
         }
         return null;
     }
@@ -192,10 +192,10 @@ export class Receivers {
             const text = concat("Code outside cannot tell the members of ", concat(textOfType(this.program, found), " apart"));
             return new Refusal(codeExport, text, siteOf(this.program, entry.origin));
         }
-        if (!signature.content.owned()) return null;
+        if (!signature.content.owned()) {return null;}
         let path = createList<string>();
         const missing = this.collect(signature.result, path, rows);
-        if (missing === null) return null;
+        if (missing === null) {return null;}
         const message = concat("No selected export takes back an owned ", textOfType(this.program, missing));
         return new Refusal(codeExport, message, siteOf(this.program, entry.origin));
     }

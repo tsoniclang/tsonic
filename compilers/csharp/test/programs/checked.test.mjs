@@ -17,14 +17,14 @@ function trace({source, trace, code, error}) {
     execFileSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],options);
     execFileSync("dotnet",["build","Example.csproj","-c","Release","--no-restore","--disable-build-servers"],options);
     const run = spawnSync("dotnet",["bin/Release/net11.0/Example.dll"],{...options,timeout:15000});
-    if (run.error) throw run.error;
+    if (run.error) {throw run.error;}
     assert.equal(run.status,code,run.stderr);
-    if (error) assert.ok(run.stderr.includes(error),run.stderr);
-    else assert.equal(run.stderr,"");
+    if (error) {assert.ok(run.stderr.includes(error),run.stderr);}
+    else {assert.equal(run.stderr,"");}
     assert.equal(readFileSync(join(cwd,"trace"),"utf8"),trace);
 }
 
-for (const sample of shutdown) test("shutdown " + sample.name, () => trace(sample));
+for (const sample of shutdown) {test("shutdown " + sample.name, () => trace(sample));}
 
 // The child cannot complete on its own. A waiting close would time out.
 // The iterator's failure bypasses the enclosing source catch during close.

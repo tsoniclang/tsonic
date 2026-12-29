@@ -26,7 +26,7 @@ export async function runClient(folder, provider) {
         providers.push(["globals-csharp", process.env.TSONIC_GLOBALS_CSHARP ?? join(dirname(provider), "../js/native")]);
     } else if (name === "@tsonic/globals-csharp") {
         providers.push(["globals-csharp", provider]);
-    } else throw new Error("Unknown C# client provider " + name);
+    } else {throw new Error("Unknown C# client provider " + name);}
     installProviders(folder, providers);
     const steps = [
         ["dotnet","restore","Example.csproj","--disable-parallel"],
@@ -35,7 +35,7 @@ export async function runClient(folder, provider) {
     ];
     for (const step of steps) {
         const result = await run(folder, step);
-        if (result.code !== 0) return {...result, ok:false, buildCode:result.code, code:"build"};
+        if (result.code !== 0) {return {...result, ok:false, buildCode:result.code, code:"build"};}
     }
     const command = ["dotnet","bin/Release/net11.0/Example.dll"];
     return {...await run(folder, command), ok:true, command};

@@ -14,7 +14,7 @@ for (const [field, problem] of [
     ["private hidden: int32;", null],
     ["sum: int32;", /field Meter\.sum needs Int32 in Mojo, found UInt32/],
     ["absent: uint32;", /struct Meter has no public field absent/],
-]) test("a native field declaration with " + field, () => {
+]) {test("a native field declaration with " + field, () => {
     const at = placed("meter " + field.replaceAll(/[^a-z0-9]/g, "_"),
         "test/command/natives", [greeter], "src/clock.ts", text => text.replace("class Meter {", "class Meter {\n    " + field));
     const { code, errors } = run(at, "build");
@@ -23,7 +23,7 @@ for (const [field, problem] of [
         assert.match(errors, /src\/clock\.ts:8:5 MOJO_LINK /);
         assert.match(errors, problem);
     }
-});
+});}
 
 test("two public roots retain their aliases of one defining function", () => {
     const at = exporting("aliases", { "src/left.ts": ["first"], "src/right.ts": ["second"] });
@@ -38,7 +38,7 @@ test("two public roots retain their aliases of one defining function", () => {
     assert.equal(a.symbol, b.symbol);
 });
 
-for (const kind of ["record", "dependency", "package"]) test("check and build protect a linked Mojo " + kind, () => {
+for (const kind of ["record", "dependency", "package"]) {test("check and build protect a linked Mojo " + kind, () => {
     const packages = kind === "dependency" ? [greeter] : [];
     const at = placed("input-" + kind, kind === "dependency" ? "test/command/natives" : "test/command/hello", packages);
     const first = run(at, "build");
@@ -64,7 +64,7 @@ for (const kind of ["record", "dependency", "package"]) test("check and build pr
         assert.match(errors, /FILE04 .* is in this folder, and the build uses it/);
         assert.equal(readFileSync(join(output, "manifest.json"), "utf8"), original);
     }
-});
+});}
 
 test("a public field uses the arguments of its generic native struct", () => {
     const at = placed("public items", "test/command/types", [], "src/box.ts", text => text.replace("private items:", "items:"));
@@ -161,7 +161,7 @@ export declare class Meter { constructor(n: uint32); total(): uint32; }
     assert.equal(out, "end 42\n");
 });
 
-for (const index of [0, 1]) test("a returned loan names input " + index + " even when both types match", () => {
+for (const index of [0, 1]) {test("a returned loan names input " + index + " even when both types match", () => {
     const at = placed("origin-" + index, "test/command/hello", []);
     const names = ["first", "second"];
     writeFileSync(join(at, "src/main.ts"), [
@@ -183,9 +183,9 @@ export declare function pick(first: string, second: string): borrow<string, ${na
             "def pick(first: String, second: String) -> ref[" + name + "] String:\n    return " + name + "\n");
         const { code, errors } = run(at, "check");
         assert.equal(code, i === index ? 0 : 1, errors);
-        if (i !== index) assert.match(errors, /src\/main\.ts:4:20 MOJO_LINK .*another pick/);
+        if (i !== index) {assert.match(errors, /src\/main\.ts:4:20 MOJO_LINK .*another pick/);}
     }
-});
+});}
 
 function writeToken(at) {
     writeFileSync(join(at, "src/token.ts"), `import { attr, native } from "lang:attributes";
@@ -406,7 +406,7 @@ ${mixed ? `        try:
 `;
 }
 
-for (const mixed of [false, true]) test("native suppliers end once " + (mixed ? "beside local alternatives" : "without local alternatives"), () => {
+for (const mixed of [false, true]) {test("native suppliers end once " + (mixed ? "beside local alternatives" : "without local alternatives"), () => {
     const source = incomingOnly + (mixed ? localSuppliers : "");
     const accepted = mixed ? ["apply", "read", "nested", "local"] : ["apply", "read"];
     const { projects: [project] } = projectsOf({ source, library: true, accepted });
@@ -428,7 +428,7 @@ for (const mixed of [false, true]) test("native suppliers end once " + (mixed ? 
         assert.equal(result.code, 0, result.errors);
         assert.deepEqual(result.out.trim().split("\n"), expected);
     }
-});
+});}
 
 test("a purely local function type has no native record or number test", () => {
     const source = incomingOnly.replace("export function apply", "function apply").split("interface I")[0] +

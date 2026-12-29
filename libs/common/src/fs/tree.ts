@@ -41,7 +41,7 @@ function existing(path: string, follow: boolean): CopyEntry | null {
 
 function copyFile(from: string, to: string, source: CopyEntry, timestamps: boolean): void {
     copyContents(from, to);
-    if (timestamps) changeTimes(to, source.times, true);
+    if (timestamps) {changeTimes(to, source.times, true);}
 }
 
 class Enter {
@@ -72,13 +72,13 @@ function parent(path: string): string {
     let end = path.textEnd();
     while (end.compare(path.start()) !== 0) {
         const previous = end.previous();
-        if (previous === null || (previous.code() ?? 0) !== 47) break;
+        if (previous === null || (previous.code() ?? 0) !== 47) {break;}
         end = previous;
     }
-    if (end.compare(path.start()) === 0) return "/";
+    if (end.compare(path.start()) === 0) {return "/";}
     const name = path.slice(path.start(), end);
     const mark = name.findLast("/");
-    if (mark === null) return ".";
+    if (mark === null) {return ".";}
     return mark.compare(name.start()) === 0 ? "/" : name.slice(name.start(), mark);
 }
 
@@ -87,13 +87,13 @@ function child(folder: string, name: string): string {
 }
 
 export function linkTarget(folder: string, link: string, verbatim: boolean): string {
-    if (verbatim || link.startsWith("/")) return link;
+    if (verbatim || link.startsWith("/")) {return link;}
     let normalized: string[] = [];
     for (const part of child(folder, link).split("/")) {
-        if (part.isEmpty() || part === ".") continue;
+        if (part.isEmpty() || part === ".") {continue;}
         if (part === "..") {
-            if (normalized.len() !== 0) normalized.pop();
-        } else normalized.push(part);
+            if (normalized.len() !== 0) {normalized.pop();}
+        } else {normalized.push(part);}
     }
     return "/" + normalized.join("/");
 }
@@ -106,36 +106,36 @@ function checkParents(identity: string, path: string): void {
     let dir = parent(absolutePath(path));
     while (existing(dir, true) === null) {
         const next = parent(dir);
-        if (next === dir) throw new Error("ERR_FS_CP_EINVAL: Cannot resolve destination parent");
+        if (next === dir) {throw new Error("ERR_FS_CP_EINVAL: Cannot resolve destination parent");}
         dir = next;
     }
     dir = fullPath(dir);
     while (true) {
-        if (inspect(dir, true).identity === identity) cycle();
+        if (inspect(dir, true).identity === identity) {cycle();}
         const next = parent(dir);
-        if (next === dir) break;
+        if (next === dir) {break;}
         dir = next;
     }
 }
 
 export function shouldCopy(source: CopyEntry, destination: CopyEntry | null, policy: CopyPolicy): boolean {
-    if (source.kind === 1) throw new Error("ERR_FS_CP_FIFO_PIPE: Cannot copy a FIFO");
-    if (source.kind === 12) throw new Error("ERR_FS_CP_SOCKET: Cannot copy a socket");
+    if (source.kind === 1) {throw new Error("ERR_FS_CP_FIFO_PIPE: Cannot copy a FIFO");}
+    if (source.kind === 12) {throw new Error("ERR_FS_CP_SOCKET: Cannot copy a socket");}
     if (source.kind !== 4 && source.kind !== 8 && source.kind !== 10) {
         throw new Error("ERR_FS_CP_UNKNOWN: Unsupported file type");
     }
-    if (source.kind === 4 && !policy.recursive) throw new Error("ERR_FS_EISDIR: Directory requires recursion");
-    if (destination === null) return true;
+    if (source.kind === 4 && !policy.recursive) {throw new Error("ERR_FS_EISDIR: Directory requires recursion");}
+    if (destination === null) {return true;}
     if (source.identity === destination.identity) {
         throw new Error("ERR_FS_CP_EINVAL: Source and destination must not be the same");
     }
     if (source.kind === 4) {
-        if (destination.kind !== 4) throw new Error("ERR_FS_CP_DIR_TO_NON_DIR: Cannot overwrite a non-directory");
+        if (destination.kind !== 4) {throw new Error("ERR_FS_CP_DIR_TO_NON_DIR: Cannot overwrite a non-directory");}
         return true;
     }
-    if (destination.kind === 4) throw new Error("ERR_FS_CP_NON_DIR_TO_DIR: Cannot overwrite a directory");
-    if (policy.force) return true;
-    if (policy.errorOnExist) throw new Error("ERR_FS_CP_EEXIST: Target already exists");
+    if (destination.kind === 4) {throw new Error("ERR_FS_CP_NON_DIR_TO_DIR: Cannot overwrite a directory");}
+    if (policy.force) {return true;}
+    if (policy.errorOnExist) {throw new Error("ERR_FS_CP_EEXIST: Target already exists");}
     return false;
 }
 
@@ -149,9 +149,9 @@ class Traversal {
     }
 
     private expand(this: mut<Traversal>, item: Enter, source: CopyEntry, create: boolean): void {
-        if (create) makeFolder(item.to, false);
+        if (create) {makeFolder(item.to, false);}
         const target = inspect(item.to, true);
-        if (target.identity === source.identity || this.active.contains(target.identity)) cycle();
+        if (target.identity === source.identity || this.active.contains(target.identity)) {cycle();}
         this.active.insert(source.identity);
         this.active.insert(target.identity);
         this.pending.push(new Leave(item.to, source.identity, target.identity, create ? source.permissions : null));
@@ -164,11 +164,11 @@ class Traversal {
 
     private enter(this: mut<Traversal>, item: Enter, policy: CopyPolicy): void {
         const source = inspect(item.from, policy.links.follow);
-        if (this.active.contains(source.identity)) cycle();
+        if (this.active.contains(source.identity)) {cycle();}
         const target = existing(item.to, policy.links.follow);
-        if (!shouldCopy(source, target, policy)) return;
-        if (source.kind === 4 && this.active.len() === 0) checkParents(source.identity, item.to);
-        if (target === null) makeFolder(parent(item.to), true);
+        if (!shouldCopy(source, target, policy)) {return;}
+        if (source.kind === 4 && this.active.len() === 0) {checkParents(source.identity, item.to);}
+        if (target === null) {makeFolder(parent(item.to), true);}
         if (source.kind === 4) {
             this.expand(item, source, target === null);
             return;
@@ -177,11 +177,11 @@ class Traversal {
             const stored = readLink(item.from);
             const absolute = parent(absolutePath(item.from));
             const link = linkTarget(absolute, stored, policy.links.verbatim);
-            if (target !== null) removeFile(item.to);
+            if (target !== null) {removeFile(item.to);}
             makeLink(link, item.to);
             return;
         }
-        if (target !== null) removeFile(item.to);
+        if (target !== null) {removeFile(item.to);}
         copyFile(item.from, item.to, source, policy.timestamps);
     }
 
@@ -191,7 +191,7 @@ class Traversal {
             if (is<Enter>(item)) {
                 this.enter(item, policy);
             } else {
-                if (item.permissions !== null) changeMode(item.path, item.permissions);
+                if (item.permissions !== null) {changeMode(item.path, item.permissions);}
                 this.active.remove(item.source);
                 this.active.remove(item.destination);
             }

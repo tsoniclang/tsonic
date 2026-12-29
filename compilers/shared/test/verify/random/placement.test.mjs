@@ -5,10 +5,10 @@ import { compileClient } from "../../../bootstrap/client.mjs";
 
 test("Ticket places the test at Choose and keeps the request in its own frame", async () => {
     const api = await compileClient("test/verify/random/placement.tsonic.ts");
-    for (const failure of [false, true]) assert.equal(api.ticketPrefixes(failure), true);
-    for (const failure of [false, true]) for (const late of [false, true]) {
+    for (const failure of [false, true]) {assert.equal(api.ticketPrefixes(failure), true);}
+    for (const failure of [false, true]) {for (const late of [false, true]) {
         assert.equal(api.placedTicket(failure, late), true, JSON.stringify({failure, late}));
-    }
+    }}
 });
 
 const source = () => compileClient("src/index.ts", { roots: ["test/verify/random/placement.tsonic.ts"] });
@@ -27,7 +27,7 @@ async function runner() {
         api.nameModule(project, "entry.ts", "entry.ts", "entry.ts");
         api.addRoot(project, "app", "entry");
         const result = api.checkSource(project);
-        if (result.diagnostics.length) throw Error(result.diagnostics.map(d => d.code + "@" + d.site.start).join(","));
+        if (result.diagnostics.length) {throw Error(result.diagnostics.map(d => d.code + "@" + d.site.start).join(","));}
         assert.ok(result.program, JSON.stringify(result.issue ?? result.limit));
         return inspect(result.program);
     };
@@ -48,7 +48,7 @@ test("FirstStore is exact across branches, loop visits, moves and a failed old e
     ]) {
         try {
             const actual = trace(text, stores);
-            if (actual !== expected) failures.push({text, expected, actual});
+            if (actual !== expected) {failures.push({text, expected, actual});}
         } catch (error) { failures.push({text, error: String(error)}); }
     }
     assert.deepEqual(failures, []);
@@ -102,7 +102,7 @@ test("only a supplying read of an unchanged destination can give storage at Repl
     for (const [text, expected] of cases) {
         try {
             const actual = trace(text);
-            if (actual !== expected) failures.push({text, expected, actual});
+            if (actual !== expected) {failures.push({text, expected, actual});}
         } catch (error) { failures.push({text, error: String(error)}); }
     }
     assert.deepEqual(failures, []);
@@ -123,7 +123,7 @@ test("a later part from the destination blocks just its own prefix, a finished o
         ['s=`${s}.`', "[join:copy copy+ ]"],
         ['s=s+(s===""?"":", ")+"item"', "[join:copy copy+ ]"],
     ];
-    for (const [statement, expected] of checks) assert.equal(text(statement), expected, statement);
+    for (const [statement, expected] of checks) {assert.equal(text(statement), expected, statement);}
     const pair = body => trace('export function f(x:mut<{s:string,t:string}>):void { ' + body + '; }');
     assert.equal(pair('x.s+=x.s'), "[join:copy copy ]");
     assert.equal(pair('x.s+=x.t'), "[join:copy copy+ ]");
@@ -158,8 +158,8 @@ test("walks preserve point numbers and comparisons keep their immediate obligati
     assert.equal(api.distinctQuestions(), true);
     assert.equal(api.sameVisits(), true);
     assert.throws(() => api.unrecordedPredecessors(), /Unrecorded predecessors/);
-    for (const count of [1, 2, 20_000]) assert.equal(api.comparisonChain(count), true);
-    for (const same of [true, false]) assert.equal(api.comparisonCycle(same), true);
+    for (const count of [1, 2, 20_000]) {assert.equal(api.comparisonChain(count), true);}
+    for (const same of [true, false]) {assert.equal(api.comparisonCycle(same), true);}
 });
 
 test("straight copies settle only the requested pairs and their defining transfers", async () => {
@@ -188,13 +188,13 @@ test("ownership charges a scope end or lost result before any journal change", a
     const trace = await runner();
     trace("export function f(): int32 { { const a = 1; const b = 2; } return 3; }", () => true);
     const { chargeEnd } = await client;
-    for (const loss of [false, true]) for (const part of [false, true]) {
+    for (const loss of [false, true]) {for (const part of [false, true]) {
         const cost = (loss ? 1 : 2) + Number(part);
         for (let left = 0; left < cost; left++) {
             assert.equal(chargeEnd(left, loss, part, 0), true, JSON.stringify({ left, loss, part }));
         }
         assert.equal(chargeEnd(cost, loss, part, cost), true, JSON.stringify({ cost, loss, part }));
-    }
+    }}
 });
 
 test("the failed root end of a constructor input releases the receiver exactly once", async () => {

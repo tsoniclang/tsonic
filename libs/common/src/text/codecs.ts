@@ -31,7 +31,7 @@ export class TextEncoder {
         bytes.reserve(4);
         for (const c of text) {
             const width = utf8Width(c.code);
-            if (destination.len() - written < width) break;
+            if (destination.len() - written < width) {break;}
             bytes.clear();
             addUtf8(bytes, c.code);
             for (const b of bytes) {
@@ -68,9 +68,9 @@ function encoding(label: string): string {
 type Bytes = Utf8State | Utf16State | LegacyDecoder | null;
 
 function state(encoding: string, fatal: boolean): Bytes {
-    if (encoding === "utf-8") return new Utf8State();
-    if (encoding === "windows-1252") return null;
-    if (encoding === "utf-16le" || encoding === "utf-16be") return new Utf16State();
+    if (encoding === "utf-8") {return new Utf8State();}
+    if (encoding === "windows-1252") {return null;}
+    if (encoding === "utf-16le" || encoding === "utf-16be") {return new Utf16State();}
     return new LegacyDecoder(encoding, fatal);
 }
 
@@ -127,7 +127,7 @@ export class TextDecoder {
             try {
                 return this.bytes.decode(input, stream);
             } catch (error) {
-                if (!error.message.startsWith("ERR_ENCODING_INVALID_ENCODED_DATA:")) throw move(error);
+                if (!error.message.startsWith("ERR_ENCODING_INVALID_ENCODED_DATA:")) {throw move(error);}
                 throw new Error("ERR_ENCODING_INVALID: Invalid encoded data");
             }
         }
@@ -143,15 +143,15 @@ export class TextDecoder {
         try {
             if (is<Utf8State>(this.bytes)) {
                 decodeUtf8(this.bytes, input, this.fatal, out);
-                if (!stream) finishUtf8(this.bytes, this.fatal, out);
+                if (!stream) {finishUtf8(this.bytes, this.fatal, out);}
             } else if (is<Utf16State>(this.bytes)) {
                 decodeUtf16(this.bytes, input, this.encoding === "utf-16be", this.fatal, out);
-                if (!stream) finishUtf16(this.bytes, this.fatal, out);
-            } else decodeWindows1252(input, out);
+                if (!stream) {finishUtf16(this.bytes, this.fatal, out);}
+            } else {decodeWindows1252(input, out);}
 
             this.started = stream && (this.started || out.len() !== 0);
             const text = fromBytes(out.slice(contentStart(out, strip)));
-            if (text === null) throw new Error("ERR_ENCODING_INVALID: Invalid decoder output");
+            if (text === null) {throw new Error("ERR_ENCODING_INVALID: Invalid decoder output");}
             return text;
         } catch (error) {
             this.bytes = state(this.encoding, this.fatal);

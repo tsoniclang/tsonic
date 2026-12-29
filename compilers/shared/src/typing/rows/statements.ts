@@ -71,9 +71,9 @@ export class UnpackingList implements ImplicitlyCopyable {
     // How many locals it fills.
     filled(): uint32 {
         let count = this.parts.count;
-        if (this.counted) count += 1;
-        if (this.parts.skips) count += 1;
-        if (this.parts.rest) count += 1;
+        if (this.counted) {count += 1;}
+        if (this.parts.skips) {count += 1;}
+        if (this.parts.rest) {count += 1;}
         return count;
     }
 }
@@ -330,26 +330,26 @@ export type Action = Sequence | Declaration | Store | Settling | Update | Extend
 
 // The selected place of a write, including the single selection of a compound write.
 export function assigned(action: Store | Settling | Update | Extend | Combine): ExpressionId {
-    if (is<Store>(action)) return action.target;
-    if (is<Settling>(action)) return action.store.target;
-    if (is<Update>(action)) return action.target;
-    if (is<Extend>(action)) return action.target;
+    if (is<Store>(action)) {return action.target;}
+    if (is<Settling>(action)) {return action.store.target;}
+    if (is<Update>(action)) {return action.target;}
+    if (is<Extend>(action)) {return action.target;}
     return action.target;
 }
 
 // The value that a simple statement evaluates last, or null for one that contains statements or leaves its scope.
 export function installed(action: Action): ExpressionId | null {
-    if (is<Declaration>(action)) return action.initializer;
-    if (is<Store>(action)) return action.value;
-    if (is<Settling>(action)) return action.store.value;
-    if (is<Update>(action)) return action.value;
-    if (is<Extend>(action)) return action.value;
-    if (is<Yielding>(action)) return action.value;
-    if (is<Combine>(action)) return action.call;
-    if (is<Evaluation>(action)) return action.expression;
-    if (is<Unpacking>(action)) return action.source;
-    if (is<UnpackingList>(action)) return action.source;
-    if (is<Splitting>(action)) return action.call;
+    if (is<Declaration>(action)) {return action.initializer;}
+    if (is<Store>(action)) {return action.value;}
+    if (is<Settling>(action)) {return action.store.value;}
+    if (is<Update>(action)) {return action.value;}
+    if (is<Extend>(action)) {return action.value;}
+    if (is<Yielding>(action)) {return action.value;}
+    if (is<Combine>(action)) {return action.call;}
+    if (is<Evaluation>(action)) {return action.expression;}
+    if (is<Unpacking>(action)) {return action.source;}
+    if (is<UnpackingList>(action)) {return action.source;}
+    if (is<Splitting>(action)) {return action.call;}
     return is<Relaying>(action) ? action.source : null;
 }
 

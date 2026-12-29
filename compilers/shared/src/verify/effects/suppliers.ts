@@ -15,7 +15,7 @@ function holder(rows: BodyRows, id: PlaceId): SlotId | null {
     const place = rows.places.at(id);
     for (let position: uint32 = 0; position < place.steps.count; position += 1) {
         const step: Step = rows.steps.at(rows.pool.at(place.steps, position));
-        if (is<TargetStep>(step)) return null;
+        if (is<TargetStep>(step)) {return null;}
     }
     const root = place.root;
     return is<Id<Slot>>(root) ? root : null;
@@ -39,15 +39,15 @@ function source(rows: BodyRows, fillers: Fillers, slot: SlotId): ClosureBuild | 
     let at = slot;
     for (let step: uint32 = 0; step < rows.slots.count(); step += 1) {
         const operation = fillers.only(at);
-        if (operation === null) return null;
-        if (is<ClosureBuild | Call>(operation)) return operation;
+        if (operation === null) {return null;}
+        if (is<ClosureBuild | Call>(operation)) {return operation;}
         let next: Taken | null = null;
-        if (is<Write>(operation)) next = operation.value;
-        else if (is<Copy>(operation)) next = wholeSlot(rows, operation.place);
-        else if (is<Move>(operation)) next = wholeSlot(rows, operation.place);
-        else if (is<Borrow>(operation)) next = wholeSlot(rows, operation.place) ?? target(rows, operation.place);
-        if (next === null) return null;
-        if (is<Id<Constant>>(next)) return next;
+        if (is<Write>(operation)) {next = operation.value;}
+        else if (is<Copy>(operation)) {next = wholeSlot(rows, operation.place);}
+        else if (is<Move>(operation)) {next = wholeSlot(rows, operation.place);}
+        else if (is<Borrow>(operation)) {next = wholeSlot(rows, operation.place) ?? target(rows, operation.place);}
+        if (next === null) {return null;}
+        if (is<Id<Constant>>(next)) {return next;}
         at = next;
     }
     return null;
@@ -75,7 +75,7 @@ export class Suppliers {
     // not known.
     of(slot: SlotId): ClosureBuild | ConstantId | EvaluationTarget | null {
         const value = source(this.rows, this.fillers, slot);
-        if (!is<Call>(value)) return value;
+        if (!is<Call>(value)) {return value;}
         const target = value.target;
         return is<EvaluationTarget>(target) ? target : null;
     }
@@ -86,11 +86,11 @@ export class Suppliers {
         let at = slot;
         for (let step: uint32 = 0; step < this.rows.slots.count(); step += 1) {
             const row: Slot = this.rows.slots.at(at);
-            if (row.content.owned()) return is<CaptureSlot>(row.role) ? null : at;
+            if (row.content.owned()) {return is<CaptureSlot>(row.role) ? null : at;}
             const loan = this.fillers.lent(at);
-            if (loan === null) return null;
+            if (loan === null) {return null;}
             const next = holder(this.rows, loan.place) ?? behind(this.rows, loan.place);
-            if (next === null) return null;
+            if (next === null) {return null;}
             at = next;
         }
         return null;
@@ -100,13 +100,13 @@ export class Suppliers {
     parts(slot: SlotId): IdList<Slot> {
         let found = new IdList<Slot>();
         const loan = this.fillers.lent(slot);
-        if (loan === null) return move(found);
+        if (loan === null) {return move(found);}
         const place = this.rows.places.at(loan.place);
         const root = place.root;
-        if (is<Id<Slot>>(root)) found.append(root);
+        if (is<Id<Slot>>(root)) {found.append(root);}
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
             const index = indexOf(this.rows.steps.at(this.rows.pool.at(place.steps, position)));
-            if (index !== null) found.append(index);
+            if (index !== null) {found.append(index);}
         }
         return move(found);
     }

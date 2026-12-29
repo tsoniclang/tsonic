@@ -8,11 +8,11 @@ export class Float8 implements Plain, Copy {
     }
 
     static from(value: float32): Float8 {
-        if (value !== value) return new Float8(127);
+        if (value !== value) {return new Float8(127);}
         const negative = value < 0 || (value === 0 && 1 / value < 0);
         const sign: uint8 = negative ? 128 : 0;
         const magnitude = negative ? -value : value;
-        if (magnitude >= 448) return new Float8(sign | 126);
+        if (magnitude >= 448) {return new Float8(sign | 126);}
 
         // In units of the smallest subnormal, a normal has four significant bits.
         let scaled = magnitude * 512;
@@ -23,7 +23,7 @@ export class Float8 implements Plain, Copy {
         }
         let digits = uint8(scaled);
         const fraction = scaled - float32(digits);
-        if (fraction > 0.5 || (fraction === 0.5 && (digits & 1) !== 0)) digits += 1;
+        if (fraction > 0.5 || (fraction === 0.5 && (digits & 1) !== 0)) {digits += 1;}
         return new Float8(sign | (base + digits));
     }
 
@@ -36,7 +36,7 @@ export class Float8 implements Plain, Copy {
         }
         let exponent = code >> 3;
         let digits = code & 7;
-        if (exponent > 0) digits += 8;
+        if (exponent > 0) {digits += 8;}
         let result = float32(digits) / 512;
         while (exponent > 1) {
             result *= 2;

@@ -14,7 +14,7 @@ export class TextEncoder {
     encodeInto(text: string, destination: mut<Slice<uint8>>): TextEncodeIntoResult {
         const counts = new CommonEncoder().encodeInto(text, destination);
         const end = text.at8(counts.written);
-        if (end === null) throw new Error("Encoder split a character");
+        if (end === null) {throw new Error("Encoder split a character");}
         return new TextEncodeIntoResult(text.offset16(end), counts.written);
     }
 }

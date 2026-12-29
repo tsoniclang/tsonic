@@ -45,9 +45,9 @@ function rows(): SafeFunction[] {
 
 // Whether a call of this function needs no acknowledgement. With another version of Mojo the list says nothing.
 export function needsNothing(module: string, signature: string, version: string): boolean {
-    if (scalarKeep(module, signature, version)) return true;
-    if (version !== pinned) return false;
-    for (const row of rows()) if (row.module === module && row.signature === signature) return true;
+    if (scalarKeep(module, signature, version)) {return true;}
+    if (version !== pinned) {return false;}
+    for (const row of rows()) {if (row.module === module && row.signature === signature) {return true;}}
     return false;
 }
 
@@ -57,12 +57,12 @@ export function needsNothing(module: string, signature: string, version: string)
 // forms below are selected only at width one. A different overload,
 // even of a reviewed name, supplies no evidence.
 export function independent(module: string, signature: string, version: string): boolean {
-    if (scalarKeep(module, signature, version)) return true;
-    if (version !== pinned) return false;
-    if (module === "std.math.uutils") return unsignedArithmetic(signature);
-    if (module !== "std.math.math") return false;
+    if (scalarKeep(module, signature, version)) {return true;}
+    if (version !== pinned) {return false;}
+    if (module === "std.math.uutils") {return unsignedArithmetic(signature);}
+    if (module !== "std.math.math") {return false;}
     for (const name of ["sqrt", "rsqrt", "recip"]) {
-        if (signature === `def ${name}[dtype: DType, width: SIMDLength, //](x: SIMD[dtype, width]) -> SIMD[dtype, width]`) return true;
+        if (signature === `def ${name}[dtype: DType, width: SIMDLength, //](x: SIMD[dtype, width]) -> SIMD[dtype, width]`) {return true;}
     }
     const floating = [
         "exp2", "exp", "log", "log2", "erf", "tanh", "acos", "asin",
@@ -71,46 +71,46 @@ export function independent(module: string, signature: string, version: string):
         "gamma", "j0", "j1", "y0", "y1", "ulp",
     ];
     for (const name of floating) {
-        if (signature === `def ${name}[dtype: DType, width: SIMDLength, //](x: SIMD[dtype, width]) -> SIMD[dtype, width] where dtype.is_floating_point()`) return true;
+        if (signature === `def ${name}[dtype: DType, width: SIMDLength, //](x: SIMD[dtype, width]) -> SIMD[dtype, width] where dtype.is_floating_point()`) {return true;}
     }
-    if (signature === "def ldexp[dtype: DType, width: SIMDLength, //](x: SIMD[dtype, width], exp: SIMD[.int32, width]) -> SIMD[dtype, width] where dtype.is_floating_point()") return true;
-    if (signature === "def copysign[dtype: DType, width: SIMDLength, //](magnitude: SIMD[dtype, width], sign: SIMD[dtype, width]) -> SIMD[dtype, width]") return true;
-    if (signature === "def fma[dtype: DType, width: SIMDLength, //](a: SIMD[dtype, width], b: SIMD[dtype, width], c: SIMD[dtype, width]) -> SIMD[dtype, width]") return true;
-    if (signature === "def atan2[dtype: DType, width: SIMDLength, //](y: SIMD[dtype, width], x: SIMD[dtype, width]) -> SIMD[dtype, width] where dtype.is_floating_point()") return true;
+    if (signature === "def ldexp[dtype: DType, width: SIMDLength, //](x: SIMD[dtype, width], exp: SIMD[.int32, width]) -> SIMD[dtype, width] where dtype.is_floating_point()") {return true;}
+    if (signature === "def copysign[dtype: DType, width: SIMDLength, //](magnitude: SIMD[dtype, width], sign: SIMD[dtype, width]) -> SIMD[dtype, width]") {return true;}
+    if (signature === "def fma[dtype: DType, width: SIMDLength, //](a: SIMD[dtype, width], b: SIMD[dtype, width], c: SIMD[dtype, width]) -> SIMD[dtype, width]") {return true;}
+    if (signature === "def atan2[dtype: DType, width: SIMDLength, //](y: SIMD[dtype, width], x: SIMD[dtype, width]) -> SIMD[dtype, width] where dtype.is_floating_point()") {return true;}
     for (const name of ["hypot", "scalb"]) {
-        if (signature === `def ${name}[dtype: DType, width: SIMDLength, //](arg0: SIMD[dtype, width], arg1: SIMD[dtype, width]) -> SIMD[dtype, width] where dtype.is_floating_point()`) return true;
+        if (signature === `def ${name}[dtype: DType, width: SIMDLength, //](arg0: SIMD[dtype, width], arg1: SIMD[dtype, width]) -> SIMD[dtype, width] where dtype.is_floating_point()`) {return true;}
     }
-    if (signature === "def remainder[dtype: DType, width: SIMDLength, //](x: SIMD[dtype, width], y: SIMD[dtype, width]) -> SIMD[dtype, width] where dtype.is_floating_point()") return true;
-    if (signature === "def clamp[dtype: DType, width: SIMDLength, //](val: SIMD[dtype, width], lower_bound: SIMD[dtype, width], upper_bound: SIMD[dtype, width]) -> SIMD[dtype, width]") return true;
+    if (signature === "def remainder[dtype: DType, width: SIMDLength, //](x: SIMD[dtype, width], y: SIMD[dtype, width]) -> SIMD[dtype, width] where dtype.is_floating_point()") {return true;}
+    if (signature === "def clamp[dtype: DType, width: SIMDLength, //](val: SIMD[dtype, width], lower_bound: SIMD[dtype, width], upper_bound: SIMD[dtype, width]) -> SIMD[dtype, width]") {return true;}
     // math.mojo 1363–1579, 2694–3014 and 3492–3621. Integer
     // arithmetic with local temporaries and constant lookup tables.
     for (const name of ["align_down", "align_up"]) {
-        if (signature === `def ${name}[dtype: DType, width: SIMDLength, //](value: SIMD[dtype, width], alignment: SIMD[dtype, width]) -> SIMD[dtype, width] where dtype.is_integral()`) return true;
+        if (signature === `def ${name}[dtype: DType, width: SIMDLength, //](value: SIMD[dtype, width], alignment: SIMD[dtype, width]) -> SIMD[dtype, width] where dtype.is_integral()`) {return true;}
     }
-    if (signature === "def mulhi(a: UInt32, b: UInt32) -> UInt32") return true;
-    if (signature === "def mulhi(a: Int32, b: Int32) -> Int32") return true;
-    if (signature === "def mulhi(a: UInt64, b: UInt64) -> UInt64") return true;
-    if (signature === "def mulhi(a: Int64, b: Int64) -> Int64") return true;
-    if (signature === "def mulwide(a: UInt32, b: UInt32) -> UInt64") return true;
-    if (signature === "def mulwide(a: Int32, b: Int32) -> Int64") return true;
+    if (signature === "def mulhi(a: UInt32, b: UInt32) -> UInt32") {return true;}
+    if (signature === "def mulhi(a: Int32, b: Int32) -> Int32") {return true;}
+    if (signature === "def mulhi(a: UInt64, b: UInt64) -> UInt64") {return true;}
+    if (signature === "def mulhi(a: Int64, b: Int64) -> Int64") {return true;}
+    if (signature === "def mulwide(a: UInt32, b: UInt32) -> UInt64") {return true;}
+    if (signature === "def mulwide(a: Int32, b: Int32) -> Int64") {return true;}
     for (const name of ["gcd", "lcm"]) {
-        if (signature === `def ${name}(m: Int, n: Int, /) -> Int`) return true;
+        if (signature === `def ${name}(m: Int, n: Int, /) -> Int`) {return true;}
     }
-    if (signature === "def factorial(n: Int) -> Int") return true;
-    if (signature === "def comb(n: Int, k: Int) -> Int") return true;
-    if (signature === "def perm(n: Int, k: Int = Int(-1)) -> Int") return true;
-    if (signature === "def pow[dtype: DType, width: SIMDLength, //](base: SIMD[dtype, width], exp: SIMD[dtype, width], mod: SIMD[dtype, width]) -> SIMD[dtype, width] where dtype.is_integral()") return true;
+    if (signature === "def factorial(n: Int) -> Int") {return true;}
+    if (signature === "def comb(n: Int, k: Int) -> Int") {return true;}
+    if (signature === "def perm(n: Int, k: Int = Int(-1)) -> Int") {return true;}
+    if (signature === "def pow[dtype: DType, width: SIMDLength, //](base: SIMD[dtype, width], exp: SIMD[dtype, width], mod: SIMD[dtype, width]) -> SIMD[dtype, width] where dtype.is_integral()") {return true;}
     return false;
 }
 
 // std/math/uutils.mojo 23–176. Integer division, remainder and
 // alignment use only their operands. Their input conditions remain.
 function unsignedArithmetic(signature: string): boolean {
-    if (signature === "def ufloordiv(a: Int, b: Int) -> Int") return true;
-    if (signature === "def umod[dtype: DType, width: SIMDLength, //](a: SIMD[dtype, width], b: SIMD[dtype, width]) -> SIMD[dtype, width]") return true;
+    if (signature === "def ufloordiv(a: Int, b: Int) -> Int") {return true;}
+    if (signature === "def umod[dtype: DType, width: SIMDLength, //](a: SIMD[dtype, width], b: SIMD[dtype, width]) -> SIMD[dtype, width]") {return true;}
     for (const name of ["ualign_up", "ualign_down"]) {
-        if (signature === `def ${name}(value: Int, alignment: Int) -> Int`) return true;
+        if (signature === `def ${name}(value: Int, alignment: Int) -> Int`) {return true;}
     }
-    if (signature === "def uceildiv(numerator: Int, denominator: Int) -> Int") return true;
+    if (signature === "def uceildiv(numerator: Int, denominator: Int) -> Int") {return true;}
     return false;
 }

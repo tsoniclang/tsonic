@@ -53,7 +53,7 @@ function readInto(lease: Lease, data: mut<Slice<uint8>>, position: int64 | null)
 }
 
 export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | null): uint32 | null {
-    if (data.len() === 0) return 0;
+    if (data.len() === 0) {return 0;}
     return readInto(acquire(port), data, position);
 }
 
@@ -66,9 +66,9 @@ export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null
 }
 
 export function waitReady(ports: Slice<Endpoint>, writing: Slice<boolean>, milliseconds: int32): uint32[] {
-    if (ports.len() === 0 || writing.len() !== ports.len()) throw new Error("Invalid poll set");
+    if (ports.len() === 0 || writing.len() !== ports.len()) {throw new Error("Invalid poll set");}
     let leases: Lease[] = [];
     leases.reserve(ports.len());
-    for (const port of ports) leases.push(acquire(port));
+    for (const port of ports) {leases.push(acquire(port));}
     return wait(leases.slice(0), descriptor, writing, milliseconds);
 }

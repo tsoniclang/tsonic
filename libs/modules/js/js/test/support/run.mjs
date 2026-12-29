@@ -22,7 +22,7 @@ const boundaries = "javascript/date-zone.ts";
 const host = driver => driver ? [] : [boundaries, ...readdirSync(local).filter(file => file.endsWith(".ts")).map(file => "javascript/" + file)];
 const names = [...inventory, ...host(process.env.TSONIC_DRIVER)].filter(name => !parts.length || parts.some(part => name.includes(part)));
 const driver = process.env.TSONIC_DRIVER;
-if (Boolean(driver) !== Boolean(process.env.TSONIC_PROVIDER)) throw new Error("Specify TSONIC_DRIVER and TSONIC_PROVIDER together");
+if (Boolean(driver) !== Boolean(process.env.TSONIC_PROVIDER)) {throw new Error("Specify TSONIC_DRIVER and TSONIC_PROVIDER together");}
 const provider = resolve(process.env.TSONIC_PROVIDER ?? root);
 const clients = parts.length ? null : [];
 const runClient = driver ? (await import(pathToFileURL(resolve(driver)))).runClient : runJavaScript;
@@ -39,7 +39,7 @@ async function runJavaScript(folder) {
     writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*" } }));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     const built = await run(command, folder);
-    if (!built.ok) return { ...built, code: "build" };
+    if (!built.ok) {return { ...built, code: "build" };}
     const result = await run([process.execPath, "out/js/start.mjs"], folder);
     return { ...result, ok: typeof result.code === "number" };
 }
@@ -60,34 +60,34 @@ async function check(name, folder, endpoint) {
     mkdirSync(join(folder, "src"), { recursive: true });
     const origin = name.startsWith("javascript/") ? join(root, "test/platform") : cases;
     const generated = name === urls ? urlCases() : name === dates || name === boundaries ? dateCase(name === boundaries) : null;
-    if (generated) writeFileSync(join(folder, "src/main.ts"), generated.source);
+    if (generated) {writeFileSync(join(folder, "src/main.ts"), generated.source);}
     else if (endpoint) {
         const program = readFileSync(join(origin, name), "utf8").replace(/(?:ws|http):\/\/127\.0\.0\.1:0/, endpoint);
         writeFileSync(join(folder, "src/main.ts"), program);
-    } else copyFileSync(join(origin, name), join(folder, "src/main.ts"));
+    } else {copyFileSync(join(origin, name), join(folder, "src/main.ts"));}
     const { ok, code, output, errors } = await runClient(folder, provider);
-    if (!ok) return output + errors + "exit " + code;
+    if (!ok) {return output + errors + "exit " + code;}
     const wanted = generated?.expected ?? readFileSync(join(origin, name.replace(/ts$/, "out")), "utf8");
     if (name === "websocket/invalid.ts" && !driver) {
         const disabled = await run([process.execPath, "--no-experimental-websocket", "out/js/start.mjs"], folder);
-        if (disabled.code !== 0 || disabled.output !== "unsupported\n") return "Missing WebSocket check failed " + disabled.errors;
+        if (disabled.code !== 0 || disabled.output !== "unsupported\n") {return "Missing WebSocket check failed " + disabled.errors;}
     }
     if (name.endsWith("-error.ts")) {
         if (code !== 1 || !errors.includes("Error: listener failure")) {
             return "Expected uncaught listener failure, exit 1. Received " + code + "\n" + errors;
         }
-    } else if (code !== 0) return output + errors + "exit " + code;
+    } else if (code !== 0) {return output + errors + "exit " + code;}
     if (!driver && ["timers/lifetime.ts", "abort/reason.ts", "javascript/after-main.ts"].includes(name)) {
         const message = "TimeoutOverflowWarning: 2147483648 does not fit into a 32-bit signed integer.\nTimeout duration was set to 1.";
         const warning = errors.replace(/^\(node:\d+\) /, "").split("\n", 2).join("\n");
-        if (warning !== message) return "unexpected timer warning " + errors;
+        if (warning !== message) {return "unexpected timer warning " + errors;}
     }
     if (name === "console/operations.ts") {
         const stderr = readFileSync(join(cases, "console/operations.err"), "utf8");
-        if (errors !== stderr) return "stderr " + difference(stderr, errors);
+        if (errors !== stderr) {return "stderr " + difference(stderr, errors);}
     }
     if (name === "console/timing.ts") {
-        if (!errors.startsWith("Trace: end here\n    at ") || !errors.includes("\nTrace\n    at ")) return "missing trace " + errors;
+        if (!errors.startsWith("Trace: end here\n    at ") || !errors.includes("\nTrace\n    at ")) {return "missing trace " + errors;}
         const labels = output.replace(/^(default|watch): [0-9.]+(?:ms|s)$/gm, "$1");
         return labels === wanted ? null : difference(wanted, labels);
     }
@@ -103,8 +103,8 @@ async function worker() {
         try {
             const folder = join(work, name.replace(/[/.]/g, "-"));
             const reason = await check(name, folder);
-            if (reason !== null) failed.push(`FAIL ${name}\n${reason}`);
-            else if (!name.startsWith("javascript/")) clients?.push(readFileSync(join(folder, "src/main.ts"), "utf8"));
+            if (reason !== null) {failed.push(`FAIL ${name}\n${reason}`);}
+            else if (!name.startsWith("javascript/")) {clients?.push(readFileSync(join(folder, "src/main.ts"), "utf8"));}
         } catch (error) {
             failed.push(`FAIL ${name}\n${error.message}`);
         }
@@ -115,7 +115,7 @@ try {
 } finally {
     rmSync(work, { recursive: true });
 }
-for (const text of failed.sort()) console.log(text);
+for (const text of failed.sort()) {console.log(text);}
 console.log(`${names.length - failed.length} of ${names.length} cases passed`);
 process.exitCode = failed.length === 0 && names.length > 0 ? 0 : 1;
 

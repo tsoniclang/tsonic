@@ -73,9 +73,9 @@ class Loans {
         const input = type => ({ number: "", pixel: "." + color, line: "." + end + "." + color,
             row: "[" + at + "]", grid: "[" + at + "]." + color })[type];
         const select = (address, type) => {
-            if (type === "number") return address;
-            if (type === "row") return step(address, at);
-            if (type === "pixel") return step(address, color);
+            if (type === "number") {return address;}
+            if (type === "row") {return step(address, at);}
+            if (type === "pixel") {return step(address, color);}
             return step(step(address, type === "line" ? end : at), color);
         };
         const previous = this.helpers.filter(h => h.first === first && !h.second);
@@ -87,10 +87,10 @@ class Loans {
             ${second ? "b" + input(second) + " = a" + input(first) + " + n;" : ""}
         }`);
         this.helpers.push({ first, second, name, act(a, b, n) {
-            if (prior) prior.act(a, null, n);
+            if (prior) {prior.act(a, null, n);}
             const found = select(a, first);
             update(found, n + offset);
-            if (second) write(select(b, second), read(found) + n | 0);
+            if (second) {write(select(b, second), read(found) + n | 0);}
         } });
     }
 
@@ -204,7 +204,7 @@ class Loans {
         const choices = [() => this.change(), () => this.replace(), () => this.call(true), () => this.call(false),
             () => this.keep(true), () => this.keep(false), () => this.show(), () => this.returned(),
             ...["lent", "copied", "taken"].map(kind => () => this.capture(kind))];
-        for (let i = 0; i < 16; ++i) this.any(choices)();
+        for (let i = 0; i < 16; ++i) {this.any(choices)();}
         const parameters = names.map(name => name + ":owned<" + shapes[name] + ">").join(",");
         const result = names.map(name => name + ":move(" + name + ")").join(",");
         return definitions + this.functions.join("\n") + `
@@ -217,7 +217,7 @@ class Loans {
 
     expected() {
         const state = { ...start(), i: 0, j: 1 };
-        for (const op of this.ops) op.act(state);
+        for (const op of this.ops) {op.act(state);}
         const { i, j, ...values } = state;
         return values;
     }
@@ -236,6 +236,6 @@ test("random functions on loans do what an interpreter with addresses does", asy
         assert.ok(counts[name] > 50, name + " " + counts[name]);
     }
     const whole = texts.join("");
-    for (const form of [/key_out\[0\] = /, / = keys\[0\]/, /at_key: /]) assert.ok(form.test(whole), String(form));
+    for (const form of [/key_out\[0\] = /, / = keys\[0\]/, /at_key: /]) {assert.ok(form.test(whole), String(form));}
     assert.doesNotMatch(whole, /this\.key = key;/);
 });

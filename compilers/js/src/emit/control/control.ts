@@ -25,10 +25,10 @@ import type { Frame } from "../frame/frame.js";
 
 export function negated(tree: mut<Tree>, value: ExpressionId): ExpressionId {
     const row = tree.expressions.at(value);
-    if (is<Unary>(row) && row.operator.same(operatorNot)) return row.operand;
+    if (is<Unary>(row) && row.operator.same(operatorNot)) {return row.operand;}
     if (is<Binary>(row)) {
-        if (row.operator.same(operatorEqual)) return binary(tree, operatorNotEqual, row.left, row.right);
-        if (row.operator.same(operatorNotEqual)) return binary(tree, operatorEqual, row.left, row.right);
+        if (row.operator.same(operatorEqual)) {return binary(tree, operatorNotEqual, row.left, row.right);}
+        if (row.operator.same(operatorNotEqual)) {return binary(tree, operatorEqual, row.left, row.right);}
     }
     return unary(tree, operatorNot, value);
 }
@@ -37,8 +37,8 @@ export function negated(tree: mut<Tree>, value: ExpressionId): ExpressionId {
 export function choice(tree: mut<Tree>, test: ExpressionId, yes: ExpressionId, no: ExpressionId): ExpressionId {
     const first = tree.expressions.at(yes);
     const second = tree.expressions.at(no);
-    if (is<TruthLiteral>(second) && !second.value) return binary(tree, operatorAnd, test, yes);
-    if (is<TruthLiteral>(first) && first.value) return binary(tree, operatorOr, test, no);
+    if (is<TruthLiteral>(second) && !second.value) {return binary(tree, operatorAnd, test, yes);}
+    if (is<TruthLiteral>(first) && first.value) {return binary(tree, operatorOr, test, no);}
     return tree.expressions.add(new Choice(test, yes, no));
 }
 
@@ -47,10 +47,10 @@ function literal(value: Expression): boolean {
 }
 
 function arm(tree: Tree, block: Block | null): boolean {
-    if (block === null) return true;
+    if (block === null) {return true;}
     for (let i: uint32 = 0; i < block.count; i += 1) {
         const row = tree.statement(block, i);
-        if (!is<Constant | Variable | Evaluate | Return | Raise | Continue>(row)) return false;
+        if (!is<Constant | Variable | Evaluate | Return | Raise | Continue>(row)) {return false;}
     }
     return true;
 }
@@ -63,19 +63,19 @@ function selection(tree: mut<Tree>, count: uint32, branch: If): Switch | null {
     let item = branch;
     while (true) {
         const test = tree.expressions.at(item.test);
-        if (!is<Binary>(test) || !test.operator.same(operatorEqual) || !arm(tree, item.yes)) return null;
+        if (!is<Binary>(test) || !test.operator.same(operatorEqual) || !arm(tree, item.yes)) {return null;}
         const right = literal(tree.expressions.at(test.right));
-        if (!right && !literal(tree.expressions.at(test.left))) return null;
-        if (rowCount(parts) === 0) value = right ? test.left : test.right;
+        if (!right && !literal(tree.expressions.at(test.left))) {return null;}
+        if (rowCount(parts) === 0) {value = right ? test.left : test.right;}
         appendRow(parts, new Case(right ? test.right : test.left, item.yes, null));
-        if (rowCount(parts) === count) break;
+        if (rowCount(parts) === count) {break;}
         const next = item.no;
-        if (next === null || next.count !== 1) return null;
+        if (next === null || next.count !== 1) {return null;}
         const row = tree.statement(next, 0);
-        if (!is<If>(row)) return null;
+        if (!is<If>(row)) {return null;}
         item = row;
     }
-    if (!arm(tree, item.no)) return null;
+    if (!arm(tree, item.no)) {return null;}
     let first = tree.cases.add(popRow(parts));
     while (rowCount(parts) !== 0) {
         const part = popRow(parts);
@@ -88,7 +88,7 @@ export function branch(frame: mut<Frame>, test: ExpressionId, yes: IdList<Statem
     const known = frame.link.tree.expressions.at(test);
     if (is<TruthLiteral>(known)) {
         const block = known.value ? frame.link.tree.block(yes) : frame.link.tree.block(no);
-        if (block.count !== 0) frame.statement(new Group(null, block));
+        if (block.count !== 0) {frame.statement(new Group(null, block));}
         return;
     }
     if (yes.count() === 0 && no.count() === 0) {
@@ -107,8 +107,8 @@ export function branch(frame: mut<Frame>, test: ExpressionId, yes: IdList<Statem
     const second = no.count() === 0 ? null : frame.link.tree.block(no);
     const row = new If(test, first, second);
     const flat = count === 0 ? null : selection(frame.link.tree, count, row);
-    if (flat === null) frame.statement(row);
-    else frame.statement(flat);
+    if (flat === null) {frame.statement(row);}
+    else {frame.statement(flat);}
 }
 
 // The loops around the operation that is translated, and their labels.
@@ -142,9 +142,9 @@ export class Loops {
 
     // No label is needed for the innermost loop.
     private target(this: mut<Loops>, tree: mut<Tree>, loop: LoopId): Id<Label> | null {
-        if (this.open.at(this.open.count() - 1).same(loop)) return null;
+        if (this.open.at(this.open.count() - 1).same(loop)) {return null;}
         const known = this.label(loop);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const label = tree.labels.add(new Label());
         this.outer.replace(loop.position, label.position + 1);
         return label;
@@ -163,29 +163,29 @@ export function stepValue(tree: mut<Tree>, step: IdList<Statement>): ExpressionI
     let values = new IdList<Expression>();
     for (let position: uint32 = 0; position < step.count(); position += 1) {
         const row = tree.statementAt(step.at(position));
-        if (!is<Evaluate>(row)) return null;
+        if (!is<Evaluate>(row)) {return null;}
         values.append(row.value);
     }
-    if (values.count() === 0) return null;
-    if (values.count() === 1) return values.at(0);
+    if (values.count() === 0) {return null;}
+    if (values.count() === 1) {return values.at(0);}
     const run = tree.expressions.run(values);
     return tree.expressions.add(new Sequence(run));
 }
 
 // The test of a block that begins with leaving the loop.
 export function headTest(tree: mut<Tree>, body: IdList<Statement>): ExpressionId | null {
-    if (body.count() === 0) return null;
+    if (body.count() === 0) {return null;}
     const row = tree.statementAt(body.at(0));
-    if (!is<If>(row) || row.no !== null || row.yes.count !== 1) return null;
+    if (!is<If>(row) || row.no !== null || row.yes.count !== 1) {return null;}
     const inside = tree.statement(row.yes, 0);
-    if (!is<Break>(inside) || inside.label !== null) return null;
+    if (!is<Break>(inside) || inside.label !== null) {return null;}
     return negated(tree, row.test);
 }
 
 // The body without the statement that became the test.
 export function afterTest(body: IdList<Statement>): IdList<Statement> {
     let rest = new IdList<Statement>();
-    for (let position: uint32 = 1; position < body.count(); position += 1) rest.append(body.at(position));
+    for (let position: uint32 = 1; position < body.count(); position += 1) {rest.append(body.at(position));}
     return move(rest);
 }
 
@@ -204,23 +204,23 @@ export function separated(tree: mut<Tree>, label: Id<Label>, body: IdList<Statem
     let result = new IdList<Statement>();
     const block = tree.block(body);
     result.append(tree.addStatement(new Group(label, block)));
-    for (let position: uint32 = 0; position < step.count(); position += 1) result.append(step.at(position));
+    for (let position: uint32 = 0; position < step.count(); position += 1) {result.append(step.at(position));}
     return move(result);
 }
 
 // The local needs an initial write before its first test. The second write is the step.
 export function unitCounter(source: Source, homes: Homes, loop: Loop): boolean {
-    if (loop.step.count !== 1) return false;
+    if (loop.step.count !== 1) {return false;}
     const rows: borrow<Body> = source.code.body;
     const scope = rows.row(rows.operation(loop.step, 0)).operation;
-    if (!is<Scope>(scope) || scope.body.count < 2) return false;
+    if (!is<Scope>(scope) || scope.body.count < 2) {return false;}
     const last = scope.body.count - 1;
     const write = rows.row(rows.operation(scope.body, last)).operation;
     const add = rows.row(rows.operation(scope.body, last - 1)).operation;
-    if (!is<Write>(write) || !is<Arithmetic>(add) || !add.operator.same(opAdd) || add.fails) return false;
-    if (!add.domain.same(domainInt32) && !add.domain.same(domainUInt32)) return false;
+    if (!is<Write>(write) || !is<Arithmetic>(add) || !add.operator.same(opAdd) || add.fails) {return false;}
+    if (!add.domain.same(domainInt32) && !add.domain.same(domainUInt32)) {return false;}
     const value = write.value;
-    if (!is<Id<Slot>>(value) || !value.same(add.result)) return false;
+    if (!is<Id<Slot>>(value) || !value.same(add.result)) {return false;}
     return homes.counter(source, write.place);
 }
 
@@ -228,17 +228,17 @@ export function unitCounter(source: Source, homes: Homes, loop: Loop): boolean {
 export function countedStep(tree: mut<Tree>, test: ExpressionId, step: ExpressionId): ExpressionId {
     const condition = tree.expressions.at(test);
     const write = tree.expressions.at(step);
-    if (!is<Binary>(condition) || !condition.operator.same(operatorLess) || !is<Assign>(write)) return step;
+    if (!is<Binary>(condition) || !condition.operator.same(operatorLess) || !is<Assign>(write)) {return step;}
     const checked = tree.expressions.at(condition.left);
     const target = tree.expressions.at(write.target);
-    if (!is<Reference>(checked) || !is<Reference>(target) || !checked.binding.same(target.binding)) return step;
+    if (!is<Reference>(checked) || !is<Reference>(target) || !checked.binding.same(target.binding)) {return step;}
     const mask = tree.expressions.at(write.value);
-    if (!is<Binary>(mask) || !(mask.operator.same(operatorBitOr) || mask.operator.same(operatorShiftUnsigned))) return step;
+    if (!is<Binary>(mask) || !(mask.operator.same(operatorBitOr) || mask.operator.same(operatorShiftUnsigned))) {return step;}
     const zero = tree.expressions.at(mask.right);
-    if (!is<IntegerLiteral>(zero) || zero.magnitude !== 0) return step;
+    if (!is<IntegerLiteral>(zero) || zero.magnitude !== 0) {return step;}
     const sum = tree.expressions.at(mask.left);
-    if (!is<Binary>(sum) || !sum.operator.same(operatorAdd) || !sum.left.same(write.target)) return step;
+    if (!is<Binary>(sum) || !sum.operator.same(operatorAdd) || !sum.left.same(write.target)) {return step;}
     const one = tree.expressions.at(sum.right);
-    if (!is<IntegerLiteral>(one) || one.negative || one.magnitude !== 1) return step;
+    if (!is<IntegerLiteral>(one) || one.negative || one.magnitude !== 1) {return step;}
     return tree.expressions.add(new Assign(write.target, mask.left));
 }

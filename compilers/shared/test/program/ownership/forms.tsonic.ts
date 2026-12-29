@@ -60,9 +60,9 @@ function operands(): BodyRows {
 function matches(rows: BodyRows, form: Operation, count: uint32, gives: boolean): boolean {
     let inputs = new Inputs();
     inputs.read(rows, form);
-    if (inputs.count() !== count) return false;
-    if (count > 0 && !inputs.at(0).slot.same(left)) return false;
-    if (count > 1 && !inputs.at(1).slot.same(right)) return false;
+    if (inputs.count() !== count) {return false;}
+    if (count > 0 && !inputs.at(0).slot.same(left)) {return false;}
+    if (count > 1 && !inputs.at(1).slot.same(right)) {return false;}
     const output = resultOf(form);
     return output === null ? !gives : gives && output.same(result);
 }
@@ -110,13 +110,13 @@ function builds(rows: mut<BodyRows>): boolean {
 function parts(rows: mut<BodyRows>): boolean {
     const split = new Split(result, second, left, b, true);
     const pair = partSlots(rows, split);
-    if (pair.count() !== 2 || !pair.at(0).same(result) || !pair.at(1).same(second)) return false;
+    if (pair.count() !== 2 || !pair.at(0).same(result) || !pair.at(1).same(second)) {return false;}
     const fields = rows.pool.single(result);
     const item = rows.elements.add(new NamedElement(1, result));
     const named = rows.pool.single(item);
     const list = new UnpackList(left, right, 2, named, new OtherElements(second, null));
     const outputs = partSlots(rows, list);
-    if (outputs.count() !== 3 || !outputs.at(0).same(right) || !outputs.at(1).same(result) || !outputs.at(2).same(second)) return false;
+    if (outputs.count() !== 3 || !outputs.at(0).same(right) || !outputs.at(1).same(result) || !outputs.at(2).same(second)) {return false;}
     return matches(rows, new Unpack(left, fields), 1, false) && matches(rows, list, 1, false)
         && matches(rows, split, 2, false);
 }
@@ -157,32 +157,32 @@ export function pathInputs(): boolean {
     const nested = rows.places.add(new Place(left, steps, type));
     const global = rows.places.add(new Place(new Id<ModuleConstantKey>(2), steps, type));
     const hold = new Pin(result, nested);
-    if (!matches(rows, hold, 2, true)) return false;
+    if (!matches(rows, hold, 2, true)) {return false;}
     let inputs = new Inputs();
     inputs.read(rows, new Write(nested, second, null));
-    if (inputs.count() !== 3 || !inputs.at(0).slot.same(left) || !inputs.at(1).slot.same(right)) return false;
-    if (!inputs.at(2).taken || !inputs.at(2).slot.same(second)) return false;
+    if (inputs.count() !== 3 || !inputs.at(0).slot.same(left) || !inputs.at(1).slot.same(right)) {return false;}
+    if (!inputs.at(2).taken || !inputs.at(2).slot.same(second)) {return false;}
     let values = new Operands();
     values.read(rows, new Pin(result, global));
-    if (values.globals.count() !== 1 || values.globals.at(0).position !== 2) return false;
+    if (values.globals.count() !== 1 || values.globals.at(0).position !== 2) {return false;}
     return values.values.count() === 1 && values.values.at(0).same(at);
 }
 
 function builtin(operation: BuiltIn, x: PassingMode | null, y: PassingMode | null, z: PassingMode | null): boolean {
     let rows = new BodyRows();
     let ids = new IdList<Taken>();
-    if (x !== null) ids.append(rows.taken.add(left));
-    if (y !== null) ids.append(rows.taken.add(right));
-    if (z !== null) ids.append(rows.taken.add(second));
+    if (x !== null) {ids.append(rows.taken.add(left));}
+    if (y !== null) {ids.append(rows.taken.add(right));}
+    if (z !== null) {ids.append(rows.taken.add(second));}
     const args = rows.pool.run(ids);
     let typed = new ResourceCall(operation, type, 0, args.count, null);
-    if (operation.same(builtLoad) || operation.same(builtStore)) typed.orders = new OrderChoice(relaxed, null);
-    if (operation.same(builtCompareExchange)) typed.orders = new OrderChoice(relaxed, relaxed);
+    if (operation.same(builtLoad) || operation.same(builtStore)) {typed.orders = new OrderChoice(relaxed, null);}
+    if (operation.same(builtCompareExchange)) {typed.orders = new OrderChoice(relaxed, relaxed);}
     const target = resourceTarget(typed, null);
     const call = new Call(null, target, args);
     let inputs = new Inputs();
     inputs.read(rows, call);
-    if (inputs.count() !== args.count) return false;
+    if (inputs.count() !== args.count) {return false;}
     const modes = operation.inputs;
     return (x === null || modes.at(0).same(x)) && (y === null || modes.at(1).same(y)) && (z === null || modes.at(2).same(z));
 }
@@ -228,13 +228,13 @@ export function bodyReaders(): boolean {
     const blocks = new Outline(body);
     const order = written(body, body.root);
     const makers = new Fillers(body);
-    if (order.count() !== 14 || !makers.original(new Id<Slot>(0))) return false;
+    if (order.count() !== 14 || !makers.original(new Id<Slot>(0))) {return false;}
     let operands = new Operands();
     for (let i: uint32 = 0; i < order.count(); i += 1) {
         const id = order.at(i);
-        if (id.position !== i || !blocks.operation(body, blocks.spot(id)).same(id)) return false;
+        if (id.position !== i || !blocks.operation(body, blocks.spot(id)).same(id)) {return false;}
         operands.read(body, body.row(id).operation);
-        if (operands.values.count() !== 0 || operands.globals.count() !== 0) return false;
+        if (operands.values.count() !== 0 || operands.globals.count() !== 0) {return false;}
     }
     const ticket = wholeSlot(body, new Id<Place>(0));
     const maker = makers.source(new Id<Slot>(4));
@@ -248,15 +248,15 @@ export function exactUses(): boolean {
         const id = new Id<OperationRow>(i);
         const uses = orderedUses(code.body, id);
         const expected = code.uses(id);
-        if (rowCount(uses) !== expected.count) return false;
+        if (rowCount(uses) !== expected.count) {return false;}
         for (let j: uint32 = 0; j < expected.count; j += 1) {
             const actual = rowAt(uses, j);
             const known = code.use(code.at(expected, j));
-            if (!actual.action.same(known.action) || !actual.access.same(known.access)) return false;
+            if (!actual.action.same(known.action) || !actual.access.same(known.access)) {return false;}
         }
     }
-    if (code.actionCount() !== 2 || code.blockCount() !== 12 || code.useCount() !== 6) return false;
-    if (code.startCount() !== code.facts.starts.count() || code.frameRowCount() !== 1) return false;
+    if (code.actionCount() !== 2 || code.blockCount() !== 12 || code.useCount() !== 6) {return false;}
+    if (code.startCount() !== code.facts.starts.count() || code.frameRowCount() !== 1) {return false;}
     const end = orderedActionUses(code.body, code.facts, new Id<Action>(0));
     return rowCount(end) === 1 && rowAt(end, 0).action.same(useEnd);
 }
@@ -265,7 +265,7 @@ export function indexedUses(): boolean {
     let rows = operands();
     const at = new Id<Constant>(3);
     const mark = new Id<ScopeMark>(0);
-    for (let i: uint32 = 0; i < 4; i += 1) rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, mark));
+    for (let i: uint32 = 0; i < 4; i += 1) {rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, mark));}
     let path = new IdList<Step>();
     path.append(rows.steps.add(new ElementStep(right, type, null)));
     path.append(rows.steps.add(new ElementStep(at, type, null)));
@@ -279,13 +279,13 @@ export function indexedUses(): boolean {
     const empty = new Run<Slot>(0, 0);
     const body = new Body(move(rows), empty, empty, null, new Block(0, 0));
     const store = orderedUses(body, write);
-    if (rowCount(store) !== 4 || !rowAt(store, 0).action.same(useRead) || !rowAt(store, 1).action.same(useRead)) return false;
+    if (rowCount(store) !== 4 || !rowAt(store, 0).action.same(useRead) || !rowAt(store, 1).action.same(useRead)) {return false;}
     const key = rowAt(store, 0).subject;
     const index = rowAt(store, 1).subject;
-    if (!is<Id<Slot>>(key) || !key.same(right) || !is<Id<Constant>>(index) || !index.same(at)) return false;
+    if (!is<Id<Slot>>(key) || !key.same(right) || !is<Id<Constant>>(index) || !index.same(at)) {return false;}
     const put = rowAt(store, 3).subject;
-    if (!rowAt(store, 2).action.same(useTake) || !rowAt(store, 3).action.same(usePut)) return false;
-    if (!is<Id<Place>>(put) || !put.same(nested)) return false;
+    if (!rowAt(store, 2).action.same(useTake) || !rowAt(store, 3).action.same(usePut)) {return false;}
+    if (!is<Id<Place>>(put) || !put.same(nested)) {return false;}
     const invoke = orderedUses(body, call);
     return rowCount(invoke) === 3 && rowAt(invoke, 0).action.same(useRead) && rowAt(invoke, 1).action.same(useTake)
         && is<Callee>(rowAt(invoke, 1).recipient) && rowAt(invoke, 2).action.same(usePut);
@@ -301,7 +301,7 @@ export function returnUses(): boolean {
     const empty = new Run<Slot>(0, 0);
     const body = new Body(move(rows), empty, empty, new Result(type, ownedPassing), new Block(0, 0));
     const returned = orderedUses(body, value);
-    if (rowCount(returned) !== 1 || rowCount(orderedUses(body, nothing)) !== 0) return false;
+    if (rowCount(returned) !== 1 || rowCount(orderedUses(body, nothing)) !== 0) {return false;}
     const use = rowAt(returned, 0);
     const subject = use.subject;
     return is<Id<Slot>>(subject) && subject.same(slot) && use.action.same(useTake)

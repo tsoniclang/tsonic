@@ -24,7 +24,7 @@ function importsOf(file: string, source: string): string[] {
         const target = join(dirname(file), path) + ".ts";
         assert.ok(sources.has(target), file + " imports " + path);
         // The reader for settings knows nothing of the command but its findings.
-        if (file.startsWith("settings/")) assert.ok(target.startsWith("settings/") || target === "output/finding.ts", file + " imports " + path);
+        if (file.startsWith("settings/")) {assert.ok(target.startsWith("settings/") || target === "output/finding.ts", file + " imports " + path);}
         own.push(target);
     }
     return own;
@@ -34,8 +34,8 @@ function importsOf(file: string, source: string): string[] {
 function textsOf(file: string, source: string): string[] {
     const texts: string[] = [];
     function visit(node: ts.Node): void {
-        if (ts.isImportDeclaration(node)) return;
-        if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) texts.push(node.text);
+        if (ts.isImportDeclaration(node)) {return;}
+        if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) {texts.push(node.text);}
         ts.forEachChild(node, visit);
     }
     visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest));
@@ -51,14 +51,14 @@ test("the files of the command are those of the design", () => {
 test("a file of the command imports what the design allows, and never itself", () => {
     const active = new Set<string>(), complete = new Set<string>();
     function follow(file: string): void {
-        if (complete.has(file)) return;
+        if (complete.has(file)) {return;}
         assert.ok(!active.has(file), "Import cycle " + [...active, file].join(" -> "));
         active.add(file);
-        for (const target of importsOf(file, sources.get(file) ?? "")) follow(target);
+        for (const target of importsOf(file, sources.get(file) ?? "")) {follow(target);}
         active.delete(file);
         complete.add(file);
     }
-    for (const file of sources.keys()) follow(file);
+    for (const file of sources.keys()) {follow(file);}
     assert.throws(() => importsOf("run.ts", 'import { x } from "@typing/bodies/check";'), /imports @typing/);
     assert.throws(() => importsOf("run.ts", 'import { x } from "node:child_process";'), /imports node:/);
     assert.throws(() => importsOf("settings/read.ts", 'import { x } from "../run";'), /imports/);
@@ -76,7 +76,7 @@ test("the command names no target and no library", () => {
     const named = /^(js|cil|mojo|rust)$|\btsonic-(js|cil|mojo|rust)\b|^(node|js):|^@.|\b(npm|nuget)\b/i;
     assert.equal(named.test("@scope/pkg"), true);
     assert.equal(named.test("@"), false, "An instance separator alone does not name a package");
-    for (const [file, source] of sources) assert.deepEqual(textsOf(file, source).filter(text => named.test(text)), [], file);
+    for (const [file, source] of sources) {assert.deepEqual(textsOf(file, source).filter(text => named.test(text)), [], file);}
     assert.deepEqual(textsOf("a.ts", 'import { a } from "node:fs"; const b = `tsonic-js ${c} js`; f("js:x");').filter(text => named.test(text)), ["tsonic-js ", "js:x"]);
 });
 
@@ -89,6 +89,6 @@ test("every code of the frontend has a sentence", () => {
 
 test("nothing in the compiler imports the command", () => {
     for (const path of readdirSync("src", { recursive: true, encoding: "utf8" }).filter(path => path.endsWith(".ts"))) {
-        for (const { fileName } of ts.preProcessFile(readFileSync(join("src", path), "utf8")).importedFiles) assert.doesNotMatch(fileName, /command\//, path);
+        for (const { fileName } of ts.preProcessFile(readFileSync(join("src", path), "utf8")).importedFiles) {assert.doesNotMatch(fileName, /command\//, path);}
     }
 });

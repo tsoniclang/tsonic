@@ -79,7 +79,7 @@ function prerequisiteDependencyTests(check, accepted) {
             const result = check({ "entry.ts": text });
             assert.equal(result.program, null);
             assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start]), [[code, text.indexOf(at)]], text);
-            if (code === "CONST04") assert.deepEqual(result.diagnostics[0].related.map(r => r.start), [text.indexOf("1 / 0")]);
+            if (code === "CONST04") {assert.deepEqual(result.diagnostics[0].related.map(r => r.start), [text.indexOf("1 / 0")]);}
         }
     });
 }
@@ -97,8 +97,8 @@ function prerequisiteBudgetTests(check) {
             assert.ok(run("1", high).program);
             while (low < high) {
                 const work = (low + high) >>> 1;
-                if (run("1", work).program) high = work;
-                else low = work + 1;
+                if (run("1", work).program) {high = work;}
+                else {low = work + 1;}
             }
             const refused = run("true", high);
             assert.equal(refused.limit, null);

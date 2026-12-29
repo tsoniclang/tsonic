@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 const root = resolve(import.meta.dirname, "../../../../..");
 
 export function library(group, target) {
-    if (["json", "memory", "pointers"].includes(group)) return join(root, "packages", group);
+    if (["json", "memory", "pointers"].includes(group)) {return join(root, "packages", group);}
     return join(root, "modules", group === "web" ? "js" : "node", target === "js" ? "js" : "native");
 }
 
@@ -19,7 +19,7 @@ function fixture(folder) {
     for (let i = 0; i < 8; i++) {
         const dir = join(folder, "tree", "dir" + i);
         mkdirSync(dir, { recursive: true });
-        for (let j = 0; j < 32; j++) writeFileSync(join(dir, "f" + j), "");
+        for (let j = 0; j < 32; j++) {writeFileSync(join(dir, "f" + j), "");}
     }
 }
 
@@ -67,13 +67,13 @@ const links = {
 };
 
 function nativeLinks(group) {
-    if (!links[group].length) return [];
+    if (!links[group].length) {return [];}
     const mac = process.platform === "darwin";
-    if (mac) assert.ok(process.env.CONDA_PREFIX, "Run the Mojo controls in the Pixi environment");
+    if (mac) {assert.ok(process.env.CONDA_PREFIX, "Run the Mojo controls in the Pixi environment");}
     const folder = mac ? join(process.env.CONDA_PREFIX, "lib") : "/usr/lib/x86_64-linux-gnu";
     const libraries = links[group].map(([name, major]) =>
         join(folder, mac ? `lib${name}.${major}.dylib` : `lib${name}.so.${major}`));
-    if (mac) libraries.unshift("-rpath", folder);
+    if (mac) {libraries.unshift("-rpath", folder);}
     return libraries.flatMap(value => ["-Xlinker", value]);
 }
 
@@ -100,11 +100,11 @@ export async function prepare(folder, group, target) {
     fixture(folder);
     const names = [...new Set([library("node", target), library(group, target)])];
     const ts = join(library(group, "js"), "test/cost", group + ".ts");
-    if (group !== "http") writeFileSync(join(folder, "src/main.ts"), client);
+    if (group !== "http") {writeFileSync(join(folder, "src/main.ts"), client);}
     copyFileSync(ts, join(folder, "src", group === "http" ? "main.ts" : "subject.ts"));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: [target] }));
-    if (group === "pointers") copyFileSync(join(dirname(ts), "../arena.ts"), join(folder, "src/arena.ts"));
-    if (target === "js") javascript(folder, names);
+    if (group === "pointers") {copyFileSync(join(dirname(ts), "../arena.ts"), join(folder, "src/arena.ts"));}
+    if (target === "js") {javascript(folder, names);}
     else {
         handwritten(folder, group);
         await native(folder, names);

@@ -70,7 +70,7 @@ export class Form implements ImplicitlyCopyable {
     // The number of inputs that a call with this many should have.
     expects(written: uint32): uint32 {
         const all: uint32 = this.takes.second !== null ? 2 : this.takes.first !== null ? 1 : 0;
-        if (written < this.takes.required) return this.takes.required;
+        if (written < this.takes.required) {return this.takes.required;}
         return written > all ? all : written;
     }
 
@@ -95,35 +95,35 @@ function method(operation: BuiltIn, takes: Takes, result: Result): Offer { retur
 function property(operation: BuiltIn, result: Result): Offer { return new Offer(new Form(operation, none), true, result); }
 
 function ofList(name: string): Offer | null {
-    if (name === "push") return method(builtAdd, element, nothing);
-    if (name === "insert") return method(builtInsert, inserting, nothing);
-    if (name === "pop") return method(builtPop, none, new Result(shapeInside, true));
-    if (name === "remove") return method(builtRemove, number, new Result(shapeInside, false));
-    if (name === "clear") return method(builtClear, none, nothing);
-    if (name === "reserve") return method(builtReserve, number, nothing);
+    if (name === "push") {return method(builtAdd, element, nothing);}
+    if (name === "insert") {return method(builtInsert, inserting, nothing);}
+    if (name === "pop") {return method(builtPop, none, new Result(shapeInside, true));}
+    if (name === "remove") {return method(builtRemove, number, new Result(shapeInside, false));}
+    if (name === "clear") {return method(builtClear, none, nothing);}
+    if (name === "reserve") {return method(builtReserve, number, nothing);}
     return name === "resize" ? method(builtResize, new Takes(2, shapeCount, shapeInside), nothing) : null;
 }
 
 // What an array, a list and a slice have in common.
 function ofElements(types: Types, type: TypeId, name: string): Offer | null {
     const kind = types.kind(type);
-    if (name === "slice") return method(builtPart, new Takes(1, shapeCount, shapeCount), new Result(shapeSlice, false));
-    if (name === "split") return method(builtHalves, number, new Result(shapeSlice, false));
-    if (name === "swap") return method(builtExchange, new Takes(2, shapeCount, shapeCount), nothing);
-    if (name === "len") return method(builtCount, none, count);
-    if (!lengthVaries(kind)) return null;
+    if (name === "slice") {return method(builtPart, new Takes(1, shapeCount, shapeCount), new Result(shapeSlice, false));}
+    if (name === "split") {return method(builtHalves, number, new Result(shapeSlice, false));}
+    if (name === "swap") {return method(builtExchange, new Takes(2, shapeCount, shapeCount), nothing);}
+    if (name === "len") {return method(builtCount, none, count);}
+    if (!lengthVaries(kind)) {return null;}
     return kind.same(kindList) ? ofList(name) : null;
 }
 
 function named(types: Types, type: TypeId, name: string): Offer | null {
     const kind = types.kind(type);
     if (kind.same(kindChar)) {
-        if (name === "code") return property(builtCharCode, new Result(shapeCount, false));
-        if (name === "code8") return property(builtCode8, new Result(shapeCode8, false));
-        if (name === "code16") return property(builtCode16, new Result(shapeCode16, false));
+        if (name === "code") {return property(builtCharCode, new Result(shapeCount, false));}
+        if (name === "code8") {return property(builtCode8, new Result(shapeCode8, false));}
+        if (name === "code16") {return property(builtCode16, new Result(shapeCode16, false));}
         return null;
     }
-    if (hasElements(kind)) return ofElements(types, type, name);
+    if (hasElements(kind)) {return ofElements(types, type, name);}
     return kind.same(kindError) && name === "message" ? property(builtErrorText, text) : null;
 }
 
@@ -135,6 +135,6 @@ export function offered(types: Types, type: TypeId, name: string): Offer | null 
 
 // Whether an array would have the operation if it were a list.
 export function needsList(types: Types, type: TypeId, name: string): boolean {
-    if (!types.kind(type).same(kindArray)) return false;
+    if (!types.kind(type).same(kindArray)) {return false;}
     return ofList(name) !== null;
 }

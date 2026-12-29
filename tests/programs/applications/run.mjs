@@ -18,7 +18,7 @@ export function applicationFiles(name) {
     const folder = join(root, name);
     const files = { "console.ts": printing };
     for (const path of readdirSync(folder).sort()) {
-        if (path.endsWith(".tsonic.ts")) files[path.replace(/\.tsonic\.ts$/, ".ts")] = readFileSync(join(folder, path), "utf8");
+        if (path.endsWith(".tsonic.ts")) {files[path.replace(/\.tsonic\.ts$/, ".ts")] = readFileSync(join(folder, path), "utf8");}
     }
     return files;
 }

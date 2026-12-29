@@ -42,17 +42,17 @@ class Writer {
 
     number(names, depth) {
         const closures = this.seen(names, "k"), kind = this.below(10);
-        if (depth === 0 || kind < 2) return String(1 + this.below(9));
-        if (kind < 6) return this.place(names);
-        if (kind === 6 && closures.length !== 0) return this.pick([name => name + "()", name => `read(${name})`])(this.pick(closures));
-        if (kind === 7) return `read(() => ${this.number(names, depth - 1)})`;
-        if (kind === 8 && this.seen(names, "p").length !== 0) return `look(${this.pick(this.seen(names, "p"))})`;
+        if (depth === 0 || kind < 2) {return String(1 + this.below(9));}
+        if (kind < 6) {return this.place(names);}
+        if (kind === 6 && closures.length !== 0) {return this.pick([name => name + "()", name => `read(${name})`])(this.pick(closures));}
+        if (kind === 7) {return `read(() => ${this.number(names, depth - 1)})`;}
+        if (kind === 8 && this.seen(names, "p").length !== 0) {return `look(${this.pick(this.seen(names, "p"))})`;}
         return `(${this.number(names, depth - 1)} ${this.pick(["+", "-"])} ${this.number(names, depth - 1)})`;
     }
 
     statements(names, count, depth) {
         const known = [...names], lines = [];
-        for (let i = 0; i < count; i += 1) lines.push(this.statement(known, depth));
+        for (let i = 0; i < count; i += 1) {lines.push(this.statement(known, depth));}
         return lines.join(" ");
     }
 
@@ -78,17 +78,17 @@ class Writer {
     use(names) {
         const closures = this.seen(names, "c"), readers = this.seen(names, "k"), owners = this.seen(names, "r"), place = this.place(names), value = this.number(names, 2);
         const forms = [`${place} = ${value};`, `${place} = ${value};`, `bump(${place});`, `s += ${value};`, `s += ${value};`];
-        if (closures.length !== 0) forms.push(...["", "", ""].map(() => this.pick([name => `${name}();`, name => `twice(${name});`, name => `with2(${place}, ${name});`])(this.pick(closures))));
-        if (readers.length !== 0) forms.push(`s += with1(${this.pick(readers)}, ${place});`, `s += ${this.pick(readers)}();`);
+        if (closures.length !== 0) {forms.push(...["", "", ""].map(() => this.pick([name => `${name}();`, name => `twice(${name});`, name => `with2(${place}, ${name});`])(this.pick(closures))));}
+        if (readers.length !== 0) {forms.push(`s += with1(${this.pick(readers)}, ${place});`, `s += ${this.pick(readers)}();`);}
         // The same for a move out of a variable of the function around a closure.
-        if (owners.length !== 0 && (this.inside === 0 || this.chance(8))) { const owner = this.pick(owners); if (this.chance(15)) forms.push(`s += eat(move(${owner}));`); forms.push(`${owner} = new R(${value});`, `s += eat(move(${owner})); ${owner} = new R(${value});`); }
+        if (owners.length !== 0 && (this.inside === 0 || this.chance(8))) { const owner = this.pick(owners); if (this.chance(15)) {forms.push(`s += eat(move(${owner}));`);} forms.push(`${owner} = new R(${value});`, `s += eat(move(${owner})); ${owner} = new R(${value});`); }
         return this.pick(forms);
     }
 
     statement(names, depth) {
         const kind = this.below(12);
-        if (kind < 4) return this.declare(names, depth);
-        if (kind < 10 || depth === 0) return this.use(names);
+        if (kind < 4) {return this.declare(names, depth);}
+        if (kind < 10 || depth === 0) {return this.use(names);}
         const inside = () => this.statements(names, 1 + this.below(3), depth - 1);
         return this.pick([
             () => `if (b) { ${inside()} }`, () => `if (${this.number(names, 1)} > 4) { ${inside()} } else { ${inside()} }`, () => `{ ${inside()} }`,
@@ -109,7 +109,7 @@ function closure(seed) {
     const place = ["app", "entry"], row = { instance: "app", module: "entry", logical: "entry", path: "entry.ts", bytes: Buffer.from(closureText(seed)) };
     return { modules: [row], roots: [place], library: true, maps: [], limits, exports: ["run"], worker: false, providers: [],
         checkOutcome(outcome) {
-            if (expected === null) return outcome.refused?.length ? null : "expected a refusal";
+            if (expected === null) {return outcome.refused?.length ? null : "expected a refusal";}
             return outcome.accepted ? null : "expected acceptance";
         },
         checkRuns: expected === null ? undefined : runs =>
@@ -119,9 +119,9 @@ function closure(seed) {
 
 export function closures() {
     const count = 1000;
-    if (answers.length !== count) throw new Error("Expected " + count + " closure results");
+    if (answers.length !== count) {throw new Error("Expected " + count + " closure results");}
     for (const [i, row] of answers.entries()) {
-        if (row !== null && (!Array.isArray(row) || row.length !== 4 || !row.every(Number.isInteger))) throw new Error("Invalid closure result " + (i + 1));
+        if (row !== null && (!Array.isArray(row) || row.length !== 4 || !row.every(Number.isInteger))) {throw new Error("Invalid closure result " + (i + 1));}
     }
     return new Map(Array.from({ length: count }, (_, i) => ["closures/" + (i + 1), () => closure(i + 1)]));
 }

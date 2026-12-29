@@ -17,10 +17,10 @@ function idle() {
     let live = false;
     const batch = [...pending];
     for (const wait of batch) {
-        if (!pending.has(wait) || wait.signalled) continue;
+        if (!pending.has(wait) || wait.signalled) {continue;}
         try {
             if (wait.referenced === undefined || wait.referenced()) {
-                if (pending.has(wait) && !wait.signalled) live = true;
+                if (pending.has(wait) && !wait.signalled) {live = true;}
             }
         } catch (error) {
             wait.resume(error);
@@ -29,10 +29,10 @@ function idle() {
     // A signal already scheduled delivery. A new registration needs
     // its own decision after the current stack has returned.
     if (batch.length !== pending.size || batch.some(wait => !pending.has(wait))) {
-        if (pending.size) setImmediate(() => {});
+        if (pending.size) {setImmediate(() => {});}
         return;
     }
-    if (batch.some(wait => wait.signalled)) return;
+    if (batch.some(wait => wait.signalled)) {return;}
     if (live) {
         if (!channel) {
             channel = new MessageChannel();
@@ -50,7 +50,7 @@ function idle() {
 
 function end(detach, referenced, call) {
     try {
-        if (call) detach();
+        if (call) {detach();}
     } finally {
         try { detach.release?.(); }
         finally { referenced?.release?.(); }
@@ -92,17 +92,17 @@ export function suspend(register, detach, referenced) {
     }
 
     function close() {
-        if (!active) return;
+        if (!active) {return;}
         outcome = undefined;
         finish();
     }
 
     function deliver() {
-        if (!active) return;
+        if (!active) {return;}
         try {
             finish();
-            if (outcome === null) resolve();
-            else reject(outcome);
+            if (outcome === null) {resolve();}
+            else {reject(outcome);}
         } catch (error) {
             reject(error);
         } finally {
@@ -111,7 +111,7 @@ export function suspend(register, detach, referenced) {
     }
 
     function resume(error) {
-        if (!active || wait.signalled) return;
+        if (!active || wait.signalled) {return;}
         wait.signalled = true;
         outcome = error;
         queueMicrotask(deliver);
@@ -128,7 +128,7 @@ export function suspend(register, detach, referenced) {
         } finally { throw error; }
     }
     promise[closeWait] = close;
-    if (!pending.size) process.on("beforeExit", idle);
+    if (!pending.size) {process.on("beforeExit", idle);}
     pending.add(wait);
     try { register.release?.(); }
     catch (error) {

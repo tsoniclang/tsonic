@@ -23,7 +23,7 @@ export function group<T extends Numeric>(at: At, value: T, width: uint32, read: 
             const total = part + value;
             write(wave, total);
         }
-    } else if (local === 0) write(wave, part);
+    } else if (local === 0) {write(wave, part);}
     at.barrier();
     if (index < waves) {
         const subtotal = read(index);
@@ -44,8 +44,8 @@ export function broadcast<T extends Numeric>(at: At, value: T, source: uint32, r
     write(index, value);
     at.barrier();
     let result: T = 0;
-    if (source < threads(shape)) result = read(source);
-    else record(4, site);
+    if (source < threads(shape)) {result = read(source);}
+    else {record(4, site);}
     at.barrier();
     return result;
 }

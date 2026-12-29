@@ -120,7 +120,7 @@ export class ClientRequest implements WritableSink, StreamCompletion {
                     found = guard.value.response.clone();
                     if (waiting) {
                         guard.value.delivered -= 1;
-                        if (guard.value.delivered === 0 && storedFailure !== null) guard.value.response = null;
+                        if (guard.value.delivered === 0 && storedFailure !== null) {guard.value.response = null;}
                     }
                 } else if (storedFailure !== null) {
                     failure = storedFailure.clone();
@@ -130,8 +130,8 @@ export class ClientRequest implements WritableSink, StreamCompletion {
                     guard.value.waiters.push(new ResponseWait(id, wake));
                 }
             }
-            if (found !== null) return new IncomingMessage(move(found));
-            if (failure !== null) throw new Error(failure);
+            if (found !== null) {return new IncomingMessage(move(found));}
+            if (failure !== null) {throw new Error(failure);}
             try {
                 await wake.wait();
                 waiting = true;
@@ -214,14 +214,14 @@ function markRequestFailure(state: Rc<Mutex<RequestState>>, message: string, rel
         let guard = state.value.lock();
         if ((release || guard.value.response === null) && guard.value.failure === null) {
             guard.value.failure = message.clone();
-            if (guard.value.delivered === 0) guard.value.response = null;
+            if (guard.value.delivered === 0) {guard.value.response = null;}
             let emptyWaiters: ResponseWait[] = [];
             waiters = replace(guard.value.waiters, move(emptyWaiters));
             let emptyHandlers: Rc<ResponseHandlerEntry>[] = [];
             cleared = replace(guard.value.handlers, move(emptyHandlers));
         }
     }
-    for (const waiter of waiters) waiter.wake.wake();
+    for (const waiter of waiters) {waiter.wake.wake();}
 }
 
 function deliverResponse(nativeRequest: NodeClientRequest, state: Rc<Mutex<RequestState>>, nativeResponse: NodeIncomingMessage): void {
@@ -231,7 +231,7 @@ function deliverResponse(nativeRequest: NodeClientRequest, state: Rc<Mutex<Reque
     let waiters: ResponseWait[] = [];
     {
         let guard = shared.value.lock();
-        if (guard.value.failure !== null) return;
+        if (guard.value.failure !== null) {return;}
         guard.value.response = messageHandle.clone();
         guard.value.delivered = guard.value.waiters.len();
         let emptyHandlers: Rc<ResponseHandlerEntry>[] = [];
@@ -239,9 +239,9 @@ function deliverResponse(nativeRequest: NodeClientRequest, state: Rc<Mutex<Reque
         let emptyWaiters: ResponseWait[] = [];
         waiters = replace(guard.value.waiters, move(emptyWaiters));
     }
-    for (const waiter of waiters) waiter.wake.wake();
+    for (const waiter of waiters) {waiter.wake.wake();}
     for (const entry of handlers) {
-        if (entry.value.closed.load()) continue;
+        if (entry.value.closed.load()) {continue;}
         startResponseHandler(nativeRequest, messageHandle.clone(), entry.value.handler);
     }
 }
@@ -338,9 +338,9 @@ function buildRequest(options: RequestOptions, forceGet: boolean): ClientRequest
         }
     }
     let method = options.method;
-    if (forceGet) method = "GET";
+    if (forceGet) {method = "GET";}
     let slot = new AgentSlot(globalAgentInstance());
-    if (options.agent !== null) options.agent.select(slot);
+    if (options.agent !== null) {options.agent.select(slot);}
     const native = createRequestNative({
         hostname: options.hostname,
         port: options.port,

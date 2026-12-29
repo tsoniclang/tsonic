@@ -7,32 +7,32 @@ import { nameOf, parameter } from "./signatures";
 export function freshToken(doc: Document, type: uint32): uint32 {
     const j: borrow<Json> = doc.json;
     const bounds = j.children(j.get(type, "impl_trait"));
-    if (bounds.count !== 1) return 0;
+    if (bounds.count !== 1) {return 0;}
     const bound = j.get(bounds[0], "trait_bound");
     const parameters = j.children(j.get(bound, "generic_params"));
-    if (j.field(bound, "modifier") !== "none" || parameters.count !== 1) return 0;
+    if (j.field(bound, "modifier") !== "none" || parameters.count !== 1) {return 0;}
     const parameter = parameters[0];
     const lifetime = j.get(j.get(parameter, "kind"), "lifetime");
-    if (lifetime === 0 || j.first(j.get(lifetime, "outlives")) !== 0) return 0;
+    if (lifetime === 0 || j.first(j.get(lifetime, "outlives")) !== 0) {return 0;}
     const trait = j.get(bound, "trait");
-    if (doc.canonical(j.field(trait, "id")) !== "core::ops::function::FnOnce") return 0;
+    if (doc.canonical(j.field(trait, "id")) !== "core::ops::function::FnOnce") {return 0;}
     const signature = j.get(j.get(trait, "args"), "parenthesized");
     const inputs = j.children(j.get(signature, "inputs"));
-    if (inputs.count !== 1) return 0;
+    if (inputs.count !== 1) {return 0;}
     const reference = j.get(inputs[0], "borrowed_ref");
-    if (j.field(reference, "is_mutable") !== "false" || j.field(reference, "lifetime") === "'static") return 0;
+    if (j.field(reference, "is_mutable") !== "false" || j.field(reference, "lifetime") === "'static") {return 0;}
     const token = j.get(j.get(reference, "type"), "resolved_path");
-    if (doc.canonical(j.field(token, "id")) !== "tsonic_runtime::scope::Group") return 0;
+    if (doc.canonical(j.field(token, "id")) !== "tsonic_runtime::scope::Group") {return 0;}
     const argumentsList = j.get(j.get(token, "args"), "angle_bracketed");
     const args = j.children(j.get(argumentsList, "args"));
-    if (args.count !== 2 || j.field(args[0], "lifetime") !== j.field(parameter, "name")) return 0;
-    if (j.field(args[1], "lifetime") === "'static") return 0;
+    if (args.count !== 2 || j.field(args[0], "lifetime") !== j.field(parameter, "name")) {return 0;}
+    if (j.field(args[1], "lifetime") === "'static") {return 0;}
     const output = j.get(j.get(signature, "output"), "resolved_path");
-    if (doc.canonical(j.field(output, "id")) !== "core::result::Result") return 0;
+    if (doc.canonical(j.field(output, "id")) !== "core::result::Result") {return 0;}
     const result = j.children(j.get(j.get(j.get(output, "args"), "angle_bracketed"), "args"));
-    if (result.count !== 2) return 0;
+    if (result.count !== 2) {return 0;}
     const unit = j.get(j.get(result[0], "type"), "tuple");
-    if (unit === 0 || j.first(unit) !== 0) return 0;
+    if (unit === 0 || j.first(unit) !== 0) {return 0;}
     const error = j.get(j.get(result[1], "type"), "resolved_path");
     const path = doc.canonical(j.field(error, "id"));
     return path === "tsonic_runtime::fault::Failure" || path === "tsonic_runtime::Failure" ? token : 0;
@@ -57,8 +57,8 @@ export class Loans {
             const type = parameter(j, pair);
             const ref = j.get(type, "borrowed_ref");
             if (ref === 0) {
-                if (doc.canonical(j.field(j.get(type, "resolved_path"), "id")) === "tsonic_runtime::scope::Job") continue;
-                if (freshToken(doc, type) !== 0) continue;
+                if (doc.canonical(j.field(j.get(type, "resolved_path"), "id")) === "tsonic_runtime::scope::Job") {continue;}
+                if (freshToken(doc, type) !== 0) {continue;}
                 if (containsLoan(j, type)) { this.error = "a loan inside an input has no independent origin"; }
                 continue;
             }

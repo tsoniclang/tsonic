@@ -51,12 +51,12 @@ const separate = {
     "the fields have another order": "this.blue = a + b; this.red = a;",
     "a branch writes a field": "this.red = a; if (a < b) this.blue = a + b; else this.blue = a;",
 };
-for (const [name, body] of Object.entries(separate)) test(`an object is written field by field if ${name}`, async () => {
+for (const [name, body] of Object.entries(separate)) {test(`an object is written field by field if ${name}`, async () => {
     const { text, api } = await run(constructor(body));
     assert.deepEqual(api.make(2, 3), { red: 2, blue: 5 });
     assert.deepEqual(Object.keys(api.make(2, 3)), ["red", "blue"]);
     oneReceiver(text);
-});
+});}
 
 const file = `
     declare function note(n: int32): void;
@@ -80,7 +80,7 @@ const failures = [
     ["needs something else, in a `try` that ends before the object", "file: int32;",
         "try { const other = new File(2); note(3); } finally { note(4); } this.file = 1;", [3, 2, 4]],
 ];
-for (const [name, field, start, before] of failures) test("an object while a release " + name, async () => {
+for (const [name, field, start, before] of failures) {test("an object while a release " + name, async () => {
     const { api, log } = await recorded(`
         function size(fail: boolean): int32 { if (fail) throw new Error("size"); return 7; }
         class Pair {
@@ -93,7 +93,7 @@ for (const [name, field, start, before] of failures) test("an object while a rel
     assert.deepEqual(log.splice(0), before);
     assert.equal(api.make(false), 7);
     assert.deepEqual(log, field === "file: File;" ? [9, 1] : [...before, 9]);
-});
+});}
 
 test("two branches can complete the same object", async () => {
     const { api, text } = await run(constructor(`
@@ -141,13 +141,13 @@ const constructors = {
     "a field that a finalizer writes again": ["try { this.red = a; this.blue = a; return; } finally { this.blue = b; }", 3],
     "a return before a field is written again": ["this.red = a; this.blue = a; if (b < a) return; this.blue = b;", 3],
 };
-for (const [name, [body, blue]] of Object.entries(constructors)) test("a constructor with " + name, async () => {
+for (const [name, [body, blue]] of Object.entries(constructors)) {test("a constructor with " + name, async () => {
     const { api, text } = await run(constructor(body));
     assert.deepEqual(api.make(2, 3), { red: 2, blue });
     assert.deepEqual(Object.keys(api.make(2, 3)), ["red", "blue"]);
-    if (body.includes("if (b < a)")) assert.deepEqual(api.make(4, 1), { red: 4, blue: 4 });
+    if (body.includes("if (b < a)")) {assert.deepEqual(api.make(4, 1), { red: 4, blue: 4 });}
     oneReceiver(text);
-});
+});}
 
 test("a constructor that releases a local before the return names its values first", async () => {
     const { text, api, log } = await recorded(`

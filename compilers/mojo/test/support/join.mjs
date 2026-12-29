@@ -147,15 +147,15 @@ function text(value) {
 // A literal of the type that the function wants.
 function literal(value, type) {
     if (Array.isArray(value)) {
-        if (!type.startsWith("List[") || !type.endsWith("]")) throw new Error("A list argument needs a list type");
+        if (!type.startsWith("List[") || !type.endsWith("]")) {throw new Error("A list argument needs a list type");}
         const element = type.slice(5, -1);
         return "[" + value.map(item => literal(item, element)).join(", ") + "]";
     }
-    if (value === null) return "None";
-    if (typeof value === "string") return text(value);
-    if (typeof value === "boolean") return value ? "True" : "False";
-    if (typeof value === "number") return type + "(" + value + ")";
-    if (value?.integer !== undefined) return type + "(" + value.integer + ")";
+    if (value === null) {return "None";}
+    if (typeof value === "string") {return text(value);}
+    if (typeof value === "boolean") {return value ? "True" : "False";}
+    if (typeof value === "number") {return type + "(" + value + ")";}
+    if (value?.integer !== undefined) {return type + "(" + value.integer + ")";}
     if (value?.float in floats) {
         if (type === "Float16" || type === "BFloat16") {
             const raw = type === "Float16"
@@ -166,7 +166,7 @@ function literal(value, type) {
         const single = type === "Float32", bits = floats[value.float][single ? 0 : 1];
         return "bitcast[DType.float" + (single ? "32](UInt32(" : "64](UInt64(") + bits + "))";
     }
-    if (value?.float !== undefined) return type + "(" + value.float + ")";
+    if (value?.float !== undefined) {return type + "(" + value.float + ")";}
     throw new Error("An argument that is not written yet");
 }
 
@@ -175,10 +175,10 @@ function signature(files, module, symbol) {
     const file = files.find(row => row.path === module.replaceAll(".", "/") + ".mojo");
     const name = symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const found = new RegExp("^def (`?" + name + "`?)\\((.*)\\)(?: raises \\w+)?(?: -> (.*))?:$", "m").exec(file.text);
-    if (found === null) throw new Error("no function " + symbol + " in " + module);
+    if (found === null) {throw new Error("no function " + symbol + " in " + module);}
     const parameters = found[2] === "" ? [] : found[2].split(/, (?=(?:mut |var |ref |read )?`?\w+`?: )/);
     const aliases = new Map();
-    for (const [, original, alias] of file.text.matchAll(/^from std\.prelude import (\w+) as (\w+)$/gm)) aliases.set(alias, original);
+    for (const [, original, alias] of file.text.matchAll(/^from std\.prelude import (\w+) as (\w+)$/gm)) {aliases.set(alias, original);}
     const outside = type => type.replace(/\b\w+\b/g, word => aliases.get(word) ?? word);
     const types = parameters.map(input => outside(input.slice(input.indexOf(": ") + 2)));
     const mutable = parameters.map(input => input.startsWith("mut "));
@@ -197,12 +197,12 @@ const typeOf = value => typeof value === "string" ? "String" : typeof value === 
 
 // The statements that a call needs before it, and its input.
 function given(value, type, name, unions) {
-    if (value === null || !/^(?:UnionLoan|Optional\[Pointer)/.test(type)) return { before: "", input: value === null && type.startsWith("UnionLoan") ? type + "(0, 0)" : literal(value, type), union: null };
+    if (value === null || !/^(?:UnionLoan|Optional\[Pointer)/.test(type)) {return { before: "", input: value === null && type.startsWith("UnionLoan") ? type + "(0, 0)" : literal(value, type), union: null };}
     const numeric = unions.flatMap(row => row.arms).find(arm => /^(?:U?Int|Float)\d+$/.test(arm.type))?.type;
     const own = typeOf(value) ?? /Pointer\[(\w+)/.exec(type)?.[1] ?? numeric;
-    if (!type.startsWith("UnionLoan")) return { before: "var " + name + " = " + own + "(" + literal(value, own) + ")", input: "Optional(lend(" + name + "))", union: null };
+    if (!type.startsWith("UnionLoan")) {return { before: "var " + name + " = " + own + "(" + literal(value, own) + ")", input: "Optional(lend(" + name + "))", union: null };}
     const union = unions.find(row => row.arms.some(arm => arm.type === own));
-    if (union === undefined) throw new Error("An argument that is not written yet");
+    if (union === undefined) {throw new Error("An argument that is not written yet");}
     const { tag } = union.arms.find(arm => arm.type === own);
     return { before: "var " + name + " = " + union.alias + "(armof[" + own + "](" + literal(value, own) + ", " + tag + "))", input: name + ".lent()", union };
 }
@@ -226,7 +226,7 @@ function writeCall({ files, exports }, folder, row, position, shared) {
     const loop = types[0] === "Loop" ? [{ before: shared ? "" : "var loop = " + maker + "()", input: "loop", union: null }] : [], own = types.slice(loop.length);
     const inputs = [...loop, ...(row.with ?? []).map((value, i) => {
         const key = "input_" + i, type = own[i];
-        if (!mutable[i + loop.length]) return given(value, type, key, unions);
+        if (!mutable[i + loop.length]) {return given(value, type, key, unions);}
         const element = /^List\[(\w+)\]$/.exec(type)?.[1];
         const local = element && files.some(file => file.text.includes("struct " + element + "("));
         const alias = element + "_of_" + position;
@@ -256,8 +256,8 @@ function writeCall({ files, exports }, folder, row, position, shared) {
 }
 
 function number(kind, digits) {
-    if (/^u?int(?:8|16|32)$/.test(kind)) return Number(digits);
-    if (/^u?int64$/.test(kind)) return BigInt(digits);
+    if (/^u?int(?:8|16|32)$/.test(kind)) {return Number(digits);}
+    if (/^u?int64$/.test(kind)) {return BigInt(digits);}
     const view = new DataView(new ArrayBuffer(8));
     if (kind === "float16" || kind === "bfloat16") {
         view.setUint16(0, Number(digits));
@@ -267,15 +267,15 @@ function number(kind, digits) {
         view.setUint32(0, Number(digits));
         return view.getFloat32(0);
     }
-    if (kind !== "float64") throw new Error("unexpected line " + kind + " " + digits);
+    if (kind !== "float64") {throw new Error("unexpected line " + kind + " " + digits);}
     view.setBigUint64(0, BigInt(digits));
     return view.getFloat64(0);
 }
 
 function resultOf(lines) {
-    if (lines.length === 0) return called(() => undefined, [], value => value);
+    if (lines.length === 0) {return called(() => undefined, [], value => value);}
     const [kind, rest = ""] = lines[0].split(" ");
-    if (kind === "list") return called(() => lines.slice(1).map(valueOf), [], given => given);
+    if (kind === "list") {return called(() => lines.slice(1).map(valueOf), [], given => given);}
     const value = valueOf(lines[0]);
     return lines[1] === "thrown" ? { throws: value } : called(() => value, [], given => given);
 }
@@ -295,13 +295,13 @@ function together(rows) {
         result += "    if first <= " + row.position + ":\n        open = blocks()\n";
         if (row.shared) {
             let last = at;
-            while (last < rows.length && rows[last].i === row.i) last++;
+            while (last < rows.length && rows[last].i === row.i) {last++;}
             const group = rows.slice(at - 1, last), maker = group.find(call => call.maker)?.maker;
-            if (maker) result += "        var loop = " + maker + "()\n";
+            if (maker) {result += "        var loop = " + maker + "()\n";}
             result += group.map(call => "    " + call.line).join("");
-            if (maker) result += "        endprogram(loop^)\n";
+            if (maker) {result += "        endprogram(loop^)\n";}
             at = last;
-        } else result += "    " + row.line;
+        } else {result += "    " + row.line;}
         result += "        left(open)\n";
     }
     return result;
@@ -321,9 +321,9 @@ function builtWithout(folder, rows, refused, options, outputs = []) {
             return buildMojo(join(folder, "main.mojo"), ["-I", folder, "-Xlinker", join(folder, "blocks.o"), ...options], expected);
         } catch (failure) {
             const before = refused.size;
-            for (const [, i, text] of (failure.output ?? "").matchAll(/\/case_(\d+)(?:_(?:types|frames)\.mojo|\/).*? (?:error|warning): (.*)/g)) if (!refused.has(Number(i))) refused.set(Number(i), "Mojo refuses it: " + text);
-            if (refused.size === before) throw failure;
-            if (process.env.TSONIC_ERRORS) console.log(failure.message);
+            for (const [, i, text] of (failure.output ?? "").matchAll(/\/case_(\d+)(?:_(?:types|frames)\.mojo|\/).*? (?:error|warning): (.*)/g)) {if (!refused.has(Number(i))) {refused.set(Number(i), "Mojo refuses it: " + text);}}
+            if (refused.size === before) {throw failure;}
+            if (process.env.TSONIC_ERRORS) {console.log(failure.message);}
         }
     }
 }
@@ -336,16 +336,16 @@ function runEach(program, rows, refused, check) {
         const parts = out.split(/^call \d+\n/m).slice(1).map(part => part.split("\n").filter(Boolean));
         parts.forEach((lines, i) => {
             const row = used[first + i], last = lines.at(-1);
-            if (lines.includes("unsupported")) refused.set(row.i, "the call returned a value outside the case format");
-            if (last?.startsWith("left ") && !refused.has(row.i)) refused.set(row.i, "blocks of the heap: " + last);
+            if (lines.includes("unsupported")) {refused.set(row.i, "the call returned a value outside the case format");}
+            if (last?.startsWith("left ") && !refused.has(row.i)) {refused.set(row.i, "blocks of the heap: " + last);}
             found.set(row.position, lines);
         });
         first += parts.length;
-        if (code === 0 && first === used.length) return found;
-        if (parts.length === 0) throw new Error("the program ended with " + code + " before a call\n" + errors.slice(0, 4000));
+        if (code === 0 && first === used.length) {return found;}
+        if (parts.length === 0) {throw new Error("the program ended with " + code + " before a call\n" + errors.slice(0, 4000));}
         const { i } = used[first - 1];
         refused.set(i, "the program ended with " + code + " " + errors.slice(0, 300));
-        while (first < used.length && used[first].i === i) first += 1;
+        while (first < used.length && used[first].i === i) {first += 1;}
     }
     return found;
 }
@@ -354,7 +354,7 @@ function runEach(program, rows, refused, check) {
 function placeOutput(folder, i, files) {
     for (const file of files) {
         const own = file.path.startsWith("tsonic_program/") ? file.path.replace("tsonic_program", "case_" + i) : /^tsonic_(?:types|frames)\.mojo$/.test(file.path) ? file.path.replace("tsonic", "case_" + i) : null;
-        if (own !== null) write(folder, own, file.text.replaceAll(/^from tsonic_program\./gm, "from case_" + i + ".").replaceAll(/^from tsonic_(types|frames) import/gm, "from case_" + i + "_$1 import"));
+        if (own !== null) {write(folder, own, file.text.replaceAll(/^from tsonic_program\./gm, "from case_" + i + ".").replaceAll(/^from tsonic_(types|frames) import/gm, "from case_" + i + "_$1 import"));}
     }
 }
 
@@ -387,7 +387,7 @@ export async function runJoined(outputs) {
         placeOutput(folder, i, output.files);
         try {
             const shared = output.calls.length > 1 && output.files.some(file => file.path === "tsonic_program/boundary.mojo");
-            for (const call of output.calls) rows.push({ i, shared, position: rows.length, ...writeCall(output, "case_" + i, call, rows.length, shared) });
+            for (const call of output.calls) {rows.push({ i, shared, position: rows.length, ...writeCall(output, "case_" + i, call, rows.length, shared) });}
         } catch (error) {
             refused.set(i, "the test cannot call it: " + error.message);
         }
@@ -398,12 +398,12 @@ export async function runJoined(outputs) {
     const checked = runEach(builtWithout(folder, rows, refused, check.flags, outputs), rows, refused, check);
     for (const row of rows) {
         const first = found.get(row.position), second = checked.get(row.position);
-        if (!refused.has(row.i) && first.join("\n") !== second.join("\n")) refused.set(row.i, "another result with -O1: " + second.join(" "));
+        if (!refused.has(row.i) && first.join("\n") !== second.join("\n")) {refused.set(row.i, "another result with -O1: " + second.join(" "));}
     }
     assert.equal(refused.size, 0, [...refused].map(([i, text]) => outputs[i].name + ": " + text).join("\n"));
     const results = new Map(await Promise.all([...found].map(async ([position, lines]) => [position, await resultOf(lines)])));
     const answers = outputs.map(() => []);
-    for (const row of rows) answers[row.i].push(results.get(row.position));
+    for (const row of rows) {answers[row.i].push(results.get(row.position));}
     return answers;
 }
 

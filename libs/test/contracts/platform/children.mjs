@@ -13,8 +13,8 @@ export const childEntries = [
 
 function word(n, width = 4) {
     const bytes = Buffer.alloc(width);
-    if (width === 4) bytes.writeUInt32LE(n);
-    else bytes.writeBigUInt64LE(BigInt(n));
+    if (width === 4) {bytes.writeUInt32LE(n);}
+    else {bytes.writeBigUInt64LE(BigInt(n));}
     return bytes;
 }
 
@@ -82,7 +82,7 @@ function collected(entry, key, exit, claim) {
 
 function outputText(entry, port) {
     const bytes = Buffer.alloc(32);
-    if (typeof port === "number") return bytes.toString("utf8", 0, readSync(port, bytes));
+    if (typeof port === "number") {return bytes.toString("utf8", 0, readSync(port, bytes));}
     const position = Buffer.alloc(12), reply = Buffer.alloc(24);
     position.writeUInt32LE(tags("bridge/io", "read", 2).none);
     assert.equal(entry("bridge/io", "read")(port, 16n, bytes, 32n, position, 12n, reply, 24n), 0);
@@ -97,11 +97,11 @@ function launch(entry, input, claim, kind, signal) {
     assert.equal(begin(input, BigInt(input.length), token, 24n), 0);
     const key = token.subarray(0, 16);
     const close = value => {
-        if (typeof value === "number") closeSync(value);
-        else assert.equal(entry("bridge/io", "close")(value, 16n, reply, 24n), 0);
+        if (typeof value === "number") {closeSync(value);}
+        else {assert.equal(entry("bridge/io", "close")(value, 16n, reply, 24n), 0);}
     };
     try {
-        if (kind === null) return;
+        if (kind === null) {return;}
         const { exit, output } = publish(entry, key, kind, claim);
         try {
             if (signal) {
@@ -109,7 +109,7 @@ function launch(entry, input, claim, kind, signal) {
                 assert.equal(reply[0], 1);
             }
             assert.equal(collected(entry, key, exit, claim), signal ? -15 : 23);
-            if (!signal) assert.equal(outputText(entry, output), "last");
+            if (!signal) {assert.equal(outputText(entry, output), "last");}
         } finally {
             try { close(exit); } finally { close(output); }
         }
@@ -141,7 +141,7 @@ function detachedChild(channel) {
         "if os.getsid(0) != os.getpid(): sys.exit(32)",
         "if os.getpgrp() != os.getpid(): sys.exit(33)"
     ];
-    if (channel) lines.push("os.write(3, (os.environ['TSONIC_PARENT_PID'] + ':' + os.environ['TSONIC_PARENT_FD']).encode())");
+    if (channel) {lines.push("os.write(3, (os.environ['TSONIC_PARENT_PID'] + ':' + os.environ['TSONIC_PARENT_FD']).encode())");}
     lines.push("sys.stdout.write(os.environ['VALUE'])", "sys.exit(23)");
     return lines.join("\n");
 }

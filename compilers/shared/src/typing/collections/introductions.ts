@@ -18,8 +18,8 @@ import { Grant, lasting } from "../places/transfers.js";
 // Whether the value is one that a name can have.
 export function present(context: Context, rows: TypedRows, value: ExpressionId, name: NodeId, reports: mut<Reports>): boolean {
     const row = rows.expressions.at(value);
-    if (is<Faulty>(row.meaning)) return false;
-    if (!context.headers.types().kind(row.type).same(kindVoid)) return true;
+    if (is<Faulty>(row.meaning)) {return false;}
+    if (!context.headers.types().kind(row.type).same(kindVoid)) {return true;}
     const syntax = context.bindings.syntax();
     reports.report(Finding.plain(issueLOCAL03, syntax.span(row.node), syntax.span(name)));
     return false;
@@ -47,19 +47,19 @@ export class NewName implements ImplicitlyCopyable {
         const grant = Grant.binding(this.mode, this.type);
         const input = grant.source(rows, expression);
         const value = rows.expressions.at(expression);
-        if (!grant.accepts(context, rows, rows.expressions.at(input), reports)) return null;
-        if (!this.mode.owned() && !lasting(context, rows, input, reports)) return null;
+        if (!grant.accepts(context, rows, rows.expressions.at(input), reports)) {return null;}
+        if (!this.mode.owned() && !lasting(context, rows, input, reports)) {return null;}
         const holds = this.mutable && this.mode.owned() && this.type.same(value.type);
-        if (!holds && !this.mode.mutable() && !settled(context, rows, input, reports)) return null;
+        if (!holds && !this.mode.mutable() && !settled(context, rows, input, reports)) {return null;}
         const site = context.bindings.syntax().span(value.node);
-        if (this.mode.mutable()) context.flow.exclusive(rows, input, site, reports);
+        if (this.mode.mutable()) {context.flow.exclusive(rows, input, site, reports);}
         const local = new Local(this.name, spelling(context.bindings.syntax(), this.name), this.type, this.mode, this.mutable);
         const id = rows.locals.declare(this.site, local);
-        if (this.mutable) declareFunction(context, rows, id, expression);
+        if (this.mutable) {declareFunction(context, rows, id, expression);}
         else {
             rows.known.bind(id, expression);
-            if (this.mode.owned()) recall(context, rows, this.site, expression);
-            if (this.mode.owned()) remember(context, rows, id, this.site, expression);
+            if (this.mode.owned()) {recall(context, rows, this.site, expression);}
+            if (this.mode.owned()) {remember(context, rows, id, this.site, expression);}
         }
         return new Declaration(id, input);
     }

@@ -22,7 +22,7 @@ export function createMessageChannel(): PortPair {
 }
 
 export function portClose(handle: MessagePortHandle): void {
-    if (portIsClosed(handle)) return;
+    if (portIsClosed(handle)) {return;}
     finishPort(handle);
     const key = keyOf(handle);
     try { dispatchPrivate(key, 2); }
@@ -30,7 +30,7 @@ export function portClose(handle: MessagePortHandle): void {
 }
 
 function portFailure(handle: MessagePortHandle, error: Error): void {
-    if (portIsClosed(handle)) return;
+    if (portIsClosed(handle)) {return;}
     try { dispatchPrivate(keyOf(handle), 3); }
     finally { portClose(handle); }
 }
@@ -38,7 +38,7 @@ function portFailure(handle: MessagePortHandle, error: Error): void {
 function drain(handle: MessagePortHandle): void {
     while (!portIsClosed(handle)) {
         const result = receive(handle);
-        if (result === 0) return;
+        if (result === 0) {return;}
         if (result < 0) {
             portClose(handle);
             return;
@@ -58,12 +58,12 @@ async function readMessages(handle: owned<MessagePortHandle>): Task<void> {
     await setImmediate();
     while (!portIsClosed(handle)) {
         drain(handle);
-        if (!portIsClosed(handle)) await readReady(handle);
+        if (!portIsClosed(handle)) {await readReady(handle);}
     }
 }
 
 export function portStart(handle: MessagePortHandle): void {
-    if (!beginReading(handle)) return;
+    if (!beginReading(handle)) {return;}
     const target = handle.clone();
     const work = dispatch(readMessages(handle.clone()), move((error: Error): void => { portFailure(target, error); }));
     follow(handle, false, move(work));
@@ -76,15 +76,15 @@ async function writeMessages(handle: owned<MessagePortHandle>): Task<void> {
 }
 
 function sending(handle: MessagePortHandle, started: boolean): void {
-    if (!started) return;
+    if (!started) {return;}
     const target = handle.clone();
     const work = dispatch(writeMessages(handle.clone()), move((error: Error): void => { portFailure(target, error); }));
     follow(handle, true, move(work));
 }
 
 export function sendInitial(handle: MessagePortHandle, data: string | uint8[] | null): void {
-    if (data === null) sending(handle, post(handle, 0, [], null));
-    else portPostMessage(handle, data, null);
+    if (data === null) {sending(handle, post(handle, 0, [], null));}
+    else {portPostMessage(handle, data, null);}
 }
 
 export function portPostMessage(
@@ -93,13 +93,13 @@ export function portPostMessage(
     const started = is<string>(data)
         ? post(handle, 1, data.toBytes(), transferPort)
         : post(handle, 2, data, transferPort);
-    if (transferPort !== null) endPrivate(keyOf(transferPort));
+    if (transferPort !== null) {endPrivate(keyOf(transferPort));}
     sending(handle, started);
 }
 
 function payload(handle: MessagePortHandle): string | uint8[] {
     const value = message(handle);
-    if (value === null) throw new Error("ERR_INVALID_ARG_VALUE: Missing worker message");
+    if (value === null) {throw new Error("ERR_INVALID_ARG_VALUE: Missing worker message");}
     return move(value);
 }
 
@@ -107,10 +107,10 @@ export function onPortMessage(
     handle: MessagePortHandle,
     listener: owned<(message: owned<string | uint8[]>, ports: MessagePortHandle[]) => void>
 ): origins<() => void, listener> {
-    if (portIsClosed(handle)) return (): void => {};
+    if (portIsClosed(handle)) {return (): void => {};}
     const target = handle.clone();
     const ticket = privateListener(keyOf(handle), move((kind: int32): void => {
-        if (kind !== 1) return;
+        if (kind !== 1) {return;}
         let ports: MessagePortHandle[] = [];
         const port = readPort(target, privateKey());
         if (port !== null) {
@@ -126,16 +126,16 @@ export function onPortMessage(
 export function onPortMessageError(
     handle: MessagePortHandle, listener: owned<(error: Error) => void>
 ): origins<() => void, listener> {
-    if (portIsClosed(handle)) return (): void => {};
+    if (portIsClosed(handle)) {return (): void => {};}
     return removal(privateListener(keyOf(handle), move((kind: int32): void => {
-        if (kind === 3) listener(new Error("ERR_MESSAGE_PORT_CLOSED: Message could not be delivered"));
+        if (kind === 3) {listener(new Error("ERR_MESSAGE_PORT_CLOSED: Message could not be delivered"));}
     })));
 }
 
 export function onPortClose(handle: MessagePortHandle, listener: owned<() => void>): origins<() => void, listener> {
-    if (portIsClosed(handle)) return (): void => {};
+    if (portIsClosed(handle)) {return (): void => {};}
     const ticket = privateListener(keyOf(handle), move((kind: int32): void => {
-        if (kind === 2) listener();
+        if (kind === 2) {listener();}
     }));
     portStart(handle);
     return removal(move(ticket));
@@ -147,12 +147,12 @@ export function createBroadcastChannel(name: string): BroadcastChannelHandle {
 }
 
 export function channelPost(handle: BroadcastChannelHandle, data: string | uint8[]): void {
-    if (channelIsClosed(handle)) throw new Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed");
-    for (const other of targets(handle)) portPostMessage(other, data, null);
+    if (channelIsClosed(handle)) {throw new Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed");}
+    for (const other of targets(handle)) {portPostMessage(other, data, null);}
 }
 
 export function channelClose(handle: BroadcastChannelHandle): void {
-    if (channelIsClosed(handle)) return;
+    if (channelIsClosed(handle)) {return;}
     leaveRoom(handle);
     portClose(roomReader(handle));
 }
@@ -162,11 +162,11 @@ export function channelIsClosed(handle: BroadcastChannelHandle): boolean { retur
 export function onChannelMessage(
     handle: BroadcastChannelHandle, listener: owned<(message: owned<string | uint8[]>) => void>
 ): origins<() => void, listener> {
-    if (channelIsClosed(handle)) return (): void => {};
+    if (channelIsClosed(handle)) {return (): void => {};}
     const port = roomReader(handle);
     const target = port.clone();
     const ticket = privateListener(keyOf(port), move((kind: int32): void => {
-        if (kind === 1) listener(payload(target));
+        if (kind === 1) {listener(payload(target));}
     }));
     portStart(port);
     return removal(move(ticket));

@@ -16,7 +16,7 @@ export function digitsOf(value: owned<Wide>): Uint32Vector {
         digits.append(lowWord(remainderWide(rest, ten)));
         rest = quotientWide(rest, ten);
     }
-    if (digits.count() === 0) digits.append(0);
+    if (digits.count() === 0) {digits.append(0);}
     return move(digits);
 }
 
@@ -31,6 +31,6 @@ export function whole(bits: NumericBits, domain: NumericDomain): string {
         }
     }
     const digits = digitsOf(move(value));
-    for (let left = digits.count(); left > 0; left -= 1) appendScalar(output, 0x30 + digits.at(left - 1));
+    for (let left = digits.count(); left > 0; left -= 1) {appendScalar(output, 0x30 + digits.at(left - 1));}
     return finishText(output);
 }

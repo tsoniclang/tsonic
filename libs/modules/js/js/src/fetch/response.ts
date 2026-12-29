@@ -47,11 +47,11 @@ type ResponseDetails = {
 type ChunkResult = { done: boolean, value: uint8[] | null };
 
 function nativeResponseCreate(bodyText: string | null, bodyForm: NativeFormData | null, status: int32, statusText: string, headerPairs: HeaderRecord[] | null): NativeResponse {
-    if (headerPairs === null) return jsNativeResponseCreate(bodyText, bodyForm, float64(status), statusText);
+    if (headerPairs === null) {return jsNativeResponseCreate(bodyText, bodyForm, float64(status), statusText);}
     return jsNativeResponseCreate(bodyText, bodyForm, float64(status), statusText, sendHeaderRecordList(headerPairs));
 }
 function nativeResponseCreateBytes(body: Slice<uint8>, status: int32, statusText: string, headerPairs: HeaderRecord[] | null): NativeResponse {
-    if (headerPairs === null) return jsNativeResponseCreateBytes(body, float64(status), statusText);
+    if (headerPairs === null) {return jsNativeResponseCreateBytes(body, float64(status), statusText);}
     return jsNativeResponseCreateBytes(body, float64(status), statusText, sendHeaderRecordList(headerPairs));
 }
 function nativeResponseCreateStream(
@@ -59,7 +59,7 @@ function nativeResponseCreateStream(
     status: int32, statusText: string, headerPairs: HeaderRecord[] | null
 ): NativeResponse {
     const stream = sourceStream(move(sequence));
-    if (headerPairs === null) return jsNativeResponseCreateStream(stream, blobType, float64(status), statusText);
+    if (headerPairs === null) {return jsNativeResponseCreateStream(stream, blobType, float64(status), statusText);}
     return jsNativeResponseCreateStream(stream, blobType, float64(status), statusText, sendHeaderRecordList(headerPairs));
 }
 function nativeResponseRedirect(url: string, status: int32): NativeResponse {
@@ -82,7 +82,7 @@ function nativeResponseTakeSequence(response: NativeResponse): AsyncSequence<uin
 }
 
 function resolveStatus(status: int32 | null): int32 {
-    if (status === null) return 200;
+    if (status === null) {return 200;}
     if (status < 200 || status > 599) {
         throw new Error("ERR_INVALID_ARG_VALUE: Invalid response status");
     }
@@ -104,8 +104,8 @@ function responseOptions(init: ResponseInit | null, hasBody: boolean): ResponseO
     if (init !== null) {
         status = resolveStatus(init.status);
         checkNullBodyStatus(status, hasBody);
-        if (init.statusText !== null) statusText = init.statusText;
-        if (init.headers !== null) headerPairs = recordsOf(init.headers);
+        if (init.statusText !== null) {statusText = init.statusText;}
+        if (init.headers !== null) {headerPairs = recordsOf(init.headers);}
     }
     return { status, statusText, headerPairs: move(headerPairs) };
 }
@@ -308,7 +308,7 @@ export class Response {
 
     private transfer(this: mut<Response>): { sequence: AsyncSequence<uint8[]>, hold: BodyHold } {
         const hold = replace(this.guard, null);
-        if (hold === null) throw new Error("ERR_BODY_USED: The body has already been used");
+        if (hold === null) {throw new Error("ERR_BODY_USED: The body has already been used");}
         let sequence: AsyncSequence<uint8[]>;
         try {
             sequence = nativeResponseTakeSequence(this.handle);
@@ -320,18 +320,18 @@ export class Response {
     }
 
     private reading(): ReadCancel {
-        if (this.guard === null) throw new Error("ERR_BODY_USED: The body has already been used");
+        if (this.guard === null) {throw new Error("ERR_BODY_USED: The body has already been used");}
         return this.guard.reading();
     }
 
     body(this: mut<Response>): ReadableStream | null {
-        if (!nativeResponseHasBody(this.handle)) return null;
+        if (!nativeResponseHasBody(this.handle)) {return null;}
         const { sequence, hold } = this.transfer();
         return new ReadableStream(move(sequence), move(hold));
     }
 
     values(this: mut<Response>): AsyncSequence<uint8[]> | null {
-        if (!nativeResponseHasBody(this.handle)) return null;
+        if (!nativeResponseHasBody(this.handle)) {return null;}
         const { sequence, hold } = this.transfer();
         let wrapped = guardedSequence(move(sequence), move(hold));
         return move(wrapped);
@@ -385,9 +385,9 @@ export class Response {
         try {
             const result = await nativeResponseReadChunk(handle);
             const { done, value } = move(result);
-            if (done) active.finish();
-            else active.complete();
-            if (done) return null;
+            if (done) {active.finish();}
+            else {active.complete();}
+            if (done) {return null;}
             return move(value);
         } catch (error) {
             active.complete();
@@ -411,7 +411,7 @@ function sendHeaderRecord(item: HeaderRecord): HostHeaderRecord {
 function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
     let result: HostHeaderRecord[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(sendHeaderRecord(item));
+    for (const item of items) {result.push(sendHeaderRecord(item));}
     return move(result);
 }
 
@@ -436,7 +436,7 @@ function readHeaderRecord(item: ReceivedHeader_Object): HeaderRecord {
 function readHeaderRecordList(items: ReceivedHeader_Object[]): HeaderRecord[] {
     let result: HeaderRecord[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readHeaderRecord(item));
+    for (const item of items) {result.push(readHeaderRecord(item));}
     return move(result);
 }
 

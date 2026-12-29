@@ -56,7 +56,7 @@ for (const name of ["sequence-direct", "sequence-inside"]) {
 test("request rejection and close after break release the current item before the first owner", async () => {
     const run = await emitted("failure/releases/async-advance:request-after-transfer-and-close");
     assert.equal(await run(0), 219);
-    for (const mode of [1, 2, 3]) assert.equal(await run(mode), 2319);
+    for (const mode of [1, 2, 3]) {assert.equal(await run(mode), 2319);}
 });
 
 test("dropping an unopened async generator ends its inputs in reverse order without entering it", async () => {
@@ -125,7 +125,7 @@ test("failure at Replace installs the new field before cleanup crosses its scope
     ] });
     for (const broken of [false, true]) {
         const events = [];
-        const item = (name, fail) => ({ return() { events.push(name); if (fail) throw new Error(name); } });
+        const item = (name, fail) => ({ return() { events.push(name); if (fail) {throw new Error(name);} } });
         assert.throws(() => change(item("old", true), item("fresh", broken)), { message: broken ? "fresh" : "old" });
         assert.deepEqual(events, ["old", "fresh"]);
     }
@@ -139,7 +139,7 @@ test("failure after clear ends the detached interval and the owner acquired just
         "}",
     ] });
     const events = [];
-    const item = n => ({ return() { events.push(n); if (n !== 3) throw new Error("end " + n); } });
+    const item = n => ({ return() { events.push(n); if (n !== 3) {throw new Error("end " + n);} } });
     const values = [item(1), item(2)];
     assert.throws(() => change(values, () => item(3)), /end 1/);
     assert.deepEqual(events, [2, 1, 3]);

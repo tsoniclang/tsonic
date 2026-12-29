@@ -38,7 +38,7 @@ async function host(source) {
         return [...trace];
     }
     function job(n, broken = false) {
-        return { return() { trace.push(n); if (broken) throw new Error("closing " + n); } };
+        return { return() { trace.push(n); if (broken) {throw new Error("closing " + n);} } };
     }
     return { api, text, trace, seen, job };
 }
@@ -153,7 +153,7 @@ test("an owner that is taken out of one union and put into another one keeps its
         export function b(f: owned<File>): void { many(maybeMany(asMaybe(move(f)))); }
         export function c(f: owned<File>): void { many(maybeMany(fewMaybe(asFew(move(f))))); }
         export function d(f: owned<File>): void { many(fewMany(maybeFew(asMaybe(move(f))))); }`);
-    for (const [index, fn] of [api.a, api.b, api.c, api.d].entries()) assert.deepEqual(seen(() => fn(file(index + 1))), [index + 1]);
+    for (const [index, fn] of [api.a, api.b, api.c, api.d].entries()) {assert.deepEqual(seen(() => fn(file(index + 1))), [index + 1]);}
 });
 
 test("two ways that acquire in a different order release in their own order", async () => {
@@ -266,7 +266,7 @@ test("a value that waits to be returned is released if the finalizer leaves by i
         assert.deepEqual(go(0), [2]);
         assert.deepEqual(seen(() => api.discard(result)), [1]);
         assert.deepEqual(go(1), throws ? [1, 2, "left"] : [1]);
-        if (!throws) assert.deepEqual(seen(() => api.discard(result)), [2]);
+        if (!throws) {assert.deepEqual(seen(() => api.discard(result)), [2]);}
     }
 });
 
@@ -284,7 +284,7 @@ const failures = {
         try { yield 3; } finally { throw new Error("body"); }
     }`,
 };
-for (const [way, source] of Object.entries(failures)) test("the last of several errors arrives: " + way, async () => {
+for (const [way, source] of Object.entries(failures)) {test("the last of several errors arrives: " + way, async () => {
     const { api, seen, job } = await host(source);
     for (const [a, b, last] of [[false, false, "body"], [true, false, "closing 1"], [true, true, "closing 2"]]) {
         const first = job(2, b), second = job(1, a);
@@ -293,13 +293,13 @@ for (const [way, source] of Object.entries(failures)) test("the last of several 
             const rows = api.run(first, second);
             assert.equal(rows.next().value, 3);
             result = seen(() => rows.return());
-        } else if (way === "one object") result = seen(() => api.run({ first, second }));
-        else result = seen(() => api.run(first, second));
+        } else if (way === "one object") {result = seen(() => api.run({ first, second }));}
+        else {result = seen(() => api.run(first, second));}
         assert.deepEqual(result, [1, 2, last]);
     }
-});
+});}
 
-for (const way of ["break", "continue"]) test(`a finalizer that leaves with ${way} ends the closing at the loop, and not before`, async () => {
+for (const way of ["break", "continue"]) {test(`a finalizer that leaves with ${way} ends the closing at the loop, and not before`, async () => {
     const { api, seen, job, text } = await host(`
         function* empty(): Job { if (false) yield 0; }
         export function* run(a: owned<Job>, b: owned<Job>, most: owned<int32>): Job {
@@ -321,7 +321,7 @@ for (const way of ["break", "continue"]) test(`a finalizer that leaves with ${wa
     assert.deepEqual(close(true, false), [2, 3, 9]);
     assert.deepEqual(close(false, true), [2, 3, "closing 3"]);
     assert.match(text, /if \(closing\)/);
-});
+});}
 
 test("leaving a loop inside a finalizer does not end the closing", async () => {
     const { api, seen, job } = await host(`
@@ -356,7 +356,7 @@ test("a result that a finalizer abandons is released once", async () => {
 });
 
 test("a result is released once, after the root scope, if a release fails while it is on its way", async () => {
-    for (const inside of [false, true]) for (const finalizer of [false, true]) {
+    for (const inside of [false, true]) {for (const finalizer of [false, true]) {
         const leave = finalizer ? "try { return move(a); } finally { record(9); }" : "return move(a);";
         const { api, text, seen, job } = await host(`
             export function run(a: owned<File>, b: owned<File>, pending: owned<Job>): File {
@@ -368,7 +368,7 @@ test("a result is released once, after the root scope, if a release fails while 
         assert.deepEqual(go(false), [...before, 3, 2], label);
         assert.deepEqual(seen(() => api.discard(result)), [1]);
         assert.deepEqual(go(true), [...before, 3, 2, 1, "closing 3"], label);
-    }
+    }}
 });
 
 test("small fixed arrays release their elements once in reverse order at every exit", () => {

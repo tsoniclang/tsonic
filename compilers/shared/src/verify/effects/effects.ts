@@ -29,7 +29,7 @@ export class Escaped implements ImplicitlyCopyable {
 
     union(other: Escaped): Escaped {
         let result = new Escaped(this.written || other.written, this.fails || other.fails);
-        if (this.close || other.closes()) result.onClose();
+        if (this.close || other.closes()) {result.onClose();}
         return result;
     }
 
@@ -99,7 +99,7 @@ export class Effects {
     // False if this was known.
     fail(this: mut<Effects>, row: EffectId, escaped: Escaped): boolean {
         const before: Effect = this.rows.at(row);
-        if (before.escaped.covers(escaped)) return false;
+        if (before.escaped.covers(escaped)) {return false;}
         const after = before.escaped.union(escaped);
         this.rows.exchange(row, new Effect(after, before.completes, before.contained));
         return true;
@@ -107,7 +107,7 @@ export class Effects {
 
     // False if this was known, or if the errors stay inside.
     doubt(this: mut<Effects>, row: EffectId): boolean {
-        if (this.rows.at(row).contained || this.doubted(row)) return false;
+        if (this.rows.at(row).contained || this.doubted(row)) {return false;}
         this.doubts.replace(row.position, 1);
         return true;
     }
@@ -137,7 +137,7 @@ export class Summaries {
     relies(this: mut<Summaries>, caller: BodyId, callee: BodyId): void {
         const from = this.effects.row(caller);
         const to = this.effects.row(callee);
-        if (this.links.insert(from.position, to.position, 0) !== null) return;
+        if (this.links.insert(from.position, to.position, 0) !== null) {return;}
         this.callers.append(from);
         this.callees.append(to);
     }
@@ -162,13 +162,13 @@ function settle<B extends Bodies>(summaries: mut<Summaries>, uses: Callers<Effec
     for (let next: uint32 = 0; next < queue.count(); next += 1) {
         const row = queue.at(next);
         waiting.replace(row.position, 0);
-        if (summaries.effects.settled(row)) continue;
+        if (summaries.effects.settled(row)) {continue;}
         const escaped = bodies.walk(summaries.effects, row, reports);
-        if (escaped === null) return false;
-        if (!summaries.effects.fail(row, escaped)) continue;
+        if (escaped === null) {return false;}
+        if (!summaries.effects.fail(row, escaped)) {continue;}
         for (let link = uses.of(row); link !== 0; link = uses.after(link)) {
             const caller = summaries.caller(link - 1);
-            if (waiting.at(caller.position) !== 0 || summaries.effects.settled(caller)) continue;
+            if (waiting.at(caller.position) !== 0 || summaries.effects.settled(caller)) {continue;}
             waiting.replace(caller.position, 1);
             queue.append(caller);
         }
@@ -181,12 +181,12 @@ function spread(summaries: mut<Summaries>, uses: Callers<Effect>): void {
     let doubted = new IdList<Effect>();
     for (let position: uint32 = 0; position < summaries.effects.count(); position += 1) {
         const row = new Id<Effect>(position);
-        if (summaries.effects.doubted(row)) doubted.append(row);
+        if (summaries.effects.doubted(row)) {doubted.append(row);}
     }
     while (doubted.count() !== 0) {
         for (let link = uses.of(doubted.pop()); link !== 0; link = uses.after(link)) {
             const caller = summaries.caller(link - 1);
-            if (summaries.effects.doubt(caller)) doubted.append(caller);
+            if (summaries.effects.doubt(caller)) {doubted.append(caller);}
         }
     }
 }
@@ -194,7 +194,7 @@ function spread(summaries: mut<Summaries>, uses: Callers<Effect>): void {
 // Null if the work is refused.
 export function solve<B extends Bodies>(summaries: owned<Summaries>, bodies: B, reports: mut<Reports>): Effects | null {
     const uses = new Callers<Effect>(summaries.effects.count(), summaries.callees);
-    if (!settle(summaries, uses, bodies, reports)) return null;
+    if (!settle(summaries, uses, bodies, reports)) {return null;}
     spread(summaries, uses);
     const spent = new Effects(0);
     const effects = move(summaries.effects);

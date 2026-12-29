@@ -439,7 +439,7 @@ function toTlsaRecords(found: owned<TlsaFields[]>): TlsaRecord[] {
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 
@@ -461,7 +461,7 @@ function readCaaFields(item: HostCaaFields_Object): CaaFields {
 function readCaaFieldsList(items: HostCaaFields_Object[]): CaaFields[] {
     let result: CaaFields[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readCaaFields(item));
+    for (const item of items) {result.push(readCaaFields(item));}
     return move(result);
 }
 
@@ -477,12 +477,12 @@ function readTlsaFields(item: HostTlsaFields_Object): TlsaFields {
 function readTlsaFieldsList(items: HostTlsaFields_Object[]): TlsaFields[] {
     let result: TlsaFields[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readTlsaFields(item));
+    for (const item of items) {result.push(readTlsaFields(item));}
     return move(result);
 }
 
 function sendInt32OrNull(item: int32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 

@@ -16,7 +16,7 @@ export function languagePath(text: string): boolean { return startsAt(text, 0, "
 
 // The names that cannot belong to a library, even when a caller offers a module for one of them.
 export function libraryReservation(name: string): string | null {
-    if (languagePath(name)) return "The language supplies lang: modules.";
+    if (languagePath(name)) {return "The language supplies lang: modules.";}
     const reserved = name === "tsonic" || startsAt(name, 0, "tsonic/") || startsAt(name, 0, "tsonic:");
     return reserved ? "Names that begin with tsonic belong to no library." : null;
 }
@@ -45,9 +45,9 @@ export class ModuleKey implements ImplicitlyCopyable {
 
     // That of the language comes last.
     compare(other: ModuleKey): int32 {
-        if (this.language() !== other.language()) return this.language() ? 1 : -1;
+        if (this.language() !== other.language()) {return this.language() ? 1 : -1;}
         const order = compareScalars(this.instance, other.instance);
-        if (order !== 0) return order;
+        if (order !== 0) {return order;}
         const second = compareScalars(this.module, other.module);
         return second !== 0 ? second : this.number < other.number ? -1 : this.number > other.number ? 1 : 0;
     }

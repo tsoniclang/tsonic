@@ -12,11 +12,11 @@ function digits(text: string, positive: uint128, negative: uint128): uint128 | n
     for (const code of text) {
         if (first) {
             first = false;
-            if (code.code === 43 || code.code === 45) continue;
+            if (code.code === 43 || code.code === 45) {continue;}
         }
-        if (code.code < 48 || code.code > 57) return null;
+        if (code.code < 48 || code.code > 57) {return null;}
         const digit = uint128(code.code - 48);
-        if (value > quotient || (value === quotient && digit > remainder)) return null;
+        if (value > quotient || (value === quotient && digit > remainder)) {return null;}
         value = value * 10 + digit;
         seen = true;
     }
@@ -25,7 +25,7 @@ function digits(text: string, positive: uint128, negative: uint128): uint128 | n
 
 function signed(text: string, maximum: uint128): int128 | null {
     const value = digits(text, maximum, maximum + 1);
-    if (value === null) return null;
+    if (value === null) {return null;}
     return (text.start().code() ?? 0) === 45 ? int128(uint128(0) - value) : int128(value);
 }
 
@@ -81,12 +81,12 @@ export function parseUint128(text: string): uint128 | null {
 
 function digitText(value: uint128): string {
     if (value < 5) {
-        if (value < 2) return value === 0 ? "0" : "1";
-        if (value === 2) return "2";
+        if (value < 2) {return value === 0 ? "0" : "1";}
+        if (value === 2) {return "2";}
         return value === 3 ? "3" : "4";
     }
-    if (value < 7) return value === 5 ? "5" : "6";
-    if (value === 7) return "7";
+    if (value < 7) {return value === 5 ? "5" : "6";}
+    if (value === 7) {return "7";}
     return value === 8 ? "8" : "9";
 }
 
@@ -101,6 +101,6 @@ export function unsignedText(value: uint128): string {
 }
 
 export function signedText(value: int128): string {
-    if (value >= 0) return unsignedText(uint128(value));
+    if (value >= 0) {return unsignedText(uint128(value));}
     return "-" + unsignedText(uint128(0) - uint128(value));
 }

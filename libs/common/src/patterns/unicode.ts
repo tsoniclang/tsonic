@@ -19,9 +19,9 @@ export class Unicode {
         while (first < end) {
             const i = first + (end - first) / 2;
             const key = this.entries[2 * i];
-            if (c < key) end = i;
-            else if (c > key) first = i + 1;
-            else return this.entries[2 * i + 1];
+            if (c < key) {end = i;}
+            else if (c > key) {first = i + 1;}
+            else {return this.entries[2 * i + 1];}
         }
         return null;
     }

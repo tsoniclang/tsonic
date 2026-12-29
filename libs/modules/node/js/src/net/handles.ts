@@ -53,12 +53,12 @@ type ConnectFields = {
 };
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 
 function sendInt32OrNull(item: int32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 
@@ -83,7 +83,7 @@ function readAddressFields(item: HostAddressFields_Object): AddressFields {
 }
 
 function readAddressFieldsOrNull(item: HostAddressFields_Object | null): AddressFields | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return readAddressFields(item);
 }
 

@@ -71,7 +71,7 @@ export function settingsOf(input: SettingsSnapshot): Settings {
 }
 
 export function snapshot(settings: Settings | null): SettingsSnapshot | null {
-    if (settings === null) return null;
+    if (settings === null) {return null;}
     return {
         headerTableSize: settings.headerTableSize,
         enablePush: settings.enablePush,

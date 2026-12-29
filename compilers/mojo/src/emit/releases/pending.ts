@@ -55,7 +55,7 @@ function consumeEmpty(link: mut<Link>, type: TypeId, stack: ExpressionId): Expre
 
 function stackOf(types: IdList<TypeRow>, type: TypeId): uint32 {
     for (let i: uint32 = 0; i < types.count(); i += 1) {
-        if (types.at(i).same(type)) return i;
+        if (types.at(i).same(type)) {return i;}
     }
     throw new Error("An owner outside its recursive group");
 }
@@ -103,7 +103,7 @@ export function pendingFields(link: mut<Link>, type: TypeId): Method {
     const fields = fieldRun(link.program, type);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const field = fieldAt(link.program, type, i);
-        if (!field.content.owned() || !link.layout.releasing.requiresPlan(field.type)) continue;
+        if (!field.content.owned() || !link.layout.releasing.requiresPlan(field.type)) {continue;}
         const name = fieldName(link.program, type, field.name);
         const part = member(link.tree, value, name);
         const moved = take(link.tree, part);
@@ -131,8 +131,8 @@ function pendingArm(link: mut<Link>, body: mut<IdList<Statement>>, types: IdList
         const owner = take(link.tree, value);
         const item = method0(link.tree, owner, takeName(arm));
         let branch = new IdList<Statement>();
-        if (link.layout.releasing.requiresPlan(arm)) push(link, branch, types, stacks, order, arm, item);
-        else add(link, branch, new Evaluate(item, false));
+        if (link.layout.releasing.requiresPlan(arm)) {push(link, branch, types, stacks, order, arm, item);}
+        else {add(link, branch, new Evaluate(item, false));}
         const yes = link.tree.block(branch);
         let rows = new IdList<Statement>();
         add(link, rows, new If(test, yes, next));
@@ -157,12 +157,12 @@ function consume(link: mut<Link>, types: IdList<TypeRow>, stacks: IdList<Express
         const binding = link.tree.bindings.add(new Binding("current"));
         add(link, one, new Inferred(binding, owner, false));
         const value = reference(link.tree, binding);
-        if (tagged(link.program, type)) pendingArm(link, one, types, stacks, order, type, value);
+        if (tagged(link.program, type)) {pendingArm(link, one, types, stacks, order, type, value);}
         else {
             let inputs = new IdList<Expression>();
             inputs.append(order);
-            for (let j: uint32 = 0; j < stacks.count(); j += 1) inputs.append(stacks.at(j));
-            if (loop !== null) inputs.append(loop);
+            for (let j: uint32 = 0; j < stacks.count(); j += 1) {inputs.append(stacks.at(j));}
+            if (loop !== null) {inputs.append(loop);}
             const current = take(link.tree, value);
             const release = member(link.tree, current, "release");
             const end = invoke(link.tree, release, inputs);
@@ -218,7 +218,7 @@ export function owningRelease(link: mut<Link>, type: TypeId, number: uint32): vo
     const root = stackOf(types, type);
     const name = concat("end_group_", decimal(types.at(0).position));
     const looped = link.layout.releaseLooped(type);
-    if (root === 0) driver(link, types, name, looped);
+    if (root === 0) {driver(link, types, name, looped);}
     const input = link.tree.bindings.add(new Binding("value"));
     const form = valueType(link, type);
     let inputs = new IdList<Parameter>();
@@ -229,7 +229,7 @@ export function owningRelease(link: mut<Link>, type: TypeId, number: uint32): vo
     for (let i: uint32 = 0; i < types.count(); i += 1) {
         const stack = stackType(link, types.at(i));
         const list = typeValue(link.tree, stack);
-        if (i !== root) args.append(invoke0(link.tree, list));
+        if (i !== root) {args.append(invoke0(link.tree, list));}
         else {
             const item = optional(link, type);
             const make = typeValue(link.tree, item);
@@ -245,7 +245,7 @@ export function owningRelease(link: mut<Link>, type: TypeId, number: uint32): vo
             args.append(take(link.tree, initial));
         }
     }
-    if (looped) args.append(loopParameter(link, inputs));
+    if (looped) {args.append(loopParameter(link, inputs));}
     const runner = link.common(name);
     const callee = reference(link.tree, runner);
     const run = invoke(link.tree, callee, args);

@@ -25,21 +25,21 @@ export class Position implements Copy {
     // Native engine boundaries count UTF-16 units on JS and C# and UTF-8 bytes on Rust and Mojo.
     static fromUnit(text: string, offset: uint32): Position | null {
         const size = unitLength(text);
-        if (offset > size || (offset !== size && scalarAt(text, offset) === null)) return null;
+        if (offset > size || (offset !== size && scalarAt(text, offset) === null)) {return null;}
         return new Position(text, offset);
     }
 
     unit(): uint32 { return this.index; }
 
     static at(text: string, offset: uint32, utf16: boolean): Position | null {
-        if (utf16 === usesUtf16) return Position.fromUnit(text, offset);
+        if (utf16 === usesUtf16) {return Position.fromUnit(text, offset);}
         let remaining = offset;
         let index: uint32 = 0;
         while (remaining !== 0) {
             const c = scalarAt(text, index);
-            if (c === null) return null;
+            if (c === null) {return null;}
             const step = width(c, utf16);
-            if (step > remaining) return null;
+            if (step > remaining) {return null;}
             remaining -= step;
             index += unitWidth(c);
         }
@@ -47,17 +47,17 @@ export class Position implements Copy {
     }
 
     private check(text: string): void {
-        if (this.text !== text) throw new Error("The position belongs to another text");
+        if (this.text !== text) {throw new Error("The position belongs to another text");}
     }
 
     offset(text: string, utf16: boolean): uint32 {
         this.check(text);
-        if (utf16 === usesUtf16) return this.index;
+        if (utf16 === usesUtf16) {return this.index;}
         let count: uint32 = 0;
         let index: uint32 = 0;
         while (index < this.index) {
             const code = scalarAt(text, index);
-            if (code === null) throw new Error("Invalid scalar boundary");
+            if (code === null) {throw new Error("Invalid scalar boundary");}
             count += width(code, utf16);
             index += unitWidth(code);
         }
@@ -66,7 +66,7 @@ export class Position implements Copy {
 
     compare(other: Position): int32 {
         this.check(other.text);
-        if (this.index === other.index) return 0;
+        if (this.index === other.index) {return 0;}
         return this.index < other.index ? -1 : 1;
     }
 
@@ -81,7 +81,7 @@ export class Position implements Copy {
         let index = this.index;
         while (index !== 0) {
             index -= 1;
-            if (scalarAt(this.text, index) !== null) return new Position(this.text, index);
+            if (scalarAt(this.text, index) !== null) {return new Position(this.text, index);}
         }
         return null;
     }
@@ -90,7 +90,7 @@ export class Position implements Copy {
         let index = this.index;
         for (const c of part) {
             const code = scalarAt(this.text, index);
-            if (code === null || code !== c.code) return null;
+            if (code === null || code !== c.code) {return null;}
             index += unitWidth(code);
         }
         return new Position(this.text, index);
@@ -111,6 +111,6 @@ export function slice(this: string, from: Position): string {
 export function slice(this: string, from: Position, to: Position): string {
     const first = from.offset(this, usesUtf16);
     const last = to.offset(this, usesUtf16);
-    if (last < first) throw new Error("The end is before the start");
+    if (last < first) {throw new Error("The end is before the start");}
     return sliceUnits(this, first, last);
 }

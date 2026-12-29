@@ -16,7 +16,7 @@ export class Deadline {
 
     set(delay: uint32, fire: owned<() => void>): void {
         this.stop();
-        if (delay === 0) return;
+        if (delay === 0) {return;}
         const timer = setTimeout(move(fire), delay);
         let guard = this.timer.lock();
         guard.value = move(timer);
@@ -24,9 +24,9 @@ export class Deadline {
     }
 
     touch(): boolean {
-        if (this.duration.load() === 0) return false;
+        if (this.duration.load() === 0) {return false;}
         let guard = this.timer.lock();
-        if (guard.value === null || guard.value.isClosed()) return false;
+        if (guard.value === null || guard.value.isClosed()) {return false;}
         guard.value.refresh();
         return true;
     }
@@ -36,11 +36,11 @@ export class Deadline {
     }
 
     stop(): void {
-        if (this.duration.load() === 0) return;
+        if (this.duration.load() === 0) {return;}
         this.duration.store(0);
         let guard = this.timer.lock();
         const timer = replace(guard.value, null);
-        if (timer !== null) timer.cancel();
+        if (timer !== null) {timer.cancel();}
     }
 
     @drop

@@ -11,8 +11,8 @@ const limits = ["--user", "--scope", "-q", "-p", "MemoryMax=8G", "-p", "MemorySw
 
 // Keep parallel clients inside their shared user scope. A new systemd scope would escape that budget.
 function launcher() {
-    if (process.platform === "darwin") return [process.execPath, join(import.meta.dirname, "darwin.mjs"), String(seconds), "8192"];
-    if (process.env.TSONIC_MOJO_SCOPE !== "inherit") return ["systemd-run", ...limits];
+    if (process.platform === "darwin") {return [process.execPath, join(import.meta.dirname, "darwin.mjs"), String(seconds), "8192"];}
+    if (process.env.TSONIC_MOJO_SCOPE !== "inherit") {return ["systemd-run", ...limits];}
     const group = readFileSync("/proc/self/cgroup", "utf8").trim().split("::")[1];
     const read = name => readFileSync(join("/sys/fs/cgroup", group, name), "utf8").trim();
     const cpus = readFileSync("/proc/self/status", "utf8").match(/^Cpus_allowed_list:\s*(.+)$/m)[1].split(",").reduce((n, range) => {
@@ -43,17 +43,17 @@ export function memoryCheck(...extra) {
 
 export function threadCheck() {
     const flags = ["-O1", "--sanitize", "thread"];
-    if (process.platform !== "darwin") return { name: "thread", flags: [...flags, "-D", "TSONIC_SANITIZER_TEST"] };
+    if (process.platform !== "darwin") {return { name: "thread", flags: [...flags, "-D", "TSONIC_SANITIZER_TEST"] };}
     const object = join(scratch("thread"), "blocks.o");
     const source = join(import.meta.dirname, "blocks.c");
     const { code, errors } = limited("cc", ["-O2", "-DTSONIC_THREAD_CHECK", "-c", source, "-o", object]);
-    if (code !== 0) throw new Error("Building the Darwin thread allocator failed\n" + errors);
+    if (code !== 0) {throw new Error("Building the Darwin thread allocator failed\n" + errors);}
     // Darwin ignores accesses from interceptors by default, including free.
     return { name: "thread", flags: [...flags, "-Xlinker", object], env: { TSAN_OPTIONS: "ignore_interceptors_accesses=0" } };
 }
 
 function requireClean(result) {
-    if (result.code !== 0) throw new Error("Darwin leak check failed\n" + result.out + result.errors);
+    if (result.code !== 0) {throw new Error("Darwin leak check failed\n" + result.out + result.errors);}
 }
 
 // A new folder for the files of a test.
@@ -74,7 +74,7 @@ export function supervised(command, args, runner = launch, prefix = guard) {
         file = join(receipts, String(++serial));
         if (runner === "timeout") {
             words.push("/bin/sh", "-c", '"$@"; status=$?; printf "%s" "$status" >"$0"; exit "$status"', file);
-        } else words.push("--completed", file);
+        } else {words.push("--completed", file);}
     }
     words.push(command, ...args);
     function completed(result) {
@@ -93,12 +93,12 @@ export async function limitedAsync(command, args, cwd, check) {
     const { words, completed } = supervised(command, args);
     const result = await new Promise((resolve, reject) => {
         execFile(launch, words, { ...capture, cwd }, (error, out, errors) => {
-            if (error && (typeof error.code !== "number" || error.signal || error.killed)) return reject(error);
+            if (error && (typeof error.code !== "number" || error.signal || error.killed)) {return reject(error);}
             resolve({ code: error?.code ?? 0, out, errors });
         }).stdin.end();
     });
     completed(result);
-    if (check?.leaks && result.code === 0) requireClean(await limitedAsync("--leaks", [command, ...args], cwd));
+    if (check?.leaks && result.code === 0) {requireClean(await limitedAsync("--leaks", [command, ...args], cwd));}
     return result;
 }
 
@@ -106,9 +106,9 @@ export function limited(command, args, options = {}, check) {
     const env = check?.env ? { ...(options.env ?? process.env), ...check.env } : options.env;
     const { words, completed } = supervised(command, args);
     const child = spawnSync(launch, words, { ...capture, ...options, env });
-    if (child.error) throw child.error;
+    if (child.error) {throw child.error;}
     const result = completed({ code: child.status, out: child.stdout, errors: child.stderr });
-    if (check?.leaks && child.status === 0) requireClean(limited("--leaks", [command, ...args], options));
+    if (check?.leaks && child.status === 0) {requireClean(limited("--leaks", [command, ...args], options));}
     return result;
 }
 
@@ -116,9 +116,9 @@ export function limited(command, args, options = {}, check) {
 const said = /constant value on (left|right) side of|unreachable code after|condition always evaluates to|expression of '.*' is dead|self recursive call will cause/;
 
 function sourceWarning(line, source) {
-    if (!line.includes(": warning: ")) return false;
+    if (!line.includes(": warning: ")) {return false;}
     if (/assignment to '.*' was never used/.test(line)) {
-        if (/^\s*except\s+\w+:/.test(source)) return false;
+        if (/^\s*except\s+\w+:/.test(source)) {return false;}
         // A function passed to a call is read, even if the result of the call is discarded.
         return !/^\s*(?:var\s+)?[^\s:=]+\s*[:=]\s*Function_[a-f0-9]{8}(?:[a-f0-9]{8})?\b/.test(source);
     }
@@ -132,8 +132,8 @@ export function buildMojo(source, options = [], expected = []) {
     const missing = new Set(expected);
     const remaining = errors.split("\n").filter((line, i, lines) => !missing.delete(line) && !sourceWarning(line, lines[i + 1]));
     const warnings = remaining.filter(line => line.includes(": warning: "));
-    if (code === 0) for (const line of missing) warnings.push(line.replace(": warning: ", ": error: missing warning: "));
-    if (code === 0 && warnings.length === 0) return program;
+    if (code === 0) {for (const line of missing) {warnings.push(line.replace(": warning: ", ": error: missing warning: "));}}
+    if (code === 0 && warnings.length === 0) {return program;}
     const details = code === 0 ? warnings.join("\n") : remaining.join("\n");
     // The supervisor can report a resource limit after thousands of compiler warnings.
     const reason = code === 125 && errors.split("\n").findLast(line =>

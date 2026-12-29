@@ -8,7 +8,7 @@ export function chains(limit: int32): int32 {
             value = value % 2 === 0 ? value / 2 : value * 3 + 1;
             length += 1;
         }
-        if (length > best) best = length;
+        if (length > best) {best = length;}
     }
     return best;
 }
@@ -19,7 +19,7 @@ export function calls(n: int32): int32 { return fib(n); }
 // A divisor that nobody knows before, so every division is checked.
 export function divisions(count: int32, by: int32): int32 {
     let sum = 0;
-    for (let i = 0; i < count; i += 1) sum += i / (by + (i & 7)) + i % (by + (i & 3));
+    for (let i = 0; i < count; i += 1) {sum += i / (by + (i & 7)) + i % (by + (i & 3));}
     return sum;
 }
 
@@ -37,6 +37,6 @@ function label(name: string, value: int32): string { return `${name}: ${value};`
 
 export function texts(count: int32, name: string): int32 {
     let found = 0;
-    for (let i = 0; i < count; i += 1) if (label(name, i) !== name) found += 1;
+    for (let i = 0; i < count; i += 1) {if (label(name, i) !== name) {found += 1;}}
     return found;
 }

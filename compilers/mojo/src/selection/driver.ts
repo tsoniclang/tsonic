@@ -27,23 +27,23 @@ export class Driver implements ImplicitlyCopyable {
 
 export function entryDriver(program: Program, names: mut<TakenNames>, subscriptions: boolean): Driver | null {
     const main = program.main;
-    if (main === null) return null;
+    if (main === null) {return null;}
     const row: borrow<Instance> = program.instance(main);
-    if (row.form.yields || row.signature.inputs.count !== 0) return null;
+    if (row.form.yields || row.signature.inputs.count !== 0) {return null;}
     if (!row.form.waits) {
-        if (!subscriptions || !program.types.kind(row.signature.result).same(kindVoid)) return null;
+        if (!subscriptions || !program.types.kind(row.signature.result).same(kindVoid)) {return null;}
         const name = names.free(row.module.position, "drive_main");
         return new Driver(main, "", name, false, true);
     }
     const result = program.types.argument(row.signature.result, 0);
-    if (!program.types.kind(result).same(kindVoid)) return null;
+    if (!program.types.kind(result).same(kindVoid)) {return null;}
     let waiting = false;
     for (let id = row.code.nextReached(0); id !== null; id = row.code.nextReached(id.position + 1)) {
         const op = row.code.body.row(id).operation;
-        if (is<Advance>(op) || (is<Background>(op) && !subscriptions)) return null;
+        if (is<Advance>(op) || (is<Background>(op) && !subscriptions)) {return null;}
         if (is<Await>(op)) {
             const task = op.task;
-            if (!subscriptions || !is<Id<Slot>>(task)) return null;
+            if (!subscriptions || !is<Id<Slot>>(task)) {return null;}
             waiting = true;
         }
     }

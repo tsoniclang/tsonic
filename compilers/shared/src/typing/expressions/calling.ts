@@ -58,7 +58,7 @@ function doubt(context: mut<Context>, rows: mut<TypedRows>): void {
 // The steps of the calls and of the array literals in one expression.
 function fixed(context: Context, family: Family): boolean {
     const header = context.headers.at(family.first);
-    if (!is<CallableHeader>(header)) return false;
+    if (!is<CallableHeader>(header)) {return false;}
     const slot = header.external;
     return slot !== null && context.headers.rules(slot).effects.fixed;
 }
@@ -80,9 +80,9 @@ export class Calls {
     staticValue(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, request: Request, data: Member,
         reports: mut<Reports>): boolean {
         const root = this.stack.base;
-        if (root === null || !context.bindings.named(root)) return false;
+        if (root === null || !context.bindings.named(root)) {return false;}
         const binding = context.bindings.value(root);
-        if (!is<ClassValue>(binding)) return false;
+        if (!is<ClassValue>(binding)) {return false;}
         const node = request.node;
         const name = data.name.of(node);
         const family = member(context, binding.owner, name, null, reports);
@@ -90,7 +90,7 @@ export class Calls {
             this.stack.results.append(faulty(context, rows, node));
             return true;
         }
-        if (!fixed(context, family)) return false;
+        if (!fixed(context, family)) {return false;}
         const read = new Invocation(node, node, new Siblings(0, 0), request.expected);
         const selected = read.chosen(context, family, null, null, reports);
         this.arguments(context, rows, read, selected, reports);
@@ -100,10 +100,10 @@ export class Calls {
     call(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, request: Request,
         data: Call | Construct, reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();
-        if (!reports.admitWork(chargeCandidate, 1, syntax.span(request.node))) return;
+        if (!reports.admitWork(chargeCandidate, 1, syntax.span(request.node))) {return;}
         const invocation = new Invocation(request.node, request.node, data, request.expected);
-        if (is<Construct>(data)) this.construct(context, rows, invocation, data, reports);
-        else this.invoke(context, rows, invocation, data, reports);
+        if (is<Construct>(data)) {this.construct(context, rows, invocation, data, reports);}
+        else {this.invoke(context, rows, invocation, data, reports);}
     }
 
     private construct(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, data: Construct,
@@ -117,7 +117,7 @@ export class Calls {
             const syntax = context.bindings.syntax();
             reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
             this.stack.results.append(faulty(context, rows, invocation.node));
-        } else this.stack.results.append(rows.expression(invocation.node, selected.type, selected));
+        } else {this.stack.results.append(rows.expression(invocation.node, selected.type, selected));}
     }
 
     private core(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, name: CoreDeclaration,
@@ -127,19 +127,19 @@ export class Calls {
             const head = invocation.callee(syntax);
             const site = invocation.typeArgument(syntax);
             const ok = invocation.primitiveArity(syntax, head, 0, 1, reports);
-            if (ok && site === null) reports.report(Finding.difference(issueSIG03, syntax.span(invocation.call), syntax.span(head), 1, 0));
-            if (invocation.acknowledged()) reports.report(refused(syntax, invocation.call, syntax.span(head)));
+            if (ok && site === null) {reports.report(Finding.difference(issueSIG03, syntax.span(invocation.call), syntax.span(head), 1, 0));}
+            if (invocation.acknowledged()) {reports.report(refused(syntax, invocation.call, syntax.span(head)));}
             const subject = ok && site !== null ? writtenType(context, site, head, null, reports) : null;
             const result = context.headers.types().existingPrimitive(kindUInt32);
-            if (subject === null) this.stack.results.append(faulty(context, rows, invocation.node));
+            if (subject === null) {this.stack.results.append(faulty(context, rows, invocation.node));}
             else {
                 // A closed body may go straight to evaluation, without template relocation.
                 const key: IdentityRead | Scalar = context.headers.types().open(subject) ? new IdentityRead(subject) : Scalar.typeKey(subject.position);
                 this.stack.results.append(rows.expression(invocation.node, result, key));
             }
         }
-        else if (name.isUnsafeOperation()) this.acknowledge(context, rows, invocation, reports);
-        else if (name.isComptimeOperation() || name.isCodeOperation()) this.request(context, rows, invocation, name.isCodeOperation(), reports);
+        else if (name.isUnsafeOperation()) {this.acknowledge(context, rows, invocation, reports);}
+        else if (name.isComptimeOperation() || name.isCodeOperation()) {this.request(context, rows, invocation, name.isCodeOperation(), reports);}
         else {
             const op = name.primitive();
             if (op !== null && op.carrier.same(libraryWord) && (!op.same(primInit) || invocation.supplied !== null)) {
@@ -147,7 +147,7 @@ export class Calls {
                 this.arguments(context, rows, invocation, use, reports);
             } else if (op !== null || name.isReplaceOperation()) {
                 this.primitive(context, rows, new FirstInput(invocation, null, op), reports);
-            } else return false;
+            } else {return false;}
         }
         return true;
     }
@@ -156,7 +156,7 @@ export class Calls {
         const syntax = context.bindings.syntax();
         const head = invocation.callee(syntax);
         const count: uint32 = op.same(primInit) ? 1 : op.same(primCompareExchange) ? 3 : 2;
-        if (!invocation.primitiveArity(syntax, head, op.count, count, reports)) return null;
+        if (!invocation.primitiveArity(syntax, head, op.count, count, reports)) {return null;}
         const supplied = invocation.supplied;
         if (supplied === null) {
             reports.report(Finding.difference(issueSIG03, syntax.span(invocation.call), syntax.span(head), count, 0));
@@ -179,9 +179,9 @@ export class Calls {
                 this.stack.push(new Request(callee, null, false));
                 return;
             }
-            if (is<CoreDeclaration>(name) && this.core(context, rows, invocation, name, reports)) return;
+            if (is<CoreDeclaration>(name) && this.core(context, rows, invocation, name, reports)) {return;}
             const selected = invocation.select(context, callee, reports);
-            if (is<Explicit>(selected) && this.taken(context, rows, invocation, selected, reports)) return;
+            if (is<Explicit>(selected) && this.taken(context, rows, invocation, selected, reports)) {return;}
             this.arguments(context, rows, invocation, selected, reports);
             return;
         }
@@ -196,7 +196,7 @@ export class Calls {
                 this.stack.results.append(faulty(context, rows, invocation.node));
                 return;
             }
-            if (family === null) doubt(context, rows);
+            if (family === null) {doubt(context, rows);}
             const selected = family === null ? null : invocation.chosen(context, family, null, null, reports);
             this.arguments(context, rows, invocation, selected, reports);
         } else {
@@ -234,8 +234,8 @@ export class Calls {
         const raw = primitive !== null && primitive.raw;
         const count: uint32 = primitive === null ? 2 : primitive.count;
         if (raw !== invocation.acknowledged()) {
-            if (raw) reports.report(Finding.plain(issueUNSAFE01, syntax.span(invocation.call), syntax.span(callee)));
-            else reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
+            if (raw) {reports.report(Finding.plain(issueUNSAFE01, syntax.span(invocation.call), syntax.span(callee)));}
+            else {reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));}
         } else if (invocation.primitiveArity(syntax, callee, count, 1, reports)) {
             const written = invocation.typeArgument(syntax);
             const type = written === null ? null : argumentAt(context, written, callee, reports);
@@ -317,7 +317,7 @@ export class Calls {
             request.changing = input.storage.mutable();
             this.stack.push(request);
         }
-        else this.stack.push(new LiteralInput(node, input, literal));
+        else {this.stack.push(new LiteralInput(node, input, literal));}
     }
 
     // Evaluate receiver, then index. The mark belongs only to the last selection.
@@ -329,16 +329,16 @@ export class Calls {
     // Keep the evaluated base and use the normal overload, argument and loan checks.
     project(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Selector | SelectField,
         reports: mut<Reports>): boolean {
-        if (is<Selector>(task) ? task.trusted : spelling(context.bindings.syntax(), task.name) !== "value") return false;
+        if (is<Selector>(task) ? task.trusted : spelling(context.bindings.syntax(), task.name) !== "value") {return false;}
         const node = is<Selector>(task) ? task.request.node : task.node;
         const writing = is<Selector>(task) ? task.request.changing : task.changing;
         const request = new Projector(node, is<Selector>(task), writing);
         const receiver = this.stack.results.at(this.stack.results.count() - 1);
         const value = rows.expressions.at(receiver);
-        if (is<Faulty>(value.meaning)) return false;
+        if (is<Faulty>(value.meaning)) {return false;}
         const base = new Receiver(receiver, value.type, null);
         const family = request.family(context, rows, base, reports);
-        if (family === null) return false;
+        if (family === null) {return false;}
         this.stack.results.pop();
         const invocation = new Invocation(node, node, new Siblings(1, request.index ? 1 : 0), null);
         if (!lasting(context, rows, receiver, reports)) {
@@ -366,9 +366,9 @@ export class Calls {
             return;
         }
         const data = inner === null ? null : syntax.production(inner.call);
-        if (inner !== null && is<Call>(data)) this.invoke(context, rows, inner, data, reports);
-        else if (inner !== null && is<Construct>(data)) this.construct(context, rows, inner, data, reports);
-        else this.stack.results.append(faulty(context, rows, whole.node));
+        if (inner !== null && is<Call>(data)) {this.invoke(context, rows, inner, data, reports);}
+        else if (inner !== null && is<Construct>(data)) {this.construct(context, rows, inner, data, reports);}
+        else {this.stack.results.append(faulty(context, rows, whole.node));}
     }
 
     literal(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, listed: Listed, reports: mut<Reports>): void {
@@ -387,14 +387,14 @@ export class Calls {
             const id = this.stack.results.pop();
             const value: TypedExpression = rows.expressions.at(id);
             const nothing = !is<Faulty>(value.meaning) && context.headers.types().kind(value.type).same(kindVoid);
-            if (nothing) reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(value.node), null));
+            if (nothing) {reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(value.node), null));}
             const missing = nothing || (array.source(last) && sourceElement(context, value, reports) === null);
             const given = missing ? faulty(context, rows, value.node) : id;
             array.give(context, rows, last, given);
             this.stack.results.append(given);
         }
         const next = array.next(last === null ? 0 : last + 1);
-        if (next === null || reports.stopped()) return;
+        if (next === null || reports.stopped()) {return;}
         this.stack.push(new Elements(task.request, next));
         this.stack.push(task.request.child(array.node(next), array.expected(next)));
         appendRow(this.waiting, move(array));
@@ -425,14 +425,14 @@ export class Calls {
     settle(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
         const solving = popRow(this.solving);
         let made = new IdList<TypedExpression>();
-        for (let i: uint32 = 0; i < solving.solution.arrayCount(); i += 1) made.append(this.stack.results.pop());
+        for (let i: uint32 = 0; i < solving.solution.arrayCount(); i += 1) {made.append(this.stack.results.pop());}
         return solving.finish(context, rows, made, reports);
     }
 
     private selected(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method,
         target: Selection | null, reports: mut<Reports>): void {
         const apply = target === null ? null : new Apply(task.invocation, target);
-        if (!this.stack.replay(context, rows, task, apply, reports)) this.arguments(context, rows, task.invocation, target, reports);
+        if (!this.stack.replay(context, rows, task, apply, reports)) {this.arguments(context, rows, task.invocation, target, reports);}
     }
 
     private operate(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method, target: ResourceMember,
@@ -443,20 +443,20 @@ export class Calls {
 
     private duplicate(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method,
         supplied: Receiver, reports: mut<Reports>): boolean {
-        if (!context.bindings.cloneReceiver(task.callee)) return false;
+        if (!context.bindings.cloneReceiver(task.callee)) {return false;}
         const receiver = supplied.id;
         const value = rows.expressions.at(receiver);
         const types = context.headers.types();
         const kind = types.kind(value.type);
         if (kind.same(kindNominal) || kind.same(kindInterface)) {
             const owner = types.nominalOwner(value.type);
-            if (context.bindings.instanceMember(owner, task.name) !== null) return false;
+            if (context.bindings.instanceMember(owner, task.name) !== null) {return false;}
         }
         const call = task.invocation;
         const copy = new Explicit(call.node, task.name, value.node, false);
-        if (this.stack.replay(context, rows, task, null, reports)) return true;
+        if (this.stack.replay(context, rows, task, null, reports)) {return true;}
         const ok = call.primitiveArity(context.bindings.syntax(), task.name, 0, 0, reports);
-        if (call.acknowledged()) reports.report(refused(context.bindings.syntax(), call.call, context.bindings.syntax().span(task.name)));
+        if (call.acknowledged()) {reports.report(refused(context.bindings.syntax(), call.call, context.bindings.syntax().span(task.name)));}
         const result = ok ? copy.select(context, rows, receiver, reports) : null;
         this.stack.results.append(result === null ? faulty(context, rows, call.node) : result);
         return true;
@@ -499,10 +499,10 @@ export class Calls {
             const call = task.invocation.withBase(context.bindings.syntax(), task.callee, receiver);
             const selected = call.chosen(context, extension, null, null, reports);
             const apply = selected === null ? null : new Apply(call, selected);
-            if (!this.stack.replay(context, rows, task, apply, reports)) this.arguments(context, rows, call, selected, reports);
+            if (!this.stack.replay(context, rows, task, apply, reports)) {this.arguments(context, rows, call, selected, reports);}
             return;
         }
-        if (!faulted && !inside && this.duplicate(context, rows, task, supplied, reports)) return;
+        if (!faulted && !inside && this.duplicate(context, rows, task, supplied, reports)) {return;}
         const family = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
         if (inside || (family !== null && is<FieldHeader>(context.headers.at(family.first)))) {
             const field = selection.select(context, rows, receiver, reports);
@@ -510,7 +510,7 @@ export class Calls {
             this.stored(context, rows, task, place, reports);
             return;
         }
-        if (family === null) doubt(context, rows);
+        if (family === null) {doubt(context, rows);}
         const target = family === null ? null : task.invocation.chosen(context, family, supplied, null, reports);
         this.selected(context, rows, task, target, reports);
     }
@@ -518,7 +518,7 @@ export class Calls {
     // Calls the function that is in this field.
     private stored(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method, field: ExpressionId,
         reports: mut<Reports>): void {
-        if (this.stack.replay(context, rows, task, null, reports)) return;
+        if (this.stack.replay(context, rows, task, null, reports)) {return;}
         const refined = refine(context, rows, field, reports);
         this.stack.results.append(noteFunction(context, rows, refined));
         this.through(context, rows, new Through(task.invocation, task.callee), reports);
@@ -527,7 +527,7 @@ export class Calls {
     // Calls the value that has just been evaluated.
     through(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Through, reports: mut<Reports>): void {
         const callee = this.stack.results.pop();
-        if (is<Faulty>(rows.expressions.at(callee).meaning)) doubt(context, rows);
+        if (is<Faulty>(rows.expressions.at(callee).meaning)) {doubt(context, rows);}
         const target = task.invocation.through(context, rows, task.callee, callee, reports);
         this.arguments(context, rows, task.invocation, target, reports);
     }
@@ -536,7 +536,7 @@ export class Calls {
     private taken(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, target: Explicit,
         reports: mut<Reports>): boolean {
         const arrow = ungroup(context.bindings.syntax(), target.source);
-        if (!target.moving || !is<Arrow>(context.bindings.syntax().production(arrow))) return false;
+        if (!target.moving || !is<Arrow>(context.bindings.syntax().production(arrow))) {return false;}
         this.stack.results.append(new ArrowSite(arrow, invocation.node, true).check(context, rows, invocation.expected, reports));
         return true;
     }
@@ -567,22 +567,22 @@ export class Calls {
             const position = remaining - 1;
             if (is<PartialCall | Overloads>(target)) {
                 const waits = waiting(context, target, invocation, position);
-                if (is<ArraySite>(waits)) this.stack.push(new Elements(new Request(node, null, false), null));
-                if (waits !== null) continue;
+                if (is<ArraySite>(waits)) {this.stack.push(new Elements(new Request(node, null, false), null));}
+                if (waits !== null) {continue;}
                 const place = is<PartialCall>(target) ? invocation.place(context, target, position) : null;
                 const known = place === null || context.headers.types().open(place.type) ? null : place.type;
                 let request = new Request(node, known, known === null);
                 request.changing = place !== null && place.storage.mutable();
                 this.stack.push(request);
-            } else if (is<Collection>(target)) this.stack.push(new Request(node, target.input.type, false));
+            } else if (is<Collection>(target)) {this.stack.push(new Request(node, target.input.type, false));}
             else if (is<DeclaredCall | OpenCall | FunctionValue | NewError | ResourceUse>(target)) {
                 const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(position)
                     : is<DeclaredCall | OpenCall>(target) ? invocation.place(context, target, position) : target.input(context, position);
                 this.input(context, invocation, position, input);
-            } else if (is<Pattern>(target)) this.stack.push(new Request(node, null, false));
-            else if (is<CharacterCall>(target)) this.stack.push(new Request(node, target.codeInput(context, node), false));
-            else if (is<ScalarCall>(target)) this.stack.push(new Request(node, target.input(context, node), false));
-            else this.stack.push(new Request(node, null, false));
+            } else if (is<Pattern>(target)) {this.stack.push(new Request(node, null, false));}
+            else if (is<CharacterCall>(target)) {this.stack.push(new Request(node, target.codeInput(context, node), false));}
+            else if (is<ScalarCall>(target)) {this.stack.push(new Request(node, target.input(context, node), false));}
+            else {this.stack.push(new Request(node, null, false));}
         }
     }
 }

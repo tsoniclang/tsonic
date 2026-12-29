@@ -17,7 +17,7 @@ import { resultOfExpression } from "../values/values.js";
 
 // A generator owns its inputs and waits until somebody asks for the first value.
 export function start(frame: mut<Frame>, generator: NodeId | null): void {
-    if (generator !== null) frame.emit(new Origin(generator, roleSuspension), new Start());
+    if (generator !== null) {frame.emit(new Origin(generator, roleSuspension), new Start());}
 }
 
 // An async function that waits cannot use what the caller has lent. Its copies are there until it ends.
@@ -37,7 +37,7 @@ export function own(frame: mut<Frame>, locals: Locals): void {
 }
 
 export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null): SlotId | null {
-    if (task === null) return null;
+    if (task === null) {return null;}
     const result = resultOfExpression(frame, row.type, ownedPassing);
     frame.emit(new Origin(row.node, roleWritten), new Await(result, task));
     return result;
@@ -46,5 +46,5 @@ export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null
 export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken | null): void {
     const source = rows.expressions.at(action.value);
     const value = widen(frame, source, source.type, action.element, given);
-    if (value !== null) frame.emit(new Origin(node, roleWritten), new Yield(value));
+    if (value !== null) {frame.emit(new Origin(node, roleWritten), new Yield(value));}
 }

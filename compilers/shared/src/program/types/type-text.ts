@@ -37,7 +37,7 @@ export function textOfInstance(program: Program, id: InstanceId): string {
         writer.text(position === 0 ? "<" : ", ");
         writer.type(source, program.rows.pool.at(actuals, position));
     }
-    if (actuals.count !== 0) writer.text(">");
+    if (actuals.count !== 0) {writer.text(">");}
     return writer.result();
 }
 
@@ -55,6 +55,6 @@ export function appliedText(bindings: Bindings, headers: Headers, key: InstanceK
         writer.text(slot === 0 ? "<" : ", ");
         writer.type(source, headers.types().argument(key.actuals, slot));
     }
-    if (key.actuals.count !== 0) writer.text(">");
+    if (key.actuals.count !== 0) {writer.text(">");}
     return writer.result();
 }

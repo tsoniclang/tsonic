@@ -28,7 +28,7 @@ import type { Records } from "./records.js";
 // The movable value may contain grants into other storage. A reference
 // behind a provided loan belongs to that loan's backing, not to the holder.
 export function internal(storage: Storage, target: RegionId, backing: RegionId): boolean {
-    if (storage.behind(target) || storage.behind(backing)) return false;
+    if (storage.behind(target) || storage.behind(backing)) {return false;}
     return storage.regions.at(target).root === storage.regions.at(backing).root;
 }
 
@@ -37,23 +37,23 @@ export function internal(storage: Storage, target: RegionId, backing: RegionId):
 export function cuts(ledger: Ledger, cell: RegionId, entry: Entry, region: RegionId, touch: Touch): boolean {
     const regions: borrow<Regions> = ledger.storage.regions;
     const supports: borrow<Supports> = ledger.supports;
-    if (entry.status.cut !== null) return false;
+    if (entry.status.cut !== null) {return false;}
     if (entry.access.pins) {
-        if (!touch.changes || !touch.whole) return false;
-        if (regions.reaches(entry.region, region)) return true;
+        if (!touch.changes || !touch.whole) {return false;}
+        if (regions.reaches(entry.region, region)) {return true;}
     } else {
-        if (touch.shallow) return entry.access.changes && regions.reaches(region, entry.region);
-        if (!touch.changes && !entry.access.changes) return false;
-        if (regions.overlaps(entry.region, region)) return true;
-        if (!touch.whole) return false;
+        if (touch.shallow) {return entry.access.changes && regions.reaches(region, entry.region);}
+        if (!touch.changes && !entry.access.changes) {return false;}
+        if (regions.overlaps(entry.region, region)) {return true;}
+        if (!touch.whole) {return false;}
     }
     const through = entry.way.through;
     for (let position: uint32 = 0; position < supports.cells.count(through); position += 1) {
         const parent = supports.cells.at(through, position);
         // Transferring the whole carrier keeps a sibling parent with its
         // child. Conflicting grants to external storage still reach handoff.
-        if (!entry.access.pins && regions.within(cell, region) && regions.within(parent, region)) continue;
-        if (regions.overlaps(parent, region)) return true;
+        if (!entry.access.pins && regions.within(cell, region) && regions.within(parent, region)) {continue;}
+        if (regions.overlaps(parent, region)) {return true;}
     }
     return false;
 }
@@ -62,10 +62,10 @@ export function cuts(ledger: Ledger, cell: RegionId, entry: Entry, region: Regio
 export function follows(ledger: mut<Ledger>, held: Lending, cell: RegionId, support: SupportId): boolean {
     for (let position: uint32 = 0; position < ledger.unlocked.count(); position += 1) {
         const cells = ledger.storage.ofSlot(ledger.unlocked.at(position));
-        if (cells.count() !== 1) continue;
+        if (cells.count() !== 1) {continue;}
         const source = ledger.supports.needs(held.get(cells.at(0)) ?? noSupport());
         const needs = ledger.supports.needs(support);
-        if (ledger.supports.cells.contains(source, cell) || ledger.supports.cells.contains(needs, cells.at(0))) return true;
+        if (ledger.supports.cells.contains(source, cell) || ledger.supports.cells.contains(needs, cells.at(0))) {return true;}
     }
     return false;
 }
@@ -75,9 +75,9 @@ export function viaFailedLoop(ledger: mut<Ledger>, entry: Entry): boolean {
     for (let i: uint32 = 0; i < ledger.unlocked.count(); i += 1) {
         const slot = ledger.unlocked.at(i);
         ledger.work += 1;
-        if (!isLoop(ledger.body.rows.slots.at(slot))) continue;
+        if (!isLoop(ledger.body.rows.slots.at(slot))) {continue;}
         const cells = ledger.storage.ofSlot(slot);
-        if (cells.count() === 1 && ledger.supports.cells.contains(entry.way.through, cells.at(0))) return true;
+        if (cells.count() === 1 && ledger.supports.cells.contains(entry.way.through, cells.at(0))) {return true;}
     }
     return false;
 }
@@ -87,7 +87,7 @@ export function dependents(ledger: mut<Ledger>, id: SupportId, parent: RegionId)
     for (let i: uint32 = 0; i < ledger.supports.entryCount(id); i += 1) {
         const entry = ledger.supports.entryAt(id, i);
         ledger.work += 1;
-        if (entry.status.cut !== null || !ledger.supports.cells.contains(entry.way.needs, parent)) continue;
+        if (entry.status.cut !== null || !ledger.supports.cells.contains(entry.way.needs, parent)) {continue;}
         result.append(ledger.supports.entryId(id, i));
     }
     return move(result);
@@ -99,7 +99,7 @@ function parentOf(ledger: Ledger, path: Way, root: uint32): RegionId | null {
     const cells = path.through;
     for (let i: uint32 = 0; i < ledger.supports.cells.count(cells); i += 1) {
         const cell = ledger.supports.cells.at(cells, i);
-        if (ledger.rootOf(cell).position === root) return cell;
+        if (ledger.rootOf(cell).position === root) {return cell;}
     }
     return null;
 }
@@ -108,15 +108,15 @@ function matched(ledger: mut<Ledger>, request: RequestId, a: SupportId, b: Suppo
     let seen = false;
     for (let i: uint32 = 0; i < ledger.supports.entryCount(a); i += 1) {
         const first = ledger.supports.entryAt(a, i);
-        if (!ledger.storage.regions.overlaps(first.region, region)) continue;
+        if (!ledger.storage.regions.overlaps(first.region, region)) {continue;}
         for (let j: uint32 = 0; j < ledger.supports.entryCount(b); j += 1) {
             const second = ledger.supports.entryAt(b, j);
             ledger.work += 1;
-            if (!ledger.storage.regions.overlaps(second.region, region)) continue;
+            if (!ledger.storage.regions.overlaps(second.region, region)) {continue;}
             seen = true;
             const left = basis(ledger.body.rows, ledger.storage.regions, first);
             const right = basis(ledger.body.rows, ledger.storage.regions, second);
-            if (ledger.comparisons.paired(request, left, right)) return true;
+            if (ledger.comparisons.paired(request, left, right)) {return true;}
         }
     }
     // A parent need not have the same backing, e.g. a write to the
@@ -125,20 +125,20 @@ function matched(ledger: mut<Ledger>, request: RequestId, a: SupportId, b: Suppo
 }
 
 export function joint(ledger: mut<Ledger>, held: Lending, at: Reached, cell: RegionId, entry: Entry): boolean {
-    if (separate(ledger, held, at, entry.region)) return false;
+    if (separate(ledger, held, at, entry.region)) {return false;}
     const by = ledger.begun ?? ledger.operation().position;
     const slot = ledger.rootOf(cell);
     const temporary = ledger.suppliers.fillers.loan(slot);
     const root = temporary === null ? slot : ledger.body.rows.places.at(temporary.place).root;
-    if (!is<Id<Slot>>(root)) return true;
+    if (!is<Id<Slot>>(root)) {return true;}
     const other = root.position;
     const source = ledger.comparisons.source(by, other);
-    if (source === null) return true;
+    if (source === null) {return true;}
     const first = parentOf(ledger, at.way, source);
     const second = temporary === null ? cell : parentOf(ledger, entry.way, other);
-    if (first === null || second === null) return true;
+    if (first === null || second === null) {return true;}
     const point = ledger.point;
-    if (point === null) throw new Error("Missing reborrow point");
+    if (point === null) {throw new Error("Missing reborrow point");}
     const request = ledger.comparisons.request(point, source, other, compareParent);
     const a = ledger.supportOf(held, first);
     const b = ledger.supportOf(held, second);
@@ -166,7 +166,7 @@ class Source implements ImplicitlyCopyable {
 function parts(rows: BodyRows, form: Parts, slot: uint32): Source {
     const results = partSlots(rows, form);
     for (let i: uint32 = 0; i < results.count(); i += 1) {
-        if (results.at(i).position !== slot) continue;
+        if (results.at(i).position !== slot) {continue;}
         const from = is<Split>(form) ? form.source : is<Unpack>(form) ? form.value : form.value;
         return new Source(from.position, null);
     }
@@ -179,18 +179,18 @@ function incoming(rows: BodyRows, by: OperationId, op: Operation, slot: uint32):
     if (is<Write>(op)) {
         const place = rows.places.at(op.place);
         const root = place.root;
-        if (!is<Id<Slot>>(root) || root.position !== slot) return same;
+        if (!is<Id<Slot>>(root) || root.position !== slot) {return same;}
         const value = op.value;
         return is<Id<Slot>>(value) ? new Source(value.position, null) : fresh;
     }
-    if (is<Parts>(op)) return parts(rows, op, slot);
+    if (is<Parts>(op)) {return parts(rows, op, slot);}
     const result = resultOf(op);
-    if (result === null || result.position !== slot) return same;
+    if (result === null || result.position !== slot) {return same;}
     if (is<Copy | Move>(op)) {
         const root = rows.places.at(is<Copy>(op) ? op.place : op.place).root;
         return is<Id<Slot>>(root) ? new Source(root.position, null) : fresh;
     }
-    if (is<InterfaceBuild>(op)) return new Source(op.value.position, null);
+    if (is<InterfaceBuild>(op)) {return new Source(op.value.position, null);}
     if (is<Widen>(op)) {
         const value = op.value;
         return is<Id<Slot>>(value) ? new Source(value.position, null) : fresh;
@@ -203,8 +203,8 @@ function definition(points: Points, edge: uint32): OperationId | null {
     const destination = points.phase(points.to(edge));
     const phase = points.phase(from);
     if (phase === replacing || phase === shortening) {
-        if (destination !== afterOperation && destination !== failedEnd) return null;
-    } else if (destination !== afterOperation || phase !== beforeOperation || points.route(edge) !== completedRoute) return null;
+        if (destination !== afterOperation && destination !== failedEnd) {return null;}
+    } else if (destination !== afterOperation || phase !== beforeOperation || points.route(edge) !== completedRoute) {return null;}
     return new Id<OperationRow>(points.site(from));
 }
 
@@ -218,28 +218,28 @@ class Transfers {
     constructor(rows: BodyRows, points: Points) {
         let starts = zeros(points.count());
         let definitions = createList<Uint32Vector>();
-        for (let i: uint32 = 0; i < rows.slots.count(); i += 1) appendRow(definitions, new Uint32Vector(0xffff_ffff));
+        for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {appendRow(definitions, new Uint32Vector(0xffff_ffff));}
         for (let i: uint32 = 0; i < points.count(); i += 1) {
             starts.replace(i, i);
-            if (i === 0 || points.incoming(i) !== 1) continue;
+            if (i === 0 || points.incoming(i) !== 1) {continue;}
             const edge = points.predecessor(i, 0);
             const from = points.from(edge);
-            if (from !== i - 1 || points.frame(i) !== points.frame(from) || points.mate(edge) !== null) continue;
-            if (points.phase(from) === enteringBody || points.route(edge) !== completedRoute) continue;
+            if (from !== i - 1 || points.frame(i) !== points.frame(from) || points.mate(edge) !== null) {continue;}
+            if (points.phase(from) === enteringBody || points.route(edge) !== completedRoute) {continue;}
             const start = starts.at(from);
             starts.replace(i, start);
             const by = definition(points, edge);
-            if (by === null) continue;
+            if (by === null) {continue;}
             const op = rows.operations.at(by).operation;
             if (is<Parts>(op)) {
                 const slots = partSlots(rows, op);
-                for (let j: uint32 = 0; j < slots.count(); j += 1) editRow(definitions, slots.at(j).position).append(i);
+                for (let j: uint32 = 0; j < slots.count(); j += 1) {editRow(definitions, slots.at(j).position).append(i);}
             } else if (is<Write>(op)) {
                 const root = rows.places.at(op.place).root;
-                if (is<Id<Slot>>(root)) editRow(definitions, root.position).append(i);
+                if (is<Id<Slot>>(root)) {editRow(definitions, root.position).append(i);}
             } else {
                 const slot = resultOf(op);
-                if (slot !== null) editRow(definitions, slot.position).append(i);
+                if (slot !== null) {editRow(definitions, slot.position).append(i);}
             }
         }
         this.starts = move(starts);
@@ -248,13 +248,13 @@ class Transfers {
 
     private last(slot: uint32, point: uint32): uint32 {
         const list: borrow<Uint32Vector> = rowAt(this.definitions, slot);
-        if (list.count() === 0 || list.at(0) > point) return 0;
+        if (list.count() === 0 || list.at(0) > point) {return 0;}
         return list.at(list.last(point));
     }
 
     private prior(point: uint32, left: uint32, right: uint32): uint32 {
         const first = this.starts.at(point);
-        if (first === point) return point;
+        if (first === point) {return point;}
         const a = this.last(left, point);
         const b = left === right ? a : this.last(right, point);
         const latest = a > b ? a : b;
@@ -263,7 +263,7 @@ class Transfers {
 
     private before(records: mut<Records>, id: RequestId, edge: uint32, left: uint32, right: uint32): void {
         const request = records.comparisons.at(id.position);
-        if (records.points.to(edge) !== request.point) throw new Error("Mismatched comparison predecessor");
+        if (records.points.to(edge) !== request.point) {throw new Error("Mismatched comparison predecessor");}
         const from = this.prior(records.points.from(edge), left, right);
         // A split cannot inherit an intact return, even if both inputs
         // later trace to the same call in a loop.
@@ -313,11 +313,11 @@ class Transfers {
             }
         }
         this.transfer(records, id, edge, left, right);
-        if (!partial || !is<Id<Slot>>(root)) return;
+        if (!partial || !is<Id<Slot>>(root)) {return;}
         const original = new Source(root.position, null);
-        if (request.left === root.position) this.transfer(records, id, edge, original, right);
-        if (request.right === root.position) this.transfer(records, id, edge, left, original);
-        if (request.left === root.position && request.right === root.position) this.transfer(records, id, edge, original, original);
+        if (request.left === root.position) {this.transfer(records, id, edge, original, right);}
+        if (request.right === root.position) {this.transfer(records, id, edge, left, original);}
+        if (request.left === root.position && request.right === root.position) {this.transfer(records, id, edge, original, original);}
     }
 
     // Each constituent of a construction comes from this particular input
@@ -326,7 +326,7 @@ class Transfers {
         const request = records.comparisons.at(id.position);
         const op = records.body.rows.operations.at(by).operation;
         const result = resultOf(op);
-        if (result === null) throw new Error("Construction without a result");
+        if (result === null) {throw new Error("Construction without a result");}
         const run = inputs.of(by);
         if (run.count() === 0) {
             const left = incoming(records.body.rows, by, op, request.left);
@@ -392,8 +392,8 @@ class Transfers {
                 return;
             }
         }
-        if (is<Write>(op)) this.install(records, id, edge, op, by);
-        else if (is<ArrayBuild | ClosureBuild>(op)) this.build(records, inputs, id, edge, by);
+        if (is<Write>(op)) {this.install(records, id, edge, op, by);}
+        else if (is<ArrayBuild | ClosureBuild>(op)) {this.build(records, inputs, id, edge, by);}
         else {
             const left = incoming(records.body.rows, by, op, request.left);
             const right = incoming(records.body.rows, by, op, request.right);
@@ -412,7 +412,7 @@ class Reservations {
         this.first = zeros(rows.operations.count());
         this.next = zeros(points.count());
         for (let i: uint32 = 0; i < points.count(); i += 1) {
-            if (points.phase(i) !== beforeOperation || points.incoming(i) === 0) continue;
+            if (points.phase(i) !== beforeOperation || points.incoming(i) === 0) {continue;}
             const by = points.site(i);
             this.next.replace(i, this.first.at(by));
             this.first.replace(by, i + 1);
@@ -429,18 +429,18 @@ class Reservations {
     }
 
     project(course: Course, records: mut<Records>, request: Request): void {
-        if (!request.kind.same(compareAccess)) return;
+        if (!request.kind.same(compareAccess)) {return;}
         const left = new Id<Slot>(request.left);
         const right = new Id<Slot>(request.right);
         const a = course.fillers.loan(left);
         const b = course.fillers.loan(right);
-        if (a === null || b === null) return;
+        if (a === null || b === null) {return;}
         const first = records.scopes.filler(left);
         const second = records.scopes.filler(right);
-        if (first === null || second === null) throw new Error("Missing reborrow operation");
+        if (first === null || second === null) {throw new Error("Missing reborrow operation");}
         const x = records.body.rows.places.at(a.place).root;
         const y = records.body.rows.places.at(b.place).root;
-        if (!is<Id<Slot>>(x) || !is<Id<Slot>>(y) || x.same(y)) return;
+        if (!is<Id<Slot>>(x) || !is<Id<Slot>>(y) || x.same(y)) {return;}
         records.comparisons.reserve(first.position, second.position, x.position, y.position);
         this.require(records, first.position, x.position, y.position);
         this.require(records, second.position, x.position, y.position);
@@ -453,7 +453,7 @@ class Reservations {
 // is the forward solution started, once for this body.
 export function solveComparisons(course: Course, records: mut<Records>): void {
     const count = records.comparisons.count();
-    if (count === 0) return;
+    if (count === 0) {return;}
     const transfers = new Transfers(records.body.rows, records.points);
     const reservations = new Reservations(records.body.rows, records.points);
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -467,5 +467,5 @@ export function solveComparisons(course: Course, records: mut<Records>): void {
             transfers.predecessor(records, course.inputs, new Id<Request>(i), edge);
         }
     }
-    if (!records.comparisons.solve()) throw new Error("No grounded comparison answer");
+    if (!records.comparisons.solve()) {throw new Error("No grounded comparison answer");}
 }

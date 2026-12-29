@@ -94,7 +94,7 @@ export class Callbacks {
 
     learn(this: mut<Callbacks>, way: Way): void {
         this.found = true;
-        if (way.changed) this.changes = true;
+        if (way.changed) {this.changes = true;}
     }
     lend(this: mut<Callbacks>): void { this.writes = true; }
     hide(this: mut<Callbacks>): void {
@@ -104,10 +104,10 @@ export class Callbacks {
 
     // Why the library cannot get them, or null.
     refusal(rule: CallRule): string | null {
-        if (!this.found) return null;
-        if (rule.refusal !== null || !rule.overlapping) return rule.refusal;
-        if (this.changes) return "a function that is given with `mut` and whose calls can overlap is not supported yet";
-        if (this.writes) return "a function with a `mut` input whose calls can overlap is not supported yet";
+        if (!this.found) {return null;}
+        if (rule.refusal !== null || !rule.overlapping) {return rule.refusal;}
+        if (this.changes) {return "a function that is given with `mut` and whose calls can overlap is not supported yet";}
+        if (this.writes) {return "a function with a `mut` input whose calls can overlap is not supported yet";}
         return this.hidden ? "an interface value whose methods can be called while one of them runs is not supported yet" : null;
     }
 }
@@ -145,13 +145,13 @@ class Search {
 
     private add(this: mut<Search>, owner: uint32, type: TypeId, way: Way): void {
         let row = editRow(this.owners, owner);
-        if (row.seen.insert(type.position, way.code(), 0) === null) appendRow(this.pending, new Part(owner, type, way));
+        if (row.seen.insert(type.position, way.code(), 0) === null) {appendRow(this.pending, new Part(owner, type, way));}
     }
 
     // Who can change a place can also put a value into it, so it goes in both directions.
     private place(this: mut<Search>, owner: uint32, type: TypeId, given: boolean, access: ResultMode): void {
         this.add(owner, type, new Way(given, access.mutable()));
-        if (access.mutable()) this.add(owner, type, new Way(!given, true));
+        if (access.mutable()) {this.add(owner, type, new Way(!given, true));}
     }
 
     private read(this: mut<Search>, headers: Headers, bindings: Bindings, declaration: DeclarationId, given: boolean): uint32 {
@@ -160,7 +160,7 @@ class Search {
         appendRow(this.owners, new Owner(declaration));
         for (let at: uint32 = 0; at < bindings.fieldCount(declaration); at += 1) {
             const field = headers.at(bindings.fieldAt(declaration, at));
-            if (is<FieldHeader>(field)) this.place(position, field.type, given, field.access);
+            if (is<FieldHeader>(field)) {this.place(position, field.type, given, field.access);}
         }
         return position;
     }
@@ -171,7 +171,7 @@ class Search {
         const header = headers.at(declaration);
         // What is in a handle belongs to the library.
         const rule = is<ClassHeader>(header) ? header.rule : null;
-        if (rule !== null && rule.category.same(categoryHandle)) return;
+        if (rule !== null && rule.category.same(categoryHandle)) {return;}
         const found = this.known.lookup(declaration.position, part.way.inside().code());
         const position = found ?? this.read(headers, bindings, declaration, part.way.given);
         let owner = editRow(this.owners, position);
@@ -192,10 +192,10 @@ class Search {
         let owner = editRow(this.owners, part.owner);
         const declaration = owner.declaration;
         if (declaration === null || !declaration.same(variable.declaration)) {
-            if (types.arbitrary(part.type)) this.answer.open = true;
+            if (types.arbitrary(part.type)) {this.answer.open = true;}
             return;
         }
-        if (owner.reached.insert(variable.position, part.way.code(), 0) !== null) return;
+        if (owner.reached.insert(variable.position, part.way.code(), 0) !== null) {return;}
         for (let at: uint32 = 0; at < rowCount(rowAt(this.owners, part.owner).users); at += 1) {
             const user: Part = rowAt(rowAt(this.owners, part.owner).users, at);
             const input = types.argument(user.type, variable.position);
@@ -206,11 +206,11 @@ class Search {
     // What goes into a function comes from the other side.
     private callable(this: mut<Search>, types: Types, part: Part): void {
         const given = part.way.given;
-        if (given) this.answer.learn(part.way);
+        if (given) {this.answer.learn(part.way);}
         for (let slot: uint32 = 0; slot < types.parameterCount(part.type); slot += 1) {
             const access = types.parameterAccess(part.type, slot);
             const input = types.parameterType(part.type, slot);
-            if (given && access.mutable()) this.answer.lend();
+            if (given && access.mutable()) {this.answer.lend();}
             this.place(part.owner, input, !given, access.local());
         }
         const lent = types.resultBinding(part.type).access;
@@ -223,14 +223,14 @@ class Search {
         const type = part.type;
         const kind = types.kind(type);
         if (this.work !== null) {
-            if (produces(kind)) this.work = true;
-            if (this.work || kind.same(kindCallable) || kind.same(kindInterface)) return;
+            if (produces(kind)) {this.work = true;}
+            if (this.work || kind.same(kindCallable) || kind.same(kindInterface)) {return;}
         }
-        if (kind.same(kindCallable)) this.callable(types, part);
-        else if (kind.same(kindInterface)) this.answer.hide();
-        else if (kind.same(kindNominal)) this.nominal(headers, bindings, part);
-        else if (kind.same(kindVariable)) this.variable(types, part);
-        else if (kind.same(kindApplication) || kind.same(kindSelf) || kind.same(kindWildcard)) this.answer.open = true;
+        if (kind.same(kindCallable)) {this.callable(types, part);}
+        else if (kind.same(kindInterface)) {this.answer.hide();}
+        else if (kind.same(kindNominal)) {this.nominal(headers, bindings, part);}
+        else if (kind.same(kindVariable)) {this.variable(types, part);}
+        else if (kind.same(kindApplication) || kind.same(kindSelf) || kind.same(kindWildcard)) {this.answer.open = true;}
         else if (kind.same(kindUnion)) {
             for (let at: uint32 = 0; at < types.alternativeCount(type); at += 1) {
                 const arm = types.alternative(type, at);
@@ -253,7 +253,7 @@ class Search {
         this.work = false;
         appendRow(this.owners, new Owner(null));
         this.add(0, result, new Way(false, false));
-        if (!this.run(headers, bindings, site, reports)) return false;
+        if (!this.run(headers, bindings, site, reports)) {return false;}
         return (this.work ?? false) || this.answer.open;
     }
 
@@ -274,7 +274,7 @@ class Search {
     private run(this: mut<Search>, headers: Headers, bindings: Bindings, site: Span, reports: mut<Reports>): boolean {
         while (rowCount(this.pending) !== 0 && !(this.work ?? false)) {
             const part = popRow(this.pending);
-            if (!reports.admitWork(chargeHeaders, 1, site)) return false;
+            if (!reports.admitWork(chargeHeaders, 1, site)) {return false;}
             this.visit(headers, bindings, part);
         }
         return true;
@@ -310,7 +310,7 @@ function foreignRefusal(bindings: Bindings, headers: Headers, value: Value, repo
 
 // Why the operation cannot get the functions that it can get through an input with this type, or null.
 export function refusedInput(bindings: Bindings, headers: Headers, value: Value, rule: CallRule, reports: mut<Reports>): string | null {
-    if (rule.foreign) return foreignRefusal(bindings, headers, value, reports);
+    if (rule.foreign) {return foreignRefusal(bindings, headers, value, reports);}
     let search = new Search();
     return search.input(headers, bindings, value, reports) ? search.answer.refusal(rule) : null;
 }
@@ -318,24 +318,24 @@ export function refusedInput(bindings: Bindings, headers: Headers, value: Value,
 // The same for a part of the result that has no number.
 export function refusedRest(bindings: Bindings, headers: Headers, part: Place, site: Span, reports: mut<Reports>): string | null {
     let search = new Search();
-    if (!search.rest(headers, bindings, part, site, reports) || !search.answer.found) return null;
+    if (!search.rest(headers, bindings, part, site, reports) || !search.answer.found) {return null;}
     return "its result can take a function through a type parameter, a class or an interface, and no place says how it is called";
 }
 
 // The input is a function itself, and does not only contain one.
 function direct(types: Types, type: TypeId): boolean {
-    if (!types.kind(type).same(kindUnion)) return types.kind(type).same(kindCallable);
+    if (!types.kind(type).same(kindUnion)) {return types.kind(type).same(kindCallable);}
     for (let arm: uint32 = 0; arm < types.alternativeCount(type); arm += 1) {
-        if (types.kind(types.alternative(type, arm)).same(kindCallable)) return true;
+        if (types.kind(types.alternative(type, arm)).same(kindCallable)) {return true;}
     }
     return false;
 }
 
 // Whether what is stated about the functions of one value fits its type.
 function fits(types: Types, value: Value, rule: CallRule, answer: Callbacks): boolean {
-    if (!rule.stated) return true;
-    if (!answer.found && !answer.open) return false;
-    if (!rule.overlapping || !value.access.mutable()) return true;
+    if (!rule.stated) {return true;}
+    if (!answer.found && !answer.open) {return false;}
+    if (!rule.overlapping || !value.access.mutable()) {return true;}
     return !direct(types, value.type);
 }
 
@@ -354,9 +354,9 @@ class Check {
     // One value that the operation gets. False if the work is refused or no finding is taken any more.
     private value(this: mut<Check>, bindings: Bindings, headers: Headers, value: Value, rule: CallRule, reports: mut<Reports>): boolean {
         let search = new Search();
-        if (!search.input(headers, bindings, value, reports)) return false;
+        if (!search.input(headers, bindings, value, reports)) {return false;}
         if (!fits(headers.types(), value, rule, search.answer)
-            && !reports.report(Finding.plain(issueEXTERNAL02, value.site, this.site))) return false;
+            && !reports.report(Finding.plain(issueEXTERNAL02, value.site, this.site))) {return false;}
         this.reason = this.reason ?? (rule.foreign ? foreignRefusal(bindings, headers, value, reports) : search.answer.refusal(rule));
         return true;
     }
@@ -366,13 +366,13 @@ class Check {
         const syntax = bindings.syntax();
         const node = bindings.definition(declaration);
         const list = parameters(syntax, node);
-        if (list === null) throw new Error("Expected external routine");
+        if (list === null) {throw new Error("Expected external routine");}
         const types = headers.types();
         const rules = headers.rules(this.contract);
         for (let slot: uint32 = 0; slot < rules.parameterCount(); slot += 1) {
             const site = syntax.span(syntax.child(node, list.first + slot));
             const value = new Value(types.parameterType(signature, slot), types.parameterAccess(signature, slot).local(), site);
-            if (!this.value(bindings, headers, value, rules.parameter(slot).calls, reports)) return false;
+            if (!this.value(bindings, headers, value, rules.parameter(slot).calls, reports)) {return false;}
         }
         return true;
     }
@@ -385,20 +385,20 @@ class Check {
             const place = headers.place(this.contract, index);
             const number = place.number;
             if (number === null) {
-                if (rules.effects.noResultCalls) continue;
+                if (rules.effects.noResultCalls) {continue;}
                 this.reason = this.reason ?? refusedRest(bindings, headers, place, this.site, reports);
-                if (reports.stopped()) return false;
+                if (reports.stopped()) {return false;}
                 continue;
             }
             numbered += 1;
             const rule = rules.inputs.place(number);
-            if (rules.effects.noResultCalls && !rule.stated) continue;
+            if (rules.effects.noResultCalls && !rule.stated) {continue;}
             if (rule.stated && rule.later && !place.access.value()
-                && !reports.report(Finding.plain(issueEXTERNAL02, site, this.site))) return false;
-            if (!this.value(bindings, headers, new Value(place.type, place.access, site), rule, reports)) return false;
+                && !reports.report(Finding.plain(issueEXTERNAL02, site, this.site))) {return false;}
+            if (!this.value(bindings, headers, new Value(place.type, place.access, site), rule, reports)) {return false;}
         }
         for (let index: uint32 = 0; index < rules.inputs.placeCount(); index += 1) {
-            if (rules.inputs.placeAt(index).number < numbered) continue;
+            if (rules.inputs.placeAt(index).number < numbered) {continue;}
             return reports.report(Finding.plain(issueEXTERNAL02, site, this.site));
         }
         return true;
@@ -417,14 +417,14 @@ class Component implements ImplicitlyCopyable {
 }
 
 function component(bindings: Bindings, headers: Headers, type: TypeId, index: uint32, expected: Component): TypeId | null {
-    if (!headers.types().kind(type).same(kindNominal)) return null;
+    if (!headers.types().kind(type).same(kindNominal)) {return null;}
     const owner = headers.types().nominalOwner(type);
-    if (index >= bindings.fieldCount(owner)) return null;
+    if (index >= bindings.fieldCount(owner)) {return null;}
     const field = bindings.fieldAt(owner, index);
     const row = headers.at(field);
-    if (!is<FieldHeader>(row) || row.restricted || !row.frozen || !row.access.value()) return null;
+    if (!is<FieldHeader>(row) || row.restricted || !row.frozen || !row.access.value()) {return null;}
     const syntax = bindings.syntax();
-    if (spelling(syntax, bindings.nameNode(field)) !== expected.name || uniformField(syntax, bindings.definition(field)) !== expected.uniform) return null;
+    if (spelling(syntax, bindings.nameNode(field)) !== expected.name || uniformField(syntax, bindings.definition(field)) !== expected.uniform) {return null;}
     return row.type;
 }
 
@@ -443,14 +443,14 @@ function positionLayout(bindings: Bindings, headers: Headers, type: TypeId): boo
     const thread = component(bindings, headers, type, 3, new Component("thread", false));
     const grid = component(bindings, headers, type, 4, new Component("grid", true));
     const wave = component(bindings, headers, type, 5, new Component("wave", false));
-    if (global === null || group === null || thread === null || grid === null || wave === null) return false;
+    if (global === null || group === null || thread === null || grid === null || wave === null) {return false;}
     const types = headers.types();
     if (!coordinate(bindings, headers, type, 0, new Component("index", false)) || !global.same(group) || !thread.same(group)
-        || !shape(bindings, types, global, 3) || !shape(bindings, types, grid, 2) || !shape(bindings, types, wave, 3)) return false;
+        || !shape(bindings, types, global, 3) || !shape(bindings, types, grid, 2) || !shape(bindings, types, wave, 3)) {return false;}
     const groups = component(bindings, headers, grid, 0, new Component("groups", false));
     const threads = component(bindings, headers, grid, 1, new Component("threads", false));
     const waveHeader = headers.at(types.nominalOwner(wave));
-    if (!is<ClassHeader>(waveHeader) || waveHeader.rule === null || waveHeader.rule.device === null) return false;
+    if (!is<ClassHeader>(waveHeader) || waveHeader.rule === null || waveHeader.rule.device === null) {return false;}
     return groups !== null && groups.same(global) && threads !== null && threads.same(global)
         && types.bounds.plainBound(types.nominalOwner(global), null) && types.bounds.plainBound(types.nominalOwner(grid), null)
         && coordinate(bindings, headers, global, 0, new Component("x", false)) && coordinate(bindings, headers, global, 1, new Component("y", false))
@@ -474,25 +474,25 @@ export function checkCallbacks(bindings: Bindings, headers: mut<Headers>, report
         const header = headers.at(id);
         if (is<ClassHeader>(header) && header.rule !== null && (header.rule.runtime ?? "") === "gpu.at"
             && !positionLayout(bindings, headers, header.type)
-            && !reports.report(Finding.plain(issueEXTERNAL02, syntax.span(bindings.definition(id)), null))) return false;
+            && !reports.report(Finding.plain(issueEXTERNAL02, syntax.span(bindings.definition(id)), null))) {return false;}
         const contract = is<CallableHeader>(header) ? header.external : null;
-        if (contract === null || !is<CallableHeader>(header)) continue;
+        if (contract === null || !is<CallableHeader>(header)) {continue;}
         const places = resultPlaces(bindings, headers, id, header.signature, reports);
-        if (places === null) return false;
+        if (places === null) {return false;}
         headers.split(contract, move(places));
         const node = bindings.definition(id);
         const form = syntax.production(node);
         const result = is<Routine>(form) ? form.written().of(node) : node;
         let check = new Check(syntax.span(node), contract);
         if (!check.inputs(bindings, headers, id, header.signature, reports)
-            || !check.result(bindings, headers, syntax.span(result), reports)) return false;
+            || !check.result(bindings, headers, syntax.span(result), reports)) {return false;}
         const site = syntax.span(result);
         const work = carriesWork(bindings, headers, headers.types().resultType(header.signature), site, reports);
-        if (reports.stopped()) return false;
+        if (reports.stopped()) {return false;}
         const effects = headers.rules(contract).effects;
         if ((effects.runtime ?? "") === "gpu.launch" && !launchGrid(bindings, headers, header.signature)
-            && !reports.report(Finding.plain(issueEXTERNAL02, site, syntax.span(node)))) return false;
-        if (!work && effects.statedWork && !reports.report(Finding.plain(issueEXTERNAL02, site, syntax.span(node)))) return false;
+            && !reports.report(Finding.plain(issueEXTERNAL02, site, syntax.span(node)))) {return false;}
+        if (!work && effects.statedWork && !reports.report(Finding.plain(issueEXTERNAL02, site, syntax.span(node)))) {return false;}
         const reason = effects.unsupported ?? check.reason;
         if ((effects.unsupported === null && reason !== null) || (!work && (effects.executionMayFail || effects.closeMayFail))) {
             headers.completeRules(contract, effects.applied(effects.ends, reason, work));

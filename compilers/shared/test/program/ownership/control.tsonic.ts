@@ -37,28 +37,28 @@ export function ticketControl(mode: string): boolean {
     const bodies = new BodyList(program);
     const code = bodies.code(program, 0);
     let keep = createList<Retained>();
-    if (mode !== "none") appendRow<Retained>(keep, new Id<Action>(0));
-    if (mode === "all") appendRow<Retained>(keep, new Id<Action>(1));
+    if (mode !== "none") {appendRow<Retained>(keep, new Id<Action>(0));}
+    if (mode === "all") {appendRow<Retained>(keep, new Id<Action>(1));}
     const p = project(program, bodies, 0, keep);
     for (let n: uint32 = 0; n < 2; n += 1) {
         const action = new Id<Action>(n);
-        if (!p.work(action) || p.fails(action)) return false;
+        if (!p.work(action) || p.fails(action)) {return false;}
     }
     const awaitId = new Id<OperationRow>(11);
     const close = code.frame(code.at(code.starts(awaitId), 3)).close;
-    if (!p.matters(close)) return false;
+    if (!p.matters(close)) {return false;}
     const inner = p.region(new Id<ScopeMark>(4));
-    if (inner === null || inner.first > 1 || inner.after !== 2) return false;
+    if (inner === null || inner.first > 1 || inner.after !== 2) {return false;}
     const root = p.region(new Id<ScopeMark>(0));
-    if (root === null || root.first !== 0 || root.after !== 1) return false;
-    if (rowCount(root.cases) < 3) return false;
+    if (root === null || root.first !== 0 || root.after !== 1) {return false;}
+    if (rowCount(root.cases) < 3) {return false;}
     let seen: uint32 = 0;
     for (let i: uint32 = 0; i < rowCount(root.cases); i += 1) {
         const item = rowAt(root.cases, i);
-        if (item.number !== i || item.starts.count() === 0) return false;
+        if (item.number !== i || item.starts.count() === 0) {return false;}
         for (let j: uint32 = 0; j < item.starts.count(); j += 1) {
             const start: Id<Start> = item.starts.at(j);
-            if (!same(item.answer, code.answer(start))) return false;
+            if (!same(item.answer, code.answer(start))) {return false;}
             seen += 1;
         }
     }
@@ -71,11 +71,11 @@ export function tickFrame(): boolean {
     const code = bodies.code(program, 0);
     const call = new Id<OperationRow>(10);
     const tick = code.body.row(call).operation;
-    if (!is<Call>(tick)) return false;
+    if (!is<Call>(tick)) {return false;}
     const slot = tick.result;
-    if (slot === null || frameBody(program, bodies, tick) !== null) return false;
+    if (slot === null || frameBody(program, bodies, tick) !== null) {return false;}
     const source = makerOf(code.body, new Fillers(code.body), slot);
-    if (source === null || !source.same(call)) return false;
+    if (source === null || !source.same(call)) {return false;}
     const frames = new Frames(program, bodies);
     const stays = new Stays(code);
     return stays.inside(program, call) && !frames.inside(0, call) && frames.circle(0) === null;
@@ -86,8 +86,8 @@ function covers(region: Region, start: Id<Start>, answer: Answer): boolean {
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
         const item = rowAt(region.cases, i);
         for (let j: uint32 = 0; j < item.starts.count(); j += 1) {
-            if (!item.starts.at(j).same(start)) continue;
-            if (!same(answer, item.answer)) return false;
+            if (!item.starts.at(j).same(start)) {continue;}
+            if (!same(answer, item.answer)) {return false;}
             matches += 1;
         }
     }
@@ -101,34 +101,34 @@ export function recipients(mode: string, body: uint32): string {
     const bodies = new BodyList(program);
     const code = bodies.code(program, body);
     let kept = createList<Retained>();
-    if (mode !== "none") appendRow<Retained>(kept, new Id<Place>(0));
+    if (mode !== "none") {appendRow<Retained>(kept, new Id<Place>(0));}
     if (mode === "all") {
-        for (let i: uint32 = 0; i < code.facts.actions.count(); i += 1) appendRow<Retained>(kept, new Id<Action>(i));
+        for (let i: uint32 = 0; i < code.facts.actions.count(); i += 1) {appendRow<Retained>(kept, new Id<Action>(i));}
     }
     const p = project(program, bodies, body, kept);
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
         const id = new Id<Action>(i);
-        if (p.fails(id) && wholeEnd(code, id) !== null) return "fallible grant";
+        if (p.fails(id) && wholeEnd(code, id) !== null) {return "fallible grant";}
     }
     const root: borrow<Region | null> = p.region(rootScope());
-    if (root === null) return "missing root";
+    if (root === null) {return "missing root";}
     let report = createText();
     let first = true;
     for (let i: uint32 = 0; i < code.facts.starts.count(); i += 1) {
         const id = new Id<Start>(i);
         const answer = code.answer(id);
-        if (!is<Possible>(answer)) continue;
+        if (!is<Possible>(answer)) {continue;}
         const site = code.start(id).site;
-        if (!is<FailedEnd>(site)) continue;
-        if (!p.work(site.action) || !p.fails(site.action)) return "missing end";
-        if (!same(code.action(site.action).failure, answer)) return "different failure";
-        if (!covers(root, id, answer)) return "missing case";
+        if (!is<FailedEnd>(site)) {continue;}
+        if (!p.work(site.action) || !p.fails(site.action)) {return "missing end";}
+        if (!same(code.action(site.action).failure, answer)) {return "different failure";}
+        if (!covers(root, id, answer)) {return "missing case";}
         const to = code.route(answer.route).to;
-        if (!first) appendText(report, ",");
+        if (!first) {appendText(report, ",");}
         first = false;
-        if (is<CallerError>(to)) appendText(report, "caller");
-        else if (is<Closer>(to) && to.error !== null) appendText(report, "closer");
-        else return "wrong recipient";
+        if (is<CallerError>(to)) {appendText(report, "caller");}
+        else if (is<Closer>(to) && to.error !== null) {appendText(report, "closer");}
+        else {return "wrong recipient";}
     }
     return finishText(report);
 }
@@ -157,18 +157,18 @@ export function storage(mode: string): boolean {
     const b = f.actions.add(new Action(scope, new RunEnd(other), null, never, empty));
     const code = new Verified(move(body), move(f));
     let kept = createList<Retained>();
-    if (mode === "action" || mode === "all") appendRow<Retained>(kept, a);
-    if (mode === "type" || mode === "all") appendRow<Retained>(kept, type);
-    if (mode === "place" || mode === "all") appendRow<Retained>(kept, place);
-    if (wholeEnd(code, a) !== null || wholeEnd(code, pick) !== null) return false;
+    if (mode === "action" || mode === "all") {appendRow<Retained>(kept, a);}
+    if (mode === "type" || mode === "all") {appendRow<Retained>(kept, type);}
+    if (mode === "place" || mode === "all") {appendRow<Retained>(kept, place);}
+    if (wholeEnd(code, a) !== null || wholeEnd(code, pick) !== null) {return false;}
     const actions = new Actions(program, code, kept, null);
     const flags = new Flags(code, actions);
     const needed = mode !== "none";
-    if (actions.work(a) !== needed || actions.work(pick) !== needed) return false;
-    if (actions.work(b) !== (needed && mode !== "action")) return false;
-    if (!actions.work(new Id<Action>(0)) || !actions.work(new Id<Action>(1))) return false;
+    if (actions.work(a) !== needed || actions.work(pick) !== needed) {return false;}
+    if (actions.work(b) !== (needed && mode !== "action")) {return false;}
+    if (!actions.work(new Id<Action>(0)) || !actions.work(new Id<Action>(1))) {return false;}
     const changes = flags.changes(at);
-    if (!needed) return changes.count() === 0 && flags.flags(scope).count() === 0;
+    if (!needed) {return changes.count() === 0 && flags.flags(scope).count() === 0;}
     return flags.flags(scope).count() === 3 && flags.flags(scope).at(0).same(guard)
         && changes.count() === 2 && changes.at(0).same(set) && changes.at(1).same(clear);
 }
@@ -193,11 +193,11 @@ export function afterClear(old: boolean): boolean {
     let result = true;
     for (let i: uint32 = 0; i < changes.count(); i += 1) {
         const change = code.change(changes.at(i));
-        if (change.unless !== null && presence) continue;
-        if (change.flag.same(u)) presence = change.value;
-        if (change.flag.same(f)) result = change.value;
+        if (change.unless !== null && presence) {continue;}
+        if (change.flag.same(u)) {presence = change.value;}
+        if (change.flag.same(f)) {result = change.value;}
     }
-    if (presence || changes.count() !== 2) return !old;
+    if (presence || changes.count() !== 2) {return !old;}
     return result;
 }
 
@@ -223,8 +223,8 @@ export function unknownRetention(place: boolean): boolean {
     const bodies = new BodyList(program);
     const code = bodies.code(program, 0);
     let keep = createList<Retained>();
-    if (place) appendRow<Retained>(keep, new Id<Place>(code.body.placeCount()));
-    else appendRow<Retained>(keep, new Id<Action>(code.actionCount()));
+    if (place) {appendRow<Retained>(keep, new Id<Place>(code.body.placeCount()));}
+    else {appendRow<Retained>(keep, new Id<Action>(code.actionCount()));}
     return project(program, bodies, 0, keep).work(new Id<Action>(0));
 }
 
@@ -233,7 +233,7 @@ export function runRead(first: uint32, count: uint32, position: uint32, copy: bo
     pool.single(new Id<OperationRow>(13));
     pool.single(new Id<OperationRow>(17));
     const run = new Run<OperationRow>(first, count);
-    if (!copy) return pool.at(run, position).position;
+    if (!copy) {return pool.at(run, position).position;}
     let other = new Pool();
     const copied = other.copyRun(pool, run);
     return copied.count === 0 ? other.count() : other.at(copied, position).position;

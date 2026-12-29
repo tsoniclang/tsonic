@@ -44,7 +44,7 @@ export class Labels {
     passed(name: string): uint32 | null {
         for (let i = rowCount(this.rows); i > this.floor; i -= 1) {
             const row = rowAt(this.rows, i - 1);
-            if (row !== null && row.name === name) return rowCount(this.rows) - i;
+            if (row !== null && row.name === name) {return rowCount(this.rows) - i;}
         }
         return null;
     }

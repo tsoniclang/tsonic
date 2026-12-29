@@ -33,17 +33,17 @@ export function ownInputs(context: Context, locals: mut<Locals>, site: Span, rep
     for (let position = first; position < locals.parameterCount(); position += 1) {
         const id = new Id<Local>(position);
         const input = locals.at(id);
-        if (!input.content.read() || locals.isOmitted(id)) continue;
-        if (supportsCopy(context.headers.types(), input.type, implicitCopy, reports, site)) locals.keep(id);
+        if (!input.content.read() || locals.isOmitted(id)) {continue;}
+        if (supportsCopy(context.headers.types(), input.type, implicitCopy, reports, site)) {locals.keep(id);}
     }
 }
 
 // What the sequence consists of, or null if the body cannot yield.
 export function elementType(context: Context): TypeId | null {
     const modifier = suspension(context);
-    if (modifier === null || !modifier.yields()) return null;
+    if (modifier === null || !modifier.yields()) {return null;}
     const header = context.headers.at(context.declaration);
-    if (!is<CallableHeader>(header)) throw new Error("Missing signature of a generator");
+    if (!is<CallableHeader>(header)) {throw new Error("Missing signature of a generator");}
     const types = context.headers.types();
     return types.argument(types.resultType(header.signature), 0);
 }
@@ -73,15 +73,15 @@ export class AwaitSite implements ImplicitlyCopyable {
             return null;
         }
         const value: TypedExpression = rows.expressions.at(operand);
-        if (is<Faulty>(value.meaning)) return null;
+        if (is<Faulty>(value.meaning)) {return null;}
         const types = context.headers.types();
         const kind = types.kind(value.type);
-        if (kind.same(kindNever)) return operand;
+        if (kind.same(kindNever)) {return operand;}
         if (!kind.same(kindTask)) {
             reports.report(Finding.plain(issueSUSPEND02, context.bindings.syntax().span(this.source), word));
             return null;
         }
-        if (!Grant.binding(ownedPassing, value.type).accepts(context, rows, value, reports)) return null;
+        if (!Grant.binding(ownedPassing, value.type).accepts(context, rows, value, reports)) {return null;}
         const result = types.argument(value.type, 0);
         return rows.expression(this.node, result, new Awaiting(operand));
     }
@@ -110,7 +110,7 @@ export class YieldSite implements ImplicitlyCopyable {
         const value: TypedExpression = rows.expressions.at(id);
         if (is<Faulty>(value.meaning) || !grant.accepts(context, rows, value, reports)
             || !Destination.value(element, this.annotation).fits(context, rows, value.node, value, reports)
-            || !settled(context, rows, id, reports)) return null;
+            || !settled(context, rows, id, reports)) {return null;}
         return new Yielding(id, element);
     }
 }

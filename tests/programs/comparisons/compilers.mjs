@@ -52,7 +52,7 @@ if (${combined}) {
 // The functions of the platform, as the backend was built with them.
 async function platform(backend) {
     const folder = join(backend, "dist/compiler"), files = { "out/platform.mjs": await readFile(join(folder, "platform.mjs")) };
-    for (const name of await readdir(join(folder, "platform"))) files["out/platform/" + name] = await readFile(join(folder, "platform", name));
+    for (const name of await readdir(join(folder, "platform"))) {files["out/platform/" + name] = await readFile(join(folder, "platform", name));}
     return files;
 }
 

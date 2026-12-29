@@ -37,16 +37,16 @@ class Facts implements ImplicitlyCopyable {
 // A guard has no source name. Find the concrete one supplied for a lock.
 function guardOf(request: JavaScriptRequest, layout: Layout, type: TypeId): string | null {
     const lock = layout.shapes.at(type);
-    if (!is<ResourceShape>(lock) || !lock.library.same(libraryMutex)) return null;
+    if (!is<ResourceShape>(lock) || !lock.library.same(libraryMutex)) {return null;}
     const payload = lock.payload;
-    if (payload === null) return null;
+    if (payload === null) {return null;}
     for (let i: uint32 = 0; i < request.program.types.count(); i += 1) {
         const key = new Id<TypeRow>(i);
-        if (!layout.shapes.closed(key)) continue;
+        if (!layout.shapes.closed(key)) {continue;}
         const shape = layout.shapes.at(key);
-        if (!is<ResourceShape>(shape) || !shape.library.same(libraryGuard)) continue;
+        if (!is<ResourceShape>(shape) || !shape.library.same(libraryGuard)) {continue;}
         const inner = shape.payload;
-        if (inner !== null && inner.same(payload)) return layout.threads.at(key).label;
+        if (inner !== null && inner.same(payload)) {return layout.threads.at(key).label;}
     }
     return null;
 }
@@ -54,7 +54,7 @@ function guardOf(request: JavaScriptRequest, layout: Layout, type: TypeId): stri
 export function facts(request: JavaScriptRequest, layout: Layout, position: uint32): Facts {
     for (let i: uint32 = 0; i < request.program.entries(); i += 1) {
         const entry = request.program.entry(i);
-        if (entry.name !== "types") continue;
+        if (entry.name !== "types") {continue;}
         const inputs = request.program.instance(entry.instance).signature.inputs;
         const input = request.program.input(request.program.at(inputs, position));
         return new Facts(layout, input.type, guardOf(request, layout, input.type), request.selection.hasDuty(input.type));

@@ -33,10 +33,10 @@ import { inputSlot } from "../../layout/model/input.js";
 // A nested bigint result can wait for its enclosing sum to reduce it.
 function reducesLater(code: Verified, consumer: OperationId, producer: OperationId): boolean {
     const outer = code.body.row(consumer).operation;
-    if (!is<Arithmetic>(outer) || !wide(outer.domain) || !outer.policy.same(modeWrapping)) return false;
-    if (!outer.operator.same(opAdd) && !outer.operator.same(opSubtract)) return false;
+    if (!is<Arithmetic>(outer) || !wide(outer.domain) || !outer.policy.same(modeWrapping)) {return false;}
+    if (!outer.operator.same(opAdd) && !outer.operator.same(opSubtract)) {return false;}
     const inner = code.body.row(producer).operation;
-    if (!is<Arithmetic>(inner) || !outer.domain.same(inner.domain) || !inner.policy.same(modeWrapping)) return false;
+    if (!is<Arithmetic>(inner) || !outer.domain.same(inner.domain) || !inner.policy.same(modeWrapping)) {return false;}
     return inner.operator.same(opAdd) || inner.operator.same(opSubtract) || inner.operator.same(opMultiply);
 }
 
@@ -47,9 +47,9 @@ function explicitRequest(code: Verified, operation: OperationId): boolean {
     for (let i: uint32 = 0; i < starts.count; i += 1) {
         const id = code.at(starts, i);
         const site = code.start(id).site;
-        if (!is<Edge>(site) || !site.way.same(wayFailed)) continue;
+        if (!is<Edge>(site) || !site.way.same(wayFailed)) {continue;}
         const answer = code.answer(id);
-        if (is<Possible>(answer) && code.route(answer.route).first !== null) return true;
+        if (is<Possible>(answer) && code.route(answer.route).first !== null) {return true;}
     }
     return false;
 }
@@ -57,15 +57,15 @@ function explicitRequest(code: Verified, operation: OperationId): boolean {
 export class Source {
     // Use the checked supplier, never the spelling or the callable signature.
     ends(type: TypeId, place: PlaceId | SlotId): boolean {
-        if (!this.layout.releasing.has(type) || this.layout.classes.delivery(type) !== null) return false;
+        if (!this.layout.releasing.has(type) || this.layout.classes.delivery(type) !== null) {return false;}
         const supplier = this.code.end(place);
-        if (supplier === null) return true;
+        if (supplier === null) {return true;}
         const id = supplier.closure;
-        if (id === null) return false;
+        if (id === null) {return false;}
         const body: borrow<Body> = this.program.closure(id).code.body;
         for (let i: uint32 = 0; i < body.captures.count; i += 1) {
             const slot = body.slot(body.at(body.captures, i));
-            if (slot.content.owned() && this.layout.releasing.has(slot.type)) return true;
+            if (slot.content.owned() && this.layout.releasing.has(slot.type)) {return true;}
         }
         return false;
     }
@@ -109,32 +109,32 @@ export class Source {
         this.originals = zeros(code.body.operationCount());
         for (let position: uint32 = 0; position < code.body.slotCount(); position += 1) {
             const named = this.named(new Id<Slot>(position));
-            if (named !== null) this.keep(code.body, named);
+            if (named !== null) {this.keep(code.body, named);}
         }
-        for (let position: uint32 = 0; position < code.body.placeCount(); position += 1) this.slices(code.body, new Id<Place>(position));
+        for (let position: uint32 = 0; position < code.body.placeCount(); position += 1) {this.slices(code.body, new Id<Place>(position));}
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
-            if (is<ClosureBuild>(operation)) this.captures(code.body, operation);
+            if (is<ClosureBuild>(operation)) {this.captures(code.body, operation);}
             else if (is<Advance>(operation) && is<Produce>(operation.item)) {
                 const slot = operation.source;
                 const expanded = explicitRequest(code, id);
                 let mode: uint32 = 0;
-                if (operation.item.waits) mode = expanded ? 2 : 3;
-                else if (!expanded && !layout.outside.gives(code.body.slot(slot).type)) mode = 1;
+                if (operation.item.waits) {mode = expanded ? 2 : 3;}
+                else if (!expanded && !layout.outside.gives(code.body.slot(slot).type)) {mode = 1;}
                 this.iterators.extend(slot.position + 1);
                 this.iterators.replace(slot.position, mode);
             }
-            else if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
+            else if (is<Pin>(operation)) {this.pins.replace(operation.result.position, 1);}
             const uses = code.uses(id);
             for (let j: uint32 = 0; j < uses.count; j += 1) {
                 const use = code.use(code.at(uses, j));
                 const at = this.nesting.at(new Site(id, use.order));
-                if (at === null) continue;
+                if (at === null) {continue;}
                 const source = at.original;
-                if (source !== null && this.unclaimed(source)) this.originals.replace(source.copy.position, source.place.position + 1);
-                if (!at.here) continue;
+                if (source !== null && this.unclaimed(source)) {this.originals.replace(source.copy.position, source.place.position + 1);}
+                if (!at.here) {continue;}
                 const slot = inputSlot(code, use);
-                if (slot !== null) this.inline.replace(slot.position, is<Arithmetic>(operation) && reducesLater(code, id, at.producer) ? 2 : 1);
+                if (slot !== null) {this.inline.replace(slot.position, is<Arithmetic>(operation) && reducesLater(code, id, at.producer) ? 2 : 1);}
             }
         }
         // Synchronous IteratorClose cannot replace a body failure by a later close failure.
@@ -152,11 +152,11 @@ export class Source {
     // keep its name. Leave every forwarding step and conversion in place.
     // A physical JS claim still needs its matching release.
     private unclaimed(original: Original): boolean {
-        if (this.layout.releasing.has(this.place(original.place).type)) return false;
+        if (this.layout.releasing.has(this.place(original.place).type)) {return false;}
         for (let i: uint32 = 0; i < original.via.count; i += 1) {
             const id = this.nesting.via(original.via, i);
             const result = filled(this.code.body, this.code.body.row(id).operation);
-            if (result === null || this.layout.releasing.has(this.slot(result).type)) return false;
+            if (result === null || this.layout.releasing.has(this.slot(result).type)) {return false;}
         }
         return true;
     }
@@ -169,20 +169,20 @@ export class Source {
     header(id: OperationId): LoopGuard | null { return guard(this.code, this.nesting, id); }
 
     implicit(slot: SlotId): boolean {
-        if (slot.position >= this.iterators.count()) return false;
+        if (slot.position >= this.iterators.count()) {return false;}
         const mode = this.iterators.at(slot.position);
         return mode === 1 || mode === 3;
     }
 
     expanded(place: PlaceId): boolean {
-        if (!this.form.waits) return false;
+        if (!this.form.waits) {return false;}
         const slot = wholeSlot(this.code.body, place);
         return slot !== null && slot.position < this.iterators.count() && this.iterators.at(slot.position) === 2;
     }
 
     // Only the dedicated loop slot is closed by JavaScript itself.
     iterator(place: PlaceId): boolean {
-        if (!this.form.waits) return false;
+        if (!this.form.waits) {return false;}
         const slot = wholeSlot(this.code.body, place);
         return slot !== null && this.implicit(slot);
     }
@@ -192,7 +192,7 @@ export class Source {
         for (let position: uint32 = 0; position < build.captures.count; position += 1) {
             const capture = rows.capture(rows.at(build.captures, position));
             const value = capture.value;
-            if (!temporary(rows, value) || rows.slot(value).content.owned()) continue;
+            if (!temporary(rows, value) || rows.slot(value).content.owned()) {continue;}
             this.captured.replace(value.position, 1);
             this.keep(rows, capture.source);
         }
@@ -202,18 +202,18 @@ export class Source {
     private slices(this: mut<Source>, rows: Body, id: PlaceId): void {
         const place = rows.place(id);
         const root = place.root;
-        if (!is<Id<Slot>>(root) || !temporary(rows, root)) return;
-        if (throughSlice(rows, this.layout.shapes, place, rows.slot(root).type)) this.kept.replace(root.position, 1);
+        if (!is<Id<Slot>>(root) || !temporary(rows, root)) {return;}
+        if (throughSlice(rows, this.layout.shapes, place, rows.slot(root).type)) {this.kept.replace(root.position, 1);}
     }
 
     // The place is used more than once, so the temporaries in it need variables.
     private keep(this: mut<Source>, rows: Body, id: PlaceId): void {
         const place = rows.place(id);
         const root = place.root;
-        if (is<Id<Slot>>(root) && temporary(rows, root)) this.kept.replace(root.position, 1);
+        if (is<Id<Slot>>(root) && temporary(rows, root)) {this.kept.replace(root.position, 1);}
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
             const index = selector(rows.step(rows.at(place.steps, position)));
-            if (index !== null) this.kept.replace(index.position, 1);
+            if (index !== null) {this.kept.replace(index.position, 1);}
         }
     }
 

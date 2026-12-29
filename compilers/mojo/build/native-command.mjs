@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 
 function ran(folder, command, words, env = process.env) {
     const { status, stdout, stderr, error } = spawnSync(command, words, { cwd: folder, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-    if (status !== 0) throw new Error(`${command} ends with ${status ?? error}\n${stderr.slice(-8000)}`);
+    if (status !== 0) {throw new Error(`${command} ends with ${status ?? error}\n${stderr.slice(-8000)}`);}
     return stdout;
 }
 
@@ -39,8 +39,8 @@ export async function installCommand(binary, output, javascript = null) {
     await chmod(program, 0o755);
     const source = javascript ?? root;
     await writeFile(join(share, "version"), JSON.parse(await readFile(join(source, "package.json"), "utf8")).version + "\n");
-    if (javascript) await installReader(javascript, share);
-    else await cp(join(root, "dist/mojo/tsonic_runtime"), join(share, "mojo/tsonic_runtime"), { recursive: true });
+    if (javascript) {await installReader(javascript, share);}
+    else {await cp(join(root, "dist/mojo/tsonic_runtime"), join(share, "mojo/tsonic_runtime"), { recursive: true });}
 }
 
 async function installReader(source, share) {
@@ -50,7 +50,7 @@ async function installReader(source, share) {
         if (file === "reader.mjs") {
             const text = await readFile(input, "utf8");
             await writeFile(output, text.replaceAll('"../reader/', '"../libraries/'));
-        } else await copyFile(input, output);
+        } else {await copyFile(input, output);}
     }
     for (const [folder, target] of [
         ["reader", "libraries"], ["dist/runtime", "runtime"], ["node_modules/typescript", "node_modules/typescript"],
@@ -61,6 +61,6 @@ async function installReader(source, share) {
 
 if (import.meta.main) {
     const [, , folder, output, ...command] = process.argv;
-    if (command.length === 0) throw new Error("Usage: node build/native-command.mjs PACKAGE NEW_DIRECTORY COMMAND…");
+    if (command.length === 0) {throw new Error("Usage: node build/native-command.mjs PACKAGE NEW_DIRECTORY COMMAND…");}
     await nativeCommand(resolve(folder), resolve(output), command);
 }

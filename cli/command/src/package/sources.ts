@@ -20,7 +20,7 @@ export function shown(path: string): string {
 
 // The real path of a folder that need not exist yet.
 export function realFolder(path: string): string {
-    if (existsSync(path)) return realpathSync(path);
+    if (existsSync(path)) {return realpathSync(path);}
     const above = dirname(path);
     return above === path ? path : join(realFolder(above), basename(path));
 }

@@ -26,7 +26,7 @@ export function application(cwd) {
 export function moduleSource(cwd) {
     const out = join(cwd,"out/csharp");
     const {files} = JSON.parse(readFileSync(join(out,"manifest.json"),"utf8"));
-    if (!files.includes("generated/M0.cs")) throw new Error("Missing common module");
+    if (!files.includes("generated/M0.cs")) {throw new Error("Missing common module");}
     for (const file of files) {
         if (file.startsWith("generated/") && file.endsWith(".cs")) {
             inspectOutput(file,readFileSync(join(out,file),"utf8"));
@@ -41,9 +41,9 @@ function stage(folder, name, common) {
     mkdirSync(provider,{recursive:true});
     cpSync(join(common,"src"),join(provider,"src"),{recursive:true});
     if (existsSync(join(common,"runtimes")))
-        cpSync(join(common,"runtimes"), join(provider,"runtimes"), {recursive:true});
+        {cpSync(join(common,"runtimes"), join(provider,"runtimes"), {recursive:true});}
     for (const file of ["package.json","tsonic.json",name + ".csproj"])
-        copyFileSync(join(common,file),join(provider,file));
+        {copyFileSync(join(common,file),join(provider,file));}
     return "@tsonic/" + name;
 }
 
@@ -79,7 +79,7 @@ export function build(cwd, source, expected = 0) {
     writeFileSync(join(cwd, "src/main.ts"), source);
     const command = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const result = spawnSync(process.execPath, [command, "build"], { cwd, timeout: 60000, encoding: "utf8" });
-    if (result.error) throw result.error;
+    if (result.error) {throw result.error;}
     const report = result.stdout + result.stderr;
     assert.equal(result.status, expected, report);
     return report;

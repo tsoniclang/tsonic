@@ -9,8 +9,8 @@ function pair(start: int32): int32 {
     for (let value = start; ; value += 1) {
         let other = value * 2 + 1;
         while (other > 0) {
-            if (!prime(value)) break;
-            if (prime(other)) return value;
+            if (!prime(value)) {break;}
+            if (prime(other)) {return value;}
             other = 0;
         }
     }
@@ -21,8 +21,8 @@ function grid(size: int32): int32 {
     let seen = 0;
     for (let row = 0; row < size; row += 1) {
         for (let column = 0; column < size; column += 1) {
-            if (column > row) break;
-            if ((row + column) % 2 === 1) continue;
+            if (column > row) {break;}
+            if ((row + column) % 2 === 1) {continue;}
             seen += 1;
         }
     }
@@ -34,7 +34,7 @@ export function main(): void {
     let count = 0;
     let sum: int64 = 0;
     for (let value = first; value < limit; value += 1) {
-        if (!prime(value)) continue;
+        if (!prime(value)) {continue;}
         text = line(text, value);
         count += 1;
         sum += int64(value);

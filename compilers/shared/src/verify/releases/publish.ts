@@ -53,22 +53,22 @@ function path(records: Records, subject: SubjectId): List<Step> {
     let result = createList<Step>();
     for (let position = fields.count(); position > 0; position -= 1) {
         const field = records.subjects.at(fields.at(position - 1));
-        if (is<FieldSubject>(field)) appendRow<Step>(result, new FieldStep(field.position, field.type));
+        if (is<FieldSubject>(field)) {appendRow<Step>(result, new FieldStep(field.position, field.type));}
     }
     return move(result);
 }
 
 function retainIndex(step: Step, seen: mut<PairIndex>, indices: mut<IdList<Slot>>): void {
     let slot: SlotId | null = null;
-    if (is<ElementStep>(step) && is<Id<Slot>>(step.index)) slot = step.index;
-    if (slot !== null && seen.insert(slot.position, 0, 1) === null) indices.append(slot);
+    if (is<ElementStep>(step) && is<Id<Slot>>(step.index)) {slot = step.index;}
+    if (slot !== null && seen.insert(slot.position, 0, 1) === null) {indices.append(slot);}
 }
 
 // Narrowing can remove alternatives before another Widen adds more.
 // Closed unions are flat and sorted by type id. Read each side once.
 function conversion(records: Records, facts: mut<Facts>, id: OperationId): Id<Conversion> | null {
     const op = records.body.row(id).operation;
-    if (!is<Widen>(op)) return null;
+    if (!is<Widen>(op)) {return null;}
     const from = records.evidence.armCount(op.from);
     const to = records.evidence.armCount(op.to);
     let arms = new IdList<TypeRow>();
@@ -88,11 +88,11 @@ function conversion(records: Records, facts: mut<Facts>, id: OperationId): Id<Co
     while (i < incoming && j < outgoing) {
         const left = from === 0 ? op.from : records.evidence.arm(op.from, i);
         const right = to === 0 ? op.to : records.evidence.arm(op.to, j);
-        if (left.position <= right.position) i += 1;
-        if (right.position <= left.position) j += 1;
-        if (!left.same(right)) continue;
+        if (left.position <= right.position) {i += 1;}
+        if (right.position <= left.position) {j += 1;}
+        if (!left.same(right)) {continue;}
         arms.append(left);
-        if (records.evidence.isAbsence(left)) absent = true;
+        if (records.evidence.isAbsence(left)) {absent = true;}
         else {
             count += 1;
             payload = left;
@@ -106,7 +106,7 @@ function conversion(records: Records, facts: mut<Facts>, id: OperationId): Id<Co
 // Collect the duties of shared departures before publication borrows the records.
 export function planPublication(records: mut<Records>, held: mut<Holdings>, reports: mut<Reports>): WorkAt | null {
     let work = new WorkAt(records.points);
-    if (!work.collect(records, held, reports)) return null;
+    if (!work.collect(records, held, reports)) {return null;}
     return move(work);
 }
 
@@ -150,7 +150,7 @@ export class Publication {
 
     private place(this: mut<Publication>, subject: SubjectId): PlaceId {
         const known = this.placed.at(subject.position);
-        if (known !== 0) return new Id<Place>(known - 1);
+        if (known !== 0) {return new Id<Place>(known - 1);}
         const id = this.records.body.placeCount() + rowCount(this.places);
         const steps = path(this.records, subject);
         const slot = this.records.subjects.root(subject);
@@ -162,7 +162,7 @@ export class Publication {
 
     private failure(this: mut<Publication>, section: Section, id: ActionId, suffix: ActionId | null): Answer {
         const target = section.failure;
-        if (target === null) throw new Error("No transfer for a fallible end");
+        if (target === null) {throw new Error("No transfer for a fallible end");}
         const context = this.graph.actionContext(this.facts, section.point);
         const start = this.facts.starts.add(new Start(new FailedEnd(id), context.waiting, context.closing));
         this.failed.add(section.scope.position, start);
@@ -192,7 +192,7 @@ export class Publication {
             const clears = this.changes.cleared(section.point, row.place.position) !== null;
             const continuation = this.steps.continuation(section, context, tail, fails);
             const known = this.steps.claim(row, clears, evidence, continuation, this.facts.actions.count());
-            if (known !== null) return known;
+            if (known !== null) {return known;}
         }
         const step = this.facts.releases.add(row);
         return this.action(section, new RunEnd(step), tail, fails);
@@ -226,12 +226,12 @@ export class Publication {
             const slot = this.records.body.slot(lost);
             const work = new Lose(new Value(lost, slot.type, slot.content));
             const fails = this.fallible.slot(lost);
-            if (!row.flagged) return this.action(section, work, tail, fails);
+            if (!row.flagged) {return this.action(section, work, tail, fails);}
             const yes = this.action(section, work, new Tail(null, tail.failed), fails);
             const guard = new Select(this.changes.flag(row.subject), yes, null);
             return this.action(section, guard, tail, false);
         }
-        if (!is<ForkStep>(row)) return this.end(section, row, tail);
+        if (!is<ForkStep>(row)) {return this.end(section, row, tail);}
         const arm = new Tail(null, tail.failed);
         const yes = this.sequence(section, memo, row.first, arm);
         const no = this.sequence(section, memo, row.second, arm);
@@ -240,27 +240,27 @@ export class Publication {
     }
 
     private sequence(this: mut<Publication>, section: Section, memo: mut<Suffixes>, list: ListId, tail: Tail): ActionId | null {
-        if (list.same(noReleases())) return tail.normal;
+        if (list.same(noReleases())) {return tail.normal;}
         const key = memo.key(tail);
         const known = memo.at(list, key);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         let stack = new IdList<ListRow>();
         let at = list;
         while (!at.same(noReleases())) {
             stack.append(at);
             const rest = this.records.lists.at(at).rest;
-            if (rest === null) throw new Error("Unterminated release list");
+            if (rest === null) {throw new Error("Unterminated release list");}
             at = rest;
         }
         let rest = tail;
         while (stack.count() !== 0) {
             const id = stack.pop();
             const step = this.records.lists.at(id).step;
-            if (step === null) throw new Error("Missing release step");
+            if (step === null) {throw new Error("Missing release step");}
             const row: ListStep = this.records.lists.step(step);
             const normal = this.step(section, memo, row, rest);
             memo.add(id, key, normal);
-            if (stack.count() === 0) return normal;
+            if (stack.count() === 0) {return normal;}
             const same = rest.normal === null ? rest.failed === null : rest.failed !== null && rest.normal.same(rest.failed);
             const failed = same || section.failure === null ? normal
                 : this.step(section, memo, row, new Tail(rest.failed, rest.failed));
@@ -283,20 +283,20 @@ export class Publication {
     }
 
     private occupancy(this: mut<Publication>, old: Replacement, root: SlotId): ReplacementId {
-        if (!present(old.before)) return this.facts.replacements.add(new FirstStore());
+        if (!present(old.before)) {return this.facts.replacements.add(new FirstStore());}
         const parts = this.facts.parts.add(new RemainingParts(root, new Whole(), reverseDeclaration));
         const occupied = this.facts.replacements.add(new Occupied(parts));
         const subject = old.subject;
-        if (subject === null || !unsure(old.before) || old.releases.same(noReleases())) return occupied;
+        if (subject === null || !unsure(old.before) || old.releases.same(noReleases())) {return occupied;}
         const vacant = this.facts.replacements.add(new FirstStore());
         return this.facts.replacements.add(new Conditional(this.changes.flag(subject), occupied, vacant));
     }
 
     private install(this: mut<Publication>, t: Transfer, start: StartId, site: Replace): ActionId | null {
         const op = this.records.body.row(site.write).operation;
-        if (!is<Write>(op)) throw new Error("Replacement without Write");
+        if (!is<Write>(op)) {throw new Error("Replacement without Write");}
         const root = this.records.body.place(op.place).root;
-        if (!is<Id<Slot>>(root)) throw new Error("Write to constant");
+        if (!is<Id<Slot>>(root)) {throw new Error("Write to constant");}
         const old = this.work.replacement(this.records.points, t.point);
         const list = old.releases;
         const answer = this.occupancy(old, root);
@@ -314,14 +314,14 @@ export class Publication {
     private close(this: mut<Publication>, t: Transfer, id: OperationId, rest: Chain): ActionId | null {
         const op = this.records.body.row(id).operation;
         // A synchronous request takes the item before the producer can be closed.
-        if (is<Yield>(op) && !this.records.evidence.form().waits) return rest.head;
+        if (is<Yield>(op) && !this.records.evidence.form().waits) {return rest.head;}
         const value: Taken | null = is<Await>(op) ? op.task : is<Yield>(op) ? op.value : is<Advance>(op) ? op.source : null;
-        if (!is<Id<Slot>>(value)) return rest.head;
+        if (!is<Id<Slot>>(value)) {return rest.head;}
         const subject = this.records.subjects.slot(value);
         // Await and Advance transferred the request to the frame. Closing always ends
         // that request, even when its result would require an explicit finish.
         const duty = is<Yield>(op) ? this.records.subjects.lenient(subject) : dutyRelease;
-        if (duty.same(dutyNothing)) return rest.head;
+        if (duty.same(dutyNothing)) {return rest.head;}
         const place = this.place(subject);
         const slot = this.records.body.slot(value);
         const release = new Release(place, slot.type, is<Yield>(op) ? ifReady : always, duty.same(dutyPlain));
@@ -332,12 +332,12 @@ export class Publication {
 
     private shorten(this: mut<Publication>, t: Transfer, id: OperationId): ActionId {
         const op = this.records.body.row(id).operation;
-        if (!is<Call>(op)) throw new Error("Shorten without a call");
+        if (!is<Call>(op)) {throw new Error("Shorten without a call");}
         const target = elementUse(op.target);
-        if (target === null || !target.use.releases) throw new Error("No range to end");
+        if (target === null || !target.use.releases) {throw new Error("No range to end");}
         const type = this.records.evidence.element(target.type);
         const slot = this.records.body.taken(this.records.body.at(op.inputs, 0));
-        if (!is<Id<Slot>>(slot)) throw new Error("No collection for a shortening");
+        if (!is<Id<Slot>>(slot)) {throw new Error("No collection for a shortening");}
         const section = this.section(t, this.records.body.slot(slot).scope, 0, new Chain(null, 0));
         const parts = this.facts.parts.add(new RemainingParts(slot, new Range(id), descendingIndex));
         const fails = type !== null && this.fallible.type(type);
@@ -357,11 +357,11 @@ export class Publication {
             rest = this.intervals.enter(row.scope, first, rest);
         }
         const start = t.start;
-        if (start === null) return rest;
+        if (start === null) {return rest;}
         const site = this.facts.starts.at(start).site;
-        if (is<Replace>(site)) return new Chain(this.install(t, start, site), rest.link);
-        if (is<Edge>(site) && site.way.same(wayClosed)) return new Chain(this.close(t, site.operation, rest), rest.link);
-        if (is<Shorten>(site)) return new Chain(this.shorten(t, site.call), rest.link);
+        if (is<Replace>(site)) {return new Chain(this.install(t, start, site), rest.link);}
+        if (is<Edge>(site) && site.way.same(wayClosed)) {return new Chain(this.close(t, site.operation, rest), rest.link);}
+        if (is<Shorten>(site)) {return new Chain(this.shorten(t, site.call), rest.link);}
         return rest;
     }
 
@@ -372,7 +372,7 @@ export class Publication {
             for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
                 const t = this.graph.at(i);
                 const failure = this.records.points.phase(t.point) === failedEnd;
-                if (failure !== (pass === 0)) continue;
+                if (failure !== (pass === 0)) {continue;}
                 const chain = this.chain(t);
                 this.intervals.record(i, chain);
             }
@@ -411,8 +411,8 @@ export class Publication {
             let all = new IdList<Start>();
             const normal = this.graph.scopes.at(i);
             const failed = this.failed.at(i);
-            for (let j: uint32 = 0; j < normal.count(); j += 1) all.append(normal.at(j));
-            for (let j: uint32 = 0; j < failed.count(); j += 1) all.append(failed.at(j));
+            for (let j: uint32 = 0; j < normal.count(); j += 1) {all.append(normal.at(j));}
+            for (let j: uint32 = 0; j < failed.count(); j += 1) {all.append(failed.at(j));}
             this.facts.boundaries.append(this.facts.pool.run(all));
         }
     }
@@ -430,7 +430,7 @@ export class Publication {
             } else {
                 const source = body.place(place);
                 const root = source.root;
-                if (is<Id<Slot>>(root)) pending.append(root);
+                if (is<Id<Slot>>(root)) {pending.append(root);}
                 for (let j: uint32 = 0; j < source.steps.count; j += 1) {
                     const step = body.step(body.at(source.steps, j));
                     retainIndex(step, seen, indices);
@@ -444,31 +444,31 @@ export class Publication {
                     retainIndex(step, seen, indices);
                 }
                 const parent = support.parent;
-                if (parent === null) break;
+                if (parent === null) {break;}
                 id = parent;
             }
         }
-        for (let i: uint32 = 0; i < indices.count(); i += 1) pending.append(indices.at(i));
+        for (let i: uint32 = 0; i < indices.count(); i += 1) {pending.append(indices.at(i));}
     }
 
     private live(this: mut<Publication>, survivors: Survivors, id: OperationId, before: uint32 | null): Run<LivePlace> {
         let rows = new IdList<LivePlace>();
         const op = this.records.body.row(id).operation;
         const first = before === null ? survivors.first(id.position) : survivors.firstAt(before);
-        if (first === 0) return this.facts.pool.run(rows);
+        if (first === 0) {return this.facts.pool.run(rows);}
         let pending = new IdList<Slot>();
         let seen = new PairIndex();
         if (before === null) {
-            for (let at = first; at !== 0; at = survivors.after(at)) pending.append(survivors.slot(at));
+            for (let at = first; at !== 0; at = survivors.after(at)) {pending.append(survivors.slot(at));}
         } else {
-            for (let at = first; at !== 0; at = survivors.afterAt(at)) pending.append(survivors.slotAt(at));
+            for (let at = first; at !== 0; at = survivors.afterAt(at)) {pending.append(survivors.slotAt(at));}
         }
         for (let i: uint32 = 0; i < pending.count(); i += 1) {
             const slot = pending.at(i);
-            if (seen.insert(slot.position, 0, 1) !== null) continue;
-            if (is<Await>(op) && is<Id<Slot>>(op.task) && op.task.same(slot)) continue;
-            if (is<Advance>(op) && op.source.same(slot)) continue;
-            if (is<Yield>(op) && is<Id<Slot>>(op.value) && op.value.same(slot)) continue;
+            if (seen.insert(slot.position, 0, 1) !== null) {continue;}
+            if (is<Await>(op) && is<Id<Slot>>(op.task) && op.task.same(slot)) {continue;}
+            if (is<Advance>(op) && op.source.same(slot)) {continue;}
+            if (is<Yield>(op) && is<Id<Slot>>(op.value) && op.value.same(slot)) {continue;}
             const subject = this.records.subjects.slot(slot);
             const place = this.place(subject);
             const owner = !this.records.subjects.duty(subject).same(dutyNothing);
@@ -484,7 +484,7 @@ export class Publication {
     }
 
     private home(this: mut<Publication>, id: OperationId, value: Taken): SlotId {
-        if (is<Id<Slot>>(value)) return value;
+        if (is<Id<Slot>>(value)) {return value;}
         const reserved: uint32 = this.graph.needsError ? 1 : 0;
         const position = this.records.body.slotCount() + reserved + rowCount(this.homes);
         const type = this.records.evidence.constantType(value);
@@ -505,21 +505,21 @@ export class Publication {
             const at = starts.at(j);
             const start = this.facts.starts.at(at);
             const pending = start.waiting;
-            if (waiting === null ? pending !== null : pending === null || !waiting.same(pending)) continue;
+            if (waiting === null ? pending !== null : pending === null || !waiting.same(pending)) {continue;}
             const site = start.site;
-            if (!is<Edge>(site)) continue;
-            if (site.way.same(wayClosed)) close = at;
+            if (!is<Edge>(site)) {continue;}
+            if (site.way.same(wayClosed)) {close = at;}
             else if (site.way.same(wayCompleted)) {
                 deliveries.append(this.facts.deliveries.add(new FrameDelivery(request ? frameRequest : frameValue, at)));
-            } else if (site.way.same(wayFailed)) deliveries.append(this.facts.deliveries.add(new FrameDelivery(frameError, at)));
-            else if (site.way.same(wayEnded)) deliveries.append(this.facts.deliveries.add(new FrameDelivery(frameExhausted, at)));
+            } else if (site.way.same(wayFailed)) {deliveries.append(this.facts.deliveries.add(new FrameDelivery(frameError, at)));}
+            else if (site.way.same(wayEnded)) {deliveries.append(this.facts.deliveries.add(new FrameDelivery(frameExhausted, at)));}
         }
-        if (close === null) throw new Error("No close at suspension");
+        if (close === null) {throw new Error("No close at suspension");}
         const outstanding = is<Await>(op) && is<Id<Slot>>(op.task) ? op.task : is<Advance>(op) ? op.source : null;
         const ready = is<Yield>(op) ? this.home(id, op.value) : null;
         const details = new FrameDetails(outstanding, ready, this.facts.pool.run(deliveries), close);
         const frame = this.facts.frames.add(new Frame(id, live, waiting, details));
-        if (!frame.same(pause.frame)) throw new Error("Suspension out of order");
+        if (!frame.same(pause.frame)) {throw new Error("Suspension out of order");}
     }
 
     private uses(this: mut<Publication>, site: OperationId | ActionId, rows: List<OperandUse>): Run<Use> {
@@ -552,17 +552,17 @@ export class Publication {
         this.routes();
         for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
             const t = this.graph.at(i);
-            if (t.start === null) continue;
+            if (t.start === null) {continue;}
             this.rights.start(t.point, t.start);
             const site = this.facts.starts.at(t.start).site;
-            if (!is<Edge>(site) || !site.way.same(wayCompleted)) continue;
+            if (!is<Edge>(site) || !site.way.same(wayCompleted)) {continue;}
             const op = this.records.body.row(site.operation).operation;
-            if (is<Pin>(op)) this.pins.insert(op.result.position, 0, 1);
+            if (is<Pin>(op)) {this.pins.insert(op.result.position, 0, 1);}
         }
         for (let i: uint32 = 0; i < this.graph.count(); i += 1) {
             const t = this.graph.at(i);
             const pause = t.to;
-            if (!is<Paused>(pause)) continue;
+            if (!is<Paused>(pause)) {continue;}
             const points: borrow<Points> = this.records.points;
             const before = points.from(points.predecessor(t.point, 0));
             const live = this.live(survivors, pause.point, before);

@@ -11,11 +11,11 @@ export function unwind(step, value) {
             failed = true;
             last = error;
         }
-        if (work.length === 0) break;
+        if (work.length === 0) {break;}
         value = work.pop();
         step = work.pop();
     }
-    if (failed) throw last;
+    if (failed) {throw last;}
 }
 
 function stepClosure(value, work) { value.step(work); }

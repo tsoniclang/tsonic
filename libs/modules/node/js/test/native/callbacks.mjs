@@ -28,13 +28,13 @@ const called = ["enter", "return", "end"];
 for (const test of ["detach", "self", "final", "failure"]) {
     const target = new EventEmitter();
     const { events, listener } = capture(() => {
-        if (test === "self") detach();
-        if (test === "failure") throw new Error("listener failed");
+        if (test === "self") {detach();}
+        if (test === "failure") {throw new Error("listener failed");}
     });
     const detach = subscribe(target, test === "final" ? "close" : "data", listener);
-    if (test === "detach") detach();
-    else if (test === "failure") assert.throws(() => target.emit("data"), /listener failed/);
-    else target.emit("data");
+    if (test === "detach") {detach();}
+    else if (test === "failure") {assert.throws(() => target.emit("data"), /listener failed/);}
+    else {target.emit("data");}
     target.emit("close");
     detach();
     assert.deepEqual(events, test === "detach" ? ["end"] : called);
@@ -69,9 +69,9 @@ for (const failed of [false, true]) {
 }
 for (const release of [false, true]) {
     const { events, listener } = capture(() => {
-        if (!release) throw new Error("invocation");
+        if (!release) {throw new Error("invocation");}
     });
-    if (release) listener.release = () => { events.push("end"); throw new Error("release"); };
+    if (release) {listener.release = () => { events.push("end"); throw new Error("release"); };}
     const failed = once(process, "uncaughtException");
     setTimeoutNative(listener, 1, false);
     const [error] = await failed;
@@ -88,7 +88,7 @@ for (const reusable of [false, true]) {
     subscribe(target, "close", closed.listener);
     subscribeFailure(target, failed.listener);
     const jobs = [Promise.withResolvers(), Promise.withResolvers()];
-    for (const job of jobs) observeSource(target, job.promise, error => target.emit("error", error));
+    for (const job of jobs) {observeSource(target, job.promise, error => target.emit("error", error));}
     target.emit("close");
     if (reusable) {
         first.end();
@@ -96,7 +96,7 @@ for (const reusable of [false, true]) {
         target.emit("close");
         last.end();
         assert.deepEqual(closed.events, ["enter", "return", ...called]);
-    } else assert.deepEqual(closed.events, called);
+    } else {assert.deepEqual(closed.events, called);}
     jobs[0].reject(new Error("early"));
     await turn();
     assert.deepEqual(failed.events, ["enter", "return"]);
@@ -129,12 +129,12 @@ for (const [name, digest] of Object.entries({
 }
 
 for (const fails of [true, false]) {
-    const answer = capture(() => { if (fails) throw new Error("answer"); });
+    const answer = capture(() => { if (fails) {throw new Error("answer");} });
     const pending = fails && once(process, "uncaughtException");
     invokeLater(answer.listener, "yes");
     assert.deepEqual(answer.events, []);
-    if (fails) assert.equal((await pending)[0].message, "answer");
-    else await turn();
+    if (fails) {assert.equal((await pending)[0].message, "answer");}
+    else {await turn();}
     assert.deepEqual(answer.events, called);
 }
 

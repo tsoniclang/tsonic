@@ -73,11 +73,11 @@ export class Comparison {
     declaration(this: mut<Comparison>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
         const own = this.left;
         const other = this.right;
-        if (own !== null && other !== null && own.same(left)) return other.same(right);
-        if (this.native) return (sides.bindings.provider(left) ?? left).same(right);
+        if (own !== null && other !== null && own.same(left)) {return other.same(right);}
+        if (this.native) {return (sides.bindings.provider(left) ?? left).same(right);}
         const target = sides.bindings.counterpart(left);
-        if (target === null) return left.same(right);
-        if (!target.same(right)) return false;
+        if (target === null) {return left.same(right);}
+        if (!target.same(right)) {return false;}
         this.named.append(left);
         return true;
     }
@@ -98,10 +98,10 @@ export class Comparison {
             const last = this.lefts.count() - 1;
             const pair = new Pair(this.lefts.at(last), this.rights.at(last));
             if (this.answer(pair) === waiting) {
-                if (!reports.admitWork(chargeRelation, 1, site)) return false;
+                if (!reports.admitWork(chargeRelation, 1, site)) {return false;}
                 const result = this.decide(sides, pair, site, reports);
-                if (reports.stopped()) return false;
-                if (result === waiting) continue;
+                if (reports.stopped()) {return false;}
+                if (result === waiting) {continue;}
                 this.known.insert(pair.left.position, pair.right.position, result);
             }
             this.lefts.truncate(last);
@@ -116,15 +116,15 @@ export class Comparison {
         const right = sides.headers.types().at(pair.right).shape;
         const a = sides.headers.types().at(pair.left).contract;
         const b = sides.headers.types().at(pair.right).contract;
-        if (a === null ? b !== null : b === null || a.key() !== b.key()) return different;
-        if (!this.head(sides, pair)) return different;
-        if (is<UnionType>(left)) return this.union(sides, pair, left.alternatives.count, site, reports);
+        if (a === null ? b !== null : b === null || a.key() !== b.key()) {return different;}
+        if (!this.head(sides, pair)) {return different;}
+        if (is<UnionType>(left)) {return this.union(sides, pair, left.alternatives.count, site, reports);}
         let result = alike;
-        if (is<Signature>(left) && is<Signature>(right)) result = this.join(result, new Pair(left.result, right.result));
-        if (is<Application>(left) && is<Application>(right)) result = this.join(result, new Pair(left.head, right.head));
+        if (is<Signature>(left) && is<Signature>(right)) {result = this.join(result, new Pair(left.result, right.result));}
+        if (is<Application>(left) && is<Application>(right)) {result = this.join(result, new Pair(left.head, right.head));}
         const inputs = children(left);
         const others = children(right);
-        if (inputs === null || others === null) return result;
+        if (inputs === null || others === null) {return result;}
         for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
             const inner = new Pair(sides.headers.types().argument(inputs, slot), sides.headers.types().argument(others, slot));
             result = this.join(result, inner);
@@ -134,9 +134,9 @@ export class Comparison {
 
     // A pair that is not decided yet goes on top, so the caller must not take the top away while the answer is `waiting`.
     private join(this: mut<Comparison>, before: uint32, pair: Pair): uint32 {
-        if (before === different) return different;
+        if (before === different) {return different;}
         const next = this.answer(pair);
-        if (next === waiting) this.ask(pair);
+        if (next === waiting) {this.ask(pair);}
         return next === alike ? before : next;
     }
 
@@ -144,11 +144,11 @@ export class Comparison {
     private union(this: mut<Comparison>, sides: Sides, pair: Pair, count: uint32, site: Span, reports: mut<Reports>): uint32 {
         let result = alike;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (!reports.admitWork(chargeRelation, count, site)) return different;
+            if (!reports.admitWork(chargeRelation, count, site)) {return different;}
             const own = sides.headers.types().alternative(pair.left, slot);
             const next = this.alternative(sides, own, pair.right, count);
-            if (next === different) return different;
-            if (next === waiting) result = waiting;
+            if (next === different) {return different;}
+            if (next === waiting) {result = waiting;}
         }
         return result;
     }
@@ -158,8 +158,8 @@ export class Comparison {
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const pair = new Pair(left, sides.headers.types().alternative(union, slot));
             const known = this.answer(pair);
-            if (known === alike) return alike;
-            if (known === different || !this.head(sides, pair)) continue;
+            if (known === alike) {return alike;}
+            if (known === different || !this.head(sides, pair)) {continue;}
             this.ask(pair);
             open = true;
         }
@@ -170,9 +170,9 @@ export class Comparison {
     private head(this: mut<Comparison>, sides: Sides, pair: Pair): boolean {
         const left = sides.headers.types().at(pair.left).shape;
         const right = sides.headers.types().at(pair.right).shape;
-        if (is<Primitive>(left)) return is<Primitive>(right) && left.domain.same(right.domain);
-        if (is<Wildcard>(left)) return is<Wildcard>(right);
-        if (is<SelfType>(left)) return is<SelfType>(right) && this.declaration(sides, left.owner, right.owner);
+        if (is<Primitive>(left)) {return is<Primitive>(right) && left.domain.same(right.domain);}
+        if (is<Wildcard>(left)) {return is<Wildcard>(right);}
+        if (is<SelfType>(left)) {return is<SelfType>(right) && this.declaration(sides, left.owner, right.owner);}
         if (is<Variable>(left)) {
             return is<Variable>(right) && left.position === right.position && this.declaration(sides, left.declaration, right.declaration);
         }
@@ -180,8 +180,8 @@ export class Comparison {
             return is<ConstructorType>(right) && left.arity === right.arity && this.declaration(sides, left.declaration, right.declaration);
         }
         if (is<StaticCalculation>(left)) {
-            if (!is<StaticCalculation>(right) || !left.domain.same(right.domain)) return false;
-            if (left.parameter === null) return right.parameter === null && left.site === right.site;
+            if (!is<StaticCalculation>(right) || !left.domain.same(right.domain)) {return false;}
+            if (left.parameter === null) {return right.parameter === null && left.site === right.site;}
             return right.parameter !== null && left.slot === right.slot && this.declaration(sides, left.declaration, right.declaration);
         }
         if (is<StaticValue>(left)) {
@@ -195,39 +195,39 @@ export class Comparison {
             return is<InterfaceType>(right) && left.actuals.count === right.actuals.count
                 && this.declaration(sides, left.declaration, right.declaration);
         }
-        if (is<LibraryType>(left)) return is<LibraryType>(right) && left.family.same(right.family);
-        if (is<Application>(left)) return is<Application>(right) && left.actuals.count === right.actuals.count;
-        if (is<UnionType>(left)) return is<UnionType>(right) && left.alternatives.count === right.alternatives.count;
-        if (is<RecordType>(left)) return is<RecordType>(right) && left.names.set === right.names.set;
+        if (is<LibraryType>(left)) {return is<LibraryType>(right) && left.family.same(right.family);}
+        if (is<Application>(left)) {return is<Application>(right) && left.actuals.count === right.actuals.count;}
+        if (is<UnionType>(left)) {return is<UnionType>(right) && left.alternatives.count === right.alternatives.count;}
+        if (is<RecordType>(left)) {return is<RecordType>(right) && left.names.set === right.names.set;}
         const types: borrow<Types> = sides.headers.types();
         return is<Signature>(right) && this.passing(sides, pair, left.inputs.count, right.inputs.count)
             && this.binding(sides, types.binding(left.binding), types.binding(right.binding));
     }
 
     private passing(sides: Sides, pair: Pair, count: uint32, other: uint32): boolean {
-        if (count !== other) return false;
+        if (count !== other) {return false;}
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (!sides.headers.types().parameterAccess(pair.left, slot).same(sides.headers.types().parameterAccess(pair.right, slot))) return false;
+            if (!sides.headers.types().parameterAccess(pair.left, slot).same(sides.headers.types().parameterAccess(pair.right, slot))) {return false;}
         }
         return true;
     }
 
     // Where the loans of a result come from. The order follows that of the fields, which can differ.
     private binding(this: mut<Comparison>, sides: Sides, left: ResultBinding, right: ResultBinding): boolean {
-        if (!left.access.same(right.access) || left.count() !== right.count()) return false;
+        if (!left.access.same(right.access) || left.count() !== right.count()) {return false;}
         for (let slot: uint32 = 0; slot < left.count(); slot += 1) {
             let found = false;
-            for (let other: uint32 = 0; !found && other < right.count(); other += 1) found = this.origin(sides, left, slot, right, other);
-            if (!found) return false;
+            for (let other: uint32 = 0; !found && other < right.count(); other += 1) {found = this.origin(sides, left, slot, right, other);}
+            if (!found) {return false;}
         }
         return true;
     }
 
     private origin(this: mut<Comparison>, sides: Sides, left: ResultBinding, slot: uint32, right: ResultBinding, other: uint32): boolean {
         const width = left.at(slot).fieldCount();
-        if (!left.at(slot).agrees(right.at(other))) return false;
+        if (!left.at(slot).agrees(right.at(other))) {return false;}
         for (let depth: uint32 = 0; depth < width; depth += 1) {
-            if (!this.step(sides, left.field(slot, depth), right.field(other, depth))) return false;
+            if (!this.step(sides, left.field(slot, depth), right.field(other, depth))) {return false;}
         }
         return true;
     }
@@ -240,11 +240,11 @@ export class Comparison {
     }
 
     private field(this: mut<Comparison>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
-        if (left.same(right)) return true;
+        if (left.same(right)) {return true;}
         const bindings: borrow<Bindings> = sides.bindings;
         const owner = bindings.parent(left);
         const other = bindings.parent(right);
-        if (owner === null || other === null) throw new Error("Field without a class");
+        if (owner === null || other === null) {throw new Error("Field without a class");}
         const syntax: borrow<Syntax> = bindings.syntax();
         return !owner.same(other) && this.declaration(sides, owner, other)
             && spelling(syntax, bindings.nameNode(left)) === spelling(syntax, bindings.nameNode(right));
@@ -255,13 +255,13 @@ export class Comparison {
         const types: borrow<Types> = sides.headers.types();
         const count: uint32 = types.layouts.pathCount(left) ?? 0;
         const others: uint32 = types.layouts.pathCount(right) ?? 0;
-        if (count !== others) return false;
+        if (count !== others) {return false;}
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             let found = false;
             for (let other: uint32 = 0; !found && other < others; other += 1) {
                 found = this.path(sides, types.layouts.path(left, slot), types.layouts.path(right, other));
             }
-            if (!found) return false;
+            if (!found) {return false;}
         }
         return true;
     }
@@ -270,12 +270,12 @@ export class Comparison {
         const slot = left.slot;
         const other = right.slot;
         if (slot === null || other === null) {
-            if (slot !== null || other !== null) return false;
-        } else if (slot !== other) return false;
+            if (slot !== null || other !== null) {return false;}
+        } else if (slot !== other) {return false;}
         if (!left.access.same(right.access) || !left.shape.same(right.shape)
-            || left.fields.count() !== right.fields.count()) return false;
+            || left.fields.count() !== right.fields.count()) {return false;}
         for (let depth: uint32 = 0; depth < left.fields.count(); depth += 1) {
-            if (!this.step(sides, left.fields.at(depth), right.fields.at(depth))) return false;
+            if (!this.step(sides, left.fields.at(depth), right.fields.at(depth))) {return false;}
         }
         return true;
     }

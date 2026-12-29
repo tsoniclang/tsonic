@@ -12,7 +12,7 @@ export function pair(group) {
     const folder = scratch("pair"), controls = pathOf("test/cost", group);
     cpSync(source, pathOf(folder, "main.ts"));
     for (const name of readdirSync(controls)) {
-        if (name.endsWith(".mojo")) cpSync(pathOf(controls, name), pathOf(folder, name));
+        if (name.endsWith(".mojo")) {cpSync(pathOf(controls, name), pathOf(folder, name));}
     }
     const functions = [];
     if (group === "waits") {
@@ -62,14 +62,14 @@ const groups = {
 // An input as Mojo cannot know it while it builds. A name behind the number is its type.
 function given(input) {
     const [value, type = "Int32"] = input.split(" ");
-    if (value === "longText") return "longText";
-    if (value === "ten") return 'String("0123456789")';
+    if (value === "longText") {return "longText";}
+    if (value === "ten") {return 'String("0123456789")';}
     return value === "text" ? "text" : `${type}(external_call["tsonic_unknown", Int](${value}))`;
 }
 
 // Sum 1..99,999 with multiples of three removed. The first traversal in repeated also takes 50,000.
 function checkSequence(name, turns) {
-    if (turns === undefined) return "";
+    if (turns === undefined) {return "";}
     const sum = name === "repeated" ? 4166633334 : 3333266667;
     return `
         if result != ${sum} or external_call["tsonic_pending_turns", Int]() - initial != ${turns}:
@@ -119,7 +119,7 @@ def main() raises:
 `;
 }
 
-for (const [group, functions] of Object.entries(groups)) test("the cost of " + group + " against Mojo written by hand", context => {
+for (const [group, functions] of Object.entries(groups)) {test("the cost of " + group + " against Mojo written by hand", context => {
     const output = pair(group), blocks = pathOf(scratch("blocks"), "blocks.o");
     assert.equal(limited("cc", ["-O2", "-c", "test/support/blocks.c", "-o", blocks]).code, 0);
     if (group === "growth") {
@@ -145,7 +145,7 @@ for (const [group, functions] of Object.entries(groups)) test("the cost of " + g
             context.diagnostic("largeCut against byte offsets without position ownership checks " + (ours.time / raw.time).toFixed(3));
         }
         const extra = name === "items" || name === "nested" || name === "passed" ? 1 : 0;
-        if (limit !== null && (ratio > limit || ours.made > hand.made + extra)) slow.push(name + " " + ratio.toFixed(2) + " " + ours.made + "/" + hand.made);
+        if (limit !== null && (ratio > limit || ours.made > hand.made + extra)) {slow.push(name + " " + ratio.toFixed(2) + " " + ours.made + "/" + hand.made);}
     }
     assert.deepEqual(slow, []);
-});
+});}

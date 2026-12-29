@@ -67,7 +67,7 @@ class Inputs implements ImplicitlyCopyable {
     }
 
     at(position: uint32): PassingMode {
-        if (position > 2) return ownedPassing;
+        if (position > 2) {return ownedPassing;}
         return position === 0 ? this.first : position === 1 ? this.second : this.third;
     }
 }
@@ -113,7 +113,7 @@ class BuiltIn implements ImplicitlyCopyable {
     replaces(): boolean { return this.family.same(familyPlace); }
 
     resultMode(): PassingMode {
-        if (!this.effect.lends) return ownedPassing;
+        if (!this.effect.lends) {return ownedPassing;}
         // Raw interior access grants an exclusive loan through a read of the cell.
         return this.same(builtCellAccess) ? mutablePassing : this.inputs.at(0);
     }

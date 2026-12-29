@@ -22,12 +22,12 @@ export class BodyList {
     closure(id: ClosureId): uint32 { return this.instances + id.position; }
 
     code(program: Program, body: uint32): borrow<Verified, program> {
-        if (body < this.instances) return program.rows.instances.at(new Id<InstanceKey>(body)).code;
+        if (body < this.instances) {return program.rows.instances.at(new Id<InstanceKey>(body)).code;}
         return program.rows.closures.at(new Id<ClosureKey>(body - this.instances)).code;
     }
 
     form(program: Program, body: uint32): BodyForm {
-        if (body < this.instances) return program.rows.instances.at(new Id<InstanceKey>(body)).form;
+        if (body < this.instances) {return program.rows.instances.at(new Id<InstanceKey>(body)).form;}
         return program.rows.closures.at(new Id<ClosureKey>(body - this.instances)).form;
     }
 }
@@ -57,7 +57,7 @@ export class SlotSpace {
     private share(this: mut<SlotSpace>, body: Body, base: uint32): void {
         const count = body.rows.slots.count();
         for (let position: uint32 = 0; position < count; position += 1) {
-            if (isResult(body.rows.slots.at(new Id<Slot>(position)))) this.shared.replace(base + position, base + count + 1);
+            if (isResult(body.rows.slots.at(new Id<Slot>(position)))) {this.shared.replace(base + position, base + count + 1);}
         }
     }
 

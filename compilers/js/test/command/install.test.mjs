@@ -35,10 +35,10 @@ function packCommand(folder) {
     function include(path) {
         const source = join(folder, path);
         if (statSync(source).isDirectory()) {
-            for (const child of readdirSync(source)) include(path + "/" + child);
-        } else files.push(path);
+            for (const child of readdirSync(source)) {include(path + "/" + child);}
+        } else {files.push(path);}
     }
-    for (const path of JSON.parse(readFileSync(join(folder, "package.json"), "utf8")).files) include(path);
+    for (const path of JSON.parse(readFileSync(join(folder, "package.json"), "utf8")).files) {include(path);}
     const [packed] = JSON.parse(npm(packs, "pack", folder, "--silent", "--json"));
     assert.deepEqual(packed.files.map(file => file.path).sort(), files.sort());
     return join(packs, packed.filename);
@@ -56,13 +56,13 @@ let command, counting, needed;
 before(() => {
     mkdirSync(packs);
     const fresh = join(sources, "tsonic-js");
-    for (const name of ["LICENSE", "README.md", "package.json", "command", "build", "examples", "reader", "runtime", "src"]) cpSync(name, join(fresh, name), { recursive: true });
+    for (const name of ["LICENSE", "README.md", "package.json", "command", "build", "examples", "reader", "runtime", "src"]) {cpSync(name, join(fresh, name), { recursive: true });}
     symlinkSync(modules, join(fresh, "node_modules"));
     assert.ok(!existsSync(join(fresh, "dist")) && !existsSync(join(fresh, ".temp")));
     if (process.platform === "darwin") {
         cpSync("dist", join(fresh, "dist"), { recursive: true });
         npm(fresh, "run", "prepack");
-    } else npm(fresh, "run", "build");
+    } else {npm(fresh, "run", "build");}
     command = packCommand(fresh);
     const { packages } = JSON.parse(readFileSync("package-lock.json"));
     const dependencies = new Map(Object.entries(packages[""].dependencies));
@@ -74,8 +74,8 @@ before(() => {
         assert.equal(found.name, name);
         assert.equal(found.version, expected);
         for (const [dependency, version] of Object.entries(found.dependencies ?? {})) {
-            if (dependencies.has(dependency)) assert.equal(dependencies.get(dependency), version);
-            else dependencies.set(dependency, version);
+            if (dependencies.has(dependency)) {assert.equal(dependencies.get(dependency), version);}
+            else {dependencies.set(dependency, version);}
         }
         needed.push(pack(location));
     }

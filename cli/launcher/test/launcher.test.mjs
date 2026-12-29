@@ -49,7 +49,7 @@ test("the service ships both systems once, and only node-js supplies Node declar
     const settings = { name: "service:", targets: ["mojo", "csharp"] };
     const check = (edits = {}, fields = {}) => checkLibrary("libs/service", { ...service, ...edits }, { ...settings, ...fields }, version);
     check();
-    for (const path of files) assert.throws(() => check({ files: files.filter(item => item !== path) }));
+    for (const path of files) {assert.throws(() => check({ files: files.filter(item => item !== path) }));}
     assert.throws(() => check({ files: [...files, "selection"] }));
     assert.throws(() => check({ dependencies: { "@tsonic/common": version } }));
     assert.throws(() => check({}, { targets: ["mojo"] }));
@@ -89,7 +89,7 @@ test("runtime dependencies are private and selected by target", () => {
         for (const target of targets.keys()) {
             const order = libraries([target]);
             assert.equal(order.filter(p => p === "libs/service").length, 1);
-            if (service) assert.ok(order.indexOf("libs/service") < order.indexOf(path));
+            if (service) {assert.ok(order.indexOf("libs/service") < order.indexOf(path));}
             assert.ok(order.includes(path) && order.indexOf(path) < order.indexOf("libs/common"));
         }
     }
@@ -150,7 +150,7 @@ const overrides = Object.fromEntries(runtimePackages.map(runtimeArchive));
 function project(...packages) {
     const folder = mkdtempSync(join(work, "example "));
     const dependencies = { tsonic: "file:" + archive };
-    for (const pkg of packages) dependencies[pkg.name] = "file:" + pkg.backend;
+    for (const pkg of packages) {dependencies[pkg.name] = "file:" + pkg.backend;}
     const optionalDependencies = Object.fromEntries(packages.flatMap(pkg => pkg.binaries));
     writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, dependencies, optionalDependencies, overrides }));
     npm(folder, "install");
@@ -194,7 +194,7 @@ test("C# archives require the prepared SDK inspector alongside its source", () =
     }
     const reader = ["reader/Bridge.cs", "reader/Exports.cs"];
     mkdirSync(join(input, "reader"));
-    for (const file of reader) writeFileSync(join(input, file), "// generated");
+    for (const file of reader) {writeFileSync(join(input, file), "// generated");}
     writeFileSync(join(input, "reader/files.txt"), reader.join("\n"));
     const inspector = "inspection/Fields.dll";
     const check = () => runtimeSources("csharp", source, input);
@@ -294,19 +294,19 @@ test("one named target needs no other installed backend", () => {
 test("all targets must be installed before the first compiler starts", () => {
     let cwd = project(js);
     configure(cwd, ["js", "mojo"]);
-    for (const key of ["js", "mojo"]) writeFileSync(join(cwd, key + ".out"), "previous");
+    for (const key of ["js", "mojo"]) {writeFileSync(join(cwd, key + ".out"), "previous");}
     function refused(pattern) {
         const error = run(cwd, ["build"]);
         assert.equal(error.status, 3);
         assert.match(error.stderr, pattern);
         assert.equal(error.stdout, "");
-        for (const key of ["js", "mojo"]) assert.equal(read(join(cwd, key + ".out")), "previous");
+        for (const key of ["js", "mojo"]) {assert.equal(read(join(cwd, key + ".out")), "previous");}
     }
     refused(/Target mojo requires @tsonic\/mojo/);
     cwd = project(js, mojo);
     npm(cwd, "ci", "--omit=optional");
     configure(cwd, ["js", "mojo"]);
-    for (const key of ["js", "mojo"]) writeFileSync(join(cwd, key + ".out"), "previous");
+    for (const key of ["js", "mojo"]) {writeFileSync(join(cwd, key + ".out"), "previous");}
     refused(/--include=optional.*--omit=optional/);
     npm(cwd, "ci", "--include=optional");
     const folder = join(cwd, "node_modules", targets.get("mojo") + "-" + suffix(host));
@@ -437,7 +437,7 @@ test("one table sets dependency versions, host filters and selection errors", ()
             wait: "wait", cancel: "cancel", shutdown: "shutdown", idle: "idle"
         });
     }
-    for (const row of hosts) assert.equal(select(row.os, row.cpu, row.libc), row);
+    for (const row of hosts) {assert.equal(select(row.os, row.cpu, row.libc), row);}
     assert.deepEqual(hosts.map(suffix), ["linux-x64", "darwin-arm64"]);
     for (const row of [["linux", "arm64", "glibc"], ["linux", "x64", "musl"], ["darwin", "x64"], ["darwin", "arm64", "glibc"]]) {
         assert.throws(() => select(...row), /Unsupported host.*linux-x64 glibc, darwin-arm64\.$/);

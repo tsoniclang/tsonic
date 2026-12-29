@@ -26,19 +26,19 @@ export function nativeChoice(link: Link, type: TypeId): boolean {
 // text and distinct local value types whose copy cannot run a release operation.
 export function recordChoice(link: Link, type: TypeId): boolean {
     if (!fieldChoice(link, type) || !link.program.copies(type) || link.layout.releasing.has(type)
-        || link.layout.reads(type) || link.layout.changes(type)) return false;
+        || link.layout.reads(type) || link.layout.changes(type)) {return false;}
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const arm = link.program.types.member(type, i);
-        if (absence(link.program, arm) || scalar(link.program.types.kind(arm))) continue;
-        if (link.program.types.kind(arm).same(kindString)) continue;
+        if (absence(link.program, arm) || scalar(link.program.types.kind(arm))) {continue;}
+        if (link.program.types.kind(arm).same(kindString)) {continue;}
         const layout = link.program.classLayout(arm);
-        if (layout === null || layout.form.external !== null || !link.program.copies(arm) || link.layout.boxes.has(arm)) return false;
+        if (layout === null || layout.form.external !== null || !link.program.copies(arm) || link.layout.boxes.has(arm)) {return false;}
     }
     return true;
 }
 
 export function choiceArm(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
-    if (!wrappedArm(link.program, union, arm)) return valueType(link, arm);
+    if (!wrappedArm(link.program, union, arm)) {return valueType(link, arm);}
     const binding = link.struct(arm);
     return link.plain(binding);
 }
@@ -108,7 +108,7 @@ export function readChoice(link: mut<Link>, union: TypeId, value: ExpressionId, 
 // A conditional pop must stay inside the present branch. Bind the result as one argument there.
 function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
     const known = link.promotions.lookup(from.position, to.position);
-    if (known !== null) return new Id<Binding>(known);
+    if (known !== null) {return new Id<Binding>(known);}
     const binding = link.tree.bindings.add(new Binding("present"));
     link.promotions.insert(from.position, to.position, binding.position);
     const input = link.tree.bindings.add(new Binding("value"));
@@ -119,14 +119,14 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
     for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
         const arm = link.program.types.member(from, i - 1);
         let item = value;
-        if (!fields) item = readChoice(link, from, value, arm);
-        else if (absence(link.program, arm) && !link.layout.releasing.requiresPlan(from)) item = link.tree.expressions.add(absent);
+        if (!fields) {item = readChoice(link, from, value, arm);}
+        else if (absence(link.program, arm) && !link.layout.releasing.requiresPlan(from)) {item = link.tree.expressions.add(absent);}
         else {
             const moved = take(link.tree, value);
             item = method0(link.tree, moved, takeName(arm));
         }
         const one = typed ? insertField(link, to, false, arm, item) : makeChoice(link, to, arm, item);
-        if (result === null) result = one;
+        if (result === null) {result = one;}
         else {
             let test = value;
             if (fields && !recordChoice(link, from)) {
@@ -134,11 +134,11 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
                 const code = armTag(link.program, arm);
                 const expected = integer(link.tree, code);
                 test = binary(link.tree, operatorEqual, tag, expected);
-            } else test = testChoice(link, from, value, arm);
+            } else {test = testChoice(link, from, value, arm);}
             result = link.tree.expressions.add(new Choice(test, one, result));
         }
     }
-    if (result === null) throw new Error("Missing union alternatives");
+    if (result === null) {throw new Error("Missing union alternatives");}
     const type = valueType(link, from);
     let inputs = new IdList<Parameter>();
     inputs.append(link.tree.parameters.add(new Parameter(fields ? conventionOwn : conventionRead, input, type)));

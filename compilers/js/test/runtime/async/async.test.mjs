@@ -57,9 +57,9 @@ test("converted iterators return their source once, also on a conversion error",
 });
 
 test("a hundred thousand converted items need no more stack than one", async () => {
-    async function* sequence() { for (let i = 0; i < 100000; i++) yield i; }
+    async function* sequence() { for (let i = 0; i < 100000; i++) {yield i;} }
     let sum = 0;
-    for await (const n of asyncItems(sequence(), value => value + 1)) sum += n;
+    for await (const n of asyncItems(sequence(), value => value + 1)) {sum += n;}
     assert.equal(sum, 5000050000);
 });
 
@@ -85,13 +85,13 @@ test("unopened public return reports a failing end and consumes it once", async 
         let ends = 0;
         const it = guardInputs(3, () => assert.fail("opened"), n => {
             ends += n;
-            if (fail) throw new Error("end");
+            if (fail) {throw new Error("end");}
         });
         assert.equal(it[Symbol.asyncIterator](), it);
         const request = it.return(Promise.resolve(6));
         assert.equal(ends, 3);
-        if (fail) await assert.rejects(request, /end/);
-        else assert.deepEqual(await request, { done: true, value: 6 });
+        if (fail) {await assert.rejects(request, /end/);}
+        else {assert.deepEqual(await request, { done: true, value: 6 });}
         await it.return();
         assert.equal(ends, 3);
     }
@@ -192,7 +192,7 @@ test("the delivering await snapshots a foreign message after observation", async
 
 test("background task and result-end failures escape the caller once on the owning thread", () => {
     const library = new URL("../../../dist/runtime/library.mjs", import.meta.url);
-    for (const listen of [true, false]) for (const fail of [true, false]) {
+    for (const listen of [true, false]) {for (const fail of [true, false]) {
         const program = `
             import { background } from "${library}";
             if (${listen}) process.on("uncaughtException", (e, origin) => console.log(origin, e.message));
@@ -208,7 +208,7 @@ test("background task and result-end failures escape the caller once on the owni
         const message = fail ? "task" : "release";
         assert.equal(run.status, listen ? 0 : 1, run.stderr);
         assert.equal(run.stdout, "main\n" + (fail ? "" : "end 7\n") + (listen ? "uncaughtException " + message + "\n" : ""));
-        if (listen) assert.equal(run.stderr, "");
-        else assert.ok(run.stderr.split("\n").includes("Error: " + message), run.stderr);
-    }
+        if (listen) {assert.equal(run.stderr, "");}
+        else {assert.ok(run.stderr.split("\n").includes("Error: " + message), run.stderr);}
+    }}
 });

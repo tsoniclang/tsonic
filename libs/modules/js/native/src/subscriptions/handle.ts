@@ -27,7 +27,7 @@ export class SubscriptionHandle implements Clone {
     }
 
     close(): void {
-        if (this.closed.value.load()) return;
+        if (this.closed.value.load()) {return;}
         this.closed.value.store(true);
         this.action.value.run();
     }

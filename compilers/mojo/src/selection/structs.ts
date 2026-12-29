@@ -63,14 +63,14 @@ export function publicTypes(program: Program, contents: TypeContents, entries: L
     let visible = zeros(program.types.count());
     while (pending.count() !== 0) {
         const type = pending.pop();
-        if (visible.at(type.position) !== 0) continue;
+        if (visible.at(type.position) !== 0) {continue;}
         visible.replace(type.position, 1);
         const fields = program.fieldsOf(type);
         for (let at = contents.first(type); at !== 0; at = contents.next(at)) {
             const edge = contents.edge(at);
             const path = edge.path;
-            if (is<CapturePart | ImplementationPart>(path)) continue;
-            if (is<FieldPart>(path) && fields !== null && program.field(program.at(fields, path.position)).restricted) continue;
+            if (is<CapturePart | ImplementationPart>(path)) {continue;}
+            if (is<FieldPart>(path) && fields !== null && program.field(program.at(fields, path.position)).restricted) {continue;}
             pending.append(edge.type);
         }
     }
@@ -79,23 +79,23 @@ export function publicTypes(program: Program, contents: TypeContents, entries: L
 
 function declared(program: Program, type: TypeId): Origin | null {
     const layout = program.classLayout(type);
-    if (layout !== null) return layout.origin;
+    if (layout !== null) {return layout.origin;}
     const seen = program.interfaceLayout(type);
     return seen === null ? null : seen.origin;
 }
 
 function wanted(program: Program, type: TypeId): string {
     const seen = program.interfaceLayout(type);
-    if (seen !== null) return seen.name;
+    if (seen !== null) {return seen.name;}
     const layout = program.classLayout(type);
-    if (layout === null) throw new Error("Expected the declared class");
+    if (layout === null) {throw new Error("Expected the declared class");}
     return layout.name;
 }
 
 function prefix(program: Program, type: TypeId): string {
     const kind = program.types.kind(type);
-    if (kind.same(kindCallable)) return "Function_";
-    if (kind.same(kindSequence)) return "Sequence_";
+    if (kind.same(kindCallable)) {return "Function_";}
+    if (kind.same(kindSequence)) {return "Sequence_";}
     return kind.same(kindRecord) ? "Record_" : "Union_";
 }
 
@@ -105,7 +105,7 @@ function repeated(program: Program, codes: TypeNames): TakenNames {
     let result = new TakenNames();
     for (let i: uint32 = 0; i < program.aliases(); i += 1) {
         const alias = program.alias(i);
-        if (codes.selected(alias.root) && !known.take(0, alias.name)) result.take(0, alias.name);
+        if (codes.selected(alias.root) && !known.take(0, alias.name)) {result.take(0, alias.name);}
     }
     return move(result);
 }
@@ -133,19 +133,19 @@ export class OutputStructs {
         const common = program.modules();
         for (let i: uint32 = 0; i < program.aliases(); i += 1) {
             const alias = program.alias(i);
-            if (codes.selected(alias.root)) names.take(common, spelling(program, alias, duplicates));
+            if (codes.selected(alias.root)) {names.take(common, spelling(program, alias, duplicates));}
         }
         for (let position: uint32 = 0; position < this.used.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            if (!this.uses(type) || program.types.at(type).open) continue;
+            if (!this.uses(type) || program.types.at(type).open) {continue;}
             const kind = program.types.kind(type);
-            if (!kind.same(kindSequence) && !dispatched(kind) && !ownStruct(program, type)) continue;
+            if (!kind.same(kindSequence) && !dispatched(kind) && !ownStruct(program, type)) {continue;}
             const origin = declared(program, type);
             const extended = codes.collided(type);
             if (origin !== null) {
                 const module = program.site(origin).module;
                 let name = wanted(program, type);
-                if (program.types.argumentCount(type) !== 0) name = concat(concat(name, "_"), codes.code(type));
+                if (program.types.argumentCount(type) !== 0) {name = concat(concat(name, "_"), codes.code(type));}
                 if (!names.take(module.position, name)) {
                     name = qualified(program, module, name);
                     names.take(module.position, name);
@@ -158,33 +158,33 @@ export class OutputStructs {
                 this.add(new StructName(type, null, spelling(program, alias, duplicates), alias.origin, extended));
             } else {
                 let name = concat(prefix(program, type), codes.code(type));
-                while (!names.take(common, name)) name = concat("_", name);
+                while (!names.take(common, name)) {name = concat("_", name);}
                 this.add(new StructName(type, null, name, null, extended));
             }
         }
         for (let i: uint32 = 0; i < program.aliases(); i += 1) {
             const alias = program.alias(i);
             const at = this.positions.at(alias.type.position);
-            if (!codes.selected(alias.root) || at === 0) continue;
+            if (!codes.selected(alias.root) || at === 0) {continue;}
             const name = spelling(program, alias, duplicates);
             let row = editRow(this.rows, at - 1);
-            if (row.module === null && row.name !== name) appendRow(row.aliases, name);
+            if (row.module === null && row.name !== name) {appendRow(row.aliases, name);}
         }
         this.armNames(program, names);
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
             let row = editRow(this.rows, i);
             const type = row.type;
-            if (!tagged(program, type) || scalarUnion(program, type)) continue;
+            if (!tagged(program, type) || scalarUnion(program, type)) {continue;}
             row.readName = names.free(program.modules(), concat(row.name, "Read"));
         }
         // Public types and aliases already have their names. Keep a native companion beside its descriptor.
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
             let row = editRow(this.rows, i);
-            if (!dispatched(program.types.kind(row.type)) || !layout.outside.gives(row.type)) continue;
+            if (!dispatched(program.types.kind(row.type)) || !layout.outside.gives(row.type)) {continue;}
             const module = row.module;
             const at = module === null ? common : module.position;
             let name = concat("Native_", row.name);
-            while (!names.take(at, name)) name = concat("_", name);
+            while (!names.take(at, name)) {name = concat("_", name);}
             row.incoming = name;
         }
     }
@@ -193,10 +193,10 @@ export class OutputStructs {
         const count = rowCount(this.rows);
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = this.row(i).type;
-            if (!tagged(program, type)) continue;
+            if (!tagged(program, type)) {continue;}
             for (let a: uint32 = 0; a < program.types.memberCount(type); a += 1) {
                 const arm = program.types.member(type, a);
-                if (this.positions.at(arm.position) !== 0 || !wrappedArm(program, type, arm)) continue;
+                if (this.positions.at(arm.position) !== 0 || !wrappedArm(program, type, arm)) {continue;}
                 const name = names.free(program.modules(), "Character");
                 this.add(new StructName(arm, null, name, null, false));
             }
@@ -212,7 +212,7 @@ export class OutputStructs {
 
     // Whether there is one that belongs to no module.
     common(): boolean {
-        for (let position: uint32 = 0; position < rowCount(this.rows); position += 1) if (this.row(position).module === null) return true;
+        for (let position: uint32 = 0; position < rowCount(this.rows); position += 1) {if (this.row(position).module === null) {return true;}}
         return false;
     }
 
@@ -221,7 +221,7 @@ export class OutputStructs {
 
     at(type: TypeId): borrow<StructName, this> {
         const position = this.positions.at(type.position);
-        if (position === 0) throw new Error("A type without a struct in the output");
+        if (position === 0) {throw new Error("A type without a struct in the output");}
         return this.row(position - 1);
     }
 }

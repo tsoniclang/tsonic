@@ -45,11 +45,11 @@ test("integer operations preserve fixed-width signedness and fault independently
         const minimum = signed ? -limit : 0n;
         const maximum = limit - 1n;
         const samples = [minimum, minimum + 1n, 0n, 1n, maximum - 1n, maximum];
-        if (signed) samples.push(-1n, -17n, 5n);
+        if (signed) {samples.push(-1n, -17n, 5n);}
         const run = (operator: NumericOperator, first: bigint, second: bigint) => {
             const a = raw(first, width);
             const b = raw(second, shift(operator) || operator.same(opPower) ? 32 : width);
-            if (comparison(operator)) return calculation.compare(operator, domain, a, b);
+            if (comparison(operator)) {return calculation.compare(operator, domain, a, b);}
             const unary = operator.same(opNegate) || operator.same(opComplement);
             return value(calculation, calculation.calculate(operator, domain, a, unary ? null : b));
         };
@@ -107,7 +107,7 @@ test("conversions round the exact source once, narrowing faults only where reque
     const narrow = (input: number) => value(calculation, calculation.convert(packFloat(codec, input, false), domainFloat64, domainInt8));
     assert.equal(narrow(127.9), 127n);
     assert.equal(narrow(-128.9), 128n);
-    for (const outside of [128, -129, Infinity, -Infinity, NaN]) assert.deepEqual(narrow(outside), faultConversionRange);
+    for (const outside of [128, -129, Infinity, -Infinity, NaN]) {assert.deepEqual(narrow(outside), faultConversionRange);}
 });
 
 test("floating operations round at each source operation and preserve unordered comparisons and signed zero", () => {
@@ -120,7 +120,7 @@ test("floating operations round at each source operation and preserve unordered 
         const run = (operator: NumericOperator, first: number, second: number) => {
             const a = pack(first);
             const b = pack(second);
-            if (comparison(operator)) return calculation.compare(operator, domain, a, b);
+            if (comparison(operator)) {return calculation.compare(operator, domain, a, b);}
             const result = calculation.calculate(operator, domain, a, operator.same(opNegate) ? null : b);
             assert.ok(result);
             assert.equal(calculation.takeFault(), null);

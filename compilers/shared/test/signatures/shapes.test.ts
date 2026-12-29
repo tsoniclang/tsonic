@@ -13,7 +13,7 @@ function inputs(source: string) {
     const headers: Headers = tasks.publish(reports), types = headers.types();
     const list = Array.from({ length: types.parameterCount(callable) }, (_, slot) => types.parameterType(callable, slot));
     const site = syntax.span(syntax.file(0).root());
-    for (const type of list) assert.equal(prepareShape(bindings, headers, type, site, reports), true);
+    for (const type of list) {assert.equal(prepareShape(bindings, headers, type, site, reports), true);}
     return {
         list, types,
         sendable: (type: TypeId) => headers.sendable(syntax, type, reports, site),
@@ -38,7 +38,7 @@ test("a public field of a class or a record is found by its name", () => {
     assert.deepEqual(field(cat, "age"), [1, number.position]);
     assert.deepEqual(field(cat, "name"), [2, text.position]);
     assert.deepEqual([field(row, "age"), field(row, "name")], [[0, number.position], [1, text.position]]);
-    for (const name of ["id", "speak", "other"]) assert.equal(field(cat, name), null, name);
+    for (const name of ["id", "speak", "other"]) {assert.equal(field(cat, name), null, name);}
     assert.deepEqual([field(row, "other"), field(number, "age"), field(text, "length")], [null, null, null]);
 });
 

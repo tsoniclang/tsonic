@@ -67,7 +67,7 @@ export function exportRows(program: Program, layout: Layout, links: Links, selec
         const entry = rowAt(selection.entries, position);
         let row = describe(program, links, entry);
         const rejected = receivers.check(layout, entry, row.takeBack);
-        if (rejected !== null) return rejected;
+        if (rejected !== null) {return rejected;}
         appendRow(rows, move(row));
     }
     return move(rows);
@@ -78,7 +78,7 @@ export function bindingRows(program: Program, used: IdList<ExternalKey>, links: 
     let rows = createList<JavaScriptBinding>();
     for (let position: uint32 = 0; position < rowCount(links); position += 1) {
         const link = rowAt(links, position);
-        if (link.target.specifier === "") continue;
+        if (link.target.specifier === "") {continue;}
         appendRow(rows, new JavaScriptBinding(link.id, program.external(used.at(position)).name, link.target.specifier));
     }
     return move(rows);

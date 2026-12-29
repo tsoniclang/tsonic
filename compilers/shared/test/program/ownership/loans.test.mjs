@@ -44,7 +44,7 @@ function flowOf(text, native = null) {
         nodes.set(name, api.resultNode(program, flow, body));
         for (const slot of range(api.slotCount(program, body))) {
             const text = api.slotText(program, body, slot);
-            if (text !== null) nodes.set(name + "." + text, api.slotNode(flow, body, slot));
+            if (text !== null) {nodes.set(name + "." + text, api.slotNode(flow, body, slot));}
         }
     }
     for (const row of range(api.classCount(program))) {
@@ -55,11 +55,11 @@ function flowOf(text, native = null) {
     for (const type of range(api.typeCount(program))) {
         const text = api.typeText(program, type);
         for (const [kind, node] of [["view", api.viewNode(flow, type)], ["released", api.releasedNode(flow, type)]]) {
-            if (text !== null && node !== null) nodes.set(kind + " " + text, node);
+            if (text !== null && node !== null) {nodes.set(kind + " " + text, node);}
         }
         const count = text === null ? null : api.parameterCount(program, type);
-        if (count === null) continue;
-        if (count > 0) nodes.set("input " + text, api.functionNode(flow, type, 0));
+        if (count === null) {continue;}
+        if (count > 0) {nodes.set("input " + text, api.functionNode(flow, type, 0));}
         nodes.set("result " + text, api.functionNode(flow, type, count));
     }
     nodes.set("outside", api.outsideNode(flow));
@@ -241,7 +241,7 @@ export function run(): uint32 { let list: int32[] = []; grow(list); return count
     assert.deepEqual([flow.changed("grow.list"), flow.changed("count.list")], [true, false]);
 });
 
-for (const [name, module, input, mode, source] of projections) test(name + " projects from its first input and follows its storage", () => {
+for (const [name, module, input, mode, source] of projections) {test(name + " projects from its first input and follows its storage", () => {
     const carrier = module === "storage" ? "Block" : "UnsafeCell";
     const flow = flowOf(`
 import { ${carrier}, ${name} } from "lang:${module}";
@@ -254,7 +254,7 @@ export function run(owner: ${input}): int32 {
     assert.deepEqual(flow.through("run.part"), [separate ? "crossing part" : "part"]);
     assert.deepEqual(flow.origins("run.part"), ["run.owner"]);
     assert.deepEqual(flow.origins("run.part", false), separate ? [] : ["run.owner"]);
-});
+});}
 
 test("ending a block slot lends its allocated value directly to the element cleanup", () => {
     const flow = flowOf(`
@@ -307,15 +307,15 @@ export function run(): int32 {
     assert.ok(!flow.origins("Item.close.this", false).includes("forget.items"));
 });
 
-for (const [name, text, expected] of edges) test("an edge without a place: " + name, () => {
+for (const [name, text, expected] of edges) {test("an edge without a place: " + name, () => {
     const flow = flowOf(point + text);
     assert.deepEqual(Object.fromEntries(Object.keys(expected).map(to => [to, flow.into(to)])), expected);
-});
+});}
 
-for (const [name, text, expected] of parts) test("an operation that lends a part: " + name, () => {
+for (const [name, text, expected] of parts) {test("an operation that lends a part: " + name, () => {
     const flow = flowOf(text);
     assert.deepEqual(Object.fromEntries(Object.keys(expected).map(to => [to, flow.through(to)])), expected);
-});
+});}
 
 test("code outside gets and gives the same loan", () => {
     const flow = flowOf("import { pass } from \"./native.js\";\nfunction set(n: mut<int32>): void { n = 1; } export function run(n: mut<int32>): void { set(pass(n)); }",
@@ -359,7 +359,7 @@ function sourcesOf(text) {
     const sources = api.loanSources(program, body), slots = new Map();
     for (const slot of range(api.slotCount(program, body))) {
         const name = api.slotText(program, body, slot);
-        if (name !== null) slots.set(name, slot);
+        if (name !== null) {slots.set(name, slot);}
     }
     const last = api.lastUses(program, sources, body);
     return {
@@ -431,7 +431,7 @@ const aliases = {
     "a named result of a call": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = same(kept); loan.push(new View(two)); } look(kept[1].text);",
     "a field of an object": "let kept: View[] = [new View(one)]; { let loan = new Adder(kept); loan.list.push(new View(two)); } look(kept[1].text);",
 };
-for (const [name, body] of Object.entries(aliases)) test("what is put in through a loan for change: " + name, () => {
+for (const [name, body] of Object.entries(aliases)) {test("what is put in through a loan for change: " + name, () => {
     const run = sourcesOf(alias(body));
     const found = run.of("kept");
     assert.deepEqual(found.filter(slot => slot === "one" || slot === "two" || slot === "other"), ["one", "two"]);
@@ -439,7 +439,7 @@ for (const [name, body] of Object.entries(aliases)) test("what is put in through
     assert.equal(run.last("one"), run.last("kept"));
     assert.equal(run.last("two"), run.last("kept"));
     assert.ok(run.last("other") < run.last("two"));
-});
+});}
 
 test("the last use of a slot is the last use of a loan of it", () => {
     const run = sourcesOf(point + `

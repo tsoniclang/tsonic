@@ -8,7 +8,7 @@ export class Span implements ImplicitlyCopyable {
     private readonly limit: uint32;
 
     constructor(key: ModuleKey, start: uint32, end: uint32) {
-        if (start > end) invalidRange("Invalid source span");
+        if (start > end) {invalidRange("Invalid source span");}
         this.source = key;
         this.begin = start;
         this.limit = end;
@@ -33,8 +33,8 @@ export class Span implements ImplicitlyCopyable {
 
 export function compareSpans(first: Span, second: Span): int32 {
     const order = first.key().compare(second.key());
-    if (order !== 0) return order;
-    if (first.start() !== second.start()) return first.start() < second.start() ? -1 : 1;
-    if (first.end() === second.end()) return 0;
+    if (order !== 0) {return order;}
+    if (first.start() !== second.start()) {return first.start() < second.start() ? -1 : 1;}
+    if (first.end() === second.end()) {return 0;}
     return first.end() < second.end() ? -1 : 1;
 }

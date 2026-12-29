@@ -41,7 +41,7 @@ test("resize fills just the added range, keeps completed copies and releases fro
     assert.deepEqual(list, [0, 0, 0, 7, 7]);
     let copies = 0;
     assert.throws(() => resizeList(list, 8, 10, value => {
-        if (++copies === 3) throw new Error("copy");
+        if (++copies === 3) {throw new Error("copy");}
         return value + copies;
     }, null), /copy/);
     assert.deepEqual(list, [0, 0, 0, 7, 7, 11, 12]);
@@ -93,7 +93,7 @@ test("a giving prefix never rereads old elements and growing bytes copy a linear
     `);
     let reads = 0;
     const items = new Proxy([0], { get(target, name) {
-        if (typeof name === "string" && /^\d+$/.test(name)) reads++;
+        if (typeof name === "string" && /^\d+$/.test(name)) {reads++;}
         return target[name];
     } });
     const n = 4096;
@@ -213,7 +213,7 @@ test("a second read of the prefix and a different destination retain all ordinar
     `);
     let reads = 0;
     const observed = () => new Proxy([2, 3], { get(target, name) {
-        if (name === "0" || name === "1") reads++;
+        if (name === "0" || name === "1") {reads++;}
         return target[name];
     } });
     assert.deepEqual(api.twice(observed()), [2, 3, 2, 3]);
@@ -248,7 +248,7 @@ test("pop checks length before removal and preserves a present record containing
     `);
     let removals = 0;
     const watch = list => new Proxy(list, { get(target, name) {
-        if (name === "pop") removals++;
+        if (name === "pop") {removals++;}
         return target[name];
     } });
     assert.equal(api.last(watch([])), null);

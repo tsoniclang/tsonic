@@ -17,7 +17,7 @@ class F {
 }
 function u(when: boolean): uint32 {
     let c = C1("u"); let n: uint32 = 0;
-    if (when) n = v(move(c));
+    if (when) {n = v(move(c));}
     else { c.b = new B("u2"); n = c.b.rows.len() + 5; }
     return n;
 }

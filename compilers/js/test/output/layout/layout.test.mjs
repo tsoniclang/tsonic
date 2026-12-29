@@ -86,9 +86,9 @@ const changes = {
         class Owner implements Seen { get(): Pixel { return new Pixel(1); } }
         export function run(x: Seen, c: boolean): int32 { const p: Seen = new Owner(); return c ? x.get().red : p.get().red; }`,
 };
-for (const [name, source] of Object.entries(changes)) test("a type is not fixed after " + name, async () => {
+for (const [name, source] of Object.entries(changes)) {test("a type is not fixed after " + name, async () => {
     assert.deepEqual(await fixed(source), [false, false, true], "Pixel, its container and an unrelated class");
-});
+});}
 
 const small = "class Small { readonly red: int32; constructor() { this.red = 1; } }";
 for (const [name, type, readonly, expected] of [
@@ -97,7 +97,7 @@ for (const [name, type, readonly, expected] of [
     ["a class with an array in a readonly field", "Small[2]", true, false],
     ["a class with a field that is not readonly", "Small", false, false],
     ["a class with a changeable value in a readonly field", "Pixel", true, false],
-]) test("outside code sees " + name, async () => {
+]) {test("outside code sees " + name, async () => {
     const source = pixel + small + `
         class Outer {
             ${readonly ? "readonly " : ""}from: ${type};
@@ -107,7 +107,7 @@ for (const [name, type, readonly, expected] of [
         export function run(x: Outer): void {}`;
     const rows = await inspect(source, ["Outer", "Small"]);
     assert.deepEqual(rows.map(row => row.fixed), [expected, true]);
-});
+});}
 
 test("a write to the outer object leaves the inner type fixed", async () => {
     const source = pixel + `export function run(): void {
@@ -139,7 +139,7 @@ test("a release does something because of a hook, a resource or a part", async (
     assert.deepEqual(rows.map(row => row.fails), [false, false, true, true, false, false]);
 });
 
-for (const owns of [true, false]) test(`a function type ${owns ? "releases" : "does not release"} because of its closures`, async () => {
+for (const owns of [true, false]) {test(`a function type ${owns ? "releases" : "does not release"} because of its closures`, async () => {
     const source = file + `
         type Action = () => int32;
         class Holder { f: Action; constructor(f: owned<Action>) { this.f = move(f); } }
@@ -153,7 +153,7 @@ for (const owns of [true, false]) test(`a function type ${owns ? "releases" : "d
     // P24 separates a possible callable end from the duty of the selected captures.
     assert.deepEqual(rows.map(row => row.releases), [true, true]);
     assert.deepEqual(rows.map(row => row.duty), [owns, owns]);
-});
+});}
 
 // P3 uses base and key on every Change input, even if only one field is written.
 const setter = "function set(x: mut<int32>): void { x = 7; }";
@@ -178,11 +178,11 @@ for (const [name, body, expected] of [
     ["two fields", "let p = new Pixel(2); set(p.red); set(p.blue); return p.red * 10 + p.blue;", 77],
     ["an element", "let row: int32[4] = [1,2,3,4]; set(row[n]); return row[1] * 10 + row[2];", 27],
     ["a field and a slot", "let p = new Pixel(2); let x: int32 = 0; set(p.red); set(x); return x * 10 + p.red;", 77],
-]) test("the key is passed for " + name, async () => {
+]) {test("the key is passed for " + name, async () => {
     const { api, text } = await run(pixel + setter + "export function caller(n: uint32): int32 { " + body + " }");
     assert.equal(api.caller(2), expected);
     assert.match(text, /function set\([^,]+, [^)]+\)/);
-});
+});}
 
 test("a slot is kept in an array if its address is passed on", async () => {
     const { api, text } = await run(setter + `
@@ -194,7 +194,7 @@ test("a slot is kept in an array if its address is passed on", async () => {
     assert.match(text, /set\(\w+, 0\)/);
 });
 
-for (const change of [false, true]) test(change ? "a closure that passes the address on needs an array" :
+for (const change of [false, true]) {test(change ? "a closure that passes the address on needs an array" :
     "a closure assigns the variable of the function around it", async () => {
     const { api, text } = await run(setter + `
         export function caller(n: int32): int32 {
@@ -204,7 +204,7 @@ for (const change of [false, true]) test(change ? "a closure that passes the add
     assert.equal(api.caller(1), 7);
     // Both borrow the whole variable for change. P3 gives the capture one shared cell.
     assert.equal(text.match(/ = \[[^\n]*\];/g)?.length, 1);
-});
+});}
 
 test("a captured loan that a named variable holds has an address", async () => {
     const { api } = await run(`export function caller(x: mut<int32>): void {

@@ -10,6 +10,6 @@ export function literal(pattern: string, flags: string): Width {
         }
         count += 1;
     }
-    if (flags === "p") return { value: count, error: null };
+    if (flags === "p") {return { value: count, error: null };}
     return { value: null, error: { flags: true, offset: 0, reason: "Expected p" } };
 }

@@ -12,8 +12,8 @@ function warning(text: string): void { line(2, "Warning: " + text); }
 
 function elapsed(label: string, finish: boolean): void {
     const text = defaultState().elapsed(label, hrtime(), finish, false);
-    if (text === null) warning(missingTimer(label, finish));
-    else line(1, text);
+    if (text === null) {warning(missingTimer(label, finish));}
+    else {line(1, text);}
 }
 
 export class console {
@@ -30,11 +30,11 @@ export class console {
     }
 
     static assert(condition: boolean): void {
-        if (!condition) line(2, assertion(null));
+        if (!condition) {line(2, assertion(null));}
     }
 
     static assert(condition: boolean, text: string): void {
-        if (!condition) line(2, assertion(text));
+        if (!condition) {line(2, assertion(text));}
     }
 
     static count(): void { console.count("default"); }
@@ -42,12 +42,12 @@ export class console {
 
     static countReset(): void { console.countReset("default"); }
     static countReset(label: string): void {
-        if (!defaultState().reset(label)) warning(missingCounter(label));
+        if (!defaultState().reset(label)) {warning(missingCounter(label));}
     }
 
     static time(): void { console.time("default"); }
     static time(label: string): void {
-        if (!defaultState().start(label, hrtime())) warning(duplicateTimer(label));
+        if (!defaultState().start(label, hrtime())) {warning(duplicateTimer(label));}
     }
 
     static timeLog(): void { elapsed("default", false); }
@@ -56,7 +56,7 @@ export class console {
     static timeEnd(label: string): void { elapsed(label, true); }
 
     static group(...parts: Slice<string>): void {
-        if (parts.len() !== 0) line(1, parts.join(" "));
+        if (parts.len() !== 0) {line(1, parts.join(" "));}
         defaultState().enter();
     }
 

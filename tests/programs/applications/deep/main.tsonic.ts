@@ -10,7 +10,7 @@ const depth: int32 = 300_000;
 @reference class Last { n: int32; next: Last | null; constructor(n: int32, next: owned<Last | null>) { this.n = n; this.next = move(next); } }
 
 class Mark { n: int32; text: string; constructor(n: int32) { this.n = n; this.text = `number ${n}`; }
-    @drop end(this: mut<Mark>): void { if (this.n % 100_000 === 1) print(`end of ${this.text}`); } }
+    @drop end(this: mut<Mark>): void { if (this.n % 100_000 === 1) {print(`end of ${this.text}`);} } }
 
 // The next one is the first part, and the part behind it has a hook.
 @reference class First { next: First | null; mark: Mark; constructor(n: int32, next: owned<First | null>) { this.next = move(next); this.mark = new Mark(n); } }
@@ -27,7 +27,7 @@ class Zero implements Sized { n: int32; constructor() { this.n = 0; } size(): in
 class Wrapped implements Sized { inner: Sized; constructor(inner: owned<Sized>) { this.inner = move(inner); } size(): int32 { return 1; } }
 
 class Owned { n: int32; next: Rc<Owned> | null; constructor(n: int32, next: owned<Rc<Owned> | null>) { this.n = n; this.next = move(next); }
-    @drop end(this: mut<Owned>): void { if (this.n % 150_000 === 0) print(`end of owner ${this.n}`); } }
+    @drop end(this: mut<Owned>): void { if (this.n % 150_000 === 0) {print(`end of owner ${this.n}`);} } }
 
 function wrap(inner: owned<() => int32>): () => int32 {
     return move(() => { const known: borrow<() => int32> = inner; return 1; });
@@ -35,10 +35,10 @@ function wrap(inner: owned<() => int32>): () => int32 {
 
 function chains(): void {
     let last: Last | null = null;
-    for (let i: int32 = 0; i < depth; i += 1) last = new Last(i, move(last));
+    for (let i: int32 = 0; i < depth; i += 1) {last = new Last(i, move(last));}
     print(`last ${last === null ? 0 : last.n}`);
     let first: First | null = null;
-    for (let i: int32 = 0; i < depth; i += 1) first = new First(i, move(first));
+    for (let i: int32 = 0; i < depth; i += 1) {first = new First(i, move(first));}
     print(`first ${first === null ? 0 : first.mark.n}`);
 }
 
@@ -58,7 +58,7 @@ function collections(): void {
 
 function unions(): void {
     let all: Leaf | Pair = new Leaf(1);
-    for (let i: int32 = 0; i < depth; i += 1) all = new Pair(move(all), i === 7 ? new Leaf(7) : null);
+    for (let i: int32 = 0; i < depth; i += 1) {all = new Pair(move(all), i === 7 ? new Leaf(7) : null);}
     print("pairs");
 }
 
@@ -74,7 +74,7 @@ function hidden(): void {
 
 function owners(): void {
     let owner = new Rc<Owned>(new Owned(0, null));
-    for (let i: int32 = 1; i < depth; i += 1) owner = new Rc<Owned>(new Owned(i, move(owner)));
+    for (let i: int32 = 1; i < depth; i += 1) {owner = new Rc<Owned>(new Owned(i, move(owner)));}
     const other = owner.clone();
     print("two owners");
 }

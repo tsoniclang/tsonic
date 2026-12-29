@@ -14,7 +14,7 @@ import { pointed } from "./declaration.js";
 
 export function nameAt(file: ParsedFile, node: uint32): string {
     const data = file.rows.production(node);
-    if (!is<Identifier>(data)) throw new Error("Expected a name");
+    if (!is<Identifier>(data)) {throw new Error("Expected a name");}
     return file.rows.words.key(data.name.position);
 }
 
@@ -28,14 +28,14 @@ export class ModuleValues {
         for (let i: uint32 = 0; i < file.rows.childCount(0); i += 1) {
             const node = file.rows.child(0, i);
             const data = file.rows.production(node);
-            if (is<Routine>(data)) recordBinding(file, node + data.name.offset, this.counts, null);
-            if (is<ModuleConstant>(data)) recordBinding(file, node + data.name.offset, this.counts, null);
-            if (is<Contract>(data) && !data.role.same(contractInterface)) recordBinding(file, node + data.header.name.offset, this.counts, null);
-            if (!is<ModuleList>(data) || !data.role.same(moduleImport)) continue;
+            if (is<Routine>(data)) {recordBinding(file, node + data.name.offset, this.counts, null);}
+            if (is<ModuleConstant>(data)) {recordBinding(file, node + data.name.offset, this.counts, null);}
+            if (is<Contract>(data) && !data.role.same(contractInterface)) {recordBinding(file, node + data.header.name.offset, this.counts, null);}
+            if (!is<ModuleList>(data) || !data.role.same(moduleImport)) {continue;}
             for (let j: uint32 = 0; j < data.links.count; j += 1) {
                 const at = file.rows.child(node, data.links.first + j);
                 const link = file.rows.production(at);
-                if (!is<Link>(link) || link.role.same(typeOnlyLink)) continue;
+                if (!is<Link>(link) || link.role.same(typeOnlyLink)) {continue;}
                 recordBinding(file, at + (link.alias === null ? link.name.offset : link.alias.offset), this.counts, null);
             }
         }
@@ -58,13 +58,13 @@ export class ModuleValues {
             if (is<Identifier>(row) && row.role.same(valueNameRole)) {
                 const word = row.name.position;
                 if (until.at(word) <= at && this.counts.at(word) === 1 &&
-                    known.lookup(file.rows.words.key(word)) !== null) result.replace(at, 1);
+                    known.lookup(file.rows.words.key(word)) !== null) {result.replace(at, 1);}
             }
             const end = at + file.rows.width(at);
             for (let slot: uint32 = 0; slot < file.rows.childCount(at); slot += 1) {
                 const item = file.rows.child(at, slot);
                 const name = localName(file.rows.production(item));
-                if (name !== null) recordBinding(file, item + name.offset, until, end);
+                if (name !== null) {recordBinding(file, item + name.offset, until, end);}
             }
         }
         return move(result);
@@ -77,11 +77,11 @@ function recordBinding(file: ParsedFile, node: uint32, words: mut<Uint32Vector>,
     if (is<Identifier>(data)) {
         const word = data.name.position;
         const previous = words.at(word);
-        if (end === null) words.replace(word, previous + 1);
-        else if (previous < end) words.replace(word, end);
+        if (end === null) {words.replace(word, previous + 1);}
+        else if (previous < end) {words.replace(word, end);}
     } else if (is<Parts>(data)) {
         const parts = patternNames(file, node);
-        for (let i: uint32 = 0; i < parts.count(); i += 1) recordBinding(file, file.rows.child(parts.at(i), 0), words, end);
+        for (let i: uint32 = 0; i < parts.count(); i += 1) {recordBinding(file, file.rows.child(parts.at(i), 0), words, end);}
     }
 }
 
@@ -93,9 +93,9 @@ export class Outline {
         for (let node: uint32 = 0; node < file.count(); node += 1) {
             const data = file.rows.production(node);
             // A list without a path passes on what the file has, so it uses its names.
-            if (is<ModuleList>(data) && data.path === null) this.list(file, node, data);
+            if (is<ModuleList>(data) && data.path === null) {this.list(file, node, data);}
             if (!is<Identifier>(data) || data.role.same(linkNameRole) || data.role.same(memberNameRole)
-                || data.role.same(bindingNameRole) || data.role.same(receiverNameRole)) continue;
+                || data.role.same(bindingNameRole) || data.role.same(receiverNameRole)) {continue;}
             const text = file.rows.words.key(data.name.position);
             const name = pointed(text);
             this.used.intern(name === null ? text : name.space);
@@ -106,7 +106,7 @@ export class Outline {
         for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
             const child = file.rows.child(node, data.links.first + slot);
             const link = file.rows.production(child);
-            if (!is<Link>(link)) throw new Error("Expected a module link");
+            if (!is<Link>(link)) {throw new Error("Expected a module link");}
             this.used.intern(nameAt(file, child + link.name.offset));
         }
     }
@@ -116,9 +116,9 @@ export class Outline {
         for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
             const child = file.rows.child(node, data.links.first + slot);
             // Only a previously used name can have lost all uses to a discarded arm.
-            if (before !== null && before.follows(file, data, child)) continue;
+            if (before !== null && before.follows(file, data, child)) {continue;}
             const link = file.rows.production(child);
-            if (!is<Link>(link)) throw new Error("Expected a module link");
+            if (!is<Link>(link)) {throw new Error("Expected a module link");}
             const alias = link.alias;
             this.used.intern(nameAt(file, child + (alias === null ? link.name.offset : alias.offset)));
         }
@@ -126,9 +126,9 @@ export class Outline {
 
     // Whether a header uses what this link brings into the file. What is passed on from another module always counts.
     follows(file: ParsedFile, list: ModuleList, node: uint32): boolean {
-        if (list.role.same(moduleExportList) || list.role.same(moduleTypeExport)) return true;
+        if (list.role.same(moduleExportList) || list.role.same(moduleTypeExport)) {return true;}
         const link = file.rows.production(node);
-        if (!is<Link>(link)) throw new Error("Expected a module link");
+        if (!is<Link>(link)) {throw new Error("Expected a module link");}
         const alias = link.alias;
         return this.used.lookup(nameAt(file, node + (alias === null ? link.name.offset : alias.offset))) !== null;
     }
@@ -139,10 +139,10 @@ export class Outline {
         for (let index: uint32 = 0; index < file.rows.childCount(0); index += 1) {
             const item = file.rows.child(0, index);
             const data = file.rows.production(item);
-            if (!is<ModuleList>(data) || data.path === null) continue;
+            if (!is<ModuleList>(data) || data.path === null) {continue;}
             let needed: uint32 = data.whole ? 1 : 0;
             for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
-                if (this.follows(file, data, file.rows.child(item, data.links.first + slot))) needed = 1;
+                if (this.follows(file, data, file.rows.child(item, data.links.first + slot))) {needed = 1;}
             }
             result.append(needed);
         }

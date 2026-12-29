@@ -24,7 +24,7 @@ export function conversions(program: Program): List<string> {
         const code: borrow<Verified> = program.instance(new Id<InstanceKey>(i)).code;
         for (let j: uint32 = 0; j < code.body.operationCount(); j += 1) {
             const id = new Id<OperationRow>(j);
-            if (!is<Widen>(code.body.row(id).operation)) continue;
+            if (!is<Widen>(code.body.row(id).operation)) {continue;}
             const row = code.conversion(id);
             let text = createText();
             appendText(text, textOfType(program, row.from));
@@ -32,7 +32,7 @@ export function conversions(program: Program): List<string> {
             appendText(text, textOfType(program, row.to));
             appendText(text, " [");
             for (let k: uint32 = 0; k < row.possible.count; k += 1) {
-                if (k > 0) appendText(text, ",");
+                if (k > 0) {appendText(text, ",");}
                 appendText(text, textOfType(program, code.at(row.possible, k)));
             }
             appendText(text, "] ");
@@ -52,7 +52,7 @@ export function acceptsConversion(program: Program, change: string): boolean {
     for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
         const site = code.body.row(new Id<OperationRow>(i));
         const op = site.operation;
-        if (!is<Widen>(op)) continue;
+        if (!is<Widen>(op)) {continue;}
         const text = program.types.existingPrimitive(kindString);
         const number = program.types.existingPrimitive(kindInt32);
         const first = program.types.alternative(op.from, 0);
@@ -66,9 +66,9 @@ export function acceptsConversion(program: Program, change: string): boolean {
         const body = new Body(move(rows), empty, empty, null, new Block(0, 1));
         let facts = new Facts(neverFails);
         let arms = new IdList<TypeRow>();
-        if (change === "extra") arms.append(number);
+        if (change === "extra") {arms.append(number);}
         arms.append(change === "swapped" ? second : first);
-        if (change !== "omitted") arms.append(change === "duplicate" || change === "swapped" ? first : second);
+        if (change !== "omitted") {arms.append(change === "duplicate" || change === "swapped" ? first : second);}
         const run = facts.pool.run(arms);
         const possible = change === "range" ? new Run<TypeRow>(1, run.count) : run;
         const access = change === "access" ? readPassing : ownedPassing;

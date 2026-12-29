@@ -70,10 +70,10 @@ const patterns = [[2, [0, 1]], [3, [0, 2]], [3, [1]], [1, []], [0, []]];
 const forms = ["int32", "uint8"].flatMap(kind => [true, false].flatMap(grows => [true, false].map(changes => ({ kind, grows, changes }))));
 
 function pattern(width, named, rest, fallback) {
-    if (width === 0 && !rest) return "unused";
+    if (width === 0 && !rest) {return "unused";}
     const items = Array.from({ length: width }, (_, i) => named.includes(i) ? "x" + i + fallback : "");
-    if (rest) items.push("...tail");
-    else if (items.at(-1) === "") items.push("");
+    if (rest) {items.push("...tail");}
+    else if (items.at(-1) === "") {items.push("");}
     return "[" + items.join(", ") + "]";
 }
 
@@ -84,10 +84,10 @@ function example({ kind, grows, changes, count, width, named, rest }, id) {
     const words = named.map(i => "int32(x" + i + ")");
     const wanted = named.map(i => array[i] ?? 100);
     if (grows) { words.push("size"); wanted.push(count); }
-    if (rest) for (let i = 0; i < 5; i++) {
+    if (rest) {for (let i = 0; i < 5; i++) {
         words.push(i + width < count ? "int32(tail[" + i + "])" : "100");
         wanted.push(array[width + i] ?? 100);
-    }
+    }}
     while (words.length < 12) { words.push("100"); wanted.push(100); }
     const source = `
         export function parts${id}(): int32[12] {
@@ -105,7 +105,7 @@ function example({ kind, grows, changes, count, width, named, rest }, id) {
 // end in the pattern, before any named element or tail goes out of scope.
 async function skipped(seen) {
     const cases = [];
-    for (const count of [1, 3, 5]) for (const [width, named] of patterns) for (const rest of [true, false]) {
+    for (const count of [1, 3, 5]) {for (const [width, named] of patterns) {for (const rest of [true, false]) {
         const values = Array.from({ length: count }, (_, i) => i + 1);
         const gap = values.filter(n => !named.includes(n - 1) && (n <= width || !rest));
         const name = "end" + cases.length;
@@ -115,7 +115,7 @@ async function skipped(seen) {
             log(0);
         }`;
         cases.push({ source, name, gap, values });
-    }
+    }}}
     const { api, text, locate } = await run(`
         declare function log(n: int32): void;
         class Item {
@@ -138,22 +138,22 @@ async function skipped(seen) {
 }
 
 function observe(text, seen) {
-    for (const [call] of text.matchAll(/\b(?:splice|slice|dropBytes|makeBytes|gaps|leaveOut)(?=\()/g)) seen.add(call);
+    for (const [call] of text.matchAll(/\b(?:splice|slice|dropBytes|makeBytes|gaps|leaveOut)(?=\()/g)) {seen.add(call);}
 }
 
 test("names, a count, gaps and a rest are as in the evaluation", async () => {
     const seen = new Set();
     for (const form of forms) {
         const cases = [];
-        for (const count of [1, 3, 5]) for (const [width, named] of patterns) for (const rest of [true, false]) {
-            if (!form.grows && (count < width || !rest && count !== width)) continue;
+        for (const count of [1, 3, 5]) {for (const [width, named] of patterns) {for (const rest of [true, false]) {
+            if (!form.grows && (count < width || !rest && count !== width)) {continue;}
             cases.push(example({ ...form, count, width, named, rest }, cases.length));
-        }
+        }}}
         const { api, text } = await run(cases.map(row => row.source).join("\n"));
         for (const { id, source, wanted } of cases) {
             const evaluated = api["folded" + id]();
             assert.deepEqual(evaluated, wanted, source);
-            for (let i = 0; i < 2; i++) assert.deepEqual(api["parts" + id](), evaluated, source);
+            for (let i = 0; i < 2; i++) {assert.deepEqual(api["parts" + id](), evaluated, source);}
         }
         observe(text, seen);
     }

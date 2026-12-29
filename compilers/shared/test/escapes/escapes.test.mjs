@@ -35,7 +35,7 @@ const alone = source => source.includes('from "./boundary"') ? {
 } : { source, library: true };
 
 function ledProject(text, row) {
-    if (!row.native) return alone(text);
+    if (!row.native) {return alone(text);}
     const project = withLibrary(text, ["free", "keep", "tied"]);
     project.modules.push(events);
     return project;
@@ -53,7 +53,7 @@ test("the ordinary release sample covers every legal pair of place, transfer and
             names.add(name);
             const parts = name.split(" / ");
             assert.equal(parts.length, 3);
-            for (const [i, set] of pairs.entries()) set.add(parts.toSpliced(i, 1).join(" / "));
+            for (const [i, set] of pairs.entries()) {set.add(parts.toSpliced(i, 1).join(" / "));}
         }
         return { names, pairs };
     }
@@ -133,7 +133,7 @@ test("a generic discard and a sequence step retain the possible failure of endin
 });
 test("a body can have several results that nobody gets", () => {
     const refused = [];
-    for (const { name, text } of results(...some(61))) if (outcome(alone(text)) !== "accepted") refused.push(name);
+    for (const { name, text } of results(...some(61))) {if (outcome(alone(text)) !== "accepted") {refused.push(name);}}
     assert.deepEqual(refused, []);
 });
 test("the members of a union have the order of the design in every text, or have none in every text", () => {
@@ -142,13 +142,13 @@ test("the members of a union have the order of the design in every text, or have
 });
 test("a T of numeric types has an operation exactly if every type of its bound has it", () => {
     const [every, from] = some(19), wrong = [], known = new Map();
-    const once = text => { if (!known.has(text)) known.set(text, String(outcome(alone(text)))); return known.get(text); };
+    const once = text => { if (!known.has(text)) {known.set(text, String(outcome(alone(text))));} return known.get(text); };
     let position = 0;
     for (const { name, generic, closed, codes, code } of numberBounds()) {
         position += 1;
-        if (position % every !== from) continue;
+        if (position % every !== from) {continue;}
         const found = [String(outcome(alone(generic))), ...closed.map(once)], wanted = [code, ...codes].map(expected => expected ?? "accepted");
-        if (String(found) !== String(wanted)) wrong.push(`${name}: ${found}, the rules say ${wanted}`);
+        if (String(found) !== String(wanted)) {wrong.push(`${name}: ${found}, the rules say ${wanted}`);}
     }
     assert.deepEqual(wrong.slice(0, 20), [], `${wrong.length} of ${position}`);
     assert.equal(position, 66 * 787); // Each unordered pair of the twelve types with every operation.
@@ -165,7 +165,7 @@ test("a condition of up to three tests frees a way of the duty exactly if a tabl
     const wrong = [];
     for (const { name, typed, duty, possible } of small(step)) {
         const wanted = possible ? "FINISH02" : "accepted", owes = outcome(alone(duty));
-        if (String(owes) !== wanted || (outcome(alone(typed)) === "accepted") !== !possible) wrong.push(`${name}: ${owes}`);
+        if (String(owes) !== wanted || (outcome(alone(typed)) === "accepted") !== !possible) {wrong.push(`${name}: ${owes}`);}
     }
     assert.deepEqual(wrong, []);
 });
@@ -175,9 +175,9 @@ test("nothing is owed on a way of a condition exactly where the type says so", (
     for (const { name, typed, duty, possible } of conditions(900)) {
         const type = outcome(alone(typed)), owes = outcome(alone(duty)), clear = owes === "accepted";
         count += 1;
-        if (clear) free += 1;
+        if (clear) {free += 1;}
         const sound = clear ? !possible : owes.every(code => code === "FINISH02");
-        if (clear !== (type === "accepted") || !sound) wrong.push(`${name}: ${type}, ${owes}`);
+        if (clear !== (type === "accepted") || !sound) {wrong.push(`${name}: ${type}, ${owes}`);}
     }
     assert.deepEqual(wrong, []);
     assert.ok(free > 300 && count - free > 300, `${free} of ${count}`);
@@ -188,9 +188,9 @@ test("a place behind a condition can be written over exactly where its type has 
     for (const { name, typed, duty, possible } of writes(1500)) {
         const type = outcome(alone(typed)), owes = outcome(alone(duty)), clear = owes === "accepted";
         count += 1;
-        if (clear) free += 1;
+        if (clear) {free += 1;}
         const sound = clear ? !possible : owes.every(code => code === "FINISH02");
-        if (clear !== (type === "accepted") || !sound) wrong.push(`${name}: ${type}, ${owes}`);
+        if (clear !== (type === "accepted") || !sound) {wrong.push(`${name}: ${type}, ${owes}`);}
     }
     assert.deepEqual(wrong, []);
     assert.ok(free > 150 && count - free > 500, `${free} of ${count}`);
@@ -205,10 +205,10 @@ test("a body that is accepted finishes what has to be finished, and uses no valu
     let accepted = 0, refused = 0;
     for (const program of bodies(count, seed)) {
         const found = outcome(alone(program.source));
-        if (found === "accepted") accepted += 1;
-        else if (Array.isArray(found)) refused += 1;
-        else failed.push(`${program.name}: ${found}`);
-        if (found !== "accepted" || wrong(program) === null) continue;
+        if (found === "accepted") {accepted += 1;}
+        else if (Array.isArray(found)) {refused += 1;}
+        else {failed.push(`${program.name}: ${found}`);}
+        if (found !== "accepted" || wrong(program) === null) {continue;}
         const small = await least(program, next => { try { return wrong(next) !== null; } catch { return false; } });
         failed.push(`${program.name}: ${wrong(small)}\n${small.source}`);
     }

@@ -10,7 +10,7 @@ export function mapComment(module: string): string { return `//# sourceMappingUR
 export function mapText(folder: string, sources: List<string>, mappings: string): string {
     let paths = "";
     for (let i: uint32 = 0; i < rowCount(sources); i += 1) {
-        if (i !== 0) paths += ", ";
+        if (i !== 0) {paths += ", ";}
         paths += quoted(pathTo(folder, rowAt(sources, i)));
     }
     return `{ "version": 3, "sources": [${paths}], "names": [], "mappings": "${mappings}" }\n`;

@@ -22,11 +22,11 @@ import { Type } from "../tree/type.js";
 
 export function scalarLiteral(value: Scalar): Literal | null {
     const type = plainType(value.kind);
-    if (type === null) return null;
+    if (type === null) {return null;}
     let literal = new Literal(type, value.bits);
     const domain = numeric(value.kind);
-    if (value.kind.same(kindChar)) literal.digits = `${value.bits.word3}`;
-    else if (domain !== null && !floating(domain) && !type.wideInteger()) literal.digits = whole(value.bits, domain);
+    if (value.kind.same(kindChar)) {literal.digits = `${value.bits.word3}`;}
+    else if (domain !== null && !floating(domain) && !type.wideInteger()) {literal.digits = whole(value.bits, domain);}
     return literal;
 }
 
@@ -36,33 +36,33 @@ export function plainType(kind: Kind): Type | null {
         binding.retained = true;
         return binding;
     }
-    if (kind.same(kindString)) return new Type("global::Tsonic.Runtime.Text");
-    if (kind.same(kindAbsence)) return new Type("byte");
-    if (kind.same(kindError)) return errorType();
-    if (kind.same(kindVoid) || kind.same(kindNever)) return new Type("void");
+    if (kind.same(kindString)) {return new Type("global::Tsonic.Runtime.Text");}
+    if (kind.same(kindAbsence)) {return new Type("byte");}
+    if (kind.same(kindError)) {return errorType();}
+    if (kind.same(kindVoid) || kind.same(kindNever)) {return new Type("void");}
     const name = scalarName(kind);
-    if (name === null) return null;
+    if (name === null) {return null;}
     let type = new Type(name);
     type.scalar = true;
     return type;
 }
 
 export function scalarName(kind: Kind): string | null {
-    if (kind.same(kindBoolean)) return "bool";
-    if (kind.same(kindInt8)) return "sbyte";
-    if (kind.same(kindUInt8)) return "byte";
-    if (kind.same(kindInt16)) return "short";
-    if (kind.same(kindUInt16)) return "ushort";
-    if (kind.same(kindInt32)) return "int";
-    if (kind.same(kindUInt32) || kind.same(kindChar)) return "uint";
-    if (kind.same(kindInt64)) return "long";
-    if (kind.same(kindUInt64)) return "ulong";
-    if (kind.same(kindInt128)) return "global::System.Int128";
-    if (kind.same(kindUInt128)) return "global::System.UInt128";
-    if (kind.same(kindFloat16)) return "global::System.Half";
-    if (kind.same(kindBFloat16)) return "global::Tsonic.Runtime.BFloat";
-    if (kind.same(kindFloat32)) return "float";
-    if (kind.same(kindFloat64)) return "double";
+    if (kind.same(kindBoolean)) {return "bool";}
+    if (kind.same(kindInt8)) {return "sbyte";}
+    if (kind.same(kindUInt8)) {return "byte";}
+    if (kind.same(kindInt16)) {return "short";}
+    if (kind.same(kindUInt16)) {return "ushort";}
+    if (kind.same(kindInt32)) {return "int";}
+    if (kind.same(kindUInt32) || kind.same(kindChar)) {return "uint";}
+    if (kind.same(kindInt64)) {return "long";}
+    if (kind.same(kindUInt64)) {return "ulong";}
+    if (kind.same(kindInt128)) {return "global::System.Int128";}
+    if (kind.same(kindUInt128)) {return "global::System.UInt128";}
+    if (kind.same(kindFloat16)) {return "global::System.Half";}
+    if (kind.same(kindBFloat16)) {return "global::Tsonic.Runtime.BFloat";}
+    if (kind.same(kindFloat32)) {return "float";}
+    if (kind.same(kindFloat64)) {return "double";}
     return null;
 }
 
@@ -80,7 +80,7 @@ export function nativeBlock(shapes: Shapes, type: TypeId): boolean {
 // An imported delegate without a closed construction can still own a target.
 export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
     let value = plainType(shapes.program.types.kind(type));
-    if (value !== null && value.keyword === "global::Tsonic.Runtime.Binding") value.retained = nativeBlock(shapes, type);
+    if (value !== null && value.keyword === "global::Tsonic.Runtime.Binding") {value.retained = nativeBlock(shapes, type);}
     return value;
 }
 
@@ -92,7 +92,7 @@ export function prepareShapes(program: Program, selected: Selection, owners: Map
     let used = new Set<string>();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
-        if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) continue;
+        if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) {continue;}
         aggregates.add(calculate(shapes, type, productName(shapes, type, used)));
         indices.replace(i, aggregates.count);
     }
@@ -103,7 +103,7 @@ export function prepareShapes(program: Program, selected: Selection, owners: Map
 
 export function aggregateType(shapes: Shapes, type: TypeId): borrow<Type, shapes> {
     const index = shapes.table.indices.at(type.position);
-    if (index === 0) throw new Error("Expected a closed aggregate layout");
+    if (index === 0) {throw new Error("Expected a closed aggregate layout");}
     return shapes.table.aggregates[index - 1];
 }
 
@@ -121,9 +121,9 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
     let todo: TypeId[] = [type];
     for (let at: uint32 = 0; at < todo.count; at += 1) {
         const part = todo[at];
-        if (!seen.add(part.position)) continue;
+        if (!seen.add(part.position)) {continue;}
         const kind = program.types.kind(part);
-        if (!result.retained && separate(shapes, part)) result.retained = true;
+        if (!result.retained && separate(shapes, part)) {result.retained = true;}
         if (platformOwner(program, part)) {
             result.retained = true;
             result.moveOnly = true;
@@ -137,15 +137,15 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
         if (wide(shapes, part) || identity(program, part) || nativeBlock(shapes, part)) {
             result.retained = true;
             if (produces(kind) || identity(program, part) || blockKind(kind) ||
-                kind.same(kindCallable) || kind.same(kindInterface)) result.moveOnly = true;
-            if (result.moveOnly) break;
+                kind.same(kindCallable) || kind.same(kindInterface)) {result.moveOnly = true;}
+            if (result.moveOnly) {break;}
         } else if (kind.same(kindUnion)) {
-            for (let i: uint32 = 0; i < program.types.memberCount(part); i += 1) todo.add(program.types.member(part, i));
+            for (let i: uint32 = 0; i < program.types.memberCount(part); i += 1) {todo.add(program.types.member(part, i));}
         } else if (ownStruct(program, part)) {
             const fields = fieldRun(program, part);
             for (let i: uint32 = 0; i < fields.count; i += 1) {
                 const field: Field = fieldAt(program, part, i);
-                if (field.content.owned()) todo.add(field.type);
+                if (field.content.owned()) {todo.add(field.type);}
             }
         }
     }
@@ -162,40 +162,40 @@ export function wide(shapes: Shapes, id: TypeId): boolean {
 
 export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     const program: borrow<Program> = shapes.program;
-    if (clrHandle(program, id)) return managedType();
+    if (clrHandle(program, id)) {return managedType();}
     if (opaqueValue(program, id)) {
         const row: borrow<ClassLayout | null> = program.classLayout(id);
-        if (row === null) return null;
+        if (row === null) {return null;}
         const key = row.form.external;
         const external = key === null ? null : shapes.declarations.get(key);
         if (external !== null) {
             const name = qualified(external);
-            if (name === null || program.types.argumentCount(id) !== 0) return null;
+            if (name === null || program.types.argumentCount(id) !== 0) {return null;}
             return new Type("global::" + name);
         }
         const owner = shapes.owners.get(program.site(row.origin).module.position);
-        if (owner === null) return null;
+        if (owner === null) {return null;}
         const name = `${owner}.${className(row.name)}`;
         let args: string[] = [];
         for (let i: uint32 = 0; i < program.types.argumentCount(id); i += 1) {
             const part = elementType(shapes, program.types.argument(id, i));
-            if (part === null || part.view || part.storage() || part.keyword === "void") return null;
+            if (part === null || part.view || part.storage() || part.keyword === "void") {return null;}
             args.add(part.keyword);
         }
         return new Type(args.count === 0 ? name : name + "<" + args.join(", ") + ">");
     }
     const count = inlineCount(program, id);
-    if (count === null && (!nativeHandle(program, id) || program.types.argumentCount(id) !== 1)) return null;
+    if (count === null && (!nativeHandle(program, id) || program.types.argumentCount(id) !== 1)) {return null;}
     const row: borrow<ClassLayout | null> = program.classLayout(id);
-    if (row === null) return null;
+    if (row === null) {return null;}
     const arg = program.types.argument(id, 0);
     const item = elementType(shapes, arg);
     if ((row.form.runtime ?? "") === "pointer.Pointer" && item !== null) {
         return new Type(`RawAddress<${item.keyword}>`);
     }
-    if (item === null || (item.storage() && !backedElement(program, arg, item)) || item.view || item.keyword === "void" || is<Cleanup>(program.cleanup(arg))) return null;
+    if (item === null || (item.storage() && !backedElement(program, arg, item)) || item.view || item.keyword === "void" || is<Cleanup>(program.cleanup(arg))) {return null;}
     const owner = shapes.owners.get(program.site(row.origin).module.position);
-    if (owner === null) return null;
+    if (owner === null) {return null;}
     const storage = count === null ? "" : wide(shapes, id) ? `, ${item.keyword}[]` : `, V${count}<${item.keyword}>`;
     let result = new Type(`${owner}.${className(row.name)}<${item.keyword}${storage}>`);
     result.retained = wide(shapes, id);
@@ -206,7 +206,7 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
 // A file provider can keep an unmanaged descriptor only when its
 // complete physical value has a duplicate and release implementation.
 export function backedElement(program: Program, id: TypeId, type: Type): boolean {
-    if (program.types.kind(id).same(kindArray)) return type.policy === null;
+    if (program.types.kind(id).same(kindArray)) {return type.policy === null;}
     return ownStruct(program, id) && type.copyMethod() && !type.indirect;
 }
 
@@ -220,39 +220,39 @@ export function foreignType(): Type {
 function elementType(shapes: Shapes, type: TypeId): Type | null {
     const program: borrow<Program> = shapes.program;
     const kind = program.types.kind(type);
-    if (kind.same(kindNever)) return new Type("byte");
+    if (kind.same(kindNever)) {return new Type("byte");}
     let part = selectedPlain(shapes, type) ?? handleValue(shapes, type) ?? taskType(shapes, type) ?? sequenceType(shapes, type);
-    if (part === null && platformOwner(program, type)) part = foreignType();
+    if (part === null && platformOwner(program, type)) {part = foreignType();}
     if (part === null) {
-        if (!ownStruct(program, type) && !kind.same(kindUnion)) return null;
+        if (!ownStruct(program, type) && !kind.same(kindUnion)) {return null;}
         part = identity(program, type) ? new Type("global::Tsonic.Runtime.Owner") : aggregateType(shapes, type);
         part.indirect = identity(program, type);
     }
     // A zero-filled matrix duplicates independently allocated zero rows.
-    if (kind.same(kindArray) && part.policy === null) return part;
-    if (wide(shapes, type)) part.policy = type.position;
+    if (kind.same(kindArray) && part.policy === null) {return part;}
+    if (wide(shapes, type)) {part.policy = type.position;}
     if ((part.block || !part.copyMethod() ||
-        (plainType(kind) === null && is<Cleanup>(program.cleanup(type))))) part.policy = type.position;
+        (plainType(kind) === null && is<Cleanup>(program.cleanup(type))))) {part.policy = type.position;}
     return part;
 }
 
 function policy(part: Type): string {
     const id = part.policy;
-    if (id !== null) return `M0.R${id}`;
-    if (part.storage()) return `StoredItems<${part.keyword}>`;
+    if (id !== null) {return `M0.R${id}`;}
+    if (part.storage()) {return `StoredItems<${part.keyword}>`;}
     return `PlainItems<${part.keyword}>`;
 }
 
 export function storage(shapes: Shapes, type: TypeId): boolean {
     const program: borrow<Program> = shapes.program;
-    if (wide(shapes, type) || nativeBlock(shapes, type) || identity(program, type) || platformOwner(program, type)) return true;
-    if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) return false;
+    if (wide(shapes, type) || nativeBlock(shapes, type) || identity(program, type) || platformOwner(program, type)) {return true;}
+    if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) {return false;}
     return aggregateType(shapes, type).retained;
 }
 
 export function taskType(shapes: Shapes, type: TypeId): Type | null {
     const program: borrow<Program> = shapes.program;
-    if (!produces(program.types.kind(type))) return null;
+    if (!produces(program.types.kind(type))) {return null;}
     return workType(shapes, program.types.argument(type, 0), steps(program.types.kind(type)) ? "Cursor" : "Job");
 }
 
@@ -260,13 +260,13 @@ export function taskType(shapes: Shapes, type: TypeId): Type | null {
 export function workType(shapes: Shapes, inner: TypeId, name: string): Type | null {
     const kind = shapes.program.types.kind(inner);
     const part = kind.same(kindVoid) || kind.same(kindNever) ? new Type("global::Tsonic.Runtime.Unit") : elementType(shapes, inner);
-    if (part === null) return null;
+    if (part === null) {return null;}
     const release = policy(part);
     const args = `${part.keyword}, ${release}`;
     const generator = name === "Cursor";
     let result = new Type(generator ? `Cursor<${part.keyword}>` : `${name}<${args}>`);
-    if (generator) result.runner = `Producer<${args}>`;
-    else if (name === "Job") result.runner = `Execution<${args}>`;
+    if (generator) {result.runner = `Producer<${args}>`;}
+    else if (name === "Job") {result.runner = `Execution<${args}>`;}
     if (generator) { result.item = part.keyword; result.itemPolicy = release; }
     result.policy = part.policy;
     result.retained = true;
@@ -283,10 +283,10 @@ export function sequenceType(shapes: Shapes, type: TypeId): Type | null {
 export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean): Type | null {
     const program: borrow<Program> = shapes.program;
     const kind = program.types.kind(type);
-    if (!blockKind(kind) && !kind.same(kindSlice)) return null;
+    if (!blockKind(kind) && !kind.same(kindSlice)) {return null;}
     const element = program.types.argument(type, 0);
     const part = elementType(shapes, element);
-    if (part === null || part.keyword === "void") return null;
+    if (part === null || part.keyword === "void") {return null;}
     const view = kind.same(kindSlice) && !backing;
     const count = kind.same(kindArray) ? program.types.size(program.types.extent(type)) : null;
     const storage = count !== null && shapes.table.placement.at(type.position) === 0 &&
@@ -310,9 +310,9 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
 // Every arm uses the same representation here as it has in an ordinary slot.
 export function armType(shapes: Shapes, arm: TypeId): Type {
     const program: borrow<Program> = shapes.program;
-    if (platformOwner(program, arm)) return foreignType();
+    if (platformOwner(program, arm)) {return foreignType();}
     const plain = selectedPlain(shapes, arm) ?? handleValue(shapes, arm);
-    if (plain !== null) return plain;
+    if (plain !== null) {return plain;}
     return taskType(shapes, arm) ?? sequenceType(shapes, arm) ??
         aggregateType(shapes, arm);
 }
@@ -338,6 +338,6 @@ function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): strin
     // share its declaration space. The runtime is a separate namespace.
     if (name === "M0" || name === "Start" || name === "Data" || name === "ExportCalls" || name === "ProcessCells" ||
         name === "RawLayouts" || name === "RawStorage" || name === "RawAddress" || name === "NativeSymbols" ||
-        name === "Payload" || name === "Storage" || name === "Fields") taken.add(name);
+        name === "Payload" || name === "Storage" || name === "Fields") {taken.add(name);}
     return distinct(className(name), taken);
 }

@@ -57,15 +57,15 @@ export class Search {
             this.demand.asker = position;
             const key = this.demand.key(position);
             if (key.made()) {
-                if (!components(headers, this.demand, position, reports)) return null;
+                if (!components(headers, this.demand, position, reports)) {return null;}
                 continue;
             }
             if (!generic(this.bindings, headers, key.declaration())) {
                 templates.sources.translate(headers, this.demand, key.declaration(), this.constants, reports);
                 continue;
             }
-            if (!templates.require(this.bindings, headers, key.declaration(), reports)) continue;
-            if (!symbolic(this.bindings, headers, key)) return position;
+            if (!templates.require(this.bindings, headers, key.declaration(), reports)) {continue;}
+            if (!symbolic(this.bindings, headers, key)) {return position;}
             this.bonds.define(headers, this.demand, templates.at(key.declaration()), position, reports);
         }
         return null;
@@ -85,10 +85,10 @@ export class Search {
         const proof = templates.at(key.declaration());
         const template: borrow<Template> = node === null ? proof.template(key.declaration()) : proof.operand(node);
         let expansion = new Expansion(template, proof.shared, application.site);
-        if (expansion.reach(headers, key, this.demand, reports) === null) return null;
+        if (expansion.reach(headers, key, this.demand, reports) === null) {return null;}
         const found = expansion.requests();
         let result = createList<EvaluationTarget>();
-        for (let i: uint32 = 0; i < rowCount(found); i += 1) appendRow(result, rowAt(found, i));
+        for (let i: uint32 = 0; i < rowCount(found); i += 1) {appendRow(result, rowAt(found, i));}
         return move(result);
     }
 }

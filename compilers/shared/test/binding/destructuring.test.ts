@@ -4,7 +4,7 @@ import { bound } from "../fixtures/declarations.ts";
 
 function findings(text: string) {
     const { reports, syntax } = bound(text);
-    if (!reports.hasErrors()) return [];
+    if (!reports.hasErrors()) {return [];}
     return reports.rejection(syntax).diagnostics.map((row) => {
         const related = row.related[0];
         return [row.code, text.slice(row.site.start, row.site.end), row.site.start, related === undefined ? null : related.start];
@@ -57,7 +57,7 @@ test("the names of a pattern of a module are names of the module", () => {
     for (const [text, name, second, first] of [
         ["const { a, a } = 1;", "a", 11, 8], ["const { a, b: a } = 1;", "a", 14, 8], ["const a = 1; const [a] = 2;", "a", 20, 6],
         ["const [a] = 2; function a(): void {}", "a", 24, 7],
-    ] as const) assert.deepEqual(findings(text), [["BIND01", name, second, first]], text);
+    ] as const) {assert.deepEqual(findings(text), [["BIND01", name, second, first]], text);}
     const { bindings, syntax } = bound("const { a: b } = 1; const c = a;");
     assert.equal(bindings.value(syntax.child(syntax.child(syntax.file(0).root(), 1), 1)) === null, true);
 });
@@ -68,7 +68,7 @@ test("a default of a module sees the names before it, and everything else the co
     const second = syntax.child(syntax.child(item, 0), 1);
     const early = bindings.value(syntax.child(second, 2));
     const whole = bindings.value(syntax.child(item, 1));
-    if (early === null || whole === null) assert.fail("missing binding");
+    if (early === null || whole === null) {assert.fail("missing binding");}
     assert.equal(early.local()?.position, syntax.child(syntax.child(syntax.child(item, 0), 0), 1).position);
     assert.equal(whole.local(), null);
     assert.equal(whole.slot(), null);

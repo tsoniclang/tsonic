@@ -10,56 +10,56 @@ const marker = /\b(?:unsafe(?:_\w+)?|\w*(?:Unsafe|Untracked)\w*|external_call|ll
 function code(line, state) {
     const result = line.split("");
     for (let i = 0; i < line.length;) {
-        if (!state.quote && line[i] === "#") return result.slice(0, i).join("");
+        if (!state.quote && line[i] === "#") {return result.slice(0, i).join("");}
         if (!state.quote && !"'\"".includes(line[i])) { ++i; continue; }
         const opening = !state.quote;
-        if (opening) state.quote = line.startsWith(line[i].repeat(3), i) ? line[i].repeat(3) : line[i];
+        if (opening) {state.quote = line.startsWith(line[i].repeat(3), i) ? line[i].repeat(3) : line[i];}
         const boundary = line.startsWith(state.quote, i);
         const width = boundary ? state.quote.length : line[i] === "\\" ? 2 : 1;
         result.fill(" ", i, i + width);
         i += width;
-        if (!opening && boundary) state.quote = "";
+        if (!opening && boundary) {state.quote = "";}
     }
-    if (state.quote.length === 1) state.quote = "";
+    if (state.quote.length === 1) {state.quote = "";}
     return result.join("");
 }
 
 // A rule explains which representation is required. Only the boundary check below admits a use.
 function required(path, word) {
-    if (word === "bitcast") return 18;
+    if (word === "bitcast") {return 18;}
     if (word === "external_call") {
-        if (path === "numbers/number.mojo" || path === "numbers/remainder.mojo") return 28;
+        if (path === "numbers/number.mojo" || path === "numbers/remainder.mojo") {return 28;}
         return /^(?:async|sharing)\//.test(path) ? 27 : 21;
     }
-    if (/^unsafe_(?:from_address|address_space_cast|gather|load|store)$|^llvm_intrinsic$/.test(word)) return 21;
-    if (word === "rebind") return 18;
-    if (word === "unsafe_stack_allocation") return 15;
-    if (path === "storage/arm.mojo") return 10;
-    if (path === "collections/map.mojo") return 25;
-    if (path === "storage/object.mojo") return 16;
-    if (/^async\/(inbox|pool|task)\.mojo$/.test(path)) return 17;
-    if (path.startsWith("async/")) return 16;
-    if (/^sharing\/(count|shared)\.mojo$/.test(path)) return 14;
-    if (word === "unsafe_from_utf8") return path === "text/position.mojo" ? 19 : 20;
-    if (word === "unsafe_swap_elements") return 8;
-    if (word === "unsafe_value" || word === "unsafe_take") return 12;
-    if (word === "unsafe_get" || word === "unsafe_subspan") return 11;
-    if (/Origin|_origin_cast|_mut_cast|_ptr/.test(word)) return 7;
-    if (/^unsafe_(?:alloc|free|memcpy|take_pointee|deinit_pointee|write|uninit_length|assume_init|forget)$/.test(word)) return 15;
-    if (/^unsafe_(?:offset|bitcast|dangling)$|^uninitialized$/.test(word)) return 15;
+    if (/^unsafe_(?:from_address|address_space_cast|gather|load|store)$|^llvm_intrinsic$/.test(word)) {return 21;}
+    if (word === "rebind") {return 18;}
+    if (word === "unsafe_stack_allocation") {return 15;}
+    if (path === "storage/arm.mojo") {return 10;}
+    if (path === "collections/map.mojo") {return 25;}
+    if (path === "storage/object.mojo") {return 16;}
+    if (/^async\/(inbox|pool|task)\.mojo$/.test(path)) {return 17;}
+    if (path.startsWith("async/")) {return 16;}
+    if (/^sharing\/(count|shared)\.mojo$/.test(path)) {return 14;}
+    if (word === "unsafe_from_utf8") {return path === "text/position.mojo" ? 19 : 20;}
+    if (word === "unsafe_swap_elements") {return 8;}
+    if (word === "unsafe_value" || word === "unsafe_take") {return 12;}
+    if (word === "unsafe_get" || word === "unsafe_subspan") {return 11;}
+    if (/Origin|_origin_cast|_mut_cast|_ptr/.test(word)) {return 7;}
+    if (/^unsafe_(?:alloc|free|memcpy|take_pointee|deinit_pointee|write|uninit_length|assume_init|forget)$/.test(word)) {return 15;}
+    if (/^unsafe_(?:offset|bitcast|dangling)$|^uninitialized$/.test(word)) {return 15;}
     return null;
 }
 
 // Row 22 is a single projection with an unchanged origin. A matching word alone,
 // or the same function in generated or package code, grants nothing.
 function acknowledgedLine(path, lines, shipped) {
-    if (!shipped || path !== "collections/slice.mojo") return -1;
+    if (!shipped || path !== "collections/slice.mojo") {return -1;}
     const head = "def acknowledgedindex[T: AnyType, o: Origin](view: Span[T, o], at: Int) -> ref[o] T:";
     const start = lines.indexOf(head);
-    if (start < 0 || lines.lastIndexOf(head) !== start) return -1;
+    if (start < 0 || lines.lastIndexOf(head) !== start) {return -1;}
     let body = start + 1;
-    while (lines[body]?.startsWith("    #")) ++body;
-    if (lines[body] !== "    return view.unsafe_get(at)") return -1;
+    while (lines[body]?.startsWith("    #")) {++body;}
+    if (lines[body] !== "    return view.unsafe_get(at)") {return -1;}
     return body;
 }
 
@@ -86,7 +86,7 @@ export async function inspect(root, shipped = false) {
     const results = [];
     for (const file of files) {
         const name = relative(root, file).split(sep).join("/") || file;
-        for (const entry of inventory(name, await readFile(file, "utf8"), shipped)) results.push(entry);
+        for (const entry of inventory(name, await readFile(file, "utf8"), shipped)) {results.push(entry);}
     }
     return results;
 }
@@ -97,12 +97,12 @@ async function list(args) {
         for (const entry of await inspect(root, root === runtime)) {
             const { path, line, column, word, row, status } = entry;
             console.log([root, path, line, column, word, row ?? "unassigned", status].join("\t"));
-            if (status === "blocked") process.exitCode = 1;
+            if (status === "blocked") {process.exitCode = 1;}
         }
     }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await list(process.argv.slice(2));
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {await list(process.argv.slice(2));}
 
 const boundaries = [
     "| Mojo | row 21: device, graphics card, declared C call | as in Rust |",
@@ -119,8 +119,8 @@ export function exceptionsMatch(text) {
 function collect(counts, area, path, source) {
     const lines = source.split(/\r?\n/);
     for (const row of inventory(path, source, area === "runtime")) {
-        if (row.status !== "blocked") continue;
-        if (row.row === null) throw new Error(`Unclassified ${path}:${row.line} ${row.word}`);
+        if (row.status !== "blocked") {continue;}
+        if (row.row === null) {throw new Error(`Unclassified ${path}:${row.line} ${row.word}`);}
         const text = lines[row.line - 1].trim().replaceAll("\t", " ");
         const key = [area, path, row.row, row.word, text].join("\t");
         counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -145,7 +145,7 @@ export async function outstanding(files, packages) {
         const literals = [...source.matchAll(/"([^"\n]*)"/g)].map(m => m[1]);
         collect(counts, "writer", path.split(sep).join("/"), literals.join("\n"));
     }
-    for (const file of files) collect(counts, "output", file.path, file.text);
+    for (const file of files) {collect(counts, "output", file.path, file.text);}
     if (packages) {
         for (const { name: pkg } of await packagePaths(packages)) {
             await directory(counts, "package", join(packages, pkg, "src"), pkg + "/src/");
@@ -155,7 +155,7 @@ export async function outstanding(files, packages) {
     for (const [key, count] of [...counts].sort()) {
         const [area, path, row, word, text] = key.split("\t");
         const file = [area, path, row].join("\t");
-        if (!groups.has(file)) groups.set(file, []);
+        if (!groups.has(file)) {groups.set(file, []);}
         groups.get(file).push([word, text, count]);
     }
     return [...groups].map(([file, sites]) => file + "\t" + JSON.stringify(sites));

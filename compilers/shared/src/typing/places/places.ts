@@ -17,7 +17,7 @@ const fixedBorrow = "A borrow stays at its place and cannot be set to another on
 
 // What is known about a field of a union can come from another member that has a field with this name.
 function possible(context: mut<Context>, row: TypedExpression, fact: TypeId, reports: mut<Reports>): TypeId {
-    if (includes(context.headers.types(), row.type, fact)) return fact;
+    if (includes(context.headers.types(), row.type, fact)) {return fact;}
     const site = context.bindings.syntax().span(row.node);
     const split = partition(context.headers.editTypes(), row.type, fact, reports, site);
     return split === null || context.headers.types().kind(split.matched).same(kindNever) ? row.type : split.matched;
@@ -25,11 +25,11 @@ function possible(context: mut<Context>, row: TypedExpression, fact: TypeId, rep
 
 export function refine(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, reports: mut<Reports>): ExpressionId {
     const fact = context.flow.current(rows, id);
-    if (fact === null) return id;
+    if (fact === null) {return id;}
     const row: TypedExpression = rows.expressions.at(id);
-    if (fact.same(row.type) || !context.headers.types().kind(row.type).same(kindUnion)) return id;
+    if (fact.same(row.type) || !context.headers.types().kind(row.type).same(kindUnion)) {return id;}
     const type = possible(context, row, fact, reports);
-    if (type.same(row.type)) return id;
+    if (type.same(row.type)) {return id;}
     const payload = !context.headers.types().kind(type).same(kindUnion);
     const view = new View(id, payload, rights(context, rows, row));
     return rows.expression(row.node, type, view);
@@ -47,16 +47,16 @@ export function mayLend(meaning: Meaning): boolean {
 // A computed result is writable only through a mutable result loan.
 export function rights(context: Context, rows: TypedRows, value: TypedExpression): Rights {
     const meaning = value.meaning;
-    if (is<ModuleRead>(meaning)) return new Rights(meaning.site, readPassing, false, false);
+    if (is<ModuleRead>(meaning)) {return new Rights(meaning.site, readPassing, false, false);}
     if (is<Read>(meaning)) {
         const local = rows.locals.at(meaning.local);
         return new Rights(local.site, local.content, local.mutable, local.content.owned());
     }
-    if (is<Element>(meaning)) return meaning.rights;
-    if (is<Projection>(meaning)) return meaning.rights;
-    if (is<View>(meaning)) return meaning.rights;
-    if (is<Present>(meaning)) return meaning.access;
-    if (is<Building>(meaning)) return new Rights(value.node, ownedPassing, true, false);
+    if (is<Element>(meaning)) {return meaning.rights;}
+    if (is<Projection>(meaning)) {return meaning.rights;}
+    if (is<View>(meaning)) {return meaning.rights;}
+    if (is<Present>(meaning)) {return meaning.access;}
+    if (is<Building>(meaning)) {return new Rights(value.node, ownedPassing, true, false);}
     if (is<DirectCall | ValueCall>(meaning)) {
         const mode = context.headers.types().resultBinding(calledSignature(rows, meaning)).access;
         return new Rights(value.node, new PassingMode(mode), mode.mutable(), false);
@@ -85,7 +85,7 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
     if (is<Read>(place)) {
         const self = rows.locals.self();
         if (self === null || !self.same(place.local)) {
-            if (access.writable) return true;
+            if (access.writable) {return true;}
             const parameter = rows.locals.isParameter(place.local);
             const code = parameter || access.content.read() ? issueACCESS01 : issueLOCAL02;
             const advice = !parameter && access.content.read() ? fixedBorrow : null;
@@ -95,9 +95,9 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
     }
     if (is<DirectCall>(place) && access.writable) {
         const method = context.bindings.operatorMethod(place.target.declaration);
-        if (method !== null && (method.slot.position === slotIndexMut.position || method.slot.position === slotDerefMut.position)) return true;
+        if (method !== null && (method.slot.position === slotIndexMut.position || method.slot.position === slotDerefMut.position)) {return true;}
     }
-    if (is<Projection | Element>(place) && access.writable) return true;
+    if (is<Projection | Element>(place) && access.writable) {return true;}
     const related = is<Projection | Element>(place) ? syntax.span(access.site) : null;
     reports.report(Finding.hinted(issueFIELD06, site, related, mayLend(place) && access.writable ? calledPlace : null));
     return false;

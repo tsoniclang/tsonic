@@ -10,7 +10,7 @@ export {
 } from "./bridge/os";
 
 export function systemQuery(query: MachineQuery): Capacity | BootTime | Load {
-    if (is<ReadCapacity>(query)) return capacity();
-    if (is<ReadBootTime>(query)) return bootTime();
+    if (is<ReadCapacity>(query)) {return capacity();}
+    if (is<ReadBootTime>(query)) {return bootTime();}
     return load();
 }

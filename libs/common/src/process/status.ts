@@ -41,7 +41,7 @@ export function notifyEnding(owner: Owner, before: boolean, code: int32): int32 
     if (!before) {
         const state = slot<ExitState>(executor, create);
         let guard = state.value.status.lock();
-        if (guard.value.ending) return guard.value.code ?? code;
+        if (guard.value.ending) {return guard.value.code ?? code;}
         guard.value.ending = true;
     }
     owner.ending(before, programStatus() ?? code, pid(), warning, releaseSignal);

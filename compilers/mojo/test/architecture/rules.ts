@@ -8,7 +8,7 @@ const general = ["@base/", "@platform/", "platform/format.ts"];
 export const rules: Rules = {
     folders: ["tree", "runtime", "printer", "layout", "selection", "emit", "project"],
     outside(source, target) {
-        if (source === "layout/release.ts" && target === "@source/facts") return true;
+        if (source === "layout/release.ts" && target === "@source/facts") {return true;}
         const printing = /^(tree|runtime|printer)\//.test(source);
         return (printing ? general : general.concat(program)).some(start => target.startsWith(start));
     },
@@ -30,9 +30,9 @@ export function listing(design: string): Listing {
         const [, space = "", name = ""] = line.match(/^( +)(\S+)/) ?? [];
         path.length = (space.length - 4) / 2;
         const full = [...path, name].join("");
-        if (line.endsWith("(fixtures)")) fixtures.push(full);
+        if (line.endsWith("(fixtures)")) {fixtures.push(full);}
         if (name.endsWith("/")) { path.push(name); folders.push(full); }
-        else (line.endsWith("(not written yet)") ? planned : written).push(full);
+        else {(line.endsWith("(not written yet)") ? planned : written).push(full);}
     }
     const all = [...written, ...planned];
     return { written, planned, fixtures, open: folders.filter(folder => !all.some(file => file.startsWith(folder))) };

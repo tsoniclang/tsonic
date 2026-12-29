@@ -16,7 +16,7 @@ export function failClose() {
 }
 
 export function started(items) {
-    if (items.next().done) throw new Error("Expected a yield before release");
+    if (items.next().done) {throw new Error("Expected a yield before release");}
     return items;
 }
 
@@ -45,8 +45,8 @@ export class B {
 export function size(path) { return path.length; }
 export function join({ data, start, count }) { return data.slice(start, start + count).join("/"); }
 export function mode(name) {
-    if (name === "r") return 1;
-    if (name === "w") return 2;
+    if (name === "r") {return 1;}
+    if (name === "w") {return 2;}
     throw new Error("unknown mode");
 }
 export function stop() { throw new Error("stop"); }
@@ -62,8 +62,8 @@ export function twice(base, key) {
     base[key]();
 }
 export function each(calls) {
-    try { for (const call of calls) call(); }
-    finally { for (let i = calls.length - 1; i >= 0; --i) calls[i].release?.(); }
+    try { for (const call of calls) {call();} }
+    finally { for (let i = calls.length - 1; i >= 0; --i) {calls[i].release?.();} }
 }
 export function map({ data, start, count }, call) {
     try { return data.slice(start, start + count).map(value => call(value)); }
@@ -110,11 +110,11 @@ export class It {
 export class Conn {
     active = true;
     go() {
-        if (!this.active) throw new Error("closed");
+        if (!this.active) {throw new Error("closed");}
         record(1);
     }
     close() {
-        if (!this.active) throw new Error("closed twice");
+        if (!this.active) {throw new Error("closed twice");}
         this.active = false;
         record(10);
     }

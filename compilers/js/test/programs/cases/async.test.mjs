@@ -28,7 +28,7 @@ test("ordinary exits must not discard a live task", () => {
         "export function run(t: owned<Task<int32>>): void {}",
         "function look<T>(x: T): void {} export function run(): void { look<Task<int32>>(save()); }",
         "class Box { @drop end(this: mut<Box>): void { const t = save(); } } export function run(): void { const b = new Box(); }",
-    ]) build(plain + source, { reject: /JS_ASYNC01/ });
+    ]) {build(plain + source, { reject: /JS_ASYNC01/ });}
 });
 
 test("a nested task cannot be a JavaScript result", () => {
@@ -46,7 +46,7 @@ test("only a callable property of the emitted object participates in promise res
         plain + 'export async function run(): Task<Task<int32>> { return save(); }',
         plain + 'export async function* run(): AsyncSequence<Task<int32>> { yield save(); }',
         'class Box { then: () => int32; constructor() { this.then = () => 7; } } export async function run(): Task<Box> { return new Box(); }',
-    ]) build(source, { reject: /JS_ASYNC02/ });
+    ]) {build(source, { reject: /JS_ASYNC02/ });}
     // The interface dispatch slot is $m0. Promise resolution only sees properties named then.
     const view = build(`interface View { then(): int32; }
         class Box implements View { then(): int32 { return 7; } }
@@ -187,8 +187,8 @@ test("a forwarded background task reports each failure exactly once", async () =
     assert.equal(programs.length, 6);
     for (const [name, { source }] of programs) {
         const output = compile({ "main.ts": source });
-        if (name === "forward-return") assert.doesNotMatch(sourceOf(output), /observed\(/);
-        if (name === "forward-storage") assert.match(sourceOf(output), /observed\(/);
+        if (name === "forward-return") {assert.doesNotMatch(sourceOf(output), /observed\(/);}
+        if (name === "forward-storage") {assert.match(sourceOf(output), /observed\(/);}
         reports(output, name === "forward-success" ? 0 : 1);
     }
 });

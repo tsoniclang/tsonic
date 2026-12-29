@@ -30,7 +30,7 @@ function numbered(marks: Uint32Vector): Uint32Vector {
     let result = new Uint32Vector(marks.count());
     let next: uint32 = 0;
     for (let i: uint32 = 0; i < marks.count(); i += 1) {
-        if (marks.at(i) !== 0) next += 1;
+        if (marks.at(i) !== 0) {next += 1;}
         result.append(marks.at(i) === 0 ? 0 : next);
     }
     return move(result);
@@ -38,7 +38,7 @@ function numbered(marks: Uint32Vector): Uint32Vector {
 
 function renumbered<Row>(numbers: Uint32Vector, id: Id<Row>): Id<Row> {
     const number = numbers.at(id.position);
-    if (number === 0) throw new Error("A retained row refers to a removed row");
+    if (number === 0) {throw new Error("A retained row refers to a removed row");}
     return new Id<Row>(number - 1);
 }
 
@@ -82,7 +82,7 @@ export class Renumbering {
     private slot(id: SlotId): SlotId { return renumbered(this.slots, id); }
     private filled(op: Compute | Build): SlotId {
         const result = resultOf(op);
-        if (result === null) throw new Error("An operation without a result");
+        if (result === null) {throw new Error("An operation without a result");}
         return this.slot(result);
     }
 
@@ -95,7 +95,7 @@ export class Renumbering {
 
     private run<Row>(pool: mut<Pool>, numbers: Uint32Vector, run: Run<Row>): Run<Row> {
         let ids = new IdList<Row>();
-        for (let i: uint32 = 0; i < run.count; i += 1) ids.append(renumbered(numbers, this.rows.pool.at(run, i)));
+        for (let i: uint32 = 0; i < run.count; i += 1) {ids.append(renumbered(numbers, this.rows.pool.at(run, i)));}
         return pool.run(ids);
     }
 
@@ -106,10 +106,10 @@ export class Renumbering {
         let ids = new IdList<OperationRow>();
         for (let i: uint32 = 0; i < operations.count(); i += 1) {
             const id = operations.at(i);
-            if (!this.kept.has(id)) continue;
+            if (!this.kept.has(id)) {continue;}
             const first = renumbered(this.operations, id);
             ids.append(first);
-            if (this.kept.width(id) === 2) ids.append(new Id<OperationRow>(first.position + 1));
+            if (this.kept.width(id) === 2) {ids.append(new Id<OperationRow>(first.position + 1));}
         }
         return result.block(ids);
     }
@@ -121,7 +121,7 @@ export class Renumbering {
             const check = row.bound === null ? null : renumbered(this.operations, new Id<OperationRow>(row.bound)).position;
             return new ElementStep(this.value(row.index), row.type, check);
         }
-        if (is<SharedStep>(row)) return new SharedStep(row.name, row.type, this.run(pool, this.members, row.fields));
+        if (is<SharedStep>(row)) {return new SharedStep(row.name, row.type, this.run(pool, this.members, row.fields));}
         return row;
     }
 
@@ -135,16 +135,16 @@ export class Renumbering {
     element(row: NamedElement): NamedElement { return new NamedElement(row.position, this.slot(row.slot)); }
 
     private transfer(op: Transfer): Transfer {
-        if (is<Move>(op)) return new Move(this.slot(op.result), this.place(op.place));
-        if (is<Copy>(op)) return new Copy(this.slot(op.result), this.place(op.place));
-        if (is<Borrow>(op)) return new Borrow(this.slot(op.result), this.place(op.place), op.access, op.view);
-        if (is<Pin>(op)) return new Pin(this.slot(op.result), this.place(op.place));
-        if (is<Unpin>(op)) return new Unpin(this.slot(op.pin));
+        if (is<Move>(op)) {return new Move(this.slot(op.result), this.place(op.place));}
+        if (is<Copy>(op)) {return new Copy(this.slot(op.result), this.place(op.place));}
+        if (is<Borrow>(op)) {return new Borrow(this.slot(op.result), this.place(op.place), op.access, op.view);}
+        if (is<Pin>(op)) {return new Pin(this.slot(op.result), this.place(op.place));}
+        if (is<Unpin>(op)) {return new Unpin(this.slot(op.pin));}
         return new Write(this.place(op.place), this.value(op.value), op.view);
     }
 
     private compute(pool: mut<Pool>, op: Compute): Compute {
-        if (is<Bound>(op)) return new Bound(this.operand(op.index), this.operand(op.length), op.comparison, op.fails, op.acknowledged);
+        if (is<Bound>(op)) {return new Bound(this.operand(op.index), this.operand(op.length), op.comparison, op.fails, op.acknowledged);}
         const result = this.filled(op);
         if (is<Arithmetic>(op)) {
             const pair = new NumericOperation(op.operator, op.domain, op.policy);
@@ -153,8 +153,8 @@ export class Renumbering {
         if (is<Unary>(op)) {
             return new Unary(result, new NumericOperation(op.operator, op.domain, op.policy), this.operand(op.operand));
         }
-        if (is<Compare>(op)) return new Compare(result, op.relation, op.subject, this.operand(op.left), this.operand(op.right));
-        if (is<Not>(op)) return new Not(result, this.operand(op.operand));
+        if (is<Compare>(op)) {return new Compare(result, op.relation, op.subject, this.operand(op.left), this.operand(op.right));}
+        if (is<Not>(op)) {return new Not(result, this.operand(op.operand));}
         if (is<Convert>(op)) {
             return new Convert(result, new NumericConversion(op.from, op.to, op.policy), this.operand(op.operand), op.fails);
         }
@@ -167,21 +167,21 @@ export class Renumbering {
     }
 
     private build(pool: mut<Pool>, op: Build): Build {
-        if (is<Complete>(op)) return new Complete(this.slot(op.object));
+        if (is<Complete>(op)) {return new Complete(this.slot(op.object));}
         const result = this.filled(op);
-        if (is<Begin>(op)) return new Begin(result, op.type);
-        if (is<ArrayFill>(op)) return new ArrayFill(result, op.type);
-        if (is<ArrayBuild>(op)) return new ArrayBuild(result, op.type, this.run(pool, this.taken, op.elements));
-        if (is<Join>(op)) return new Join(result, this.run(pool, this.taken, op.parts));
-        if (is<InterfaceBuild>(op)) return new InterfaceBuild(result, op.delivery, this.slot(op.value), op.access);
-        if (is<Quoted>(op)) return new Quoted(result, op.type, op.quotation);
-        if (is<Widen>(op)) return new Widen(result, op.from, op.to, this.value(op.value));
+        if (is<Begin>(op)) {return new Begin(result, op.type);}
+        if (is<ArrayFill>(op)) {return new ArrayFill(result, op.type);}
+        if (is<ArrayBuild>(op)) {return new ArrayBuild(result, op.type, this.run(pool, this.taken, op.elements));}
+        if (is<Join>(op)) {return new Join(result, this.run(pool, this.taken, op.parts));}
+        if (is<InterfaceBuild>(op)) {return new InterfaceBuild(result, op.delivery, this.slot(op.value), op.access);}
+        if (is<Quoted>(op)) {return new Quoted(result, op.type, op.quotation);}
+        if (is<Widen>(op)) {return new Widen(result, op.from, op.to, this.value(op.value));}
         return new ClosureBuild(result, op.body, this.run(pool, this.captures, op.captures), op.exclusive);
     }
 
     private parts(pool: mut<Pool>, op: Parts): Parts {
-        if (is<Unpack>(op)) return new Unpack(this.slot(op.value), this.run(pool, this.slots, op.parts));
-        if (is<Split>(op)) return new Split(this.slot(op.first), this.slot(op.second), this.slot(op.source), this.operand(op.at), op.fails);
+        if (is<Unpack>(op)) {return new Unpack(this.slot(op.value), this.run(pool, this.slots, op.parts));}
+        if (is<Split>(op)) {return new Split(this.slot(op.first), this.slot(op.second), this.slot(op.source), this.operand(op.at), op.fails);}
         const others = new OtherElements(this.maybe(op.others.skipped), this.maybe(op.others.tail));
         return new UnpackList(this.slot(op.value), this.maybe(op.count), op.width, this.run(pool, this.elements, op.named), others);
     }
@@ -193,9 +193,9 @@ export class Renumbering {
     }
 
     private exit(exit: Exit): Exit {
-        if (is<ReturnExit>(exit)) return new ReturnExit(this.maybe(exit.value));
-        if (is<BreakExit>(exit)) return new BreakExit(renumbered(this.loops, exit.loop));
-        if (is<ContinueExit>(exit)) return new ContinueExit(renumbered(this.loops, exit.loop));
+        if (is<ReturnExit>(exit)) {return new ReturnExit(this.maybe(exit.value));}
+        if (is<BreakExit>(exit)) {return new BreakExit(renumbered(this.loops, exit.loop));}
+        if (is<ContinueExit>(exit)) {return new ContinueExit(renumbered(this.loops, exit.loop));}
         return new ThrowExit(this.value(exit.error));
     }
 
@@ -210,13 +210,13 @@ export class Renumbering {
     }
 
     private item(item: Item): Item {
-        if (is<Element>(item)) return new Element(this.slot(item.at));
-        if (is<Scalar>(item)) return new Scalar(this.slot(item.value));
+        if (is<Element>(item)) {return new Element(this.slot(item.at));}
+        if (is<Scalar>(item)) {return new Scalar(this.slot(item.value));}
         return new Produce(this.slot(item.value), item.waits);
     }
 
     private control(result: mut<BodyRows>, id: OperationId, op: Control): Control {
-        if (is<Scope>(op)) return new Scope(this.scope(op.mark), this.block(result, id, 0));
+        if (is<Scope>(op)) {return new Scope(this.scope(op.mark), this.block(result, id, 0));}
         if (is<Choose>(op)) {
             const yes = this.block(result, id, 0);
             return new Choose(this.operand(op.test), yes, this.block(result, id, 1));
@@ -225,20 +225,20 @@ export class Renumbering {
             const body = this.block(result, id, 0);
             return new Loop(renumbered(this.loops, op.mark), body, this.block(result, id, 1));
         }
-        if (is<Protect>(op)) return this.protect(result, id, op);
-        if (is<Leave>(op)) return new Leave(this.exit(op.exit));
-        if (is<Await>(op)) return new Await(this.maybe(op.result), this.value(op.task));
-        if (is<Background>(op)) return new Background(this.slot(op.value));
-        if (is<Yield>(op)) return new Yield(this.value(op.value));
-        if (!is<Advance>(op)) return op;
+        if (is<Protect>(op)) {return this.protect(result, id, op);}
+        if (is<Leave>(op)) {return new Leave(this.exit(op.exit));}
+        if (is<Await>(op)) {return new Await(this.maybe(op.result), this.value(op.task));}
+        if (is<Background>(op)) {return new Background(this.slot(op.value));}
+        if (is<Yield>(op)) {return new Yield(this.value(op.value));}
+        if (!is<Advance>(op)) {return op;}
         return new Advance(this.slot(op.source), this.item(op.item), this.block(result, id, 0));
     }
 
     operation(result: mut<BodyRows>, id: OperationId, op: Operation): Operation {
-        if (is<Transfer>(op)) return this.transfer(op);
-        if (is<Compute>(op)) return this.compute(result.pool, op);
-        if (is<Build>(op)) return this.build(result.pool, op);
-        if (is<Parts>(op)) return this.parts(result.pool, op);
+        if (is<Transfer>(op)) {return this.transfer(op);}
+        if (is<Compute>(op)) {return this.compute(result.pool, op);}
+        if (is<Build>(op)) {return this.build(result.pool, op);}
+        if (is<Parts>(op)) {return this.parts(result.pool, op);}
         return is<Call>(op) ? this.call(result.pool, op) : this.control(result, id, op);
     }
 }

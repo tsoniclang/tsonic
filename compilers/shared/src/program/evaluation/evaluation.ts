@@ -84,7 +84,7 @@ export class Running {
 
 export function current(machine: Machine, source: Evaluation): NodeId {
     const id = machine.current;
-    if (id === null) throw new Error("Expected a suspended read");
+    if (id === null) {throw new Error("Expected a suspended read");}
     const code = codeOf(source, machine.frame().code);
     return code.body.rows.operations.at(id).origin.node;
 }

@@ -11,9 +11,9 @@ function operation(text: string, ...rows: ReturnType<typeof overlaps>[]) {
     const places: string[] = [];
     let parameter = "";
     for (const { subject, position } of rows) {
-        if (subject === "input") parameter = ", { x: native(" + call + ") }";
+        if (subject === "input") {parameter = ", { x: native(" + call + ") }";}
         else {
-            while (places.length < position) places.push("null");
+            while (places.length < position) {places.push("null");}
             places[position] = call;
         }
     }
@@ -27,7 +27,7 @@ function operation(text: string, ...rows: ReturnType<typeof overlaps>[]) {
     assert.ok(admitAttributes(bindings, reports));
     const headers = resolveHeaders(bindings, reports);
     assert.ok(headers, text);
-    if (reports.hasErrors()) return reports.rejection(bindings.syntax()).diagnostics.map(row => row.code);
+    if (reports.hasErrors()) {return reports.rejection(bindings.syntax()).diagnostics.map(row => row.code);}
     assert.ok(headers.finishDomains(bindings, reports) && headers.finishStorage(bindings, reports));
     return headers.publish(reports).refusal(bindings.declarationAt(bindings.count() - 1));
 }

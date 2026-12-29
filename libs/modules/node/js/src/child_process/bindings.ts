@@ -38,7 +38,7 @@ export async function execFileNative(file: string, args: owned<string[]>, option
     return readNativeExecFileOutcome(result);
 }
 export function spawnSyncProcess(file: string, args: Slice<string>, options: NativeOptions, input: uint8[] | null): NativeSpawnSyncOutcome {
-    if (input === null) return readNativeSpawnSyncOutcome(jsSpawnSyncProcess(file, args, sendNativeOptions(options)));
+    if (input === null) {return readNativeSpawnSyncOutcome(jsSpawnSyncProcess(file, args, sendNativeOptions(options)));}
     return readNativeSpawnSyncOutcome(jsSpawnSyncProcess(file, args, sendNativeOptions(options), input));
 }
 export async function waitChild(completion: ChildCompletion): Task<NativeWaitOutcome> {
@@ -65,17 +65,17 @@ function sendEnvironmentEntry(item: EnvironmentEntry): HostEnvironmentEntry {
 function sendEnvironmentEntryList(items: EnvironmentEntry[]): HostEnvironmentEntry[] {
     let result: HostEnvironmentEntry[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(sendEnvironmentEntry(item));
+    for (const item of items) {result.push(sendEnvironmentEntry(item));}
     return move(result);
 }
 
 function sendEnvironmentEntryListOrNull(item: EnvironmentEntry[] | null): HostEnvironment | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return new HostEnvironment(sendEnvironmentEntryList(item));
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 
@@ -98,7 +98,7 @@ function sendNativeOptions(item: NativeOptions): HostNativeOptions {
 }
 
 function readInt32OrNull(item: float64 | null): int32 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return int32From(item);
 }
 

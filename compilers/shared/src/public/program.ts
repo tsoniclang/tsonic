@@ -35,7 +35,7 @@ export function moduleRows(program: Program): List<ModuleRow> {
     for (let position: uint32 = 0; position < program.rows.modules.count(); position += 1) {
         const module = program.rows.modules.at(new Id<ModuleKey>(position));
         // A project does not have the source of the language.
-        if (!module.language()) appendRow(result, new ModuleRow(module));
+        if (!module.language()) {appendRow(result, new ModuleRow(module));}
     }
     return move(result);
 }

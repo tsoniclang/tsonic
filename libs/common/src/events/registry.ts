@@ -50,16 +50,16 @@ class Handler {
 
     invoke(n: int32, event: Warning | null, nested: boolean): boolean {
         if (this.busy.load()) {
-            if (nested) return false;
+            if (nested) {return false;}
             throw new Error("Recursive listener invocation");
         }
         this.busy.store(true);
         try {
             if (event === null) {
-                if (this.number === null) throw new Error("Expected numeric listener");
+                if (this.number === null) {throw new Error("Expected numeric listener");}
                 this.number(n);
             } else {
-                if (this.notice === null) throw new Error("Expected notice listener");
+                if (this.notice === null) {throw new Error("Expected notice listener");}
                 this.notice(event.message, event.name, event.code, event.detail);
             }
             return true;
@@ -97,13 +97,13 @@ export class Ticket implements Clone {
     // The signal lease, if any, passes to the caller once.
     detach(): int32 | null {
         const state = this.state.upgrade();
-        if (state === null) return null;
+        if (state === null) {return null;}
         let removed: Rc<Entry<Handler>> | null = null;
         {
             let guard = state.value.lock();
             removed = guard.value.listeners.remove(this.id);
         }
-        if (removed === null) return null;
+        if (removed === null) {return null;}
         return removed.value.handler.signal;
     }
 }
@@ -124,7 +124,7 @@ export class Owner implements Clone {
         let id: uint64 = 0;
         {
             let guard = this.state.value.lock();
-            if (guard.value.closed) throw new Error("Event owner has ended");
+            if (guard.value.closed) {throw new Error("Event owner has ended");}
             id = guard.value.listeners.append(new Handler(channel, signal, move(number), move(notice)));
         }
         return new Ticket(this.state.downgrade(), id);
@@ -152,8 +152,8 @@ export class Owner implements Clone {
 
     privateKey(): int64 {
         let guard = this.state.value.lock();
-        if (guard.value.closed) throw new Error("Event owner has ended");
-        if (guard.value.lastKey === 9223372036854775807) throw new Error("Private channel limit reached");
+        if (guard.value.closed) {throw new Error("Event owner has ended");}
+        if (guard.value.lastKey === 9223372036854775807) {throw new Error("Private channel limit reached");}
         guard.value.lastKey += 1;
         return guard.value.lastKey;
     }
@@ -171,23 +171,23 @@ export class Owner implements Clone {
         let called = false;
         const entries = this.snapshot();
         for (const entry of entries.value) {
-            if (entry.value.id.load() === 0 || entry.value.handler.channel !== channel) continue;
-            if (entry.value.handler.invoke(code, notice, nested)) called = true;
+            if (entry.value.id.load() === 0 || entry.value.handler.channel !== channel) {continue;}
+            if (entry.value.handler.invoke(code, notice, nested)) {called = true;}
         }
         return called;
     }
 
     uncaught(message: string, task: boolean): boolean {
         const value = new Warning(message, "", null, null);
-        if (task && this.deliver("task", 0, value, false)) return true;
+        if (task && this.deliver("task", 0, value, false)) {return true;}
         return this.deliver("failure", 0, value, false);
     }
 
     offer(error: owned<Error>, task: boolean): void {
         let report = move(error);
-        if (!claim(report)) throw move(report);
+        if (!claim(report)) {throw move(report);}
         try {
-            if (this.uncaught(report.message, task)) return;
+            if (this.uncaught(report.message, task)) {return;}
         } catch (failure) {
             let replacement = move(failure);
             claim(replacement);
@@ -226,16 +226,16 @@ export class Owner implements Clone {
 
     enqueue(warning: Warning): boolean {
         let guard = this.state.value.lock();
-        if (guard.value.closed) throw new Error("Event owner has ended");
+        if (guard.value.closed) {throw new Error("Event owner has ended");}
         guard.value.queue.push(warning);
-        if (guard.value.scheduled) return false;
+        if (guard.value.scheduled) {return false;}
         guard.value.scheduled = true;
         return true;
     }
 
     private pending(): Warning | null {
         let guard = this.state.value.lock();
-        if (!guard.value.queue.hasValue()) return null;
+        if (!guard.value.queue.hasValue()) {return null;}
         return guard.value.queue.take();
     }
 
@@ -248,7 +248,7 @@ export class Owner implements Clone {
         try {
             while (true) {
                 const item = this.pending();
-                if (item === null) return;
+                if (item === null) {return;}
                 write(item.line(pid));
                 this.guarded("warning", 0, item);
             }
@@ -257,10 +257,10 @@ export class Owner implements Clone {
 
     ending(before: boolean, code: int32, pid: int32, write: (text: string) => void,
         release: (number: int32) => void): void {
-        if (before) this.flush(pid, write);
+        if (before) {this.flush(pid, write);}
         try { this.deliver(before ? "before" : "exit", code, null, false); }
         finally {
-            if (!before) this.close(release);
+            if (!before) {this.close(release);}
         }
     }
 
@@ -275,7 +275,7 @@ export class Owner implements Clone {
         }
         for (const entry of entries) {
             const number = entry.value.handler.signal;
-            if (number !== null) release(number);
+            if (number !== null) {release(number);}
         }
     }
 }

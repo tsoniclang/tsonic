@@ -18,7 +18,7 @@ export class Suppliers {
     carriesJob(body: uint32, slot: SlotId): boolean { return this.graph.carriesJob(body, slot); }
 
     resolve(program: Program, selection: Selection, body: uint32, value: Taken): List<Supplier> | null {
-        if (body >= selection.bodies.count || !selection.index.body(body)) return null;
+        if (body >= selection.bodies.count || !selection.index.body(body)) {return null;}
         return this.graph.resolve(program, body, value);
     }
 }

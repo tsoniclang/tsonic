@@ -220,7 +220,7 @@ export declare class Point implements Copy {
     for (const native of [
         `export class Point { ${body} ${ordinary} ${fixed} }`,
         `class Point { ${ordinary} } class Local { ${body} ${fixed} } export { Local as Point };`,
-    ]) exercise(make(native, { names: ["run"] }), "assert.equal(api.run(), 730);");
+    ]) {exercise(make(native, { names: ["run"] }), "assert.equal(api.run(), 730);");}
 });
 
 test("an owner of a native file holds values of the program, moves, and supplies an interface", () => {

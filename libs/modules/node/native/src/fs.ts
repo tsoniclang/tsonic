@@ -149,7 +149,7 @@ function* directory(path: owned<string>, recursive: owned<boolean>): Sequence<Di
     let walk = new Walk(path, recursive);
     while (true) {
         const parent = walk.next();
-        if (parent === null) break;
+        if (parent === null) {break;}
         const folder = walk.path(parent);
         let page = directoryPage(folder);
         const names = page.takeNames();
@@ -169,7 +169,7 @@ export function readdirEntriesSync(path: string): Dirent[] {
 
 export function readdirEntriesSync(path: string, options: ReadDirectoryEntriesOptions): Dirent[] {
     let result: Dirent[] = [];
-    for (const entry of directory(path, options.recursive ?? false)) result.push(move(entry));
+    for (const entry of directory(path, options.recursive ?? false)) {result.push(move(entry));}
     return move(result);
 }
 
@@ -177,7 +177,7 @@ function paths(walk: owned<Walk>, exclude: string[] | null): string[] {
     let result: string[] = [];
     while (true) {
         const parent = walk.next();
-        if (parent === null) break;
+        if (parent === null) {break;}
         let kinds: uint8[] = [];
         let names: string[] = [];
         try {
@@ -185,20 +185,20 @@ function paths(walk: owned<Walk>, exclude: string[] | null): string[] {
             names = page.takeNames();
             kinds = page.takeKinds();
         } catch (error) {
-            if (walk.ignore(error)) continue;
+            if (walk.ignore(error)) {continue;}
             throw move(error);
         }
-        if (walk.rootMatch(parent)) result.push(parent.isEmpty() ? "." : parent);
+        if (walk.rootMatch(parent)) {result.push(parent.isEmpty() ? "." : parent);}
         for (let j: uint32 = 0; j < names.len(); j += 1) {
             const name = walk.include(parent, names[j], kinds[j], exclude);
-            if (name !== null) result.push(name);
+            if (name !== null) {result.push(name);}
         }
     }
     return move(result);
 }
 
 export function readdirSync(path: string, options: ReadDirectoryOptions): string[] {
-    if (!(options.recursive ?? false)) return listFolder(path);
+    if (!(options.recursive ?? false)) {return listFolder(path);}
     return paths(new Walk(path, true), null);
 }
 

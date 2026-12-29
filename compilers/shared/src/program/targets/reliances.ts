@@ -68,16 +68,16 @@ export function reliedMethods(bindings: Bindings, headers: Headers, layouts: Lay
     let methods = createList<InstanceKey>();
     const parts = new Reliance(headers, layouts, type, send);
     for (let position: uint32 = 0; position < parts.count(); position += 1) {
-        if (!parts.checks(position)) continue;
+        if (!parts.checks(position)) {continue;}
         const part = parts.at(position);
         const owner = types.nominalOwner(part).position;
         for (let member = owner + 1; member < syntax.definitionCount() && syntax.belongsTo(member, owner); member += 1) {
             const id = bindings.declarationAt(member);
             const access = headers.receiverAccess(id);
-            if (access === null || (!parts.whole(position) && !access.read())) continue;
+            if (access === null || (!parts.whole(position) && !access.read())) {continue;}
             // What a function of a library does with threads is stated about its class.
             const header = headers.at(id);
-            if (is<CallableHeader>(header) && header.external !== null) continue;
+            if (is<CallableHeader>(header) && header.external !== null) {continue;}
             const receiver = bindings.typeCount(id) === 0 ? part : declaredOwner(bindings, headers, id);
             appendRow(methods, new InstanceKey(id, receiver, noArguments, null));
         }

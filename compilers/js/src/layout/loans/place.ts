@@ -20,28 +20,28 @@ export function temporary(rows: Body, id: SlotId): boolean {
 }
 
 export function changesElements(operation: MachineOp): boolean {
-    if (is<ListAction>(operation)) return !is<Len>(operation.action);
+    if (is<ListAction>(operation)) {return !is<Len>(operation.action);}
     return is<SliceAction>(operation) && is<PartToChange>(operation.action);
 }
 
 // A built-in uses its mutable receiver here. It never passes the
 // receiver address to a Tsonic callee. Keep the place, including its key.
 function receiver(rows: Body, operation: Operation): SlotId | null {
-    if (!is<Call>(operation)) return null;
+    if (!is<Call>(operation)) {return null;}
     const target = operation.target;
     if (is<MachineTarget>(target)) {
-        if (!is<ReplaceValue>(target.operation) && !changesElements(target.operation)) return null;
-    } else return null;
+        if (!is<ReplaceValue>(target.operation) && !changesElements(target.operation)) {return null;}
+    } else {return null;}
     const loan = rows.taken(rows.at(operation.inputs, 0));
-    if (!is<Id<Slot>>(loan)) throw new Error("Expected a loan");
+    if (!is<Id<Slot>>(loan)) {throw new Error("Expected a loan");}
     return loan;
 }
 
 // Only a whole-place replacement writes the root binding itself.
 export function replacedBy(rows: Body, operation: Operation): SlotId | null {
-    if (!is<Call>(operation)) return null;
+    if (!is<Call>(operation)) {return null;}
     const target = operation.target;
-    if (!is<MachineTarget>(target) || !is<ReplaceValue>(target.operation)) return null;
+    if (!is<MachineTarget>(target) || !is<ReplaceValue>(target.operation)) {return null;}
     return receiver(rows, operation);
 }
 
@@ -62,17 +62,17 @@ export class PlaceLoans {
             const local = receiver(rows, operation);
             for (let input: uint32 = 0; input < inputs.count; input += 1) {
                 const read = code.use(code.at(inputs, input));
-                if (!read.action.same(useTake)) continue;
+                if (!read.action.same(useTake)) {continue;}
                 const slot = inputSlot(code, read);
-                if (slot !== null && (local === null || !local.same(slot))) taken.replace(slot.position, 1);
+                if (slot !== null && (local === null || !local.same(slot))) {taken.replace(slot.position, 1);}
             }
             const result = resultOf(operation);
-            if (result !== null) add(writes, result);
+            if (result !== null) {add(writes, result);}
             if (is<Write>(operation)) {
                 const root = wholeSlot(rows, operation.place);
-                if (root !== null) add(writes, root);
+                if (root !== null) {add(writes, root);}
             } else if (is<Borrow>(operation) && operation.access.mutable()) {
-                if (temporary(rows, operation.result)) this.places.replace(operation.result.position, operation.place.position + 1);
+                if (temporary(rows, operation.result)) {this.places.replace(operation.result.position, operation.place.position + 1);}
                 // Another loan is made from this one.
                 passOn(rows, operation.place, taken);
             } else if (is<ClosureBuild>(operation)) {
@@ -81,7 +81,7 @@ export class PlaceLoans {
                 }
             }
         }
-        for (let slot: uint32 = 0; slot < count; slot += 1) if (writes.at(slot) !== 1 || taken.at(slot) !== 0) this.places.replace(slot, 0);
+        for (let slot: uint32 = 0; slot < count; slot += 1) {if (writes.at(slot) !== 1 || taken.at(slot) !== 0) {this.places.replace(slot, 0);}}
     }
 
     // The place that the loan in the slot names, or null if the slot is something else.
@@ -98,5 +98,5 @@ function add(writes: mut<Uint32Vector>, slot: SlotId): void {
 
 function passOn(rows: Body, id: PlaceId, taken: mut<Uint32Vector>): void {
     const root = rows.place(id).root;
-    if (is<Id<Slot>>(root)) taken.replace(root.position, 1);
+    if (is<Id<Slot>>(root)) {taken.replace(root.position, 1);}
 }

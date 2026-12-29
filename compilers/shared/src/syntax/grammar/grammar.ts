@@ -80,9 +80,9 @@ export function readPointedName(scanner: mut<Scanner>, reports: mut<Reports>, pr
     const span = scanner.span();
     const decoded = scanner.decodedName();
     const space = scanner.spelling();
-    if (!scanner.scan(reports)) return null;
-    if (!scanner.kind().same(tokenDot)) return new WrittenName(span, decoded);
-    if (!scanner.scan(reports)) return null;
+    if (!scanner.scan(reports)) {return null;}
+    if (!scanner.kind().same(tokenDot)) {return new WrittenName(span, decoded);}
+    if (!scanner.scan(reports)) {return null;}
     if (!word(scanner.kind())) {
         failure(scanner, reports, "BindingName", production);
         return null;
@@ -96,7 +96,7 @@ export function readPointedName(scanner: mut<Scanner>, reports: mut<Reports>, pr
 }
 
 export function memberBinding(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
-    if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "BindingName");
+    if (!word(scanner.kind())) {return failure(scanner, reports, "BindingName", "BindingName");}
     events.text(bindingNameRole, scanner.span(), scanner.decodedName());
     return scanner.scan(reports);
 }
@@ -105,11 +105,11 @@ export function memberBinding(scanner: mut<Scanner>, events: mut<Completions>, r
 export function selection(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     const receiver = events.at(events.count() - 1);
     const first = events.count() - receiver.width;
-    if (!reports.admitNodes(chargeExpression, 2, scanner.span()) || !scanner.scan(reports)) return false;
+    if (!reports.admitNodes(chargeExpression, 2, scanner.span()) || !scanner.scan(reports)) {return false;}
     const finish = scanner.end();
-    if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "Expression");
+    if (!word(scanner.kind())) {return failure(scanner, reports, "BindingName", "Expression");}
     events.text(memberNameRole, scanner.span(), scanner.decodedName());
-    if (!scanner.scan(reports)) return false;
+    if (!scanner.scan(reports)) {return false;}
     const parts = new Children(events, first);
     const data = new Member(parts.at(0), parts.at(1));
     events.close(data, scanner.range(receiver.span.start(), finish), first);
@@ -138,7 +138,7 @@ function rejected(scanner: Scanner, reports: mut<Reports>, production: Productio
 
 export function failure(scanner: Scanner, reports: mut<Reports>, expected: Expectation, production: Production): boolean {
     const kind = scanner.kind();
-    if (kind.same(tokenOther)) return rejected(scanner, reports, production, expected);
+    if (kind.same(tokenOther)) {return rejected(scanner, reports, production, expected);}
     if (!kind.same(tokenError)) {
         const instead = otherForm(scanner, expected, production);
         reports.report(instead === null ? Finding.difference(issueSYN03, scanner.span(), null, expected, found(scanner))
@@ -148,10 +148,10 @@ export function failure(scanner: Scanner, reports: mut<Reports>, expected: Expec
 }
 
 export function binding(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
-    if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "BindingName");
+    if (!word(scanner.kind())) {return failure(scanner, reports, "BindingName", "BindingName");}
     const name = scanner.span();
     if (reserved(scanner)) {
-        if (reports.report(Finding.expectedName(issueSYN05, name, null, "BindingName", scanner.spelling()))) scanner.scan(reports);
+        if (reports.report(Finding.expectedName(issueSYN05, name, null, "BindingName", scanner.spelling()))) {scanner.scan(reports);}
         return false;
     }
     events.text(bindingNameRole, name, scanner.decodedName());

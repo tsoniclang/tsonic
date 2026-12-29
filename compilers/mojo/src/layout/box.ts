@@ -12,7 +12,7 @@ export function placesOf(count: uint32, contents: TypeContents): Graph {
         const type = new Id<TypeRow>(position);
         for (let cursor = contents.first(type); cursor !== 0; cursor = contents.next(cursor)) {
             const edge = contents.edge(cursor);
-            if (edge.inline) graph.connect(edge.type.position, position);
+            if (edge.inline) {graph.connect(edge.type.position, position);}
         }
     }
     return move(graph);

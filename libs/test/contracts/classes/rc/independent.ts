@@ -8,8 +8,8 @@ class Claims implements ThreadBound {
     constructor() { this.n = enclose<uint32>(1); }
     retain(): boolean {
         const n: uint32 = unsafe(() => inspect(this.n));
-        if (n === 0) return false;
-        if (n === 4294967295) throw new Error("Count");
+        if (n === 0) {return false;}
+        if (n === 4294967295) {throw new Error("Count");}
         replace(unsafe(() => access(this.n)), n + 1);
         return true;
     }
@@ -28,7 +28,7 @@ import { operators } from "lang:arithmetic";
 class Ticket implements Clone {
     private readonly claims: borrow<Claims, claims>;
     constructor(claims: Claims) {
-        if (!claims.retain()) throw new Error("Closed");
+        if (!claims.retain()) {throw new Error("Closed");}
         this.claims = claims;
     }
     [operators.clone](this: Ticket): origins<Ticket, claims> {
@@ -41,7 +41,7 @@ export function main(): void {
     {
         const first = new Ticket(root);
         const second = first.clone();
-        if (root.release()) throw new Error("Early end");
+        if (root.release()) {throw new Error("Early end");}
     }
-    if (root.retain()) throw new Error("Reopened");
+    if (root.retain()) {throw new Error("Reopened");}
 }

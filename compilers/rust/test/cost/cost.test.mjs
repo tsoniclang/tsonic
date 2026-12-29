@@ -60,7 +60,7 @@ function compile(group, selected) {
     const controls = group === "waits" ? readFileSync(file("waits/main.ts"), "utf8") : "";
     const input = sharedCost(group + ".ts") + "\n" + controls;
     api.addModule(source, "project", "main.ts", Buffer.from(input));
-    if (group === "waits") clock(source);
+    if (group === "waits") {clock(source);}
     api.addRoot(source, "project", "main.ts");
     const result = api.checkSource(source);
     assert.ok(result.program, JSON.stringify(result.diagnostics));
@@ -68,7 +68,7 @@ function compile(group, selected) {
     const names = [];
     api.programEntries(result.program).forEach((entry, index) => {
         names.push(entry.name);
-        if (selected.includes(entry.name)) api.selectEntry(options, index);
+        if (selected.includes(entry.name)) {api.selectEntry(options, index);}
     });
     assert.deepEqual(names.sort(), Object.keys(pairs[group]).sort());
     if (group === "waits" && selected.some(name => turns[name] > 0)) {
@@ -208,7 +208,7 @@ for (const group of Object.keys(pairs)) {
             const timing = name + " " + hand + " ns by hand, " + emitted + " ns generated, median " + ratio + ", ratios " + ratios.join(", ");
             context.diagnostic(pending === undefined ? timing : timing + ", pending " + pending);
             const limit = limits[name] ?? 1.1;
-            if (pending === undefined && ratio > limit) defects.push(name + " ratio " + ratio);
+            if (pending === undefined && ratio > limit) {defects.push(name + " ratio " + ratio);}
         }
         assert.deepEqual(defects, []);
     });

@@ -64,7 +64,7 @@ export class Server {
 
     address(): AddressInfo | null { return addressInfo(serverAddressFields(this.handle.native())); }
     async closed(): Task<void> {
-        if (!this.handle.isOpen()) return;
+        if (!this.handle.isOpen()) {return;}
         const wait = new CloseWait();
         const signal = wait.ready.clone();
         await wait.wait(this.onClose(move((): void => { signal.wake(); })));
@@ -406,7 +406,7 @@ function taskSink(native: NodeSocket, handler: owned<() => Task<void>>): origins
 }
 
 function checkPath(path: string): void {
-    if (path.isEmpty()) throw new Error("ERR_INVALID_ARG_VALUE: The path must not be empty");
+    if (path.isEmpty()) {throw new Error("ERR_INVALID_ARG_VALUE: The path must not be empty");}
 }
 
 function validateConnect(options: ConnectOptions): void {
@@ -545,10 +545,10 @@ export function getDefaultAutoSelectFamilyAttemptTimeout(): uint32 {
     return uint32(nodeGetDefaultAutoSelectFamilyAttemptTimeout());
 }
 export function setDefaultAutoSelectFamilyAttemptTimeout(milliseconds: uint32): void {
-    if (milliseconds < 1) throw new Error("ERR_OUT_OF_RANGE: The autoSelectFamilyAttemptTimeout must be at least 1");
+    if (milliseconds < 1) {throw new Error("ERR_OUT_OF_RANGE: The autoSelectFamilyAttemptTimeout must be at least 1");}
     nodeSetDefaultAutoSelectFamilyAttemptTimeout(float64(milliseconds));
 }
 
 function destroySocket(socket: NodeSocket): void {
-    if (!socket.destroyed()) socket.destroy();
+    if (!socket.destroyed()) {socket.destroy();}
 }

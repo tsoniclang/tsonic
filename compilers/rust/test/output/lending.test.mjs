@@ -258,7 +258,7 @@ ${body}`;
     assert.equal(missing.diagnostic.code, "RUST_LINK");
     assert.deepEqual(missing.diagnostic.site, { instance: "project", source: "main.ts", start: entry.indexOf("unit(") });
     api.linkFunction(options, "native#unit", "crate::unit");
-    for (let i = 0; i < 3; i++) api.linkValue(options, "direct");
+    for (let i = 0; i < 3; i++) {api.linkValue(options, "direct");}
     api.linkNeeds(options, "none", null, null, "safe");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
@@ -281,7 +281,7 @@ test("a native reader uses the verified field through a second argument call", (
 export function run(s: string): uint32 { const o = new Reader(s); return o.read(); }`);
         // For an escaping result the verifier already borrowed the field.
         // Do not turn that loan into one of an intermediate owned copy.
-        if (result.startsWith("borrow")) assert.match(text, /-> \*const tsonic_runtime::Text/);
+        if (result.startsWith("borrow")) {assert.match(text, /-> \*const tsonic_runtime::Text/);}
         const direct = !expression.startsWith("copy(");
         assert.equal(/(?: = &\(\*self\)\.source;|external_\d+\(&\(\*self\)\.source,)/.test(text), direct, expression);
         assert.equal(/Clone::clone\(.*\.source\)/.test(text), !direct, expression);
@@ -346,7 +346,7 @@ export function twice(s: string): string { let result = s; ${update}; return res
         const join = text.match(/tsonic_runtime::template\(format_args!\("\{\}\{\}", (value(?:_\d+)?), (value(?:_\d+)?)\)\)/);
         assert.ok(join, text);
         assert.notEqual(join[1], join[2]);
-        for (const input of join.slice(1)) assert.match(text.slice(0, join.index), new RegExp(input + " = [^;]*Clone::clone"));
+        for (const input of join.slice(1)) {assert.match(text.slice(0, join.index), new RegExp(input + " = [^;]*Clone::clone"));}
         assert.doesNotMatch(text, /words::extend|mem::swap/);
     }
 });

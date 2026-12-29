@@ -8,7 +8,7 @@ function write(text: string): void { writeStandard(2, text); }
 
 export function queueWarning(message: string, name: string, code: string | null, detail: string | null): void {
     const owner = eventOwner();
-    if (!owner.enqueue(new Warning(message, name, code, detail))) return;
+    if (!owner.enqueue(new Warning(message, name, code, detail))) {return;}
     try {
         const active = owner.clone();
         setImmediate(move((): void => { active.flush(pid(), write); }));

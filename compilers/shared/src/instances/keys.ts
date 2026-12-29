@@ -38,7 +38,7 @@ export class Keys {
         const quotes = key.quotes;
         const definition = this.families.lookup(definitionOf(key), receiver(key));
         const family = definition === null || quotes === null ? definition : this.quoted.lookup(definition, quotes.position);
-        if (family === null) return null;
+        if (family === null) {return null;}
         const position = this.instances.lookup(family, key.actuals.domain);
         return position === null ? null : new Id<InstanceKey>(position);
     }
@@ -50,7 +50,7 @@ export class Keys {
         const quotes = key.quotes;
         const next = this.families.count() + this.quoted.count();
         const definition = this.families.insert(definitionOf(key), receiver(key), next) ?? next;
-        if (quotes === null) return definition;
+        if (quotes === null) {return definition;}
         const inner = this.families.count() + this.quoted.count();
         return this.quoted.insert(definition, quotes.position, inner) ?? inner;
     }
@@ -59,7 +59,7 @@ export class Keys {
         const family = this.family(key);
         const position = this.order.count();
         const known = this.instances.insert(family, key.actuals.domain, position);
-        if (known !== null) return new Id<InstanceKey>(known);
+        if (known !== null) {return new Id<InstanceKey>(known);}
         return this.order.add(key);
     }
 }

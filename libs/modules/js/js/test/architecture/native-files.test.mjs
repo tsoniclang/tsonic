@@ -8,10 +8,10 @@ const read = path => JSON.parse(readFileSync(resolve(root, path), "utf8"));
 const library = read("package.json");
 const lock = read("package-lock.json");
 assert.deepEqual(library.files, ["src", "tsonic.json"]);
-if (existsSync(resolve(root, "node-types"))) assert.deepEqual(readdirSync(resolve(root, "node-types")), []);
+if (existsSync(resolve(root, "node-types"))) {assert.deepEqual(readdirSync(resolve(root, "node-types")), []);}
 checkDependencies(library, lock);
 
 for (const entry of readdirSync(resolve(root, "src"), { recursive: true, withFileTypes: true })) {
-    if (entry.isDirectory()) continue;
+    if (entry.isDirectory()) {continue;}
     assert(entry.isFile() && /\.(?:ts|js|mjs)$/.test(entry.name), "Unexpected file " + entry.name);
 }

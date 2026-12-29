@@ -10,9 +10,9 @@ export function lookup(rows: Slice<uint32>, c: uint32, other: uint32): uint32 {
     while (first < end) {
         const mid = first + (end - first) / 2;
         const at = mid * 3;
-        if (c < rows[at]) end = mid;
-        else if (c > rows[at + 1]) first = mid + 1;
-        else return rows[at + 2];
+        if (c < rows[at]) {end = mid;}
+        else if (c > rows[at + 1]) {first = mid + 1;}
+        else {return rows[at + 2];}
     }
     return other;
 }
@@ -24,7 +24,7 @@ function pair(a: uint32, b: uint32): uint64 {
 function pairs(): Map<uint64, uint32> {
     const data = words(composition);
     let table = new Map<uint64, uint32>();
-    for (let i: uint32 = 0; i < data.len(); i += 3) table.set(pair(data[i], data[i + 1]), data[i + 2]);
+    for (let i: uint32 = 0; i < data.len(); i += 3) {table.set(pair(data[i], data[i + 1]), data[i + 2]);}
     return move(table);
 }
 
@@ -50,7 +50,7 @@ export class Normalization {
     private ordered(out: mut<uint32[]>, c: uint32): void {
         const weight = this.order(c);
         let i = out.len();
-        if (weight !== 0) while (i !== 0 && this.order(out[i - 1]) > weight) i -= 1;
+        if (weight !== 0) {while (i !== 0 && this.order(out[i - 1]) > weight) {i -= 1;}}
         out.insert(i, c);
     }
 
@@ -59,12 +59,12 @@ export class Normalization {
             const syllable = c - 0xac00;
             out.push(0x1100 + syllable / 588);
             out.push(0x1161 + (syllable % 588) / 28);
-            if (syllable % 28 !== 0) out.push(0x11a7 + syllable % 28);
+            if (syllable % 28 !== 0) {out.push(0x11a7 + syllable % 28);}
             return;
         }
         const at = lookup(this.forms, c, 0);
-        if (at === 0) this.ordered(out, c);
-        else for (let i: uint32 = 1; i <= this.values[at]; i += 1) this.ordered(out, this.values[at + i]);
+        if (at === 0) {this.ordered(out, c);}
+        else {for (let i: uint32 = 1; i <= this.values[at]; i += 1) {this.ordered(out, this.values[at + i]);}}
     }
 
     private combine(a: uint32, b: uint32): uint32 | null {
@@ -90,12 +90,12 @@ export class Normalization {
                     continue;
                 }
             }
-            if (weight === 0) starter = out.len();
+            if (weight === 0) {starter = out.len();}
             previous = weight;
             out.push(c);
         }
         let parts: string[] = [];
-        for (const value of out) parts.push(fromCode(value) ?? "");
+        for (const value of out) {parts.push(fromCode(value) ?? "");}
         return parts.join("");
     }
 
@@ -103,9 +103,9 @@ export class Normalization {
         let expanded: uint32[] = [];
         for (const c of text) {
             const offset = lookup(this.rules, c.code, 0xffffffff);
-            if (offset === 1) return null;
-            if (offset === 0xffffffff) this.expand(expanded, c.code);
-            else for (let i: uint32 = 1; i <= this.values[offset]; i += 1) this.expand(expanded, this.values[offset + i]);
+            if (offset === 1) {return null;}
+            if (offset === 0xffffffff) {this.expand(expanded, c.code);}
+            else {for (let i: uint32 = 1; i <= this.values[offset]; i += 1) {this.expand(expanded, this.values[offset + i]);}}
         }
         return this.compose(expanded);
     }

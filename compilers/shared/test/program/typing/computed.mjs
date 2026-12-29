@@ -19,7 +19,7 @@ export function checkTexts(files, ...texts) {
     api.addRoot(project, "app", "entry.ts");
     api.addRoot(project, "app", "request.ts");
     const list = api.noTexts();
-    for (const text of texts) api.addText(list, text);
+    for (const text of texts) {api.addText(list, text);}
     const result = api.checkTexts(project, list);
     const found = [];
     for (let i = 0; i < api.findings(result); i += 1) {

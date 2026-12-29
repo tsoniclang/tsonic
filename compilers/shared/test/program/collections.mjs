@@ -48,7 +48,7 @@ function collectionFlowTests(facts) {
             "return x===null ? y??2 : x;",
             "return x??y??4;",
             "if(!(x===null))return x;return 0;",
-        ]) ok(maybe + body + "}");
+        ]) {ok(maybe + body + "}");}
     });
 
     test("a mutable parameter can change an exact arm but cannot replace a narrower owner", () => {
@@ -96,7 +96,7 @@ function collectionArrayTests(facts) {
             [row + "pair(r[0],r[0]);", "ACCESS03"],
             [row + "pair(r[0],r[i]);", "ACCESS03"],
             [row + "move(r[0]);", "MOVE01"],
-        ]) assert.deepEqual(codes(inArray(body)), [code], body);
+        ]) {assert.deepEqual(codes(inArray(body)), [code], body);}
     });
 
     test("an unknown subscript invalidates all overlapping facts but a distinct element keeps its fact", () => {

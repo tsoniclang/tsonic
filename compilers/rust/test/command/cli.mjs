@@ -8,8 +8,8 @@ import { buildCommand } from "../../build/bootstrap.mjs";
 
 let staged;
 export async function executable() {
-    if (process.env.TSONIC_RUST_COMMAND) return process.env.TSONIC_RUST_COMMAND;
-    if (staged) return staged;
+    if (process.env.TSONIC_RUST_COMMAND) {return process.env.TSONIC_RUST_COMMAND;}
+    if (staged) {return staged;}
     const command = mkdtempSync(join(tmpdir(), "rust command "));
     staged = await buildCommand(command);
     return staged;
@@ -18,7 +18,7 @@ export async function executable() {
 // Invoke both implementations whenever the native command has been staged.
 export async function commandsForInputs() {
     const commands = [[process.execPath, await executable()]];
-    if (process.env.TSONIC_RUST_NATIVE) commands.push([process.env.TSONIC_RUST_NATIVE]);
+    if (process.env.TSONIC_RUST_NATIVE) {commands.push([process.env.TSONIC_RUST_NATIVE]);}
     return commands;
 }
 

@@ -24,7 +24,7 @@ function calls(seed) {
     const list = depth => Array.from({ length: r.below(3) }, () => plain(depth));
     // Each number is given in the order of the rows, so the mark is made after the parts.
     function call(depth) {
-        if (depth > 5) return { kind: "reference", binding: held };
+        if (depth > 5) {return { kind: "reference", binding: held };}
         const object = plain(depth + 1), inputs = list(depth + 1), number = mark();
         if (r.chance(10)) {
             classes.push({ wanted: "new" + number });
@@ -66,9 +66,9 @@ test("each call and each throw has its place, for a reader of the standard and f
             assert.deepEqual([originalLine, originalColumn], mark, what + " of seed " + seed);
             found += 1;
         };
-        for (const one of text.matchAll(/\.call(\d+)\(/g)) check(one.index + 1, marks[one[1]], one[0]);
-        for (const one of text.matchAll(/new new(\d+)\(/g)) check(one.index, marks[one[1]], one[0]);
-        for (const one of text.matchAll(/throw "raise(\d+)"/g)) check(one.index, marks[one[1]], one[0]);
+        for (const one of text.matchAll(/\.call(\d+)\(/g)) {check(one.index + 1, marks[one[1]], one[0]);}
+        for (const one of text.matchAll(/new new(\d+)\(/g)) {check(one.index, marks[one[1]], one[0]);}
+        for (const one of text.matchAll(/throw "raise(\d+)"/g)) {check(one.index, marks[one[1]], one[0]);}
         for (const one of text.matchAll(/^function |"none"/gm)) {
             assert.equal(sourceOf(rows, ...placeAt(text, one.index)), null);
             assert.equal(map.findEntry(...placeAt(text, one.index)).originalSource, undefined);
@@ -115,7 +115,7 @@ test("a repeated tail preserves marked calls and ends a preceding mapped range",
     for (const [index, match] of calls.entries()) {
         const [line, column] = placeAt(text, match.index + match[0].indexOf("check"));
         assert.deepEqual(sourceOf(rows, line, column), index % 2 ? [3, 7] : [2, 1]);
-        if (index % 2) assert.equal(rows[line + 1][0].source, null);
+        if (index % 2) {assert.equal(rows[line + 1][0].source, null);}
     }
 });
 
@@ -294,7 +294,7 @@ test("nested calls retain their own columns across a saved input, an indirect ca
             { kind: "evaluate", value: invoke({ kind: "element", object: ref(f), index: ref(x) }, 32, ref(x)) },
             { kind: "evaluate", value: invoke({ kind: "arrow", parameters: [], body: [] }, 41) },
         ];
-        if (keep) body.push({ kind: "constant", binding: saved, value: first });
+        if (keep) {body.push({ kind: "constant", binding: saved, value: first });}
         body.push({ kind: "return", value: invoke(ref(f), 12, keep ? ref(saved) : first, last), mark: [7, 5] });
         const { text, mappings, sources } = printed(api, [{ kind: "function", binding: { wanted: "run" }, star: false, parameters: [f, g, h, x], body }]);
         const rows = decoded(mappings), map = new SourceMap({ version: 3, names: [], mappings, sources });

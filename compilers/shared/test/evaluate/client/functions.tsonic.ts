@@ -44,13 +44,13 @@ function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows, types: T
     const code = move(draft.code);
     draft.code = move(empty);
     const body = written(move(code), draft, result);
-    if (!draft.byHand) return checked(move(body), rows, types);
+    if (!draft.byHand) {return checked(move(body), rows, types);}
     return prescribed(move(body), draft);
 }
 
 function bodyForm(number: uint32): BodyForm {
-    if (number === 0) return ordinaryForm;
-    if (number === 1) return taskForm;
+    if (number === 0) {return ordinaryForm;}
+    if (number === 1) {return taskForm;}
     return number === 2 ? sequenceForm : asyncSequenceForm;
 }
 

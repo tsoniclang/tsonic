@@ -6,7 +6,7 @@ import { sequence } from "./statement.js";
 import type { Writer } from "./writer.js";
 
 export function endCall(fails: boolean, executor: boolean): string {
-    if (fails) return executor ? "tsonic_runtime::TryReleaseWith::try_release_with(" : "tsonic_runtime::TryRelease::try_release(";
+    if (fails) {return executor ? "tsonic_runtime::TryReleaseWith::try_release_with(" : "tsonic_runtime::TryRelease::try_release(";}
     return executor ? "tsonic_runtime::ReleaseWith::release_with(" : "tsonic_runtime::Release::release(";
 }
 
@@ -25,7 +25,7 @@ export function releaseHeader(out: mut<Writer>, name: string, fails: boolean, ex
     out.text(" for ");
     out.text(name);
     out.text(fails ? " { fn try_release" : " { fn release");
-    if (executor !== null) out.text("_with");
+    if (executor !== null) {out.text("_with");}
     out.text(changes ? "(mut self" : "(self");
     if (executor !== null) {
         out.text(", ts0_executor: &");
@@ -37,7 +37,7 @@ export function releaseHeader(out: mut<Writer>, name: string, fails: boolean, ex
 export function header(out: mut<Writer>, name: string, fails: boolean, executor: string | null): void {
     releaseHeader(out, name, fails, executor, false);
     out.text(executor === null ? " tsonic_runtime::release_steps(self)" : " tsonic_runtime::release_steps_with(self, ts0_executor)");
-    if (!fails) out.text(".expect(\"infallible release\")");
+    if (!fails) {out.text(".expect(\"infallible release\")");}
     out.text(" } }");
     out.line();
     out.text("unsafe impl tsonic_runtime::Step");
@@ -61,7 +61,7 @@ export function header(out: mut<Writer>, name: string, fails: boolean, executor:
 
 export function structureStep(out: mut<Writer>, tree: Tree, name: string, cleanup: Cleanup): void {
     header(out, name, cleanup.fails, cleanup.executor);
-    if (cleanup.executor !== null && cleanup.changes) out.text("let ts0_executor = steps.executor(); ");
+    if (cleanup.executor !== null && cleanup.changes) {out.text("let ts0_executor = steps.executor(); ");}
     cleanupBody(out, tree, cleanup);
     out.depth -= 1;
     out.line();
@@ -70,7 +70,7 @@ export function structureStep(out: mut<Writer>, tree: Tree, name: string, cleanu
 
 function recordsFailure(tree: Tree, cleanup: Cleanup): boolean {
     for (let i: uint32 = 0; i < cleanup.actions.count; i += 1) {
-        if (is<Attempt>(tree.statement(cleanup.actions, i))) return true;
+        if (is<Attempt>(tree.statement(cleanup.actions, i))) {return true;}
     }
     return false;
 }
@@ -82,8 +82,8 @@ export function cleanupBody(out: mut<Writer>, tree: Tree, cleanup: Cleanup): voi
         out.line();
     }
     sequence(out, tree, cleanup.actions);
-    if (records) out.text("cleanup");
-    else if (cleanup.fails || cleanup.recursive) out.text("Ok(())");
+    if (records) {out.text("cleanup");}
+    else if (cleanup.fails || cleanup.recursive) {out.text("Ok(())");}
 }
 
 export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {
@@ -97,7 +97,7 @@ export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {
         out.text(arm.name);
         out.text("(item) => unsafe { steps.");
         out.text(arm.recursive ? "visit" : arm.fails ? "attempt" : arm.release ? "release" : "native");
-        if (!arm.recursive && arm.executor) out.text("_with");
+        if (!arm.recursive && arm.executor) {out.text("_with");}
         out.text("(tsonic_runtime::place::project(at, item).cast_mut()) },");
     }
     out.depth -= 1;
@@ -128,8 +128,8 @@ export function descent(out: mut<Writer>, tree: Tree, name: string, row: Descent
     sequence(out, tree, row.actions);
     out.text(row.children ? "pending.push(self." : "self = match self.");
     out.text(row.field);
-    if (row.children) child(out);
-    else out.text(" { Some(next) => next.into_inner(), None => break };");
+    if (row.children) {child(out);}
+    else {out.text(" { Some(next) => next.into_inner(), None => break };");}
     out.depth -= 1;
     out.line();
     out.text("}");

@@ -8,7 +8,7 @@ before(start);
 
 test("random bodies with protected regions have the findings that real owners give", () => {
     const seen = several(1, 4000, seed => generate(seed, false, true));
-    for (const code of ["FIELD01", "FINISH02", "LOCAL01", "MOVE02"]) assert.ok(seen[code] > 50, JSON.stringify(seen));
+    for (const code of ["FIELD01", "FINISH02", "LOCAL01", "MOVE02"]) {assert.ok(seen[code] > 50, JSON.stringify(seen));}
 });
 
 test("accepted random bodies with protected regions release each owner once and in order", () => {

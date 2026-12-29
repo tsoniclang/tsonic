@@ -8,7 +8,7 @@ export class Inbox<T> {
     private items: Queue<T>;
 
     constructor(capacity: uint32) {
-        if (capacity === 0) throw new Error("Channel capacity must be positive");
+        if (capacity === 0) {throw new Error("Channel capacity must be positive");}
         this.limit = capacity;
         this.accepting = true;
         this.items = new Queue<T>();
@@ -29,7 +29,7 @@ export class Inbox<T> {
     take(this: mut<Inbox<T>>): T { return this.items.take(); }
 
     batch(this: mut<Inbox<T>>): T[] | null {
-        if (!this.items.hasValue()) return null;
+        if (!this.items.hasValue()) {return null;}
         return this.items.drain();
     }
 

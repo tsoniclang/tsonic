@@ -29,7 +29,7 @@ export class Groups<Row> {
 
     constructor(count: uint32) {
         this.ids = createList<IdList<Row>>();
-        for (let i: uint32 = 0; i < count; i += 1) appendRow(this.ids, new IdList<Row>());
+        for (let i: uint32 = 0; i < count; i += 1) {appendRow(this.ids, new IdList<Row>());}
     }
 
     add(this: mut<Groups<Row>>, index: uint32, id: Id<Row>): void {
@@ -79,7 +79,7 @@ class Tree {
             for (let j: uint32 = 0; j < item.block.count; j += 1) {
                 const id = body.operation(item.block, j);
                 this.block.replace(id.position, index);
-                if (j + 1 < item.block.count) this.sibling.replace(id.position, body.operation(item.block, j + 1).position + 1);
+                if (j + 1 < item.block.count) {this.sibling.replace(id.position, body.operation(item.block, j + 1).position + 1);}
             }
         }
     }
@@ -88,11 +88,11 @@ class Tree {
     // while the latter is inside that activation's own finalizer.
     enclosing(facts: Facts, id: OperationId, pending: WaitingId | null): WaitingId | null {
         const enclosing = this.finalizer.at(this.block.at(id.position));
-        if (enclosing === 0) return null;
+        if (enclosing === 0) {return null;}
         let outer = pending;
         while (outer !== null) {
             const waiting = facts.waiting.at(outer);
-            if (waiting.protect.position + 1 === enclosing) return outer;
+            if (waiting.protect.position + 1 === enclosing) {return outer;}
             outer = waiting.parent;
         }
         throw new Error("Missing enclosing finalizer");
@@ -100,7 +100,7 @@ class Tree {
 
     child(id: OperationId, side: uint32): First {
         const index = this.children.lookup(id.position, side);
-        if (index === null) throw new Error("Missing selected arm");
+        if (index === null) {throw new Error("Missing selected arm");}
         return new First(new Id<Block>(index));
     }
 }
@@ -153,10 +153,10 @@ class Frames {
             for (let j: uint32 = 0; j < points.incoming(p); j += 1) {
                 const edge = points.predecessor(p, j);
                 const from = points.from(edge);
-                if (points.phase(p) === failedEnd) continue;
+                if (points.phase(p) === failedEnd) {continue;}
                 this.routes.insert(from, points.route(edge), p);
                 const mate = points.mate(edge);
-                if (mate !== null && mate === from) this.calls.insert(from, 0, points.frame(p));
+                if (mate !== null && mate === from) {this.calls.insert(from, 0, points.frame(p));}
             }
         }
     }
@@ -174,9 +174,9 @@ class Frames {
                     const id = facts.closings.add(new Closing(close, parent.closing));
                     appendRow(this.contexts, new Context(parent.waiting, id));
                 } else {
-                    if (protect === null || reason === null || resume === null) throw new Error("Missing waiting transfer");
+                    if (protect === null || reason === null || resume === null) {throw new Error("Missing waiting transfer");}
                     const index = this.resumes.lookup(resume, 0);
-                    if (index === null) throw new Error("Undefined resume route");
+                    if (index === null) {throw new Error("Undefined resume route");}
                     const route = new Id<Route>(index);
                     const retained = tree.enclosing(facts, protect, parent.waiting);
                     const id = facts.waiting.add(new Waiting(protect, reason, route, retained, parent.closing));
@@ -242,45 +242,45 @@ export class Routes {
     // A saved route can outlive the caller's pending return. Its actions
     // start in exactly the context restored by the finalizer's normal exit.
     actionContext(facts: Facts, point: uint32): Context {
-        if (this.points.phase(point) !== resuming) return this.context(point);
+        if (this.points.phase(point) !== resuming) {return this.context(point);}
         return this.restored(facts, this.pushed(this.points.site(point)));
     }
 
     private incoming(point: uint32): uint32 {
-        if (this.points.incoming(point) === 0) throw new Error("Departure without an origin");
+        if (this.points.incoming(point) === 0) {throw new Error("Departure without an origin");}
         return this.points.predecessor(point, 0);
     }
 
     private pushed(point: uint32): WaitingId {
         const frame = this.frames.waiting(point);
-        if (frame === null) throw new Error("No continuation at finalizer entry");
+        if (frame === null) {throw new Error("No continuation at finalizer entry");}
         const id = this.frames.get(frame).waiting;
-        if (id === null) throw new Error("A close is not a finalizer");
+        if (id === null) {throw new Error("A close is not a finalizer");}
         return id;
     }
 
     private normal(block: uint32, point: uint32): Destination {
         const owner = this.tree.parent.at(block);
-        if (owner === 0) return new Caller(new Void());
+        if (owner === 0) {return new Caller(new Void());}
         const id = opAt(owner - 1);
         const op = this.body.row(id).operation;
         const side = this.tree.arm.at(block);
-        if (is<Loop>(op)) return nextPhase(op, side);
+        if (is<Loop>(op)) {return nextPhase(op, side);}
         if (is<Protect>(op) && op.finalizer !== null) {
             const last: uint32 = op.handler === null ? 1 : 2;
-            if (side !== last) return new Finalizer(this.pushed(point));
+            if (side !== last) {return new Finalizer(this.pushed(point));}
             const waiting = this.context(point).waiting;
-            if (waiting === null) throw new Error("Finalizer without pending transfer");
+            if (waiting === null) {throw new Error("Finalizer without pending transfer");}
             return new ResumeWaiting(waiting);
         }
         return new Completed(id);
     }
 
     private delivery(point: uint32, source: OperationId, reason: Reason, target: uint32 | null): Destination {
-        if (this.frames.waiting(point) !== null) return new Finalizer(this.pushed(point));
-        if (is<Returning>(reason)) return new Caller(reason.result);
-        if (is<ClosingBody>(reason)) return new Closer(reason.error);
-        if (is<Breaking>(reason)) return new AfterLoop(reason.loop);
+        if (this.frames.waiting(point) !== null) {return new Finalizer(this.pushed(point));}
+        if (is<Returning>(reason)) {return new Caller(reason.result);}
+        if (is<ClosingBody>(reason)) {return new Closer(reason.error);}
+        if (is<Breaking>(reason)) {return new AfterLoop(reason.loop);}
         if (is<Continuing>(reason)) {
             // The finalizer may always displace this transfer. Its saved destination
             // still follows the phase containing the original continue.
@@ -288,18 +288,18 @@ export class Routes {
             while (this.tree.parent.at(block) !== 0) {
                 const parent = opAt(this.tree.parent.at(block) - 1);
                 const op = this.body.row(parent).operation;
-                if (is<Loop>(op) && op.mark.same(reason.loop)) return nextPhase(op, this.tree.arm.at(block));
+                if (is<Loop>(op) && op.mark.same(reason.loop)) {return nextPhase(op, this.tree.arm.at(block));}
                 block = this.tree.block.at(parent.position);
             }
             throw new Error("Unmatched continue");
         }
-        if (!is<Raising>(reason)) throw new Error("No outward transfer");
-        if (target === null || this.points.phase(target) === leavingBody) return new CallerError(reason.error);
+        if (!is<Raising>(reason)) {throw new Error("No outward transfer");}
+        if (target === null || this.points.phase(target) === leavingBody) {return new CallerError(reason.error);}
         const parent = this.tree.parent.at(this.blockAt(target));
-        if (parent === 0) throw new Error("Handler without protected block");
+        if (parent === 0) {throw new Error("Handler without protected block");}
         const id = opAt(parent - 1);
         const op = this.body.row(id).operation;
-        if (!is<Protect>(op) || op.handler === null) throw new Error("Missing error destination");
+        if (!is<Protect>(op) || op.handler === null) {throw new Error("Missing error destination");}
         return new Handler(id, op.handler.error);
     }
 
@@ -311,15 +311,15 @@ export class Routes {
     private route(this: mut<Routes>, facts: mut<Facts>, t: Transfer): void {
         const start = t.start;
         const position = rowCount(this.transfers);
-        if (start !== null) facts.answers.append(new Possible(new Id<Route>(position)));
+        if (start !== null) {facts.answers.append(new Possible(new Id<Route>(position)));}
         this.byPoint.insert(t.point, 0, position);
         appendRow(this.transfers, t);
     }
 
     private enter(this: mut<Routes>, facts: mut<Facts>, site: Site, context: Context, owner: OperationId | ScopeId): StartId {
         const id = facts.starts.add(new Start(site, context.waiting, context.closing));
-        if (is<Id<OperationRow>>(owner)) this.operations.add(owner.position, id);
-        else this.scopes.add(owner.position, id);
+        if (is<Id<OperationRow>>(owner)) {this.operations.add(owner.position, id);}
+        else {this.scopes.add(owner.position, id);}
         return id;
     }
 
@@ -344,7 +344,7 @@ export class Routes {
                 const escaping = this.frames.waiting(point) === null
                     ? target === null || this.points.phase(target) === leavingBody
                     : is<ClosingBody>(facts.waiting.at(this.pushed(point)).reason);
-                if (escaping) reason = new ClosingBody(this.error);
+                if (escaping) {reason = new ClosingBody(this.error);}
             }
         }
         const to = this.delivery(point, id, reason, target);
@@ -353,8 +353,8 @@ export class Routes {
 
     private ordinary(this: mut<Routes>, facts: mut<Facts>, point: uint32, start: StartId, to: Destination): void {
         let arrival = this.context(point);
-        if (is<Finalizer>(to)) arrival = new Context(to.waiting, facts.waiting.at(to.waiting).closing);
-        if (is<ResumeWaiting>(to)) arrival = this.restored(facts, to.waiting);
+        if (is<Finalizer>(to)) {arrival = new Context(to.waiting, facts.waiting.at(to.waiting).closing);}
+        if (is<ResumeWaiting>(to)) {arrival = this.restored(facts, to.waiting);}
         this.route(facts, new Transfer(point, new Normal(), to, arrival, start));
     }
 
@@ -390,7 +390,7 @@ export class Routes {
             const route = this.points.route(this.incoming(point));
             const start = this.exit(facts, point, id, route);
             this.abrupt(facts, point, start, route, id);
-        } else if (phase === failedEnd) this.abrupt(facts, point, null, failedRoute, id);
+        } else if (phase === failedEnd) {this.abrupt(facts, point, null, failedRoute, id);}
         else if (phase === afterOperation) {
             const next = this.tree.sibling.at(site);
             const to: Destination = next === 0 ? this.normal(this.tree.block.at(site), point) : new Next(opAt(next - 1));
@@ -420,18 +420,18 @@ export class Routes {
             if (is<Choose>(op)) {
                 this.branch(facts, point, yesRoute);
                 this.branch(facts, point, noRoute);
-            } else if (is<Advance>(op)) this.branch(facts, point, endedRoute);
+            } else if (is<Advance>(op)) {this.branch(facts, point, endedRoute);}
         }
     }
 
     private resume(this: mut<Routes>, facts: mut<Facts>, point: uint32): void {
         const caller = this.points.site(point);
         const frame = this.frames.waiting(caller);
-        if (frame === null) throw new Error("Resume without invocation");
+        if (frame === null) {throw new Error("Resume without invocation");}
         const control = this.points.frameAt(frame);
         const protect = control.protect;
         const reason = control.reason;
-        if (protect === null || reason === null) throw new Error("Missing pending reason");
+        if (protect === null || reason === null) {throw new Error("Missing pending reason");}
         if (is<Normal>(reason)) {
             const context = this.context(point);
             this.route(facts, new Transfer(point, reason, new Completed(protect), context, null));
@@ -453,13 +453,13 @@ export class Routes {
             const id = opAt(i);
             const op = this.body.row(id).operation;
             const outcome: Outcome = rowAt(outcomes, i);
-            if (outcome.reached) continue;
+            if (outcome.reached) {continue;}
             if (is<Choose>(op)) {
                 this.omitted(facts, id, new Edge(id, wayYes), new Unreachable());
                 this.omitted(facts, id, new Edge(id, wayNo), new Unreachable());
-            } else if (is<Advance>(op)) this.omitted(facts, id, new Edge(id, wayEnded), new Unreachable());
-            else if (is<Write>(op)) this.omitted(facts, id, new Replace(id), new Unreachable());
-            else if (is<Leave>(op)) this.omitted(facts, id, new Edge(id, wayLeft), new Unreachable());
+            } else if (is<Advance>(op)) {this.omitted(facts, id, new Edge(id, wayEnded), new Unreachable());}
+            else if (is<Write>(op)) {this.omitted(facts, id, new Replace(id), new Unreachable());}
+            else if (is<Leave>(op)) {this.omitted(facts, id, new Edge(id, wayLeft), new Unreachable());}
             if (suspends(op)) {
                 this.omitted(facts, id, new Suspend(id), new Unreachable());
                 this.omitted(facts, id, new Edge(id, wayClosed), new Unreachable());
@@ -467,7 +467,7 @@ export class Routes {
         }
         for (let i: uint32 = 0; i < facts.blocks.count(); i += 1) {
             const block = new Id<Block>(i);
-            if (facts.blocks.at(block).count !== 0 || this.seen.lookup(i, 20) !== null) continue;
+            if (facts.blocks.at(block).count !== 0 || this.seen.lookup(i, 20) !== null) {continue;}
             const scope = new Id<ScopeMark>(this.tree.scope.at(i));
             this.enter(facts, new Empty(block), base(), scope);
             facts.answers.append(new Impossible(facts.proofs.add(new Unreachable())));
@@ -476,10 +476,10 @@ export class Routes {
 
     build(this: mut<Routes>, facts: mut<Facts>, outcomes: List<Outcome>): void {
         for (let p: uint32 = 0; p < this.points.count(); p += 1) {
-            if (this.points.phase(p) === resuming) this.resume(facts, p);
+            if (this.points.phase(p) === resuming) {this.resume(facts, p);}
         }
         for (let p: uint32 = 0; p < this.points.count(); p += 1) {
-            if (this.points.phase(p) !== resuming) this.project(facts, p, outcomes);
+            if (this.points.phase(p) !== resuming) {this.project(facts, p, outcomes);}
         }
         this.excluded(facts, outcomes);
     }
@@ -495,7 +495,7 @@ export class Routes {
 
     transfer(point: uint32): RouteId {
         const number = this.byPoint.lookup(point, 0);
-        if (number === null) throw new Error("Missing transfer at flow point");
+        if (number === null) {throw new Error("Missing transfer at flow point");}
         return new Id<Route>(number);
     }
 }

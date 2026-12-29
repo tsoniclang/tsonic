@@ -46,9 +46,9 @@ function paths<T extends Target>(folder: string, target: T): string {
     for (const row of target.installed(folder, true)) {
         let findings = new Findings();
         const library = libraryIn(row.instance, row.folder, target.name(), findings);
-        if (library === null || !findings.none() || !library.settings.isFor(target.name())) continue;
+        if (library === null || !findings.none() || !library.settings.isFor(target.name())) {continue;}
         const name = library.settings.uses.name;
-        if (name === null) continue;
+        if (name === null) {continue;}
         if (places.has(name)) {
             places.set(name, "");
             continue;
@@ -61,8 +61,8 @@ function paths<T extends Target>(folder: string, target: T): string {
     let rows: string[] = [];
     for (const name of names) {
         const base = places[name];
-        if (base.isEmpty) continue;
-        if (name.endsWith(":")) rows.add(pathRow(name + "*", base, false));
+        if (base.isEmpty) {continue;}
+        if (name.endsWith(":")) {rows.add(pathRow(name + "*", base, false));}
         else {
             rows.add(pathRow(name, base, true));
             rows.add(pathRow(name + "/*", base, false));

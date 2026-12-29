@@ -9,7 +9,7 @@ const digits = (value, width) => value.toString(36).padStart(width, "0");
 function counted(ranges) {
     const rows = [], most = 36 ** 2 - 1;
     for (const [first, last] of ranges) {
-        for (let start = first; start <= last; start += most) rows.push(digits(start, 4) + digits(Math.min(most, last - start + 1), 2));
+        for (let start = first; start <= last; start += most) {rows.push(digits(start, 4) + digits(Math.min(most, last - start + 1), 2));}
     }
     return rows;
 }

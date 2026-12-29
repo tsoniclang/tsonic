@@ -74,14 +74,14 @@ export class Variables {
         for (let position: uint32 = 0; position < source.code.exitCount(); position += 1) {
             const exit = source.code.exit(new Id<ScopeExit>(position));
             const edge = source.code.start(exit.start).site;
-            if (!is<Edge>(edge)) continue;
+            if (!is<Edge>(edge)) {continue;}
             // ResumeWaiting owns the interval after a finalizer at its own departure.
             const late = levels.operation(edge.operation);
             this.actions(source, levels, projection, exit, late);
         }
         const left = this.left(source, outline, levels);
         this.outlast(source, outline, levels, left);
-        for (let position: uint32 = 0; position < count; position += 1) if (this.first(source, levels, position)) this.starts.replace(position, 1);
+        for (let position: uint32 = 0; position < count; position += 1) {if (this.first(source, levels, position)) {this.starts.replace(position, 1);}}
         this.results(source, outline);
         this.fixed(source, empty);
     }
@@ -92,25 +92,25 @@ export class Variables {
         for (let i: uint32 = 0; i < empty.count(); i += 1) {
             const id = empty.at(i);
             const op = code.body.row(id).operation;
-            if (!is<ClosureBuild>(op) || this.returned(op.result)) continue;
+            if (!is<ClosureBuild>(op) || this.returned(op.result)) {continue;}
             if (op.captures.count !== 0) {
                 this.environment(source, id, op);
                 continue;
             }
             if (this.read(op.result)) {
-                if (!isTemporary(source.slot(op.result))) continue;
+                if (!isTemporary(source.slot(op.result))) {continue;}
                 const next = following(code, id);
-                if (next === null) continue;
+                if (next === null) {continue;}
                 const put = code.body.row(next).operation;
-                if (!is<Write>(put) || !is<Id<Slot>>(put.value) || !put.value.same(op.result)) continue;
+                if (!is<Write>(put) || !is<Id<Slot>>(put.value) || !put.value.same(op.result)) {continue;}
                 const place = source.place(put.place);
                 const local = place.root;
-                if (place.steps.count !== 0 || !is<Id<Slot>>(local) || !isLocal(source.slot(local))) continue;
-                if (this.read(local) || occupied(code, next)) continue;
-                if (this.empty.count() === 0) this.empty = zeros(code.body.operationCount());
+                if (place.steps.count !== 0 || !is<Id<Slot>>(local) || !isLocal(source.slot(local))) {continue;}
+                if (this.read(local) || occupied(code, next)) {continue;}
+                if (this.empty.count() === 0) {this.empty = zeros(code.body.operationCount());}
                 this.empty.replace(next.position, 1);
             }
-            if (this.empty.count() === 0) this.empty = zeros(code.body.operationCount());
+            if (this.empty.count() === 0) {this.empty = zeros(code.body.operationCount());}
             this.empty.replace(id.position, 1);
         }
     }
@@ -120,16 +120,16 @@ export class Variables {
     // include the release actions and the uses of any named loan.
     private environment(this: mut<Variables>, source: Source, id: OperationId, op: ClosureBuild): void {
         const slot = op.result;
-        if (!isTemporary(source.slot(slot)) || this.reads.at(slot.position) !== 1 || this.rewritten.at(slot.position) !== 0) return;
-        if (source.suspends() || source.layout.environments.block(op.body) || source.layout.environments.once(op.body)) return;
+        if (!isTemporary(source.slot(slot)) || this.reads.at(slot.position) !== 1 || this.rewritten.at(slot.position) !== 0) {return;}
+        if (source.suspends() || source.layout.environments.block(op.body) || source.layout.environments.once(op.body)) {return;}
         const next = following(source.code, id);
-        if (next === null) return;
+        if (next === null) {return;}
         const call = source.code.body.row(next).operation;
-        if (!is<Call>(call) || !is<ValueTarget>(call.target)) return;
+        if (!is<Call>(call) || !is<ValueTarget>(call.target)) {return;}
         const target = call.target;
-        if (!is<Id<Slot>>(target.callee) || !target.callee.same(slot)) return;
-        if (!is<Id<ClosureKey>>(target.known) || !target.known.same(op.body)) return;
-        if (this.environments.count() === 0) this.environments = zeros(source.code.body.slotCount());
+        if (!is<Id<Slot>>(target.callee) || !target.callee.same(slot)) {return;}
+        if (!is<Id<ClosureKey>>(target.known) || !target.known.same(op.body)) {return;}
+        if (this.environments.count() === 0) {this.environments = zeros(source.code.body.slotCount());}
         this.environments.replace(slot.position, 1);
     }
 
@@ -143,19 +143,19 @@ export class Variables {
         for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
             const operation = rows.row(id).operation;
             const spot = levels.operation(id);
-            if (is<ClosureBuild>(operation)) empty.append(id);
+            if (is<ClosureBuild>(operation)) {empty.append(id);}
             const part = literals.has(id);
             // An object that is written as one call is there with its `Complete`.
             if (is<Complete>(operation) && part) {
                 this.write(levels, operation.object, id);
                 continue;
             }
-            if (is<Begin>(operation) && part) continue;
+            if (is<Begin>(operation) && part) {continue;}
             // A named loan reads its place at the uses of the loan.
-            if (is<Borrow>(operation) && source.named(operation.result) !== null) continue;
+            if (is<Borrow>(operation) && source.named(operation.result) !== null) {continue;}
             if (is<Write>(operation)) {
                 const slot = wholeSlot(rows, operation.place);
-                if (slot !== null && source.named(slot) !== null) continue;
+                if (slot !== null && source.named(slot) !== null) {continue;}
             }
             const inputs = source.code.uses(id);
             this.behind = false;
@@ -164,23 +164,23 @@ export class Variables {
             const direct = is<ValueTarget>(target) && nameOnly(source, target);
             for (let input: uint32 = direct ? 1 : 0; input < inputs.count; input += 1) {
                 const slot = readSlot(source.code, source.code.use(source.code.at(inputs, input)));
-                if (slot === null) continue;
-                if (is<Leave>(operation) && is<ReturnExit>(operation.exit) && isResult(source.slot(slot))) continue;
-                if (object === null || !is<Id<Slot>>(object) || !object.same(slot)) this.use(source, levels, slot, spot);
+                if (slot === null) {continue;}
+                if (is<Leave>(operation) && is<ReturnExit>(operation.exit) && isResult(source.slot(slot))) {continue;}
+                if (object === null || !is<Id<Slot>>(object) || !object.same(slot)) {this.use(source, levels, slot, spot);}
             }
             this.behind = true;
             const handler = is<Protect>(operation) ? operation.handler : null;
-            if (handler !== null) this.caught.replace(handler.error.position, 1);
+            if (handler !== null) {this.caught.replace(handler.error.position, 1);}
             const result = resultOf(operation);
-            if (result !== null) this.write(levels, result, id);
+            if (result !== null) {this.write(levels, result, id);}
             const back = returnedTo(operation);
-            if (back !== null) this.mention(levels, back, spot);
-            if (is<Leave>(operation)) this.through(source, outline, levels, id, operation.exit);
-            if (is<Parts>(operation)) this.fill(levels, partSlots(rows, operation), id);
-            if (!is<Write>(operation)) continue;
+            if (back !== null) {this.mention(levels, back, spot);}
+            if (is<Leave>(operation)) {this.through(source, outline, levels, id, operation.exit);}
+            if (is<Parts>(operation)) {this.fill(levels, partSlots(rows, operation), id);}
+            if (!is<Write>(operation)) {continue;}
             const place = source.place(operation.place);
             const root = place.root;
-            if (is<Id<Slot>>(root) && place.steps.count === 0) this.write(levels, root, id);
+            if (is<Id<Slot>>(root) && place.steps.count === 0) {this.write(levels, root, id);}
         }
         return move(empty);
     }
@@ -188,17 +188,17 @@ export class Variables {
     // A result that passes a finalizer is there behind it.
     private through(this: mut<Variables>, source: Source, outline: Outline, levels: Levels, id: OperationId, exit: Exit): void {
         const value = is<ReturnExit>(exit) ? exit.value : null;
-        if (value === null) return;
+        if (value === null) {return;}
         let block = outline.spot(id).block;
         while (block !== 0) {
             const owner = new Id<OperationRow>(outline.owner(block) - 1);
-            if (source.guards(owner) && !outline.last(block)) this.mention(levels, value, levels.operation(owner));
+            if (source.guards(owner) && !outline.last(block)) {this.mention(levels, value, levels.operation(owner));}
             block = outline.spot(owner).block;
         }
     }
 
     private fill(this: mut<Variables>, levels: Levels, slots: IdList<Slot>, id: OperationId): void {
-        for (let position: uint32 = 0; position < slots.count(); position += 1) this.write(levels, slots.at(position), id);
+        for (let position: uint32 = 0; position < slots.count(); position += 1) {this.write(levels, slots.at(position), id);}
     }
 
     // An empty closure has no native environment to fetch or destroy.
@@ -206,9 +206,9 @@ export class Variables {
     private emptyClosure(source: Source, step: Release): SlotId | null {
         const place = source.place(step.place);
         const root = place.root;
-        if (place.steps.count !== 0 || !is<Id<Slot>>(root) || !isLocal(source.slot(root))) return null;
+        if (place.steps.count !== 0 || !is<Id<Slot>>(root) || !isLocal(source.slot(root))) {return null;}
         const known = source.code.end(step.place);
-        if (known === null) return null;
+        if (known === null) {return null;}
         const closure = known.closure;
         return closure === null || captureCount(source.program, closure) === 0 ? root : null;
     }
@@ -224,27 +224,27 @@ export class Variables {
         let pending = new IdList<Action>();
         const child = outstanding(source.code, exit.start);
         const first = exit.first;
-        if (first !== null) pending.append(first);
+        if (first !== null) {pending.append(first);}
         const after = exit.after;
         while (pending.count() !== 0) {
             const id = pending.pop();
-            if (after !== null && after.same(id)) continue;
+            if (after !== null && after.same(id)) {continue;}
             const action = source.code.action(id);
             const next = action.then;
-            if (next !== null) pending.append(next);
-            if (!projection.work(id)) continue;
+            if (next !== null) {pending.append(next);}
+            if (!projection.work(id)) {continue;}
             const work = action.work;
-            if (is<RunEnd>(work) && this.emptyClosure(source, source.code.release(work.step)) !== null) continue;
+            if (is<RunEnd>(work) && this.emptyClosure(source, source.code.release(work.step)) !== null) {continue;}
             if (is<Select>(work)) {
                 const yes = work.yes;
                 const no = work.no;
-                if (yes !== null) pending.append(yes);
-                if (no !== null) pending.append(no);
+                if (yes !== null) {pending.append(yes);}
+                if (no !== null) {pending.append(no);}
             }
             const inputs = source.code.uses(id);
             for (let i: uint32 = 0; i < inputs.count; i += 1) {
                 const slot = readSlot(source.code, source.code.use(source.code.at(inputs, i)));
-                if (slot !== null && (child === null || !child.same(slot))) this.use(source, levels, slot, spot);
+                if (slot !== null && (child === null || !child.same(slot))) {this.use(source, levels, slot, spot);}
             }
         }
     }
@@ -260,29 +260,29 @@ export class Variables {
     // A loan that only names a place uses what is in that place.
     private use(this: mut<Variables>, source: Source, levels: Levels, slot: SlotId, spot: Location): void {
         const reads = this.reads.at(slot.position);
-        if (reads < 2) this.reads.replace(slot.position, reads + 1);
+        if (reads < 2) {this.reads.replace(slot.position, reads + 1);}
         this.mention(levels, slot, spot);
         const named = source.named(slot);
-        if (named !== null) this.place(source, levels, named, spot);
+        if (named !== null) {this.place(source, levels, named, spot);}
     }
 
     private place(this: mut<Variables>, source: Source, levels: Levels, id: PlaceId, spot: Location): void {
         const rows: borrow<Body> = source.code.body;
         const place = rows.place(id);
         const root = place.root;
-        if (is<Id<Slot>>(root)) this.use(source, levels, root, spot);
+        if (is<Id<Slot>>(root)) {this.use(source, levels, root, spot);}
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
             const step = rows.step(rows.at(place.steps, position));
-            if (!is<ElementStep>(step)) continue;
+            if (!is<ElementStep>(step)) {continue;}
             const index = step.index;
-            if (is<Id<Slot>>(index)) this.use(source, levels, index, spot);
+            if (is<Id<Slot>>(index)) {this.use(source, levels, index, spot);}
         }
     }
 
     private write(this: mut<Variables>, levels: Levels, slot: SlotId, id: OperationId): void {
         const spot = levels.operation(id);
         const first = this.writers.at(slot.position);
-        if (first !== 0) this.rewritten.replace(slot.position, 1);
+        if (first !== 0) {this.rewritten.replace(slot.position, 1);}
         if (first === 0 || spot.position < levels.operation(new Id<OperationRow>(first - 1)).position) {
             this.writers.replace(slot.position, id.position + 1);
         }
@@ -296,9 +296,9 @@ export class Variables {
         for (let position: uint32 = 0; position < this.mentions.count(); position += 1) {
             const slot = this.mentions.slot(position);
             const row = rows.slot(slot);
-            if (!this.mentions.behind(position) || isResult(row) || (row.content.owned() && !source.layout.reads(row.type))) continue;
+            if (!this.mentions.behind(position) || isResult(row) || (row.content.owned() && !source.layout.reads(row.type))) {continue;}
             const home = this.blocks.at(slot.position) - 1;
-            for (let spot = this.mentions.spot(position); spot.block !== home; spot = levels.around(spot)) blocks.replace(spot.block, 1);
+            for (let spot = this.mentions.spot(position); spot.block !== home; spot = levels.around(spot)) {blocks.replace(spot.block, 1);}
         }
         return move(blocks);
     }
@@ -308,11 +308,11 @@ export class Variables {
         for (let position: uint32 = 0; position < this.blocks.count(); position += 1) {
             const id = new Id<Slot>(position);
             const slot = source.slot(id);
-            if (this.blocks.at(position) === 0 || !isTemporary(slot) || !slot.content.owned() || !source.holds(id)) continue;
+            if (this.blocks.at(position) === 0 || !isTemporary(slot) || !slot.content.owned() || !source.holds(id)) {continue;}
             const limit = levels.scope(outline, slot.scope);
             let spot = new Location(this.blocks.at(position) - 1, this.positions.at(position));
-            while (spot.block !== limit && left.at(spot.block) !== 0) spot = levels.around(spot);
-            if (spot.block + 1 === this.blocks.at(position)) continue;
+            while (spot.block !== limit && left.at(spot.block) !== 0) {spot = levels.around(spot);}
+            if (spot.block + 1 === this.blocks.at(position)) {continue;}
             this.spread.replace(position, 1);
             this.blocks.replace(position, spot.block + 1);
             this.positions.replace(position, spot.position);
@@ -324,9 +324,9 @@ export class Variables {
 
     // Whether the first operation that writes the slot is where the slot is declared.
     private first(source: Source, levels: Levels, slot: uint32): boolean {
-        if (this.writers.at(slot) === 0) return false;
+        if (this.writers.at(slot) === 0) {return false;}
         const id = new Id<OperationRow>(this.writers.at(slot) - 1);
-        if (occupied(source.code, id)) return false;
+        if (occupied(source.code, id)) {return false;}
         const written = levels.operation(id);
         return written.block + 1 === this.blocks.at(slot) && written.position === this.positions.at(slot);
     }
@@ -335,8 +335,8 @@ export class Variables {
         const rows: borrow<Body> = source.code.body;
         const late = delayed(source, outline);
         for (let position: uint32 = 0; position < rows.slotCount(); position += 1) {
-            if (!isResult(rows.slot(new Id<Slot>(position)))) continue;
-            if (this.reads.at(position) === 0 && late.at(position) === 0) this.direct.replace(position, 1);
+            if (!isResult(rows.slot(new Id<Slot>(position)))) {continue;}
+            if (this.reads.at(position) === 0 && late.at(position) === 0) {this.direct.replace(position, 1);}
             // The return reads it.
             this.reads.replace(position, 1);
         }
@@ -355,13 +355,13 @@ export class Variables {
 
     // Whether something has to hold the value, also of a temporary.
     private held(source: Source, slot: SlotId): boolean {
-        if (!is<SlotUse>(source.slot(slot).role) || this.returned(slot) || !this.read(slot)) return false;
+        if (!is<SlotUse>(source.slot(slot).role) || this.returned(slot) || !this.read(slot)) {return false;}
         return !this.directEnvironment(slot) && source.named(slot) === null && !source.pin(slot);
     }
 
     // Whether the slot can be a field of a frame.
     lasting(source: Source, slot: SlotId): boolean {
-        if (is<InputSlot>(source.slot(slot).role)) return true;
+        if (is<InputSlot>(source.slot(slot).role)) {return true;}
         return this.held(source, slot) && (this.caught.at(slot.position) !== 0 || this.at(slot) !== null);
     }
 
@@ -372,10 +372,10 @@ export class Variables {
 
     // A fixed initialization creates an alias. A subsequent write through it is not a new definition.
     reference(source: Source, slot: SlotId): boolean {
-        if (!this.begins(slot) || this.rewritten.at(slot.position) !== 0) return false;
+        if (!this.begins(slot) || this.rewritten.at(slot.position) !== 0) {return false;}
         const row = source.slot(slot);
-        if (row.content.owned() || !(isLocal(row) || isTemporary(row))) return false;
-        if (loanForm(source.program, row.type, row.content.mutable()).whole) return false;
+        if (row.content.owned() || !(isLocal(row) || isTemporary(row))) {return false;}
+        if (loanForm(source.program, row.type, row.content.mutable()).whole) {return false;}
         const id = new Id<OperationRow>(this.writers.at(slot.position) - 1);
         return is<Borrow | Copy | Write>(source.code.body.row(id).operation) && !source.fails(id);
     }
@@ -396,32 +396,32 @@ function delayed(source: Source, outline: Outline): Uint32Vector {
     let result = zeros(rows.slotCount());
     for (let position: uint32 = 0; position < source.code.waitingCount(); position += 1) {
         const reason = source.code.waiting(new Id<Waiting>(position)).reason;
-        if (!is<Returning>(reason)) continue;
+        if (!is<Returning>(reason)) {continue;}
         const value = reason.result;
-        if (is<Value>(value)) result.replace(value.slot.position, 1);
+        if (is<Value>(value)) {result.replace(value.slot.position, 1);}
     }
     for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
         const operation = rows.row(id).operation;
         const other = resultOf(operation);
-        if (other !== null) result.replace(other.position, 1);
+        if (other !== null) {result.replace(other.position, 1);}
         if (is<Parts>(operation)) {
             const parts = partSlots(rows, operation);
-            for (let part: uint32 = 0; part < parts.count(); part += 1) result.replace(parts.at(part).position, 1);
+            for (let part: uint32 = 0; part < parts.count(); part += 1) {result.replace(parts.at(part).position, 1);}
         }
-        if (!is<Write>(operation)) continue;
+        if (!is<Write>(operation)) {continue;}
         const place = rows.place(operation.place);
         const root = place.root;
-        if (!is<Id<Slot>>(root)) throw new Error("Expected a write to a slot");
+        if (!is<Id<Slot>>(root)) {throw new Error("Expected a write to a slot");}
         const next = following(source.code, id);
         const given = next === null ? null : returnedSlot(rows, next);
-        if (place.steps.count !== 0 || given === null || !given.same(root) || source.holds(root) || passes(source, outline, id)) result.replace(root.position, 1);
+        if (place.steps.count !== 0 || given === null || !given.same(root) || source.holds(root) || passes(source, outline, id)) {result.replace(root.position, 1);}
     }
     return move(result);
 }
 
 function returnedSlot(rows: Body, id: OperationId): SlotId | null {
     const operation = rows.row(id).operation;
-    if (!is<Leave>(operation)) return null;
+    if (!is<Leave>(operation)) {return null;}
     const exit = operation.exit;
     return is<ReturnExit>(exit) ? exit.value : null;
 }

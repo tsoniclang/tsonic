@@ -12,7 +12,7 @@ const site = syntax.span(syntax.file(0).root());
 
 function recordOf(types: Types, ...fields: [string, TypeId][]): TypeId {
     const row = new RecordFields();
-    for (const [name, type] of fields) row.append(name, type);
+    for (const [name, type] of fields) {row.append(name, type);}
     const type = types.record(row, reports, site);
     assert.ok(type);
     return type;
@@ -20,7 +20,7 @@ function recordOf(types: Types, ...fields: [string, TypeId][]): TypeId {
 
 function listOf(...types: TypeId[]): TypeList {
     const list = new TypeList();
-    for (const type of types) list.append(type);
+    for (const type of types) {list.append(type);}
     return list;
 }
 
@@ -48,7 +48,7 @@ test("the positions follow the numbers of the characters and not the units of UT
     const wide = recordOf(types, ...names.map((name): [string, TypeId] => [name, number]));
     const found = names.map((_, position) => types.fieldName(wide, position));
     assert.deepEqual(found, ["__proto__", "a", "ab", "b", "constructor", "e\u0301", "é", "\uff21", "\u{20000}"]);
-    for (const [position, name] of found.entries()) assert.equal(types.fieldPosition(wide, name), position);
+    for (const [position, name] of found.entries()) {assert.equal(types.fieldPosition(wide, name), position);}
 });
 
 test("a record needs a field, and has each name once", () => {
@@ -76,7 +76,7 @@ test("a record can be copied as all its fields can", () => {
     }
     // Each record names the one before it twice, so there are 2 ** 60 ways to the first.
     let deep = plain;
-    for (let depth = 0; depth < 60; depth += 1) deep = recordOf(types, ["a", deep], ["b", deep]);
+    for (let depth = 0; depth < 60; depth += 1) {deep = recordOf(types, ["a", deep], ["b", deep]);}
     assert.equal(supportsCopy(types, deep, implicitCopy, reports, site), true);
     const paths = types.layouts.expand(types, deep, reports, site);
     assert.ok(paths);

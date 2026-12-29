@@ -39,7 +39,7 @@ export function title(): string {
 }
 
 export function setTitle(title: string): void {
-    if (title.contains("\x00")) throw new Error("ERR_INVALID_ARG_VALUE: Null byte in process title");
+    if (title.contains("\x00")) {throw new Error("ERR_INVALID_ARG_VALUE: Null byte in process title");}
     const state = slot<Title>(executor, initialTitle);
     let guard = state.value.text.lock();
     guard.value = title;
@@ -81,7 +81,7 @@ export function setgroups(groups: string[]): void {
     credentialChange();
     let ids: uint32[] = [];
     ids.reserve(groups.len());
-    for (const name of groups) ids.push(accountNumber(name, false));
+    for (const name of groups) {ids.push(accountNumber(name, false));}
     setSupplementary(ids);
 }
 
@@ -98,6 +98,6 @@ export function umask(mask: uint32): uint32 { return fileMask(mask); }
 
 export function kill(pid: int32, signal: string): boolean {
     const number = systemSignals().get(signal);
-    if (number === null) throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
+    if (number === null) {throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);}
     return signalProcess(pid, number);
 }

@@ -22,9 +22,9 @@ const state = {
 };
 
 function operation(name) {
-    if (name === "zone") return ["date", name];
-    if (name === "transfer") return ["bridge", "signal", "signalSource"];
-    if (["acquire", "release", "descriptor", "close"].includes(name)) return ["bridge", "io", name];
+    if (name === "zone") {return ["date", name];}
+    if (name === "transfer") {return ["bridge", "signal", "signalSource"];}
+    if (["acquire", "release", "descriptor", "close"].includes(name)) {return ["bridge", "io", name];}
     return ["process", name];
 }
 
@@ -50,9 +50,9 @@ export function checkProcessState(file, names) {
     const failures = [];
     for (const mode of ["mask", "signalSource", "transfer"]) {
         const result = child(file, names, mode, state);
-        if (result.status !== 0) failures.push(new Error(mode + " " + (result.stderr || result.error || result.signal)));
+        if (result.status !== 0) {failures.push(new Error(mode + " " + (result.stderr || result.error || result.signal)));}
     }
-    if (failures.length) throw new AggregateError(failures, "Process state checks failed");
+    if (failures.length) {throw new AggregateError(failures, "Process state checks failed");}
 }
 
 function open(file, names) {
@@ -66,13 +66,13 @@ function invoke(host, names) {
     return (key, inputs = [], status = 0, capacity = 24) => {
         const reply = Buffer.alloc(capacity, 77);
         const received = host.functions[names[key]](...inputs, reply, BigInt(capacity));
-        if (received !== 2) assert.equal(received, status, key + " returned status " + received);
-        if (received === 0) return reply;
+        if (received !== 2) {assert.equal(received, status, key + " returned status " + received);}
+        if (received === 0) {return reply;}
         const size = reply.readBigUInt64LE(16);
         assert(size > 0n && size <= 1024n * 1024n);
         const result = Buffer.alloc(Number(size));
         assert.equal(host.functions[names.take](reply.readBigUInt64LE(), reply.readBigUInt64LE(8), result, size), 0);
-        if (received === 2 && status !== 2) assert.fail(key + " " + failure(result).message);
+        if (received === 2 && status !== 2) {assert.fail(key + " " + failure(result).message);}
         return result;
     };
 }
@@ -134,7 +134,7 @@ function identity(call) {
 function resources(call) {
     const limit = call("addressLimit");
     const tag = tags("process", "addressLimit");
-    if (limit.readUInt32LE() === tag.none) assert.deepEqual(limit.subarray(4), Buffer.alloc(20));
+    if (limit.readUInt32LE() === tag.none) {assert.deepEqual(limit.subarray(4), Buffer.alloc(20));}
     else {
         assert.equal(limit.readUInt32LE(), tag.some);
         assert(limit.readBigInt64LE(4) >= 0n);
@@ -183,7 +183,7 @@ function checkMask(call) {
     function mask(value) {
         const input = Buffer.alloc(8);
         input.writeUInt32LE(value === null ? tag.none : tag.some);
-        if (value !== null) input.writeUInt32LE(value, 4);
+        if (value !== null) {input.writeUInt32LE(value, 4);}
         return call("fileMask", [input, 8n]).readUInt32LE();
     }
     const before = process.umask(0o027);
@@ -239,7 +239,7 @@ async function checkSignal(call, kind) {
             drained(again.fd);
             call("releaseSignal", [signal]);
             process.kill(process.pid, "SIGUSR2");
-            for (let i = 0; !delivered && i < 100; i++) await delay(10);
+            for (let i = 0; !delivered && i < 100; i++) {await delay(10);}
             assert.equal(delivered, 1);
             drained(again.fd);
         } finally {
@@ -256,9 +256,9 @@ if (import.meta.main) {
     using host = open(process.argv[2], names);
     const call = invoke(host, names);
     const mode = process.argv[3];
-    if (mode === "finish") call("finishProgram", [47]);
-    else if (mode === "abort") call("abortProgram");
-    else if (mode === "mask") checkMask(call);
-    else if (mode === "signalSource" || mode === "transfer") await checkSignal(call, mode);
-    else observe(call);
+    if (mode === "finish") {call("finishProgram", [47]);}
+    else if (mode === "abort") {call("abortProgram");}
+    else if (mode === "mask") {checkMask(call);}
+    else if (mode === "signalSource" || mode === "transfer") {await checkSignal(call, mode);}
+    else {observe(call);}
 }

@@ -18,12 +18,12 @@ export async function fingerprint(roots) {
         const entries = await readdir(root, {recursive:true, withFileTypes:true});
         const files = [];
         for (const entry of entries) {
-            if (entry.isDirectory()) continue;
-            if (!entry.isFile()) throw Error("Unexpected build input " + entry.name);
+            if (entry.isDirectory()) {continue;}
+            if (!entry.isFile()) {throw Error("Unexpected build input " + entry.name);}
             const path = relative(root, join(entry.parentPath, entry.name));
-            if (path !== "build.json") files.push(path);
+            if (path !== "build.json") {files.push(path);}
         }
-        for (const path of files.sort()) await add(root, path);
+        for (const path of files.sort()) {await add(root, path);}
     }
     return hash.digest("hex");
 }

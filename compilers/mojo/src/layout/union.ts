@@ -26,10 +26,10 @@ export function armTag(program: Program, arm: TypeId): uint32 { return absence(p
 
 // Whether the bits of the union are its whole value: every arm is a scalar or `null`.
 export function scalarUnion(program: Program, type: TypeId): boolean {
-    if (!program.types.kind(type).same(kindUnion)) return false;
+    if (!program.types.kind(type).same(kindUnion)) {return false;}
     for (let position: uint32 = 0; position < program.types.memberCount(type); position += 1) {
         const arm = program.types.member(type, position);
-        if (!absence(program, arm) && !scalar(program.types.kind(arm))) return false;
+        if (!absence(program, arm) && !scalar(program.types.kind(arm))) {return false;}
     }
     return true;
 }
@@ -37,13 +37,13 @@ export function scalarUnion(program: Program, type: TypeId): boolean {
 // An alternative selected by its Mojo type must differ from every other alternative in this union.
 export function wrappedArm(program: Program, union: TypeId, arm: TypeId): boolean {
     const kind = program.types.kind(arm);
-    if (!kind.same(kindChar)) return false;
+    if (!kind.same(kindChar)) {return false;}
     for (let i: uint32 = 0; i < program.types.memberCount(union); i += 1) {
         const other = program.types.member(union, i);
-        if (other.same(arm)) continue;
+        if (other.same(arm)) {continue;}
         const next = program.types.kind(other);
-        if (next.same(kind)) return true;
-        if (next.same(kindUInt32)) return true;
+        if (next.same(kind)) {return true;}
+        if (next.same(kindUInt32)) {return true;}
     }
     return false;
 }

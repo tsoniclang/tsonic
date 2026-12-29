@@ -14,7 +14,7 @@ import { faultSite, type Source } from "../frame/source.js";
 // The number of elements of an array, a list or a slice.
 export function countOf(frame: mut<Frame>, source: Source, type: TypeId, value: ExpressionId): ExpressionId {
     const shape = source.layout.shapes.at(type);
-    if (is<ArrayShape>(shape)) return integer(frame.link.tree, shape.length);
+    if (is<ArrayShape>(shape)) {return integer(frame.link.tree, shape.length);}
     const named = is<SliceShape>(shape) || (is<ListShape>(shape) && shape.packed);
     return member(frame.link.tree, value, named ? "count" : "length");
 }
@@ -124,9 +124,9 @@ export class Whole implements ImplicitlyCopyable {
 // The whole, or the part from the second input up to the third one. The inputs are names already.
 export function sliceOf(frame: mut<Frame>, source: Source, id: OperationId, type: TypeId, inputs: IdList<Expression>): ExpressionId {
     const value = inputs.at(0);
-    if (inputs.count() === 1 && is<SliceShape>(source.layout.shapes.at(type))) return value;
+    if (inputs.count() === 1 && is<SliceShape>(source.layout.shapes.at(type))) {return value;}
     const whole = new Whole(frame, source, type, value);
-    if (inputs.count() === 1) return whole.all(frame);
+    if (inputs.count() === 1) {return whole.all(frame);}
     const from = inputs.at(1);
     const site = faultSite(source, id, "Slice");
     if (inputs.count() === 2) {

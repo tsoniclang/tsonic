@@ -36,46 +36,46 @@ export function decisive(types: Types, type: TypeId): boolean {
 export function refuseLocal(context: mut<Context>, rows: mut<TypedRows>, node: NodeId): void {
     rows.locals.refuse(node);
     const data = context.bindings.syntax().production(node);
-    if (!is<Local>(data) || !data.role.same(localConst)) return;
+    if (!is<Local>(data) || !data.role.same(localConst)) {return;}
     const type = data.annotation === null ? null : context.headers.typeAt(data.annotation.of(node));
-    if (type === null || scalar(context.headers.types(), type)) context.flow.refused.insert(node.position, 0, 0);
+    if (type === null || scalar(context.headers.types(), type)) {context.flow.refused.insert(node.position, 0, 0);}
 }
 
 // The answer that the driver has for this declaration or request.
 export function recall(context: Context, rows: mut<TypedRows>, node: NodeId, id: ExpressionId): void {
     const term = context.tried ? null : context.headers.learned(node);
-    if (term === null) return;
+    if (term === null) {return;}
     const domain = context.headers.types().staticDomain(term);
-    if (domain !== null && domain.same(rows.expressions.at(id).type)) rows.known.learn(id, context.headers.types().staticValue(term));
+    if (domain !== null && domain.same(rows.expressions.at(id).type)) {rows.known.learn(id, context.headers.types().staticValue(term));}
 }
 
 // Store the term on the ordinary root region, or the type of the local if there is no term. A move or a join can invalidate it.
 export function remember(context: mut<Context>, rows: mut<TypedRows>, local: LocalId, node: NodeId, id: ExpressionId): void {
-    if (!context.bindings.inputLocal(node) && !context.bindings.hasRequests(context.declaration)) return;
+    if (!context.bindings.inputLocal(node) && !context.bindings.hasRequests(context.declaration)) {return;}
     const type = rows.locals.at(local).type;
     const term = termOf(context, rows, type, node, id);
-    if (term === null && !rows.known.settled(id)) return;
+    if (term === null && !rows.known.settled(id)) {return;}
     const region = rows.places.regions.root(local.position + 1);
     context.flow.inputs.insert(node.position, 0, region.position);
     context.flow.facts.set(region, term ?? type);
 }
 
 function termOf(context: mut<Context>, rows: TypedRows, type: TypeId, node: NodeId, id: ExpressionId): TypeId | null {
-    if (!scalar(context.headers.types(), type)) return null;
+    if (!scalar(context.headers.types(), type)) {return null;}
     const row = rows.expressions.at(id);
     const meaning = row.meaning;
-    if (is<StaticRead>(meaning)) return meaning.term;
+    if (is<StaticRead>(meaning)) {return meaning.term;}
     const learned = context.headers.learned(node) ?? context.headers.learned(row.node);
     const domain = learned === null ? null : context.headers.types().staticDomain(learned);
-    if (domain !== null && domain.same(type)) return learned;
-    if (!is<Required>(meaning) || context.asked || !context.bindings.inputLocal(node)) return null;
+    if (domain !== null && domain.same(type)) {return learned;}
+    if (!is<Required>(meaning) || context.asked || !context.bindings.inputLocal(node)) {return null;}
     return context.headers.editTypes().computation(context.declaration, row.node.position, type);
 }
 
 // Whether a move or a join has ended the value of the local that is read here.
 function ended(context: Context, site: NodeId, local: NodeId, reports: mut<Reports>): boolean {
     const fact = context.flow.staticFact(local);
-    if (fact === null || fact.term !== null) return false;
+    if (fact === null || fact.term !== null) {return false;}
     const syntax = context.bindings.syntax();
     reports.report(Finding.plain(issueLOCAL01, syntax.span(site), syntax.span(syntax.child(local, 0))));
     return true;
@@ -87,7 +87,7 @@ export function present(context: Context, operand: NodeId, reports: mut<Reports>
     for (let i = operand.position; i < end; i += 1) {
         const site = new Id<Node>(i);
         const source = context.bindings.reads(site) ? context.bindings.value(site) : null;
-        if (is<LocalValue>(source) && ended(context, site, source.site, reports)) return false;
+        if (is<LocalValue>(source) && ended(context, site, source.site, reports)) {return false;}
     }
     return true;
 }
@@ -105,25 +105,25 @@ function unavailable(context: Context, site: NodeId, root: NodeId, reports: mut<
         const end = syntax.subtreeEnd(first);
         for (let j = first.position; j < end; j += 1) {
             const item = new Id<Node>(j);
-            if (!context.bindings.reads(item)) continue;
+            if (!context.bindings.reads(item)) {continue;}
             const read = context.bindings.value(item);
             if (is<LocalValue>(read)) {
-                if (read.site.position >= node.position || context.headers.learned(read.site) !== null) continue;
+                if (read.site.position >= node.position || context.headers.learned(read.site) !== null) {continue;}
                 const binding = syntax.production(read.site);
                 if (is<Local>(binding) && binding.role.same(localConst)) {
-                    if (parent.insert(read.site.position, 0, i) === null) queue.append(read.site);
+                    if (parent.insert(read.site.position, 0, i) === null) {queue.append(read.site);}
                     continue;
                 }
-            } else if (!is<ParameterValue>(read)) continue;
+            } else if (!is<ParameterValue>(read)) {continue;}
             let path = new IdList<Node>();
             let index: uint32 | null = i;
             while (index !== null) {
                 const step = queue.at(index);
-                if (!step.same(site)) path.append(step);
+                if (!step.same(site)) {path.append(step);}
                 index = parent.lookup(step.position, 0);
             }
             let places = createList<Span>();
-            for (let k = path.count(); k > 0; k -= 1) appendRow(places, syntax.span(path.at(k - 1)));
+            for (let k = path.count(); k > 0; k -= 1) {appendRow(places, syntax.span(path.at(k - 1)));}
             const why = new Advice(issueCONST03, null, null, "This input is known only when the program runs.");
             reports.report(Finding.compared(why, syntax.span(site), syntax.span(item), move(places)));
             return true;
@@ -136,16 +136,16 @@ function unavailable(context: Context, site: NodeId, root: NodeId, reports: mut<
 function originalTerm(context: Context, site: NodeId): TypeId | null {
     if (context.bindings.computedExtent(site)) {
         const answer = context.headers.learned(site);
-        if (answer !== null) return answer;
+        if (answer !== null) {return answer;}
         const index = context.extents.lookup(site.position, 0);
         return index === null ? null : new Id<TypeRow>(index);
     }
     const source = context.bindings.inputSource(site);
-    if (is<ConstantValue>(source)) return context.constant(source.owner);
+    if (is<ConstantValue>(source)) {return context.constant(source.owner);}
     if (is<LocalValue>(source)) {
         const fact = context.flow.staticFact(source.site);
         const known = fact === null ? null : fact.term;
-        if (known !== null && context.headers.types().staticDomain(known) !== null) return known;
+        if (known !== null && context.headers.types().staticDomain(known) !== null) {return known;}
         return context.asked ? context.headers.learned(source.site) : null;
     }
     return isStaticLiteral(context.bindings.syntax(), site) ? null : context.headers.typeAt(site);
@@ -167,20 +167,20 @@ export function staticGrades(context: Context, list: NodeId, actuals: TypeRange,
 function value(context: Context, site: NodeId, binder: NodeId | null, reports: mut<Reports>): TypeId | null {
     const syntax = context.bindings.syntax();
     if (context.bindings.computedExtent(site)) {
-        if (context.headers.learned(site) === null && unavailable(context, site, site, reports)) return null;
+        if (context.headers.learned(site) === null && unavailable(context, site, site, reports)) {return null;}
         return originalTerm(context, site);
     }
     const source = context.bindings.inputSource(site);
-    if (is<ConstantValue>(source)) return originalTerm(context, site);
+    if (is<ConstantValue>(source)) {return originalTerm(context, site);}
     if (is<LocalValue>(source)) {
-        if (context.asked && context.headers.learned(source.site) === null) return null;
-        if (ended(context, site, source.site, reports)) return null;
-        if (context.headers.learned(source.site) === null && unavailable(context, site, source.site, reports)) return null;
+        if (context.asked && context.headers.learned(source.site) === null) {return null;}
+        if (ended(context, site, source.site, reports)) {return null;}
+        if (context.headers.learned(source.site) === null && unavailable(context, site, source.site, reports)) {return null;}
         const term = originalTerm(context, site);
-        if (term !== null) return term;
+        if (term !== null) {return term;}
         // Nobody asked for the value any more, so it says nothing.
-        if (context.headers.unanswered(source.site)) return null;
-        if (context.flow.refused.lookup(source.site.position, 0) !== null) return null;
+        if (context.headers.unanswered(source.site)) {return null;}
+        if (context.flow.refused.lookup(source.site.position, 0) !== null) {return null;}
         const data = syntax.production(source.site);
         if (is<Local>(data) && !data.role.same(localConst)) {
             reports.report(Finding.hinted(issueCONST03, syntax.span(site), syntax.span(source.site), "A mutable local has no compile-time value."));
@@ -198,13 +198,13 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
 // Direct arguments, constructor heads, local annotations, patterns and arrows all use the same prepared ranges.
 export function resolve(context: mut<Context>, site: NodeId, reports: mut<Reports>): boolean {
     const count = context.headers.inputs(site);
-    if (count === 0) return true;
+    if (count === 0) {return true;}
     let terms = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const input = context.headers.input(site, i);
         const data = context.bindings.staticInput(input);
         const term = value(context, input, data === null ? null : data.binder, reports);
-        if (term === null) return false;
+        if (term === null) {return false;}
         terms.append(term);
     }
     return context.headers.resolve(context.bindings, site, terms, reports);
@@ -217,21 +217,21 @@ export function writtenType(context: mut<Context>, site: NodeId, binder: NodeId,
         const term = value(context, site, binder, reports);
         return term === null ? null : fit(context.headers.editTypes(), term, domain, context.bindings.syntax().span(site), reports);
     }
-    if (!resolve(context, site, reports)) return null;
+    if (!resolve(context, site, reports)) {return null;}
     let written = context.headers.typeAt(site);
     const application = context.application;
     if (application !== null && written !== null && context.headers.types().open(written)) {
         written = context.headers.project(application, written, reports, context.bindings.syntax().span(site));
-        if (written === null) return null;
+        if (written === null) {return null;}
     }
     if (written !== null) {
-        if (domain === null || context.headers.types().staticDomain(written) === null) return written;
+        if (domain === null || context.headers.types().staticDomain(written) === null) {return written;}
         return fit(context.headers.editTypes(), written, domain, context.bindings.syntax().span(site), reports);
     }
     const syntax = context.bindings.syntax();
     // A name of a value may fit another overload. Here the parameter requires a type.
-    if (!isStaticLiteral(syntax, site) && context.bindings.inputSource(site) === null) throw new Error("Expected a written type argument");
+    if (!isStaticLiteral(syntax, site) && context.bindings.inputSource(site) === null) {throw new Error("Expected a written type argument");}
     const term = domain === null ? null : staticLiteral(syntax, context.headers.editTypes(), site, domain, reports);
-    if (term === null && !reports.stopped()) reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
+    if (term === null && !reports.stopped()) {reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));}
     return term;
 }

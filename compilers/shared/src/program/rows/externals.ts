@@ -32,7 +32,7 @@ export class Externals {
 
     lookup(key: InstanceKey): ExternalId {
         const id = this.find(key);
-        if (id === null) throw new Error("External operation was not reserved");
+        if (id === null) {throw new Error("External operation was not reserved");}
         return id;
     }
 

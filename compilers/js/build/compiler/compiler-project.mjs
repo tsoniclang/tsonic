@@ -18,17 +18,17 @@ async function inventory(input) {
 export async function compilerProject(api, input, combined) {
     const spec = await inventory(input), host = spec.packageInstance;
     const declared = new Map(spec.modules.map(row => [row.source, row.text]));
-    if (declared.size !== spec.modules.length) throw new Error("Duplicate platform declaration");
+    if (declared.size !== spec.modules.length) {throw new Error("Duplicate platform declaration");}
     const roots = [], mappings = new Map();
     const add = (owner, path, bytes) => roots.push({ instance: owner, module: path, bytes, named: null });
     for (const path of spec.sources) {
-        if (!/^(?:[a-z0-9-]+\/)*[a-z0-9-]+\.ts$/.test(path)) throw new Error("Invalid portable root " + path);
+        if (!/^(?:[a-z0-9-]+\/)*[a-z0-9-]+\.ts$/.test(path)) {throw new Error("Invalid portable root " + path);}
         const bytes = await readFile(join(input, "src", path));
-        if (declared.has(path) && !bytes.equals(Buffer.from(declared.get(path)))) throw new Error("Changed platform declaration " + path);
+        if (declared.has(path) && !bytes.equals(Buffer.from(declared.get(path)))) {throw new Error("Changed platform declaration " + path);}
         add(host, path, bytes);
         declared.delete(path);
     }
-    if (declared.size !== 0) throw new Error("Incomplete platform declarations");
+    if (declared.size !== 0) {throw new Error("Incomplete platform declarations");}
     if (combined) {
         await targetSources(new URL("../..", import.meta.url), (path, bytes) => add(instance, path, bytes),
             (specifier, path) => mappings.set(specifier, { instance: host, module: path }));
@@ -44,7 +44,7 @@ export async function compile(api, input, combined, runtime, destination) {
     const { project, declarations, interfaces } = await compilerProject(api, input, combined);
     const program = accepted(api, project);
     console.log("Accepted", api.programModules(program).length, "modules", api.programEntries(program).length, "entries");
-    if (destination === undefined) return;
+    if (destination === undefined) {return;}
     const { generate } = await import("./generate.mjs");
     await generate(api, program, { declarations, interfaces }, runtime, destination);
 }

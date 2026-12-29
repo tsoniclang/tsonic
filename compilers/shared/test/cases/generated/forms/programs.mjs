@@ -40,11 +40,11 @@ class Program {
         this.values = this.copyable ? copied(fixture) : owned(fixture);
         const count = 2 + random.below(2);
         this.bodies = [];
-        for (let i = 0; i < count; i += 1) this.bodies.push(new Body(random, i, this.copyable, this.kind, fixture).parts());
+        for (let i = 0; i < count; i += 1) {this.bodies.push(new Body(random, i, this.copyable, this.kind, fixture).parts());}
         this.types = [];
         while (this.types.length < 4) {
             const type = random.of(Object.keys(this.values));
-            if (!this.types.includes(type)) this.types.push(type);
+            if (!this.types.includes(type)) {this.types.push(type);}
         }
     }
 
@@ -54,7 +54,7 @@ class Program {
     value(type) { return this.copyable ? this.values[type] : `[${this.values[type]}]`; }
 
     inputs() {
-        if (this.kind === "plain") return "(x: mut<⟨T⟩[]>, make: () => origins<⟨T⟩, never>): int32";
+        if (this.kind === "plain") {return "(x: mut<⟨T⟩[]>, make: () => origins<⟨T⟩, never>): int32";}
         return `(xs: owned<⟨T⟩[]>, mk: owned<Owner<MakerView<⟨T⟩>>>): ${this.kind === "async" ? "Task" : "Sequence"}<int32>`;
     }
 
@@ -85,8 +85,8 @@ return result(out); }`;
         const shape = this.shape(type), value = this.value(type), call = `${callee}([${value}], move(m))`;
         const source = this.fixture.handles ? `new MakerView<${shape}>(move(${this.callback(type)}))` : `new Make${this.types.indexOf(type)}()`;
         const maker = `const m = new Owner<MakerView<${shape}>>(${source});`;
-        if (this.kind === "sequence") return `${maker} let n: int32 = 0; for (const r of ${call}) { out += \`\${r} \`; n += 1; if (n > ${this.seed % 7}) break; }`;
-        if (this.seed % 5 !== 0) return `${maker} const r = await ${call}; out += \`r\${r} \`;`;
+        if (this.kind === "sequence") {return `${maker} let n: int32 = 0; for (const r of ${call}) { out += \`\${r} \`; n += 1; if (n > ${this.seed % 7}) break; }`;}
+        if (this.seed % 5 !== 0) {return `${maker} const r = await ${call}; out += \`r\${r} \`;`;}
         return `${maker} const r = ${call}; await none(); await none(); note(8);${this.fixture.await("r")}`;
     }
 
@@ -135,13 +135,13 @@ class Closed {
 
     functions() {
         const result = [];
-        while (this.waiting.length > 0) result.push(this.write(this.waiting.shift()));
+        while (this.waiting.length > 0) {result.push(this.write(this.waiting.shift()));}
         return result;
     }
 
     write({ callee, type, name }) {
-        if (callee === "probe") return probe(name, type, probes[type] ?? unprobed);
-        if (helpers.has(callee)) return this.text(helper(callee, ""), type).replace(callee, name);
+        if (callee === "probe") {return probe(name, type, probes[type] ?? unprobed);}
+        if (helpers.has(callee)) {return this.text(helper(callee, ""), type).replace(callee, name);}
         return this.text(this.program.define(name, "", this.body(this.program.bodies[Number(callee.slice(1))], type)), type);
     }
 
@@ -149,10 +149,10 @@ class Closed {
 
     body(parts, type) {
         return parts.map(part => {
-            if (typeof part === "string") return this.text(part, type);
-            if (part.call !== undefined) return this.name("f" + part.call, part.arg === "⟨U⟩" ? type : part.arg.replaceAll("⟨T⟩", this.program.shape(type)));
+            if (typeof part === "string") {return this.text(part, type);}
+            if (part.call !== undefined) {return this.name("f" + part.call, part.arg === "⟨U⟩" ? type : part.arg.replaceAll("⟨T⟩", this.program.shape(type)));}
             const known = answer(part.test, type);
-            if (known !== null) return `if (yes()) { ${this.body(known ? part.yes : part.no, type)} }`;
+            if (known !== null) {return `if (yes()) { ${this.body(known ? part.yes : part.no, type)} }`;}
             return `if (${questions[part.test].text}(${part.on})) { ${this.body(part.yes, type)} } else { ${this.body(part.no, type)} }`;
         }).join(" ");
     }
@@ -177,7 +177,7 @@ function checkTrace(text, name) {
             live.add(next++);
         } else {
             const value = Math.floor(event / 2);
-            if (event % 2) assert.ok(live.delete(value), name + " invalid release " + value);
+            if (event % 2) {assert.ok(live.delete(value), name + " invalid release " + value);}
             hash = (31 * hash + value) % 1000003;
         }
     }
@@ -198,7 +198,7 @@ export async function compareForms(compiler, size, options, fixture = sequences)
                 yield { name, source, turn: true, boundary: true, refused };
             }
             assert.equal(group.length, 4);
-            if (seed !== 7) groups.push(group);
+            if (seed !== 7) {groups.push(group);}
         }
     }
     const { answers, counts } = await runSet(compiler, programs(), options);

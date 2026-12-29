@@ -15,8 +15,8 @@ class Entry {
 
 function check(values: int32[], limit: int32): int32 {
   let sum = 0;
-  for (let i: uint32 = 0; i < values.count; i += 1) sum += values[i];
-  if (sum > limit) throw new Error(`${sum} is more than ${limit}`);
+  for (let i: uint32 = 0; i < values.count; i += 1) {sum += values[i];}
+  if (sum > limit) {throw new Error(`${sum} is more than ${limit}`);}
   return sum;
 }
 
@@ -31,6 +31,6 @@ export function main(): void {
   let log: string[] = [];
   const sum = store(values, log);
   values.add(sum);
-  if (log[0] !== "close 2" || log[1] !== "close 1") throw new Error(`${log[0]}, ${log[1]}`);
+  if (log[0] !== "close 2" || log[1] !== "close 1") {throw new Error(`${log[0]}, ${log[1]}`);}
   values.add(store(values, log));
 }

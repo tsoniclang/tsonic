@@ -25,7 +25,7 @@ export function formats(seed = false) {
 
 // Package sources compiled by the current compiler, independent of the output target.
 export async function selfBuildSources(encoding) {
-    if (encoding !== "utf8" && encoding !== "utf16") throw Error("Unknown compiler text encoding " + encoding);
+    if (encoding !== "utf8" && encoding !== "utf16") {throw Error("Unknown compiler text encoding " + encoding);}
     const sources = new Map();
     const text = name => readFile(new URL("../src/platform/self/" + name + ".ts", import.meta.url), "utf8");
     sources.set("frontend/platform/strings.ts", await text("strings"));
@@ -41,15 +41,15 @@ export async function targetSources(root, add, map, external = formats()) {
     const folder = root instanceof URL ? fileURLToPath(root) : root;
     const files = await readdir(join(folder, "src"), { recursive: true });
     const paths = files.filter(path => path.endsWith(".ts")).map(path => "src/" + path.split(sep).join("/"));
-    if (paths.includes(external.source)) throw Error("Duplicate format declaration " + external.source);
+    if (paths.includes(external.source)) {throw Error("Duplicate format declaration " + external.source);}
     const imported = new Set();
     for (const path of [...paths, external.source].sort()) {
         const own = path === external.source;
         const bytes = own ? Buffer.from(external.text) : await readFile(join(folder, path));
         add(path, bytes, own ? external : null);
-        for (const [, name] of bytes.toString().matchAll(/ from "@([a-z0-9/-]+)";$/gm)) imported.add(name);
+        for (const [, name] of bytes.toString().matchAll(/ from "@([a-z0-9/-]+)";$/gm)) {imported.add(name);}
     }
-    for (const name of [...imported].sort()) map("@" + name, name + ".ts");
+    for (const name of [...imported].sort()) {map("@" + name, name + ".ts");}
 }
 
 // The released API locates an operation by its start in the selected declaration text.

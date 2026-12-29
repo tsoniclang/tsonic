@@ -20,7 +20,7 @@ function compare() {
         [symbols.entry(key.split(".")), thread]));
     const restricted = new Set();
     for (const file of readdirSync(join(root, "wire"))) {
-        if (!file.endsWith(".ts")) continue;
+        if (!file.endsWith(".ts")) {continue;}
         const text = readFileSync(join(root, "wire", file), "utf8");
         const markers = [...text.matchAll(/^attr\(native\((\{.*\})\)(?:, \{|\);)$/gm)];
         assert.equal(markers.length, [...text.matchAll(/^export declare function /gm)].length, file);
@@ -34,7 +34,7 @@ function compare() {
             assert(remaining.has(symbol), symbol);
             assert.equal(rule.thread, remaining.get(symbol), symbol);
             remaining.delete(symbol);
-            if (rule.thread === "program") restricted.add(symbol);
+            if (rule.thread === "program") {restricted.add(symbol);}
         }
     }
     assert.deepEqual([...remaining], []);
@@ -47,7 +47,7 @@ function compare() {
     }
     const options = Object.keys(bindings.threads).filter(key => key.startsWith("bridge.options."));
     assert.equal(options.length, 10);
-    for (const key of options) assert(restricted.has(symbols.entry(key.split("."))), key);
+    for (const key of options) {assert(restricted.has(symbols.entry(key.split("."))), key);}
 }
 
 function check(call, expected) {
@@ -56,7 +56,7 @@ function check(call, expected) {
     api.limitAnalysis(project, 2000, 4000000, 1000);
     api.limitEvaluation(project, 100000, 100, 500000);
     for (const module of readdirSync(root, { recursive: true })) {
-        if (!module.endsWith(".ts")) continue;
+        if (!module.endsWith(".ts")) {continue;}
         const text = readFileSync(join(root, module), "utf8");
         api.addModule(project, "service", module, Buffer.from(text));
         if (["fs/watch.ts", "transfer.ts", "system/context.ts", "child_process/system.ts",

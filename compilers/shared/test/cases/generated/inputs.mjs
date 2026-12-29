@@ -44,28 +44,28 @@ function body(next) {
     const places = ["p", "q", "b.p"], place = () => places[next(3)];
     const number = depth => {
         const form = next(depth > 2 ? 4 : 9);
-        if (form === 0) return place() + ".x";
-        if (form === 1) return String(next(9));
-        if (form === 2) return `change(${place()})`;
-        if (form === 3) return `see(${place()})`;
-        if (form === 4) return `after(${value(depth + 1)}, ${number(depth + 1)})`;
-        if (form === 5) return `two(${value(depth + 1)}, ${value(depth + 1)})`;
-        if (form === 6) return `both(${place()}, ${place()})`;
-        if (form === 7) return `three(${value(depth + 1)}, ${number(depth + 1)}, ${place()})`;
+        if (form === 0) {return place() + ".x";}
+        if (form === 1) {return String(next(9));}
+        if (form === 2) {return `change(${place()})`;}
+        if (form === 3) {return `see(${place()})`;}
+        if (form === 4) {return `after(${value(depth + 1)}, ${number(depth + 1)})`;}
+        if (form === 5) {return `two(${value(depth + 1)}, ${value(depth + 1)})`;}
+        if (form === 6) {return `both(${place()}, ${place()})`;}
+        if (form === 7) {return `three(${value(depth + 1)}, ${number(depth + 1)}, ${place()})`;}
         return `(${number(depth + 1)} > 50 ? ${number(depth + 1)} : ${number(depth + 1)})`;
     };
     const value = depth => {
         const form = next(depth > 2 ? 3 : 6);
-        if (form < 3) return place();
-        if (form === 3) return `fresh(${place()})`;
-        if (form === 4) return `new P(${number(depth + 1)})`;
+        if (form < 3) {return place();}
+        if (form === 3) {return `fresh(${place()})`;}
+        if (form === 4) {return `new P(${number(depth + 1)})`;}
         return `(${number(depth + 1)} > 9 ? ${place()} : ${place()})`;
     };
     const lines = Array.from({ length: 4 }, () => {
         const form = next(4);
-        if (form === 0) return `b.add(${place()});`;
-        if (form === 1) return `${place()} = ${value(0)};`;
-        if (form === 2) return `for (let i: int32 = 0; i < 2; i += 1) all += ${number(0)} % 1000;`;
+        if (form === 0) {return `b.add(${place()});`;}
+        if (form === 1) {return `${place()} = ${value(0)};`;}
+        if (form === 2) {return `for (let i: int32 = 0; i < 2; i += 1) all += ${number(0)} % 1000;`;}
         return `all += ${number(0)} % 1000;`;
     });
     return `let p = new P(1); let q = new P(2); let b = new Box(3); let all: int32 = 0; ${lines.join(" ")} return all * 7 + p.x + q.x * 3 + b.p.y;`;

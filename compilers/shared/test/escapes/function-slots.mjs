@@ -75,14 +75,14 @@ const uses = [["released", nothing, nothing], ["first called", call, nothing], [
 function program(code, { waits = false, input }, needs, kept) {
     const inputs = ["c: boolean", ...[1, 2].filter(n => code.includes(`h${n}()`)).map(n => `h${n}: owned<F>`), ...input === undefined ? [] : [input]].join(", ");
     const [word, type] = waits ? ["async ", "Task<void>"] : ["", "void"];
-    if (kept) return [...lines, ...needs, `export ${word}function go(${inputs}): ${type} { const t = new Ticket(); ${code} move(t).end(); }`].join("\n");
+    if (kept) {return [...lines, ...needs, `export ${word}function go(${inputs}): ${type} { const t = new Ticket(); ${code} move(t).end(); }`].join("\n");}
     return [...lines, ...needs, `class A { n: int32; constructor() { this.n = 1; } ${word}go(${inputs}): ${type} { ${code} } }`, "export function run(a: A): void { send(a); }"].join("\n");
 }
 
 function twin(first, b, one, two, { apart = false, either = false }) {
     const all = either ? place => one(place) + two(place) : null;
     const before = (all ?? one)("x"), after = `${b.first} const y: F = ${b.value}; ${(all ?? two)("y")}`;
-    if (first === null) return `${before} move(x); ${after}`;
+    if (first === null) {return `${before} move(x); ${after}`;}
     const named = `${first.first} const x: F = ${first.value}; ${before}`;
     return apart ? `${named} ${after}` : `{ ${named} } ${after}`;
 }
@@ -95,8 +95,8 @@ const tied = name => name === "the call" || name === "the release";
 const mayFail = name => name === "unknown" || name === "a release that fails";
 
 function* two(kept) {
-    for (const [form, how, write] of forms) for (const [nameA, a] of how.caller ? [["unknown", null]] : made) for (const [nameB, b] of made) {
-        if (how.inner && nameB === "a release that fails") continue;
+    for (const [form, how, write] of forms) {for (const [nameA, a] of how.caller ? [["unknown", null]] : made) {for (const [nameB, b] of made) {
+        if (how.inner && nameB === "a release that fails") {continue;}
         for (const [use, one, other] of kept ? uses.slice(0, 1) : uses) {
             const second = b(2), needs = how.lent ? [`function put(g: mut<F>): void { ${second.first} g = ${second.value}; }`] : [];
             const parts = how.caller ? [second, one, other] : [a(1), second, one, other];
@@ -105,17 +105,17 @@ function* two(kept) {
                 slot: program(write(...parts), { ...how, input: how.caller ? how.input ?? "g: owned<F>" : undefined }, needs, kept),
                 named: program(twin(how.caller ? null : a(1), second, one, other, how), { ...how, input: how.caller ? "x: owned<F>" : undefined }, [], kept) };
         }
-    }
+    }}}
 }
 
 function* alone(kept) {
-    for (const [form, write] of single) for (const [name, a] of made) for (const [use, one] of kept ? uses.slice(0, 1) : uses.slice(0, 2)) {
-        if (form === "variable in a loop" && name === "a release that fails") continue;
+    for (const [form, write] of single) {for (const [name, a] of made) {for (const [use, one] of kept ? uses.slice(0, 1) : uses.slice(0, 2)) {
+        if (form === "variable in a loop" && name === "a release that fails") {continue;}
         const { first, value } = a(1);
         // The block ends before the value is finished.
         yield { name: [form, name, use].join(" / "), exact: true, refused: kept ? mayFail(name) : tied(name), slot: program(`{ ${write(a(1), one)} }`, {}, [], kept),
             named: program(`{ ${first} const x: F = ${value}; ${one("x")} }`, {}, [], kept) };
-    }
+    }}}
 }
 
 // An arrow that owns the slot does not know what is in it when it begins.

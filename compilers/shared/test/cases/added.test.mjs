@@ -13,7 +13,7 @@ test("a case with a text added has the same outcome", async () => {
     const differ = [], compiler = addedTo(current);
     for (const { name, content } of cases) {
         const { result, differences } = await judge(compiler, content);
-        if (result !== "agrees") differ.push(name + " " + differences.join("; "));
+        if (result !== "agrees") {differ.push(name + " " + differences.join("; "));}
     }
     assert.deepEqual(differ, []);
 });

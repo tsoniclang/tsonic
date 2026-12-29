@@ -11,11 +11,11 @@ export function emitModule(program: Program, file: OutputModule, layout: Layout)
     tree.application = layout.application;
     for (let i: uint32 = 0; i < file.functions.count(); i += 1) {
         const refused = routine(tree, program, file.functions.at(i), layout);
-        if (refused !== null) return refused;
+        if (refused !== null) {return refused;}
     }
     for (let i: uint32 = 0; i < file.arrows.count(); i += 1) {
         const refused = routine(tree, program, file.arrows.at(i), layout);
-        if (refused !== null) return refused;
+        if (refused !== null) {return refused;}
     }
     return move(tree);
 }

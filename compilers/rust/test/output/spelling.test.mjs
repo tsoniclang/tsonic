@@ -241,7 +241,7 @@ test("the generated reader confines the remaining raw group allowances to statem
     const groups = reader.match(/#\[allow\(unused_parens\)\]/g) ?? [];
     assert.ok(groups.length <= 86, groups.length + " raw group allowances");
     for (const line of reader.split("\n")) {
-        if (line.includes("#[allow(unused_parens)]")) assert.ok(line.includes("(unsafe {"), line);
+        if (line.includes("#[allow(unused_parens)]")) {assert.ok(line.includes("(unsafe {"), line);}
     }
     assert.doesNotMatch(reader, /#!\[allow\(unused_parens\)\]/);
 });
@@ -351,7 +351,7 @@ test("module basenames reserve authored suffixes, escape keywords and keep numer
         "match.ts": "export function d(): int32 { return 4; }",
         "std.ts": "export function e(): int32 { return 5; }",
     };
-    for (const [path, text] of Object.entries(modules)) api.addModule(input, "project", path, Buffer.from(text));
+    for (const [path, text] of Object.entries(modules)) {api.addModule(input, "project", path, Buffer.from(text));}
     api.addRoot(input, "project", "main.ts");
     const checked = api.checkSource(input);
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));

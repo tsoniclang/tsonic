@@ -24,7 +24,7 @@ export class Document {
     }
 
     query(): string | null {
-        if (!this.changed.value.load()) return this.record.query;
+        if (!this.changed.value.load()) {return this.record.query;}
         let guard = this.parameters.value.lock();
         return guard.value.size() === 0 ? null : guard.value.toString();
     }

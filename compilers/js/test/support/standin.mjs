@@ -16,9 +16,9 @@ export class StandIn {
     constructor(steps) {
         this.steps = steps;
         for (const [word, ...values] of steps) {
-            if (this.#inputs !== null) this.#omission(word, values[0]);
-            else if (word in this.#words) this.#words[word](...values);
-            else assert.fail("an unknown step: " + word);
+            if (this.#inputs !== null) {this.#omission(word, values[0]);}
+            else if (word in this.#words) {this.#words[word](...values);}
+            else {assert.fail("an unknown step: " + word);}
         }
         assert.ok(this.#inputs === null, "an omission does not end");
     }
@@ -68,7 +68,7 @@ export class StandIn {
     #declare(id, name, text, owner) {
         this.#fresh(id);
         this.declared.set(id, { name, text, owner, facts: [] });
-        if (owner === null) this.#module.names.add(name);
+        if (owner === null) {this.#module.names.add(name);}
     }
     #state(id, ...fact) {
         assert.ok(this.declared.has(id), "a fact for an id that is not declared: " + id);
@@ -84,14 +84,14 @@ export class StandIn {
     }
     // The steps from `call` to `end`.
     #omission(word, value) {
-        if (word === "end") this.#inputs = null;
-        else if (word === "input") this.#inputs.push([]);
-        else if (word === "alternative") this.#inputs.at(-1).push({ text: value, kinds: [], values: [] });
+        if (word === "end") {this.#inputs = null;}
+        else if (word === "input") {this.#inputs.push([]);}
+        else if (word === "alternative") {this.#inputs.at(-1).push({ text: value, kinds: [], values: [] });}
         else {
             const type = this.#inputs.at(-1)?.at(-1);
             assert.ok(type !== undefined, "a " + word + " without a type");
-            if (word === "kind") assert.ok(kinds.includes(value) && !type.kinds.includes(value), "an unknown kind, or one that is there twice: " + value);
-            else assert.ok(word === "value" && type.text !== undefined, "a value without a type");
+            if (word === "kind") {assert.ok(kinds.includes(value) && !type.kinds.includes(value), "an unknown kind, or one that is there twice: " + value);}
+            else {assert.ok(word === "value" && type.text !== undefined, "a value without a type");}
             type[word + "s"].push(value);
         }
     }
@@ -99,12 +99,12 @@ export class StandIn {
     // What can be tested only when every module is there.
     finish() {
         for (const { refers, passes, names } of this.modules.values()) {
-            for (const { name, id } of [...refers, ...passes]) assert.ok(this.declared.has(id), "a name for an id that is not declared: " + name);
-            for (const { name } of [...refers, ...passes]) assert.ok(!names.has(name), "a name is declared twice: " + name);
+            for (const { name, id } of [...refers, ...passes]) {assert.ok(this.declared.has(id), "a name for an id that is not declared: " + name);}
+            for (const { name } of [...refers, ...passes]) {assert.ok(!names.has(name), "a name is declared twice: " + name);}
         }
         for (const [id, { text, facts }] of this.declared) {
-            if (!text.includes("(") || text.startsWith("export declare class ") || /^[\w$]+: /.test(text)) continue;
-            for (const fact of ["requires", "thread"]) assert.ok(facts.some(row => row[0] === fact), id + " does not state " + fact + ": " + text);
+            if (!text.includes("(") || text.startsWith("export declare class ") || /^[\w$]+: /.test(text)) {continue;}
+            for (const fact of ["requires", "thread"]) {assert.ok(facts.some(row => row[0] === fact), id + " does not state " + fact + ": " + text);}
         }
     }
 }

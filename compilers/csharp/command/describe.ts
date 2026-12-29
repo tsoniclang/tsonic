@@ -21,13 +21,13 @@ export class References {
     constructor() { this.sources = new Sources(); this.reader = new Reader(536870912, 16777216); this.providers = new Providers(); this.modules = []; this.images = []; }
 
     describe(this: mut<References>, question: Question, answer: mut<Answer>, classLibrary: boolean): void {
-        for (const folder of question.libraries) this.providers.roots.add(realpathSync(folder));
-        if (question.uses.count === 0 && !question.library) return;
+        for (const folder of question.libraries) {this.providers.roots.add(realpathSync(folder));}
+        if (question.uses.count === 0 && !question.library) {return;}
         let path = "";
         try {
             path = projectPath(question.folder, question.library || classLibrary);
             const sdk = this.providers.select(path);
-            if (question.uses.count === 0) return;
+            if (question.uses.count === 0) {return;}
             let inputs = new Inputs(sdk, path);
             this.providers.imports(inputs);
             this.read(inputs, question, answer);
@@ -66,7 +66,7 @@ export class References {
                 spaces.add(space);
             }
             for (const name of use.names) {
-                if (!seen(names[space], name)) names[space].add(name);
+                if (!seen(names[space], name)) {names[space].add(name);}
             }
         }
         let instances = new Map<string, string>();
@@ -85,13 +85,13 @@ export class References {
         for (let i: uint32 = 0; i < question.uses.count; i += 1) {
             const use: borrow<Use> = question.uses[i];
             const space = moduleKey(use);
-            if (instances.has(space)) answer.found(i, instances[space], space);
-            else answer.missing(i, (use.folder === question.folder ? "" : use.instance + ": ") + missing[space]);
+            if (instances.has(space)) {answer.found(i, instances[space], space);}
+            else {answer.missing(i, (use.folder === question.folder ? "" : use.instance + ": ") + missing[space]);}
         }
     }
 }
 
 function seen(names: string[], name: string): boolean {
-    for (const value of names) if (value === name) return true;
+    for (const value of names) {if (value === name) {return true;}}
     return false;
 }

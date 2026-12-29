@@ -17,7 +17,7 @@ function proven(program: Program, bodies: BodyList, dispatch: Dispatch, outside:
     for (let i: uint32 = 0; i < dispatch.count(); i += 1) {
         const source = dispatch.source(i);
         const target = dispatch.target(i);
-        if (suppliers.at(target) === 2) continue;
+        if (suppliers.at(target) === 2) {continue;}
         const empty = source < bodies.instances
             || (source < bodies.count && bodies.code(program, source).body.captures.count === 0);
         suppliers.replace(target, empty ? 1 : 2);
@@ -26,9 +26,9 @@ function proven(program: Program, bodies: BodyList, dispatch: Dispatch, outside:
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
         // A block has no remaining live slots when its own release runs.
-        if (program.types.kind(type).same(kindBlock)) empty.replace(i, 1);
-        if (program.types.open(type) || !program.types.kind(type).same(kindCallable) || outside.gives(type)) continue;
-        if (suppliers.at(dispatch.nodes.value(type)) === 1) empty.replace(i, 1);
+        if (program.types.kind(type).same(kindBlock)) {empty.replace(i, 1);}
+        if (program.types.open(type) || !program.types.kind(type).same(kindCallable) || outside.gives(type)) {continue;}
+        if (suppliers.at(dispatch.nodes.value(type)) === 1) {empty.replace(i, 1);}
     }
     return move(empty);
 }
@@ -44,10 +44,10 @@ export class SelectedEnds {
         let work = zeros(count);
         let failures = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (empty.at(i) !== 0) continue;
+            if (empty.at(i) !== 0) {continue;}
             const type = new Id<TypeRow>(i);
-            if (contents.directVisible(type)) work.replace(i, 1);
-            if (contents.directFailure(type)) failures.replace(i, 1);
+            if (contents.directVisible(type)) {work.replace(i, 1);}
+            if (contents.directFailure(type)) {failures.replace(i, 1);}
         }
         contents.owned().spreadExcept(work, empty);
         contents.owned().spreadExcept(failures, empty);

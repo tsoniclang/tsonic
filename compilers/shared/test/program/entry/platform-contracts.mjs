@@ -123,7 +123,7 @@ export function platformContracts(client, compile, whole, range, use) {
         const source = inlineDeclarations(native, named);
         const link = name => "source:app/native.ts#" + source.indexOf("export declare class " + name);
         for (const expected of [link("Address") + "/pointer.Pointer/open", link("Calendar") + "//closed", "local//closed", "none/none/none"])
-            assert.ok(entries.includes(expected), expected);
+            {assert.ok(entries.includes(expected), expected);}
     });
 
     test("a source declaration cannot bind a platform module by rule", () => {

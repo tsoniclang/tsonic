@@ -66,7 +66,7 @@ export class RecordSites {
         this.rows.insert(site.position, 0, rowCount(this.names));
         appendRow(this.names, names);
         this.starts.append(this.order.count());
-        for (let position: uint32 = 0; position < names.count; position += 1) this.order.append(order.at(position));
+        for (let position: uint32 = 0; position < names.count; position += 1) {this.order.append(order.at(position));}
     }
 
     // Null if the record type has an error of its own.
@@ -78,7 +78,7 @@ export class RecordSites {
     // Which of the written fields has this position.
     written(site: NodeId, position: uint32): uint32 {
         const row = this.rows.lookup(site.position, 0);
-        if (row === null) throw new Error("Unknown record type");
+        if (row === null) {throw new Error("Unknown record type");}
         return this.order.at(this.starts.at(row) + position);
     }
 }

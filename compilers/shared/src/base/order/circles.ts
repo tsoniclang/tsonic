@@ -24,7 +24,7 @@ export class Circles {
         let path = new Uint32Vector(count);
         let time: uint32 = 0;
         for (let node: uint32 = 0; node < count; node += 1) {
-            if (this.times.at(node) !== 0) continue;
+            if (this.times.at(node) !== 0) {continue;}
             time += 1;
             this.enter(graph, path, node, time);
             while (path.count() !== 0) {
@@ -67,25 +67,25 @@ export class Circles {
     }
 
     private lower(this: mut<Circles>, node: uint32, low: uint32): void {
-        if (low < this.lows.at(node)) this.lows.replace(node, low);
+        if (low < this.lows.at(node)) {this.lows.replace(node, low);}
     }
 
     // The node was the first of its group. A low of zero says that a group is complete.
     private leave(this: mut<Circles>, graph: Graph, node: uint32): void {
-        if (this.lows.at(node) !== this.times.at(node)) return;
+        if (this.lows.at(node) !== this.times.at(node)) {return;}
         const last = this.open.at(this.open.count() - 1);
         const circle = last !== node || returns(graph, node);
-        if (circle) this.found += 1;
+        if (circle) {this.found += 1;}
         while (true) {
             const member = this.open.pop();
             this.lows.replace(member, 0);
-            if (circle) this.groups.replace(member, this.found);
-            if (member === node) return;
+            if (circle) {this.groups.replace(member, this.found);}
+            if (member === node) {return;}
         }
     }
 }
 
 function returns(graph: Graph, node: uint32): boolean {
-    for (let edge = graph.first(node); edge !== 0; edge = graph.next(edge)) if (graph.target(edge) === node) return true;
+    for (let edge = graph.first(node); edge !== 0; edge = graph.next(edge)) {if (graph.target(edge) === node) {return true;}}
     return false;
 }

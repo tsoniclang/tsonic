@@ -28,10 +28,10 @@ export class Usage {
     }
 
     role(this: mut<Usage>, role: string): void {
-        if (role === "task.background") this.background = true;
-        if (role === "io.adopt") this.file = true;
-        if (role === "io.standard") this.standard = true;
-        if (role === "io.descriptor" || role === "io.file") this.readsFile = true;
+        if (role === "task.background") {this.background = true;}
+        if (role === "io.adopt") {this.file = true;}
+        if (role === "io.standard") {this.standard = true;}
+        if (role === "io.descriptor" || role === "io.file") {this.readsFile = true;}
     }
 
     name(this: mut<Usage>, path: string): void { this.named.intern(path); }
@@ -48,8 +48,8 @@ export class Usage {
         this.file = this.file || part.file;
         this.standard = this.standard || part.standard;
         this.readsFile = this.readsFile || part.readsFile;
-        for (let i: uint32 = 0; i < part.named.count(); i += 1) this.name(part.named.key(i));
-        for (let i: uint32 = 0; i < part.stored.count(); i += 1) this.store(part.stored.key(i));
-        for (let i: uint32 = 0; i < part.calls.count(); i += 1) this.invoke(part.calls.key(i));
+        for (let i: uint32 = 0; i < part.named.count(); i += 1) {this.name(part.named.key(i));}
+        for (let i: uint32 = 0; i < part.stored.count(); i += 1) {this.store(part.stored.key(i));}
+        for (let i: uint32 = 0; i < part.calls.count(); i += 1) {this.invoke(part.calls.key(i));}
     }
 }

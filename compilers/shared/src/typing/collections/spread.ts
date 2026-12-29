@@ -35,7 +35,7 @@ export function elementNode(syntax: Syntax, element: NodeId): NodeId {
 // Whether the literal has the elements of another list, so that it is a list itself.
 export function spreads(syntax: Syntax, node: NodeId, data: ArrayLiteral): boolean {
     for (let i: uint32 = 0; i < data.elements.count; i += 1) {
-        if (spreadAt(syntax, syntax.child(node, data.elements.first + i))) return true;
+        if (spreadAt(syntax, syntax.child(node, data.elements.first + i))) {return true;}
     }
     return false;
 }
@@ -51,10 +51,10 @@ export function listOf(context: mut<Context>, element: TypeId): TypeId { return 
 // The type of the elements that a source has, or null after a finding.
 export function sourceElement(context: Context, source: TypedExpression, reports: mut<Reports>): TypeId | null {
     const types = context.headers.types();
-    if (is<Faulty>(source.meaning)) return null;
+    if (is<Faulty>(source.meaning)) {return null;}
     const kind = types.kind(source.type);
-    if (kind.same(kindNever)) return source.type;
-    if (hasElements(kind)) return types.argument(source.type, 0);
+    if (kind.same(kindNever)) {return source.type;}
+    if (hasElements(kind)) {return types.argument(source.type, 0);}
     const detail = new Advice(issueLOOP03.diagnostic, "Array", term(context, source.type), noElements);
     reports.report(Finding.advised(detail, context.bindings.syntax().span(source.node), null));
     return null;
@@ -83,7 +83,7 @@ export class SpreadList implements ImplicitlyCopyable {
     private source(context: mut<Context>, rows: mut<TypedRows>, given: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         const value: TypedExpression = rows.expressions.at(given);
         const element = sourceElement(context, value, reports);
-        if (element === null) return null;
+        if (element === null) {return null;}
         const kind = context.headers.types().kind(value.type);
         const empty = kind.same(kindNever);
         if (!empty && !element.same(this.input.type)) {
@@ -102,7 +102,7 @@ export class SpreadList implements ImplicitlyCopyable {
         const element = this.input.type;
         if (!supportsCopy(context.headers.types(), element, implicitCopy, reports, site)) {
             const detail = new Advice(issueBODY04.diagnostic, "Copy", term(context, element), moveSource);
-            if (!reports.stopped()) reports.report(Finding.advised(detail, site, null));
+            if (!reports.stopped()) {reports.report(Finding.advised(detail, site, null));}
             return null;
         }
         const grant = Grant.argument(readPassing, this.lent, null);
@@ -115,9 +115,9 @@ export class SpreadList implements ImplicitlyCopyable {
     apply(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, given: mut<IdList<TypedExpression>>,
         reports: mut<Reports>): ExpressionId | null {
         const data = context.bindings.syntax().production(node);
-        if (!is<ArrayLiteral>(data)) return null;
+        if (!is<ArrayLiteral>(data)) {return null;}
         const count = given.count();
-        if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(node))) return null;
+        if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(node))) {return null;}
         let parts = new IdList<TypedExpression>();
         let sound = true;
         for (let i: uint32 = 0; i < count && !reports.stopped(); i += 1) {
@@ -125,10 +125,10 @@ export class SpreadList implements ImplicitlyCopyable {
             const other = spreadAt(syntax, syntax.child(node, data.elements.first + i));
             const value = given.pop();
             const id = other ? this.source(context, rows, value, reports) : stored(context, rows, this.input, value, reports);
-            if (id === null) sound = false;
-            else parts.append(id);
+            if (id === null) {sound = false;}
+            else {parts.append(id);}
         }
-        if (!sound || reports.stopped()) return null;
+        if (!sound || reports.stopped()) {return null;}
         const list = rows.list(this.input.type, parts);
         return rows.expression(node, this.result, list);
     }
@@ -138,7 +138,7 @@ export class SpreadList implements ImplicitlyCopyable {
 export function spreadIn(context: mut<Context>, node: NodeId, array: TypeId, reports: mut<Reports>): SpreadList | null {
     const types = context.headers.types();
     const element = types.argument(array, 0);
-    if (!types.kind(array).same(kindArray)) return SpreadList.of(context, element);
+    if (!types.kind(array).same(kindArray)) {return SpreadList.of(context, element);}
     const made = listOf(context, element);
     const site = context.bindings.syntax().span(node);
     reports.report(Finding.difference(issueBODY02, site, null, term(context, array), term(context, made)));

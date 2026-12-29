@@ -7,8 +7,8 @@ import { Item, type Link } from "./links";
 function ordinary(type: Type): boolean {
     const name = type.name;
     if (type.reference || name === "*" || name === "System.IntPtr" || name === "System.UIntPtr" ||
-        name === "System.Span\u00601" || name === "System.ReadOnlySpan\u00601") return false;
-    for (const arg of type.args) if (!ordinary(arg)) return false;
+        name === "System.Span\u00601" || name === "System.ReadOnlySpan\u00601") {return false;}
+    for (const arg of type.args) {if (!ordinary(arg)) {return false;}}
     return true;
 }
 
@@ -21,16 +21,16 @@ function uncheckedOwner(owner: string): boolean {
 
 // The CLR signature includes hidden out parameters and omitted defaults.
 export function noCondition(source: Assembly, owner: string, parent: uint32, result: Type, inputs: Type[]): boolean {
-    if (source.raw) return false;
-    if (source.attrs.has(parent, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute")) return false;
+    if (source.raw) {return false;}
+    if (source.attrs.has(parent, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute")) {return false;}
     if (source.project) {
-        if ((parent & 31) === 0 && (source.doc.get(6, parent >> 5, 2) & 8192) !== 0) return false;
+        if ((parent & 31) === 0 && (source.doc.get(6, parent >> 5, 2) & 8192) !== 0) {return false;}
         if (source.attrs.has(parent, "System.Runtime.InteropServices.LibraryImportAttribute") ||
-            source.attrs.has(parent, "System.Runtime.InteropServices.DllImportAttribute")) return false;
+            source.attrs.has(parent, "System.Runtime.InteropServices.DllImportAttribute")) {return false;}
     }
-    if (source.memorySafetyV2) return true;
-    if ((!source.framework && !source.project) || uncheckedOwner(owner) || !ordinary(result)) return false;
-    for (const type of inputs) if (!ordinary(type)) return false;
+    if (source.memorySafetyV2) {return true;}
+    if ((!source.framework && !source.project) || uncheckedOwner(owner) || !ordinary(result)) {return false;}
+    for (const type of inputs) {if (!ordinary(type)) {return false;}}
     return true;
 }
 
@@ -54,7 +54,7 @@ export function operation(item: mut<Item>, source: Assembly, result: Type, input
         item.whole("reenters", "yes");
     }
     const parent = item.link.field === 0 ? item.link.method * 32 : item.link.field * 32 + 1;
-    if (source.raw) item.link.raw = true;
+    if (source.raw) {item.link.raw = true;}
     if (source.raw || source.attrs.has(parent, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute")) {
         item.condition = new Required();
     } else if (noCondition(source, item.link.owner, parent, result, inputs)) {

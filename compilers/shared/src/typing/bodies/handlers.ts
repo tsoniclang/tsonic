@@ -35,9 +35,9 @@ export class Guard {
         const site = context.bindings.syntax().span(node);
         openHandler(context, site, reports);
         const data = context.bindings.syntax().production(node);
-        if (!is<Handler>(data)) throw new Error("Expected a handler");
+        if (!is<Handler>(data)) {throw new Error("Expected a handler");}
         const parameter = data.parameter;
-        if (parameter !== null) this.error = errorName(context, rows, parameter.of(node), this.type);
+        if (parameter !== null) {this.error = errorName(context, rows, parameter.of(node), this.type);}
         return data.body.of(node);
     }
 
@@ -47,13 +47,13 @@ export class Guard {
         const site = context.bindings.syntax().span(node);
         openFinalizer(context, site, reports);
         const data = context.bindings.syntax().production(node);
-        if (!is<Finalizer>(data)) throw new Error("Expected a finalizer");
+        if (!is<Finalizer>(data)) {throw new Error("Expected a finalizer");}
         return data.body.of(node);
     }
 
     close(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
         const waiting = this.waiting;
-        if (waiting !== null && !context.exits.active) rows.replaceWays(this.first, waiting);
+        if (waiting !== null && !context.exits.active) {rows.replaceWays(this.first, waiting);}
         closeGuard(context, waiting !== null, this.site, reports);
     }
 }

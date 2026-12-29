@@ -12,18 +12,18 @@ before(async () => {
     types = client.createTypes();
     for (const [duty, trait = "", ...fields] of kinds) {
         client.addType(types, duty, false, trait);
-        for (const [type, content] of fields) client.addField(types, type, content);
+        for (const [type, content] of fields) {client.addField(types, type, content);}
     }
     const summaries = client.createSummaries(10, types);
     // Instance 9 never completes.
-    for (let i = 0; i < 20; i += 1) client.declare(summaries, i !== 9, false);
+    for (let i = 0; i < 20; i += 1) {client.declare(summaries, i !== 9, false);}
     effects = client.solveAll(summaries);
 });
 
 function label(position) {
-    if (position === most) return "nowhere";
-    if (position < 5000) return String(position);
-    if (position < 10000) return "}" + (position - 5000);
+    if (position === most) {return "nowhere";}
+    if (position < 5000) {return String(position);}
+    if (position < 10000) {return "}" + (position - 5000);}
     return position === 18000 ? "f" : position < 15000 ? "s" + (position - 10000) : "t" + (position - 15000);
 }
 const count = (length, make) => Array.from({ length }, (_, i) => make(i));
@@ -60,7 +60,7 @@ test("a name lives across a suspension if it is used later, whatever its type is
 
 test("a temporary with a later use lives across the suspension", () => {
     const body = type => ({ slots: [input(type), temporary(task), temporary(int), temporary(type)], operations: [copy(3, 0), call([], 1), wait(1, 2), call([3])] });
-    for (const type of [handle, int]) assert.deepEqual(live(accepted(body(type)), 2), ["3"]);
+    for (const type of [handle, int]) {assert.deepEqual(live(accepted(body(type)), 2), ["3"]);}
 });
 
 test("a temporary without another read only needs storage for its cleanup", () => {
@@ -115,7 +115,7 @@ test("a pending argument can wait while its whole backing stays in the frame", (
     const lend = (to, from) => ({ kind: "lend", to, from, access: "read" });
     // use(made(), await step());
     const made = type => ({ slots: [temporary(type), loan(type), temporary(task)], operations: [call([], 0), lend(1, 0), call([], 2), wait(2), call([1])] });
-    for (const type of [int, handle]) assert.deepEqual(live(accepted(made(type)), 3), ["0", "1"]);
+    for (const type of [int, handle]) {assert.deepEqual(live(accepted(made(type)), 3), ["0", "1"]);}
     // A field of the temporary, and a loan that is passed on.
     const field = { slots: [temporary(holder), loan(resource), loan(resource), temporary(task)],
         operations: [call([], 0), lend(1, [0, 0]), lend(2, [1, "*"]), call([], 3), wait(3), call([2])] };
@@ -176,7 +176,7 @@ test("an error that waits for a finalizer needs storage even when an unused caug
         const after = [scope(3, call([], 2), cut, ...used ? [copy(3, 1), call([3])] : [])];
         const region = pending ? { pending: 1, finalizer: after } : { error: 1, handler: after };
         const slots = [temporary(int, 2), { kind: "error", type: int, scope: 3 }, temporary(task, 3), temporary(int, 3)];
-        if (pending) slots[1] = temporary(int, 1);
+        if (pending) {slots[1] = temporary(int, 1);}
         const answer = accepted({ slots, scopes: 4, operations: [scope(1, { kind: "protect", body, ...region })] });
         return live(answer, cut.id);
     };
@@ -227,8 +227,8 @@ function group(bodies, needs = []) {
     let whole = client.createGroup();
     const evidence = role => client.answersFor(text, types, role);
     const named = id => typeof id === "string" ? client.closureAt(Number(id.slice(1))) : client.instanceAt(id);
-    for (const { id, body, role = "" } of bodies) client.include(whole, build(client, types, body), named(id), effects, evidence(role));
-    for (const id of needs) client.need(whole, evidence(""), 10100, named(id));
+    for (const { id, body, role = "" } of bodies) {client.include(whole, build(client, types, body), named(id), effects, evidence(role));}
+    for (const id of needs) {client.need(whole, evidence(""), 10100, named(id));}
     return findings(client.close(whole, evidence("")));
 }
 const calls = instance => ({ slots: [], operations: [{ kind: "call", instance, inputs: [], to: null }] });
@@ -266,7 +266,7 @@ test("a thousand suspensions with a thousand locals keep only what is used later
             ...count(5, i => copy(3 * size + i, [i * 7]))],
     });
     const answer = accepted(body(1000));
-    for (const suspension of [2001, 3001, 3999]) assert.deepEqual(live(answer, suspension), ["0", "14", "21", "28", "7"]);
+    for (const suspension of [2001, 3001, 3999]) {assert.deepEqual(live(answer, suspension), ["0", "14", "21", "28", "7"]);}
     // Each suspension looks at every slot that holds something.
     const enough = (size, work) => client.accepted(client.check(build(client, types, body(size)), effects, client.answersFor(text, types, "suspend"), work));
     assert.deepEqual([enough(250, 135_000), enough(1000, 2_100_000), enough(1000, 1_000_000)], [true, true, false]);

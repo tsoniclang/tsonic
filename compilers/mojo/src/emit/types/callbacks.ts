@@ -64,7 +64,7 @@ export function nativeEnd(link: mut<Link>, type: TypeId, object: ExpressionId, l
     const record = nativeReceiver(link, type, object, true, body);
     let inputs = new IdList<Expression>();
     inputs.append(member(link.tree, record, "context"));
-    if (loop !== null) inputs.append(loop);
+    if (loop !== null) {inputs.append(loop);}
     const end = member(link.tree, record, releaseName);
     const call = invoke(link.tree, end, inputs);
     body.append(link.tree.addStatement(new Evaluate(call, true)));
@@ -102,7 +102,7 @@ export class CallbackTable {
     }
 
     write(link: mut<Link>): void {
-        if (this.fields.count() === 0) return;
+        if (this.fields.count() === 0) {return;}
         const table = link.common(tableName);
         const form = new StructForm(false, false, copyNever, null, null);
         const fields = link.tree.fields.run(this.fields);

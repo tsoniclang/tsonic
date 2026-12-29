@@ -16,7 +16,7 @@ export function tagged(program: Program, type: TypeId): boolean {
 
 export function nullable(program: Program, type: TypeId): boolean {
     for (let i: uint32 = 0; i < program.types.memberCount(type); i += 1) {
-        if (absence(program, program.types.member(type, i))) return true;
+        if (absence(program, program.types.member(type, i))) {return true;}
     }
     return false;
 }

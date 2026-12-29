@@ -9,12 +9,12 @@ import { PublicAlias, PublicRoot, PublicType, type Publication } from "../tree/p
 
 export function encoded(name: string): string {
     let parts: string[] = [];
-    for (const character of name) parts.add(`_${character.code}`);
+    for (const character of name) {parts.add(`_${character.code}`);}
     return parts.join("");
 }
 
 export function memberName(name: string): string {
-    if (!identifier(name) || name.startsWith("Encoded_")) return "Encoded" + encoded(name);
+    if (!identifier(name) || name.startsWith("Encoded_")) {return "Encoded" + encoded(name);}
     return name;
 }
 
@@ -59,13 +59,13 @@ export class Names {
             packages.set(row.root.module, row.root.instance);
             const key = "module:" + row.root.module;
             const first = seen.get(row.owner);
-            if (first !== null && first !== key) this.duplicates.add(row.owner);
+            if (first !== null && first !== key) {this.duplicates.add(row.owner);}
             seen.set(row.owner, key);
-            if (row.method === row.owner) this.duplicates.add(row.owner);
+            if (row.method === row.owner) {this.duplicates.add(row.owner);}
             for (const type of row.types) {
-                if (type.name === "Dispose" && (type.category === "reference" || type.category === "owner")) this.duplicates.add(type.name);
+                if (type.name === "Dispose" && (type.category === "reference" || type.category === "owner")) {this.duplicates.add(type.name);}
                 const prior = seen.get(type.name);
-                if (prior !== null && prior !== type.code) this.duplicates.add(type.name);
+                if (prior !== null && prior !== type.code) {this.duplicates.add(type.name);}
                 seen.set(type.name, type.code);
             }
         }
@@ -77,7 +77,7 @@ export class Names {
         const path = module.split("/");
         const leaf = path[path.count - 1];
         const name = moduleName(leaf.slice(leaf.start, leaf.findLast(".ts") ?? leaf.end));
-        if (!this.duplicates.has(name)) return name;
+        if (!this.duplicates.has(name)) {return name;}
         return "Module" + encoded(module) + (this.sharedPaths.has(module) ? "__" + encoded(root.instance) : "");
     }
 
@@ -97,7 +97,7 @@ export class Names {
         const origin = layout !== null ? layout.origin : alias !== null ? alias.origin : null;
         const at = origin === null ? null : siteOf(program, origin);
         let name = memberName(raw);
-        if (this.duplicates.has(name)) name += (at === null ? "" : encoded(at.source)) + "_" + code;
+        if (this.duplicates.has(name)) {name += (at === null ? "" : encoded(at.source)) + "_" + code;}
         let type = new PublicType(name, this.space + "." + name, kind, code, this.shared.collided(id));
         if (at !== null) {
             type.source = at.source;
@@ -106,8 +106,8 @@ export class Names {
         }
         for (let i: uint32 = 0; i < program.aliases(); i += 1) {
             const row = program.alias(i);
-            if (!row.type.same(id) || !this.shared.selected(row.root)) continue;
-            if (alias !== null && row.root.same(alias.root) && row.name === raw) continue;
+            if (!row.type.same(id) || !this.shared.selected(row.root)) {continue;}
+            if (alias !== null && row.root.same(alias.root) && row.name === raw) {continue;}
             const home = program.module(row.root);
             type.aliases.add(new PublicAlias(new PublicRoot(home.packageInstance, home.name), row.name));
         }

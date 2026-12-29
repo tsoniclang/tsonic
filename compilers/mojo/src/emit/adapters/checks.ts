@@ -51,9 +51,9 @@ function block(link: mut<Link>, statement: Statement): Block {
 
 export function deviceBound(frame: mut<Frame>, source: Source, id: OperationId, index: ExpressionId, length: ExpressionId): void {
     const device = frame.link.gpu.device;
-    if (device === null) throw new Error("A device bound without a device");
+    if (device === null) {throw new Error("A device bound without a device");}
     const bound = source.code.body.row(id).operation;
-    if (!is<Bound>(bound)) throw new Error("Expected a device bound");
+    if (!is<Bound>(bound)) {throw new Error("Expected a device bound");}
     const comparison = bound.comparison.same(through) ? operatorLessEqual : operatorLess;
     const valid = binary(frame.link.tree, comparison, index, length);
     const type = frame.link.plain(intrinsicBool);
@@ -87,9 +87,9 @@ function scratch(frame: mut<Frame>, type: TypeId, test: ExpressionId): Expressio
 
 export function deviceElement(frame: mut<Frame>, step: ElementStep, element: ExpressionId, change: boolean): ExpressionId {
     const device = frame.link.gpu.device;
-    if (device === null || step.bound === null) return element;
+    if (device === null || step.bound === null) {return element;}
     const saved = frame.link.gpu.bounds.lookup(device, step.bound);
-    if (saved === null) return element;
+    if (saved === null) {return element;}
     const test = new Id<Expression>(saved);
     const kind = frame.link.program.types.kind(step.type);
     // A scalar read is its own loan. Do not take either address, even transiently.
@@ -110,7 +110,7 @@ export function deviceElement(frame: mut<Frame>, step: ElementStep, element: Exp
 }
 
 function overflow(link: mut<Link>, op: Arithmetic, left: ExpressionId, right: ExpressionId, type: TypeId): ExpressionId | null {
-    if (!op.policy.same(modeChecked) || !op.operator.same(opDivide) || !signedInteger(op.domain)) return null;
+    if (!op.policy.same(modeChecked) || !op.operator.same(opDivide) || !signedInteger(op.domain)) {return null;}
     const form = valueType(link, type);
     const name = typeValue(link.tree, form);
     const minimum = member(link.tree, name, "min");

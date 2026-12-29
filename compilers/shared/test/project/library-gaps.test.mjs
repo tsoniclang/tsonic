@@ -12,7 +12,7 @@ function check(text, expected = null) {
     const { issue, limit, diagnostics, program } = api.checkSource(p);
     const details = JSON.stringify([issue, limit, diagnostics.slice(0, 5)]);
     assert.equal(program !== null, expected === null, details);
-    if (expected !== null) assert.ok(diagnostics.some(d => d.code === expected), details);
+    if (expected !== null) {assert.ok(diagnostics.some(d => d.code === expected), details);}
     return diagnostics;
 }
 
@@ -95,7 +95,7 @@ for (const [name, body, diagnostic] of [
             return true;
         }
         export const checked = verify();`]
-]) test(name, () => check(body, diagnostic));
+]) {test(name, () => check(body, diagnostic));}
 
 const projections = `import { operators } from "lang:arithmetic";
 class G {

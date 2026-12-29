@@ -8,24 +8,24 @@ import { casesOf, exercise } from "./cases.mjs";
 export function checkPackages(folder, target) {
     const { command, start } = target;
     const cases = casesOf(scenarios(target));
-    for (const [index, row] of cases.entries()) test(row.title, async () => {
+    for (const [index, row] of cases.entries()) {test(row.title, async () => {
         const cwd = join(folder, "actual-" + index);
         await mkdir(cwd, { recursive: true });
         await target.prepare?.(cwd);
         let build;
         await exercise(async (at, words) => {
-            if (words[0] === "@run") return start(at, build);
+            if (words[0] === "@run") {return start(at, build);}
             const result = await command(at, words);
-            if (words[0] === "build") build = result.output;
+            if (words[0] === "build") {build = result.output;}
             return result;
         }, row, cwd);
-    });
+    });}
 }
 
 function help(name, handbook) {
     const file = new URL(`../../../docs/handbook/${handbook}/build.md`, import.meta.url);
     const steps = [...readFileSync(file, "utf8").matchAll(/^\x60{3}sh\n([\s\S]*?)\n\x60{3}$/gm)];
-    if (steps.length < 2) throw Error("Missing setup commands in " + file);
+    if (steps.length < 2) {throw Error("Missing setup commands in " + file);}
     const lines = [steps[0][1], steps[1][1]].join("\n").replaceAll("\n", "\n> ");
     return `> Set up the platform project yourself.
 > ${lines}

@@ -71,7 +71,7 @@ function client(at, project, held) {
     const runtime = join(at, "tsonic_runtime");
     mkdirSync(runtime);
     for (const file of readdirSync("runtime", { recursive: true })) {
-        if (file.endsWith(".mojo")) copyFileSync(join("runtime", file), join(runtime, basename(file)));
+        if (file.endsWith(".mojo")) {copyFileSync(join("runtime", file), join(runtime, basename(file)));}
     }
     writeFileSync(join(runtime, "__init__.mojo"), "");
     copyFileSync(join(import.meta.dirname, "steps.mojo"), join(at, "steps.mojo"));

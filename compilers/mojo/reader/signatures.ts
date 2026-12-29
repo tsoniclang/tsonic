@@ -15,9 +15,9 @@ export class TypeText {
 
     // The text again, without what Mojo adds to it.
     text(): string {
-        if (this.inputs.count === 0) return this.name;
+        if (this.inputs.count === 0) {return this.name;}
         let words: string[] = [];
-        for (const input of this.inputs) words.add(input.text());
+        for (const input of this.inputs) {words.add(input.text());}
         return `${this.name}[${words.join(", ")}]`;
     }
 }
@@ -36,16 +36,16 @@ class Reader {
 
     private next(this: mut<Reader>): void { this.at = this.at.next() ?? this.at; }
 
-    private skipSpace(this: mut<Reader>): void { while (this.stands(32)) this.next(); }
+    private skipSpace(this: mut<Reader>): void { while (this.stands(32)) {this.next();} }
 
     // Up to a comma or a bracket that does not belong to it. What stands in round brackets belongs to it.
     private word(this: mut<Reader>): string {
         const from = this.at;
         let depth: uint32 = 0;
         while (!this.ended()) {
-            if (this.stands(char("(").code)) depth += 1;
-            if (this.stands(char(")").code) && depth > 0) depth -= 1;
-            if (depth === 0 && (this.stands(char("[").code) || this.stands(char("]").code) || this.stands(char(",").code))) break;
+            if (this.stands(char("(").code)) {depth += 1;}
+            if (this.stands(char(")").code) && depth > 0) {depth -= 1;}
+            if (depth === 0 && (this.stands(char("[").code) || this.stands(char("]").code) || this.stands(char(",").code))) {break;}
             this.next();
         }
         return this.text.slice(from, this.at).trim();
@@ -55,14 +55,14 @@ class Reader {
         this.skipSpace();
         const name = plain(this.word());
         let inputs: TypeText[] = [];
-        if (!this.stands(char("[").code)) return name === "" ? null : new TypeText(name, move(inputs));
+        if (!this.stands(char("[").code)) {return name === "" ? null : new TypeText(name, move(inputs));}
         do {
             this.next();
             const input = this.type();
-            if (input === null) return null;
+            if (input === null) {return null;}
             inputs.add(move(input));
         } while (this.stands(char(",").code));
-        if (!this.stands(char("]").code)) return null;
+        if (!this.stands(char("]").code)) {return null;}
         this.next();
         this.skipSpace();
         return new TypeText(name, move(inputs));
@@ -76,7 +76,7 @@ function plain(word: string): string {
 
 // `null` if the text has a form that is not known, such as the type of a function.
 export function typeText(text: string): TypeText | null {
-    if (text.contains("->")) return null;
+    if (text.contains("->")) {return null;}
     let reader = new Reader(text);
     const result = reader.type();
     return reader.ended() ? move(result) : null;

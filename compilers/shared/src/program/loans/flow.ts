@@ -71,19 +71,19 @@ export class LoanFlow {
     // One for each edge that goes into another object. A backend adds the edges that do so on its platform only.
     crossings(): Uint32Vector {
         let result = zeros(this.edgeCount());
-        for (let position: uint32 = 0; position < this.edgeCount(); position += 1) if (this.edge(position).crosses) result.replace(position, 1);
+        for (let position: uint32 = 0; position < this.edgeCount(); position += 1) {if (this.edge(position).crosses) {result.replace(position, 1);}}
         return move(result);
     }
 
     // Mark the origins of the selected loans without following edges marked in stops.
     towardsOrigins(marks: mut<Uint32Vector>, stops: Uint32Vector): void {
         let pending = new Uint32Vector(0xffff_ffff);
-        for (let node: uint32 = 0; node < this.backward.count(); node += 1) if (marks.at(node) !== 0) pending.append(node);
+        for (let node: uint32 = 0; node < this.backward.count(); node += 1) {if (marks.at(node) !== 0) {pending.append(node);}}
         while (pending.count() !== 0) {
             const node = pending.pop();
             for (let edge = this.backward.first(node); edge !== 0; edge = this.backward.next(edge)) {
                 const reached = this.backward.target(edge);
-                if (marks.at(reached) !== 0 || stops.at(edge - 1) !== 0) continue;
+                if (marks.at(reached) !== 0 || stops.at(edge - 1) !== 0) {continue;}
                 marks.replace(reached, 1);
                 pending.append(reached);
             }

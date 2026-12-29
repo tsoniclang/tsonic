@@ -10,14 +10,14 @@ export function wouldBlock(error: Error): boolean {
 }
 
 export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | null): uint32 | null {
-    if (data.len() === 0) return 0;
+    if (data.len() === 0) {return 0;}
     try {
         const count = readPort(port, data, position);
-        if (count !== null && count > data.len()) throw new Error("Read exceeded destination");
+        if (count !== null && count > data.len()) {throw new Error("Read exceeded destination");}
         return count;
     }
     catch (error) {
-        if (wouldBlock(error)) return null;
+        if (wouldBlock(error)) {return null;}
         throw move(error);
     }
 }
@@ -27,8 +27,8 @@ export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null
     catch (error) {
         const detail = hostFailure(error);
         if (detail !== null) {
-            if (is<WouldBlock>(detail.kind)) return 0;
-            if (is<BrokenPipe>(detail.kind)) return null;
+            if (is<WouldBlock>(detail.kind)) {return 0;}
+            if (is<BrokenPipe>(detail.kind)) {return null;}
         }
         throw move(error);
     }

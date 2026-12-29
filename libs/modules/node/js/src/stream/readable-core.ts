@@ -66,7 +66,7 @@ export class ReadableCore implements ReadableSource, StreamCompletion, Clone {
         const completion = this.completion.clone();
         {
             let guard = state.value.lock();
-            if (!guard.value.begin()) return null;
+            if (!guard.value.begin()) {return null;}
         }
         let result: uint8[] | null = null;
         let eof = false;

@@ -124,7 +124,7 @@ test("the case reader rejects unknown fields and requires one input and one expe
         [{ library: true, calls: [] }, /calls must be a nonempty list/],
         [{ library: true, calls: [{ call: "absent" }] }, /calls absent/],
         [{ accepted: ["f"], library: true, calls: [{ call: "f", evaluation: "other" }] }, /unknown evaluation code other/],
-    ]) await assert.rejects(readRules([{ ...base, ...fields }]), reason);
+    ]) {await assert.rejects(readRules([{ ...base, ...fields }]), reason);}
 });
 
 test("the case reader checks excerpts of the finding, related places and applications", async () => {

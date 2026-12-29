@@ -18,21 +18,21 @@ import { providerProblem, ReportRequests } from "./report.js";
 
 export function selectForOutput(program: Program, entries: List<Choice>, source: FailurePlan | null, executor: ExecutorPlan | null, idle: InstanceId | null): Selection | Refusal {
     if (source === null) {
-        if (executor !== null) return new Refusal("MOJO_LINK", "A common executor requires the checked failure provider", null);
+        if (executor !== null) {return new Refusal("MOJO_LINK", "A common executor requires the checked failure provider", null);}
         return selectExports(program, entries);
     }
     const reports = new ReportRequests(program, source.factory, executor, idle);
     const result = selectWithProviders(program, entries, reports.providers);
-    if (is<ProviderIssue>(result)) return providerProblem(program, result);
-    if (is<SelectionIssue>(result)) return exportIssue(program, entries, result);
+    if (is<ProviderIssue>(result)) {return providerProblem(program, result);}
+    if (is<SelectionIssue>(result)) {return exportIssue(program, entries, result);}
     const problem = reports.check(program, result.providers);
-    if (problem !== null) return problem;
+    if (problem !== null) {return problem;}
     return move(result);
 }
 
 export function selectExports(program: Program, entries: List<Choice>): Selection | Refusal {
     let result = select(program, entries);
-    if (!is<SelectionIssue>(result)) return move(result);
+    if (!is<SelectionIssue>(result)) {return move(result);}
     return exportIssue(program, entries, result);
 }
 
@@ -43,10 +43,10 @@ function exportIssue(program: Program, entries: List<Choice>, result: SelectionI
         return new Refusal("MOJO_EXPORT", message, null);
     }
     const index = concat("Export request at index ", decimal(position));
-    if (result.reason === "InvalidId") return new Refusal("MOJO_EXPORT", concat(index, ". The selected position belongs to another program."), null);
+    if (result.reason === "InvalidId") {return new Refusal("MOJO_EXPORT", concat(index, ". The selected position belongs to another program."), null);}
     const choice = rowAt(entries, position);
     const name = is<ById>(choice) ? program.entry(choice.entry.position).name : choice.name;
-    if (result.reason === "InvalidRoot") return new Refusal("MOJO_EXPORT", concat(index, concat(". InvalidRoot export ", name)), null);
+    if (result.reason === "InvalidRoot") {return new Refusal("MOJO_EXPORT", concat(index, concat(". InvalidRoot export ", name)), null);}
     const root = is<ById>(choice) ? program.entry(choice.entry.position).root : choice.root;
     const prefix = concat(index, concat(" in ", program.module(root).path));
     const reason = result.reason === "Repeated" ? ". Several selected functions are exported as " :
@@ -82,25 +82,25 @@ export class OutputOrder {
             const row = rowAt(selection.demand, i);
             const key = row.subject;
             if (is<Id<TypeRow>>(key)) {
-                if (types.at(key.position) !== 0) continue;
+                if (types.at(key.position) !== 0) {continue;}
                 types.replace(key.position, 1);
                 const layout = program.classLayout(key);
-                if (layout !== null && layout.form.external !== null) providers.append(i);
-            } else if (is<Id<ModuleConstantKey>>(key)) constants.replace(key.position, 1);
+                if (layout !== null && layout.form.external !== null) {providers.append(i);}
+            } else if (is<Id<ModuleConstantKey>>(key)) {constants.replace(key.position, 1);}
             else if (is<Id<InstanceKey>>(key)) {
-                if (!selection.index.body(selection.bodies.instance(key)) || instances.at(key.position) !== 0) continue;
+                if (!selection.index.body(selection.bodies.instance(key)) || instances.at(key.position) !== 0) {continue;}
                 instances.replace(key.position, 1);
                 bodies.append(selection.bodies.instance(key));
                 homes.append(program.instance(key).module);
             } else if (is<Id<ClosureKey>>(key)) {
                 // A device arrow still needs its capture environment at the host launch.
-                if ((row.reason !== "Code" && row.reason !== "DeviceCode") || closures.at(key.position) !== 0) continue;
+                if ((row.reason !== "Code" && row.reason !== "DeviceCode") || closures.at(key.position) !== 0) {continue;}
                 closures.replace(key.position, 1);
                 bodies.append(selection.bodies.closure(key));
                 homes.append(program.instance(program.closure(key).owner).module);
             } else if (is<Id<ExternalKey>>(key)) {
                 // Placement and capability questions alone use no executable symbol.
-                if ((row.reason !== "External" && row.reason !== "Device") || linked.at(key.position) !== 0) continue;
+                if ((row.reason !== "External" && row.reason !== "Device") || linked.at(key.position) !== 0) {continue;}
                 linked.replace(key.position, 1);
                 providers.append(i);
                 externals.append(key);

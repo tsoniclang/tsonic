@@ -10,7 +10,7 @@ export async function loadCompiler(directory) {
             throw new Error("Unexpected compiler entry convention " + name);
         }
         const unit = await import(pathToFileURL(join(directory, module)));
-        if (Object.hasOwn(api, name) || typeof unit[name] !== "function") throw new Error("Invalid compiler export " + name);
+        if (Object.hasOwn(api, name) || typeof unit[name] !== "function") {throw new Error("Invalid compiler export " + name);}
         api[name] = unit[name];
     }
     return api;

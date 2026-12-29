@@ -133,7 +133,7 @@ public static class probe {
 }`);
         const result = spawnSync(process.execPath,[resolve(process.env.TSONIC_CSHARP_COMMAND),"build"],
             {cwd,timeout:60000,encoding:"utf8"});
-        if (result.error) throw result.error;
+        if (result.error) {throw result.error;}
         return result;
     }
     for (const [type,native,body,edge] of [
@@ -192,20 +192,20 @@ function loopProject(source, exports) {
         ? {targets:{csharp:{exports:{"src/main.ts":exports}}}}
         : {main:"src/main.ts", targets:["csharp"]};
     put("tsonic.json", JSON.stringify(config));
-    if (exports) put("package.json", JSON.stringify({name:"probe",version:"1.0.0"}));
+    if (exports) {put("package.json", JSON.stringify({name:"probe",version:"1.0.0"}));}
     function build(status = 0) {
         const result = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"],
             {cwd, encoding:"utf8", timeout:60000});
-        if (result.error) throw result.error;
+        if (result.error) {throw result.error;}
         const output = result.stdout + result.stderr;
         assert.equal(result.status, status, output);
-        if (status) return output;
+        if (status) {return output;}
         return JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
     }
     function run(status = 0) {
         execFileSync("dotnet", ["build", "Example.csproj", "-c", "Release"], {cwd, timeout:90000});
         const result = spawnSync("dotnet", ["bin/Release/net11.0/Example.dll"], {cwd, encoding:"utf8", timeout:30000});
-        if (result.error) throw result.error;
+        if (result.error) {throw result.error;}
         assert.equal(result.status, status, result.stdout + result.stderr);
         return result;
     }

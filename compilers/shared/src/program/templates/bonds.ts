@@ -64,7 +64,7 @@ export class Bonds {
 
     // Null if the work is refused.
     private target(headers: Headers, demand: mut<Demand>, key: InstanceKey, reports: mut<Reports>): InstanceId | null {
-        if (symbolic(demand.bindings, headers, key)) return demand.reserveDefinition(headers, key.declaration(), reports);
+        if (symbolic(demand.bindings, headers, key)) {return demand.reserveDefinition(headers, key.declaration(), reports);}
         return demand.reserve(key, reports);
     }
 
@@ -72,10 +72,10 @@ export class Bonds {
         const caller = new Id<InstanceKey>(position);
         const reach = proof.reach(proof.root(demand.key(position).declaration()));
         const reason = reach.reason;
-        if (reason !== null) appendRow(this.ties, new Tie(caller, reason));
+        if (reason !== null) {appendRow(this.ties, new Tie(caller, reason));}
         for (let i: uint32 = 0; i < reach.calls.count(); i += 1) {
             const callee = this.target(headers, demand, proof.shared.applications.at(reach.calls.at(i)), reports);
-            if (callee === null) return false;
+            if (callee === null) {return false;}
             appendRow(this.links, new Link(caller, callee));
         }
         return true;
@@ -87,7 +87,7 @@ export class Bonds {
 
     private want(this: mut<Bonds>, headers: Headers, demand: mut<Demand>, site: Span, key: InstanceKey, reports: mut<Reports>): boolean {
         const body = this.target(headers, demand, key, reports);
-        if (body === null) return false;
+        if (body === null) {return false;}
         this.worker(site, body);
         return true;
     }
@@ -95,20 +95,20 @@ export class Bonds {
     private claim(this: mut<Bonds>, headers: mut<Headers>, demand: mut<Demand>, claim: ThreadClaim, reports: mut<Reports>): boolean {
         if (headers.types().open(claim.type)) {
             const methods = headers.claimed(demand.bindings.syntax(), claim, reports);
-            if (reports.stopped()) return false;
+            if (reports.stopped()) {return false;}
             for (let i: uint32 = 0; i < methods.count(); i += 1) {
                 const body = demand.reserveDefinition(headers, methods.at(i), reports);
-                if (body === null) return false;
+                if (body === null) {return false;}
                 this.worker(claim.site, body);
             }
             return true;
         }
         const start = demand.layouts.count();
         demand.layouts.include(headers, claim.type);
-        if (!demand.settle(headers, start, claim.site, reports)) return false;
+        if (!demand.settle(headers, start, claim.site, reports)) {return false;}
         const methods = reliedMethods(demand.bindings, headers, demand.layouts, claim.type, claim.capability.send);
         for (let i: uint32 = 0; i < rowCount(methods); i += 1) {
-            if (!this.want(headers, demand, claim.site, rowAt(methods, i), reports)) return false;
+            if (!this.want(headers, demand, claim.site, rowAt(methods, i), reports)) {return false;}
         }
         return true;
     }
@@ -118,7 +118,7 @@ export class Bonds {
         while (this.claimed < rowCount(headers.claims)) {
             const claim: ThreadClaim = rowAt(headers.claims, this.claimed);
             this.claimed += 1;
-            if (!this.claim(headers, demand, claim, reports)) return false;
+            if (!this.claim(headers, demand, claim, reports)) {return false;}
         }
         return true;
     }

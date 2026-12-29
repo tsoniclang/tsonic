@@ -43,9 +43,9 @@ export class Catalog {
         role: owned<DescribedUnit | FormUnit | null>, shared: boolean): ModuleId {
         const owner = this.packages.intern(key.instance);
         const name = this.names.intern(key.module);
-        if (owner === null || name === null) throw new Error("Too many names of modules");
+        if (owner === null || name === null) {throw new Error("Too many names of modules");}
         const id = this.keys.add(key);
-        if (this.positions.insert(owner, name, id.position) !== null) throw new Error("Repeated module");
+        if (this.positions.insert(owner, name, id.position) !== null) {throw new Error("Repeated module");}
         if (is<FormUnit>(role)) {
             this.forms.insert(role.module.position, 0, id.position);
             this.modules.insert(id.position, 0, role.module.position);
@@ -61,7 +61,7 @@ export class Catalog {
     find(key: ModuleKey): ModuleId | null {
         const owner = this.packages.lookup(key.instance);
         const name = this.names.lookup(key.module);
-        if (owner === null || name === null) return null;
+        if (owner === null || name === null) {return null;}
         const position = this.positions.lookup(owner, name);
         return position === null ? null : new Id<ModuleKey>(position);
     }
@@ -97,13 +97,13 @@ export class Catalog {
 
     unit(id: owned<ModuleId>): borrow<UnitSource, this> {
         const file = this.files.at(id);
-        if (file === null) throw new Error("Source unit already transferred");
+        if (file === null) {throw new Error("Source unit already transferred");}
         return file;
     }
 
     take(this: mut<Catalog>, id: ModuleId): UnitSource {
         const file = this.files.exchange(id, null);
-        if (file === null) throw new Error("Repeated source discovery");
+        if (file === null) {throw new Error("Repeated source discovery");}
         return move(file);
     }
 }
@@ -124,7 +124,7 @@ export class Extents {
     // A place without a text here comes from the caller, or is in the source of the language.
     at(span: Span): Extent {
         const id = this.catalog.find(span.key());
-        if (id === null) return new Extent(span.start(), span.end());
+        if (id === null) {return new Extent(span.start(), span.end());}
         return rowAt(this.units, id.position).extent(span.start(), span.end());
     }
 }

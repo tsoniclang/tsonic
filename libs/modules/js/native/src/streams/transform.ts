@@ -43,16 +43,16 @@ async function convert(
     handle: owned<NativeTransformStreamDefaultController>, callbacks: owned<Rc<TransformStreamTransformer>>,
     chunk: owned<uint8[]>
 ): Task<void> {
-    if (await demand(handle.output.clone(), null, true) === null) throw new Error("The transform has ended");
+    if (await demand(handle.output.clone(), null, true) === null) {throw new Error("The transform has ended");}
     const controller = new TransformStreamDefaultController(handle);
-    if (callbacks.value.transform === null) controller.enqueue(move(chunk));
-    else await callbacks.value.transform(move(chunk), controller);
+    if (callbacks.value.transform === null) {controller.enqueue(move(chunk));}
+    else {await callbacks.value.transform(move(chunk), controller);}
 }
 
 async function flush(
     handle: owned<NativeTransformStreamDefaultController>, callbacks: owned<Rc<TransformStreamTransformer>>
 ): Task<void> {
-    if (callbacks.value.flush !== null) await callbacks.value.flush(new TransformStreamDefaultController(handle));
+    if (callbacks.value.flush !== null) {await callbacks.value.flush(new TransformStreamDefaultController(handle));}
     let guard = handle.output.state.value.lock();
     guard.value.close();
 }
@@ -68,7 +68,7 @@ class Transform implements Sink {
 
     start(): Task<void> {
         const controller = new TransformStreamDefaultController(this.handle);
-        if (this.callbacks.value.start !== null) return this.callbacks.value.start(controller);
+        if (this.callbacks.value.start !== null) {return this.callbacks.value.start(controller);}
         return done();
     }
 

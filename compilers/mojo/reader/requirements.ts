@@ -7,14 +7,14 @@ import { between } from "@command/settings/paths";
 import { Installation } from "./find";
 
 function valid(text: string, digits: boolean): boolean {
-    if (text.isEmpty) return false;
+    if (text.isEmpty) {return false;}
     let at = text.start;
     while (at.code !== null) {
         const c = at.code ?? 0;
         if (c < char("0").code || c > char("9").code) {
-            if (digits) return false;
+            if (digits) {return false;}
             if (!(c >= char("a").code && c <= char("z").code || c >= char("A").code && c <= char("Z").code
-                || c === char("_").code || c === char(".").code || c === char("-").code)) return false;
+                || c === char("_").code || c === char(".").code || c === char("-").code)) {return false;}
         }
         at = at.next() ?? at;
     }
@@ -22,7 +22,7 @@ function valid(text: string, digits: boolean): boolean {
 }
 
 function numeric(parts: string[]): boolean {
-    for (const part of parts) if (!valid(part, true)) return false;
+    for (const part of parts) {if (!valid(part, true)) {return false;}}
     return parts.count !== 0;
 }
 
@@ -30,13 +30,13 @@ function numeric(parts: string[]): boolean {
 function component(left: string, right: string): int32 {
     let a = left.start;
     let b = right.start;
-    while ((a.code ?? 0) === char("0").code) a = a.next() ?? a;
-    while ((b.code ?? 0) === char("0").code) b = b.next() ?? b;
+    while ((a.code ?? 0) === char("0").code) {a = a.next() ?? a;}
+    while ((b.code ?? 0) === char("0").code) {b = b.next() ?? b;}
     let difference: int32 = 0;
     while (a.code !== null && b.code !== null) {
         const x = a.code ?? 0;
         const y = b.code ?? 0;
-        if (difference === 0 && x !== y) difference = x < y ? -1 : 1;
+        if (difference === 0 && x !== y) {difference = x < y ? -1 : 1;}
         a = a.next() ?? a;
         b = b.next() ?? b;
     }
@@ -46,25 +46,25 @@ function component(left: string, right: string): int32 {
 function compare(have: string[], want: string[]): int32 {
     for (let i: uint32 = 0; i < have.count || i < want.count; i += 1) {
         const difference = component(i < have.count ? have[i] : "0", i < want.count ? want[i] : "0");
-        if (difference !== 0) return difference;
+        if (difference !== 0) {return difference;}
     }
     return 0;
 }
 
 function matches(installed: string, bound: string): boolean | null {
-    if (bound === "*") return !installed.isEmpty;
+    if (bound === "*") {return !installed.isEmpty;}
     for (const op of ["==", ">=", "<=", "=", ">", "<"]) {
         const digits = between(bound, op, "");
-        if (digits === null) continue;
+        if (digits === null) {continue;}
         const wanted = digits.split(".");
-        if (!numeric(wanted)) return null;
+        if (!numeric(wanted)) {return null;}
         const have = installed.split(".");
-        if (!numeric(have)) return false;
+        if (!numeric(have)) {return false;}
         const order = compare(have, wanted);
-        if (op === ">=") return order >= 0;
-        if (op === "<=") return order <= 0;
-        if (op === ">") return order > 0;
-        if (op === "<") return order < 0;
+        if (op === ">=") {return order >= 0;}
+        if (op === "<=") {return order <= 0;}
+        if (op === ">") {return order > 0;}
+        if (op === "<") {return order < 0;}
         return order === 0;
     }
     return null;
@@ -72,17 +72,17 @@ function matches(installed: string, bound: string): boolean | null {
 
 function add(row: string, needed: mut<Map<string, string>>): boolean {
     const equals = row.find("=");
-    if (equals === null) return false;
+    if (equals === null) {return false;}
     const name = row.slice(row.start, equals).trim();
-    if (!valid(name, false) || name.startsWith("-")) return false;
+    if (!valid(name, false) || name.startsWith("-")) {return false;}
     const value = row.slice(equals.next() ?? equals).trim();
     const version = between(value, '"', '"') ?? between(value, "'", "'");
-    if (version === null) return false;
+    if (version === null) {return false;}
     let bounds = needed.get(name) ?? "";
     for (const part of version.split(",")) {
         const bound = part.trim();
-        if (matches("", bound) === null) return false;
-        if (bound !== "*" && !`,${bounds},`.contains(`,${bound},`)) bounds = bounds.isEmpty ? bound : `${bounds},${bound}`;
+        if (matches("", bound) === null) {return false;}
+        if (bound !== "*" && !`,${bounds},`.contains(`,${bound},`)) {bounds = bounds.isEmpty ? bound : `${bounds},${bound}`;}
     }
     needed.set(name, bounds);
     return true;
@@ -94,9 +94,9 @@ function collect(file: string, needed: mut<Map<string, string>>): string | null 
     for (const raw of readFileSync(file, "utf8").split("\n")) {
         line += 1;
         const row = raw.split("#")[0].trim();
-        if (row.isEmpty) continue;
-        if (row === "[dependencies]") dependencies = true;
-        else if (!dependencies || !add(row, needed)) return `Invalid native requirement in ${file}:${line}.`;
+        if (row.isEmpty) {continue;}
+        if (row === "[dependencies]") {dependencies = true;}
+        else if (!dependencies || !add(row, needed)) {return `Invalid native requirement in ${file}:${line}.`;}
     }
     return null;
 }
@@ -105,19 +105,19 @@ export function requirements(folders: string[], installed: Installation, inputs:
     let needed = new Map<string, string>();
     for (const folder of folders) {
         const file = join(folder, "pixi.toml");
-        if (!existsSync(file)) continue;
+        if (!existsSync(file)) {continue;}
         inputs.add(file);
         const problem = collect(file, needed);
-        if (problem !== null) return problem;
+        if (problem !== null) {return problem;}
     }
     let missing: string[] = [];
     for (const entry of needed) {
         const version = installed.version(entry.key);
         let satisfied = !version.isEmpty;
         if (!entry.value.isEmpty) {
-            for (const bound of entry.value.split(",")) if (!(matches(version, bound) ?? false)) satisfied = false;
+            for (const bound of entry.value.split(",")) {if (!(matches(version, bound) ?? false)) {satisfied = false;}}
         }
-        if (!satisfied) missing.add(`"${entry.key}${entry.value}"`);
+        if (!satisfied) {missing.add(`"${entry.key}${entry.value}"`);}
     }
     return missing.count === 0 ? null : `Run pixi add ${missing.join(" ")}`;
 }

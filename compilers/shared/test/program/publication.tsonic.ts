@@ -42,8 +42,8 @@ export function publishedOperand(quote: boolean): boolean {
     const type = new Id<TypeRow>(0);
     const result = rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
     const at = new Origin(new Id<Node>(0), roleWritten);
-    if (quote) rows.operations.add(new OperationRow(at, new Quoted(result, type, new Id<Quotation>(0))));
-    else rows.operations.add(new OperationRow(at, new Begin(result, type)));
+    if (quote) {rows.operations.add(new OperationRow(at, new Quoted(result, type, new Id<Quotation>(0))));}
+    else {rows.operations.add(new OperationRow(at, new Begin(result, type)));}
     return validOperands(rows);
 }
 

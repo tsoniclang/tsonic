@@ -12,19 +12,19 @@ export {
 export type { Entries } from "service:fs";
 
 export function createLink(target: string, path: string, symbolic: boolean): void {
-    if (symbolic) File.CreateSymbolicLink(path, target);
-    else File.CreateHardLink(path, target);
+    if (symbolic) {File.CreateSymbolicLink(path, target);}
+    else {File.CreateHardLink(path, target);}
 }
 
 export function readLink(path: string): string {
     const target = new FileInfo(path).LinkTarget();
-    if (target === null) throw new Error("EINVAL: Expected a symbolic link");
+    if (target === null) {throw new Error("EINVAL: Expected a symbolic link");}
     return target;
 }
 
 export function changeMode(file: string | Endpoint, mode: uint32): void {
     const permissions = new UnixFileMode(int32(mode));
-    if (is<string>(file)) File.SetUnixFileMode(file, permissions);
+    if (is<string>(file)) {File.SetUnixFileMode(file, permissions);}
     else {
         const lease = file.acquire();
         File.SetUnixFileMode(handle(lease), permissions);
@@ -47,8 +47,8 @@ export function statFile(port: Endpoint): int64[8] {
 }
 
 function openMode(flags: uint32): FileMode {
-    if ((flags & 32) !== 0) return FileMode.CreateNew;
-    if ((flags & 8) !== 0) return (flags & 4) !== 0 ? FileMode.Create : FileMode.Truncate;
+    if ((flags & 32) !== 0) {return FileMode.CreateNew;}
+    if ((flags & 8) !== 0) {return (flags & 4) !== 0 ? FileMode.Create : FileMode.Truncate;}
     return (flags & 4) !== 0 ? FileMode.OpenOrCreate : FileMode.Open;
 }
 

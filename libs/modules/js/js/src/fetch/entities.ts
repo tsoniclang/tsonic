@@ -68,7 +68,7 @@ export class Headers implements Clone {
 
     constructor(pairs: Slice<HeaderPair>) {
         let records: HeaderRecord[] = [];
-        for (const pair of pairs) records.push({ name: pair.name, value: pair.value });
+        for (const pair of pairs) {records.push({ name: pair.name, value: pair.value });}
         this.handle = nativeHeadersFromPairs(records);
     }
 
@@ -108,32 +108,32 @@ export class Headers implements Clone {
     entries(): HeaderEntry[] {
         const records = nativeHeadersEntries(this.handle);
         let result: HeaderEntry[] = [];
-        for (const record of records) result.push(new HeaderEntry(record.name, record.value));
+        for (const record of records) {result.push(new HeaderEntry(record.name, record.value));}
         return move(result);
     }
 
     keys(): string[] {
         const entries = this.entries();
         let result: string[] = [];
-        for (const entry of entries) result.push(entry.name);
+        for (const entry of entries) {result.push(entry.name);}
         return move(result);
     }
 
     values(): string[] {
         const entries = this.entries();
         let result: string[] = [];
-        for (const entry of entries) result.push(entry.value);
+        for (const entry of entries) {result.push(entry.value);}
         return move(result);
     }
 
     count(): uint32 {
         let total: uint32 = 0;
-        for (const entry of this.entries()) total += 1;
+        for (const entry of this.entries()) {total += 1;}
         return total;
     }
 
     forEach(callback: (entry: HeaderEntry) => void): void {
-        for (const entry of this.entries()) callback(entry);
+        for (const entry of this.entries()) {callback(entry);}
     }
 }
 
@@ -262,7 +262,7 @@ function sendHeaderRecord(item: HeaderRecord): HostHeaderRecord {
 function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
     let result: HostHeaderRecord[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(sendHeaderRecord(item));
+    for (const item of items) {result.push(sendHeaderRecord(item));}
     return move(result);
 }
 
@@ -276,6 +276,6 @@ function readHeaderRecord(item: ReceivedHeader_Object): HeaderRecord {
 function readHeaderRecordList(items: ReceivedHeader_Object[]): HeaderRecord[] {
     let result: HeaderRecord[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readHeaderRecord(item));
+    for (const item of items) {result.push(readHeaderRecord(item));}
     return move(result);
 }

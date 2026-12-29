@@ -91,9 +91,9 @@ export class LateReads implements ReadRule {
         let dependent = zeros(count);
         for (let i: uint32 = 0; i < code.useCount(); i += 1) {
             const use = code.use(new Id<Use>(i));
-            if (use.support.count === 0) continue;
+            if (use.support.count === 0) {continue;}
             const slot = base(code.body, use.subject);
-            if (slot !== null) dependent.replace(slot.position, 1);
+            if (slot !== null) {dependent.replace(slot.position, 1);}
         }
         this.dependent = move(dependent);
         this.rows = createList<LateRead>();
@@ -110,46 +110,46 @@ export class LateReads implements ReadRule {
 
     settled(body: BodyRows, slot: SlotId, use: Moment): boolean {
         const count = this.counts.at(slot.position);
-        if (count > most) return false;
+        if (count > most) {return false;}
         const first = this.firsts.at(slot.position);
         for (let position: uint32 = 0; position < count; position += 1) {
             const row = rowAt(this.rows, first + position);
-            if (this.replaced(row) || this.replaces(body, row, use)) return false;
+            if (this.replaced(row) || this.replaces(body, row, use)) {return false;}
         }
         return true;
     }
 
     // Whether what the row needs has changed since then.
     private replaced(row: LateRead): boolean {
-        if (this.changed.at(row.slot.position) > row.time) return true;
-        if (row.need.same(needPlace)) return false;
-        if (row.open && (this.written > row.time || this.outside > row.time)) return true;
+        if (this.changed.at(row.slot.position) > row.time) {return true;}
+        if (row.need.same(needPlace)) {return false;}
+        if (row.open && (this.written > row.time || this.outside > row.time)) {return true;}
         return this.lent.at(row.slot.position) !== 0 && this.outside > row.time;
     }
 
     // Whether the operation that uses the value can change it before it reads the value.
     private replaces(body: BodyRows, row: LateRead, use: Moment): boolean {
-        if (!row.need.same(needValue)) return false;
+        if (!row.need.same(needValue)) {return false;}
         const operation = use.operation;
-        if (!use.releases && !is<Call | Await | Yield | Advance>(operation)) return false;
-        if (row.open || this.lent.at(row.slot.position) !== 0) return true;
-        if (!is<Write>(operation)) return false;
+        if (!use.releases && !is<Call | Await | Yield | Advance>(operation)) {return false;}
+        if (row.open || this.lent.at(row.slot.position) !== 0) {return true;}
+        if (!is<Write>(operation)) {return false;}
         const root = body.places.at(operation.place).root;
         return is<Id<Slot>>(root) && root.same(row.slot);
     }
 
     run(this: mut<LateReads>, body: BodyRows, by: Moment): void {
         const operation = by.operation;
-        if (is<Call | Await | Yield | Advance>(operation) || by.releases) this.outside = by.time;
+        if (is<Call | Await | Yield | Advance>(operation) || by.releases) {this.outside = by.time;}
         const place = is<Write>(operation) ? operation.place : is<Move>(operation) ? operation.place : null;
-        if (place === null) return;
+        if (place === null) {return;}
         const target = body.places.at(place);
         const root = target.root;
-        if (!is<Id<Slot>>(root)) return;
+        if (!is<Id<Slot>>(root)) {return;}
         this.changed.replace(root.position, by.time);
         // Nobody has a loan of a temporary that is filled only now.
         const role = body.slots.at(root).role;
-        if (target.steps.count !== 0 || !is<SlotUse>(role) || !role.same(temporarySlot)) this.written = by.time;
+        if (target.steps.count !== 0 || !is<SlotUse>(role) || !role.same(temporarySlot)) {this.written = by.time;}
     }
 
     leave(this: mut<LateReads>, body: BodyRows, slot: SlotId, scope: ScopeId): void {
@@ -157,7 +157,7 @@ export class LateReads implements ReadRule {
         const first = this.firsts.at(slot.position);
         for (let position: uint32 = 0; position < count && count <= most; position += 1) {
             const row = rowAt(this.rows, first + position);
-            if (body.slots.at(row.slot).scope.same(scope)) this.counts.replace(slot.position, most + 1);
+            if (body.slots.at(row.slot).scope.same(scope)) {this.counts.replace(slot.position, most + 1);}
         }
     }
 
@@ -167,21 +167,21 @@ export class LateReads implements ReadRule {
         // Both branches of a choice fill the same temporary.
         const before = this.counts.at(slot.position);
         const first = this.firsts.at(slot.position);
-        for (let position: uint32 = 0; position < before && before <= most; position += 1) appendRow(rows, rowAt(this.rows, first + position));
-        if (is<Copy>(operation)) this.read(body, operation.place, by.time, rows);
-        else if (is<Move>(operation)) this.read(body, operation.place, by.time, rows);
-        else if (is<Borrow>(operation)) this.lend(body, operation.place, by.time, rows);
+        for (let position: uint32 = 0; position < before && before <= most; position += 1) {appendRow(rows, rowAt(this.rows, first + position));}
+        if (is<Copy>(operation)) {this.read(body, operation.place, by.time, rows);}
+        else if (is<Move>(operation)) {this.read(body, operation.place, by.time, rows);}
+        else if (is<Borrow>(operation)) {this.lend(body, operation.place, by.time, rows);}
         else if (is<Convert>(operation)) {
             const operand = operation.operand;
-            if (operation.from.same(operation.to) && !is<Id<Constant>>(operand)) this.read(body, operand, by.time, rows);
-        } else if (is<Write>(operation)) this.pass(body, operation.value, by.time, rows);
-        else if (is<Widen>(operation)) this.pass(body, operation.value, by.time, rows);
-        else if (is<Call | ArrayBuild | ClosureBuild | InterfaceBuild>(operation) && this.holds(body, slot)) this.keep(body, by, rows);
+            if (operation.from.same(operation.to) && !is<Id<Constant>>(operand)) {this.read(body, operand, by.time, rows);}
+        } else if (is<Write>(operation)) {this.pass(body, operation.value, by.time, rows);}
+        else if (is<Widen>(operation)) {this.pass(body, operation.value, by.time, rows);}
+        else if (is<Call | ArrayBuild | ClosureBuild | InterfaceBuild>(operation) && this.holds(body, slot)) {this.keep(body, by, rows);}
         const count = rowCount(rows);
         const start = rowCount(this.rows);
         this.firsts.replace(slot.position, start);
         this.counts.replace(slot.position, before > most ? before : count);
-        for (let position: uint32 = 0; position < count; position += 1) appendRow(this.rows, rowAt(rows, position));
+        for (let position: uint32 = 0; position < count; position += 1) {appendRow(this.rows, rowAt(rows, position));}
     }
 
     // Whether a value in the slot can be a loan or have one inside.
@@ -197,11 +197,11 @@ export class LateReads implements ReadRule {
         let open = false;
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
             const step = body.steps.at(body.pool.at(place.steps, position));
-            if (!is<TargetStep>(step)) continue;
+            if (!is<TargetStep>(step)) {continue;}
             loan = true;
             // While the function runs, only its own operations change what an input refers to.
-            if (position !== 0) open = true;
-            else local = is<Id<Slot>>(root) && !is<InputSlot>(body.slots.at(root).role);
+            if (position !== 0) {open = true;}
+            else {local = is<Id<Slot>>(root) && !is<InputSlot>(body.slots.at(root).role);}
         }
         return new Way(loan, local, open);
     }
@@ -215,7 +215,7 @@ export class LateReads implements ReadRule {
         }
         const first = this.firsts.at(slot.position);
         const count = this.counts.at(slot.position);
-        for (let row: uint32 = 0; row < count; row += 1) appendRow(result, rowAt(this.rows, first + row));
+        for (let row: uint32 = 0; row < count; row += 1) {appendRow(result, rowAt(this.rows, first + row));}
         return move(result);
     }
 
@@ -225,7 +225,7 @@ export class LateReads implements ReadRule {
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
             const step = body.steps.at(body.pool.at(place.steps, position));
             const index = selector(step);
-            if (index === null) continue;
+            if (index === null) {continue;}
             const found = this.inside(index, new LateRead(index, time, needWay, false));
             for (let row: uint32 = 0; row < rowCount(found); row += 1) {
                 const inner = rowAt(found, row);
@@ -239,7 +239,7 @@ export class LateReads implements ReadRule {
         const way = this.way(body, id);
         const root = body.places.at(id).root;
         this.indexes(body, id, time, rows);
-        if (!is<Id<Slot>>(root)) return;
+        if (!is<Id<Slot>>(root)) {return;}
         if (this.nested.at(root.position) === 0) {
             appendRow(rows, new LateRead(root, time, needValue, way.open || way.local));
             return;
@@ -250,9 +250,9 @@ export class LateReads implements ReadRule {
             const open = inner.open || way.open;
             // The place of the loan is read now. If the loan itself was read from somewhere, that says nothing about the
             // place that it goes to.
-            if (!way.loan) appendRow(rows, new LateRead(inner.slot, inner.time, inner.need, open));
-            else if (inner.need.same(needPlace)) appendRow(rows, new LateRead(inner.slot, time, needValue, open));
-            else appendRow(rows, new LateRead(inner.slot, inner.time, needValue, true));
+            if (!way.loan) {appendRow(rows, new LateRead(inner.slot, inner.time, inner.need, open));}
+            else if (inner.need.same(needPlace)) {appendRow(rows, new LateRead(inner.slot, time, needValue, open));}
+            else {appendRow(rows, new LateRead(inner.slot, inner.time, needValue, true));}
         }
     }
 
@@ -261,7 +261,7 @@ export class LateReads implements ReadRule {
         const way = this.way(body, id);
         const root = body.places.at(id).root;
         this.indexes(body, id, time, rows);
-        if (!is<Id<Slot>>(root)) return;
+        if (!is<Id<Slot>>(root)) {return;}
         const found = this.inside(root, new LateRead(root, time, needPlace, way.local));
         for (let row: uint32 = 0; row < rowCount(found); row += 1) {
             const inner = rowAt(found, row);
@@ -273,9 +273,9 @@ export class LateReads implements ReadRule {
 
     // The expression is the value of another one.
     private pass(body: BodyRows, value: Taken, time: uint32, rows: mut<List<LateRead>>): void {
-        if (!is<Id<Slot>>(value)) return;
+        if (!is<Id<Slot>>(value)) {return;}
         const found = this.inside(value, new LateRead(value, time, needValue, this.holds(body, value)));
-        for (let row: uint32 = 0; row < rowCount(found); row += 1) appendRow(rows, rowAt(found, row));
+        for (let row: uint32 = 0; row < rowCount(found); row += 1) {appendRow(rows, rowAt(found, row));}
     }
 
     // The operation has read its inputs. The result can have the loans in them.
@@ -284,7 +284,7 @@ export class LateReads implements ReadRule {
         inputs.read(body, by.operation);
         for (let position: uint32 = 0; position < inputs.count(); position += 1) {
             const slot = inputs.at(position).slot;
-            if (!this.holds(body, slot)) continue;
+            if (!this.holds(body, slot)) {continue;}
             const found = this.inside(slot, new LateRead(slot, by.time, needPlace, true));
             for (let row: uint32 = 0; row < rowCount(found); row += 1) {
                 const inner = rowAt(found, row);

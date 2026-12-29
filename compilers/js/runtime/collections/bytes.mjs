@@ -10,18 +10,18 @@ function allocate(list, size) {
 
 // A valid byte capacity fits uint32. Only growth can exceed the count.
 function grow(list, required, minimum = 0) {
-    if (required > 0xffffffff) process.exit(1);
+    if (required > 0xffffffff) {process.exit(1);}
     allocate(list, Math.min(0xffffffff, Math.max(required, minimum, list.count * 2)));
 }
 
 export function addByte(list, value) {
-    if (list.count === list.data.length) grow(list, list.count + 1, 16);
+    if (list.count === list.data.length) {grow(list, list.count + 1, 16);}
     list.data[list.count] = value;
     list.count += 1;
 }
 
 export function popByte(list) {
-    if (list.count === 0) return null;
+    if (list.count === 0) {return null;}
     list.count -= 1;
     return list.data[list.count];
 }
@@ -36,7 +36,7 @@ export function removeByte(list, index) {
 
 // `index` is at most the count. If there is no memory, the list is as before.
 export function insertByte(list, index, value) {
-    if (list.count === list.data.length) grow(list, list.count + 1, 16);
+    if (list.count === list.data.length) {grow(list, list.count + 1, 16);}
     list.data.copyWithin(index + 1, index, list.count);
     list.data[index] = value;
     list.count += 1;
@@ -45,8 +45,8 @@ export function insertByte(list, index, value) {
 export function appendBytes(list, data, start, count, extra = 0) {
     const end = list.count + count;
     const needed = end + extra;
-    if (needed > list.data.length) grow(list, needed);
-    if (count === 1) list.data[list.count] = data[start];
+    if (needed > list.data.length) {grow(list, needed);}
+    if (count === 1) {list.data[list.count] = data[start];}
     else if (count !== 0) {
         const bytes = start === 0 && count === data.length ? data : data.subarray(start, start + count);
         list.data.set(bytes, list.count);
@@ -58,17 +58,17 @@ export function clearBytes(list) { list.count = 0; }
 
 // Takes away the first bytes, or all if there are fewer.
 export function dropBytes(list, count) {
-    if (count < list.count) list.data.copyWithin(0, count, list.count);
+    if (count < list.count) {list.data.copyWithin(0, count, list.count);}
     list.count = Math.max(0, list.count - count);
 }
 
 export function reserveBytes(list, count) {
-    if (count > list.data.length) allocate(list, count);
+    if (count > list.data.length) {allocate(list, count);}
 }
 
 export function resizeBytes(list, count, value) {
-    if (count > list.data.length) allocate(list, count);
-    if (count > list.count) list.data.fill(value, list.count, count);
+    if (count > list.data.length) {allocate(list, count);}
+    if (count > list.count) {list.data.fill(value, list.count, count);}
     list.count = count;
 }
 
@@ -95,6 +95,6 @@ export function liveCount(sequence) { return sequence.count; }
 
 export function reserveAdditional(list, additional) {
     const size = list.count + additional;
-    if (size > 0xffffffff) process.exit(1);
+    if (size > 0xffffffff) {process.exit(1);}
     reserveBytes(list, size);
 }

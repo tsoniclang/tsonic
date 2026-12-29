@@ -50,7 +50,7 @@ export class LoanNodes {
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             const type = new Id<TypeRow>(position);
             const kind = program.types.kind(type);
-            if (program.types.open(type)) continue;
+            if (program.types.open(type)) {continue;}
             if (kind.same(kindCallable)) {
                 const first = this.reserve(program.types.parameterCount(type) + 1);
                 this.functions.replace(position, first + 1);
@@ -68,7 +68,7 @@ export class LoanNodes {
         for (let position: uint32 = 0; position < program.rows.deliveries.count(); position += 1) {
             const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(position));
             const seen = delivery.seen.position;
-            if (this.views.at(seen) !== 0) continue;
+            if (this.views.at(seen) !== 0) {continue;}
             const view = this.reserve(1);
             this.views.replace(seen, view + 1);
             for (let member: uint32 = 0; member < delivery.functions.count; member += 1) {
@@ -90,9 +90,9 @@ export class LoanNodes {
 
     // The receiver is input zero. Without a delivery the caller can only reach an outside implementation.
     member(seen: TypeId, member: uint32, position: uint32): uint32 {
-        if (this.views.at(seen.position) === 0) return this.outside;
+        if (this.views.at(seen.position) === 0) {return this.outside;}
         const first = this.members.lookup(seen.position, member);
-        if (first === null) throw new Error("Missing function of an interface");
+        if (first === null) {throw new Error("Missing function of an interface");}
         return first + position;
     }
 

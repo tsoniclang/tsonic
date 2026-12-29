@@ -18,16 +18,16 @@ export function check(modules, roots, platform = "csharp", ambient = [], expecte
     const loaded = new Set();
     function load(owner, file) {
         const key = owner + "/" + file;
-        if (loaded.has(key)) return true;
+        if (loaded.has(key)) {return true;}
         const path = new URL("../../" + owner.replace(/^platform-/, "platform/") + "/src/" + file, import.meta.url);
         const text = owner === "common" ? modules.get(file) : undefined;
-        if (text === undefined && !existsSync(path)) return false;
+        if (text === undefined && !existsSync(path)) {return false;}
         api.addModule(p, owner, file, text === undefined ? readFileSync(path) : Buffer.from(text));
         loaded.add(key);
         return true;
     }
     for (const spec of ambient) {
-        if (spec === ambient[0]) api.beginAutoImports(p, "common", "settings.json", 0, 1024);
+        if (spec === ambient[0]) {api.beginAutoImports(p, "common", "settings.json", 0, 1024);}
         api.useAmbient(p, "common", spec, "settings.json", 0, spec.length);
     }
     for (const file of roots) {
@@ -36,21 +36,21 @@ export function check(modules, roots, platform = "csharp", ambient = [], expecte
     }
     for (;;) {
         const wanted = api.wantedModules(p);
-        if (wanted.state !== "open" || wanted.rows.length === 0) break;
+        if (wanted.state !== "open" || wanted.rows.length === 0) {break;}
         for (const { instance, specifier, path } of wanted.rows) {
             if (path !== null) {
-                if (!load(instance, path)) api.answerMissing(p, instance, path);
+                if (!load(instance, path)) {api.answerMissing(p, instance, path);}
                 continue;
             }
             const owner = specifier.startsWith("platform:") ? "platform-" + platform : "common";
             const file = specifier.slice(specifier.indexOf(":") + 1) + ".ts";
-            if (/^(platform|common):/u.test(specifier) && load(owner, file)) api.mapModule(p, instance, specifier, owner, file);
-            else api.answerUnknown(p, instance, specifier, "No native reader in the source-only probe");
+            if (/^(platform|common):/u.test(specifier) && load(owner, file)) {api.mapModule(p, instance, specifier, owner, file);}
+            else {api.answerUnknown(p, instance, specifier, "No native reader in the source-only probe");}
         }
     }
     const { program, issue, limit, diagnostics } = api.checkSource(p);
     const details = JSON.stringify([issue, limit, diagnostics.map(d => [d.code, d.site.path, d.site.line + 1,
         d.site.column + 1, d.site.text?.slice(0, 48), d.hint]).slice(0, 50)]);
     assert.equal(program !== null, expected === null, details);
-    if (expected !== null) assert.ok(diagnostics.some(d => d.code === expected), details);
+    if (expected !== null) {assert.ok(diagnostics.some(d => d.code === expected), details);}
 }

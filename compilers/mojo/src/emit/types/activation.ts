@@ -54,8 +54,8 @@ function arrowOf(link: Link, body: uint32): Id<ClosureKey> | null {
 // Ask the same native type constructors as the fields. Type arguments of
 // nominal types count, even where the source operation was a scalar read.
 function includeType(origins: mut<FrameOrigins>, index: uint32, link: Link, type: Id<Type>): void {
-    if (usesOrigin(link, type, false)) origins.reads.replace(index, 1);
-    if (usesOrigin(link, type, true)) origins.changes.replace(index, 1);
+    if (usesOrigin(link, type, false)) {origins.reads.replace(index, 1);}
+    if (usesOrigin(link, type, true)) {origins.changes.replace(index, 1);}
 }
 
 function storedOrigins(link: mut<Link>, source: Source, plan: Plan, origins: mut<FrameOrigins>, parents: mut<Graph>): void {
@@ -76,8 +76,8 @@ function storedOrigins(link: mut<Link>, source: Source, plan: Plan, origins: mut
     }
     for (let i: uint32 = 0; i < source.code.body.slotCount(); i += 1) {
         const slot = new Id<Slot>(i);
-        if (!plan.homes.field(slot)) continue;
-        if (link.names.elements.positions.landing(source.body, slot) !== null) continue;
+        if (!plan.homes.field(slot)) {continue;}
+        if (link.names.elements.positions.landing(source.body, slot) !== null) {continue;}
         const row = source.slot(slot);
         const type = contentType(link, row.type, row.content);
         includeType(origins, step, link, type);
@@ -88,11 +88,11 @@ function storedOrigins(link: mut<Link>, source: Source, plan: Plan, origins: mut
             const type = environmentType(link, op.body);
             includeType(origins, step, link, type);
         }
-        if (!is<Call>(op)) continue;
+        if (!is<Call>(op)) {continue;}
         const child = childOf(link, source, id, op);
-        if (child === null) continue;
+        if (child === null) {continue;}
         parents.connect(origins.index(child.body, child.pending), step);
-        if (child.request) parents.connect(origins.index(child.body, false), step);
+        if (child.request) {parents.connect(origins.index(child.body, false), step);}
     }
 }
 
@@ -103,7 +103,7 @@ export function frameOrigins(link: mut<Link>, program: Program, layout: Layout):
     let origins = new FrameOrigins(count);
     let parents = new Graph(count * 2);
     for (let body: uint32 = 0; body < count; body += 1) {
-        if (!link.names.frames.has(body)) continue;
+        if (!link.names.frames.has(body)) {continue;}
         const code: borrow<Verified> = layout.bodies.code(program, body);
         let source = new Source(program, layout, code, body);
         const plan = planBody(source, link);
@@ -118,7 +118,7 @@ export function frameOrigins(link: mut<Link>, program: Program, layout: Layout):
 function slotFields(frame: mut<Frame>, source: Source, plan: Plan): void {
     for (let position: uint32 = 0; position < source.code.body.slotCount(); position += 1) {
         const slot = new Id<Slot>(position);
-        if (!plan.homes.field(slot)) continue;
+        if (!plan.homes.field(slot)) {continue;}
         const row = source.slot(slot);
         const landing = frame.link.names.elements.positions.landing(source.body, slot);
         if (landing !== null) {
@@ -126,7 +126,7 @@ function slotFields(frame: mut<Frame>, source: Source, plan: Plan): void {
             const optional = typeOf1(frame.link, intrinsicOptional, width);
             const none = frame.link.tree.expressions.add(absent);
             const saved = frame.field(inputName(source.wanted(slot)) ?? "position", optional, none);
-            if (saved === null) throw new Error("A position needs its waiting frame");
+            if (saved === null) {throw new Error("A position needs its waiting frame");}
             frame.bindPosition(slot, saved);
             frame.fields.stores(slot);
             continue;
@@ -140,7 +140,7 @@ function slotFields(frame: mut<Frame>, source: Source, plan: Plan): void {
         const callee = typeValue(frame.link.tree, outside);
         const empty = invoke0(frame.link.tree, callee);
         const field = frame.field(inputName(source.wanted(slot)) ?? "part", inside, empty);
-        if (field === null) throw new Error("A body that waits without a frame");
+        if (field === null) {throw new Error("A body that waits without a frame");}
         const held = heldAs(frame.link, row.type, row.content);
         frame.bindSpace(slot, field, held, plan.homes.keeps(slot));
         frame.fields.stores(slot);
@@ -195,11 +195,11 @@ function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
 // Inline its step so that Mojo need not pass the whole frame out and back per item.
 function innermost(source: Source): boolean {
     const form = source.layout.bodies.form(source.program, source.body);
-    if (!form.yields) return false;
+    if (!form.yields) {return false;}
     const rows: borrow<Body> = source.code.body;
     for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
         const operation = rows.row(id).operation;
-        if (is<Advance>(operation) || is<Await>(operation)) return false;
+        if (is<Advance>(operation) || is<Await>(operation)) {return false;}
     }
     return true;
 }
@@ -264,7 +264,7 @@ function emptyFrame(link: mut<Link>, fields: FrameFields, form: Id<Type>, inner:
 function argument(link: mut<Link>, source: Source, incoming: Incoming, position: uint32): ExpressionId {
     const slot = source.slot(inputSlot(source, position));
     const input = reference(link.tree, incoming.bindings.at(position));
-    if (slot.content.owned()) return movedOut(link, slot.type, input);
+    if (slot.content.owned()) {return movedOut(link, slot.type, input);}
     const held = heldAs(link, slot.type, slot.content);
     const loan = inputHeld(link, slot.type, slot.content);
     return loan.same(heldValue) ? holding(link, input, held) : input;
@@ -324,7 +324,7 @@ function unopened(link: mut<Link>, source: Source, fields: FrameFields, incoming
     let end: StructEnd | null = null;
     for (let i: uint32 = 0; i < incoming.bindings.count(); i += 1) {
         const slot = source.slot(inputSlot(source, i));
-        if (slot.content.owned() && link.layout.releasing.requiresPlan(slot.type)) end = new StructEnd(null, null);
+        if (slot.content.owned() && link.layout.releasing.requiresPlan(slot.type)) {end = new StructEnd(null, null);}
         link.inside = true;
         const type = contentType(link, slot.type, slot.content);
         link.inside = false;
@@ -356,7 +356,7 @@ function unopened(link: mut<Link>, source: Source, fields: FrameFields, incoming
 function beginMixed(link: mut<Link>, source: Source, fields: FrameFields, incoming: Incoming, empty: ExpressionId): IdList<Statement> {
     let body = new IdList<Statement>();
     const loop = incoming.loop;
-    if (loop === null) throw new Error("A mixed coroutine needs its owner loop");
+    if (loop === null) {throw new Error("A mixed coroutine needs its owner loop");}
     const form = frameType(link, source.body);
     const type = ownerForm(link, form);
     const constructor = typeValue(link.tree, type);
@@ -392,7 +392,7 @@ function beginFrame(link: mut<Link>, source: Source, fields: FrameFields, incomi
     const capture = opened !== null && captured(link, source) ? member(link.tree, self, "captured") : null;
     const mixed = link.names.functions.mixed && source.form.same(taskForm);
     const empty = emptyFrame(link, fields, form, inner, capture, mixed);
-    if (mixed) return beginMixed(link, source, fields, incoming, empty);
+    if (mixed) {return beginMixed(link, source, fields, incoming, empty);}
     const number = integer(link.tree, link.names.frames.number(source.body, link.gpu.host));
     let cell: ExpressionId;
     if (opened === null) {
@@ -410,7 +410,7 @@ function beginFrame(link: mut<Link>, source: Source, fields: FrameFields, incomi
         const id: SlotId = inputSlot(source, position);
         const slot = source.slot(id);
         let value: ExpressionId;
-        if (opened === null) value = argument(link, source, incoming, position);
+        if (opened === null) {value = argument(link, source, incoming, position);}
         else {
             const input = member(link.tree, self, inputField(position));
             value = slot.content.owned() ? movedOut(link, slot.type, input) : input;
@@ -439,7 +439,7 @@ function beginFrame(link: mut<Link>, source: Source, fields: FrameFields, incomi
 // A nested visitor can capture this address for the step, but cannot capture a frame with wildcard origins.
 function stepPlace(frame: mut<Frame>, source: Source, self: Id<Binding>, form: Id<Type>): ExpressionId {
     const place = reference(frame.link.tree, self);
-    if (!source.visits || frame.link.tree.types.at(form).inputs.count === 0) return place;
+    if (!source.visits || frame.link.tree.types.at(form).inputs.count === 0) {return place;}
     const address = runtimeCall(frame.link, runtimeAddressof, place);
     const type = frame.link.runtimeType(runtimeAddress);
     const at = frame.keep(address, type);
@@ -470,7 +470,7 @@ export function activation(link: mut<Link>, program: Program, layout: Layout, bo
         const type = environmentPointer(frame.link, arrow);
         frame.link.inside = false;
         const pointer = frame.field("captured", type, given);
-        if (pointer !== null) settleCaptures(frame, source, arrow, pointer);
+        if (pointer !== null) {settleCaptures(frame, source, arrow, pointer);}
     }
     let incoming = new Incoming(frame.link, source, extra);
     slotFields(frame, source, plan);

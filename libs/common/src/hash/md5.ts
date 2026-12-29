@@ -15,7 +15,7 @@ export function md5(state: mut<uint32[8]>, data: Slice<uint8>): void {
     ];
     let words = new uint32[16]();
     for (let start: uint32 = 0; start < data.len(); start += 64) {
-        for (let i: uint32 = 0; i < 16; i += 1) words[i] = littleWord(data, start + i * 4);
+        for (let i: uint32 = 0; i < 16; i += 1) {words[i] = littleWord(data, start + i * 4);}
         let a = state[0];
         let b = state[1];
         let c = state[2];
@@ -23,7 +23,7 @@ export function md5(state: mut<uint32[8]>, data: Slice<uint8>): void {
         for (let i: uint32 = 0; i < 64; i += 1) {
             let term: uint32 = 0;
             let index = i;
-            if (i < 16) term = (b & c) | (~b & d);
+            if (i < 16) {term = (b & c) | (~b & d);}
             else if (i < 32) {
                 term = (b & d) | (c & ~d);
                 index = (5 * i + 1) & 15;

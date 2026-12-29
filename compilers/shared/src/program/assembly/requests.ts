@@ -67,7 +67,7 @@ class Reader {
         const name = is<Call>(data) ? data.callee.of(node) : node;
         const value = this.bindings.attributeValue(name);
         const marker = is<CoreDeclaration>(value) ? value.marker() : null;
-        if (marker !== null && marker.same(attrNative)) appendRow(this.requests.early, new Request(subject, node));
+        if (marker !== null && marker.same(attrNative)) {appendRow(this.requests.early, new Request(subject, node));}
         else {
             const owner = this.bindings.parent(subject.declaration) ?? subject.declaration;
             const site = this.bindings.definition(owner);
@@ -84,7 +84,7 @@ class Reader {
     // Only the last element on a method or constructor can name its written parameters.
     private last(this: mut<Reader>, subject: AttributeSubject, node: NodeId): boolean {
         const data = this.bindings.syntax().production(node);
-        if (!is<RecordLiteral>(data)) return this.request(subject, node);
+        if (!is<RecordLiteral>(data)) {return this.request(subject, node);}
         if (!subject.place.same(attrMethod) && !subject.place.same(attrConstructor)) {
             return this.refuse(node, null, "Only a method or constructor has parameters here");
         }
@@ -94,27 +94,27 @@ class Reader {
     private member(this: mut<Reader>, subject: AttributeSubject, node: NodeId): boolean {
         const syntax = this.bindings.syntax();
         const data = syntax.production(node);
-        if (!is<ArrayLiteral>(data)) return this.last(subject, node);
+        if (!is<ArrayLiteral>(data)) {return this.last(subject, node);}
         const list = data.elements;
-        if (list.count === 0) return this.refuse(node, null, "Supply at least one marker for this name");
+        if (list.count === 0) {return this.refuse(node, null, "Supply at least one marker for this name");}
         for (let i: uint32 = 0; i < list.count; i += 1) {
             const element = this.bindings.syntax().child(node, list.first + i);
-            if (i + 1 === list.count) return this.last(subject, element);
-            if (!this.request(subject, element)) return false;
+            if (i + 1 === list.count) {return this.last(subject, element);}
+            if (!this.request(subject, element)) {return false;}
         }
         return true;
     }
 
     private members(this: mut<Reader>, subject: AttributeSubject, node: NodeId, object: RecordLiteral): boolean {
         const fields = object.fields;
-        if (fields.count === 0) return this.refuse(node, null, "Give at least one member or parameter");
+        if (fields.count === 0) {return this.refuse(node, null, "Give at least one member or parameter");}
         for (let i: uint32 = 0; i < fields.count; i += 1) {
             const syntax = this.bindings.syntax();
             const site = syntax.child(node, fields.first + i);
             const field = syntax.production(site);
-            if (!is<FieldValue>(field)) return this.refuse(site, null, "List the members individually without a spread");
+            if (!is<FieldValue>(field)) {return this.refuse(site, null, "List the members individually without a spread");}
             const name = field.name.of(site);
-            if (!is<Identifier | TextLiteral>(syntax.production(name))) return this.refuse(name, null, "Use a written name for the member or parameter");
+            if (!is<Identifier | TextLiteral>(syntax.production(name))) {return this.refuse(name, null, "Use a written name for the member or parameter");}
             for (let j: uint32 = 0; j < i; j += 1) {
                 const earlier = syntax.child(node, fields.first + j);
                 const prior = syntax.child(earlier, 0);
@@ -124,7 +124,7 @@ class Reader {
                 }
             }
             const target = namedSubject(this.bindings, subject, name, this.reports);
-            if (target === null || !this.member(target, field.value.of(site))) return false;
+            if (target === null || !this.member(target, field.value.of(site))) {return false;}
         }
         return true;
     }
@@ -132,14 +132,14 @@ class Reader {
     private read(this: mut<Reader>, subject: AttributeSubject, node: NodeId): boolean {
         const syntax = this.bindings.syntax();
         const data = syntax.production(node);
-        if (!is<Call>(data) || data.typeArguments !== null || data.inputs.count === 0) return this.refuse(node, null, "Supply at least one attribute to attr");
+        if (!is<Call>(data) || data.typeArguments !== null || data.inputs.count === 0) {return this.refuse(node, null, "Supply at least one attribute to attr");}
         const head = this.bindings.attributeValue(data.callee.of(node));
-        if (!is<CoreDeclaration>(head) || !head.isDirective()) return this.refuse(node, null, "This name does not refer to the language directive attr");
+        if (!is<CoreDeclaration>(head) || !head.isDirective()) {return this.refuse(node, null, "This name does not refer to the language directive attr");}
         for (let i: uint32 = 0; i < data.inputs.count; i += 1) {
             const argument = this.bindings.syntax().child(node, data.inputs.first + i);
             const marker = this.bindings.syntax().production(argument);
-            if (is<RecordLiteral>(marker) && i + 1 === data.inputs.count) return this.members(subject, argument, marker);
-            if (!this.request(subject, argument)) return false;
+            if (is<RecordLiteral>(marker) && i + 1 === data.inputs.count) {return this.members(subject, argument, marker);}
+            if (!this.request(subject, argument)) {return false;}
         }
         return true;
     }
@@ -153,11 +153,11 @@ class Reader {
         for (let i: uint32 = 0; i < count; i += 1) {
             const syntax = this.bindings.syntax();
             const node = syntax.child(root, i);
-            if (!is<Call>(syntax.production(node))) continue;
+            if (!is<Call>(syntax.production(node))) {continue;}
             const first = i;
-            while (i < count && is<Call>(syntax.production(syntax.child(root, i)))) i += 1;
+            while (i < count && is<Call>(syntax.production(syntax.child(root, i)))) {i += 1;}
             const next = i === count ? null : syntax.child(root, i);
-            while (position < end && next !== null && syntax.definition(position).position < next.position) position += 1;
+            while (position < end && next !== null && syntax.definition(position).position < next.position) {position += 1;}
             const subject = next === null || position === end || !syntax.definition(position).same(next)
                 ? null : subjectOf(this.bindings, this.bindings.declarationAt(position));
             if (subject === null) {
@@ -166,7 +166,7 @@ class Reader {
             }
             for (let j = first; j < i; j += 1) {
                 const directive = this.bindings.syntax().child(root, j);
-                if (!this.read(subject, directive)) return false;
+                if (!this.read(subject, directive)) {return false;}
             }
         }
         return true;
@@ -181,6 +181,6 @@ export function bindRequests(bindings: mut<Bindings>, headers: Headers, reports:
 export function requestsOf(bindings: Bindings, reports: mut<Reports>): Requests | null {
     let requests = new Requests();
     let reader = new Reader(bindings, reports, requests);
-    for (let i: uint32 = 0; i < bindings.syntax().modules; i += 1) if (!reader.file(i)) return null;
+    for (let i: uint32 = 0; i < bindings.syntax().modules; i += 1) {if (!reader.file(i)) {return null;}}
     return move(requests);
 }

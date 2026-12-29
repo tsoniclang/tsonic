@@ -40,7 +40,7 @@ function finishGuard(guard: NativeFetchGuard): void {
 }
 
 function detach(subscription: EventSubscription | null): void {
-    if (subscription === null) return;
+    if (subscription === null) {return;}
     let token = subscription.clone();
     try { token.close(); } catch (error) { reportError(move(error)); }
 }
@@ -71,7 +71,7 @@ export class BodyHold implements StreamLifetime {
     }
 
     reading(): ReadCancel {
-        if (this.subscription === null) return new ReadCancel(this.handle, null);
+        if (this.subscription === null) {return new ReadCancel(this.handle, null);}
         return new ReadCancel(this.handle, this.subscription.clone());
     }
 
@@ -105,12 +105,12 @@ export class ReadCancel {
     finish(this: mut<ReadCancel>): void {
         this.completed = true;
         finishGuard(this.handle);
-        if (this.subscription !== null) this.subscription.close();
+        if (this.subscription !== null) {this.subscription.close();}
     }
 
     @drop
     release(this: mut<ReadCancel>): void {
-        if (this.completed) return;
+        if (this.completed) {return;}
         try { cancelGuard(this.handle, ""); } catch (error) { reportError(move(error)); }
         detach(this.subscription);
     }
@@ -127,6 +127,6 @@ export async function* guardedSequence(
         }
         completed = true;
     } finally {
-        if (completed) hold.finish();
+        if (completed) {hold.finish();}
     }
 }

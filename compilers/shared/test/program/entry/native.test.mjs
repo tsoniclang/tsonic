@@ -90,8 +90,8 @@ export function main(): void {
 }
 `);
     const found = reaching(program, api.startsTask(api.callers(program)));
-    for (const name of ["step", "load", "start", "drop", "clear", "main"]) assert.ok(found.bodies.includes(name), name);
-    for (const name of ["nameOf", "plain", "each"]) assert.ok(!found.bodies.includes(name), name);
+    for (const name of ["step", "load", "start", "drop", "clear", "main"]) {assert.ok(found.bodies.includes(name), name);}
+    for (const name of ["nameOf", "plain", "each"]) {assert.ok(!found.bodies.includes(name), name);}
     assert.deepEqual(["Job", "Row", "Person"].map(found.release), [true, false, false]);
 });
 
@@ -126,8 +126,8 @@ export function main(): void {
 }
 `);
     const found = reaching(program, api.startsTask(api.callers(program)));
-    for (const name of ["begins", "busy", "draw", "main"]) assert.ok(found.bodies.includes(name), name);
-    for (const name of ["twice", "calm", "area", "apply", "rewrites", "keeps", "ends", "drops"]) assert.ok(!found.bodies.includes(name), name);
+    for (const name of ["begins", "busy", "draw", "main"]) {assert.ok(found.bodies.includes(name), name);}
+    for (const name of ["twice", "calm", "area", "apply", "rewrites", "keeps", "ends", "drops"]) {assert.ok(!found.bodies.includes(name), name);}
     assert.deepEqual([found.value("(int32, int32) => int32"), found.value("(int32) => int32")], [false, true]);
     assert.deepEqual([0, 1].map(slot => found.requirement("Shape", slot)), [false, true]);
 });
@@ -279,7 +279,7 @@ test("a library with only type exports has no native entry", () => {
 // entry separately when those choices cannot form one native boundary.
 function selections(program) {
     const all = api.selectedEntries(program, null);
-    if (all !== null) return [all];
+    if (all !== null) {return [all];}
     return range(api.entryCount(program)).map(id => api.selectedEntries(program, id));
 }
 
@@ -291,7 +291,7 @@ export function pick(s: string): string { return s; }
     assert.equal(api.selectedEntries(program, null), null);
     const entries = selections(program);
     assert.equal(entries.length, 2);
-    for (const entry of entries) assert.ok(entry);
+    for (const entry of entries) {assert.ok(entry);}
 });
 
 test("an owner of a list crosses threads only through code outside of the program", () => {
@@ -342,8 +342,8 @@ export function main(): void {
 }
 `);
     const selected = api.selectedEntries(program, null), types = typesOf(program), group = name => api.releaseGroup(selected, at(types, name));
-    for (const name of ["Node", "Tree", "Linked", "Group", "() => int32"]) assert.notEqual(group(name), null, name);
-    for (const name of ["Point", "Child", "Waiting", "Lease", "Leases"]) assert.equal(group(name), null, name);
+    for (const name of ["Node", "Tree", "Linked", "Group", "() => int32"]) {assert.notEqual(group(name), null, name);}
+    for (const name of ["Point", "Child", "Waiting", "Lease", "Leases"]) {assert.equal(group(name), null, name);}
     assert.equal(group("Tree"), group("Branch"));
     assert.equal(group("Linked"), group("Cell"));
     assert.equal(group("Group"), group("Shape"));
@@ -385,29 +385,29 @@ function differences(program, other) {
     const found = [], started = api.startsTask(api.callers(program)), frames = api.frames(program), callees = [];
     for (const body of range(api.bodyCount(program))) {
         const name = api.bodyText(program, body) ?? "arrow " + body;
-        if (api.lostPlaces(program, body) > 0) found.push(name + " loses the place of a loan");
-        if (api.bodyReaches(started, body) !== slow.slowBody(other, body)) found.push(name + " starts a task");
+        if (api.lostPlaces(program, body) > 0) {found.push(name + " loses the place of a loan");}
+        if (api.bodyReaches(started, body) !== slow.slowBody(other, body)) {found.push(name + " starts a task");}
         const stays = api.stays(program, body), second = slow.slowStays(other, body);
         for (const row of range(api.operationCount(program, body))) {
-            if (api.marked(stays, row) !== (slow.marked(second, row))) found.push(`${name} operation ${row} stays`);
+            if (api.marked(stays, row) !== (slow.marked(second, row))) {found.push(`${name} operation ${row} stays`);}
             const callee = slow.slowCallee(other, body, row);
-            if (callee !== null || api.frameInside(frames, body, row)) callees.push({ body, row, callee, name });
+            if (callee !== null || api.frameInside(frames, body, row)) {callees.push({ body, row, callee, name });}
         }
     }
     const reaches = (from, to) => {
         const seen = new Set([from]);
-        for (const body of seen) for (const row of callees) if (row.body === body && row.callee !== null) seen.add(row.callee);
+        for (const body of seen) {for (const row of callees) {if (row.body === body && row.callee !== null) {seen.add(row.callee);}}}
         return seen.has(to);
     };
     for (const { body, row, callee, name } of callees) {
-        if (api.frameInside(frames, body, row) !== (callee !== null && !reaches(callee, body))) found.push(`${name} operation ${row} frame`);
+        if (api.frameInside(frames, body, row) !== (callee !== null && !reaches(callee, body))) {found.push(`${name} operation ${row} frame`);}
     }
     for (const type of range(api.typeCount(program))) {
-        if (api.valueReaches(started, type) !== slow.slowValue(other, type)) found.push(`a function ${api.typeText(program, type)}`);
+        if (api.valueReaches(started, type) !== slow.slowValue(other, type)) {found.push(`a function ${api.typeText(program, type)}`);}
         for (const slot of range(api.requirementsOf(program, type))) {
-            if (api.requirementReaches(program, started, type, slot) !== slow.slowRequirement(other, type, slot)) found.push(`${api.typeText(program, type)} at ${slot}`);
+            if (api.requirementReaches(program, started, type, slot) !== slow.slowRequirement(other, type, slot)) {found.push(`${api.typeText(program, type)} at ${slot}`);}
         }
-        if (api.releaseReaches(started, type) !== slow.slowRelease(other, type)) found.push(`release of ${api.typeText(program, type)}`);
+        if (api.releaseReaches(started, type) !== slow.slowRelease(other, type)) {found.push(`release of ${api.typeText(program, type)}`);}
     }
     return found;
 }
@@ -423,7 +423,7 @@ export function f(a: int32[]): int32 {
     const body = at(bodiesOf(program), "f");
     assert.equal(api.bodyReaches(api.startsTask(api.callers(program)), body), false);
     const marks = api.stays(program, body);
-    for (const row of range(api.operationCount(program, body))) assert.equal(api.marked(marks, row), false);
+    for (const row of range(api.operationCount(program, body))) {assert.equal(api.marked(marks, row), false);}
     assert.deepEqual(differences(program, other), []);
 });
 
@@ -447,7 +447,7 @@ function exerciseEntries(program, project, name) {
     try {
         chosen = selections(program);
     } catch (error) {
-        if (!["Missing driver executor", "Missing driver uncaught", "Missing driver start"].includes(error.message)) throw error;
+        if (!["Missing driver executor", "Missing driver uncaught", "Missing driver start"].includes(error.message)) {throw error;}
         const checked = withDriver(api, build(api, project), name);
         return inspectSelection(checked, selections(checked));
     }
@@ -465,7 +465,7 @@ test("the answers for every program of the corpus are those of a second calculat
     let programs = 0;
     const wrong = [];
     for (const { name, content } of await readCases()) {
-        if (content.accepted === undefined) continue;
+        if (content.accepted === undefined) {continue;}
         const project = projectOf(content);
         const { program } = api.checkSource(build(api, project));
         const other = slow.checkSource(build(slow, project)).program;
@@ -486,8 +486,8 @@ test("an external keeps the source position of its overload including unused dec
 export declare class C { ${declarations("static ")} }`;
     const named = [{ name: "C", id: "owner", facts: { category: "owner", release: "platform" } }];
     for (const prefix of ["", "C."]) {
-        for (const type of types) named.push({ name: `${prefix}tag(${type})`, id: "op" + (9 - named.length),
-            facts: { ...free, reenters: false, inputs: [{ keeps: false, escapes: "no" }] } });
+        for (const type of types) {named.push({ name: `${prefix}tag(${type})`, id: "op" + (9 - named.length),
+            facts: { ...free, reenters: false, inputs: [{ keeps: false, escapes: "no" }] } });}
     }
     const program = compile(`import { C, tag } from "./native.js";
 export function f(): int32 { return tag("x") + C.tag("x"); }`, { native, named, library: true });

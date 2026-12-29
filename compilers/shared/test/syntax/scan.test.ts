@@ -41,7 +41,7 @@ function expectToken(scanner: Scanner, reports: Reports, expected: ExpectedToken
 function advanceToEnd(scanner: Scanner, reports: Reports): void {
     for (let step = 0; step < 10; step++) {
         assert.equal(scanner.scan(reports), true);
-        if (tokenName(scanner.kind()) === "End") return;
+        if (tokenName(scanner.kind()) === "End") {return;}
     }
     assert.fail("Expected EOF after the nine-token declaration");
 }
@@ -60,7 +60,7 @@ test("scanner reports exact tokens for a complete declaration", () => {
         { kind: "RBrace", start: 30, end: 31, lineBefore: false },
         { kind: "End", start: 31, end: 31, lineBefore: false },
     ];
-    for (const token of expected) expectToken(scanner, reports, token);
+    for (const token of expected) {expectToken(scanner, reports, token);}
     expectToken(scanner, reports, { kind: "End", start: 31, end: 31, lineBefore: false });
     assert.equal(reports.hasErrors(), false);
 });
@@ -101,7 +101,7 @@ test("scanner reads each maximal word before keyword comparison", () => {
         { kind: "Word", start: 15, end: 27, lineBefore: false },
         { kind: "End", start: 27, end: 27, lineBefore: false },
     ];
-    for (const token of expected) expectToken(scanner, reports, token);
+    for (const token of expected) {expectToken(scanner, reports, token);}
 });
 
 test("scanner skips every named whitespace but not next line", () => {

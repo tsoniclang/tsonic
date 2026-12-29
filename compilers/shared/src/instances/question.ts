@@ -13,7 +13,7 @@ export const surelyFalse: uint32 = 2;
 export const undecided: uint32 = 3;
 
 export function truthOf(value: Scalar): uint32 {
-    if (!value.kind.same(kindBoolean)) return undecided;
+    if (!value.kind.same(kindBoolean)) {return undecided;}
     return value.bits.word3 === 0 ? surelyFalse : surelyTrue;
 }
 

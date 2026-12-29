@@ -25,12 +25,12 @@ export class Addressed {
                 pending.add(key);
                 continue;
             }
-            if (item.reason !== "External" || !is<Id<ExternalKey>>(key)) continue;
+            if (item.reason !== "External" || !is<Id<ExternalKey>>(key)) {continue;}
             const row = program.external(key);
             const role = row.rules.effects.runtime ?? "";
             if (role === "pointer.address") {
                 const element = program.types.argument(row.signature.result, 0);
-                if (elements.add(element.position)) pending.add(element);
+                if (elements.add(element.position)) {pending.add(element);}
             } else if (role === "pointer.view" || role === "pointer.edit") {
                 ranges = true;
                 pending.add(program.types.argument(row.signature.result, 0));
@@ -39,12 +39,12 @@ export class Addressed {
         let inline = new Set<uint32>();
         for (let i: uint32 = 0; i < pending.count; i += 1) {
             const type = pending[i];
-            if (!inline.add(type.position)) continue;
-            if (program.types.kind(type).same(kindArray)) pending.add(program.types.argument(type, 0));
-            if (!ownStruct(program, type)) continue;
+            if (!inline.add(type.position)) {continue;}
+            if (program.types.kind(type).same(kindArray)) {pending.add(program.types.argument(type, 0));}
+            if (!ownStruct(program, type)) {continue;}
             const fields = program.fieldsOf(type);
-            if (fields === null) continue;
-            for (let j: uint32 = 0; j < fields.count; j += 1) pending.add(fieldAt(program, type, j).type);
+            if (fields === null) {continue;}
+            for (let j: uint32 = 0; j < fields.count; j += 1) {pending.add(fieldAt(program, type, j).type);}
         }
         this.origin = elements.count === 0 ? "" : ranges ? "Memory" : "Pin";
         this.elements = move(elements);

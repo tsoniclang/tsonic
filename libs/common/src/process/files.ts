@@ -10,7 +10,7 @@ export function optionalText(path: string): string | null {
     try { return kernelText(path); }
     catch (error) {
         const detail = hostFailure(error);
-        if (detail !== null && is<NotFound>(detail.kind)) return null;
+        if (detail !== null && is<NotFound>(detail.kind)) {return null;}
         throw move(error);
     }
 }

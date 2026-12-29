@@ -45,10 +45,10 @@ export class Substitutions {
 
     private include(this: mut<Substitutions>, types: Types, type: TypeId): void {
         const set = types.scalars(type);
-        if (set === null) return;
+        if (set === null) {return;}
         const variable = types.variable(type);
         let i = this.parameters.count();
-        for (let j: uint32 = 0; j < i; j += 1) if (this.parameters.at(j).same(type)) return;
+        for (let j: uint32 = 0; j < i; j += 1) {if (this.parameters.at(j).same(type)) {return;}}
         this.parameters.append(type);
         this.members.append(type);
         this.positions.append(0);
@@ -57,7 +57,7 @@ export class Substitutions {
             const previous = this.parameters.at(i - 1);
             const other = types.variable(previous);
             if (other.declaration.position < variable.declaration.position
-                || (other.declaration.same(variable.declaration) && other.position < variable.position)) break;
+                || (other.declaration.same(variable.declaration) && other.position < variable.position)) {break;}
             this.parameters.replace(i, previous);
             const domain = this.domains.at(i - 1);
             this.domains.replace(i, domain);
@@ -70,7 +70,7 @@ export class Substitutions {
     private select(this: mut<Substitutions>, types: Types, i: uint32, start: uint32): boolean {
         const bits = this.domains.at(i);
         for (let member = start; member < scalarCount; member += 1) {
-            if (((bits >> member) & 1) === 0) continue;
+            if (((bits >> member) & 1) === 0) {continue;}
             this.members.replace(i, types.existingPrimitive(scalarKind(member)));
             this.positions.replace(i, member);
             return true;
@@ -82,18 +82,18 @@ export class Substitutions {
         const types = context.headers.types();
         for (let i: uint32 = 0; i < inputs.invocation.count(); i += 1) {
             const id = inputs.value(i);
-            if (id === null) continue;
+            if (id === null) {continue;}
             const type = rows.expressions.at(id).type;
-            if (!types.open(type) || types.scalars(type) === null) continue;
+            if (!types.open(type) || types.scalars(type) === null) {continue;}
             for (let j: uint32 = 0; j < overloads.count(); j += 1) {
                 const candidate = overloads.choice(context.bindings, rows, j);
-                if (!scalarInput(context, candidate.declaration, i)) continue;
+                if (!scalarInput(context, candidate.declaration, i)) {continue;}
                 this.include(types, type);
                 break;
             }
         }
         for (let i: uint32 = 0; i < this.parameters.count(); i += 1) {
-            if (!this.select(types, i, 0)) throw new Error("Empty scalar bound");
+            if (!this.select(types, i, 0)) {throw new Error("Empty scalar bound");}
         }
         return this.parameters.count() !== 0;
     }
@@ -101,7 +101,7 @@ export class Substitutions {
     next(this: mut<Substitutions>, types: Types): boolean {
         for (let i = this.parameters.count(); i > 0; i -= 1) {
             const start = this.positions.at(i - 1) + 1;
-            if (this.select(types, i - 1, start)) return true;
+            if (this.select(types, i - 1, start)) {return true;}
             this.select(types, i - 1, 0);
         }
         return false;
@@ -110,7 +110,7 @@ export class Substitutions {
     describe(context: Context): string {
         let words = createText();
         for (let i: uint32 = 0; i < this.parameters.count(); i += 1) {
-            if (i !== 0) appendText(words, ", ");
+            if (i !== 0) {appendText(words, ", ");}
             appendText(words, declaredText(context.bindings, context.headers, this.parameters.at(i)));
             appendText(words, " = ");
             appendText(words, declaredText(context.bindings, context.headers, this.members.at(i)));
@@ -123,9 +123,9 @@ export class Substitutions {
         const site = syntax.span(inputs.invocation.call);
         const other = syntax.span(context.bindings.nameNode(related));
         const detail = this.describe(context);
-        if (tie) reports.report(Finding.hinted(issueCALL04, site, other, detail));
-        else reports.report(Finding.difference(issueCALL03, site, other,
-            new Term("Callable", "one compatible overload"), new Term("Type", detail)));
+        if (tie) {reports.report(Finding.hinted(issueCALL04, site, other, detail));}
+        else {reports.report(Finding.difference(issueCALL03, site, other,
+            new Term("Callable", "one compatible overload"), new Term("Type", detail)));}
     }
 }
 
@@ -148,9 +148,9 @@ function leaf(types: Types, proof: Coverage, column: TypeRange): TypeId | null {
     const first = types.argument(column, 0);
     let constant = true;
     for (let i: uint32 = 1; i < column.count; i += 1) {
-        if (!types.argument(column, i).same(first)) constant = false;
+        if (!types.argument(column, i).same(first)) {constant = false;}
     }
-    if (constant) return first;
+    if (constant) {return first;}
     for (let j: uint32 = 0; j < proof.parameters.count; j += 1) {
         let matches = true;
         for (let i: uint32 = 0; i < column.count; i += 1) {
@@ -159,7 +159,7 @@ function leaf(types: Types, proof: Coverage, column: TypeRange): TypeId | null {
                 break;
             }
         }
-        if (matches) return types.argument(proof.parameters, j);
+        if (matches) {return types.argument(proof.parameters, j);}
     }
     return null;
 }
@@ -167,14 +167,14 @@ function leaf(types: Types, proof: Coverage, column: TypeRange): TypeId | null {
 function sameConstructor(types: Types, first: TypeId, other: TypeId): boolean {
     const left = types.at(first).contract;
     const right = types.at(other).contract;
-    if (left === null ? right !== null : right === null || left.key() !== right.key()) return false;
+    if (left === null ? right !== null : right === null || left.key() !== right.key()) {return false;}
     if (!types.kind(first).same(kindCallable)) {
         return sameHead(types, first, other) && types.argumentCount(first) === types.argumentCount(other);
     }
     if (!types.kind(other).same(kindCallable) || !types.resultBindingId(first).same(types.resultBindingId(other))
-        || types.parameterCount(first) !== types.parameterCount(other)) return false;
+        || types.parameterCount(first) !== types.parameterCount(other)) {return false;}
     for (let i: uint32 = 0; i < types.parameterCount(first); i += 1) {
-        if (!types.parameterAccess(first, i).same(types.parameterAccess(other, i))) return false;
+        if (!types.parameterAccess(first, i).same(types.parameterAccess(other, i))) {return false;}
     }
     return true;
 }
@@ -184,12 +184,12 @@ function form(types: mut<Types>, first: TypeId, items: TypeList, reports: mut<Re
     if (types.kind(first).same(kindCallable)) {
         let parameters = new ParameterList();
         const count = types.parameterCount(first);
-        for (let i: uint32 = 0; i < count; i += 1) parameters.append(items.at(i), types.parameterAccess(first, i));
+        for (let i: uint32 = 0; i < count; i += 1) {parameters.append(items.at(i), types.parameterAccess(first, i));}
         const binding = types.resultBindingId(first);
         result = types.callable(parameters, items.at(count), binding);
-    } else result = assembledType(types, first, items, reports, site);
+    } else {result = assembledType(types, first, items, reports, site);}
     const contract = types.at(first).contract;
-    if (result === null || contract === null) return result;
+    if (result === null || contract === null) {return result;}
     return types.qualify(result, contract.sends, contract.shares, contract.once);
 }
 
@@ -214,10 +214,10 @@ class Alternatives {
         let adds = false;
         for (let i: uint32 = 0; i < proof.count(); i += 1) {
             const member = fixed ?? types.argument(proof.at(i).members, parameter);
-            if (this.present.lookup(i, member.position) === null) return false;
-            if (this.covered.lookup(i, member.position) === null) adds = true;
+            if (this.present.lookup(i, member.position) === null) {return false;}
+            if (this.covered.lookup(i, member.position) === null) {adds = true;}
         }
-        if (!adds) return false;
+        if (!adds) {return false;}
         for (let i: uint32 = 0; i < proof.count(); i += 1) {
             const member = fixed ?? types.argument(proof.at(i).members, parameter);
             this.covered.insert(i, member.position, 0);
@@ -228,7 +228,7 @@ class Alternatives {
     take(this: mut<Alternatives>, types: Types, row: uint32, type: TypeId, head: TypeId): TypeId | null {
         for (let j: uint32 = 0; j < types.memberCount(type); j += 1) {
             const member = types.member(type, j);
-            if (this.covered.lookup(row, member.position) !== null || !sameConstructor(types, head, member)) continue;
+            if (this.covered.lookup(row, member.position) !== null || !sameConstructor(types, head, member)) {continue;}
             this.covered.insert(row, member.position, 0);
             return member;
         }
@@ -238,7 +238,7 @@ class Alternatives {
     remaining(types: Types, row: uint32, type: TypeId): TypeId | null {
         for (let j: uint32 = 0; j < types.memberCount(type); j += 1) {
             const member = types.member(type, j);
-            if (this.covered.lookup(row, member.position) === null) return member;
+            if (this.covered.lookup(row, member.position) === null) {return member;}
         }
         return null;
     }
@@ -261,25 +261,25 @@ class Columns {
         appendRow<TypeRange | Assemble>(this.work, new Assemble(column, this.answers.count(), true));
         for (let i: uint32 = 0; i < types.memberCount(first); i += 1) {
             const arm = types.member(first, i);
-            if (choices.include(types, proof, arm, 0)) this.answers.append(arm);
+            if (choices.include(types, proof, arm, 0)) {this.answers.append(arm);}
         }
         for (let i: uint32 = 0; i < proof.parameters.count; i += 1) {
-            if (choices.include(types, proof, null, i)) this.answers.append(types.argument(proof.parameters, i));
+            if (choices.include(types, proof, null, i)) {this.answers.append(types.argument(proof.parameters, i));}
         }
         let parts = new IdList<TypeRow>();
         for (let j: uint32 = 0; j < types.memberCount(first); j += 1) {
             const arm = choices.remaining(types, 0, first);
-            if (arm === null) break;
+            if (arm === null) {break;}
             parts.clear();
             for (let i: uint32 = 0; i < column.count; i += 1) {
                 const part = choices.take(types, i, types.argument(column, i), arm);
-                if (part === null) return false;
+                if (part === null) {return false;}
                 parts.append(part);
             }
             appendRow<TypeRange | Assemble>(this.work, types.list(parts));
         }
         for (let i: uint32 = 0; i < column.count; i += 1) {
-            if (choices.remaining(types, i, types.argument(column, i)) !== null) return false;
+            if (choices.remaining(types, i, types.argument(column, i)) !== null) {return false;}
         }
         return true;
     }
@@ -292,11 +292,11 @@ class Columns {
             return true;
         }
         for (let i: uint32 = 0; i < column.count; i += 1) {
-            if (types.kind(types.argument(column, i)).same(kindUnion)) return this.alternatives(types, proof, column);
+            if (types.kind(types.argument(column, i)).same(kindUnion)) {return this.alternatives(types, proof, column);}
         }
         const head = types.argument(column, 0);
         for (let i: uint32 = 1; i < column.count; i += 1) {
-            if (!sameConstructor(types, head, types.argument(column, i))) return false;
+            if (!sameConstructor(types, head, types.argument(column, i))) {return false;}
         }
         const callable = types.kind(head).same(kindCallable);
         const count = callable ? types.parameterCount(head) : types.argumentCount(head);
@@ -315,19 +315,19 @@ class Columns {
 
     signature(this: mut<Columns>, types: mut<Types>, proof: Coverage, site: Span, reports: mut<Reports>): TypeId | null {
         let items = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < proof.count(); i += 1) items.append(proof.at(i).signature);
+        for (let i: uint32 = 0; i < proof.count(); i += 1) {items.append(proof.at(i).signature);}
         appendRow<TypeRange | Assemble>(this.work, types.list(items));
         while (rowCount(this.work) !== 0) {
             const task = popRow(this.work);
             if (is<TypeRange>(task)) {
-                if (!reports.admitWork(chargeCandidate, task.count, site) || !this.visit(types, proof, task)) return null;
+                if (!reports.admitWork(chargeCandidate, task.count, site) || !this.visit(types, proof, task)) {return null;}
             } else {
                 items.clear();
-                for (let i = task.start; i < this.answers.count(); i += 1) items.append(this.answers.at(i));
+                for (let i = task.start; i < this.answers.count(); i += 1) {items.append(this.answers.at(i));}
                 this.answers.truncate(task.start);
                 const head = types.argument(task.column, 0);
                 const result = task.union ? types.union(items, reports, site) : form(types, head, items, reports, site);
-                if (result === null) return null;
+                if (result === null) {return null;}
                 this.known.insert(task.column.domain, task.column.count, result.position);
                 this.answers.append(result);
             }
@@ -341,10 +341,10 @@ export function compatible(first: Selected, other: Selected): boolean {
     const right = other.header;
     const a = left.receiver;
     const b = right.receiver;
-    if (a === null ? b !== null : b === null || !a.same(b)) return false;
+    if (a === null ? b !== null : b === null || !a.same(b)) {return false;}
     const x = left.suspension;
     const y = right.suspension;
-    if (x === null ? y !== null : y === null || x.waits() !== y.waits() || x.yields() !== y.yields()) return false;
+    if (x === null ? y !== null : y === null || x.waits() !== y.waits() || x.yields() !== y.yields()) {return false;}
     return (left.external === null) === (right.external === null);
 }
 
@@ -354,7 +354,7 @@ export function covered(context: mut<Context>, inputs: Solution, winners: List<D
     const site = context.bindings.syntax().span(inputs.invocation.call);
     let columns = new Columns();
     const signature = columns.signature(context.headers.editTypes(), proof, site, reports);
-    if (signature === null) return null;
+    if (signature === null) {return null;}
     const types = context.headers.types();
     const subject = first.owner ?? types.argument(proof.parameters, 0);
     const result = types.resultType(signature);
@@ -362,7 +362,7 @@ export function covered(context: mut<Context>, inputs: Solution, winners: List<D
     const body = source.suspension === null ? result : source.bodyResult;
     const native = source.external;
     const external = native === null ? null : combined(context.headers, winners, native);
-    if (native !== null && external === null) return null;
+    if (native !== null && external === null) {return null;}
     const header = new CallableHeader(signature, source.receiver, body, external, source.suspension);
     const head = inputs.invocation.call;
     context.headers.editScalarCalls().publish(head, signature, move(proof));

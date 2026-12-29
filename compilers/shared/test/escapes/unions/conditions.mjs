@@ -41,9 +41,9 @@ export function parts(pick) {
     const from = list => list[pick(list.length)];
     const atom = () => {
         const kind = pick(20);
-        if (kind < 10) return test(from(tests));
-        if (kind === 18) return { text: () => "true", run: answer(true) };
-        if (kind === 19) return { text: w => `put(${w})`, run: at => members.map(w => [{ ...at, w }, true]) };
+        if (kind < 10) {return test(from(tests));}
+        if (kind === 18) {return { text: () => "true", run: answer(true) };}
+        if (kind === 19) {return { text: w => `put(${w})`, run: at => members.map(w => [{ ...at, w }, true]) };}
         const name = from(["b", "c"]);
         return from([
             flag(name),
@@ -52,9 +52,9 @@ export function parts(pick) {
         ]);
     };
     const build = depth => {
-        if (depth === 0 || pick(7) === 0) return atom();
+        if (depth === 0 || pick(7) === 0) {return atom();}
         const kind = from(["and", "and", "or", "or", "not", "choice"]), one = build(depth - 1);
-        if (kind === "not") return not(one);
+        if (kind === "not") {return not(one);}
         const two = build(depth - 1);
         return kind === "and" ? and(one, two) : kind === "or" ? or(one, two) : choice(one, two, build(depth - 1));
     };
@@ -65,15 +65,15 @@ export function parts(pick) {
 export function* every() {
     const at = name => [...[tests[0], tests[2], tests[3]].map(test), flag(name)].flatMap(one => [one, not(one)]);
     const joins = [and, or, (one, two) => not(and(one, two)), (one, two) => not(or(one, two))];
-    for (const one of at("b")) yield one;
-    for (const one of at("b")) for (const two of at("c")) for (const join of joins) yield join(one, two);
-    for (const one of at("b")) for (const two of at("c")) for (const three of at("d")) {
+    for (const one of at("b")) {yield one;}
+    for (const one of at("b")) {for (const two of at("c")) {for (const join of joins) {yield join(one, two);}}}
+    for (const one of at("b")) {for (const two of at("c")) {for (const three of at("d")) {
         yield choice(one, two, three);
-        for (const inner of joins) for (const outer of [and, or]) {
+        for (const inner of joins) {for (const outer of [and, or]) {
             yield outer(inner(one, two), three);
             yield outer(one, inner(two, three));
-        }
-    }
+        }}
+    }}}
 }
 
 export const inputs = "log: Logs, b: boolean, c: boolean, d: boolean, b0: boolean | null, c0: boolean | null";
@@ -124,7 +124,7 @@ export function run(): int32 {
         const left = members.flatMap(w => answers.flatMap(b => answers.flatMap(c => answers.flatMap(d => condition.run({ w, b, c, d })))))
             .filter(([, yes]) => yes === taken).map(([to]) => to.w);
         // The tests contradict each other, and nothing gets there.
-        if (left.length === 0) continue;
+        if (left.length === 0) {continue;}
         const { typed, duty } = place.make(place.x, text, taken);
         yield { name: `${place.id} / ${text} / ${taken}`, typed: head + typed, duty: head + duty + run, possible: left.includes("Tx") };
     }
@@ -132,11 +132,11 @@ export function run(): int32 {
 
 export function* programs(count, seed = 1) {
     const pick = random(seed), build = parts(pick);
-    for (let next = 0; next < count; next += 1) yield* ways(build(1 + pick(3)), places[next % places.length]);
+    for (let next = 0; next < count; next += 1) {yield* ways(build(1 + pick(3)), places[next % places.length]);}
 }
 
 // Each `step`th of all conditions with up to three tests.
 export function* small(step, first = 0) {
     let next = 0;
-    for (const condition of every()) if (next++ % step === first) yield* ways(condition, places[0]);
+    for (const condition of every()) {if (next++ % step === first) {yield* ways(condition, places[0]);}}
 }

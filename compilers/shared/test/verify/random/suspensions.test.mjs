@@ -12,7 +12,7 @@ test("random bodies with suspensions have the findings that real owners give", (
         // CLOSE01 comes only where nothing else is found.
         return seed % 4 >= 2 ? body : repaired(body, text => !text.startsWith("CLOSE01"));
     });
-    for (const code of ["CLOSE01", "FINISH02", "LOCAL01", "MOVE02"]) assert.ok(seen[code] > 50, JSON.stringify(seen));
+    for (const code of ["CLOSE01", "FINISH02", "LOCAL01", "MOVE02"]) {assert.ok(seen[code] > 50, JSON.stringify(seen));}
 });
 
 test("accepted random bodies with suspensions keep what is needed and release it at each of them", () => {

@@ -42,11 +42,11 @@ export function unsure(state: StateId): boolean { return present(state) && (stat
 
 // Bounds on the duty of an occupied arm for a type test. These are not joins.
 export function lesser(one: StateId, other: StateId): StateId {
-    if (settled(one) || settled(other)) return idle();
+    if (settled(one) || settled(other)) {return idle();}
     return lenient(one) || lenient(other) ? loose() : full();
 }
 
 export function greater(one: StateId, other: StateId): StateId {
-    if (settled(one) && settled(other)) return idle();
+    if (settled(one) && settled(other)) {return idle();}
     return lenient(one) && lenient(other) ? loose() : full();
 }

@@ -9,8 +9,8 @@ export const rules: Rules = {
     folders: ["tree", "runtime", "printer", "layout", "selection", "emit", "project"],
     outside(source, target) {
         if (source.startsWith("printer/")) {
-            if (target === "platform/format.ts") return true;
-            if (!/^(printer|tree)\//.test(target)) throw new Error(source + " imports " + target);
+            if (target === "platform/format.ts") {return true;}
+            if (!/^(printer|tree)\//.test(target)) {throw new Error(source + " imports " + target);}
             return false;
         }
         const local = /^(tree|runtime)\//.test(source);
@@ -31,7 +31,7 @@ export function listing(design: string): Listing {
         path.length = (space.length - 4) / 2;
         const full = [...path, name].join("");
         if (name.endsWith("/")) { path.push(name); folders.push(full); }
-        else (line.endsWith("(not written yet)") ? planned : written).push(full);
+        else {(line.endsWith("(not written yet)") ? planned : written).push(full);}
     }
     const all = [...written, ...planned];
     return { written, planned, open: folders.filter(folder => !all.some(file => file.startsWith(folder))) };

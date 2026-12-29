@@ -21,27 +21,27 @@ export class ChildIO {
     }
 
     channels(): uint8 {
-        if (this.launch === null) return 0;
+        if (this.launch === null) {return 0;}
         let mask: uint8 = 0;
-        if (this.launch.input !== null) mask |= 1;
-        if (this.launch.output !== null) mask |= 2;
-        if (this.launch.error !== null) mask |= 4;
+        if (this.launch.input !== null) {mask |= 1;}
+        if (this.launch.output !== null) {mask |= 2;}
+        if (this.launch.error !== null) {mask |= 4;}
         return mask;
     }
 
     private handle(): borrow<Handle, this> {
-        if (this.launch === null) throw new Error("Child did not start");
+        if (this.launch === null) {throw new Error("Child did not start");}
         return this.launch.handle;
     }
 
     endpoint(index: int32): Endpoint {
-        if (this.launch === null) throw new Error("Child did not start");
+        if (this.launch === null) {throw new Error("Child did not start");}
         let port: Endpoint | null = null;
-        if (index === 0) port = this.launch.input;
-        if (index === 1) port = this.launch.output;
-        if (index === 2) port = this.launch.error;
-        if (index === 3) port = this.launch.exit;
-        if (port === null) throw new Error("Missing child endpoint");
+        if (index === 0) {port = this.launch.input;}
+        if (index === 1) {port = this.launch.output;}
+        if (index === 2) {port = this.launch.error;}
+        if (index === 3) {port = this.launch.exit;}
+        if (port === null) {throw new Error("Missing child endpoint");}
         return port;
     }
 
@@ -62,7 +62,7 @@ export class ChildIO {
         }
         let mask: uint8 = 0;
         for (const index of waitReady(ports, writing, milliseconds)) {
-            if (index >= bits.len()) throw new Error("Invalid child readiness index");
+            if (index >= bits.len()) {throw new Error("Invalid child readiness index");}
             mask |= bits[index];
         }
         return mask;
@@ -76,7 +76,7 @@ export class ChildIO {
     close(index: int32): void { close(this.endpoint(index)); }
     ready(index: int32): Task<void> {
         const port = this.endpoint(index);
-        if (index !== 3) return ready(port, index === 0);
+        if (index !== 3) {return ready(port, index === 0);}
         const cell = this.exitReference.clone();
         return readyWhile(port, false, move((): boolean => {
             let guard = cell.value.lock();

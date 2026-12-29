@@ -54,11 +54,11 @@ class Chain {
 function sorted(ranks: Uint32Vector): Uint32Vector {
     const count = ranks.count();
     let result = new Uint32Vector(count);
-    if (count === 1) result.append(ranks.at(0));
-    if (count < 2) return move(result);
+    if (count === 1) {result.append(ranks.at(0));}
+    if (count < 2) {return move(result);}
     // Each owner is pending once. The two runs compare distinct ranks in this scope.
     const order = new OrderedPositions(count, (first, second) => ranks.at(first) < ranks.at(second) ? -1 : 1);
-    for (let position: uint32 = 0; position < count; position += 1) result.append(ranks.at(order.at(position)));
+    for (let position: uint32 = 0; position < count; position += 1) {result.append(ranks.at(order.at(position)));}
     return move(result);
 }
 
@@ -87,7 +87,7 @@ export class Standing {
         this.numbers = zeros(body.rows.scopes.count());
         this.chains = createList<Chain>();
         this.seen = 0;
-        for (let slot: uint32 = 0; slot < slots; slot += 1) this.pieces.append(noReleases());
+        for (let slot: uint32 = 0; slot < slots; slot += 1) {this.pieces.append(noReleases());}
         for (let position: uint32 = 0; position < body.rows.scopes.count(); position += 1) {
             const count = scopes.ownerCount(new Id<ScopeMark>(position));
             for (let rank: uint32 = 0; rank < count; rank += 1) {
@@ -99,7 +99,7 @@ export class Standing {
     private ask(this: mut<Standing>, slot: SlotId, scope: ScopeId): void {
         const rank = this.ranks.at(slot.position);
         const status = this.status.at(slot.position);
-        if (rank === 0 || (status & pending) !== 0) return;
+        if (rank === 0 || (status & pending) !== 0) {return;}
         this.status.replace(slot.position, status | pending);
         if (this.numbers.at(scope.position) === 0) {
             appendRow(this.chains, new Chain());
@@ -123,19 +123,19 @@ export class Standing {
         const slot = new Id<Slot>(subject.position);
         const state = stateOf(records.subjects, held, subject);
         if (!present(state)) {
-            if ((this.status.at(slot.position) & wasPresent) !== 0 && !admitted(records, 1, call)) return null;
+            if ((this.status.at(slot.position) & wasPresent) !== 0 && !admitted(records, 1, call)) {return null;}
             this.status.replace(slot.position, 0);
             return noReleases();
         }
-        if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
+        if (!admitted(records, 1 + records.subjects.parts(subject), call)) {return null;}
         this.status.replace(slot.position, wasPresent);
         // A displaced result has its own loss after the ordinary list.
         const exit = call.failedEnd ? returnOf(records.body, call.edge.operation) : null;
         const lost = exit !== null && exit.value !== null && exit.value.same(slot);
         const own = lost || given(records, subject, call.edge) ? noReleases() : contribution(records, held, subject, call);
-        if (own === null) return null;
+        if (own === null) {return null;}
         const varies = own.same(noReleases()) || incomplete(state) || terminal(records, subject);
-        if (varies) this.ask(slot, call.scope);
+        if (varies) {this.ask(slot, call.scope);}
         return own;
     }
 
@@ -144,7 +144,7 @@ export class Standing {
         this.follow(records, held);
         const scope = call.scope;
         const number = this.numbers.at(scope.position);
-        if (number === 0) return noReleases();
+        if (number === 0) {return noReleases();}
         const looked = sorted(rowAt(this.chains, number - 1).pending);
         let chain: mut<Chain> = editRow(this.chains, number - 1);
         chain.pending.clear();
@@ -154,12 +154,12 @@ export class Standing {
             const rank = looked.at(position);
             const subject = records.scopes.owner(scope, rank);
             const own = this.look(records, held, subject, call);
-            if (own === null) return null;
-            if (own.same(this.pieces.at(subject.position))) continue;
+            if (own === null) {return null;}
+            if (own.same(this.pieces.at(subject.position))) {continue;}
             this.pieces.replace(subject.position, own);
             end = rank + 1;
         }
-        if (end !== 0 && !this.rebuild(records, looked, end, call)) return null;
+        if (end !== 0 && !this.rebuild(records, looked, end, call)) {return null;}
         return rowAt(this.chains, number - 1).whole();
     }
 
@@ -175,13 +175,13 @@ export class Standing {
             const known: uint32 = first === 0 ? 0 : old.at(first - 1) + 1;
             const other: uint32 = second === 0 ? 0 : looked.at(second - 1) + 1;
             const next = known > other ? known : other;
-            if (known === next) first -= 1;
-            if (other === next) second -= 1;
-            if (next > end) continue;
+            if (known === next) {first -= 1;}
+            if (other === next) {second -= 1;}
+            if (next > end) {continue;}
             const rank = next - 1;
             const subject = records.scopes.owner(call.scope, rank);
             const piece = this.pieces.at(subject.position);
-            if (piece.same(noReleases())) continue;
+            if (piece.same(noReleases())) {continue;}
             list = records.lists.append(piece, list);
             chain.push(rank, list);
             work += 1;

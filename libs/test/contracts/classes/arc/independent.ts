@@ -6,9 +6,9 @@ class Claims {
     retain(): boolean {
         let n = load<uint32, 0>(this.n);
         while (n !== 0) {
-            if (n === 4294967295) throw new Error("Count");
+            if (n === 4294967295) {throw new Error("Count");}
             const old = compareExchange<uint32, 0, 0>(this.n, n, n + 1);
-            if (old === n) return true;
+            if (old === n) {return true;}
             n = old;
         }
         return false;
@@ -24,7 +24,7 @@ import { operators } from "lang:arithmetic";
 class Ticket implements Clone {
     private readonly claims: borrow<Claims, claims>;
     constructor(claims: Claims) {
-        if (!claims.retain()) throw new Error("Closed");
+        if (!claims.retain()) {throw new Error("Closed");}
         this.claims = claims;
     }
     [operators.clone](this: Ticket): origins<Ticket, claims> {
@@ -37,7 +37,7 @@ export function main(): void {
     {
         const first = new Ticket(root);
         const second = first.clone();
-        if (root.release()) throw new Error("Early end");
+        if (root.release()) {throw new Error("Early end");}
     }
-    if (root.retain()) throw new Error("Reopened");
+    if (root.retain()) {throw new Error("Reopened");}
 }

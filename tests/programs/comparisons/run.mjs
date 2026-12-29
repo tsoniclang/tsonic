@@ -15,11 +15,11 @@ function parse([mode, ...words]) {
     const options = { mode, list: false, words: [] };
     while (words.length > 0) {
         const word = words.shift();
-        if (word === "--list") options.list = true;
-        else if (word.startsWith("--")) throw new Error(usage);
-        else options.words.push(word);
+        if (word === "--list") {options.list = true;}
+        else if (word.startsWith("--")) {throw new Error(usage);}
+        else {options.words.push(word);}
     }
-    if (!["check", "time", "scale"].includes(mode) || options.words.length < 1) throw new Error(usage);
+    if (!["check", "time", "scale"].includes(mode) || options.words.length < 1) {throw new Error(usage);}
     return options;
 }
 
@@ -30,11 +30,11 @@ const work = await mkdtemp(resolve(".temp/projects-"));
 // The small projects in one process, each large one in its own.
 async function compiled(folder, projects, options) {
     const small = [], own = [];
-    for (const { name, size } of projects) (size > large ? own : small).push(name);
+    for (const { name, size } of projects) {(size > large ? own : small).push(name);}
     const request = { folder: resolve(folder), options, repeat: 1, stages: false, runs: true };
     const found = await results({ ...request, work: join(work, "checked") }, small);
     for (const [i, name] of own.entries()) {
-        for (const [, row] of await results({ ...request, repeat: 3, work: join(work, "large-" + i) }, [name])) found.set(name, row);
+        for (const [, row] of await results({ ...request, repeat: 3, work: join(work, "large-" + i) }, [name])) {found.set(name, row);}
     }
     return found;
 }
@@ -52,9 +52,9 @@ async function check([present, ...names]) {
     const projects = await sized(options, names);
     const found = await compiled(present, projects, options);
     const judged = projects.map(project => judge(project, found.get(project.name)));
-    for (const { name, result, text } of judged) if (result === "differ") console.log(result + " " + name + "\n    " + text);
+    for (const { name, result, text } of judged) {if (result === "differ") {console.log(result + " " + name + "\n    " + text);}}
     console.log(counts(judged) + "\n\n" + costTable(judged, list) + "\n\nThe outputs are in " + work);
-    if (judged.some(row => row.result === "differ")) process.exitCode = 1;
+    if (judged.some(row => row.result === "differ")) {process.exitCode = 1;}
 }
 
 // The largest projects that this compiler accepts now.
@@ -71,14 +71,14 @@ async function time([folder, ...names]) {
     for (const [i, name] of selected.entries()) {
         const found = await results({ folder: resolve(folder), options, repeat: 5, stages: true, runs: false, work: join(work, "time" + i) }, [name]);
         const row = found.get(name);
-        if (row.stages === undefined) console.log(name + ": " + row.failed);
-        else rows.push(row);
+        if (row.stages === undefined) {console.log(name + ": " + row.failed);}
+        else {rows.push(row);}
     }
-    if (rows.length > 0) console.log(stageTable(rows));
+    if (rows.length > 0) {console.log(stageTable(rows));}
 }
 
 async function scale([folder, ...names]) {
-    for (const name of names) if (!shapeNames.includes(name)) throw new Error("No such shape: " + name);
+    for (const name of names) {if (!shapeNames.includes(name)) {throw new Error("No such shape: " + name);}}
     const series = [];
     for (const name of names.length === 0 ? shapeNames : names) {
         const sizes = [1, 2, 4, 8].map(factor => "shapes/" + name + "/" + shapeSize(name) * factor);

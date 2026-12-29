@@ -18,9 +18,9 @@ export function statusCodesNative() {
 export function createServerNative(keepAliveTimeout, headersTimeout, requestTimeout) {
     try {
         const options = {};
-        if (keepAliveTimeout !== null) options.keepAliveTimeout = keepAliveTimeout;
-        if (headersTimeout !== null) options.headersTimeout = headersTimeout;
-        if (requestTimeout !== null) options.requestTimeout = requestTimeout;
+        if (keepAliveTimeout !== null) {options.keepAliveTimeout = keepAliveTimeout;}
+        if (headersTimeout !== null) {options.headersTimeout = headersTimeout;}
+        if (requestTimeout !== null) {options.requestTimeout = requestTimeout;}
         return nodeCreateServer(options);
     } catch (error) {
         throw coded(error);
@@ -206,7 +206,7 @@ function emitError(target, error) {
 export { emitError as emitServerError, emitError as emitRequestError };
 
 function destroyStream(stream) {
-    if (!stream.destroyed) stream.destroy();
+    if (!stream.destroyed) {stream.destroy();}
 }
 
 export function destroyIncoming(message) {
@@ -214,10 +214,10 @@ export function destroyIncoming(message) {
 }
 
 export function finishFailedRequest(response) {
-    if (response.destroyed || response.writableEnded) return;
+    if (response.destroyed || response.writableEnded) {return;}
     if (!response.headersSent) {
         try {
-            for (const name of response.getHeaderNames()) response.removeHeader(name);
+            for (const name of response.getHeaderNames()) {response.removeHeader(name);}
             response.writeHead(500, { Connection: "close", "Content-Length": "0" });
             response.end();
             return;
@@ -241,7 +241,7 @@ export function destroyDuplex(socket) {
 }
 
 export function abortRequest(request) {
-    if (request.destroyed || request.aborted) return false;
+    if (request.destroyed || request.aborted) {return false;}
     request.abort();
     return true;
 }

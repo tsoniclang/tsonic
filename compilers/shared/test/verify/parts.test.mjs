@@ -101,7 +101,7 @@ test("each element of a list can have the loans of all", () => {
         operations: [set(0), set(1), lend(2, 0, "mut"), lend(3, 1, "mut"), call(1, [2], 4), call(1, [3], 5), { kind: "array", to: 6, inputs: [4, 5] },
             { kind: "divide", from: 6, count: 7, width: 2, named: [[0, 8], [1, 9]] }, write(10, 8), write(11, 9), ...changed, { kind: "copy", to: 12, from: [used, 0, "*"] }] });
     assert.deepEqual([body([], 10), body([], 11)], [[], []]);
-    for (const used of [10, 11]) for (const changed of [0, 1]) assert.deepEqual(body([set(changed)], used), ["LOAN02 11 s" + used]);
+    for (const used of [10, 11]) {for (const changed of [0, 1]) {assert.deepEqual(body([set(changed)], used), ["LOAN02 11 s" + used]);}}
 });
 
 test("the fields of a value keep their loans apart, before and after it is taken apart", () => {
@@ -112,10 +112,10 @@ test("the fields of a value keep their loans apart, before and after it is taken
         write([6, 0], 4), write([6, 1], 5), { kind: "complete", to: 6 }, write(7, 6)];
     const field = (changed, at) => lending.check({ slots, operations: [...made, ...changed, { kind: "copy", to: 8, from: [7, at, 0, "*"] }] });
     assert.deepEqual([field([], 0), field([], 1)], [[], []]);
-    for (const at of [0, 1]) for (const changed of [0, 1]) assert.deepEqual(field([set(changed)], at), at === changed ? ["LOAN02 12 s7"] : []);
+    for (const at of [0, 1]) {for (const changed of [0, 1]) {assert.deepEqual(field([set(changed)], at), at === changed ? ["LOAN02 12 s7"] : []);}}
     const part = (changed, used) => lending.check({ slots, operations: [...made, { kind: "move", to: 9, from: 7 }, { kind: "unpack", from: 9, parts: [10, 11] }, write(12, 10), write(13, 11),
         ...changed, { kind: "copy", to: 8, from: [used, 0, "*"] }] });
-    for (const changed of [0, 1]) for (const used of [12, 13]) assert.deepEqual(part([set(changed)], used), used - 12 === changed ? ["LOAN02 16 s" + used] : []);
+    for (const changed of [0, 1]) {for (const used of [12, 13]) {assert.deepEqual(part([set(changed)], used), used - 12 === changed ? ["LOAN02 16 s" + used] : []);}}
 });
 
 test("direct and derived field loans keep the backing through an intervening empty choice", () => {

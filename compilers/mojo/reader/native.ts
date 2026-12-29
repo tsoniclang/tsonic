@@ -66,7 +66,7 @@ export class Declaration {
     // `count(var String)`, as a message shows it.
     text(): string {
         let words: string[] = [];
-        for (const input of this.inputs) words.add(input.convention === "imm" ? input.type : `${input.convention} ${input.type}`);
+        for (const input of this.inputs) {words.add(input.convention === "imm" ? input.type : `${input.convention} ${input.type}`);}
         const end = this.result.type === "NoneType" ? "" : ` -> ${this.result.type}`;
         return `${this.owner === "" ? "" : `${this.owner}.`}${this.name}(${words.join(", ")})${end}`;
     }
@@ -89,25 +89,25 @@ function same(found: TypeText, wanted: TypeText, parameters: DocParameter[], mat
     let ordinal: uint32 = 0;
     for (const parameter of parameters) {
         if (parameter.name !== found.name || found.inputs.count > 0) {
-            if (!parameter.inferred) ordinal += 1;
+            if (!parameter.inferred) {ordinal += 1;}
             continue;
         }
         const text = wanted.text();
-        if (match.chosen.has(parameter.name)) return match.chosen[parameter.name] === text;
+        if (match.chosen.has(parameter.name)) {return match.chosen[parameter.name] === text;}
         match.chosen.set(parameter.name, text);
         match.required.add(new Requirement(match.input, [...path], parameter.bound, parameter.inferred ? null : ordinal));
         return true;
     }
-    if (match.chosen.has(found.name) && found.inputs.count === 0) return match.chosen[found.name] === wanted.text();
+    if (match.chosen.has(found.name) && found.inputs.count === 0) {return match.chosen[found.name] === wanted.text();}
     // The binding of a span is read. Its origin decides whether the elements can change.
     if (wanted.name === "Span" || wanted.name === "MutSpan") {
-        if (!acceptsSpan(found, parameters, wanted.name === "MutSpan")) return false;
+        if (!acceptsSpan(found, parameters, wanted.name === "MutSpan")) {return false;}
         return same(found.inputs[0], wanted.inputs[0], parameters, match, [...path, 0]);
     }
-    if (found.inputs.count !== wanted.inputs.count) return false;
-    if (found.name !== wanted.name) return false;
+    if (found.inputs.count !== wanted.inputs.count) {return false;}
+    if (found.name !== wanted.name) {return false;}
     for (let position: uint32 = 0; position < found.inputs.count; position += 1) {
-        if (!same(found.inputs[position], wanted.inputs[position], parameters, match, [...path, position])) return false;
+        if (!same(found.inputs[position], wanted.inputs[position], parameters, match, [...path, position])) {return false;}
     }
     return true;
 }
@@ -116,9 +116,9 @@ function same(found: TypeText, wanted: TypeText, parameters: DocParameter[], mat
 function projected(found: string, wanted: string, parameters: DocParameter[], match: mut<Matching>): boolean {
     const left = typeText(found);
     const right = typeText(wanted);
-    if (left === null || right === null || left.inputs.count !== right.inputs.count) return false;
+    if (left === null || right === null || left.inputs.count !== right.inputs.count) {return false;}
     for (let i: uint32 = 0; i < left.inputs.count; i += 1) {
-        if (!same(left.inputs[i], right.inputs[i], parameters, match, [i])) return false;
+        if (!same(left.inputs[i], right.inputs[i], parameters, match, [i])) {return false;}
     }
     return true;
 }
@@ -134,29 +134,29 @@ function fits(found: string, wanted: string, parameters: DocParameter[], match: 
 function before(row: DocFunction, start: uint32, count: uint32, module: DocModule): Before | null {
     let next = start;
     const looped = count > 0 && row.inputs[next].type === "Loop" && row.inputs[next].convention === "mut";
-    if (looped) next += 1;
-    if (next === start + count) return new Before(count, looped, "");
-    if (next + 1 !== start + count || row.inputs[next].convention !== "mut") return null;
+    if (looped) {next += 1;}
+    if (next === start + count) {return new Before(count, looped, "");}
+    if (next + 1 !== start + count || row.inputs[next].convention !== "mut") {return null;}
     for (const struct of module.structs) {
-        if (struct.name === row.inputs[next].type && has(struct.traits, "Defaultable")) return new Before(count, looped, struct.name);
+        if (struct.name === row.inputs[next].type && has(struct.traits, "Defaultable")) {return new Before(count, looped, struct.name);}
     }
     return null;
 }
 
 // `ref` is a loan for reading that keeps its place, and `deinit` an input that is used up.
 function takes(input: DocInput, wanted: Expected): boolean {
-    if (input.convention === wanted.convention) return true;
+    if (input.convention === wanted.convention) {return true;}
     return (input.convention === "ref" && wanted.convention === "imm") || (input.convention === "deinit" && wanted.convention === "var");
 }
 
 // The module of a documented path /package/sub/module/Trait inside the linked native package.
 function callbackOf(row: DocFunction, input: DocInput, home: string, position: uint32, device: boolean): CallbackLink | null {
     for (const parameter of row.parameters) {
-        if (!parameter.inferred || input.type !== parameter.name) continue;
+        if (!parameter.inferred || input.type !== parameter.name) {continue;}
         const path = device ? parameter.path : parameter.callback;
-        if (path === "") continue;
+        if (path === "") {continue;}
         const names = path.split("/");
-        if (names.count < 3 || names[names.count - 1] !== parameter.bound) continue;
+        if (names.count < 3 || names[names.count - 1] !== parameter.bound) {continue;}
         const root = home.split(".").slice(0, 2).join(".");
         const inside = names.slice(2, names.count - 1).join(".");
         return new CallbackLink(position, inside === "" ? root : `${root}.${inside}`, parameter.bound);
@@ -166,7 +166,7 @@ function callbackOf(row: DocFunction, input: DocInput, home: string, position: u
 
 function kernelInput(row: DocFunction, input: DocInput): boolean {
     for (const parameter of row.parameters) {
-        if (parameter.inferred && input.type === parameter.name && parameter.bound === "Kernel") return true;
+        if (parameter.inferred && input.type === parameter.name && parameter.bound === "Kernel") {return true;}
     }
     return false;
 }
@@ -174,7 +174,7 @@ function kernelInput(row: DocFunction, input: DocInput): boolean {
 // Methods and fields of the same struct see the same arguments, by position.
 function bindReceiver(struct: DocStruct, receiver: string, match: mut<Matching>): boolean {
     const actual = typeText(receiver);
-    if (actual === null || actual.name !== struct.name || actual.inputs.count !== struct.parameters.count) return false;
+    if (actual === null || actual.name !== struct.name || actual.inputs.count !== struct.parameters.count) {return false;}
     for (let i: uint32 = 0; i < struct.parameters.count; i += 1) {
         match.chosen.set(struct.parameters[i].name, actual.inputs[i].text());
     }
@@ -184,10 +184,10 @@ function bindReceiver(struct: DocStruct, receiver: string, match: mut<Matching>)
 
 export function fieldProblem(struct: DocStruct, receiver: string, name: string, wanted: string): string | null {
     for (const field of struct.fields) {
-        if (field.name !== name) continue;
-        if (wanted === "") return `The field ${receiver}.${name} has no native type in Mojo.`;
+        if (field.name !== name) {continue;}
+        if (wanted === "") {return `The field ${receiver}.${name} has no native type in Mojo.`;}
         let match = new Matching();
-        if (bindReceiver(struct, receiver, match) && fits(field.type, wanted, [], match)) return null;
+        if (bindReceiver(struct, receiver, match) && fits(field.type, wanted, [], match)) {return null;}
         return `The field ${receiver}.${name} needs ${wanted} in Mojo, found ${field.type}.`;
     }
     return `The native struct ${receiver} has no public field ${name}.`;
@@ -196,40 +196,40 @@ export function fieldProblem(struct: DocStruct, receiver: string, name: string, 
 // The link if the function implements the declaration.
 function linked(row: DocFunction, declaration: Declaration, module: DocModule, home: string): NativeLink | null {
     const parameters: borrow<DocParameter[]> = row.parameters;
-    if (declaration.method && (row.inputs.count === 0 || !takes(row.inputs[0], declaration.inputs[0]))) return null;
-    if (row.waits || row.inputs.count < declaration.inputs.count) return null;
+    if (declaration.method && (row.inputs.count === 0 || !takes(row.inputs[0], declaration.inputs[0]))) {return null;}
+    if (row.waits || row.inputs.count < declaration.inputs.count) {return null;}
     const ahead = before(row, declaration.method ? 1 : 0, row.inputs.count - declaration.inputs.count, module);
-    if (ahead === null) return null;
+    if (ahead === null) {return null;}
     let match = new Matching();
     const struct = structOf(module, declaration.owner);
     if (struct !== null && struct.parameters.count > 0) {
         const receiver = declaration.method ? declaration.inputs[0].type : declaration.result.type;
-        if (!bindReceiver(struct, receiver, match)) return null;
-    } else match.chosen.set("Self", declaration.owner);
+        if (!bindReceiver(struct, receiver, match)) {return null;}
+    } else {match.chosen.set("Self", declaration.owner);}
     let link = new NativeLink(declaration.id, home, declaration.owner, row, ahead);
     for (let position: uint32 = declaration.method ? 1 : 0; position < declaration.inputs.count; position += 1) {
         const input: borrow<DocInput> = row.inputs[ahead.count + position];
         const wanted: borrow<Expected> = declaration.inputs[position];
-        if (!takes(input, wanted)) return null;
+        if (!takes(input, wanted)) {return null;}
         match.input = position;
         if (wanted.callback && wanted.type === "Kernel") {
-            if (!kernelInput(row, input)) return null;
+            if (!kernelInput(row, input)) {return null;}
         } else if (wanted.callback) {
             const callback = callbackOf(row, input, home, position, wanted.type === "DeviceCallback");
-            if (callback === null) return null;
+            if (callback === null) {return null;}
             link.callbacks.add(move(callback));
         } else if (wanted.projected) {
-            if (!projected(input.type, wanted.type, parameters, match)) return null;
-        } else if (!fits(input.type, wanted.type, parameters, match)) return null;
+            if (!projected(input.type, wanted.type, parameters, match)) {return null;}
+        } else if (!fits(input.type, wanted.type, parameters, match)) {return null;}
     }
     if (declaration.name !== "__init__") {
         match.input = declaration.inputs.count;
         const result = row.result === "" ? "NoneType" : row.result.startsWith("ref[") ? row.result.slice(row.result.start.after("ref[") ?? row.result.start) : row.result;
         const lent = result.split("] ");
         const type = row.result.startsWith("ref[") ? lent.slice(1).join("] ") : result;
-        if (row.result.startsWith("ref[") && !borrows(row, declaration, ahead.count, lent[0])) return null;
-        if (!spanOrigin(row, declaration, ahead.count)) return null;
-        if (row.result.startsWith("ref[") !== (declaration.result.convention === "ref") || !fits(type, declaration.result.type, parameters, match)) return null;
+        if (row.result.startsWith("ref[") && !borrows(row, declaration, ahead.count, lent[0])) {return null;}
+        if (!spanOrigin(row, declaration, ahead.count)) {return null;}
+        if (row.result.startsWith("ref[") !== (declaration.result.convention === "ref") || !fits(type, declaration.result.type, parameters, match)) {return null;}
     }
     link.required = replace(match.required, []);
     return move(link);
@@ -241,27 +241,27 @@ function borrows(row: DocFunction, declaration: Declaration, hidden: uint32, ori
     const root = origin.split(".")[0].split("[")[0];
     for (const slot of declaration.providers) {
         const position = slot === 0 && declaration.method ? 0 : slot + hidden;
-        if (row.inputs[position].name === root) return true;
+        if (row.inputs[position].name === root) {return true;}
     }
     return false;
 }
 
 function spanOrigin(row: DocFunction, declaration: Declaration, hidden: uint32): boolean {
-    if (!declaration.result.type.startsWith("Span[") && !declaration.result.type.startsWith("MutSpan[")) return true;
+    if (!declaration.result.type.startsWith("Span[") && !declaration.result.type.startsWith("MutSpan[")) {return true;}
     const type = typeText(row.result);
-    if (type === null || type.inputs.count !== 2 || declaration.providers.count === 0) return false;
+    if (type === null || type.inputs.count !== 2 || declaration.providers.count === 0) {return false;}
     const origin = type.inputs[1].name;
-    if (origin === "ImmUnsafeAnyOrigin" || origin === "MutUnsafeAnyOrigin") return declaration.rawSpan;
+    if (origin === "ImmUnsafeAnyOrigin" || origin === "MutUnsafeAnyOrigin") {return declaration.rawSpan;}
     for (const slot of declaration.providers) {
         const position = slot === 0 && declaration.method ? 0 : slot + hidden;
         const input = typeText(row.inputs[position].type);
-        if (input !== null && input.inputs.count === 2 && input.inputs[1].name === origin) return true;
+        if (input !== null && input.inputs.count === 2 && input.inputs[1].name === origin) {return true;}
     }
     return false;
 }
 
 export function structOf(module: DocModule, name: string): borrow<DocStruct | null, module> {
-    for (const struct of module.structs) if (struct.name === name) return struct;
+    for (const struct of module.structs) {if (struct.name === name) {return struct;}}
     return null;
 }
 
@@ -269,9 +269,9 @@ export function structOf(module: DocModule, name: string): borrow<DocStruct | nu
 // in the output.
 export function implement(declaration: Declaration, module: DocModule, home: string): NativeLink | string {
     for (const input of declaration.inputs) {
-        if (input.type !== "") continue;
-        if (input.listOfCallbacks) return `cannot implement ${declaration.name}. Traverse the list of functions in a Tsonic target file such as boundary.mojo.ts`;
-        if (input.callback) return `cannot implement ${declaration.name}: the callback uses a program type or a task. Pass a function such as () => f(value) with only native inputs and result`;
+        if (input.type !== "") {continue;}
+        if (input.listOfCallbacks) {return `cannot implement ${declaration.name}. Traverse the list of functions in a Tsonic target file such as boundary.mojo.ts`;}
+        if (input.callback) {return `cannot implement ${declaration.name}: the callback uses a program type or a task. Pass a function such as () => f(value) with only native inputs and result`;}
         return `cannot implement ${declaration.name}: one of its types has no form in Mojo`;
     }
     if (declaration.result.type === "") {
@@ -279,21 +279,21 @@ export function implement(declaration: Declaration, module: DocModule, home: str
         return `cannot implement ${declaration.name}. Use a Tsonic target file such as boundary.mojo.ts to ${what} and declare just its native operations`;
     }
     const struct: borrow<DocStruct | null> = declaration.owner === "" ? null : structOf(module, declaration.owner);
-    if (declaration.owner !== "" && struct === null) return `has no struct ${declaration.owner}`;
+    if (declaration.owner !== "" && struct === null) {return `has no struct ${declaration.owner}`;}
     const rows: borrow<DocFunction[]> = struct === null ? module.functions : struct.functions;
     let known = false;
     let match: NativeLink | null = null;
     for (const row of rows) {
-        if (row.name !== declaration.name) continue;
+        if (row.name !== declaration.name) {continue;}
         known = true;
         const link = linked(row, declaration, module, home);
-        if (link === null) continue;
+        if (link === null) {continue;}
         // The loop and state are invisible to the caller. A second matching signature is ambiguous even if only one raises.
-        if (match !== null) return `has several implementations of ${declaration.text()}`;
+        if (match !== null) {return `has several implementations of ${declaration.text()}`;}
         match = move(link);
     }
     if (match !== null) {
-        if (match.raises && !declaration.fails) return `has ${declaration.name}, which raises, and the rules say that it cannot fail`;
+        if (match.raises && !declaration.fails) {return `has ${declaration.name}, which raises, and the rules say that it cannot fail`;}
         return move(match);
     }
     return known ? `has another ${declaration.name}. The declaration needs ${declaration.text()}` : `has no ${declaration.name}`;

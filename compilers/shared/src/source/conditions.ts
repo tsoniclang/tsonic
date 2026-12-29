@@ -39,8 +39,8 @@ function conditionText(text: string): boolean {
     let at: uint32 = 0;
     while (at < length) {
         const value = scalarAt(text, at);
-        if (value === null) return false;
-        if (!space(value)) return true;
+        if (value === null) {return false;}
+        if (!space(value)) {return true;}
         at += unitWidth(value);
     }
     return false;
@@ -49,18 +49,18 @@ function conditionText(text: string): boolean {
 // Compare evidence before projecting a direct-call premise. In particular a
 // fallback message on a raw declaration is never reader-authored text.
 export function coversCondition(author: ConditionEvidence, reader: ConditionEvidence): boolean {
-    if (is<None>(reader)) return true;
-    if (is<Unknown>(reader)) return is<Unknown>(author) || (is<Stated>(author) && is<Residual>(author.condition));
-    if (!is<Stated>(author)) return false;
+    if (is<None>(reader)) {return true;}
+    if (is<Unknown>(reader)) {return is<Unknown>(author) || (is<Stated>(author) && is<Residual>(author.condition));}
+    if (!is<Stated>(author)) {return false;}
     const have = author.condition;
-    if (is<Required>(reader)) return is<Residual>(have) && conditionText(have.text);
+    if (is<Required>(reader)) {return is<Residual>(have) && conditionText(have.text);}
     const need = reader.condition;
-    if (is<AboveMinimum>(need)) return is<AboveMinimum>(have);
+    if (is<AboveMinimum>(need)) {return is<AboveMinimum>(have);}
     return is<Residual>(have) && have.text === need.text;
 }
 
 export function validEvidence(evidence: ConditionEvidence): boolean {
-    if (!is<Stated>(evidence)) return true;
+    if (!is<Stated>(evidence)) {return true;}
     const condition = evidence.condition;
     return is<AboveMinimum>(condition) || conditionText(condition.text);
 }

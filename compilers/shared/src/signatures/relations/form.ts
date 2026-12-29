@@ -30,15 +30,15 @@ import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, FieldHeader, 
 
 function inputName(syntax: Syntax, parameter: NodeId): NodeId {
     const data = syntax.production(parameter);
-    if (!is<Parameter>(data)) throw new Error("Expected an input");
+    if (!is<Parameter>(data)) {throw new Error("Expected an input");}
     return data.name.of(parameter);
 }
 
 export function publicMember(bindings: Bindings, id: DeclarationId): boolean {
     const data = bindings.syntax().production(bindings.definition(id));
-    if (is<Field>(data)) return !data.restricted;
-    if (is<Constructor>(data)) return !data.restricted;
-    if (is<ModuleConstant>(data)) return !data.restricted;
+    if (is<Field>(data)) {return !data.restricted;}
+    if (is<Constructor>(data)) {return !data.restricted;}
+    if (is<ModuleConstant>(data)) {return !data.restricted;}
     return is<Routine>(data) && !data.modifiers.restricted;
 }
 
@@ -68,24 +68,24 @@ export class Forms {
     private claims(this: mut<Forms>, sides: Sides, left: TypeId, right: TypeId, site: NodeId): boolean {
         const headers: borrow<Headers> = sides.headers;
         const count = headers.claimCount(left);
-        if (count !== headers.claimCount(right)) return false;
+        if (count !== headers.claimCount(right)) {return false;}
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const own = headers.claim(left, slot).environment;
             let found = false;
             for (let other: uint32 = 0; !found && other < count; other += 1) {
                 found = this.claim(sides, own, headers.claim(right, other).environment, site);
             }
-            if (!found) return false;
+            if (!found) {return false;}
         }
         return true;
     }
 
     private claim(this: mut<Forms>, sides: Sides, left: Environment, right: Environment, site: NodeId): boolean {
-        if (left.count !== right.count || !this.comparison.declaration(sides, left.owner, right.owner)) return false;
+        if (left.count !== right.count || !this.comparison.declaration(sides, left.owner, right.owner)) {return false;}
         const types = sides.headers.types();
         for (let position: uint32 = 0; position < left.count; position += 1) {
             const own = types.argument(left.actuals, position);
-            if (!this.same(sides, own, types.argument(right.actuals, position), site)) return false;
+            if (!this.same(sides, own, types.argument(right.actuals, position), site)) {return false;}
         }
         return true;
     }
@@ -94,13 +94,13 @@ export class Forms {
     private entries(this: mut<Forms>, sides: Sides, left: Variable, right: Variable, site: NodeId): boolean {
         const types: borrow<Types> = sides.headers.types();
         const listed = types.bounds.hasEntries(left.declaration, left.position);
-        if (listed !== types.bounds.hasEntries(right.declaration, right.position)) return false;
+        if (listed !== types.bounds.hasEntries(right.declaration, right.position)) {return false;}
         const count: uint32 = listed ? types.bounds.binderArity(left.declaration, left.position) : 0;
         for (let argument: uint32 = 0; argument < count; argument += 1) {
             const own = types.parameterAt(left.declaration, types.bounds.entry(left.declaration, left.position, argument));
             const other = types.parameterAt(right.declaration, types.bounds.entry(right.declaration, right.position, argument));
-            if (own === null || other === null) throw new Error("Missing entry");
-            if (!this.parameter(sides, types.variable(own), types.variable(other), site) || !this.claims(sides, own, other, site)) return false;
+            if (own === null || other === null) {throw new Error("Missing entry");}
+            if (!this.parameter(sides, types.variable(own), types.variable(other), site) || !this.claims(sides, own, other, site)) {return false;}
         }
         return true;
     }
@@ -111,34 +111,34 @@ export class Forms {
         const owner = left.declaration;
         const other = right.declaration;
         const slot = left.position;
-        if (bounds.binderArity(owner, slot) !== bounds.binderArity(other, slot)) return false;
-        if (!this.entries(sides, left, right, site)) return false;
+        if (bounds.binderArity(owner, slot) !== bounds.binderArity(other, slot)) {return false;}
+        if (!this.entries(sides, left, right, site)) {return false;}
         const domain = bounds.binderDomain(owner, slot);
         const domains = bounds.binderDomain(other, slot);
         if (domain === null || domains === null) {
-            if (domain !== null || domains !== null) return false;
-        } else if (!this.same(sides, domain, domains, site)) return false;
-        if (bounds.nonNullBound(owner, slot) !== bounds.nonNullBound(other, slot)) return false;
-        if (bounds.plainBound(owner, slot) !== bounds.plainBound(other, slot)) return false;
+            if (domain !== null || domains !== null) {return false;}
+        } else if (!this.same(sides, domain, domains, site)) {return false;}
+        if (bounds.nonNullBound(owner, slot) !== bounds.nonNullBound(other, slot)) {return false;}
+        if (bounds.plainBound(owner, slot) !== bounds.plainBound(other, slot)) {return false;}
         const transfer = bounds.transferBound(owner, slot);
         const transfers = bounds.transferBound(other, slot);
         if (transfer === null || transfers === null) {
-            if (transfer !== null || transfers !== null) return false;
-        } else if (!transfer.same(transfers)) return false;
+            if (transfer !== null || transfers !== null) {return false;}
+        } else if (!transfer.same(transfers)) {return false;}
         const set = bounds.numbers(owner, slot);
         const sets = bounds.numbers(other, slot);
         if (set === null || sets === null) {
-            if (set !== null || sets !== null) return false;
-        } else if (!set.same(sets)) return false;
+            if (set !== null || sets !== null) {return false;}
+        } else if (!set.same(sets)) {return false;}
         const shape = bounds.shape(owner, slot);
         const shapes = bounds.shape(other, slot);
         if (shape === null || shapes === null) {
-            if (shape !== null || shapes !== null) return false;
-        } else if (!this.same(sides, shape, shapes, site)) return false;
-        if (bounds.hasDefault(owner, slot) !== bounds.hasDefault(other, slot)) return false;
+            if (shape !== null || shapes !== null) {return false;}
+        } else if (!this.same(sides, shape, shapes, site)) {return false;}
+        if (bounds.hasDefault(owner, slot) !== bounds.hasDefault(other, slot)) {return false;}
         const own = bounds.defaultType(owner, slot);
         const others = bounds.defaultType(other, slot);
-        if (own !== null && others !== null && !this.same(sides, own, others, site)) return false;
+        if (own !== null && others !== null && !this.same(sides, own, others, site)) {return false;}
         return bounds.threadBound(owner, slot, sendable) === bounds.threadBound(other, slot, sendable)
             && bounds.threadBound(owner, slot, shareable) === bounds.threadBound(other, slot, shareable)
             && (headers.valueRequirement(owner, slot) === null) === (headers.valueRequirement(other, slot) === null);
@@ -151,18 +151,18 @@ export class Forms {
         const first = bindings.definition(left);
         const second = bindings.definition(right);
         const count = typeParameterCount(syntax, first);
-        if (count !== typeParameterCount(syntax, second)) return false;
+        if (count !== typeParameterCount(syntax, second)) {return false;}
         const list = typeParameters(syntax, first);
         const others = typeParameters(syntax, second);
-        if (list === null || others === null) return true;
+        if (list === null || others === null) {return true;}
         const site = bindings.nameNode(right);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (!headers.types().bounds.sameStorage(left, right, slot)) return false;
+            if (!headers.types().bounds.sameStorage(left, right, slot)) {return false;}
             const own = headers.typeAt(syntax.child(list, slot));
             const other = headers.typeAt(syntax.child(others, slot));
-            if (own === null || other === null) throw new Error("Missing type parameter");
+            if (own === null || other === null) {throw new Error("Missing type parameter");}
             const variable = headers.types().variable(own);
-            if (!this.parameter(sides, variable, headers.types().variable(other), site) || !this.claims(sides, own, other, site)) return false;
+            if (!this.parameter(sides, variable, headers.types().variable(other), site) || !this.claims(sides, own, other, site)) {return false;}
         }
         return true;
     }
@@ -173,29 +173,29 @@ export class Forms {
         const bindings: borrow<Bindings> = sides.bindings;
         const headers: borrow<Headers> = sides.headers;
         const owner = bindings.parent(method);
-        if (owner === null || bindings.parent(body) !== null) return false;
+        if (owner === null || bindings.parent(body) !== null) {return false;}
         const parent = headers.at(owner);
         if (!is<ClassHeader>(parent) || parent.rule === null || parent.rule.device === null
-            || !parent.rule.copied() || parent.rule.handle()) return false;
+            || !parent.rule.copied() || parent.rule.handle()) {return false;}
         const first = headers.at(method);
         const second = headers.at(body);
         if (!is<CallableHeader>(first) || !is<CallableHeader>(second) || first.receiver === null
-            || second.external !== null || second.suspension !== null || second.receiver !== null) return false;
+            || second.external !== null || second.suspension !== null || second.receiver !== null) {return false;}
         const types: borrow<Types> = headers.types();
         const left = first.signature;
         const right = second.signature;
         const count = types.parameterCount(left);
         const extra: uint32 = place ? 2 : 1;
         if (types.parameterCount(right) !== count + extra || !types.resultBinding(right).access.value()
-            || !first.receiver.same(types.parameterAccess(right, 0)) || !types.parameterType(right, 0).same(parent.type)) return false;
+            || !first.receiver.same(types.parameterAccess(right, 0)) || !types.parameterType(right, 0).same(parent.type)) {return false;}
         if (place && (!types.kind(types.parameterType(right, count + 1)).same(kindUInt32)
-            || !types.parameterAccess(right, count + 1).read())) return false;
+            || !types.parameterAccess(right, count + 1).read())) {return false;}
         const site = bindings.nameNode(body);
         this.comparison.within(method, body);
-        if (!this.parameters(sides, method, body) || !this.same(sides, types.resultType(left), types.resultType(right), site)) return false;
+        if (!this.parameters(sides, method, body) || !this.same(sides, types.resultType(left), types.resultType(right), site)) {return false;}
         for (let i: uint32 = 0; i < count; i += 1) {
             if (!types.parameterAccess(left, i).same(types.parameterAccess(right, i + 1))
-                || !this.same(sides, types.parameterType(left, i), types.parameterType(right, i + 1), site)) return false;
+                || !this.same(sides, types.parameterType(left, i), types.parameterType(right, i + 1), site)) {return false;}
         }
         return true;
     }
@@ -205,12 +205,12 @@ export class Forms {
         const headers: borrow<Headers> = sides.headers;
         const first = headers.at(left);
         const second = headers.at(right);
-        if (!is<CallableHeader>(first) || !is<CallableHeader>(second)) return false;
+        if (!is<CallableHeader>(first) || !is<CallableHeader>(second)) {return false;}
         const receiver = first.receiver;
         const other = second.receiver;
         if (receiver === null || other === null) {
-            if (receiver !== null || other !== null) return false;
-        } else if (!receiver.same(other)) return false;
+            if (receiver !== null || other !== null) {return false;}
+        } else if (!receiver.same(other)) {return false;}
         this.comparison.within(left, right);
         const result = this.parameters(sides, left, right) && this.same(sides, first.signature, second.signature, bindings.nameNode(right));
         this.comparison.within(null, null);
@@ -226,21 +226,21 @@ export class Forms {
         for (let slot: uint32 = 0; slot < left.count(); slot += 1) {
             let found = false;
             for (let other: uint32 = 0; !found && other < right.count(); other += 1) {
-                if (used.lookup(other, 0) !== null || !this.callable(sides, left.at(slot), right.at(other))) continue;
+                if (used.lookup(other, 0) !== null || !this.callable(sides, left.at(slot), right.at(other))) {continue;}
                 used.insert(other, 0, 0);
                 found = true;
                 this.inputs(sides, left.at(slot), right.at(other));
             }
-            if (this.reports.stopped()) return;
-            if (!found) missing.append(left.at(slot));
+            if (this.reports.stopped()) {return;}
+            if (!found) {missing.append(left.at(slot));}
         }
         let next: uint32 = 0;
         for (let other: uint32 = 0; other < right.count(); other += 1) {
-            if (used.lookup(other, 0) !== null) continue;
+            if (used.lookup(other, 0) !== null) {continue;}
             this.differs(sides, bindings.nameNode(right.at(other)), next < missing.count() ? bindings.nameNode(missing.at(next)) : related);
             next += 1;
         }
-        for (; next < missing.count(); next += 1) this.differs(sides, site, bindings.nameNode(missing.at(next)));
+        for (; next < missing.count(); next += 1) {this.differs(sides, site, bindings.nameNode(missing.at(next)));}
     }
 
     // The AST of a class has the names of the inputs of its constructor. Nothing shows those of another function.
@@ -250,12 +250,12 @@ export class Forms {
         const second = sides.bindings.definition(right);
         const list = parameters(syntax, first);
         const others = parameters(syntax, second);
-        if (!is<Constructor>(syntax.production(first)) || list === null || others === null) return;
+        if (!is<Constructor>(syntax.production(first)) || list === null || others === null) {return;}
         for (let slot: uint32 = 0; slot < list.count; slot += 1) {
             const own = inputName(syntax, syntax.child(first, list.first + slot));
             const other = inputName(syntax, syntax.child(second, others.first + slot));
             const parts = hasParts(syntax, own);
-            if (parts === hasParts(syntax, other) && (parts || spelling(syntax, own) === spelling(syntax, other))) continue;
+            if (parts === hasParts(syntax, other) && (parts || spelling(syntax, own) === spelling(syntax, other))) {continue;}
             this.differs(sides, other, own);
             return;
         }
@@ -267,7 +267,7 @@ export class Forms {
         for (let position = owner.position + 1; position < sides.bindings.count() && syntax.belongsTo(position, owner.position); position += 1) {
             const id = sides.bindings.declarationAt(position);
             const data = syntax.production(sides.bindings.definition(id));
-            if (is<Field>(data) && !data.restricted) result.append(id);
+            if (is<Field>(data) && !data.restricted) {result.append(id);}
         }
         return move(result);
     }
@@ -276,16 +276,16 @@ export class Forms {
     private order(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): void {
         const own = this.fields(sides, left);
         const others = this.fields(sides, right);
-        if (own.count() !== others.count()) return;
+        if (own.count() !== others.count()) {return;}
         for (let position: uint32 = 0; position < own.count(); position += 1) {
             const site = sides.bindings.nameNode(others.at(position));
             const related = sides.bindings.nameNode(own.at(position));
             const syntax: borrow<Syntax> = sides.bindings.syntax();
-            if (spelling(syntax, site) === spelling(syntax, related)) continue;
+            if (spelling(syntax, site) === spelling(syntax, related)) {continue;}
             const known = this.member(sides, right, own.at(position));
             const given = this.member(sides, left, others.at(position));
             const both = known !== null && given !== null && publicMember(sides.bindings, known.first) && publicMember(sides.bindings, given.first);
-            if (both) this.differs(sides, site, related);
+            if (both) {this.differs(sides, site, related);}
             return;
         }
     }
@@ -303,7 +303,7 @@ export class Forms {
         let result = new IdList<Declaration>();
         for (let slot: uint32 = 0; slot < value.count(); slot += 1) {
             const id = sides.bindings.overload(value, slot);
-            if (publicMember(sides.bindings, id)) result.append(id);
+            if (publicMember(sides.bindings, id)) {result.append(id);}
         }
         return move(result);
     }
@@ -318,7 +318,7 @@ export class Forms {
         }
         if (is<Routine>(data) && is<OperatorKey>(sides.bindings.syntax().production(data.name.of(node)))) {
             const group = sides.bindings.operatorMethod(id);
-            if (group === null) throw new Error("Operator without a group");
+            if (group === null) {throw new Error("Operator without a group");}
             return sides.bindings.operatorFamily(owner, group.slot);
         }
         const site = sides.bindings.nameNode(id);
@@ -352,27 +352,27 @@ export class Forms {
         const bindings: borrow<Bindings> = sides.bindings;
         for (let position = left.position + 1; position < bindings.count() && syntax.belongsTo(position, left.position); position += 1) {
             const id = bindings.declarationAt(position);
-            if (!publicMember(sides.bindings, id)) continue;
+            if (!publicMember(sides.bindings, id)) {continue;}
             const own = this.member(sides, left, id);
-            if (own === null) throw new Error("Member without a class");
+            if (own === null) {throw new Error("Member without a class");}
             const group = this.family(sides, own);
-            if (!group.at(0).same(id)) continue;
+            if (!group.at(0).same(id)) {continue;}
             const found = this.member(sides, right, id);
             const site = found === null || !publicMember(sides.bindings, found.first) ? bindings.nameNode(right) : bindings.nameNode(found.first);
             const others = found === null ? new IdList<Declaration>() : this.family(sides, found);
-            if (others.count() === 0) this.differs(sides, bindings.nameNode(right), bindings.nameNode(id));
-            else if (is<Routine | Constructor>(syntax.production(bindings.definition(id)))) this.functions(sides, group, others, site, bindings.nameNode(id));
-            else if (!this.field(sides, id, others.at(0)) && !this.constant(sides, id, others.at(0), site)) this.differs(sides, site, bindings.nameNode(id));
-            if (this.reports.stopped()) return;
+            if (others.count() === 0) {this.differs(sides, bindings.nameNode(right), bindings.nameNode(id));}
+            else if (is<Routine | Constructor>(syntax.production(bindings.definition(id)))) {this.functions(sides, group, others, site, bindings.nameNode(id));}
+            else if (!this.field(sides, id, others.at(0)) && !this.constant(sides, id, others.at(0), site)) {this.differs(sides, site, bindings.nameNode(id));}
+            if (this.reports.stopped()) {return;}
         }
         this.order(sides, left, right);
         // What only the file of the target has.
         for (let position = right.position + 1; position < bindings.count() && syntax.belongsTo(position, right.position); position += 1) {
             const id = bindings.declarationAt(position);
-            if (!publicMember(sides.bindings, id)) continue;
+            if (!publicMember(sides.bindings, id)) {continue;}
             const found = this.member(sides, left, id);
-            if (found === null || this.family(sides, found).count() === 0) this.differs(sides, bindings.nameNode(id), bindings.nameNode(left));
-            if (this.reports.stopped()) return;
+            if (found === null || this.family(sides, found).count() === 0) {this.differs(sides, bindings.nameNode(id), bindings.nameNode(left));}
+            if (this.reports.stopped()) {return;}
         }
     }
 
@@ -387,7 +387,7 @@ export class Forms {
         const headers: borrow<Headers> = sides.headers;
         const syntax: borrow<Syntax> = sides.bindings.syntax();
         const sends = headers.threadNeeds(syntax, left.type, sendable, this.reports, site);
-        if (!sends.same(headers.threadNeeds(syntax, right.type, sendable, this.reports, site))) return false;
+        if (!sends.same(headers.threadNeeds(syntax, right.type, sendable, this.reports, site))) {return false;}
         const shares = headers.threadNeeds(syntax, left.type, shareable, this.reports, site);
         return shares.same(headers.threadNeeds(syntax, right.type, shareable, this.reports, site));
     }
@@ -398,7 +398,7 @@ export class Forms {
         const bindings: borrow<Bindings> = sides.bindings;
         const first = headers.at(left);
         const second = headers.at(right);
-        if (!is<ClassHeader>(first) || !is<ClassHeader>(second)) return false;
+        if (!is<ClassHeader>(first) || !is<ClassHeader>(second)) {return false;}
         const types = headers.types();
         const a = types.nominalCapability(first.type);
         const b = types.nominalCapability(second.type);
@@ -406,7 +406,7 @@ export class Forms {
             || !this.claims(sides, first.type, second.type, bindings.nameNode(right)) || !this.comparison.loans(sides, left, right)
             || this.made(sides, left) !== this.made(sides, right)
             || (headers.dropHook(left) === null) !== (headers.dropHook(right) === null)
-            || headers.requiresFinish(left) !== headers.requiresFinish(right)) return false;
+            || headers.requiresFinish(left) !== headers.requiresFinish(right)) {return false;}
         // Nothing is stated about a class without a body here.
         return this.external(sides, left) || (first.reference === second.reference
             && this.threads(sides, first, second, syntax.span(bindings.nameNode(right))));
@@ -422,13 +422,13 @@ export class Forms {
     }
 
     private type(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId, site: NodeId, exportedAt: NodeId | null): void {
-        if (this.finished.insert(left.position, 0, 0) !== null) return;
+        if (this.finished.insert(left.position, 0, 0) !== null) {return;}
         const related = exportedAt ?? sides.bindings.nameNode(left);
         const first = sides.headers.at(left);
         const second = sides.headers.at(right);
         if (is<AliasHeader>(first)) {
             const fits = is<AliasHeader>(second) && this.parameters(sides, left, right) && this.same(sides, first.target, second.target, site);
-            if (!fits && !this.reports.stopped()) this.differs(sides, site, related);
+            if (!fits && !this.reports.stopped()) {this.differs(sides, site, related);}
             return;
         }
         if (is<ClassHeader>(first) && is<ClassHeader>(second) && !this.declared(sides, left, right, exportedAt !== null)) {
@@ -436,21 +436,21 @@ export class Forms {
             return;
         }
         const fits = is<ClassHeader>(first) ? this.class(sides, left, right) : this.interface(sides, left, right);
-        if (this.reports.stopped()) return;
+        if (this.reports.stopped()) {return;}
         if (fits || (is<ClassHeader>(first) ? is<ClassHeader>(second) : is<InterfaceHeader>(second))) {
-            if (!fits) this.differs(sides, site, related);
+            if (!fits) {this.differs(sides, site, related);}
             this.members(sides, left, right);
-        } else this.differs(sides, site, related);
+        } else {this.differs(sides, site, related);}
     }
 
     // A type of the language, one of another module, or one of the file itself.
     private typeTarget(this: mut<Forms>, sides: Sides, left: TypeTarget | null, right: TypeTarget | null, site: NodeId, related: NodeId): boolean {
-        if (left === null || right === null) return left === null && right === null;
-        if (is<CoreDeclaration>(left)) return is<CoreDeclaration>(right) && left.id.same(right.id);
-        if (!is<DeclaredType>(left) || !is<DeclaredType>(right)) return false;
-        if (!sides.bindings.syntax().outlined(left.site)) return left.owner.same(right.owner);
+        if (left === null || right === null) {return left === null && right === null;}
+        if (is<CoreDeclaration>(left)) {return is<CoreDeclaration>(right) && left.id.same(right.id);}
+        if (!is<DeclaredType>(left) || !is<DeclaredType>(right)) {return false;}
+        if (!sides.bindings.syntax().outlined(left.site)) {return left.owner.same(right.owner);}
         const target = sides.bindings.counterpart(left.owner);
-        if (target === null || !target.same(right.owner)) return false;
+        if (target === null || !target.same(right.owner)) {return false;}
         this.type(sides, left.owner, right.owner, site, related);
         return true;
     }
@@ -458,11 +458,11 @@ export class Forms {
     private value(this: mut<Forms>, sides: Sides, left: ValueBinding | null, right: ValueBinding | null, site: NodeId, related: NodeId): boolean {
         const syntax: borrow<Syntax> = sides.bindings.syntax();
         const bindings: borrow<Bindings> = sides.bindings;
-        if (left === null || right === null) return left === null && right === null;
-        if (is<CoreDeclaration>(left)) return is<CoreDeclaration>(right) && left.id.same(right.id);
+        if (left === null || right === null) {return left === null && right === null;}
+        if (is<CoreDeclaration>(left)) {return is<CoreDeclaration>(right) && left.id.same(right.id);}
         const first = firstSource(left);
         const second = firstSource(right);
-        if (first === null || second === null) return first === null && second === null;
+        if (first === null || second === null) {return first === null && second === null;}
         if (!syntax.outlined(bindings.definition(first))) {
             return first.same(second) && (!is<Family>(left) || (is<Family>(right) && left.count() === right.count()));
         }
@@ -472,7 +472,7 @@ export class Forms {
             return is<ClassValue>(right) && paired !== null && paired.same(right.owner);
         }
         if (is<Family>(left)) {
-            if (!is<Family>(right)) return false;
+            if (!is<Family>(right)) {return false;}
             const own = this.family(sides, left);
             const others = this.family(sides, right);
             this.functions(sides, own, others, site, related);
@@ -487,7 +487,7 @@ export class Forms {
         const type = bindings.exportedType(name);
         const value = bindings.exportedValue(name);
         const related = bindings.exportSite(name);
-        if ((type === null && value === null) || related === null) return;
+        if ((type === null && value === null) || related === null) {return;}
         const target = other === null ? null : bindings.exportedType(other);
         const targets = other === null ? null : bindings.exportedValue(other);
         const site = other === null || (target === null && targets === null) ? null : bindings.exportSite(other);
@@ -501,8 +501,8 @@ export class Forms {
         const before = this.reports.findingCount();
         const fits = this.typeTarget(sides, type, target, site, related);
         // A class has both, and one finding is enough.
-        if (fits && (this.reports.findingCount() !== before || this.value(sides, value, targets, site, related))) return;
-        if (!this.reports.stopped()) this.differs(sides, site, related);
+        if (fits && (this.reports.findingCount() !== before || this.value(sides, value, targets, site, related))) {return;}
+        if (!this.reports.stopped()) {this.differs(sides, site, related);}
     }
 
     file(this: mut<Forms>, sides: Sides, form: uint32): void {
@@ -513,16 +513,16 @@ export class Forms {
         for (let word: uint32 = 0; word < file.parsed.rows.words.count(); word += 1) {
             const target = other.findName(file.parsed.rows.words.key(word));
             this.exported(sides, new Id<string>(file.nameBase + word), target, other);
-            if (this.reports.stopped()) return;
+            if (this.reports.stopped()) {return;}
         }
         for (let word: uint32 = 0; word < other.parsed.rows.words.count(); word += 1) {
             const name = new Id<string>(other.nameBase + word);
-            if (bindings.exportedType(name) === null && bindings.exportedValue(name) === null) continue;
+            if (bindings.exportedType(name) === null && bindings.exportedValue(name) === null) {continue;}
             const own = file.findName(other.parsed.rows.words.key(word));
-            if (own !== null && (bindings.exportedType(own) !== null || bindings.exportedValue(own) !== null)) continue;
+            if (own !== null && (bindings.exportedType(own) !== null || bindings.exportedValue(own) !== null)) {continue;}
             const site = bindings.exportSite(name);
-            if (site !== null) this.differs(sides, site, null);
-            if (this.reports.stopped()) return;
+            if (site !== null) {this.differs(sides, site, null);}
+            if (this.reports.stopped()) {return;}
         }
     }
 
@@ -540,7 +540,7 @@ export class Forms {
         while (this.comparison.named.count() !== 0 && !this.reports.stopped()) {
             const left = this.comparison.named.pop();
             const right = sides.bindings.counterpart(left);
-            if (right === null) continue;
+            if (right === null) {continue;}
             const site = this.place(sides, left, right);
             this.type(sides, left, right, site, null);
         }
@@ -551,7 +551,7 @@ function implementation(sides: Sides, method: DeclarationId, name: string, place
     const bindings: borrow<Bindings> = sides.bindings;
     const key = bindings.syntax().fileOf(bindings.definition(method)).findName(name);
     const family = key === null ? null : bindings.family(key);
-    if (family === null || family.count() !== 1) return null;
+    if (family === null || family.count() !== 1) {return null;}
     const body = bindings.overload(family, 0);
     let forms = new Forms(reports);
     return forms.device(sides, method, body, place) ? body : null;
@@ -561,12 +561,12 @@ export function bindDeviceBodies(bindings: Bindings, headers: mut<Headers>, repo
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const method = bindings.declarationAt(i);
         const header = headers.at(method);
-        if (!is<CallableHeader>(header) || header.external === null) continue;
+        if (!is<CallableHeader>(header) || header.external === null) {continue;}
         const device = headers.rules(header.external).effects.device;
-        if (device === null || device.body === null) continue;
+        if (device === null || device.body === null) {continue;}
         const body = implementation(new Sides(bindings, headers), method, device.body, device.place, reports);
-        if (body !== null) headers.bindDevice(method, body);
-        else if (!reports.report(Finding.plain(issueEXTERNAL02, bindings.syntax().span(bindings.nameNode(method)), null))) return false;
+        if (body !== null) {headers.bindDevice(method, body);}
+        else if (!reports.report(Finding.plain(issueEXTERNAL02, bindings.syntax().span(bindings.nameNode(method)), null))) {return false;}
     }
     return !reports.stopped();
 }
@@ -576,7 +576,7 @@ export function compareForms(bindings: Bindings, headers: Headers, reports: mut<
     const syntax = bindings.syntax();
     const sides = new Sides(bindings, headers);
     let forms = new Forms(reports);
-    for (let form = syntax.modules; form < syntax.formEnd(); form += 1) forms.file(sides, form);
+    for (let form = syntax.modules; form < syntax.formEnd(); form += 1) {forms.file(sides, form);}
     forms.mentioned(sides);
     return !reports.stopped();
 }

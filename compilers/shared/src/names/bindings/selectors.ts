@@ -18,8 +18,8 @@ function appendCompact(output: mut<TextPieces>, text: string): void {
     let offset: uint32 = 0;
     while (true) {
         const scalar = scalarAt(text, offset);
-        if (scalar === null) return;
-        if (scalar !== space && scalar !== tab && scalar !== lineFeed && scalar !== carriageReturn) appendScalar(output, scalar);
+        if (scalar === null) {return;}
+        if (scalar !== space && scalar !== tab && scalar !== lineFeed && scalar !== carriageReturn) {appendScalar(output, scalar);}
         offset += unitWidth(scalar);
     }
 }
@@ -36,16 +36,16 @@ export function written(syntax: Syntax, node: NodeId): string {
     appendText(output, spelling(syntax, definitionName(syntax, node)));
     appendText(output, "(");
     const inputs = parameters(syntax, node);
-    if (inputs === null) throw new Error("Expected a function");
+    if (inputs === null) {throw new Error("Expected a function");}
     const source = syntax.fileOf(node).parsed.unit().text();
     for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
         const input = syntax.child(node, inputs.first + slot);
         const data = syntax.production(input);
-        if (!is<Parameter>(data) || data.annotation === null) throw new Error("Expected the type of an input");
+        if (!is<Parameter>(data) || data.annotation === null) {throw new Error("Expected the type of an input");}
         const span = syntax.span(data.annotation.of(input));
         const text = source.slice(span.start(), span.end());
-        if (slot !== 0) appendText(output, ",");
-        if (text !== null) appendCompact(output, text);
+        if (slot !== 0) {appendText(output, ",");}
+        if (text !== null) {appendCompact(output, text);}
     }
     appendText(output, ")");
     return finishText(output);

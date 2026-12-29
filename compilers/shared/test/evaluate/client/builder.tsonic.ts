@@ -50,7 +50,7 @@ export class Builder {
 }
 
 export function passing(mode: uint32): PassingMode {
-    if (mode === 0) return readPassing;
+    if (mode === 0) {return readPassing;}
     return mode === 1 ? mutablePassing : ownedPassing;
 }
 

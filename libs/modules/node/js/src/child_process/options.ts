@@ -121,7 +121,7 @@ type LaunchFields = {
     windowsVerbatimArguments: boolean | null
 };
 function shellValue(shell: boolean | string | null, command: boolean): boolean | string | null {
-    if (command && !is<string>(shell)) return true;
+    if (command && !is<string>(shell)) {return true;}
     return shell;
 }
 

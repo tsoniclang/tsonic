@@ -6,5 +6,5 @@ import { JavaScript } from "./target";
 export function main(): void {
     let target = new JavaScript();
     const code = run(target, argv().slice(2));
-    if (code !== 0) exit(code);
+    if (code !== 0) {exit(code);}
 }

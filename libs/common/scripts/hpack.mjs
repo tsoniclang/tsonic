@@ -5,17 +5,17 @@ const fields = [], links = [null, null];
 let symbols = 0;
 for (const line of readFileSync(process.argv[2], "utf8").split(/\r?\n/u)) {
     const row = /^\s+\| (\d+) +\| ([a-z:-]+) +\| ([^|]*)\|$/u.exec(line);
-    if (row && Number(row[1]) === fields.length / 2 + 1) fields.push(row[2], row[3].trim());
+    if (row && Number(row[1]) === fields.length / 2 + 1) {fields.push(row[2], row[3].trim());}
     const code = /\( *(\d+)\) +([01|]+) +([0-9a-f]+) +\[ *(\d+)\]/u.exec(line);
-    if (!code) continue;
+    if (!code) {continue;}
     const bits = code[2].replaceAll("|", "");
     if (Number(code[1]) !== symbols || bits.length !== Number(code[4]) ||
-        parseInt(bits, 2) !== parseInt(code[3], 16)) throw new Error(line);
+        parseInt(bits, 2) !== parseInt(code[3], 16)) {throw new Error(line);}
     let node = 0;
     for (let i = 0; i < bits.length; i++) {
         const at = node + Number(bits[i]);
         if (i + 1 === bits.length) {
-            if (links[at] !== null) throw new Error("Duplicate code");
+            if (links[at] !== null) {throw new Error("Duplicate code");}
             links[at] = 512 + symbols++;
         } else {
             if (links[at] === null) {
@@ -23,7 +23,7 @@ for (const line of readFileSync(process.argv[2], "utf8").split(/\r?\n/u)) {
                 links.push(null, null);
             }
             node = links[at];
-            if (node >= 512) throw new Error("Non-prefix code");
+            if (node >= 512) {throw new Error("Non-prefix code");}
         }
     }
 }

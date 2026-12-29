@@ -11,13 +11,13 @@ import { whole } from "../slots/operand.js";
 
 export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, routine: mut<Routine>): boolean {
     const type = sequenceType(shapes, row.type);
-    if (type === null || !type.block) return false;
+    if (type === null || !type.block) {return false;}
     const target = routine.slots[row.result.position].type;
     if (!target.listForm.isEmpty && !is<ArrayFill>(row)) {
         let build = new CollectionCall(null, target.keyword, "Items");
         for (let i: uint32 = 0; i < row.elements.count; i += 1) {
             const item = whole(shapes, rows.taken(rows.at(row.elements, i)));
-            if (item === null) return false;
+            if (item === null) {return false;}
             build.arguments.add(move(item));
         }
         routine.add(new Assign(row.result.position, move(build)));
@@ -25,7 +25,7 @@ export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, r
     }
     if (is<ArrayFill>(row)) {
         const zero = zeroArray(shapes, row.type);
-        if (zero === null) return false;
+        if (zero === null) {return false;}
         let fill = new Assign(row.result.position, move(zero));
         fill.install = true;
         routine.add(move(fill));
@@ -45,8 +45,8 @@ export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, r
     routine.add(move(init));
     for (let i: uint32 = 0; i < row.elements.count; i += 1) {
         let value = whole(shapes, rows.taken(rows.at(row.elements, i)));
-        if (value === null) return false;
-        if (type.ownsElements() && is<Reference>(value)) value.take = true;
+        if (value === null) {return false;}
+        if (type.ownsElements() && is<Reference>(value)) {value.take = true;}
         let place = new Reference(row.result.position);
         let index = new Member("literal", null);
         index.index = i;

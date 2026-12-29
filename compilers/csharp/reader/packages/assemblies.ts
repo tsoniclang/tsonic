@@ -78,17 +78,17 @@ export class Assemblies {
     }
 
     private register(this: mut<Assemblies>, path: string, trusted: boolean, project: boolean, raw: boolean, data: owned<uint8[]>): Stamp {
-        if (data.count > this.remaining) throw new Error("Assembly image exceeds byte limit");
+        if (data.count > this.remaining) {throw new Error("Assembly image exceeds byte limit");}
         this.remaining -= data.count;
         let row = new Assembly(path, trusted, project, raw, move(data));
         for (const other of this.rows) {
-            if (row.id !== other.id) continue;
-            if (row.content !== other.content || project !== other.project || raw !== other.raw) throw new Error("Conflicts with " + other.path);
+            if (row.id !== other.id) {continue;}
+            if (row.content !== other.content || project !== other.project || raw !== other.raw) {throw new Error("Conflicts with " + other.path);}
             return new Stamp(other.id, other.content);
         }
-        if (row.doc.count(2) > this.work) throw new Error("Type index exceeds work limit");
+        if (row.doc.count(2) > this.work) {throw new Error("Type index exceeds work limit");}
         this.work -= row.doc.count(2);
-        for (const name of row.members.paths) this.spellings.add(name);
+        for (const name of row.members.paths) {this.spellings.add(name);}
         const stamp = new Stamp(row.id, row.content);
         this.rows.add(move(row));
         return stamp;

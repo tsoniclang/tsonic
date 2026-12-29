@@ -16,7 +16,7 @@ function fields(headers: Headers): Header[] {
     let result: Header[] = [];
     for (const name of headers.names()) {
         validateHeaderNameStrict(name);
-        for (const item of headers.getValues(name)) result.push(new Header(name, item));
+        for (const item of headers.getValues(name)) {result.push(new Header(name, item));}
     }
     return move(result);
 }
@@ -48,7 +48,7 @@ class Packet {
     }
 
     check(): void {
-        if (this.sent) throw new Error("ERR_HTTP_HEADERS_SENT: Headers already sent");
+        if (this.sent) {throw new Error("ERR_HTTP_HEADERS_SENT: Headers already sent");}
     }
 
     check(name: string): void {
@@ -189,7 +189,7 @@ export class Writer {
     ): Defaults {
         if (reply.legacy) {
             packet.fields.remove("Transfer-Encoding");
-            if (stream && length === null && !packet.fields.has("Content-Length")) this.exchange.value.persistent.store(false);
+            if (stream && length === null && !packet.fields.has("Content-Length")) {this.exchange.value.persistent.store(false);}
         }
         return new Defaults(reply.legacy, responseDate(), this.exchange.value.persistent.load(), reply.timeout, length);
     }
@@ -202,17 +202,17 @@ export class Writer {
         const stream = !omit && (!client || !final || count > 0 || this.method === "POST" ||
             this.method === "PUT" || this.method === "PATCH");
         let defaults: Defaults | null = null;
-        if (this.reply !== null) defaults = this.response(packet, this.reply, stream, stream && final ? count : null);
+        if (this.reply !== null) {defaults = this.response(packet, this.reply, stream, stream && final ? count : null);}
         else {
             if (stream && final && !packet.fields.has("Content-Length") && !packet.fields.has("Transfer-Encoding")) {
                 packet.fields.set("Content-Length", `${count}`);
             }
-            if (!this.exchange.value.persistent.load()) packet.fields.set("Connection", "close");
+            if (!this.exchange.value.persistent.load()) {packet.fields.set("Connection", "close");}
         }
         const headers = fields(packet.fields);
         const output = defaults === null ? outgoing(this.method, this.target, move(headers), stream)
             : answer(packet.code, reason(packet.code) ?? "unknown", move(headers), stream, defaults);
-        if (!output.persistent) this.exchange.value.persistent.store(false);
+        if (!output.persistent) {this.exchange.value.persistent.store(false);}
         packet.payload = new Payload(output.chunked, output.length);
         packet.sent = true;
         this.exchange.value.committed.store(true);
@@ -222,23 +222,23 @@ export class Writer {
 
     prepare(data: owned<uint8[]>, final: boolean): Batch {
         if (this.exchange.value.closed.load() && !this.exchange.value.ended.load()) {
-            if (this.exchange.value.lease !== null) throw new Error("ECONNRESET: Request closed");
+            if (this.exchange.value.lease !== null) {throw new Error("ECONNRESET: Request closed");}
             throw premature();
         }
         let guard = this.packet.lock();
         if (guard.value.ended) {
-            if (final) throw new Error("ERR_STREAM_ALREADY_FINISHED: HTTP message ended");
+            if (final) {throw new Error("ERR_STREAM_ALREADY_FINISHED: HTTP message ended");}
             throw new Error("ERR_STREAM_WRITE_AFTER_END: HTTP message ended");
         }
         let result = new Batch(final);
         const code = guard.value.code;
         const omit = this.omit(code);
-        if (!guard.value.sent) result.head = this.start(guard.value, final, data.len(), omit);
-        else result.head = replace(guard.value.pending, []);
-        if (!omit && data.len() > 0) result.body = guard.value.payload.piece(move(data));
+        if (!guard.value.sent) {result.head = this.start(guard.value, final, data.len(), omit);}
+        else {result.head = replace(guard.value.pending, []);}
+        if (!omit && data.len() > 0) {result.body = guard.value.payload.piece(move(data));}
         if (final) {
             guard.value.ended = true;
-            if (!omit) result.tail = guard.value.payload.end(guard.value.trailers);
+            if (!omit) {result.tail = guard.value.payload.end(guard.value.trailers);}
         }
         return move(result);
     }
@@ -252,24 +252,24 @@ async function send(
     const exchange = writer.value.exchange.clone();
     try {
         const wait = writer.value.turns.wait(id);
-        if (wait !== null) await move(wait);
-        if (exchange.value.closed.load()) throw exchange.value.failureOrClosed();
+        if (wait !== null) {await move(wait);}
+        if (exchange.value.closed.load()) {throw exchange.value.failureOrClosed();}
         let wire = exchange.value.wire();
         if (wire === null) {
-            if (exchange.value.lease === null) throw premature();
+            if (exchange.value.lease === null) {throw premature();}
             const connection = await acquire(exchange.value.lease.clone());
             exchange.value.attach(connection);
             wire = move(connection);
         }
-        if (wire === null) throw premature();
+        if (wire === null) {throw premature();}
         const { head, body, tail, final } = move(pending);
         const parts = (head.len() > 0 && (body.len() > 0 || tail.len() > 0)) || (body.len() > 0 && tail.len() > 0);
         if (parts && body.len() <= 16384 && head.len() + body.len() + tail.len() <= 16384) {
             await wire.write([...head, ...body, ...tail]);
         } else {
-            if (head.len() > 0) await wire.write(move(head));
-            if (body.len() > 0) await wire.write(move(body));
-            if (tail.len() > 0) await wire.write(move(tail));
+            if (head.len() > 0) {await wire.write(move(head));}
+            if (body.len() > 0) {await wire.write(move(body));}
+            if (tail.len() > 0) {await wire.write(move(tail));}
         }
         exchange.value.idle.touch();
         if (final) {
@@ -296,13 +296,13 @@ function enqueue(writer: Rc<Writer>, batch: owned<Batch>): void {
 }
 
 export function flush(writer: Rc<Writer>): void {
-    if (writer.value.pendingHead()) enqueue(writer, writer.value.prepare([], false));
+    if (writer.value.pendingHead()) {enqueue(writer, writer.value.prepare([], false));}
 }
 
 export function deferHead(writer: Rc<Writer>): void {
     const active = writer.clone();
     setImmediate(move((): void => {
-        if (!active.value.exchange.value.closed.load()) flush(active);
+        if (!active.value.exchange.value.closed.load()) {flush(active);}
     }));
 }
 

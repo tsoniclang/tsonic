@@ -42,7 +42,7 @@ export class Constants {
         let code = new ProgramRows();
         const nothing: Asked | null = null;
         let group = new PrivateGroup(bindings, this.requests, reached, nothing);
-        if (!group.verify(headers, bodies, demand, code, reports)) return null;
+        if (!group.verify(headers, bodies, demand, code, reports)) {return null;}
         let execution = new Execution(bindings, group, bodies, demand, move(code));
         return execution.texts(headers, this.evaluations, group.textCount(), reports) ? move(execution).takeTexts() : null;
     }
@@ -53,15 +53,15 @@ export class Constants {
         let demand = new Demand(bindings, demandGroup);
         let code = new ProgramRows();
         let helpers = new IdList<Declaration>();
-        for (let i: uint32 = 0; i < left.helpers.count(); i += 1) helpers.append(left.helpers.at(i));
+        for (let i: uint32 = 0; i < left.helpers.count(); i += 1) {helpers.append(left.helpers.at(i));}
         const applied = requestsIn(bindings, headers, helpers);
         const reached = new Reached(this.requests.ready(), move(helpers), applied, createList<Waiting>(), new OnlyCalls());
         const nothing: Asked | null = null;
         let group = new PrivateGroup(bindings, this.requests, reached, nothing);
-        if (!group.verify(headers, bodies, demand, code, reports)) return;
+        if (!group.verify(headers, bodies, demand, code, reports)) {return;}
         let execution = new Execution(bindings, group, bodies, demand, move(code));
         execution.evaluate(headers, this.evaluations, reports);
-        if (left.formed && !reports.stopped()) execution.forms(headers, reports);
+        if (left.formed && !reports.stopped()) {execution.forms(headers, reports);}
     }
 
     finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,
@@ -71,17 +71,17 @@ export class Constants {
         const reached = new Reached(this.requests.ready(), bodies.selected(), bodies.applied(), createList<Waiting>(), new CallsAndClaims());
         const nothing: Asked | null = null;
         let group = new PrivateGroup(demand.bindings, this.requests, reached, nothing);
-        if (!group.verify(headers, bodies, calls, code, reports)) return false;
+        if (!group.verify(headers, bodies, calls, code, reports)) {return false;}
         if (group.end() === 0) {
             bodies.settle();
             return true;
         }
         let execution = new Execution(demand.bindings, group, bodies, calls, move(code));
-        if (!execution.evaluate(headers, this.evaluations, reports)) return false;
-        if (!execution.forms(headers, reports)) return false;
+        if (!execution.evaluate(headers, this.evaluations, reports)) {return false;}
+        if (!execution.forms(headers, reports)) {return false;}
         execution.publish(headers, rows);
         demand.answers = execution.answers(headers);
-        if (!this.requests.review(demand.bindings, headers, reports)) return false;
+        if (!this.requests.review(demand.bindings, headers, reports)) {return false;}
         bodies.settle();
         return true;
     }

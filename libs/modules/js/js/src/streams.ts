@@ -159,11 +159,11 @@ function createReadableStream(
     let nativePull: ReadStart | null = null;
     let nativeCancel: ReadCancel | null = null;
     let start = replace(pure.start, null);
-    if (start !== null) nativeStart = wrapReadableStart(move(start));
+    if (start !== null) {nativeStart = wrapReadableStart(move(start));}
     let pull = replace(pure.pull, null);
-    if (pull !== null) nativePull = wrapReadableStart(move(pull));
+    if (pull !== null) {nativePull = wrapReadableStart(move(pull));}
     let cancel = replace(pure.cancel, null);
-    if (cancel !== null) nativeCancel = wrapReadableCancel(move(cancel));
+    if (cancel !== null) {nativeCancel = wrapReadableCancel(move(cancel));}
     if (useStrategy) {
         return nativeReadableStreamCreateWithStrategy(
             move(nativeStart), move(nativePull), move(nativeCancel), highWaterMark
@@ -174,7 +174,7 @@ function createReadableStream(
 
 function forwardAbort(signal: AbortSignal, controller: NativePipeAbort): boolean {
     const reason = signal.reason();
-    if (reason === null) return false;
+    if (reason === null) {return false;}
     nativePipeAbortAbort(controller, reason);
     return true;
 }
@@ -198,8 +198,8 @@ async function pipeToTask(
         await nativePipeTo(source, destination, flags, controller);
         completed = true;
     } finally {
-        if (subscription !== null) subscription.close();
-        if (!completed) nativePipeAbortAbort(controller, "");
+        if (subscription !== null) {subscription.close();}
+        if (!completed) {nativePipeAbortAbort(controller, "");}
     }
 }
 
@@ -210,7 +210,7 @@ async function whileLive(task: owned<Task<void>>, lease: owned<Rc<StreamLifetime
 async function* valuesWhileLive(
     source: owned<AsyncSequence<uint8[]>>, lease: owned<Rc<StreamLifetime>>
 ): AsyncSequence<uint8[]> {
-    for await (const chunk of move(source)) yield move(chunk);
+    for await (const chunk of move(source)) {yield move(chunk);}
 }
 
 export class ReadableStream implements Clone {
@@ -241,13 +241,13 @@ export class ReadableStream implements Clone {
         return new ReadableStream(nativeReadableStreamFromBytes(move(data)));
     }
     values(): AsyncSequence<uint8[]> {
-        if (this.locked()) throw new Error("ERR_STREAM_LOCKED: ReadableStream is locked");
+        if (this.locked()) {throw new Error("ERR_STREAM_LOCKED: ReadableStream is locked");}
         const source = valuesOf(nativeReadableStreamValues(this.handle));
-        if (this.lease === null) return move(source);
+        if (this.lease === null) {return move(source);}
         return valuesWhileLive(move(source), this.lease.clone());
     }
     getReader(): ReadableStreamDefaultReader {
-        if (this.locked()) throw new Error("ERR_STREAM_LOCKED: ReadableStream is locked");
+        if (this.locked()) {throw new Error("ERR_STREAM_LOCKED: ReadableStream is locked");}
         return new ReadableStreamDefaultReader(this.handle.getReader(), this.lease.clone());
     }
     locked(): boolean { return this.handle.locked(); }
@@ -257,7 +257,7 @@ export class ReadableStream implements Clone {
     }
     pipeTo(destination: WritableStream, options: PipeToOptions): Task<void> {
         const task = destination.pipeFrom(this.handle, options);
-        if (this.lease === null) return move(task);
+        if (this.lease === null) {return move(task);}
         return whileLive(move(task), this.lease.clone());
     }
     pipeThrough(transform: TransformStream): ReadableStream {
@@ -266,7 +266,7 @@ export class ReadableStream implements Clone {
     tee(): ReadableStream[] {
         const handles = nativeReadableStreamTee(this.handle);
         let result: ReadableStream[] = [];
-        for (const handle of handles) result.push(new ReadableStream(handle.clone(), this.lease.clone()));
+        for (const handle of handles) {result.push(new ReadableStream(handle.clone(), this.lease.clone()));}
         return move(result);
     }
 }
@@ -313,11 +313,11 @@ function createWritableStream(
     let nativeClose: CloseFn | null = null;
     let nativeAbort: AbortFn | null = null;
     let write = replace(pure.write, null);
-    if (write !== null) nativeWrite = wrapSinkWrite(move(write));
+    if (write !== null) {nativeWrite = wrapSinkWrite(move(write));}
     let close = replace(pure.close, null);
-    if (close !== null) nativeClose = wrapSinkClose(move(close));
+    if (close !== null) {nativeClose = wrapSinkClose(move(close));}
     let abort = replace(pure.abort, null);
-    if (abort !== null) nativeAbort = wrapSinkAbort(move(abort));
+    if (abort !== null) {nativeAbort = wrapSinkAbort(move(abort));}
     if (useStrategy) {
         return nativeWritableStreamCreateWithStrategy(
             move(nativeWrite), move(nativeClose), move(nativeAbort), highWaterMark
@@ -344,7 +344,7 @@ export class WritableStream implements Clone {
         this.handle = createWritableStream(move(sink), true, strategy.highWaterMark);
     }
     getWriter(): WritableStreamDefaultWriter {
-        if (this.locked()) throw new Error("ERR_STREAM_LOCKED: WritableStream is locked");
+        if (this.locked()) {throw new Error("ERR_STREAM_LOCKED: WritableStream is locked");}
         return new WritableStreamDefaultWriter(this.handle.getWriter());
     }
     locked(): boolean { return this.handle.locked(); }
@@ -391,11 +391,11 @@ function createTransformStream(
     let nativeTransform: TransformTransform | null = null;
     let nativeFlush: TransformFlush | null = null;
     let start = replace(pure.start, null);
-    if (start !== null) nativeStart = wrapTransformStart(move(start));
+    if (start !== null) {nativeStart = wrapTransformStart(move(start));}
     let transform = replace(pure.transform, null);
-    if (transform !== null) nativeTransform = wrapTransformTransform(move(transform));
+    if (transform !== null) {nativeTransform = wrapTransformTransform(move(transform));}
     let flush = replace(pure.flush, null);
-    if (flush !== null) nativeFlush = wrapTransformFlush(move(flush));
+    if (flush !== null) {nativeFlush = wrapTransformFlush(move(flush));}
     if (useStrategies) {
         return nativeTransformStreamCreateWithStrategies(
             move(nativeStart), move(nativeTransform), move(nativeFlush),
@@ -456,7 +456,7 @@ export class DecompressionStream implements Clone {
 }
 
 function readInt64OrNull(item: string | null): int64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return int64From(item);
 }
 

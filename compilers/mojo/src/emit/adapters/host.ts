@@ -110,7 +110,7 @@ export function writeHost(link: mut<Link>, id: ExternalId, plan: FailurePlan, fa
         inputs.append(reference(link.tree, name));
     }
     const host = onlyArm(link.program, plan.detail);
-    if (host === null) throw new Error("Expected a checked optional host detail");
+    if (host === null) {throw new Error("Expected a checked optional host detail");}
     const binding = link.instance(plan.factory);
     const factory = reference(link.tree, binding);
     let statements = new IdList<Statement>();

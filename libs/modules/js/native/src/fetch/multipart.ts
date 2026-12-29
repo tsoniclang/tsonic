@@ -28,16 +28,16 @@ function addField(parts: mut<uint8[][]>, item: Field): void {
 }
 
 function matches(bytes: Slice<uint8>, at: uint32, needle: Slice<uint8>): boolean {
-    if (at > bytes.len() || needle.len() > bytes.len() - at) return false;
+    if (at > bytes.len() || needle.len() > bytes.len() - at) {return false;}
     for (let i: uint32 = 0; i < needle.len(); i += 1) {
-        if (bytes[at + i] !== needle[i]) return false;
+        if (bytes[at + i] !== needle[i]) {return false;}
     }
     return true;
 }
 
 function find(bytes: Slice<uint8>, needle: Slice<uint8>, start: uint32): uint32 | null {
     for (let i = start; i < bytes.len(); i += 1) {
-        if (matches(bytes, i, needle)) return i;
+        if (matches(bytes, i, needle)) {return i;}
     }
     return null;
 }
@@ -54,7 +54,7 @@ function boundaryFor(parts: uint8[][]): string {
                 break;
             }
         }
-        if (!collision) return boundary;
+        if (!collision) {return boundary;}
         suffix += 1;
     }
 }
@@ -74,7 +74,7 @@ export class Multipart {
         }
         const boundary = boundaryFor(parts);
         const start = ("--" + boundary + "\r\n").toBytes();
-        for (const index of positions) parts[index] = [...start];
+        for (const index of positions) {parts[index] = [...start];}
         parts.push(("--" + boundary + "--\r\n").toBytes());
         this.bytes = joinBytes(parts);
         this.type = "multipart/form-data; boundary=" + boundary;
@@ -87,32 +87,32 @@ function invalid(): never {
 
 function parameterValue(item: string, key: string): string | null {
     const start = item.textFind("=");
-    if (start === null || item.slice(item.textStart(), start).trim().toLowercase() !== key) return null;
+    if (start === null || item.slice(item.textStart(), start).trim().toLowercase() !== key) {return null;}
     const content = item.slice(start.next() ?? item.textEnd()).trim();
-    if (!content.startsWith("\"")) return content;
+    if (!content.startsWith("\"")) {return content;}
     const end = content.textEnd().previous();
-    if (!content.endsWith("\"") || end === null || end.compare(content.textStart()) === 0) invalid();
+    if (!content.endsWith("\"") || end === null || end.compare(content.textStart()) === 0) {invalid();}
     return content.slice(content.textStart().next() ?? content.textEnd(), end);
 }
 
 function parameter(field: string, key: string): string | null {
     const first = field.textFind(";");
-    if (first === null) return null;
+    if (first === null) {return null;}
     let start = first.next() ?? field.textEnd();
     let at = start;
     let quoted = false;
     while (at.compare(field.textEnd()) !== 0) {
         const code = at.code() ?? 0;
         const next = at.next() ?? field.textEnd();
-        if (code === 34) quoted = !quoted;
+        if (code === 34) {quoted = !quoted;}
         if (!quoted && code === 59) {
             const value = parameterValue(field.slice(start, at), key);
-            if (value !== null) return value;
+            if (value !== null) {return value;}
             start = next;
         }
         at = next;
     }
-    if (quoted) invalid();
+    if (quoted) {invalid();}
     return parameterValue(field.slice(start), key);
 }
 
@@ -125,18 +125,18 @@ function addPart(form: mut<FormData>, head: string, bytes: Slice<uint8>): void {
     let media = "application/octet-stream";
     for (const line of head.split("\r\n")) {
         const colon = line.textFind(":");
-        if (colon === null) invalid();
+        if (colon === null) {invalid();}
         const name = line.slice(line.textStart(), colon).toLowercase();
         const field = line.slice(colon.next() ?? line.textEnd()).trim();
-        if (name === "content-disposition") disposition = field;
-        else if (name === "content-type") media = field;
+        if (name === "content-disposition") {disposition = field;}
+        else if (name === "content-type") {media = field;}
     }
-    if (disposition.split(";")[0].trim().toLowercase() !== "form-data") invalid();
+    if (disposition.split(";")[0].trim().toLowercase() !== "form-data") {invalid();}
     const name = parameter(disposition, "name");
-    if (name === null) invalid();
+    if (name === null) {invalid();}
     const filename = parameter(disposition, "filename");
-    if (filename === null) form.append(unescapeName(name), decodeUtf8(bytes));
-    else form.append(unescapeName(name), new Blob(bytes, media), unescapeName(filename));
+    if (filename === null) {form.append(unescapeName(name), decodeUtf8(bytes));}
+    else {form.append(unescapeName(name), new Blob(bytes, media), unescapeName(filename));}
 }
 
 function readMultipart(data: Slice<uint8>, boundary: string): FormData {
@@ -146,17 +146,17 @@ function readMultipart(data: Slice<uint8>, boundary: string): FormData {
     const close: uint8[] = [45, 45];
     const blank: uint8[] = [13, 10, 13, 10];
     let form = new FormData();
-    if (!matches(data, 0, marker)) invalid();
+    if (!matches(data, 0, marker)) {invalid();}
     let cursor = marker.len();
     while (!matches(data, cursor, close)) {
-        if (!matches(data, cursor, newline)) invalid();
+        if (!matches(data, cursor, newline)) {invalid();}
         cursor += 2;
         const end = find(data, blank, cursor);
-        if (end === null) invalid();
+        if (end === null) {invalid();}
         const head = decodeUtf8(data.slice(cursor, end));
         const body = end + 4;
         const stop = find(data, next, body);
-        if (stop === null) invalid();
+        if (stop === null) {invalid();}
         addPart(form, head, data.slice(body, stop));
         cursor = stop + next.len();
     }
@@ -168,11 +168,11 @@ export function parseForm(data: Slice<uint8>, type: string): FormData {
     if (media === "application/x-www-form-urlencoded") {
         let form = new FormData();
         const params = new URLSearchParams(decodeUtf8(data));
-        for (const entry of params.entries()) form.append(entry.name, entry.value);
+        for (const entry of params.entries()) {form.append(entry.name, entry.value);}
         return move(form);
     }
-    if (media !== "multipart/form-data") invalid();
+    if (media !== "multipart/form-data") {invalid();}
     const boundary = parameter(type, "boundary");
-    if (boundary === null || boundary === "") invalid();
+    if (boundary === null || boundary === "") {invalid();}
     return readMultipart(data, boundary);
 }

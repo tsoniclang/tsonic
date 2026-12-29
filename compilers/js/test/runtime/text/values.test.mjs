@@ -22,9 +22,9 @@ test("a list of bytes does what an array of numbers does", () => {
     for (let step = 0; step < 20_000; step += 1) {
         const value = next(256), pick = next(23);
         if (pick < 10) { list.addByte(bytes, value); model.push(value); }
-        else if (pick < 13) assert.equal(list.popByte(bytes), model.pop() ?? null);
+        else if (pick < 13) {assert.equal(list.popByte(bytes), model.pop() ?? null);}
         else if (pick < 16 && model.length > 0) { const index = next(model.length); assert.equal(list.removeByte(bytes, index), model.splice(index, 1)[0]); }
-        else if (pick === 16) list.reserveBytes(bytes, next(300));
+        else if (pick === 16) {list.reserveBytes(bytes, next(300));}
         else if (pick === 17) { const count = next(200); list.resizeBytes(bytes, count, value); model = Array.from({ length: count }, (_, index) => model[index] ?? value); }
         else if (pick === 18) { const index = next(model.length + 1); list.insertByte(bytes, index, value); model.splice(index, 0, value); }
         else if (pick === 19) {
@@ -32,7 +32,7 @@ test("a list of bytes does what an array of numbers does", () => {
             list.appendBytes(bytes, more, start, count);
             model.push(...more.subarray(start, start + count));
         } else if (pick === 20 && next(20) === 0) { list.clearBytes(bytes); model = []; }
-        if (step % 50 === 0) assert.deepEqual([...bytes.data.subarray(0, bytes.count)], model);
+        if (step % 50 === 0) {assert.deepEqual([...bytes.data.subarray(0, bytes.count)], model);}
         assert.equal(bytes.count, model.length);
     }
     assert.throws(() => list.resizeBytes(bytes, 2 ** 53, 0), RangeError);
@@ -77,9 +77,9 @@ test("equal exchange indices are checked and cause no writes", () => {
 });
 
 test("a reversed part reports order even with out-of-range endpoints", () => {
-    for (const [from, to] of [[0, 0], [0, 4], [4, 4], [2, 3]]) checkPart(4, from, to, ...at);
-    for (const [from, to] of [[0, 5], [5, 5]]) fails("Bounds", () => checkPart(4, from, to, ...at));
-    for (const [from, to] of [[3, 2], [4, 1], [6, 5], [5, 4]]) fails("Order", () => checkPart(4, from, to, ...at));
+    for (const [from, to] of [[0, 0], [0, 4], [4, 4], [2, 3]]) {checkPart(4, from, to, ...at);}
+    for (const [from, to] of [[0, 5], [5, 5]]) {fails("Bounds", () => checkPart(4, from, to, ...at));}
+    for (const [from, to] of [[3, 2], [4, 1], [6, 5], [5, 4]]) {fails("Order", () => checkPart(4, from, to, ...at));}
 });
 
 // The number of a pattern of bits, and the nearest float32 to digits * 10^scale by exact arithmetic.
@@ -96,7 +96,7 @@ function nearest(digits, scale) {
     // The largest float32 that is not above the number.
     while (high - low > 1) {
         const middle = (low + high) >>> 1, [a, b] = exact(single(middle));
-        if (a * bottom <= top * b) low = middle; else high = middle;
+        if (a * bottom <= top * b) {low = middle;} else {high = middle;}
     }
     const [a, b] = exact(single(low)), [c, d] = high === 0x7f800000 ? [2n ** 128n, 1n] : exact(single(high)), below = (top * b - a * bottom) * d, above = (c * bottom - top * d) * b;
     return single(below < above || (below === above && low % 2 === 0) ? low : high);
@@ -109,23 +109,23 @@ test("a float32 is written with the fewest digits", () => {
         assert.equal(Math.fround(Number(shown)), value, shown);
         const plain = all.replace(/^0+/, "").replace(/0+$/, ""), count = plain.length;
         assert.equal(shown, shortestText("single", value));
-        if (count === 1) return;
+        if (count === 1) {return;}
         // No text with one digit less gives this number.
         const [, head, tail = "", power] = /^(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(value.toExponential(20)), cut = BigInt((head + tail).slice(0, count - 1)), scale = Number(power) - (count - 2);
-        for (const by of [-1n, 0n, 1n, 2n]) if (cut + by > 0n) assert.notEqual(nearest(cut + by, scale), value, shown);
+        for (const by of [-1n, 0n, 1n, 2n]) {if (cut + by > 0n) {assert.notEqual(nearest(cut + by, scale), value, shown);}}
     };
     for (let step = 0; step < 1_500; step += 1) { check(single(1 + next(0x7f7fffff))); check(single(0x3a000000 + next(0x10000000))); check(Math.fround(next(100_000) / 1000)); }
-    for (let power = 0; power < 255; power += 1) check(single(Math.max(1, power << 23)));
-    for (let power = 0; power < 23; power += 1) check(single(1 << power));
+    for (let power = 0; power < 255; power += 1) {check(single(Math.max(1, power << 23)));}
+    for (let power = 0; power < 23; power += 1) {check(single(1 << power));}
     // In the middle between two texts with equally many digits.
     const middle = [...halves("single", 40)];
     assert.ok(middle.length > 1_000);
-    for (const value of middle) for (const signed of [value, -value]) assert.equal(text.showSingle(signed), shortestText("single", signed));
+    for (const value of middle) {for (const signed of [value, -value]) {assert.equal(text.showSingle(signed), shortestText("single", signed));}}
     for (let step = 0; step < 100_000; step += 1) {
         const value = single(next(0x7f800000));
-        if (value !== 0) assert.equal(text.showSingle(value), shortestText("single", value));
+        if (value !== 0) {assert.equal(text.showSingle(value), shortestText("single", value));}
     }
-    for (const value of halves("double", 40)) assert.equal(text.showDouble(value), shortestText("double", value));
+    for (const value of halves("double", 40)) {assert.equal(text.showDouble(value), shortestText("double", value));}
     assert.deepEqual([0, -0, 0.1, NaN, -Infinity].map(value => text.showSingle(Math.fround(value))), ["0", "-0", "0.1", "NaN", "-Infinity"]);
     assert.deepEqual([-0, 1e21, 0.1].map(text.showDouble), ["-0", "1e+21", "0.1"]);
 });
@@ -150,8 +150,8 @@ test("the shortest decimal of each finite 16-bit value selects its original bits
     for (let word = 0; word < 65536; word++) {
         view.setUint16(0, word);
         const a = view.getFloat16(0), b = expandBFloat(word);
-        if (Number.isFinite(a)) assert.equal(Math.f16round(Number(text.showHalf(a))), a);
-        if (Number.isFinite(b)) assert.equal(roundBFloat(Number(text.showBFloat(b))), b);
+        if (Number.isFinite(a)) {assert.equal(Math.f16round(Number(text.showHalf(a))), a);}
+        if (Number.isFinite(b)) {assert.equal(roundBFloat(Number(text.showBFloat(b))), b);}
     }
 });
 
@@ -170,6 +170,6 @@ test("a unique byte list copies only the occupied prefix on geometric growth", (
         }
         assert.ok(copied <= 2 * n);
         assert.equal(bytes.count, n);
-        for (let i = 0; i < n; i++) assert.equal(bytes.data[i], i & 255);
+        for (let i = 0; i < n; i++) {assert.equal(bytes.data[i], i & 255);}
     }
 });

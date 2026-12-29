@@ -45,8 +45,8 @@ test("only the shipped row 22 helper returns the acknowledged element", () => {
 
 test("only the signed Mojo rows can admit an unchecked operation", async () => {
     const path = process.env.TSONIC_MOJO_EXCEPTIONS;
-    if (process.env.TSONIC_MOJO_RELEASE) assert.ok(path, "supply the signed exception table");
-    if (path) assert.ok(exceptionsMatch(await readFile(path, "utf8")));
+    if (process.env.TSONIC_MOJO_RELEASE) {assert.ok(path, "supply the signed exception table");}
+    if (path) {assert.ok(exceptionsMatch(await readFile(path, "utf8")));}
     assert.ok(!exceptionsMatch("| Mojo | row 99: anything |"));
 });
 

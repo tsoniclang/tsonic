@@ -33,7 +33,7 @@ test("explicit JavaScript sources report missing or malformed files at the impor
         ["export const n = 1;", "export const n: ;", /tool\.d\.ts/],
     ]) {
         const cwd = sandbox({ "main.ts": 'import { n } from "./tool.js"; export function main(): void { if (n === 0.0) throw new Error("zero"); }', "tool.js": code });
-        if (declaration !== null) write(cwd, "tool.d.ts", declaration);
+        if (declaration !== null) {write(cwd, "tool.d.ts", declaration);}
         const { stderr } = build(cwd, {}, 1);
         assert.match(stderr, /main\.ts/);
         assert.match(stderr, problem);

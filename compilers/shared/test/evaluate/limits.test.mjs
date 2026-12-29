@@ -20,7 +20,7 @@ function cost(write) {
 const point = program => program.record("Point", { x: program.int32, y: program.int32 });
 const made = (code, type) => {
     const it = code.begin(code.temporary(type));
-    for (const at of [0, 1]) code.writeConstant([it, field(at, code.program.int32)], code.program.number(at));
+    for (const at of [0, 1]) {code.writeConstant([it, field(at, code.program.int32)], code.program.number(at));}
     code.complete(it);
     return it;
 };
@@ -60,7 +60,7 @@ function valueActionCases() {
         "elements that are written": [(code, program) => {
             const type = program.array(program.int32, 1_000_000), it = code.fill(code.temporary(type)), at = code.local(program.uint32);
             code.writeConstant([at], program.number(5, "uint32"));
-            for (const _ of [1, 2]) code.writeConstant([it, element(at, program.int32)], program.number(5));
+            for (const _ of [1, 2]) {code.writeConstant([it, element(at, program.int32)], program.number(5));}
             code.copy(code.temporary(program.int32), [it, element(at, program.int32)]);
             code.copy(code.temporary(type), [it]);
         }, 6 + 1, 48 + 32 + 48 + 32],
@@ -97,7 +97,7 @@ function flowActionCases() {
         }, 1 + 3, 64 + 16 * 3],
         "a closure": [(code, program) => {
             const type = program.callable([]), body = program.code(), slots = [1, 2].map(() => { const it = code.local(program.int32); code.writeConstant([it], program.number(1)); return it; });
-            for (const _ of slots) body.captured(program.int32);
+            for (const _ of slots) {body.captured(program.int32);}
             code.close(code.temporary(type), body.doneClosure(), slots.map(it => [code.copy(code.temporary(program.int32), [it]), [it]]));
         }, 5, 32 + 32],
         "an error": [(code, program) => { const type = program.failure(); code.raise(code.builtIn("error", type, [{ constant: program.textValue("x") }], code.temporary(type))); }, 2, errorSlot + 32 + 8],
@@ -106,7 +106,7 @@ function flowActionCases() {
             const type = closing(program), pair = program.record("Pair", { first: type, second: type }), it = code.temporary(pair);
             program.cleanup(pair, [[1, type], [0, type]]);
             code.begin(it);
-            for (const at of [0, 1]) code.write([it, field(at, type)], closed(code, type));
+            for (const at of [0, 1]) {code.write([it, field(at, type)], closed(code, type));}
             code.complete(it);
         }, 10 + 1 + 2 * 3, 64 + 2 * (48 + 80)],
         "releases of elements": [(code, program) => {
@@ -149,7 +149,7 @@ test("each scalar operation costs one step before Leave", () => {
         (code, p) => code.compare(code.temporary(p.truth), "equal", 1, 2),
         (code, p) => code.negate(code.temporary(p.truth), { constant: p.truthValue(true) }),
         (code, p) => code.bound(index(p, 0), index(p, 1)),
-    ]) exactSteps(2, write);
+    ]) {exactSteps(2, write);}
 });
 
 test("a loop that only copies and computes numbers spends no bytes beyond its frame", () => {
@@ -188,17 +188,17 @@ test("an owned capture with no cleanup still costs one step at release", () => {
 
 test("only an active union cleanup arm costs a step", () => {
     // Widen, Leave, RunEnd. The owner adds three construction operations, its arm, hook and hook return.
-    for (const active of [false, true]) exactSteps(active ? 9 : 3, (code, program) => {
+    for (const active of [false, true]) {exactSteps(active ? 9 : 3, (code, program) => {
         const owner = closing(program), type = program.union(owner, program.int32);
         program.cleanup(type, [["arm", owner]]);
         code.widen(code.temporary(type), active ? owner : program.int32, active ? closed(code, owner) : { constant: program.number(2) });
-    });
+    });}
 });
 
 // An owner of a class without a hook has a plain release at the end. This is one step.
 test("each action has its cost", () => {
     const cases = { ...valueActionCases(), ...flowActionCases() };
-    for (const [name, [write, steps, bytes]] of Object.entries(cases)) assert.deepEqual(cost(write).slice(0, 2), [steps, bytes], name);
+    for (const [name, [write, steps, bytes]] of Object.entries(cases)) {assert.deepEqual(cost(write).slice(0, 2), [steps, bytes], name);}
 });
 
 // Uses everything that costs something. Gives a function that evaluates it once more.
@@ -255,8 +255,8 @@ test("the exact amount is enough, and one less is refused with the resource and 
         assert.equal(evaluation.trail().length, { steps: 1, frames: 6, bytes: 2 }[name], name);
         const [spent, active, allocated] = evaluation.used();
         assert.equal(active, 0);
-        if (name === "steps") assert.ok(spent <= less.steps && spent + evaluation.requested() > less.steps);
-        if (name === "bytes") assert.ok(allocated <= less.bytes && allocated + evaluation.requested() > less.bytes);
+        if (name === "steps") {assert.ok(spent <= less.steps && spent + evaluation.requested() > less.steps);}
+        if (name === "bytes") {assert.ok(allocated <= less.bytes && allocated + evaluation.requested() > less.bytes);}
     }
 });
 
@@ -349,7 +349,7 @@ test("making the constant of a result has a cost and a limit", () => {
 test("the constant of a filled array costs only the written elements", () => {
     const make = limits => {
         const program = new Program(), type = program.array(program.int32, 100), code = program.code(), out = code.output(type), it = code.fill(code.temporary(type));
-        for (const at of [3, 70]) code.writeConstant([it, ["constant", program.number(at, "uint32"), program.int32]], program.number(at));
+        for (const at of [3, 70]) {code.writeConstant([it, ["constant", program.number(at, "uint32"), program.int32]], program.number(at));}
         code.leave(out, it);
         return program.evaluate(code.done("start", out), limits);
     };

@@ -29,7 +29,7 @@ export class Connections {
 
     leave(): void {
         this.count.store(this.count.load() - 1);
-        if (this.count.load() === 0) this.changed.wake();
+        if (this.count.load() === 0) {this.changed.wake();}
     }
 }
 
@@ -76,21 +76,21 @@ export class Wire {
     }
 
     remember(error: Error): void {
-        if (this.destroyed.load()) return;
+        if (this.destroyed.load()) {return;}
         let guard = this.failure.lock();
-        if (guard.value === null) guard.value = error.message.clone();
+        if (guard.value === null) {guard.value = error.message.clone();}
     }
 
     finish(): void {
-        if (this.destroyed.load()) return;
+        if (this.destroyed.load()) {return;}
         this.destroyed.store(true);
         this.online.store(false);
         this.connection.abort();
         this.changed.wake();
-        if (this.accepted !== null) this.accepted.value.leave();
+        if (this.accepted !== null) {this.accepted.value.leave();}
         let guard = this.timer.lock();
         const previous = replace(guard.value, null);
-        if (previous !== null) previous.cancel();
+        if (previous !== null) {previous.cancel();}
     }
 
     decode(data: Slice<uint8>): string {
@@ -105,18 +105,18 @@ export class Wire {
 
     pause(value: boolean): void {
         this.paused.store(value);
-        if (!value) this.changed.wake();
+        if (!value) {this.changed.wake();}
     }
 
     address(peer: boolean): AddressInfo | null {
-        if (!this.online.load()) return null;
+        if (!this.online.load()) {return null;}
         const address = socketName(this.connection.socket(), peer);
-        if (address.family === 0) return null;
+        if (address.family === 0) {return null;}
         return info(address);
     }
 
     reset(): void {
-        if (!this.online.load()) return;
+        if (!this.online.load()) {return;}
         const socket = this.connection.socket();
         if (socketName(socket, false).family === 0) {
             throw new Error("ERR_INVALID_HANDLE_TYPE: Cannot reset a local socket");
@@ -150,10 +150,10 @@ export class Endpoint {
     }
 
     finish(wire: Rc<Wire>, failed: boolean): void {
-        if (wire.value.destroyed.load()) return;
+        if (wire.value.destroyed.load()) {return;}
         wire.value.finish();
         for (const entry of this.closed.snapshot()) {
-            if (entry.value.id.load() !== 0) entry.value.handler(failed);
+            if (entry.value.id.load() !== 0) {entry.value.handler(failed);}
         }
     }
 
@@ -165,7 +165,7 @@ export class Endpoint {
 
 function fail(owner: Weak<Endpoint>, wire: Rc<Wire>, error: Error): void {
     const endpoint = owner.upgrade();
-    if (endpoint === null) return;
+    if (endpoint === null) {return;}
     wire.value.remember(error);
     try { emitError(endpoint.value.errors, error); }
     finally { endpoint.value.finish(wire, true); }
@@ -173,7 +173,7 @@ function fail(owner: Weak<Endpoint>, wire: Rc<Wire>, error: Error): void {
 
 function fire(endpoint: Rc<Endpoint>, wire: Rc<Wire>, list: Listeners<Callback>): void {
     for (const entry of list.snapshot()) {
-        if (entry.value.id.load() === 0) continue;
+        if (entry.value.id.load() === 0) {continue;}
         const errors = endpoint.value.errors.clone();
         const owner = endpoint.downgrade();
         const affected = wire.downgrade();
@@ -181,11 +181,11 @@ function fire(endpoint: Rc<Endpoint>, wire: Rc<Wire>, list: Listeners<Callback>)
             const task = entry.value.handler();
             dispatch(move(task), move((error: Error): void => {
                 const active = affected.upgrade();
-                if (active !== null) active.value.remember(error);
+                if (active !== null) {active.value.remember(error);}
                 try { emitError(errors, error); }
                 finally {
                     const live = owner.upgrade();
-                    if (live !== null && active !== null) live.value.finish(active, true);
+                    if (live !== null && active !== null) {live.value.finish(active, true);}
                 }
             }));
         } catch (error) {
@@ -198,14 +198,14 @@ function fire(endpoint: Rc<Endpoint>, wire: Rc<Wire>, list: Listeners<Callback>)
 
 function deadline(owner: Weak<Endpoint>, wire: Weak<Wire>): void {
     const active = wire.upgrade();
-    if (active === null || active.value.destroyed.load()) return;
+    if (active === null || active.value.destroyed.load()) {return;}
     const endpoint = owner.upgrade();
-    if (endpoint !== null) fire(endpoint, active, endpoint.value.timeout);
+    if (endpoint !== null) {fire(endpoint, active, endpoint.value.timeout);}
 }
 
 function touch(owner: Weak<Endpoint>, wire: Rc<Wire>, replaceTimer: boolean): void {
     const delay = wire.value.delay.load();
-    if (!replaceTimer && delay === 0) return;
+    if (!replaceTimer && delay === 0) {return;}
     let guard = wire.value.timer.lock();
     if (guard.value !== null) {
         if (!replaceTimer && !guard.value.isClosed()) {
@@ -215,7 +215,7 @@ function touch(owner: Weak<Endpoint>, wire: Rc<Wire>, replaceTimer: boolean): vo
         guard.value.cancel();
         guard.value = null;
     }
-    if (delay === 0 || wire.value.destroyed.load()) return;
+    if (delay === 0 || wire.value.destroyed.load()) {return;}
     const source = owner.clone();
     const state = wire.downgrade();
     guard.value = setTimeout(move((): void => { deadline(source, state); }), delay);
@@ -223,10 +223,10 @@ function touch(owner: Weak<Endpoint>, wire: Rc<Wire>, replaceTimer: boolean): vo
 
 function begin(endpoint: Weak<Endpoint>, reconnect: boolean): Rc<Wire> {
     const live = endpoint.upgrade();
-    if (live === null) throw new Error(destroyedMessage());
+    if (live === null) {throw new Error(destroyedMessage());}
     let guard = live.value.current.lock();
     if (reconnect) {
-        if (!guard.value.value.destroyed.load()) throw new Error("EISCONN: Socket is already connected");
+        if (!guard.value.value.destroyed.load()) {throw new Error("EISCONN: Socket is already connected");}
         guard.value = new Rc<Wire>(new Wire(new Connection(), null, false, false));
     }
     return guard.value.clone();
@@ -239,34 +239,34 @@ async function dial(
     try {
         await wire.value.connection.connect(destination.addresses(), destination.limit, destination.local);
         const socket = wire.value.connection.socket();
-        if (socketName(socket, false).family !== 0) configure(socket, new NoDelay(true));
+        if (socketName(socket, false).family !== 0) {configure(socket, new NoDelay(true));}
         wire.value.online.store(true);
     } catch (error) {
         fail(owner, wire, error);
         throw move(error);
     }
     const live = owner.upgrade();
-    if (live !== null) fire(live, wire, live.value.connected);
+    if (live !== null) {fire(live, wire, live.value.connected);}
 }
 
 function finish(owner: Weak<Endpoint>, wire: Rc<Wire>): void {
     const endpoint = owner.upgrade();
-    if (endpoint !== null) endpoint.value.finish(wire, false);
+    if (endpoint !== null) {endpoint.value.finish(wire, false);}
 }
 
 async function read(
     owner: owned<Weak<Endpoint>>, wire: owned<Rc<Wire>>, endOnClose: boolean
 ): Task<uint8[] | null> {
-    if (wire.value.reading.load()) throw new Error(busyReadMessage());
-    if (wire.value.eof.load()) return null;
-    if (wire.value.destroyed.load()) throw new Error(destroyedMessage());
+    if (wire.value.reading.load()) {throw new Error(busyReadMessage());}
+    if (wire.value.eof.load()) {return null;}
+    if (wire.value.destroyed.load()) {throw new Error(destroyedMessage());}
     wire.value.reading.store(true);
     try {
-        while (wire.value.paused.load() && !wire.value.destroyed.load()) await wire.value.changed.next();
+        while (wire.value.paused.load() && !wire.value.destroyed.load()) {await wire.value.changed.next();}
         const data = await wire.value.connection.read(65536);
-        while (wire.value.paused.load() && !wire.value.destroyed.load()) await wire.value.changed.next();
+        while (wire.value.paused.load() && !wire.value.destroyed.load()) {await wire.value.changed.next();}
         if (wire.value.destroyed.load()) {
-            if (endOnClose) return null;
+            if (endOnClose) {return null;}
             throw new Error(prematureCloseMessage());
         }
         if (data === null) {
@@ -276,12 +276,12 @@ async function read(
                 await wire.value.connection.end();
                 wire.value.sent.store(true);
             }
-            if (wire.value.sent.load()) finish(owner, wire);
-        } else touch(owner, wire, false);
+            if (wire.value.sent.load()) {finish(owner, wire);}
+        } else {touch(owner, wire, false);}
         return move(data);
     } catch (error) {
         if (wire.value.destroyed.load()) {
-            if (endOnClose) return null;
+            if (endOnClose) {return null;}
             throw new Error(prematureCloseMessage());
         }
         fail(owner, wire, error);
@@ -299,28 +299,28 @@ async function readText(owner: owned<Weak<Endpoint>>, wire: owned<Rc<Wire>>): Ta
             return text.isEmpty() ? null : text;
         }
         const text = wire.value.decode(bytes);
-        if (!text.isEmpty()) return text;
+        if (!text.isEmpty()) {return text;}
     }
 }
 
 async function send(
     owner: owned<Weak<Endpoint>>, wire: owned<Rc<Wire>>, data: owned<uint8[] | null>, end: boolean
 ): Task<void> {
-    if (wire.value.destroyed.load()) throw new Error(destroyedMessage());
-    if (wire.value.ended.load()) throw new Error("ERR_STREAM_WRITE_AFTER_END: Output already ended");
-    if (end) wire.value.ended.store(true);
+    if (wire.value.destroyed.load()) {throw new Error(destroyedMessage());}
+    if (wire.value.ended.load()) {throw new Error("ERR_STREAM_WRITE_AFTER_END: Output already ended");}
+    if (end) {wire.value.ended.store(true);}
     const count: uint64 = data === null ? 0 : uint64(data.len());
     const total = wire.value.queued.load() + count;
     wire.value.queued.store(total);
-    if (total !== 0 && total >= wire.value.highWater) wire.value.draining.store(true);
+    if (total !== 0 && total >= wire.value.highWater) {wire.value.draining.store(true);}
     try {
-        if (data !== null) await wire.value.connection.write(move(data));
+        if (data !== null) {await wire.value.connection.write(move(data));}
         if (end) {
             await wire.value.connection.end();
             wire.value.sent.store(true);
         }
     } catch (error) {
-        if (wire.value.destroyed.load()) throw new Error(prematureCloseMessage());
+        if (wire.value.destroyed.load()) {throw new Error(prematureCloseMessage());}
         fail(owner, wire, error);
         throw move(error);
     } finally {
@@ -330,16 +330,16 @@ async function send(
     if (!wire.value.ended.load() && wire.value.queued.load() === 0 && wire.value.draining.load()) {
         wire.value.draining.store(false);
         const live = owner.upgrade();
-        if (live !== null) fire(live, wire, live.value.drain);
+        if (live !== null) {fire(live, wire, live.value.drain);}
     }
-    if (end && wire.value.eof.load()) finish(owner, wire);
+    if (end && wire.value.eof.load()) {finish(owner, wire);}
 }
 
 async function complete(wire: owned<Rc<Wire>>): Task<void> {
-    while (!wire.value.destroyed.load()) await wire.value.changed.next();
+    while (!wire.value.destroyed.load()) {await wire.value.changed.next();}
     let guard = wire.value.failure.lock();
-    if (guard.value !== null) throw new Error(guard.value.clone());
-    if (!wire.value.eof.load() || !wire.value.sent.load()) throw new Error(prematureCloseMessage());
+    if (guard.value !== null) {throw new Error(guard.value.clone());}
+    if (!wire.value.eof.load() || !wire.value.sent.load()) {throw new Error(prematureCloseMessage());}
 }
 
 export class SocketHandle implements Clone {
@@ -381,11 +381,11 @@ export class SocketHandle implements Clone {
     }
     noDelay(value: boolean): void {
         const wire = this.wire();
-        if (wire.value.online.load()) configure(wire.value.connection.socket(), new NoDelay(value));
+        if (wire.value.online.load()) {configure(wire.value.connection.socket(), new NoDelay(value));}
     }
     keepAlive(enable: boolean, delay: uint32): void {
         const wire = this.wire();
-        if (wire.value.online.load()) configure(wire.value.connection.socket(), new KeepAlive(enable, delay));
+        if (wire.value.online.load()) {configure(wire.value.connection.socket(), new KeepAlive(enable, delay));}
     }
 }
 
@@ -401,6 +401,6 @@ export async function* socketValues(handle: owned<SocketHandle>): AsyncSequence<
             yield move(data);
         }
     } finally {
-        if (!ended) handle.close();
+        if (!ended) {handle.close();}
     }
 }

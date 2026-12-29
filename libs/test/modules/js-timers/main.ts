@@ -3,7 +3,7 @@ import { Timer, queueMicrotask, setImmediate, setInterval, setTimeout } from "js
 export function main(): void {
     const timer = setTimeout(move((): void => {}), 500);
     timer.unref();
-    if (timer.hasRef()) throw new Error("unref");
+    if (timer.hasRef()) {throw new Error("unref");}
     timer.ref();
     timer.refresh();
     timer.cancel();
@@ -11,7 +11,7 @@ export function main(): void {
     repeat.cancel();
     const soon = setImmediate(move((): void => {}));
     soon.cancel();
-    if (!timer.cancelled() || !repeat.isClosed() || !soon.cancelled()) throw new Error("cancel");
+    if (!timer.cancelled() || !repeat.isClosed() || !soon.cancelled()) {throw new Error("cancel");}
     queueMicrotask(move((): void => {}));
 }
 

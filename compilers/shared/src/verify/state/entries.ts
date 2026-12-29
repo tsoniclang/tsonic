@@ -113,7 +113,7 @@ export class Reach {
 
 export function addEnd(ends: mut<List<Reached>>, row: Reached): void {
     for (let position: uint32 = 0; position < rowCount(ends); position += 1) {
-        if (rowAt(ends, position).same(row)) return;
+        if (rowAt(ends, position).same(row)) {return;}
     }
     appendRow(ends, row);
 }

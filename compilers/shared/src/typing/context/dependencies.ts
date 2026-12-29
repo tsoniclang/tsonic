@@ -72,7 +72,7 @@ export class Outcome {
     selects(other: Outcome): boolean {
         const left = this.signature;
         const right = other.signature;
-        if (left === null || right === null) return left === null && right === null && this.selected.same(other.selected);
+        if (left === null || right === null) {return left === null && right === null && this.selected.same(other.selected);}
         return this.selected.same(other.selected) && left.same(right);
     }
 
@@ -84,8 +84,8 @@ export class Outcome {
     ends(low: boolean): boolean { return low ? !this.returns : this.stops; }
 
     varies(): boolean {
-        if (this.returns && this.stops) return true;
-        for (let i: uint32 = 0; i < rowCount(this.inputs); i += 1) if (rowAt(this.inputs, i).varies()) return true;
+        if (this.returns && this.stops) {return true;}
+        for (let i: uint32 = 0; i < rowCount(this.inputs); i += 1) {if (rowAt(this.inputs, i).varies()) {return true;}}
         return false;
     }
 }
@@ -117,9 +117,9 @@ class Choice {
     change(input: uint32, low: boolean): Influence {
         const high: borrow<Outcome | null> = this.high;
         const now: borrow<Outcome | null> = this.now;
-        if (high === null && now === null) throw new Error("Missing outcome of a choice");
-        if (high === null) return now === null ? influenceNone : now.change(input, low);
-        if (now === null) return high.change(input, low);
+        if (high === null && now === null) {throw new Error("Missing outcome of a choice");}
+        if (high === null) {return now === null ? influenceNone : now.change(input, low);}
+        if (now === null) {return high.change(input, low);}
         const first = high.change(input, low);
         const second = now.change(input, low);
         return low && second.exceeds(first) ? second : first;
@@ -128,15 +128,15 @@ class Choice {
     ends(low: boolean): boolean {
         const high: borrow<Outcome | null> = this.high;
         const now: borrow<Outcome | null> = this.now;
-        if (high !== null && (!low || now === null)) return high.ends(low);
-        if (now === null) throw new Error("Missing outcome of a choice");
+        if (high !== null && (!low || now === null)) {return high.ends(low);}
+        if (now === null) {throw new Error("Missing outcome of a choice");}
         return now.ends(low) && (high === null || high.ends(low));
     }
 
     same(): boolean {
         const high: borrow<Outcome | null> = this.high;
         const now: borrow<Outcome | null> = this.now;
-        if (high === null || now === null) return high === null && now === null;
+        if (high === null || now === null) {return high === null && now === null;}
         return high.selects(now);
     }
 
@@ -144,10 +144,10 @@ class Choice {
     place(): RegionId | null {
         const high: borrow<Outcome | null> = this.high;
         const now: borrow<Outcome | null> = this.now;
-        if (high === null || now === null) return null;
+        if (high === null || now === null) {return null;}
         for (let i: uint32 = 0; i < rowCount(high.inputs); i += 1) {
             const before = rowAt(high.inputs, i);
-            if (before.place !== null && !sameFact<TypeRow>(before.type, rowAt(now.inputs, i).type)) return before.place;
+            if (before.place !== null && !sameFact<TypeRow>(before.type, rowAt(now.inputs, i).type)) {return before.place;}
         }
         return null;
     }
@@ -203,10 +203,10 @@ export class Choices {
 
     // Every round of the outermost loop starts without outcomes of its own.
     restart(this: mut<Choices>): void {
-        if (!this.bounded() || this.loops.count() !== 1) return;
+        if (!this.bounded() || this.loops.count() !== 1) {return;}
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
             let choice = editRow(this.rows, i);
-            if (this.stage.same(stageHigh)) choice.high = null;
+            if (this.stage.same(stageHigh)) {choice.high = null;}
             choice.now = null;
         }
     }
@@ -218,22 +218,22 @@ export class Choices {
         }
         const next = rowCount(this.rows);
         const known = this.positions.insert(node.position, 0, next);
-        if (known === null) appendRow(this.rows, new Choice(node, site, this.loops.at(this.loops.count() - 1)));
+        if (known === null) {appendRow(this.rows, new Choice(node, site, this.loops.at(this.loops.count() - 1)));}
         let choice = editRow(this.rows, known ?? next);
-        if (this.stage.same(stageHigh)) choice.high = move(outcome);
-        else choice.now = move(outcome);
+        if (this.stage.same(stageHigh)) {choice.high = move(outcome);}
+        else {choice.now = move(outcome);}
     }
 
     // The position of an open choice whose effect depends on the run.
     find(node: NodeId): uint32 | null {
-        if (!this.bounded()) return null;
+        if (!this.bounded()) {return null;}
         const position = this.positions.lookup(node.position, 0);
         return position === null || rowAt(this.rows, position).settled ? null : position;
     }
 
     private low(position: uint32): boolean {
-        if (!this.stage.same(stageCause)) return this.stage.same(stageLow);
-        for (let i: uint32 = 0; i < this.lowered; i += 1) if (this.open.at(i) === position) return true;
+        if (!this.stage.same(stageCause)) {return this.stage.same(stageLow);}
+        for (let i: uint32 = 0; i < this.lowered; i += 1) {if (this.open.at(i) === position) {return true;}}
         return false;
     }
 
@@ -247,11 +247,11 @@ export class Choices {
         this.open.clear();
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
             let choice = editRow(this.rows, i);
-            if (choice.settled) continue;
+            if (choice.settled) {continue;}
             if (choice.same()) {
                 choice.settled = true;
                 some = true;
-            } else this.insert(i);
+            } else {this.insert(i);}
         }
         return some;
     }
@@ -272,14 +272,14 @@ export class Choices {
     private tested(syntax: Syntax, rows: TypedRows, member: uint32): Span | null {
         const choice: borrow<Choice> = rowAt(this.rows, member);
         const place = choice.place();
-        if (place === null) return null;
+        if (place === null) {return null;}
         let found: Span | null = null;
         for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             const form = row.meaning;
-            if (!is<Tested>(form) || row.node.position >= choice.loop.position) continue;
+            if (!is<Tested>(form) || row.node.position >= choice.loop.position) {continue;}
             const subject = rows.places.stable(form.subject);
-            if (subject !== null && subject.same(place)) found = syntax.span(rows.expressions.at(form.subject).node);
+            if (subject !== null && subject.same(place)) {found = syntax.span(rows.expressions.at(form.subject).node);}
         }
         return found;
     }
@@ -287,7 +287,7 @@ export class Choices {
     // True if another run is needed. The member changes with the last choice that got the low bound.
     private explain(this: mut<Choices>, syntax: Syntax, rows: TypedRows): boolean {
         if (rowAt(this.rows, this.member).same()) {
-            if (this.lowered === this.open.count()) throw new Error("Missing selection dependency");
+            if (this.lowered === this.open.count()) {throw new Error("Missing selection dependency");}
             this.lowered += 1;
             return true;
         }
@@ -303,25 +303,25 @@ export class Choices {
 
     // After a stable round. True if the loop has to be checked again.
     advance(this: mut<Choices>, syntax: Syntax, rows: TypedRows, loop: NodeId, reports: mut<Reports>): boolean {
-        if (!reports.admitWork(chargeFlow, rowCount(this.rows) + 1, syntax.span(loop))) return false;
+        if (!reports.admitWork(chargeFlow, rowCount(this.rows) + 1, syntax.span(loop))) {return false;}
         const stage = this.stage;
         if (stage.same(stagePlain)) {
-            if (!this.varied) return false;
+            if (!this.varied) {return false;}
             this.stage = stageHigh;
             return true;
         }
-        if (stage.same(stageHigh)) this.stage = stageLow;
+        if (stage.same(stageHigh)) {this.stage = stageLow;}
         else if (stage.same(stageLow)) {
             const some = this.settle();
-            if (this.open.count() === 0) this.stage = stageLast;
-            else if (some) this.stage = stageHigh;
+            if (this.open.count() === 0) {this.stage = stageLast;}
+            else if (some) {this.stage = stageHigh;}
             else {
                 this.stage = stageCause;
                 this.member = this.open.at(0);
                 this.lowered = 1;
             }
         } else if (stage.same(stageCause)) {
-            if (!this.explain(syntax, rows)) this.stage = stageLast;
+            if (!this.explain(syntax, rows)) {this.stage = stageLast;}
         } else {
             this.report(reports);
             return false;
@@ -330,18 +330,18 @@ export class Choices {
     }
 
     private report(this: mut<Choices>, reports: mut<Reports>): void {
-        if (this.open.count() === 0) return;
+        if (this.open.count() === 0) {return;}
         const first = this.member;
         let position = first;
         while (true) {
             const choice: borrow<Choice> = rowAt(this.rows, position);
             const cause = choice.cause;
-            if (cause === null) throw new Error("Broken selection cycle");
+            if (cause === null) {throw new Error("Broken selection cycle");}
             let related = createList<Span>();
             const test = choice.test;
-            if (test !== null) appendRow(related, test);
+            if (test !== null) {appendRow(related, test);}
             const finding = Finding.traced(issueLOOP02, choice.site, rowAt(this.rows, cause).site, move(related));
-            if (!reports.report(move(finding)) || cause === first) return;
+            if (!reports.report(move(finding)) || cause === first) {return;}
             position = cause;
         }
     }

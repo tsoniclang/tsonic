@@ -23,6 +23,6 @@ export function defaultTimeout(): uint32 { return defaults().value.limit.load();
 export function setLimit(value: uint32): void { defaults().value.limit.store(value); }
 
 export function timeout(limit: uint32): uint32 {
-    if (limit === 0) throw new Error("ERR_OUT_OF_RANGE: The autoSelectFamilyAttemptTimeout must be at least 1");
+    if (limit === 0) {throw new Error("ERR_OUT_OF_RANGE: The autoSelectFamilyAttemptTimeout must be at least 1");}
     return limit < 10 ? 10 : limit;
 }

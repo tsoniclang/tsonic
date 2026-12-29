@@ -14,7 +14,7 @@ import type { Grant } from "../places/transfers.js";
 
 // The arm that takes the other one. Null if a choice of both has the type of its destination.
 export function common(types: Types, first: TypeId, second: TypeId, reports: mut<Reports>, site: Span): TypeId | null {
-    if (accepts(types, first, second, reports, site)) return first;
+    if (accepts(types, first, second, reports, site)) {return first;}
     return accepts(types, second, first, reports, site) ? second : null;
 }
 
@@ -28,9 +28,9 @@ export function misfit(context: mut<Context>, rows: TypedRows, to: TypeId, id: E
         const form = value.meaning;
         const site = context.bindings.syntax().span(value.node);
         const open = is<Undecided>(form);
-        if (!open && accepts(context.headers.types(), to, value.type, reports, site)) continue;
-        if (!open && converts(context, to, value.type, site, reports)) continue;
-        if (reports.stopped() || !is<Choice | Undecided>(form)) return at;
+        if (!open && accepts(context.headers.types(), to, value.type, reports, site)) {continue;}
+        if (!open && converts(context, to, value.type, site, reports)) {continue;}
+        if (reports.stopped() || !is<Choice | Undecided>(form)) {return at;}
         pending.append(is<Choice>(form) ? form.no : form.no);
         pending.append(is<Choice>(form) ? form.yes : form.yes);
     }
@@ -43,8 +43,8 @@ export function hides(rows: TypedRows, id: ExpressionId): boolean {
     pending.append(id);
     while (pending.count() !== 0) {
         const form = rows.expressions.at(pending.pop()).meaning;
-        if (is<Shown>(form)) return true;
-        if (!is<Choice>(form)) continue;
+        if (is<Shown>(form)) {return true;}
+        if (!is<Choice>(form)) {continue;}
         pending.append(form.no);
         pending.append(form.yes);
     }
@@ -71,7 +71,7 @@ export function installed(context: mut<Context>, rows: mut<TypedRows>, grant: Gr
         const form = value.meaning;
         const site = context.bindings.syntax().span(value.node);
         if (is<Rejoin>(next)) {
-            if (!is<Choice | Undecided>(form)) continue;
+            if (!is<Choice | Undecided>(form)) {continue;}
             const no = done.pop();
             const yes = done.pop();
             const first = rows.expressions.at(yes).type;
@@ -79,7 +79,7 @@ export function installed(context: mut<Context>, rows: mut<TypedRows>, grant: Gr
             const type = common(context.headers.types(), first, second, reports, site) ?? to;
             const test = is<Choice>(form) ? form.test : form.test;
             const result = rows.expression(value.node, type, new Choice(test, yes, no));
-            if (rows.changes(at)) rows.change(result);
+            if (rows.changes(at)) {rows.change(result);}
             done.append(result);
             continue;
         }

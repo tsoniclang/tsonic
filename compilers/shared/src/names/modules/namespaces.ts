@@ -34,7 +34,7 @@ export class BehindModule {
 
     private member(site: NodeId, module: Id<SyntaxFile>, name: string, span: Span, reports: mut<Reports>): Targets | null {
         const found = this.links.member(this.syntax, this.heads, module, name);
-        if (!is<MissingMember>(found)) return found;
+        if (!is<MissingMember>(found)) {return found;}
         const unit = this.syntax.file(module.position).parsed.unit();
         const left = this.syntax.items.left(unit.key(), name);
         if (left !== null) {
@@ -49,9 +49,9 @@ export class BehindModule {
 
     private found(site: NodeId, space: NamespaceValue, name: string, span: Span, reports: mut<Reports>): ValueBinding | null {
         const targets = this.member(site, space.module, name, span, reports);
-        if (targets === null) return null;
+        if (targets === null) {return null;}
         const value = space.typeOnly ? null : targets.value;
-        if (value === null) reports.report(Finding.named(issueLINK06, span, name, this.syntax.span(space.site)));
+        if (value === null) {reports.report(Finding.named(issueLINK06, span, name, this.syntax.span(space.site)));}
         return value;
     }
 
@@ -71,7 +71,7 @@ export class BehindModule {
 
     private space(site: NodeId, written: PointedName, reports: mut<Reports>): NamespaceValue | null {
         const space = namespaceNamed(this.syntax, this.links, this.heads, site, written.space);
-        if (space !== null) return space;
+        if (space !== null) {return space;}
         const key = this.syntax.file(this.syntax.homeOf(site)).findName(written.space);
         if (key === null || !this.links.broken(key, false)) {
             reports.report(Finding.named(issueBIND02, this.syntax.span(site), written.space, null));
@@ -100,7 +100,7 @@ export class BehindModule {
     // `Grid<n.size>`: a constant behind a module.
     constant(site: NodeId, written: PointedName): ConstantValue | null {
         const space = namespaceNamed(this.syntax, this.links, this.heads, site, written.space);
-        if (space === null || space.typeOnly) return null;
+        if (space === null || space.typeOnly) {return null;}
         const found = this.links.member(this.syntax, this.heads, space.module, written.name);
         const value = found === null || is<MissingMember>(found) ? null : found.value;
         return is<ConstantValue>(value) ? value : null;

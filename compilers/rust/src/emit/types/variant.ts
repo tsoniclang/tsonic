@@ -16,16 +16,16 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
     let arms = new IdList<Variant>();
     for (let i: uint32 = 0; i < program.types.memberCount(union); i += 1) {
         const arm = program.types.member(union, i);
-        if (absence(program, arm)) continue;
+        if (absence(program, arm)) {continue;}
         const type = armType(tree, forms, arm);
-        if (type === null) return false;
+        if (type === null) {return false;}
         const lent = lentArm(tree, forms, arm);
-        if (lent === null) return false;
+        if (lent === null) {return false;}
         const name = partName(program, layout.selection.names, arm);
         loans.append(tree.variants.add(new Variant(name, lent, false, false, false)));
         // A known arm can leave another hook outside the linked program.
         const release = layout.ends(arm);
-        if (release) releases = true;
+        if (release) {releases = true;}
         const child = layout.releasing.group(arm);
         const recursive = release && group !== null && child !== null && child === group;
         let variant = new Variant(name, type, release, release && layout.releasing.throws(arm), recursive);

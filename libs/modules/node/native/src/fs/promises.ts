@@ -100,7 +100,7 @@ async function* directory(path: owned<string>, recursive: owned<boolean>): Async
     let walk = new Walk(path, recursive);
     while (true) {
         const parent = walk.next();
-        if (parent === null) break;
+        if (parent === null) {break;}
         const folder = walk.path(parent);
         let page = await directoryTask(folder);
         const names = page.takeNames();
@@ -120,14 +120,14 @@ export function readdirEntries(path: string): Task<Dirent[]> {
 
 export async function readdirEntries(path: string, options: ReadDirectoryEntriesOptions): Task<Dirent[]> {
     let result: Dirent[] = [];
-    for await (const entry of directory(path, options.recursive ?? false)) result.push(move(entry));
+    for await (const entry of directory(path, options.recursive ?? false)) {result.push(move(entry));}
     return move(result);
 }
 
 async function* paths(walk: owned<Walk>, exclude: owned<string[] | null>): AsyncSequence<string> {
     while (true) {
         const parent = walk.next();
-        if (parent === null) break;
+        if (parent === null) {break;}
         let kinds: uint8[] = [];
         let names: string[] = [];
         try {
@@ -135,21 +135,21 @@ async function* paths(walk: owned<Walk>, exclude: owned<string[] | null>): Async
             names = page.takeNames();
             kinds = page.takeKinds();
         } catch (error) {
-            if (walk.ignore(error)) continue;
+            if (walk.ignore(error)) {continue;}
             throw move(error);
         }
-        if (walk.rootMatch(parent)) yield parent.isEmpty() ? "." : parent;
+        if (walk.rootMatch(parent)) {yield parent.isEmpty() ? "." : parent;}
         for (let j: uint32 = 0; j < names.len(); j += 1) {
             const name = walk.include(parent, names[j], kinds[j], exclude);
-            if (name !== null) yield name;
+            if (name !== null) {yield name;}
         }
     }
 }
 
 export async function readdir(path: string, options: ReadDirectoryOptions): Task<string[]> {
-    if (!(options.recursive ?? false)) return await listFolderTask(path);
+    if (!(options.recursive ?? false)) {return await listFolderTask(path);}
     let result: string[] = [];
-    for await (const name of paths(new Walk(path, true), null)) result.push(name);
+    for await (const name of paths(new Walk(path, true), null)) {result.push(name);}
     return move(result);
 }
 

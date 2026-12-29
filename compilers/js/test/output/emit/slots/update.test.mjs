@@ -195,6 +195,6 @@ test("a settled input and a computed value cross the same cleanup", async () => 
     const owner = () => ({});
     assert.equal(api.sum(7, () => ++calls, owner()), 9);
     assert.deepEqual([calls, log.ends], [2, 1]);
-    assert.throws(() => api.sum(8, () => { if (++calls === 4) throw new Error("no"); return 1; }, owner()), /no/);
+    assert.throws(() => api.sum(8, () => { if (++calls === 4) {throw new Error("no");} return 1; }, owner()), /no/);
     assert.deepEqual([calls, log.ends], [4, 2]);
 });

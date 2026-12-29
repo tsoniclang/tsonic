@@ -5,7 +5,7 @@ import { ConsoleState } from "./console/state";
 import { CodecInput } from "./streams/input";
 
 function check(value: boolean, what: string): void {
-    if (!value) throw new Error(what);
+    if (!value) {throw new Error(what);}
 }
 
 function read(): void {

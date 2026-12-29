@@ -33,9 +33,9 @@ class Iteration {
 async function* iterate(iteration: owned<Iteration>): AsyncSequence<uint8[]> {
     while (true) {
         const item = await iteration.reader.read();
-        if (item.done) return;
+        if (item.done) {return;}
         const { done, value } = move(item);
-        if (value !== null) yield move(value);
+        if (value !== null) {yield move(value);}
     }
 }
 

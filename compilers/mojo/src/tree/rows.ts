@@ -23,7 +23,7 @@ export class Rows<Row extends ImplicitlyCopyable> {
     run(this: mut<Rows<Row>>, ids: IdList<Row>): Run<Row> {
         const first = this.pool.count();
         const count = ids.count();
-        for (let position: uint32 = 0; position < count; position += 1) this.pool.append(ids.at(position).position);
+        for (let position: uint32 = 0; position < count; position += 1) {this.pool.append(ids.at(position).position);}
         return new Run<Row>(first, count);
     }
 

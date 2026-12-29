@@ -32,7 +32,7 @@ class Answer {
 
 function object(cell: Cell): ObjectId {
     const value = cell.value;
-    if (!is<Id<ObjectMark>>(value)) throw new Error("Expected the log or an array");
+    if (!is<Id<ObjectMark>>(value)) {throw new Error("Expected the log or an array");}
     return value;
 }
 
@@ -46,18 +46,18 @@ export function evaluateEntry(request: JavaScriptRequest, position: uint32): Ans
     let account = new Account(4000000, 1024, 64000000);
     let machine = new Machine();
     const outcome = run(machine, source, account);
-    if (is<Escaped>(outcome)) return new Answer(entry.name, move(machine), null, outcome.fault.label, account.usedSteps());
-    if (is<Refused>(outcome)) throw new Error(outcome.shortage.resource.label);
-    if (!is<Produced>(outcome)) throw new Error("The checker accepted an entry that the interpreter could not run");
+    if (is<Escaped>(outcome)) {return new Answer(entry.name, move(machine), null, outcome.fault.label, account.usedSteps());}
+    if (is<Refused>(outcome)) {throw new Error(outcome.shortage.resource.label);}
+    if (!is<Produced>(outcome)) {throw new Error("The checker accepted an entry that the interpreter could not run");}
     return new Answer(entry.name, move(machine), object(outcome.value), null, account.usedSteps());
 }
 
 // No index means the scalar field itself. An index selects a cell of an array field.
 export function eventBits(answer: Answer, field: uint32, index: uint32 | null): NumericBits {
     const log = answer.log;
-    if (log === null) throw new Error("No returned log");
+    if (log === null) {throw new Error("No returned log");}
     const part = answer.machine.memory.read(log, field);
     const value = index === null ? part.value : answer.machine.memory.read(object(part), index).value;
-    if (!is<Scalar>(value)) throw new Error("Expected a scalar in the log");
+    if (!is<Scalar>(value)) {throw new Error("Expected a scalar in the log");}
     return value.bits;
 }

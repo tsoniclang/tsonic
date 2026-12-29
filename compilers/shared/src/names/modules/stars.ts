@@ -67,14 +67,14 @@ export function explicitExports(file: ParsedFile): TextIndex {
         const item = file.rows.child(0, index);
         const data = file.rows.production(item);
         if (is<Routine>(data)) {
-            if (data.modifiers.exported) names.intern(nameAt(file, item + data.name.offset));
+            if (data.modifiers.exported) {names.intern(nameAt(file, item + data.name.offset));}
         } else if (is<TypeAlias>(data)) {
-            if (data.exported) names.intern(nameAt(file, item + data.name.offset));
+            if (data.exported) {names.intern(nameAt(file, item + data.name.offset));}
         } else if (is<Contract>(data)) {
-            if (data.exported) names.intern(nameAt(file, item + data.header.name.offset));
+            if (data.exported) {names.intern(nameAt(file, item + data.header.name.offset));}
         } else if (is<ModuleConstant>(data)) {
-            if (data.exported) constantNames(file, names, item + data.name.offset);
-        } else if (is<ModuleList>(data)) listNames(file, names, item, data);
+            if (data.exported) {constantNames(file, names, item + data.name.offset);}
+        } else if (is<ModuleList>(data)) {listNames(file, names, item, data);}
     }
     return move(names);
 }
@@ -85,15 +85,15 @@ function constantNames(file: ParsedFile, names: mut<TextIndex>, name: uint32): v
         return;
     }
     const parts = patternNames(file, name);
-    for (let index: uint32 = 0; index < parts.count(); index += 1) names.intern(nameAt(file, file.rows.child(parts.at(index), 0)));
+    for (let index: uint32 = 0; index < parts.count(); index += 1) {names.intern(nameAt(file, file.rows.child(parts.at(index), 0)));}
 }
 
 function listNames(file: ParsedFile, names: mut<TextIndex>, item: uint32, data: ModuleList): void {
-    if (!data.role.same(moduleExportList) && !data.role.same(moduleTypeExport)) return;
+    if (!data.role.same(moduleExportList) && !data.role.same(moduleTypeExport)) {return;}
     for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
         const node = file.rows.child(item, data.links.first + slot);
         const link = file.rows.production(node);
-        if (!is<Link>(link)) throw new Error("Expected a module link");
+        if (!is<Link>(link)) {throw new Error("Expected a module link");}
         const alias = link.alias;
         names.intern(nameAt(file, node + (alias === null ? link.name.offset : alias.offset)));
     }
@@ -127,7 +127,7 @@ class Stars {
     }
 
     empty(): boolean {
-        for (let file: uint32 = 0; file < this.broken.count(); file += 1) if (this.broken.at(file) !== 0) return false;
+        for (let file: uint32 = 0; file < this.broken.count(); file += 1) {if (this.broken.at(file) !== 0) {return false;}}
         return rowCount(this.stars) === 0;
     }
 
@@ -139,10 +139,10 @@ class Stars {
             for (let index: uint32 = 0; index < file.rows.childCount(0) && path < file.pathCount(); index += 1) {
                 const item = file.rows.child(0, index);
                 const data = file.rows.production(item);
-                if (!is<ModuleList>(data) || data.path === null) continue;
+                if (!is<ModuleList>(data) || data.path === null) {continue;}
                 const target = data.whole ? closure.target(position, path) : null;
                 path += 1;
-                if (!data.whole) continue;
+                if (!data.whole) {continue;}
                 if (target === null) {
                     this.broken.replace(position, 1);
                     continue;
@@ -150,10 +150,10 @@ class Stars {
                 const other: borrow<ParsedFile> = rowAt(files, target.position);
                 if (other.unit().described()) {
                     this.broken.replace(position, 1);
-                    if (!reports.report(Finding.named(issueLINK11, file.rows.span(item), file.pathText(path - 1), null))) return false;
+                    if (!reports.report(Finding.named(issueLINK11, file.rows.span(item), file.pathText(path - 1), null))) {return false;}
                     continue;
                 }
-                if (!other.complete()) this.broken.replace(position, 1);
+                if (!other.complete()) {this.broken.replace(position, 1);}
                 const next = rowCount(this.stars);
                 appendRow(this.stars, new Star(position, item, target.position, data.role.same(moduleTypeExport)));
                 this.links.append(this.heads.at(target.position));
@@ -166,14 +166,14 @@ class Stars {
     private name(this: mut<Stars>, file: uint32, text: string): void {
         // Each word stands on at least one admitted node. Losing one would remove a real export.
         const word = this.words.intern(text);
-        if (word === null) throw new Error("Too many exported names");
+        if (word === null) {throw new Error("Too many exported names");}
         const prior = this.own.insert(file, word, 0);
-        if (prior === null) appendRow(this.offers, new Offer(file, word, file, false, null));
+        if (prior === null) {appendRow(this.offers, new Offer(file, word, file, false, null));}
     }
 
     private read(this: mut<Stars>, file: ParsedFile, position: uint32): void {
         const names = explicitExports(file);
-        for (let i: uint32 = 0; i < names.count(); i += 1) this.name(position, names.key(i));
+        for (let i: uint32 = 0; i < names.count(); i += 1) {this.name(position, names.key(i));}
     }
 
     // Each name goes from a file to those that have a `*` for it, until nothing new comes. It ends at a file that exports the name itself.
@@ -185,7 +185,7 @@ class Stars {
             used.replace(star.target, 1);
         }
         for (let position: uint32 = 0; position < rowCount(files); position += 1) {
-            if (used.at(position) !== 0) this.read(rowAt(files, position), position);
+            if (used.at(position) !== 0) {this.read(rowAt(files, position), position);}
         }
         for (let next: uint32 = 0; next < rowCount(this.offers); next += 1) {
             const offer: Offer = rowAt(this.offers, next);
@@ -194,8 +194,8 @@ class Stars {
                 const star: Star = rowAt(this.stars, link - 1);
                 link = this.links.at(link - 1);
                 const site = rowAt(files, star.file).rows.span(star.site);
-                if (!reports.admitWork(chargeResolution, 1, site)) return false;
-                if (this.own.lookup(star.file, offer.word) === null) this.pass(offer.through(star));
+                if (!reports.admitWork(chargeResolution, 1, site)) {return false;}
+                if (this.own.lookup(star.file, offer.word) === null) {this.pass(offer.through(star));}
             }
         }
         this.spoil();
@@ -215,19 +215,19 @@ class Stars {
         // The shortest way counts, and of those the first statement of the file. No way that is found later is shorter.
         const known: Offer = rowAt(this.offers, prior);
         const site = known.site;
-        if (known.steps === offer.steps && site !== null && offer.site !== null && offer.site < site) exchangeRow(this.offers, prior, offer);
+        if (known.steps === offer.steps && site !== null && offer.site !== null && offer.site < site) {exchangeRow(this.offers, prior, offer);}
     }
 
     // A file that passes on what a file with a finding exports has no complete list either.
     private spoil(this: mut<Stars>): void {
         let open = new Uint32Vector(0xffff_ffff);
-        for (let file: uint32 = 0; file < this.broken.count(); file += 1) if (this.broken.at(file) !== 0) open.append(file);
+        for (let file: uint32 = 0; file < this.broken.count(); file += 1) {if (this.broken.at(file) !== 0) {open.append(file);}}
         while (open.count() !== 0) {
             let link = this.heads.at(open.pop());
             while (link !== 0) {
                 const file = rowAt(this.stars, link - 1).file;
                 link = this.links.at(link - 1);
-                if (this.broken.at(file) !== 0) continue;
+                if (this.broken.at(file) !== 0) {continue;}
                 this.broken.replace(file, 1);
                 open.append(file);
             }
@@ -238,7 +238,7 @@ class Stars {
         const first: Offer = rowAt(this.offers, left);
         const second: Offer = rowAt(this.offers, right);
         const file = compared(first.file, second.file);
-        if (file !== 0) return file;
+        if (file !== 0) {return file;}
         const site = compared(first.site ?? 0, second.site ?? 0);
         return site !== 0 ? site : compared(left, right);
     }
@@ -253,7 +253,7 @@ class Stars {
                 const offer: Offer = rowAt(this.offers, order.at(next));
                 next += 1;
                 const site = offer.site;
-                if (site === null) continue;
+                if (site === null) {continue;}
                 const text = this.words.key(offer.word);
                 const word = editRow(files, file).admit(text);
                 closure.pass(new Passed(word, offer.source, site, offer.typeOnly));
@@ -265,9 +265,9 @@ class Stars {
 // False if a limit is reached.
 export function passNames(files: mut<List<ParsedFile>>, closure: mut<Closure>, reports: mut<Reports>): boolean {
     let stars = new Stars(rowCount(files));
-    if (!stars.collect(files, closure, reports)) return false;
-    if (stars.empty()) return true;
-    if (!stars.spread(files, reports)) return false;
+    if (!stars.collect(files, closure, reports)) {return false;}
+    if (stars.empty()) {return true;}
+    if (!stars.spread(files, reports)) {return false;}
     stars.write(files, closure);
     return true;
 }

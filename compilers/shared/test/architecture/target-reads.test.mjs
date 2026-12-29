@@ -20,7 +20,7 @@ test("part 24 accepts only installed native files for static relative dependenci
     const root = join(dir, "writer");
     mkdirSync(root);
     mkdirSync(join(root, "folder.cs"));
-    for (const name of ["source.cs", "source.rs", "source.mojo", "internal.ts"]) writeFileSync(join(root, name), "");
+    for (const name of ["source.cs", "source.rs", "source.mojo", "internal.ts"]) {writeFileSync(join(root, name), "");}
     writeFileSync(join(dir, "outside.cs"), "");
     symlinkSync("../outside.cs", join(root, "outside.cs"));
     symlinkSync("internal.ts", join(root, "alias.cs"));

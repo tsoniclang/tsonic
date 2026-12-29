@@ -113,7 +113,7 @@ test("explicit JavaScript sources use both transports without execution and refu
         await writeFile(file, source);
         await writeFile(types, declaration);
         const reader = new Reader();
-        for (const [name, ...args] of rows) reader[name](...args);
+        for (const [name, ...args] of rows) {reader[name](...args);}
         reader.read(root);
         const steps = reader.steps(), [, , instance, module] = steps.find(([word]) => word === "found");
         const [, id] = steps.find(([word]) => word === "item");

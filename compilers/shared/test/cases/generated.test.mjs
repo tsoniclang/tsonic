@@ -53,8 +53,8 @@ test("the shared compiler prepares every generated set without a target", async 
     await check("given away", givenAway, 8);
     await check("known arms", knownArms, 4000);
     await check("bodies", bodies, { count: 1000, seed: 1 });
-    for (const group of conditions({ count: 400, step: 97, first: 0 })) await check(group[0], checkConditions, group);
-    for (const group of groups({ from: 0 })) await check(group[0], runPairs, group, true);
+    for (const group of conditions({ count: 400, step: 97, first: 0 })) {await check(group[0], checkConditions, group);}
+    for (const group of groups({ from: 0 })) {await check(group[0], runPairs, group, true);}
     await check("written comparisons", writtenComparisons);
     t.diagnostic(JSON.stringify({ programs: total, refused, accepted: total - refused }));
 });

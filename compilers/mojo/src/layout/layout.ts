@@ -38,12 +38,12 @@ class Parameters {
         for (let position: uint32 = 0; position < count; position += 1) {
             const type = new Id<TypeRow>(position);
             const object = program.types.kind(type).same(kindCallable) && environments.functionObject(type, selection.outside);
-            if (contents.reads(type) || object || contents.interfaces(type)) reads.replace(position, 1);
-            if (contents.changes(type)) changes.replace(position, 1);
+            if (contents.reads(type) || object || contents.interfaces(type)) {reads.replace(position, 1);}
+            if (contents.changes(type)) {changes.replace(position, 1);}
             for (let cursor = contents.first(type); cursor !== 0; cursor = contents.next(cursor)) {
                 const edge = contents.edge(cursor);
                 const delivered = is<DeliveryPart>(edge.path) && !program.types.kind(type).same(kindSequence);
-                if (edge.owned || edge.support || delivered) fields.connect(edge.type.position, position);
+                if (edge.owned || edge.support || delivered) {fields.connect(edge.type.position, position);}
             }
         }
         fields.spread(reads);
@@ -54,7 +54,7 @@ class Parameters {
 }
 
 function returned(program: Program, bodies: BodyList, body: uint32): TypeId {
-    if (body < bodies.instances) return program.instance(new Id<InstanceKey>(body)).signature.result;
+    if (body < bodies.instances) {return program.instance(new Id<InstanceKey>(body)).signature.result;}
     return program.closure(new Id<ClosureKey>(body - bodies.instances)).signature.result;
 }
 

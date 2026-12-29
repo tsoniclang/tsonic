@@ -39,7 +39,7 @@ export async function installWrapper(folder, provider) {
 
 export async function assemble(folder, provider) {
     const info = JSON.parse(await readFile(join(provider,"package.json"),"utf8"));
-    if (info.name !== "@tsonic/node-csharp") throw new Error("Expected @tsonic/node-csharp");
+    if (info.name !== "@tsonic/node-csharp") {throw new Error("Expected @tsonic/node-csharp");}
     const { sources } = await commandPackage(true);
     await mkdir(folder);
     for (const [name,bytes] of sources) {
@@ -62,7 +62,7 @@ export async function assemble(folder, provider) {
 export async function runtimeSources(folder) {
     const path = join(root,"runtime");
     for (const name of (await readdir(path,{recursive:true})).sort()) {
-        if (!name.endsWith(".cs")) continue;
+        if (!name.endsWith(".cs")) {continue;}
         const target = join(folder,name);
         await mkdir(dirname(target),{recursive:true});
         await copyFile(join(path,name),target);
@@ -78,7 +78,7 @@ export async function inspectorReferences() {
     const options = {encoding:"utf8",timeout:30000};
     const installed = execFileSync("dotnet",["--list-sdks"],options);
     const directory = /^11\.0\.100 \[(.+)\]$/m.exec(installed)?.[1];
-    if (!directory) throw Error("Preparing the C# inspector requires SDK 11.0.100.");
+    if (!directory) {throw Error("Preparing the C# inspector requires SDK 11.0.100.");}
     const roslyn = join(directory,"11.0.100","Roslyn","bincore");
     const pack = join(directory,"..","packs","Microsoft.NETCore.App.Ref","11.0.0","ref","net11.0");
     const references = (await readdir(pack)).filter(file => file.endsWith(".dll")).sort();
@@ -96,9 +96,9 @@ async function inspector(folder) {
         "--depsfile",join(roslyn,"csc.deps.json"),join(folder,"Fields.dll"),"--identifiers"],options);
     let rows = "";
     for (let i = 0; i < kinds.length; i++) {
-        if (kinds[i] !== kinds[i-1]) rows += i.toString(36).padStart(4,"0") + kinds[i];
+        if (kinds[i] !== kinds[i-1]) {rows += i.toString(36).padStart(4,"0") + kinds[i];}
     }
     const source = await readFile(join(root,"src/layout/platform.ts"),"utf8");
     if (!source.includes(`const identifierRows: string = "${rows}";`))
-        throw Error("The Roslyn identifier table changed. Expected identifierRows = " + rows);
+        {throw Error("The Roslyn identifier table changed. Expected identifierRows = " + rows);}
 }

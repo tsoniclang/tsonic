@@ -7,7 +7,7 @@ import { URL } from "js:url";
 export function main(): void {
     let headers = new Headers();
     headers.set("X-Test", "a");
-    if ((headers.get("x-test") ?? "") !== "a") throw new Error("header");
+    if ((headers.get("x-test") ?? "") !== "a") {throw new Error("header");}
 }
 
 // The checker validates these calls without executing host operations.

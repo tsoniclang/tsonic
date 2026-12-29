@@ -31,9 +31,9 @@ class Zoo {
     answer(instance, type, member, content = "change") {
         const { program } = this, { int32 } = program, code = program.code(), out = code.output(int32), it = code.local(type);
         const value = member === int32 ? { constant: program.number(3) } : this.make.get(member)(code);
-        if (type !== member) code.write([it], code.widen(code.temporary(type), member, value));
-        else if (member === int32) code.writeConstant([it], value.constant);
-        else code.write([it], value);
+        if (type !== member) {code.write([it], code.widen(code.temporary(type), member, value));}
+        else if (member === int32) {code.writeConstant([it], value.constant);}
+        else {code.write([it], value);}
         code.leave(out, code.call(instance, [code.lend(code.temporary(type, content), [it], content)], code.temporary(int32)));
         return program.value(code.done("answer", out));
     }

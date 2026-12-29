@@ -127,9 +127,9 @@ function credentialOperation(operation, name) {
 }
 
 function credentialFunction(kind) {
-    if (kind === 0) return [process.getuid, process.setuid, "getuid", "setuid"];
-    if (kind === 1) return [process.geteuid, process.seteuid, "geteuid", "seteuid"];
-    if (kind === 2) return [process.getgid, process.setgid, "getgid", "setgid"];
+    if (kind === 0) {return [process.getuid, process.setuid, "getuid", "setuid"];}
+    if (kind === 1) {return [process.geteuid, process.seteuid, "geteuid", "seteuid"];}
+    if (kind === 2) {return [process.getgid, process.setgid, "getgid", "setgid"];}
     return [process.getegid, process.setegid, "getegid", "setegid"];
 }
 

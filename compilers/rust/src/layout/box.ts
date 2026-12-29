@@ -19,10 +19,10 @@ export function placesOf(program: Program, contents: TypeContents): Graph {
         const type = new Id<TypeRow>(position);
         for (let i = contents.first(type); i !== 0; i = contents.next(i)) {
             const edge = contents.edge(i);
-            if (!edge.inline) continue;
+            if (!edge.inline) {continue;}
             if (program.types.kind(type).same(kindArray)) {
                 const extent = program.types.size(program.types.extent(type));
-                if (extent !== null && extent === 0) continue;
+                if (extent !== null && extent === 0) {continue;}
             }
             graph.connect(edge.type.position, position);
         }
@@ -48,13 +48,13 @@ export function needsClone(program: Program, selection: Selection, places: Graph
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
         const row = rowAt(selection.demand, i);
         const type = row.subject;
-        if (!is<Id<TypeRow>>(type) || row.reason !== "Type") continue;
+        if (!is<Id<TypeRow>>(type) || row.reason !== "Type") {continue;}
         const kind = program.types.kind(type);
-        if (kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry) || kind.same(kindAbsence)) continue;
+        if (kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry) || kind.same(kindAbsence)) {continue;}
         if (kind.same(kindNominal) || kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {
             const row: borrow<ClassLayout | null> = program.classLayout(type);
             const external = row !== null && row.form.external !== null;
-            if (!external && !boxes.has(type) && program.copies(type)) continue;
+            if (!external && !boxes.has(type) && program.copies(type)) {continue;}
         }
         marks.replace(type.position, 1);
     }

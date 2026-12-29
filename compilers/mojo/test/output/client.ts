@@ -50,42 +50,42 @@ function block(builder: Builder, position: uint32): Block { return builder.block
 function maybe(builder: Builder, position: uint32 | null): Block | null { return position === null ? null : block(builder, position); }
 
 function binaryOperator(text: string): BinaryOperator {
-    if (text === "+") return operatorAdd;
-    if (text === "-") return operatorSubtract;
-    if (text === "*") return operatorMultiply;
-    if (text === "/") return operatorDivide;
-    if (text === "//") return operatorFloorDivide;
-    if (text === "%") return operatorModulo;
-    if (text === "&") return operatorBitAnd;
-    if (text === "|") return operatorBitOr;
-    if (text === "^") return operatorBitXor;
-    if (text === "<<") return operatorShiftLeft;
-    if (text === ">>") return operatorShiftRight;
-    if (text === "==") return operatorEqual;
-    if (text === "!=") return operatorNotEqual;
-    if (text === "<") return operatorLess;
-    if (text === "<=") return operatorLessEqual;
-    if (text === ">") return operatorGreater;
-    if (text === ">=") return operatorGreaterEqual;
-    if (text === "and") return operatorAnd;
-    if (text === "or") return operatorOr;
+    if (text === "+") {return operatorAdd;}
+    if (text === "-") {return operatorSubtract;}
+    if (text === "*") {return operatorMultiply;}
+    if (text === "/") {return operatorDivide;}
+    if (text === "//") {return operatorFloorDivide;}
+    if (text === "%") {return operatorModulo;}
+    if (text === "&") {return operatorBitAnd;}
+    if (text === "|") {return operatorBitOr;}
+    if (text === "^") {return operatorBitXor;}
+    if (text === "<<") {return operatorShiftLeft;}
+    if (text === ">>") {return operatorShiftRight;}
+    if (text === "==") {return operatorEqual;}
+    if (text === "!=") {return operatorNotEqual;}
+    if (text === "<") {return operatorLess;}
+    if (text === "<=") {return operatorLessEqual;}
+    if (text === ">") {return operatorGreater;}
+    if (text === ">=") {return operatorGreaterEqual;}
+    if (text === "and") {return operatorAnd;}
+    if (text === "or") {return operatorOr;}
     throw new Error("Unknown operator");
 }
 
 function unaryOperator(text: string): UnaryOperator {
-    if (text === "-") return operatorNegate;
-    if (text === "not") return operatorNot;
-    if (text === "~") return operatorComplement;
+    if (text === "-") {return operatorNegate;}
+    if (text === "not") {return operatorNot;}
+    if (text === "~") {return operatorComplement;}
     throw new Error("Unknown operator");
 }
 
 function intrinsicOf(name: string): Intrinsic {
-    if (name === "Int32") return intrinsicInt32;
-    if (name === "Int64") return intrinsicInt64;
-    if (name === "UInt32") return intrinsicUInt32;
-    if (name === "Float64") return intrinsicFloat64;
-    if (name === "Bool") return intrinsicBool;
-    if (name === "String") return intrinsicString;
+    if (name === "Int32") {return intrinsicInt32;}
+    if (name === "Int64") {return intrinsicInt64;}
+    if (name === "UInt32") {return intrinsicUInt32;}
+    if (name === "Float64") {return intrinsicFloat64;}
+    if (name === "Bool") {return intrinsicBool;}
+    if (name === "String") {return intrinsicString;}
     throw new Error("Unknown name of Mojo");
 }
 
@@ -100,7 +100,7 @@ function typeFromBinding(builder: mut<Builder>, id: uint32): Id<Type> {
 }
 
 function conventionOf(name: string): Convention {
-    if (name === "") return conventionRead;
+    if (name === "") {return conventionRead;}
     return name === "mut" ? conventionChange : conventionOwn;
 }
 

@@ -7,8 +7,8 @@ export async function treeOf(folder) {
     const visit = async path => {
         for (const name of (await readdir(join(folder, path))).sort()) {
             const inner = path === "" ? name : path + "/" + name, state = await lstat(join(folder, inner));
-            if (state.isSymbolicLink()) found[inner] = "link " + await readlink(join(folder, inner));
-            else if (!state.isDirectory()) found[inner] = await readFile(join(folder, inner), "utf8");
+            if (state.isSymbolicLink()) {found[inner] = "link " + await readlink(join(folder, inner));}
+            else if (!state.isDirectory()) {found[inner] = await readFile(join(folder, inner), "utf8");}
             else {
                 found[inner + "/"] = "";
                 await visit(inner);
@@ -18,7 +18,7 @@ export async function treeOf(folder) {
     try {
         await visit("");
     } catch (error) {
-        if (error.code === "ENOENT") return null;
+        if (error.code === "ENOENT") {return null;}
         throw error;
     }
     return found;

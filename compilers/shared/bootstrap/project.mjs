@@ -33,7 +33,7 @@ export async function portable() {
 }
 
 export function contract(api, key, external) {
-    if (!external) return null;
+    if (!external) {return null;}
     const parameter = p => api.parameter(p.normalWrite, p.failureWrite, p.retained, p.callback, p.condition, p.obligation);
     const operation = op => api.operation(op.start, op.parameters.map(parameter), op.failure,
         op.affinity, op.reentrant, op.obligation);
@@ -49,17 +49,17 @@ export async function check(api, {spec, files}, options = {}) {
         roots.push(key);
         inputs.push(api.source(key, path, bytes, contract(api, key, external)));
     }
-    for (const {path,bytes,external} of files) add(host, path, bytes, external);
+    for (const {path,bytes,external} of files) {add(host, path, bytes, external);}
     let target = null;
     function map(name, path) {
         mappings.push(api.mapModule(instance, name, api.moduleKey(host, path)));
     }
     function unit(path, bytes, external) {
-        if (path === options.target) target = roots.length;
+        if (path === options.target) {target = roots.length;}
         add(instance, path, bytes, external);
     }
-    if (options.extend) await options.extend(unit, map);
-    if (options.target && target === null) throw Error("Missing target root " + options.target);
+    if (options.extend) {await options.extend(unit, map);}
+    if (options.target && target === null) {throw Error("Missing target root " + options.target);}
     const limits = api.projectLimits(4096, 67108864, 4000000, 10000, 512, 500000000, 100000, 10000000, 256, 33554432);
     const result = api.checkSource(api.library(roots, inputs, mappings, limits, false));
     const hostRoot = spec.roots.indexOf("index.ts");
@@ -68,8 +68,8 @@ export async function check(api, {spec, files}, options = {}) {
 
 export function describe(api, result) {
     const kind = api.outcomeKind(result);
-    if (kind === "Invalid") return kind + " " + api.inputIssue(result);
-    if (kind === "Limited") return kind + " " + api.limitDimension(result);
+    if (kind === "Invalid") {return kind + " " + api.inputIssue(result);}
+    if (kind === "Limited") {return kind + " " + api.limitDimension(result);}
     if (kind !== "Accepted") {
         return Array.from({length: api.diagnosticCount(result)}, (_, i) => [
             api.diagnosticPath(result,i), api.diagnosticLine(result,i)+1, api.diagnosticColumn(result,i)+1,

@@ -65,7 +65,7 @@ export function run(task: owned<Task<void>>): void {
     let d = new Deque<Sequence<int32>>();
     d.push(keep(move(task)));
 }`],
-]) test("a native deque cannot end " + name, () => {
+]) {test("a native deque cannot end " + name, () => {
     const text = 'import { Deque } from "./boundary";\n' + source;
     const { project, diagnostic } = dequeProgram(text);
     assert.equal(project, null);
@@ -73,7 +73,7 @@ export function run(task: owned<Task<void>>): void {
     assert.match(diagnostic.message, /Deque cannot hold .* with a planned release/);
     assert.equal(diagnostic.site.source, "entry");
     assert.equal(diagnostic.site.start, text.indexOf("new Deque"));
-});
+});}
 
 test("a step local is visible on both sides of a resume group", async () => {
     const cases = [{
@@ -238,7 +238,7 @@ function workerSource(name) {
     const folder = scratch("holder");
     cpSync("test/programs/" + name, folder, { recursive: true });
     if (name === "holders") {
-        for (const file of ["later.ts", "later.mojo"]) cpSync("test/programs/loops/" + file, join(folder, file));
+        for (const file of ["later.ts", "later.mojo"]) {cpSync("test/programs/loops/" + file, join(folder, file));}
     } else {
         write(folder, "console.ts", printing);
         cpSync("test/programs/console.mojo", join(folder, "console.mojo"));

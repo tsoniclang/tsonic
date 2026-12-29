@@ -7,10 +7,10 @@ function check(mode: boolean): void {
         getDefaultHighWaterMark(mode);
         throw new Error("Accepted a high-water mark larger than uint32");
     } catch (error) {
-        if (!error.message.startsWith("ERR_OUT_OF_RANGE")) throw move(error);
+        if (!error.message.startsWith("ERR_OUT_OF_RANGE")) {throw move(error);}
     }
     setDefaultHighWaterMark(mode, 4294967295);
-    if (getDefaultHighWaterMark(mode) !== 4294967295) throw new Error("Changed the largest valid high-water mark");
+    if (getDefaultHighWaterMark(mode) !== 4294967295) {throw new Error("Changed the largest valid high-water mark");}
 }
 
 export function main(): void {

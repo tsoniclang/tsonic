@@ -33,7 +33,7 @@ function presence(link: mut<Link>, union: ExpressionId, arm: TypeId): Expression
 }
 
 function testArm(link: mut<Link>, variant: TypeId | null, value: ExpressionId, arm: TypeId): ExpressionId {
-    if (variant !== null) return testChoice(link, variant, value, arm);
+    if (variant !== null) {return testChoice(link, variant, value, arm);}
     const number = integer(link.tree, armTag(link.program, arm));
     return binary(link.tree, operatorEqual, value, number);
 }
@@ -42,7 +42,7 @@ export function test(frame: mut<Frame>, source: Source, variables: Variables, op
     const spot = placeSpot(frame, source, operation.place);
     // A known answer can still have a nested operand that must run now.
     if (operation.arms.count === 0 || operation.arms.count === source.program.types.memberCount(spot.type)) {
-        if (!frame.late) frame.statement(new Evaluate(spot.value, false));
+        if (!frame.late) {frame.statement(new Evaluate(spot.value, false));}
         const known = truth(frame.link.tree, operation.arms.count !== 0);
         return give(frame, source, variables, operation.result, new Result(known, true));
     }
@@ -67,18 +67,18 @@ export function test(frame: mut<Frame>, source: Source, variables: Variables, op
 
 // The form of the loan of a union that is wanted, from the loan of one arm or of another union.
 function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
-    if (fieldChoice(link, to)) return insertField(link, to, true, from, value);
+    if (fieldChoice(link, to)) {return insertField(link, to, true, from, value);}
     const wanted = loanForm(link.program, to, false);
     const given = loanForm(link.program, from, false);
     if (wanted.same(loanValue)) {
-        if (given.same(loanValue)) return widenValue(link, from, to, value);
+        if (given.same(loanValue)) {return widenValue(link, from, to, value);}
         // A test can leave only scalar arms or a callable beside null. The source is still a loan.
-        if (onlyArm(link.program, to) !== null) return betweenLoans(link, given, to, loanMaybe, value);
+        if (onlyArm(link.program, to) !== null) {return betweenLoans(link, given, to, loanMaybe, value);}
         const loan = given.same(loanWide) ? runtimeCall(link, runtimeNarrowloan, value) : value;
         const parts = runtimeCall(link, runtimePartsof, loan);
         return inUnion(link, to, parts);
     }
-    if (absence(link.program, from)) return wanted.same(loanMaybe) ? value : noLoan(link, to, wanted);
+    if (absence(link.program, from)) {return wanted.same(loanMaybe) ? value : noLoan(link, to, wanted);}
     if (tagged(link.program, from)) {
         // A union of numbers is stored, and its loan is a copy.
         const lent = given.same(loanValue) ? method0(link.tree, value, "lent") : value;
@@ -86,24 +86,24 @@ function widenLoan(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionI
         return betweenLoans(link, form, to, wanted, lent);
     }
     const only = onlyArm(link.program, from);
-    if (wanted.same(loanMaybe)) return value;
+    if (wanted.same(loanMaybe)) {return value;}
     const wide = wanted.same(loanWide);
     const arm = only ?? from;
     const type = loanType(link, arm, false);
     const tag = typedNumber(link, arm);
-    if (only !== null) return applied2(link, wide ? runtimeMaybewide : runtimeMaybeloan, type, value, tag);
+    if (only !== null) {return applied2(link, wide ? runtimeMaybewide : runtimeMaybeloan, type, value, tag);}
     return applied2(link, wide ? runtimeWidearm : runtimeArmloan, type, value, tag);
 }
 
 function betweenLoans(link: mut<Link>, given: LoanForm, to: TypeId, wanted: LoanForm, value: ExpressionId): ExpressionId {
     if (wanted.same(loanMaybe)) {
         const arm = onlyArm(link.program, to);
-        if (arm === null) throw new Error("Expected a union with one arm");
+        if (arm === null) {throw new Error("Expected a union with one arm");}
         const type = loanType(link, arm, false);
         return applied(link, given.same(loanWide) ? runtimeWidemaybe : runtimeLoanmaybe, type, value);
     }
-    if (given.same(wanted)) return value;
-    if (given.same(loanWide)) return runtimeCall(link, runtimeNarrowloan, value);
+    if (given.same(wanted)) {return value;}
+    if (given.same(loanWide)) {return runtimeCall(link, runtimeNarrowloan, value);}
     const type = loanType(link, to, false);
     const callee = typeValue(link.tree, type);
     return invoke1(link.tree, callee, value);
@@ -117,8 +117,8 @@ function noLoan(link: mut<Link>, to: TypeId, wanted: LoanForm): ExpressionId {
 }
 
 function selected(link: mut<Link>, row: Conversion, value: ExpressionId, type: TypeId): ExpressionId {
-    if (nativeChoice(link, row.from) || (!row.access.read() && recordChoice(link, row.from))) return testChoice(link, row.from, value, type);
-    if (!tagged(link.program, row.from)) return presence(link, value, type);
+    if (nativeChoice(link, row.from) || (!row.access.read() && recordChoice(link, row.from))) {return testChoice(link, row.from, value, type);}
+    if (!tagged(link.program, row.from)) {return presence(link, value, type);}
     const tag = member(link.tree, value, "tag");
     return testArm(link, null, tag, type);
 }
@@ -127,7 +127,7 @@ function selected(link: mut<Link>, row: Conversion, value: ExpressionId, type: T
 function alternative(link: mut<Link>, row: Conversion, value: ExpressionId, type: TypeId): ExpressionId {
     let item = value;
     const consumesEmpty = row.access.owned() && fieldChoice(link, row.from) && link.layout.releasing.requiresPlan(row.from);
-    if (absence(link.program, type) && !consumesEmpty) item = link.tree.expressions.add(absent);
+    if (absence(link.program, type) && !consumesEmpty) {item = link.tree.expressions.add(absent);}
     else if (row.access.owned() && !nativeChoice(link, row.from)
         && (tagged(link.program, row.from) || fieldChoice(link, row.to))) {
         const moved = take(link.tree, value);
@@ -144,7 +144,7 @@ function alternative(link: mut<Link>, row: Conversion, value: ExpressionId, type
         const constructor = typeValue(link.tree, form);
         return invoke1(link.tree, constructor, item);
     }
-    if (!row.access.owned() && !nativeChoice(link, row.to) && tagged(link.program, row.to)) return widenLoan(link, type, row.to, item);
+    if (!row.access.owned() && !nativeChoice(link, row.to) && tagged(link.program, row.to)) {return widenLoan(link, type, row.to, item);}
     const given = widenValue(link, type, row.to, item);
     return onlyArm(link.program, row.to) === null ? given : inUnion(link, row.to, given);
 }
@@ -173,7 +173,7 @@ export function widen(frame: mut<Frame>, source: Source, variables: Variables, o
     if (!row.from.same(row.to)) {
         if (payload !== null && payload.same(row.to)) {
             // Substitution or a test left one non-null alternative in storage.
-            if (row.access.owned()) value = armOut(frame.link, row.from, payload, given);
+            if (row.access.owned()) {value = armOut(frame.link, row.from, payload, given);}
             else {
                 const part = arm(frame.link, new Spot(given, row.from, row.access), payload);
                 value = lentSpot(frame.link, part, row.access);
@@ -189,7 +189,7 @@ export function widen(frame: mut<Frame>, source: Source, variables: Variables, o
             && (nativeChoice(frame.link, row.from) || nativeChoice(frame.link, row.to)
                 || fieldChoice(frame.link, row.from) || fieldChoice(frame.link, row.to))) {
             value = rebuild(frame, source, row, given);
-        } else value = row.access.owned() ? widenValue(frame.link, row.from, row.to, given) : widenLoan(frame.link, row.from, row.to, given);
+        } else {value = row.access.owned() ? widenValue(frame.link, row.from, row.to, given) : widenLoan(frame.link, row.from, row.to, given);}
     }
     give(frame, source, variables, operation.result, new Result(value, false));
 }

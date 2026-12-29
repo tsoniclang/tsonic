@@ -11,7 +11,7 @@ const checkStructure = (files: ReadonlyMap<string, string>): void => rules.check
 
 test("front end layers own their data and depend only on earlier stages", () => {
     const files = new Map<string, string>();
-    for (const path of portable) files.set(path, readFileSync("src/" + path, "utf8"));
+    for (const path of portable) {files.set(path, readFileSync("src/" + path, "utf8"));}
     checkStructure(files);
 });
 
@@ -79,7 +79,7 @@ test("no source, test, script or file of cases has more than 1050 lines", () => 
     const code = files.filter(file => /\.(?:ts|mts|mjs|js)$|^test\/cases\/corpus\/.*\.json$/.test(file));
     assert.ok(code.includes("src/index.ts") && code.includes("test/owners/client.d.mts") && code.includes("test/architecture/rules.ts")
         && code.includes("test/cases/corpus/results/circles.json"));
-    for (const file of code) rules.checkLength(file, readFileSync(file, "utf8"));
+    for (const file of code) {rules.checkLength(file, readFileSync(file, "utf8"));}
     rules.checkLength("a.ts", "\n".repeat(1050));
     assert.throws(() => rules.checkLength("a.ts", "\n".repeat(1051)), /1051 lines/);
 });
@@ -92,7 +92,7 @@ test("reject raw discriminants while allowing a typed payload", () => {
         'if (use.kind() === "Move") {}',
         'if (2 === input.tag) {}',
         'enum Action { Call }',
-    ]) assert.throws(() => inspect("base/a.ts", source));
+    ]) {assert.throws(() => inspect("base/a.ts", source));}
     inspect("base/a.ts", "type Term = Literal | Call; class Literal { value:uint32; }");
 });
 

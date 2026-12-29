@@ -81,8 +81,8 @@ export function plainSource(rows: PlainRow[]): string {
         lines.add(`    internal static class L${row.id}`);
         lines.add("    {");
         dimensions(lines, row);
-        if (row.read) read(lines, row);
-        if (row.write) write(lines, row);
+        if (row.read) {read(lines, row);}
+        if (row.write) {write(lines, row);}
         lines.add("    }");
     }
     lines.add("}");

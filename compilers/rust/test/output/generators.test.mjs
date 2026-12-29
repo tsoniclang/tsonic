@@ -21,7 +21,7 @@ for (const exposed of [false, true]) {
         const code = project.files.map(row => row.text).join("\n");
         assert.equal(code.match(/sequence::relay\(&mut \w+, each\)/g)?.length, 2);
         assert.equal(code.match(/sequence::relay\(&mut \w+, &mut \|ts0_item\|/g)?.length, 1);
-        if (!exposed) assert.doesNotMatch(code, /produce_|sequence::prepare\(|sequence::local/);
+        if (!exposed) {assert.doesNotMatch(code, /produce_|sequence::prepare\(|sequence::local/);}
         runClient(project, `
 ${heap}
 fn main() {

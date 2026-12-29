@@ -45,11 +45,11 @@ import { conclude, leaveClosed } from "./suspend.js";
 // A pending finalizer has the same close continuation as in a request.
 export function offer(frame: mut<Frame>, source: Source, scopes: mut<Scopes>, jumps: mut<Jumps>, operation: Yield): void {
     const visit = frame.visitor;
-    if (visit === null) throw new Error("Expected a consumer at Yield");
+    if (visit === null) {throw new Error("Expected a consumer at Yield");}
     const item = taken(frame, source, operation.value);
     const loop = frame.loop;
     const stopped = frame.stop;
-    if (loop === null || stopped === null) throw new Error("Missing consuming entry inputs");
+    if (loop === null || stopped === null) {throw new Error("Missing consuming entry inputs");}
     const call = invoke2(frame.link.tree, visit, loop, item);
     const stop = negated(frame.link.tree, call);
     frame.enter();
@@ -61,8 +61,8 @@ export function offer(frame: mut<Frame>, source: Source, scopes: mut<Scopes>, ju
 function closeOffer(frame: mut<Frame>, scopes: mut<Scopes>, jumps: mut<Jumps>, stop: ExpressionId): void {
     const starts = scopes.suspensions(frame.current);
     const guard = scopes.closed(frame, starts);
-    if (guard === null) leaveClosed(frame);
-    else jumps.out(frame, roundOf(guard.protect));
+    if (guard === null) {leaveClosed(frame);}
+    else {jumps.out(frame, roundOf(guard.protect));}
     const closing = frame.leave();
     const block = frame.link.tree.block(closing);
     frame.statement(new If(stop, block, null));
@@ -87,11 +87,11 @@ export class Walk {
 }
 
 export function walkOf(frame: Frame, source: Source, id: OperationId): Walk | null {
-    if (!source.layout.frames.walk(source.body, id, source.running) || source.needsRequests(id)) return null;
+    if (!source.layout.frames.walk(source.body, id, source.running) || source.needsRequests(id)) {return null;}
     const request = source.code.request(id);
-    if (request === null) throw new Error("Missing traversal request");
+    if (request === null) {throw new Error("Missing traversal request");}
     const op = source.code.body.row(request).operation;
-    if (!is<Advance>(op) || !is<Produce>(op.item)) throw new Error("Missing synchronous producer");
+    if (!is<Advance>(op) || !is<Produce>(op.item)) {throw new Error("Missing synchronous producer");}
     const body = frame.link.names.frames.rounds.direct(source.body, id, source.running);
     const relay = source.running ? source.layout.frames.relay(source.body, id) : null;
     return new Walk(request, op.source, op.item.value, body, relay);
@@ -123,15 +123,15 @@ function argument(frame: mut<Frame>, source: Source, walk: Walk, inputs: mut<IdL
 
 export function delivered(frame: mut<Frame>, source: Source, variables: Variables, operation: Advance): boolean {
     const delivery = frame.delivery;
-    if (delivery === null || !operation.source.same(delivery.owner)) return false;
-    if (!is<Produce>(operation.item)) throw new Error("Expected a delivered item");
+    if (delivery === null || !operation.source.same(delivery.owner)) {return false;}
+    if (!is<Produce>(operation.item)) {throw new Error("Expected a delivered item");}
     give(frame, source, variables, operation.item.value, new Result(delivery.item, false));
     return true;
 }
 
 export function again(frame: mut<Frame>, loop: LoopId): Statement {
     const delivery = frame.delivery;
-    if (delivery === null || !delivery.loop.same(loop)) return jumpContinue;
+    if (delivery === null || !delivery.loop.same(loop)) {return jumpContinue;}
     return new Return(truth(frame.link.tree, true));
 }
 
@@ -193,7 +193,7 @@ class Boundary {
         frame.bindEnd(walk.source, this.closed);
         frame.enter();
         const stop = frame.stop;
-        if (walk.relay !== null && stop !== null) this.stopped = stop;
+        if (walk.relay !== null && stop !== null) {this.stopped = stop;}
         else {
             const type = frame.link.plain(intrinsicBool);
             const no = truth(frame.link.tree, false);
@@ -206,7 +206,7 @@ class Boundary {
 function callRun(frame: mut<Frame>, source: Source, walk: Walk, round: Boundary, visit: ExpressionId): ExpressionId {
     const sequence = whole(frame, source, walk.source);
     const loop = frame.loop;
-    if (loop === null) throw new Error("A sequence consumer needs its loop");
+    if (loop === null) {throw new Error("A sequence consumer needs its loop");}
     const maker = walk.maker;
     if (maker === null && walk.relay !== null) {
         const consume = member(frame.link.tree, sequence, "consume");
@@ -245,7 +245,7 @@ function invokeProducer(frame: mut<Frame>, source: Source, walk: Walk, round: Bo
     const handler = new Handler(error, frame.link.tree.block(caught));
     const block = frame.link.tree.block(body);
     const run = new Protect(block, handler, null);
-    if (source.fails(walk.id)) return frame.statement(run);
+    if (source.fails(walk.id)) {return frame.statement(run);}
     let inside = new IdList<Statement>();
     inside.append(frame.link.tree.addStatement(run));
     infallible(frame, inside);
@@ -256,7 +256,7 @@ function invokeProducer(frame: mut<Frame>, source: Source, walk: Walk, round: Bo
 export function relay(frame: mut<Frame>, source: Source, scopes: mut<Scopes>, jumps: mut<Jumps>, walk: Walk): ExpressionId {
     const visit = frame.visitor;
     const offer = walk.relay;
-    if (visit === null || offer === null) throw new Error("Missing relay inputs");
+    if (visit === null || offer === null) {throw new Error("Missing relay inputs");}
     const round = new Boundary(frame, walk);
     frame.current = walk.id;
     scopes.before(frame, walk.id);
@@ -278,7 +278,7 @@ function tails(frame: mut<Frame>, first: uint32): List<Stop> {
     while (rowCount(frame.stops) > first) {
         const stop = popRow(frame.stops);
         const index = seen.insert(stop.action.position, 0, rowCount(pending));
-        if (index === null) appendRow(pending, stop);
+        if (index === null) {appendRow(pending, stop);}
         else if (stop.failing) {
             let shared = editRow(pending, index);
             shared.failing = true;
@@ -313,7 +313,7 @@ export class Round {
 
     finish(frame: mut<Frame>, source: Source, scopes: mut<Scopes>, walk: Walk): Delivery {
         const delivery = frame.delivery;
-        if (delivery === null) throw new Error("Missing callback");
+        if (delivery === null) {throw new Error("Missing callback");}
         const yes = truth(frame.link.tree, true);
         frame.statement(new Return(yes));
         const inside = frame.leave();
@@ -342,7 +342,7 @@ export class Round {
         let fails = false;
         while (rowCount(pending) !== 0) {
             const stop = popRow(pending);
-            if (stop.failing) fails = true;
+            if (stop.failing) {fails = true;}
             const id = stop.action;
             const at = condition(frame, delivery.route, id.position + 1);
             frame.enter();
@@ -351,7 +351,7 @@ export class Round {
             const after = frame.link.tree.block(path);
             frame.statement(new If(at, after, null));
         }
-        if (fails) propagate(frame, source, scopes, this.error);
+        if (fails) {propagate(frame, source, scopes, this.error);}
         return delivery;
     }
 }
@@ -365,7 +365,7 @@ function propagate(frame: mut<Frame>, source: Source, scopes: Scopes, error: Exp
     const failed = binary(frame.link.tree, operatorIsNot, error, none);
     const body = frame.link.tree.block(path);
     const check = new If(failed, body, null);
-    if (raises(source.code) || scopes.protectedBody() || frame.suspends() || frame.delivery !== null || source.running) return frame.statement(check);
+    if (raises(source.code) || scopes.protectedBody() || frame.suspends() || frame.delivery !== null || source.running) {return frame.statement(check);}
     let inside = new IdList<Statement>();
     inside.append(frame.link.tree.addStatement(check));
     infallible(frame, inside);
@@ -375,7 +375,7 @@ function propagate(frame: mut<Frame>, source: Source, scopes: Scopes, error: Exp
 // caller. Lose on a failed close must see that very same value.
 function saveReturn(frame: mut<Frame>, source: Source, value: ExpressionId | null, result: SlotId | null): void {
     let current = frame.delivery;
-    if (current === null) throw new Error("Missing a round for return");
+    if (current === null) {throw new Error("Missing a round for return");}
     if (result !== null && value !== null) {
         const row = source.slot(result);
         const held = heldAs(frame.link, row.type, row.content);
@@ -402,14 +402,14 @@ function saveReturn(frame: mut<Frame>, source: Source, value: ExpressionId | nul
 }
 
 function complete(frame: mut<Frame>, source: Source, id: OperationId, value: ExpressionId | null, result: SlotId | null): void {
-    if (frame.delivery !== null) return saveReturn(frame, source, value, result);
-    if (source.running) return frame.statement(new Return(null));
-    if (frame.suspends()) return conclude(frame, source, value);
+    if (frame.delivery !== null) {return saveReturn(frame, source, value, result);}
+    if (source.running) {return frame.statement(new Return(null));}
+    if (frame.suspends()) {return conclude(frame, source, value);}
     if (result === null || source.object !== null) {
-        if (finishObject(frame, source)) return;
+        if (finishObject(frame, source)) {return;}
         const root = source.code.body.root;
         const end = source.code.body.operation(root, root.count - 1).same(id);
-        if (!end) frame.statement(new Return(null));
+        if (!end) {frame.statement(new Return(null));}
         return;
     }
     frame.statement(new Return(value));
@@ -418,15 +418,15 @@ function complete(frame: mut<Frame>, source: Source, id: OperationId, value: Exp
 export function leaveBody(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, result: SlotId | null): void {
     if (source.returnsPosition && result !== null) {
         const path = returnedPosition(source.code, id);
-        if (path === null) throw new Error("A position return without its granting borrow");
-        if (path.forward === null && variables.returned(result)) frame.pop();
+        if (path === null) {throw new Error("A position return without its granting borrow");}
+        if (path.forward === null && variables.returned(result)) {frame.pop();}
         const from = source.code.body.row(path.grant).operation;
         if (path.forward !== null && is<Call>(from) && is<Id<InstanceKey>>(from.target)) {
             const value = slotValue(frame, source, path.forward);
             const forwarded = forwardPosition(frame.link, source.body, id, from.target.position, value);
             return complete(frame, source, id, forwarded, result);
         }
-        if (!is<Borrow>(from)) throw new Error("Missing producer of a saved position");
+        if (!is<Borrow>(from)) {throw new Error("Missing producer of a saved position");}
         const paths = frame.link.names.elements.positions.returns.paths(source.body);
         const number = frame.link.names.elements.positions.returns.tag(source.body, id, 0);
         const tag = integer(frame.link.tree, number);
@@ -434,7 +434,7 @@ export function leaveBody(frame: mut<Frame>, source: Source, variables: Variable
         let keys = new IdList<Expression>();
         for (let i: uint32 = 1; i < steps.count; i += 1) {
             const step = source.code.body.step(source.code.body.at(steps, i));
-            if (!is<ElementStep>(step)) continue;
+            if (!is<ElementStep>(step)) {continue;}
             const index = step.index;
             keys.append(is<Id<Slot>>(index) ? slotValue(frame, source, index) : constantValue(frame.link, source.program, index));
         }

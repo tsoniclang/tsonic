@@ -26,7 +26,7 @@ function compile(text, external = null) {
 }
 
 function body(program, name) {
-    for (let i = 0; i < api.bodyCount(program); i += 1) if (api.bodyText(program, i) === name) return i;
+    for (let i = 0; i < api.bodyCount(program); i += 1) {if (api.bodyText(program, i) === name) {return i;}}
     assert.fail("Missing body " + name);
 }
 
@@ -73,7 +73,7 @@ test("element stores preserve length and whole transfers carry later needs back"
             return xs[0] + zs[0];
         }`);
     assert.deepEqual(needs(program, "run", "xs"), []);
-    for (const name of ["ys", "zs"]) assert.deepEqual(needs(program, "run", name), ["lengthChange", "capacity", "removal"]);
+    for (const name of ["ys", "zs"]) {assert.deepEqual(needs(program, "run", name), ["lengthChange", "capacity", "removal"]);}
 });
 
 test("public inputs and escaping results require the general representation", () => {
@@ -136,7 +136,7 @@ function registeredDriver(main, options = {}) {
             export function run(job: owned<once<() => Task<void>>>): void {}
         `));
         api.addDriver(project, "launch", "private", "entry.ts", options.name ?? "startLoop");
-        if (options.repeat) api.addDriver(project, "launch", "private", "entry.ts", "startLoop");
+        if (options.repeat) {api.addDriver(project, "launch", "private", "entry.ts", "startLoop");}
     }
     return api.checkSource(project);
 }
@@ -220,7 +220,7 @@ test("a traversal and an independent break are not ordinary tests", () => {
             for (;;) { n += 1; if (n > 3) break; }
             return n;
         }`);
-    for (const name of ["each", "stop"]) assert.equal(api.loopPhase(program, body(program, name), false), null);
+    for (const name of ["each", "stop"]) {assert.equal(api.loopPhase(program, body(program, name), false), null);}
 });
 
 test("the guard cannot subsume a suspension", () => {
@@ -301,7 +301,7 @@ test("a saved task, a synchronous factory and an unknown task cannot prove compl
     const at = immediate(program);
     assert.equal(at("saved"), null);
     assert.equal(at("hold"), null);
-    for (let i = 0; i < 3; i += 1) assert.equal(at("app", i), null);
+    for (let i = 0; i < 3; i += 1) {assert.equal(at("app", i), null);}
 });
 
 test("finalizers and handlers participate even when the main path has no wait", () => {
@@ -370,16 +370,16 @@ test("walk each holder independently to compare groups and directed read demands
         const same = new Set([start]);
         for (const here of same) {
             for (const [a, b] of transfers) {
-                if (a === here) same.add(b);
-                if (b === here) same.add(a);
+                if (a === here) {same.add(b);}
+                if (b === here) {same.add(a);}
             }
         }
         const actual = results.get(start);
-        for (const [other, view] of results) assert.equal(view.group === actual.group, same.has(other), start + " and " + other);
+        for (const [other, view] of results) {assert.equal(view.group === actual.group, same.has(other), start + " and " + other);}
         const marks = new Set();
         for (const here of same) {
-            for (const mark of demands.get(here) ?? []) marks.add(mark);
-            if (reads.some(([from]) => from === here)) marks.add("readProjection");
+            for (const mark of demands.get(here) ?? []) {marks.add(mark);}
+            if (reads.some(([from]) => from === here)) {marks.add("readProjection");}
         }
         assert.deepEqual(new Set(actual.needs), marks, start);
         assert.notEqual(actual.needs, null, start);
@@ -410,7 +410,7 @@ test("field, capture, indirect call and external change all require general list
         } }],
     });
     const at = storageOf(program);
-    for (const name of ["field", "captured", "indirect", "outside"]) assert.equal(at("run", name).needs, null, name);
+    for (const name of ["field", "captured", "indirect", "outside"]) {assert.equal(at("run", name).needs, null, name);}
 });
 
 test("a header preserves the first check, a nonempty step and the destinations of labelled exits", () => {
@@ -469,7 +469,7 @@ test("the false path cannot bypass the end of a temporary in the condition", () 
             let n: int32 = 3;
             while (more(new Check(n))) n -= 1;
         }`);
-    for (const delayed of [false, true]) assert.equal(api.headerCount(program, body(program, "run"), delayed), 0);
+    for (const delayed of [false, true]) {assert.equal(api.headerCount(program, body(program, "run"), delayed), 0);}
 });
 
 test("a complete infallible end has a grant only at the actual whole action", () => {

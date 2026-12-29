@@ -38,7 +38,7 @@ export class Remaining {
 
     latest(): uint32 | null {
         for (let i: uint32 = 0; i < this.count(); i += 1) {
-            if (this.open(i) && this.later.at(i) === 0) return i;
+            if (this.open(i) && this.later.at(i) === 0) {return i;}
         }
         return null;
     }
@@ -46,7 +46,7 @@ export class Remaining {
     take(this: mut<Remaining>, lists: mut<Lists>, position: uint32): ListId {
         this.removed.replace(position, 1);
         for (let i: uint32 = 0; i < this.count(); i += 1) {
-            if (this.earlier.lookup(i, position) === null) continue;
+            if (this.earlier.lookup(i, position) === null) {continue;}
             const count = this.later.at(i);
             this.later.replace(i, count - 1);
         }
@@ -59,9 +59,9 @@ export class Remaining {
         const field = this.fields.at(i);
         let win = lists.owner(field, false);
         for (let j: uint32 = 0; j < this.count(); j += 1) {
-            if (!this.open(j)) continue;
+            if (!this.open(j)) {continue;}
             const flag = this.earlier.lookup(i, j);
-            if (flag === null) continue;
+            if (flag === null) {continue;}
             const fixed = this.earlier.lookup(j, i) === null;
             const compare = fixed ? skip : lists.fork(new Id<Subject>(flag), skip, win);
             win = lists.fork(this.fields.at(j), compare, win);
@@ -75,14 +75,14 @@ export class Remaining {
         let first: uint32 | null = null;
         let second: uint32 | null = null;
         for (let i: uint32 = 0; i < this.count(); i += 1) {
-            if (!this.open(i)) continue;
-            if (first === null) first = i;
-            else if (second === null) second = i;
-            else return null;
+            if (!this.open(i)) {continue;}
+            if (first === null) {first = i;}
+            else if (second === null) {second = i;}
+            else {return null;}
         }
-        if (first === null || second === null) return null;
+        if (first === null || second === null) {return null;}
         const flag = this.earlier.lookup(first, second);
-        if (flag === null) return null;
+        if (flag === null) {return null;}
         const a = lists.owner(this.field(first), this.sure.at(first) === 0);
         const b = lists.owner(this.field(second), this.sure.at(second) === 0);
         const newer = lists.append(b, a);
@@ -100,10 +100,10 @@ export class Remaining {
         }
         let round = noReleases();
         for (let n = this.count(); n > 0; n -= 1) {
-            if (this.open(n - 1)) round = this.candidate(lists, n - 1, round);
+            if (this.open(n - 1)) {round = this.candidate(lists, n - 1, round);}
         }
         for (let i: uint32 = 0; i < this.count(); i += 1) {
-            if (this.open(i)) result.append(round);
+            if (this.open(i)) {result.append(round);}
         }
     }
 }
@@ -112,7 +112,7 @@ export function ordered(lists: mut<Lists>, rest: owned<Remaining>): ListId {
     let result = new IdList<ListRow>();
     while (true) {
         const next = rest.latest();
-        if (next === null) break;
+        if (next === null) {break;}
         result.append(rest.take(lists, next));
     }
     rest.rounds(lists, result);

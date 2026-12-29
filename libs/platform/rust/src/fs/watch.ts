@@ -14,7 +14,7 @@ export function* directory(path: owned<string>): Sequence<Entry> {
     for (const item of read_dir(path).sequence()) {
         const component = item.file_name();
         const name = component.as_os_str().to_str();
-        if (name === null) throw new Error("EINVAL: Invalid directory entry name");
+        if (name === null) {throw new Error("EINVAL: Invalid directory entry name");}
         yield { name, info: describe(item.metadata()) };
     }
 }

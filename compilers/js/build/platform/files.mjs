@@ -16,14 +16,14 @@ export async function platformFiles(directory) {
     for (const [name, id] of Object.entries(approved.files)) {
         const path = join(directory, name);
         const contents = await readFile(path);
-        if (digest(contents) !== id) throw new Error("Unreviewed Node runtime file " + name);
+        if (digest(contents) !== id) {throw new Error("Unreviewed Node runtime file " + name);}
         files.set(name, contents);
     }
     return files;
 }
 
 export function identity(modules) {
-    if (digest(JSON.stringify([...modules, formats()])) !== approved.contracts) throw new Error("Unreviewed platform contract");
+    if (digest(JSON.stringify([...modules, formats()])) !== approved.contracts) {throw new Error("Unreviewed platform contract");}
     return {
         artifact: "sha256:" + approved.files["platform.mjs"],
         dependencyClosure: "sha256:" + digest(JSON.stringify(approved))
@@ -39,7 +39,7 @@ export async function verifyImport(directory, reviewed) {
     }
     const api = await import(pathToFileURL(join(directory, "platform.mjs")));
     const symbols = Object.fromEntries(Object.entries(api).map(([name, operation]) => {
-        if (typeof operation !== "function") throw new Error("Non-callable platform symbol " + name);
+        if (typeof operation !== "function") {throw new Error("Non-callable platform symbol " + name);}
         return [name, operation.length];
     }));
     return {

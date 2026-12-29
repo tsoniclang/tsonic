@@ -66,7 +66,7 @@ class Members {
 
     // The alias that a name in this frame stands for. Null for everything else. An alias that names itself has a finding already.
     private alias(syntax: Syntax, target: DeclaredType, frame: uint32): DeclaredType | null {
-        if (!is<TypeAlias>(syntax.production(target.site))) return null;
+        if (!is<TypeAlias>(syntax.production(target.site))) {return null;}
         const last = frame === 0 ? null : this.at(frame);
         return last === null || this.ranks.at(target.owner.position) < last.rank ? target : null;
     }
@@ -78,13 +78,13 @@ class Members {
         let place = from;
         while (true) {
             const target = bindings.sourceType(name);
-            if (target === null) return null;
+            if (target === null) {return null;}
             if (!is<TypeBinder>(target)) {
                 return this.alias(syntax, target, place);
             }
-            if (place === 0) return null;
+            if (place === 0) {return null;}
             const frame: Frame = this.at(place);
-            if (!frame.owner.same(target.declaration.owner) || target.position >= writtenCount(syntax, frame.application)) return null;
+            if (!frame.owner.same(target.declaration.owner) || target.position >= writtenCount(syntax, frame.application)) {return null;}
             name = syntax.child(frame.application, target.position + 1);
             place = frame.outer;
         }
@@ -96,11 +96,11 @@ class Members {
         const count = writtenCount(syntax, node);
         const head = bindings.sourceType(headOf(syntax, node));
         if (is<TypeBinder>(head) && count === 0) {
-            if (from === 0) return false;
+            if (from === 0) {return false;}
             const frame: Frame = this.at(from);
-            if (!frame.owner.same(head.declaration.owner)) return false;
+            if (!frame.owner.same(head.declaration.owner)) {return false;}
             const given = givenAt(syntax, layouts, frame.application, head.declaration.site, head.position);
-            if (given === null) return false;
+            if (given === null) {return false;}
             if (given.omitted) {
                 const rank = this.ranks.at(frame.owner.position + this.ranks.count() / 2);
                 appendRow(this.frames, new Frame(frame.owner, frame.application, frame.outer, rank));
@@ -110,9 +110,9 @@ class Members {
             return true;
         }
         const target = this.applied(bindings, node, from);
-        if (target === null || count > typeParameterCount(syntax, target.site) || count < requiredCount(syntax, target.site)) return false;
+        if (target === null || count > typeParameterCount(syntax, target.site) || count < requiredCount(syntax, target.site)) {return false;}
         const declaration = syntax.production(target.site);
-        if (!is<TypeAlias>(declaration)) return false;
+        if (!is<TypeAlias>(declaration)) {return false;}
         appendRow(this.frames, new Frame(target.owner, node, from, this.ranks.at(target.owner.position)));
         const inside = rowCount(this.frames);
         this.ask(declaration.target.of(target.site), inside);
@@ -126,23 +126,23 @@ class Members {
         while (this.nodes.count() !== 0) {
             const node = this.nodes.pop();
             const frame = this.places.pop();
-            if (!reports.admitWork(chargeHeaders, 1, syntax.span(node))) return null;
+            if (!reports.admitWork(chargeHeaders, 1, syntax.span(node))) {return null;}
             const data = syntax.production(node);
-            if (is<GroupedType>(data)) this.ask(syntax.child(node, 0), frame);
+            if (is<GroupedType>(data)) {this.ask(syntax.child(node, 0), frame);}
             else if (is<UnionType>(data)) {
-                for (let slot: uint32 = 0; slot < syntax.childCount(node); slot += 1) this.ask(syntax.child(node, slot), frame);
+                for (let slot: uint32 = 0; slot < syntax.childCount(node); slot += 1) {this.ask(syntax.child(node, slot), frame);}
             } else if (is<Primitive>(data)) {
-                if (data.same(primitiveNeverType)) continue;
-                if (!data.same(primitiveBooleanType) && !data.same(primitiveStringType)) return null;
+                if (data.same(primitiveNeverType)) {continue;}
+                if (!data.same(primitiveBooleanType) && !data.same(primitiveStringType)) {return null;}
                 const member = ScalarSet.member(data.same(primitiveBooleanType) ? kindBoolean : kindString);
-                if (member === null) return null;
+                if (member === null) {return null;}
                 result = result.withMembers(member);
             } else {
                 const core = bindings.coreType(headOf(syntax, node));
                 if (core !== null) {
-                    if (!core.isScalar() || is<TypeApplication>(data)) return null;
+                    if (!core.isScalar() || is<TypeApplication>(data)) {return null;}
                     result = result.joined(scalarDomain(core));
-                } else if (!this.name(bindings, layouts, node, frame)) return null;
+                } else if (!this.name(bindings, layouts, node, frame)) {return null;}
             }
         }
         return result;
@@ -166,11 +166,11 @@ class Sets {
                 return true;
             }
         }
-        if (count !== 1) return true;
+        if (count !== 1) {return true;}
         let members = new Members(this.ranks);
         const set = members.read(bindings, types.layouts, boundAt(syntax, binder, 0), reports);
-        if (reports.stopped()) return false;
-        if (set === null || !set.several()) return true;
+        if (reports.stopped()) {return false;}
+        if (set === null || !set.several()) {return true;}
         types.bounds.declareNumbers(parameter.declaration, parameter.position, set);
         types.layouts.declareLoanless(parameter.declaration, parameter.position);
         return true;
@@ -190,16 +190,16 @@ export function declareNumbers(bindings: Bindings, order: List<TypeStep>, types:
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const owner = bindings.declarationAt(position);
         const parameters = typeParameters(syntax, bindings.definition(owner));
-        if (parameters === null) continue;
+        if (parameters === null) {continue;}
         let hidden = syntax.childCount(parameters);
         for (let slot: uint32 = 0; slot < syntax.childCount(parameters); slot += 1) {
             const binder = syntax.child(parameters, slot);
-            if (!sets.declare(bindings, binder, new Variable(owner, slot, false), types, reports)) return false;
+            if (!sets.declare(bindings, binder, new Variable(owner, slot, false), types, reports)) {return false;}
             const list = entriesOf(syntax, binder);
-            if (list === null) continue;
+            if (list === null) {continue;}
             for (let entry: uint32 = 0; entry < syntax.childCount(list); entry += 1) {
                 const parameter = new Variable(owner, hidden + entry, false);
-                if (!sets.declare(bindings, syntax.child(list, entry), parameter, types, reports)) return false;
+                if (!sets.declare(bindings, syntax.child(list, entry), parameter, types, reports)) {return false;}
             }
             hidden += syntax.childCount(list);
         }

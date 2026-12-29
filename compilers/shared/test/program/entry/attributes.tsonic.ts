@@ -32,7 +32,7 @@ export function selectedSubjects(program: Program, name: string): List<string> {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ByName(program.entry(0).root, name));
     const selected = select(program, choices);
-    if (is<SelectionIssue>(selected)) throw new Error(selected.reason);
+    if (is<SelectionIssue>(selected)) {throw new Error(selected.reason);}
     let labels = createList<string>();
     for (let i: uint32 = 0; i < rowCount(selected.attributes); i += 1) {
         const position = rowAt(selected.attributes, i);

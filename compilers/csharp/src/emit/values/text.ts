@@ -25,21 +25,21 @@ export function joinText(shapes: Shapes, rows: Body, row: Join, skipFirst: boole
         let value = whole(shapes, part);
         let text = is<TextLiteral>(value);
         if (is<Reference>(value)) {
-            if (!is<Id<Slot>>(part)) return null;
+            if (!is<Id<Slot>>(part)) {return null;}
             const kind = program.types.kind(rows.slot(part).type);
             text = kind.same(kindString);
-            if (decimal(program, rows, part) && call.integerAt === null) call.integerAt = call.arguments.count;
-            else if (!text) direct = false;
+            if (decimal(program, rows, part) && call.integerAt === null) {call.integerAt = call.arguments.count;}
+            else if (!text) {direct = false;}
             call.brain.add(kind.same(kindBFloat16));
         } else if (is<Literal>(value)) {
             direct = false;
             call.brain.add(value.type.keyword === "global::Tsonic.Runtime.BFloat");
         }
-        else if (is<TextLiteral>(value)) call.brain.add(false);
-        else return null;
-        if (call.arguments.count === 0 && i + 1 === row.parts.count && text) return new Assign(row.result.position, move(value));
+        else if (is<TextLiteral>(value)) {call.brain.add(false);}
+        else {return null;}
+        if (call.arguments.count === 0 && i + 1 === row.parts.count && text) {return new Assign(row.result.position, move(value));}
         call.arguments.add(move(value));
     }
-    if (!direct) call.integerAt = null;
+    if (!direct) {call.integerAt = null;}
     return new Assign(row.result.position, move(call));
 }

@@ -82,8 +82,8 @@ export class Environments {
 
     add(this: mut<Environments>, owner: DeclarationId, key: uint32, self: TypeId | null, range: TypeRange): Environment {
         const position = this.rows.count();
-        if (self === null) this.ordinary.insert(owner.position, key, position);
-        else this.claims.insert(owner.position, key, position);
+        if (self === null) {this.ordinary.insert(owner.position, key, position);}
+        else {this.claims.insert(owner.position, key, position);}
         const value = new Environment(position, owner, self, range, false);
         this.rows.add(value);
         return value;
@@ -148,26 +148,26 @@ export class Calculations {
 
     demand(this: mut<Calculations>, owner: DeclarationId, site: uint32, member: DeclarationId, location: Span): void {
         this.members.insert(site, 1, member.position);
-        if (this.members.insert(site, 3, rowCount(this.uses)) === null) appendRow(this.uses, location);
+        if (this.members.insert(site, 3, rowCount(this.uses)) === null) {appendRow(this.uses, location);}
         let slot: uint32 = 0;
         for (; ; slot += 1) {
             const prior = this.demands.insert(owner.position, slot, site);
-            if (prior === null || prior === site) break;
+            if (prior === null || prior === site) {break;}
         }
     }
 
     require(this: mut<Calculations>, owner: DeclarationId, actuals: TypeRange, use: Span): void {
-        if (actuals.open || this.demands.count() === 0) return;
+        if (actuals.open || this.demands.count() === 0) {return;}
         for (let i: uint32 = 0; ; i += 1) {
             const site = this.demands.lookup(owner.position, i);
-            if (site === null) return;
-            if (!this.required(site) && this.calculated(site, null, actuals.domain) === null) appendRow(this.queue, new RequiredSize(site, actuals, use));
+            if (site === null) {return;}
+            if (!this.required(site) && this.calculated(site, null, actuals.domain) === null) {appendRow(this.queue, new RequiredSize(site, actuals, use));}
         }
     }
 
     defer(this: mut<Calculations>): boolean {
         const size = this.pending;
-        if (size === null) return false;
+        if (size === null) {return false;}
         this.pending = null;
         appendRow(this.queue, size);
         return true;
@@ -178,14 +178,14 @@ export class Calculations {
     next(this: mut<Calculations>): RequiredSize | null {
         while (rowCount(this.queue) !== 0) {
             const size = popRow(this.queue);
-            if (!this.required(size.site) && this.calculated(size.site, null, size.actuals.domain) === null) return size;
+            if (!this.required(size.site) && this.calculated(size.site, null, size.actuals.domain) === null) {return size;}
         }
         return null;
     }
 
     member(this: mut<Calculations>, site: uint32, scalar: boolean): void {
         this.members.insert(site, 0, 0);
-        if (!scalar) this.operand(site);
+        if (!scalar) {this.operand(site);}
     }
     associated(site: uint32): boolean { return this.members.lookup(site, 0) !== null; }
 
@@ -196,7 +196,7 @@ export class Calculations {
 
     project(this: mut<Calculations>, term: TypeId, receiver: TypeId, next: uint32): TypeId | null {
         const known = this.projected.insert(term.position, receiver.position, next);
-        if (known !== null) return new Id<TypeRow>(known);
+        if (known !== null) {return new Id<TypeRow>(known);}
         this.receivers.insert(next, 0, receiver.position);
         return null;
     }
@@ -204,7 +204,7 @@ export class Calculations {
     // An answer is local to the site, the applied receiver and the ordered arguments.
     calculated(site: uint32, owner: TypeId | null, domain: uint32): TypeId | null {
         const application = this.applications.lookup(owner === null ? 0 : owner.position + 1, domain);
-        if (application === null) return null;
+        if (application === null) {return null;}
         const known = this.answers.lookup(site, application);
         return known === null ? null : new Id<TypeRow>(known);
     }

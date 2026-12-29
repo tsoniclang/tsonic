@@ -30,13 +30,13 @@ function inForm(c: uint32): boolean {
 }
 
 function isEncoded(c: uint32, set: int32): boolean {
-    if (c < 0x20 || c > 0x7E) return true;
-    if (set === controlSet) return false;
-    if (set === fragmentSet) return c === 0x20 || c === 0x22 || c === 0x3C || c === 0x3E || c === 0x60;
-    if (set === querySet) return inQuery(c);
-    if (set === specialQuerySet) return inQuery(c) || c === 0x27;
-    if (set === pathSet) return inPath(c);
-    if (set === userinfoSet) return inUserinfo(c);
+    if (c < 0x20 || c > 0x7E) {return true;}
+    if (set === controlSet) {return false;}
+    if (set === fragmentSet) {return c === 0x20 || c === 0x22 || c === 0x3C || c === 0x3E || c === 0x60;}
+    if (set === querySet) {return inQuery(c);}
+    if (set === specialQuerySet) {return inQuery(c) || c === 0x27;}
+    if (set === pathSet) {return inPath(c);}
+    if (set === userinfoSet) {return inUserinfo(c);}
     return inForm(c);
 }
 
@@ -48,18 +48,18 @@ export function addEncoded(out: mut<uint8[]>, c: uint32, set: int32): void {
     }
     let bytes: uint8[] = [];
     addUtf8(bytes, c);
-    for (const b of bytes) addEscape(out, b);
+    for (const b of bytes) {addEscape(out, b);}
 }
 
 export function textOfBytes(bytes: Slice<uint8>): string {
     const text = fromBytes(bytes);
-    if (text === null) throw new Error("ERR_INVALID_URL: Invalid URL");
+    if (text === null) {throw new Error("ERR_INVALID_URL: Invalid URL");}
     return text;
 }
 
 export function encodeText(text: string, set: int32): string {
     let out: uint8[] = [];
-    for (const c of text) addEncoded(out, c.code, set);
+    for (const c of text) {addEncoded(out, c.code, set);}
     return textOfBytes(out);
 }
 

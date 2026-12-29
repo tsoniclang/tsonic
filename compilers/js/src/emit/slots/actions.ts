@@ -30,9 +30,9 @@ export class ActionReads {
         let more = zeros(code.startCount());
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const site = code.start(new Id<Start>(i)).site;
-            if (!is<Empty>(site)) continue;
+            if (!is<Empty>(site)) {continue;}
             const owner = outline.owner(site.block.position);
-            if (owner === 0) continue;
+            if (owner === 0) {continue;}
             more.replace(i, empty.at(owner - 1));
             empty.replace(owner - 1, i + 1);
         }
@@ -49,7 +49,7 @@ export class ActionReads {
             while (pending.open.count() !== 0) {
                 const action = pending.open.pop();
                 pending.successors(code, id, action);
-                if (projection.work(action)) this.record(code, id, action);
+                if (projection.work(action)) {this.record(code, id, action);}
             }
             this.heads.replace(id.position + 1, this.actions.count());
         }
@@ -57,11 +57,11 @@ export class ActionReads {
 
     private record(this: mut<ActionReads>, code: Verified, id: OperationId, action: ActionId): void {
         const uses = code.uses(action);
-        if (uses.count === 0) return;
+        if (uses.count === 0) {return;}
         this.actions.append(action);
         for (let i: uint32 = 0; i < uses.count; i += 1) {
             const slot = inputSlot(code, code.use(code.at(uses, i)));
-            if (slot !== null) this.reads.insert(id.position, slot.position, 1);
+            if (slot !== null) {this.reads.insert(id.position, slot.position, 1);}
         }
     }
 
@@ -83,19 +83,19 @@ class Pending {
     }
 
     private add(this: mut<Pending>, id: OperationId, action: ActionId | null): void {
-        if (action === null || this.seen.at(action.position) === id.position + 1) return;
+        if (action === null || this.seen.at(action.position) === id.position + 1) {return;}
         this.seen.replace(action.position, id.position + 1);
         this.open.append(action);
     }
 
     follow(this: mut<Pending>, code: Verified, id: OperationId, answer: Answer): void {
-        if (!is<Possible>(answer)) return;
+        if (!is<Possible>(answer)) {return;}
         let route: RouteId = answer.route;
         for (;;) {
             const row = code.route(route);
             this.add(id, row.first);
             const to = row.to;
-            if (!is<ResumeWaiting>(to)) return;
+            if (!is<ResumeWaiting>(to)) {return;}
             route = code.waiting(to.waiting).resume;
         }
     }

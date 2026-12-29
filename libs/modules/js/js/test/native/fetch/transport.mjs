@@ -14,9 +14,9 @@ const onRedirect = Promise.withResolvers();
 
 async function upload(request, response) {
     const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
+    for await (const chunk of request) {chunks.push(chunk);}
     uploads.push({ bytes: Buffer.concat(chunks), type: request.headers["content-type"] });
-    if (request.url === "/body") response.end("done");
+    if (request.url === "/body") {response.end("done");}
     else {
         response.writeHead(request.url === "/first" ? 307 : 308, {
             location: request.url === "/first" ? "/again" : "/body"
@@ -38,7 +38,7 @@ function run(url, options, replayable = true) {
 
 async function receive(request, response) {
     let bytes = "";
-    for await (const chunk of request) bytes += chunk.toString();
+    for await (const chunk of request) {bytes += chunk.toString();}
     requests.push([request.method, bytes, request.headers.authorization, request.headers.cookie]);
     response.end("plain");
 }
@@ -51,7 +51,7 @@ const other = createServer(receive);
 const secure = "https://" + await listen(trap) + "/secret";
 const external = "http://" + await listen(other) + "/check";
 const plain = createServer((request, response) => {
-    if (["/first", "/again", "/body"].includes(request.url)) return upload(request, response);
+    if (["/first", "/again", "/body"].includes(request.url)) {return upload(request, response);}
     if (request.url === "/waiting") {
         onRedirect.resolve();
         return;
@@ -60,12 +60,12 @@ const plain = createServer((request, response) => {
         response.writeHead(302, { location: "/refer", "referrer-policy": "origin, no-referrer, unknown" });
         return response.end();
     }
-    if (request.url === "/refer") return response.end(request.headers.referer ?? "absent");
+    if (request.url === "/refer") {return response.end(request.headers.referer ?? "absent");}
     if (request.url === "/chunks") {
         response.write("before");
         return response.end("after");
     }
-    if (request.url === "/check") return receive(request, response);
+    if (request.url === "/check") {return receive(request, response);}
     const [status, location] = {
         "/upgrade": [302, secure],
         "/wait": [302, "/waiting"],
@@ -144,7 +144,7 @@ try {
         if (body === form) {
             assert.match(uploads[0].type, /^multipart\/form-data; boundary=/);
             assert.ok(uploads[0].bytes.includes(large));
-        } else assert.deepEqual(uploads[0].bytes, Buffer.from(large));
+        } else {assert.deepEqual(uploads[0].bytes, Buffer.from(large));}
         uploads.length = 0;
     }
     const stream = new ReadableStream({ start(control) { control.enqueue(large); control.close(); } });

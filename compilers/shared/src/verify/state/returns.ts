@@ -10,7 +10,7 @@ import { is, type mut } from "../../platform/core.js";
 // The exit of the operation, if it is a return.
 export function returnOf(body: Body, id: OperationId): ReturnExit | null {
     const operation = body.rows.operations.at(id).operation;
-    if (!is<Leave>(operation)) return null;
+    if (!is<Leave>(operation)) {return null;}
     const exit = operation.exit;
     return is<ReturnExit>(exit) ? exit : null;
 }

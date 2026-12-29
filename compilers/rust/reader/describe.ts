@@ -23,7 +23,7 @@ function header(lib: mut<Library>, rows: string[]): uint32 {
     }
     lib.instance = rows[1];
     lib.content = rows[2];
-    if (!rows[4].isEmpty) lib.crate = new Crate(rows[4], rows[5], rows[6]);
+    if (!rows[4].isEmpty) {lib.crate = new Crate(rows[4], rows[5], rows[6]);}
     return count + 7;
 }
 
@@ -45,7 +45,7 @@ function selected(folder: string, module: string, requested: string[], reader: m
 export function applicationModules(folder: string, modules: string[], reader: mut<Reader>): Library[] {
     reader.folder = folder;
     let paths: string[] = [];
-    for (let i: uint32 = 0; i < modules.count; i += 2) paths.add("crate::" + modules[i]);
+    for (let i: uint32 = 0; i < modules.count; i += 2) {paths.add("crate::" + modules[i]);}
     const all: string[] = [];
     return indexed("crate", application(folder, modules), paths, all, reader);
 }
@@ -56,8 +56,8 @@ export function installedSource(folder: string, alias: string, file: string, rea
     const rows = documentation(folder, alias);
     let lib = new Library(alias);
     const offset = header(lib, rows);
-    if (offset === 0) return move(lib);
-    for (let i: uint32 = 7; i < offset; i += 1) reader.files.add(rows[i]);
+    if (offset === 0) {return move(lib);}
+    for (let i: uint32 = 7; i < offset; i += 1) {reader.files.add(rows[i]);}
     const doc = new Document(new Json(move(rows), offset));
     let homes = new Homes(doc, alias);
     homes.nativeFile = true;
@@ -85,9 +85,9 @@ function atSource(doc: Document, item: uint32, folder: string, file: string): bo
 function sourceModule(doc: Document, homes: Homes, alias: string, folder: string, file: string): string | null {
     let path: string | null = atSource(doc, doc.root, folder, file) ? alias : null;
     for (const home of homes.entries) {
-        if (home.item === 0 || doc.json.key(doc.inner(home.item)) !== "module") continue;
-        if (!atSource(doc, home.item, folder, file)) continue;
-        if (path !== null && path !== home.path) return null;
+        if (home.item === 0 || doc.json.key(doc.inner(home.item)) !== "module") {continue;}
+        if (!atSource(doc, home.item, folder, file)) {continue;}
+        if (path !== null && path !== home.path) {return null;}
         path = home.path;
     }
     return path;
@@ -98,11 +98,11 @@ function sourceModule(doc: Document, homes: Homes, alias: string, folder: string
 function collectSymbols(j: Json, symbols: mut<Set<string>>): void {
     const index = j.get(j.root, "index");
     for (let item = j.first(index); item !== 0; item = j.next(index, item)) {
-        if (j.field(item, "crate_id") !== "0") continue;
+        if (j.field(item, "crate_id") !== "0") {continue;}
         const attrs = j.get(item, "attrs");
         for (let attr = j.first(attrs); attr !== 0; attr = j.next(attrs, attr)) {
             const name = j.text(attr) === "no_mangle" ? j.field(item, "name") : j.field(attr, "export_name");
-            if (!name.isEmpty) symbols.add(name);
+            if (!name.isEmpty) {symbols.add(name);}
         }
     }
 }
@@ -116,8 +116,8 @@ function indexed(root: string, rows: owned<string[]>, modules: string[], request
         offset = header(lib, rows);
         result.add(move(lib));
     }
-    if (offset === 0) return move(result);
-    for (let i: uint32 = 7; i < offset; i += 1) reader.files.add(rows[i]);
+    if (offset === 0) {return move(result);}
+    for (let i: uint32 = 7; i < offset; i += 1) {reader.files.add(rows[i]);}
     const doc = new Document(new Json(move(rows), offset));
     let homes = new Homes(doc, root);
     homes.nativeFile = root === "crate";
@@ -127,11 +127,11 @@ function indexed(root: string, rows: owned<string[]>, modules: string[], request
 
 function inspect(doc: Document, homes: mut<Homes>, requested: string[], reader: mut<Reader>, result: mut<Library[]>): void {
     const root = result[0].module.split("::")[0];
-    if (doc.version === "60") collectSymbols(doc.json, reader.symbols);
-    if (standard(root)) reader.standardHomes(doc, homes);
-    else reader.imports(doc, homes, result);
+    if (doc.version === "60") {collectSymbols(doc.json, reader.symbols);}
+    if (standard(root)) {reader.standardHomes(doc, homes);}
+    else {reader.imports(doc, homes, result);}
     homes.partial = reader.partial;
-    for (const name of reader.members) homes.members.add(name);
+    for (const name of reader.members) {homes.members.add(name);}
     if (root !== "core" && doc.usesCoreAliases() && !reader.folder.isEmpty) {
         const issue = reader.index(reader.folder, "core");
         if (!issue.isEmpty) {
@@ -141,11 +141,11 @@ function inspect(doc: Document, homes: mut<Homes>, requested: string[], reader: 
             }
             return;
         }
-        for (const entry of reader.aliases) homes.aliases.set(entry.key, entry.value);
+        for (const entry of reader.aliases) {homes.aliases.set(entry.key, entry.value);}
     }
     for (let i: uint32 = 0; i < result.count; i += 1) {
         inModule(result[i], doc, homes, requested);
-        if (result[i].error.isEmpty) wrappers(result[i], reader.wrapperHomes);
+        if (result[i].error.isEmpty) {wrappers(result[i], reader.wrapperHomes);}
     }
 }
 
@@ -188,7 +188,7 @@ export class Reader {
 
     remember(this: mut<Reader>, lib: Library): void {
         const row = lib.crate;
-        if (row !== null && this.described.add(lib.instance)) this.crates.add(row);
+        if (row !== null && this.described.add(lib.instance)) {this.crates.add(row);}
     }
 
     private ids: Map<string, uint32>;
@@ -226,34 +226,34 @@ export class Reader {
     // A private use in a native file creates no public re-export. Only
     // an identity already selected through its defining crate can name it.
     imports(doc: Document, homes: mut<Homes>, libraries: mut<Library[]>): void {
-        if (this.standardIds.count === 0) return;
+        if (this.standardIds.count === 0) {return;}
         const j: borrow<Json> = doc.json;
         for (const row of j.children(j.get(j.root, "paths"))) {
             const kind = j.field(row, "kind");
-            if (kind !== "struct" && kind !== "enum") continue;
+            if (kind !== "struct" && kind !== "enum") {continue;}
             const id = j.key(row);
-            if (j.field(row, "crate_id") === "0" || homes.imported.has(id)) continue;
+            if (j.field(row, "crate_id") === "0" || homes.imported.has(id)) {continue;}
             const path = this.definitions.get(doc.canonical(id));
-            if (path === null || path.isEmpty) continue;
+            if (path === null || path.isEmpty) {continue;}
             const identity = this.standardIds.get(path);
-            if (identity === null || identity.isEmpty) continue;
+            if (identity === null || identity.isEmpty) {continue;}
             homes.imported.set(id, path);
-            for (let i: uint32 = 0; i < libraries.count; i += 1) libraries[i].standards.set(path, identity);
+            for (let i: uint32 = 0; i < libraries.count; i += 1) {libraries[i].standards.set(path, identity);}
         }
     }
 
     index(this: mut<Reader>, folder: string, root: string): string {
-        if (this.inspected.has(root)) return "";
+        if (this.inspected.has(root)) {return "";}
         let rows = documentation(folder, root);
         let lib = new Library(root);
         const offset = header(lib, rows);
-        if (offset === 0) return lib.error;
-        for (let i: uint32 = 7; i < offset; i += 1) this.files.add(rows[i]);
+        if (offset === 0) {return lib.error;}
+        for (let i: uint32 = 7; i < offset; i += 1) {this.files.add(rows[i]);}
         const doc = new Document(new Json(move(rows), offset));
-        if (doc.version !== "60") return "Invalid rustdoc version for " + root;
+        if (doc.version !== "60") {return "Invalid rustdoc version for " + root;}
         const homes = new Homes(doc, root);
         homes.definitions(doc, this.definitions);
-        if (root === "core") doc.coreAliases(this.aliases);
+        if (root === "core") {doc.coreAliases(this.aliases);}
         this.inspected.add(root);
         return "";
     }
@@ -270,7 +270,7 @@ export class Reader {
                 return;
             }
             const visible = lib.forwards[i].exposed;
-            if (!this.exposed.has(resolved)) this.exposed.set(resolved, visible);
+            if (!this.exposed.has(resolved)) {this.exposed.set(resolved, visible);}
             let next = new Forward(lib.forwards[i].name, resolved, lib.forwards[i].exported, visible);
             next.local = lib.forwards[i].local;
             lib.forwards[i] = move(next);
@@ -312,13 +312,13 @@ export class Reader {
     }
 
     register(this: mut<Reader>, folder: string, lib: mut<Library>): void {
-        if (lib.error.isEmpty) this.forwards(folder, lib);
+        if (lib.error.isEmpty) {this.forwards(folder, lib);}
         for (const item of lib.items) {
-            if (this.ids.has(item.id)) continue;
+            if (this.ids.has(item.id)) {continue;}
             if (!item.field.isEmpty && !item.link.receiver && item.reason.isEmpty) {
                 const owner = this.ids.get(item.owner);
                 const parts = item.path.split("::");
-                if (owner !== null) this.links[owner].fields.add({ source: item.name, native: parts[parts.count - 1], type: item.field, storage: item.fieldForm });
+                if (owner !== null) {this.links[owner].fields.add({ source: item.name, native: parts[parts.count - 1], type: item.field, storage: item.fieldForm });}
             }
             if (item.type && standard(lib.module.split("::")[0]) && item.link.parameters.count === 0) {
                 const known = this.standardIds.get(item.path);
@@ -338,7 +338,7 @@ export class Reader {
     }
 
     identifies(id: string, dependency: string, item: Item): boolean {
-        if (!this.ids.has(id)) return false;
+        if (!this.ids.has(id)) {return false;}
         const root = dependency.split("::")[0];
         if (item.link.path.startsWith(root + "::")) {
             const suffix = "::" + item.path;
@@ -407,13 +407,13 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
             } else if (namedType(doc, home.item) && (homes.paths.get(home.item) ?? "") !== home.path) {
                 let row = reference(home, lib, homes, true);
                 const owner = row.module;
-                if (owner !== null && owner === lib.module) wanted.add(spelling(homes.names.get(home.item) ?? ""));
+                if (owner !== null && owner === lib.module) {wanted.add(spelling(homes.names.get(home.item) ?? ""));}
                 lib.references.add(move(row));
             } else {
                 const first = lib.items.count;
                 describeItem(lib, doc, homes, home, name);
                 for (let i = first; i < lib.items.count; i += 1) {
-                    for (const path of lib.items[i].dependencies) types.add(path);
+                    for (const path of lib.items[i].dependencies) {types.add(path);}
                 }
             }
             again = requested.count !== 0;
@@ -424,7 +424,7 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
 
 function importedTypes(lib: mut<Library>, doc: Document, homes: Homes, types: Set<string>, written: mut<Set<string>>): void {
     for (const entry of lib.standards) {
-        if (!types.has(entry.key)) continue;
+        if (!types.has(entry.key)) {continue;}
         const parts = entry.key.split("::");
         const name = spelling(parts[parts.count - 1]);
         if (!written.add(name)) {
@@ -435,7 +435,7 @@ function importedTypes(lib: mut<Library>, doc: Document, homes: Homes, types: Se
         lib.references.add(new Reference(null, name, entry.value, false));
     }
     for (let i: uint32 = 0; i < lib.forwards.count; i += 1) {
-        if (types.has(lib.forwards[i].exposed)) lib.forwards[i].local = true;
+        if (types.has(lib.forwards[i].exposed)) {lib.forwards[i].local = true;}
     }
     if (types.has("alloc::ffi::c_str::CString") && written.add("CString")) {
         lib.forwards.add(new Forward("CString", "alloc::ffi::c_str::CString", false, "std::ffi::CString"));

@@ -23,11 +23,11 @@ function compile(entry, { native, named, refused = [], linux = null, extra = nul
     api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     api.addModule(project, "app", "entry.ts", Buffer.from(entry));
     api.addModule(project, "app", "native.ts", Buffer.from(inlineDeclarations(native, named)));
-    if (executor) addExecutor(api, project);
-    else if (launch) addLaunch(api, project);
+    if (executor) {addExecutor(api, project);}
+    else if (launch) {addLaunch(api, project);}
     api.addRoot(project, "app", "entry.ts");
-    if (publicNative) api.addRoot(project, "app", "native.ts");
-    if (extra !== null) api.addModule(project, "app", "other.ts", Buffer.from(extra));
+    if (publicNative) {api.addRoot(project, "app", "native.ts");}
+    if (extra !== null) {api.addModule(project, "app", "other.ts", Buffer.from(extra));}
     if (linux !== null) {
         api.wantedModules(project);
         api.activeModules(project, linux);
@@ -50,7 +50,7 @@ test("a mutable slice lends elements on each exit while a list can be replaced",
         const named = [{ name: "inspect", id: "inspect", facts: { ...whole, fails, inputs: [{ escapes: "no", ...input }] } }];
         const entry = 'import { inspect } from "./native.ts";\nexport function run(): void { let a: uint8[] = [1]; inspect(a); }';
         const program = compile(entry, { native, named, refused });
-        if (program !== null) return [api.inputWrites(program, false), api.inputWrites(program, true)];
+        if (program !== null) {return [api.inputWrites(program, false), api.inputWrites(program, true)];}
     }
     assert.deepEqual(writes("Bytes", true, {}), ["contents", "contents"]);
     assert.deepEqual(writes("Slice<uint8>", false, {}), ["contents", "none"]);
@@ -220,7 +220,7 @@ test("an unknown callable or interface can fail on end even inside an owned part
         "interface Shape { area(): int32; } export function run(x: owned<Shape>): void {}",
         "class Box { fn: () => void; constructor(fn: owned<() => void>) { this.fn = move(fn); } } export function run(x: owned<Box>): void {}",
     ];
-    for (const source of cases) assert.equal(api.fallibleInput(compile(source, { native: "", named: [] })), true, source);
+    for (const source of cases) {assert.equal(api.fallibleInput(compile(source, { native: "", named: [] })), true, source);}
     assert.equal(api.fallibleInput(compile("export function run(x: owned<int32>): void {}", { native: "", named: [] })), false);
 });
 
@@ -374,7 +374,7 @@ export function use(): void { const owner = keep<Timeline>(create); }`;
     compile(entry, { native, named: named({ ...quiet, callsThroughResult: "later" }), refused: ["ATTR03"] });
 });
 
-for (const runtime of ["process.slot", "thread.slot"]) test(`ordinary storage consumes its factory on this caller without ${runtime}`, () => {
+for (const runtime of ["process.slot", "thread.slot"]) {test(`ordinary storage consumes its factory on this caller without ${runtime}`, () => {
     const processWide = runtime === "process.slot";
     const bound = processWide ? " extends Send & Sync" : "";
     const native = `export declare function keep<T${bound}>(make: owned<() => T>): T;`;
@@ -399,7 +399,7 @@ export function run(): int32 { const owner = keep<State>(make); return owner.ind
         assert.equal(api.startsTask(checked), expected, source);
     }
     compile(entry, { native, named: named({ runtime }), refused: ["ATTR03"] });
-});
+});}
 
 test("a no-call promise conflicts with positive result calls", () => {
     const native = "export declare function subscribe(): (listener: owned<() => void>) => void;";

@@ -12,7 +12,7 @@ function handles(name) {
     for (const [type, value] of [
         ["Loud", "new Loud()"], ["Nest", "new Nest()"], ["Circle", "new Circle(2)"],
         ["Bad[]", "[new Bad(), new Bad(), new Bad()]"],
-    ]) copied[`Owner<${type}>`] = `new Owner<${type}>(${value})`;
+    ]) {copied[`Owner<${type}>`] = `new Owner<${type}>(${value})`;}
     return {
         source: `import { ${name} as Owner } from "common:${name.toLowerCase()}";
 class MakerView<T> {

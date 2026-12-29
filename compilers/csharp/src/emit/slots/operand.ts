@@ -8,12 +8,12 @@ import { constantOperand } from "../values/constant.js";
 import { type Operand as Value, Reference } from "../../tree/expression.js";
 
 export function operand(shapes: Shapes, rows: Body, value: Operand): Value | null {
-    if (is<Id<Constant>>(value)) return constantOperand(shapes, value);
+    if (is<Id<Constant>>(value)) {return constantOperand(shapes, value);}
     return placeValue(shapes, rows, value);
 }
 
 export function whole(shapes: Shapes, value: Taken): Value | null {
-    if (is<Id<Constant>>(value)) return constantOperand(shapes, value);
+    if (is<Id<Constant>>(value)) {return constantOperand(shapes, value);}
     return new Reference(value.position);
 }
 

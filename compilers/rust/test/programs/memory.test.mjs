@@ -5,7 +5,7 @@ import { miri } from "../support/miri.mjs";
 
 test("manual field storage under Stacked Borrows and Tree Borrows", () => {
     const folder = example();
-    for (const tree of [false, true]) assertFailure(miri(folder, tree));
+    for (const tree of [false, true]) {assertFailure(miri(folder, tree));}
 });
 
 test("preparing a second slice argument preserves the first mutable projection", () => {

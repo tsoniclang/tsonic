@@ -10,10 +10,10 @@ import type { Frame } from "../frame/frame.js";
 
 // The object itself or a loan of it, seen through the interface that is the type of the row.
 export function show(frame: mut<Frame>, row: TypedExpression, from: TypeId, object: Taken | null): Taken | null {
-    if (object === null) return null;
-    if (!is<Id<Slot>>(object)) throw new Error("An interface needs its object in a slot");
+    if (object === null) {return null;}
+    if (!is<Id<Slot>>(object)) {throw new Error("An interface needs its object in a slot");}
     const access = frame.builder.rows.slots.at(object).content;
-    if (access.mutable()) throw new Error("Cannot change an object through a new interface value");
+    if (access.mutable()) {throw new Error("Cannot change an object through a new interface value");}
     const scope = frame.scope();
     const result = access.owned() ? frame.temporary(row.type) : frame.builder.loan(row.type, access, scope);
     const delivery = frame.targets.delivery(from, row.type);

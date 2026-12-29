@@ -17,27 +17,27 @@ export function collect(pid: int32, blocking: boolean): int32 | null {
     let status: int32[1] = [0];
     while (true) {
         const result = unsafe(() => waitpid(pid, status.slice(0), flags));
-        if (result === 0 && !blocking) return null;
+        if (result === 0 && !blocking) {return null;}
         if (result < 0) {
             const error = IoError.last_os_error();
             const code = error.raw_os_error();
-            if (code === null) throw move(error);
-            if (code === EINTR) continue;
-            if (blocking && code === ECHILD) return null;
+            if (code === null) {throw move(error);}
+            if (code === EINTR) {continue;}
+            if (blocking && code === ECHILD) {return null;}
             throw move(error);
         }
-        if (result !== pid) throw new Error("Unexpected child identity");
-        if (WIFEXITED(status[0])) return WEXITSTATUS(status[0]);
-        if (WIFSIGNALED(status[0])) return -WTERMSIG(status[0]);
+        if (result !== pid) {throw new Error("Unexpected child identity");}
+        if (WIFEXITED(status[0])) {return WEXITSTATUS(status[0]);}
+        if (WIFSIGNALED(status[0])) {return -WTERMSIG(status[0]);}
     }
 }
 
 export function sendSignal(pid: int32, number: int32): boolean {
-    if (unsafe(() => kill(pid, number)) === 0) return true;
+    if (unsafe(() => kill(pid, number)) === 0) {return true;}
     const error = IoError.last_os_error();
     const code = error.raw_os_error();
-    if (code === null) throw move(error);
-    if (code === ESRCH) return false;
+    if (code === null) {throw move(error);}
+    if (code === ESRCH) {return false;}
     throw move(error);
 }
 
@@ -53,16 +53,16 @@ export function monitor(pid: int32, finished: () => boolean): File {
         if (result < 0) {
             const error = IoError.last_os_error();
             const code = error.raw_os_error();
-            if (code === null) throw move(error);
-            if (code === ESRCH && finished()) return exited();
+            if (code === null) {throw move(error);}
+            if (code === ESRCH && finished()) {return exited();}
             throw move(error);
         }
         return unsafe(() => File.from_raw_fd(int32(result)));
     } else {
         const fd = unsafe(() => kqueue());
-        if (fd < 0) throw IoError.last_os_error();
+        if (fd < 0) {throw IoError.last_os_error();}
         const file = unsafe(() => File.from_raw_fd(fd));
-        if (unsafe(() => fcntl(fd, F_SETFD, FD_CLOEXEC)) < 0) throw IoError.last_os_error();
+        if (unsafe(() => fcntl(fd, F_SETFD, FD_CLOEXEC)) < 0) {throw IoError.last_os_error();}
         let event = unsafe(() => zeroed<kevent>());
         event.ident = uint64(pid);
         event.filter = EVFILT_PROC;
@@ -73,17 +73,17 @@ export function monitor(pid: int32, finished: () => boolean): File {
         if (unsafe(() => kevent_(fd, [event], 1, none.slice(0), 0, zero)) < 0) {
             const error = IoError.last_os_error();
             const code = error.raw_os_error();
-            if (code === null) throw move(error);
-            if (code === ESRCH && finished()) return exited();
+            if (code === null) {throw move(error);}
+            if (code === ESRCH && finished()) {return exited();}
             throw move(error);
         }
-        if (finished()) return exited();
+        if (finished()) {return exited();}
         return move(file);
     }
 }
 
 function adoptOptional(file: owned<File | null>): Endpoint | null {
-    if (file === null) return null;
+    if (file === null) {return null;}
     return adopt(move(file));
 }
 

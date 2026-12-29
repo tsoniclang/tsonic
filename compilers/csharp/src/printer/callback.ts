@@ -28,7 +28,7 @@ function invocation(lines: mut<string[]>, row: Dispatch): void {
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
         const optional = row.optionalTexts.has(i);
-        if (input.type.keyword !== "global::Tsonic.Runtime.Text" && !optional) continue;
+        if (input.type.keyword !== "global::Tsonic.Runtime.Text" && !optional) {continue;}
         const prefix = optional ? `a${i} == null ? default : ` : "";
         lines.add(`                var t${i} = ${prefix}global::Tsonic.Runtime.Text.Import(a${i});`);
     }
@@ -37,29 +37,29 @@ function invocation(lines: mut<string[]>, row: Dispatch): void {
     if (row.result.keyword === "global::Tsonic.Runtime.Text") {
         lines.add(`                var result = ${call};`);
         lines.add("                return global::Tsonic.Runtime.Text.Export(result);");
-    } else lines.add(`                ${row.result.keyword === "void" ? "" : "return "}${call};`);
+    } else {lines.add(`                ${row.result.keyword === "void" ? "" : "return "}${call};`);}
     lines.add("            } finally { Leave(); }");
     lines.add("        }");
 }
 
 export function callbacks(groups: mut<string[][]>, tree: Tree): void {
     let ids = new Set<uint32>();
-    for (const adapter of tree.adapters) for (const slot of adapter.inputs) {
+    for (const adapter of tree.adapters) {for (const slot of adapter.inputs) {
         const id = slot.callback;
         if (id !== null && adapter.access !== "runtime" &&
-            slot.conversion !== "Receiver" && slot.conversion !== "Fresh") ids.add(id);
-    }
+            slot.conversion !== "Receiver" && slot.conversion !== "Fresh") {ids.add(id);}
+    }}
     let emitted = new Set<uint32>();
-    for (const adapter of tree.adapters) for (const call of adapter.delegates) {
-        if (!emitted.add(call.id)) continue;
+    for (const adapter of tree.adapters) {for (const call of adapter.delegates) {
+        if (!emitted.add(call.id)) {continue;}
         for (const input of call.inputs) {
             const id = input.callback;
-            if (id !== null) ids.add(id);
+            if (id !== null) {ids.add(id);}
         }
         let lines: string[] = [];
         receive(lines, call, false);
         groups.add(move(lines));
-    }
+    }}
     for (const row of tree.dispatches) {
         const host = tree.hosts.get(row.id);
         if (host !== null && emitted.add(row.id)) {
@@ -76,7 +76,7 @@ export function callbacks(groups: mut<string[][]>, tree: Tree): void {
             receive(body, call, row.slot !== null);
             groups.add(move(body));
         }
-        if ((row.slot !== null && row.slot !== 0) || !ids.has(row.id)) continue;
+        if ((row.slot !== null && row.slot !== 0) || !ids.has(row.id)) {continue;}
         let lines: string[] = [];
         lines.add(`    private sealed class Callback${row.id}(global::Tsonic.Runtime.Binding value, bool owns) : global::Tsonic.Runtime.CallbackOwner(value, owns) {`);
         invocation(lines, row);
@@ -90,7 +90,7 @@ function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean): v
     let values: string[] = [];
     let prepare: string[] = [];
     let releases: string[] = [];
-    if (consumes) releases.add("target.End();");
+    if (consumes) {releases.add("target.End();");}
     for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
         const input = call.inputs[i];
         signature.add(`${input.mode}${input.type.keyword} a${i}`);
@@ -103,12 +103,12 @@ function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean): v
             prepare.add(`${prefix}var cb${i} = new Callback${id}(${value}, ${input.retained});`);
             values.add(`new ${input.native}(cb${i}.Invoke)`);
         }
-        if (input.type.storage() && input.mode === "") releases.add(`a${i}.End();`);
+        if (input.type.storage() && input.mode === "") {releases.add(`a${i}.End();`);}
     }
     const output = call.result.type.keyword;
     lines.add(`    private static ${output} InvokeDelegate${call.id}(${signature.join(", ")}) {`);
     lines.add("        try {");
-    for (const step of prepare) lines.add("            " + step);
+    for (const step of prepare) {lines.add("            " + step);}
     const invoke = `target.Function<${call.type}>()(${values.join(", ")})`;
     const expression = returned(call.result, invoke);
     lines.add(`            ${output === "void" ? "" : "return "}${expression};`);
@@ -117,7 +117,7 @@ function receive(lines: mut<string[]>, call: DelegateCall, consumes: boolean): v
     lines.add("        }");
     if (releases.count !== 0) {
         lines.add("        finally {");
-        for (let i = releases.count; i !== 0; i -= 1) lines.add("            " + releases[i - 1]);
+        for (let i = releases.count; i !== 0; i -= 1) {lines.add("            " + releases[i - 1]);}
         lines.add("        }");
     }
     lines.add("    }");

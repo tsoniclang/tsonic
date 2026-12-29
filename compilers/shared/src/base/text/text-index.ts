@@ -23,7 +23,7 @@ export class TextIndex {
     }
 
     intern(this: mut<TextIndex>, key: string): uint32 | null {
-        if (this.count() === this.limit) return this.lookup(key);
+        if (this.count() === this.limit) {return this.lookup(key);}
         return internName(this.names, key);
     }
 }

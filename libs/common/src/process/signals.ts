@@ -44,7 +44,7 @@ export function prepareSignal(number: int32): Rc<Signal> | null {
             return null;
         }
     }
-    if (guard.value.len() === 4294967295) throw new Error("Too many signal subscriptions");
+    if (guard.value.len() === 4294967295) {throw new Error("Too many signal subscriptions");}
     guard.value.reserve(1);
     const lease = new Lease(number);
     const source = lease.source.clone();
@@ -58,9 +58,9 @@ export function releaseSignal(number: int32): void {
     {
         let guard = state.value.entries.lock();
         for (let i: uint32 = 0; i < guard.value.len(); i += 1) {
-            if (guard.value[i].source.value.number !== number) continue;
+            if (guard.value[i].source.value.number !== number) {continue;}
             guard.value[i].count -= 1;
-            if (guard.value[i].count !== 0) return;
+            if (guard.value[i].count !== 0) {return;}
             guard.value[i].source.value.live.store(false);
             last = guard.value.remove(i);
             break;

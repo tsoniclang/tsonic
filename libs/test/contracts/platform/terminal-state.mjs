@@ -44,7 +44,7 @@ function check(calls, tty) {
     const key = slot.subarray(0, 16);
     function apply(value, status = 0) {
         assert.equal(update(key, 16n, mask(value), 5n, reply, 24n), status);
-        if (status) return claim(take, reply);
+        if (status) {return claim(take, reply);}
         assert(reply[0] <= 1);
         return reply[0] === 1;
     }
@@ -68,7 +68,7 @@ function check(calls, tty) {
     } finally {
         assert.equal(retire(key, 16n, reply, 24n), 0);
     }
-    if (tty) assert.equal(settings(), original);
+    if (tty) {assert.equal(settings(), original);}
     assert.equal(apply(null, 2).toString("utf8", 16, 21), "EBADF");
 }
 

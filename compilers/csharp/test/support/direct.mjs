@@ -14,7 +14,7 @@ export function direct(programs) {
     const methods = [], dispatch = [];
     for (const { id, host, inputs, thread } of programs) {
         const calls = inputs.map(({owner, name, args}) => {
-            if (!args.every(Number.isSafeInteger)) throw Error("Unexpected generated argument for " + name);
+            if (!args.every(Number.isSafeInteger)) {throw Error("Unexpected generated argument for " + name);}
             return `        await Put(w, ${owner}.@${name}(${args.join(", ")}));`;
         });
         methods.push(`    static async Task Run${id}(Utf8JsonWriter w) {

@@ -52,12 +52,12 @@ const ways = [
 ];
 
 export function* programs() {
-    for (const [place, p, write, code = "MOVE01"] of places) for (const [way, give] of ways) {
+    for (const [place, p, write, code = "MOVE01"] of places) {for (const [way, give] of ways) {
         const text = s => {
             const parts = [...write(s), ...run].join("\n"), own = lent.filter(line => new RegExp(`\\b${/(?:class|function) (\w+)/.exec(line)[1]}\\b`).test(parts));
             return [...needed([...own, parts].join("\n")), ...own, parts].join("\n");
         };
         const loan = p.endsWith("()"), without = loan ? "LOAN01" : "BODY04";
         yield { name: `${place} / ${way}`, code: way === "without move" ? without : code, more: true, wrong: text(give(p)), right: text(`look(${p});`) };
-    }
+    }}
 }

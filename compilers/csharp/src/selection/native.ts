@@ -17,70 +17,70 @@ import { transport, mutableFields, outcome, passage } from "./arguments.js";
 // origin. Require a published source before erasing the read to its bits.
 function scalarLoan(program: Program, row: External): boolean {
     const sig = row.signature;
-    if (!sig.content.read()) return false;
+    if (!sig.content.read()) {return false;}
     const scalar = transport(program, sig.result);
-    if (scalar === null || !scalar.scalar) return false;
+    if (scalar === null || !scalar.scalar) {return false;}
     const origins = program.types.binding(sig.origins);
     const offset: uint32 = sig.receiver ? 1 : 0;
     for (let i: uint32 = 0; i < origins.count(); i += 1) {
         const input = origins.at(i).parameter;
-        if (input === null ? !sig.receiver : input + offset >= sig.inputs.count) return false;
+        if (input === null ? !sig.receiver : input + offset >= sig.inputs.count) {return false;}
     }
     return origins.count() !== 0;
 }
 
 export function plainAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32, link: Supplier): Adapter | null {
-    if (!link.supported) return null;
-    if (link.signature !== null) return assemblyAdapter(program, layout, row, id, link);
+    if (!link.supported) {return null;}
+    if (link.signature !== null) {return assemblyAdapter(program, layout, row, id, link);}
     const sig = row.signature;
     const owner = row.application.owner;
     const method = sig.receiver && owner !== null;
-    if (sig.receiver && !method) return null;
+    if (sig.receiver && !method) {return null;}
     const width = owner === null ? null : inlineCount(program, owner);
     const construct = row.constructs();
     const fields = owner === null || width !== null ? null : mutableFields(program, layout, owner);
-    if (fields === null && method && owner !== null && width === null && !nativeHandle(program, owner) && !opaqueValue(program, owner) && !platformOwner(program, owner)) return null;
+    if (fields === null && method && owner !== null && width === null && !nativeHandle(program, owner) && !opaqueValue(program, owner) && !platformOwner(program, owner)) {return null;}
 
     const generic = width !== null || row.application.actuals.count !== 0 ||
         (owner !== null && program.types.argumentCount(owner) !== 0);
     const textLoan = method && owner !== null && platformOwner(program, owner) && sig.content.read() && program.types.kind(sig.result).same(kindString);
-    if (!sig.content.owned() && !textLoan && !scalarLoan(program, row) && !(generic && program.types.kind(sig.result).same(kindSlice))) return null;
+    if (!sig.content.owned() && !textLoan && !scalarLoan(program, row) && !(generic && program.types.kind(sig.result).same(kindSlice))) {return null;}
     let args = argumentsOf(program, layout, row);
-    if (args === null) return null;
+    if (args === null) {return null;}
     const element = owner !== null && nativeHandle(program, owner) && program.types.argumentCount(owner) === 1 ?
         program.types.argument(owner, 0) : null;
     let result = element !== null && element.same(sig.result) ? direct(program, layout, sig.result, sig.content) : generic ? bufferResult(program, layout, sig.result) ?? range(program, layout, sig.result) ??
         outcome(program, layout, sig.result, sig.content) ?? direct(program, layout, sig.result, sig.content) :
         outcome(program, layout, sig.result, sig.content) ?? (ownStruct(program, sig.result) ? direct(program, layout, sig.result, sig.content) : null);
     let calls: DelegateCall[] = [];
-    if (result === null && link.serialCallbacks) result = delegateResult(program, layout, sig.result, row.rules.inputs, calls);
+    if (result === null && link.serialCallbacks) {result = delegateResult(program, layout, sig.result, row.rules.inputs, calls);}
     const tuple = valueResult(program, layout, sig.result);
     if (construct && fields !== null) {
         let record = fields;
         record.mode = "";
         record.conversion = "ConstructFields";
         result = record;
-    } else if (tuple !== null) result = tuple;
-    if (result === null || (result.type.block && result.conversion === "Range")) return null;
+    } else if (tuple !== null) {result = tuple;}
+    if (result === null || (result.type.block && result.conversion === "Range")) {return null;}
     if (textLoan) {
         let address = result.type;
         address.address = true;
         result = new Transport(address, result.scalar, 0, result.native);
         result.conversion = "TextLoan";
     }
-    if (generic && !construct) arrayArguments(layout.shapes, row, element, args);
+    if (generic && !construct) {arrayArguments(layout.shapes, row, element, args);}
     const target = width !== null ? result.type.keyword : result.native;
     const name = construct ? "new " + target : args.method(method ? className(row.name) : link.name);
     let adapter = new Adapter(id, name, result, row.rules.effects.mayFail, row.rules.effects.executionMayFail);
     adapter.delegates = move(calls);
-    if ((tuple !== null || result.conversion === "ConstructFields") && !valueFields(program, layout, row, adapter)) return null;
+    if ((tuple !== null || result.conversion === "ConstructFields") && !valueFields(program, layout, row, adapter)) {return null;}
     if (!method && nativeHandle(program, sig.result) && program.types.argumentCount(sig.result) === 1) {
         const item = unmanaged(program, layout, program.types.argument(sig.result, 0));
-        if (item === null) return null;
-        if (item.storage()) adapter.elementPolicy = item.keyword;
+        if (item === null) {return null;}
+        if (item.storage()) {adapter.elementPolicy = item.keyword;}
     }
-    if (width !== null) adapter.values.add(width);
-    for (const value of args.values) adapter.values.add(value);
+    if (width !== null) {adapter.values.add(width);}
+    for (const value of args.values) {adapter.values.add(value);}
     adapter.access = method ? "instance" : link.access;
     return inputs(program, layout, row, adapter, link.serialCallbacks) ? move(adapter) : null;
 }
@@ -99,14 +99,14 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
             direct(program, layout, input.type, input.content) : passage(program, layout, input.type, input.content) ?? (ownStruct(program, input.type) ? direct(program, layout, input.type, input.content) : null);
         if (program.types.kind(input.type).same(kindError) && !input.content.mutable()) {
             const text = layout.select(program, input.type);
-            if (text === null) return false;
+            if (text === null) {return false;}
             let error = new Transport(text, text, 0, "System.Exception");
             error.conversion = "Exception";
-            if (input.content.read()) error.mode = "in ";
+            if (input.content.read()) {error.mode = "in ";}
             field = error;
         }
         if (i === 0 && method && owner !== null) {
-            if (field !== null && opaqueValue(program, owner)) field.conversion = "";
+            if (field !== null && opaqueValue(program, owner)) {field.conversion = "";}
             const fields = mutableFields(program, layout, owner);
             if (fields !== null) {
                 let receiver = fields;
@@ -116,21 +116,21 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
         }
         if (!input.content.mutable() && (!method || i !== 0) && valueResult(program, layout, input.type) !== null) {
             let product = tupleField(program, layout, input.type, adapter, true);
-            if (product === null) return false;
-            if (input.content.read()) product.mode = "in ";
+            if (product === null) {return false;}
+            if (input.content.read()) {product.mode = "in ";}
             field = product;
         }
-        if (field === null && !method && input.content.mutable()) field = mutableFields(program, layout, input.type);
+        if (field === null && !method && input.content.mutable()) {field = mutableFields(program, layout, input.type);}
         if (field === null && !method && i < row.rules.parameterCount()) {
             const rule = row.rules.parameter(i);
-            if (rule.calls.overlapping && !serial) return false;
+            if (rule.calls.overlapping && !serial) {return false;}
             field = callback(program, layout, input.type, input.content, rule);
         }
-        if (field === null || field.type.keyword === "void") return false;
-        if (field.conversion === "Inline" && input.content.mutable()) return false;
+        if (field === null || field.type.keyword === "void") {return false;}
+        if (field.conversion === "Inline" && input.content.mutable()) {return false;}
         if (field.type.block && (field.conversion === "Range" || field.conversion === "Inline")) {
-            if (input.content.mutable()) field.mode = "ref ";
-            else if (input.content.read()) field.mode = "in ";
+            if (input.content.mutable()) {field.mode = "ref ";}
+            else if (input.content.read()) {field.mode = "in ";}
         }
         if ((!method || i !== 0) && input.content.read() && !produces(program.types.kind(sig.result))) {
             if (field.type.keyword === "global::Tsonic.Runtime.Text" && program.types.kind(input.type).same(kindString) && localLoan(program, row, i)) {
@@ -147,11 +147,11 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
 
 function valueResult(program: Program, layout: mut<Layout>, id: TypeId): Transport | null {
     const row: borrow<ClassLayout | null> = program.classLayout(id);
-    if (row === null) return null;
+    if (row === null) {return null;}
     const category = row.form.category;
-    if (category === null || !category.called("value") || row.fields.count < 2 || row.fields.count > 7) return null;
+    if (category === null || !category.called("value") || row.fields.count < 2 || row.fields.count > 7) {return null;}
     const type = layout.select(program, id);
-    if (type === null || type.separate) return null;
+    if (type === null || type.separate) {return null;}
     return new Transport(type, type, 0, "tuple");
 }
 
@@ -160,13 +160,13 @@ function valueResult(program: Program, layout: mut<Layout>, id: TypeId): Transpo
 function tupleField(program: Program, layout: mut<Layout>, id: TypeId, adapter: mut<Adapter>, input: boolean): Transport | null {
     let tuple = valueResult(program, layout, id);
     const row: borrow<ClassLayout | null> = program.classLayout(id);
-    if (tuple === null || row === null) return null;
+    if (tuple === null || row === null) {return null;}
     let fields: Transport[] = [];
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         const field: Field = fieldAt(program, id, i);
-        if (!field.content.owned()) return null;
+        if (!field.content.owned()) {return null;}
         const child = passage(program, layout, field.type, field.content) ?? tupleField(program, layout, field.type, adapter, input);
-        if (child === null || (input && child.scalar.keyword === "global::Tsonic.Runtime.Foreign")) return null;
+        if (child === null || (input && child.scalar.keyword === "global::Tsonic.Runtime.Foreign")) {return null;}
         fields.add(child);
     }
     tuple.product = adapter.products.count;
@@ -177,23 +177,23 @@ function tupleField(program: Program, layout: mut<Layout>, id: TypeId, adapter: 
 function valueFields(program: Program, layout: mut<Layout>, row: External, adapter: mut<Adapter>): boolean {
     const id = row.signature.result;
     const value: borrow<ClassLayout | null> = program.classLayout(id);
-    if (value === null) return false;
+    if (value === null) {return false;}
     for (let i: uint32 = 0; i < value.fields.count; i += 1) {
         const field: Field = fieldAt(program, id, i);
-        if (!field.content.owned()) return false;
+        if (!field.content.owned()) {return false;}
         const part = passage(program, layout, field.type, field.content) ?? tupleField(program, layout, field.type, adapter, false);
-        if (part === null) return false;
+        if (part === null) {return false;}
         adapter.outputs.add(new OutputSlot(part, i + 1, i, true));
     }
     return true;
 }
 
 function localLoan(program: Program, row: External, position: uint32): boolean {
-    if (row.rules.input(position).retained) return false;
+    if (row.rules.input(position).retained) {return false;}
     const sources = program.types.binding(row.signature.origins);
     for (let i: uint32 = 0; i < sources.count(); i += 1) {
         const parameter = sources.at(i).parameter;
-        if (parameter !== null && parameter === (row.signature.receiver ? position - 1 : position)) return false;
+        if (parameter !== null && parameter === (row.signature.receiver ? position - 1 : position)) {return false;}
     }
     return true;
 }

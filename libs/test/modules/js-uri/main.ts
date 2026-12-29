@@ -2,9 +2,9 @@ import { decodeURI, decodeURIComponent, encodeURI, encodeURIComponent, escape, u
 
 export function main(): void {
     const value = "café /";
-    if (decodeURIComponent(encodeURIComponent(value)) !== value) throw new Error("component");
-    if (decodeURI(encodeURI(value)) !== value || unescape(escape(value)) !== value) throw new Error("uri");
-    if (decodeURIComponent(encodeURIComponent("é /")) !== "é /") throw new Error("uri");
+    if (decodeURIComponent(encodeURIComponent(value)) !== value) {throw new Error("component");}
+    if (decodeURI(encodeURI(value)) !== value || unescape(escape(value)) !== value) {throw new Error("uri");}
+    if (decodeURIComponent(encodeURIComponent("é /")) !== "é /") {throw new Error("uri");}
 }
 
 // The checker validates these calls without executing host operations.

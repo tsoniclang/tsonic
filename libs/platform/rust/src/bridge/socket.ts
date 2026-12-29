@@ -24,7 +24,7 @@ export function name(port: Endpoint, peer: boolean): AddressData {
 
 export function receive(port: Endpoint, data: mut<Slice<uint8>>): PacketData | null {
     const packet = readPacket(port, data);
-    if (packet === null) return null;
+    if (packet === null) {return null;}
     return { source: describe(packet.source), count: packet.count };
 }
 

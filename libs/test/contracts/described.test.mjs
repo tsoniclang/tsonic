@@ -16,7 +16,7 @@ for (const name of modules) {
     const module = name + ".ts";
     const text = readFileSync(join(root, "common/src", module), "utf8");
     graph.push({ instance: "common", module, text });
-    for (const [, path] of text.matchAll(/\bfrom\s+"(\.[^"]+)"/g)) modules.add(posix.join(posix.dirname(name), path));
+    for (const [, path] of text.matchAll(/\bfrom\s+"(\.[^"]+)"/g)) {modules.add(posix.join(posix.dirname(name), path));}
 }
 
 // The graph variants have private constructors. Widen only the helper input in a
@@ -48,7 +48,7 @@ function refuses(source, expression, message) {
 
 test("the JSON writer and reader reject an unknown type", () => {
     const source = widened("json", "function jsonCode(t: TypeAst");
-    for (const reading of [false, true]) refuses(source, `jsonCode(new Future(), ${reading}).text`, "unknown JSON node");
+    for (const reading of [false, true]) {refuses(source, `jsonCode(new Future(), ${reading}).text`, "unknown JSON node");}
 });
 
 test("the XML writer rejects an unknown field type", () => {

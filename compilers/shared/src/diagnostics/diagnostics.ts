@@ -10,11 +10,11 @@ import type { LocatedApplication, MadePlaces } from "./made.js";
 function relatedLocations(finding: Finding, lines: SourceIndex, made: MadePlaces, requests: List<Span> | null): List<Location> {
     let result = createList<Location>();
     const related = finding.related();
-    if (related !== null) appendRow(result, made.locate(related, lines));
+    if (related !== null) {appendRow(result, made.locate(related, lines));}
     for (let position: uint32 = 0; position < finding.trailCount(); position += 1) {
         appendRow(result, made.locate(finding.trailAt(position), lines));
     }
-    if (requests === null) return move(result);
+    if (requests === null) {return move(result);}
     const request = rowAt(requests, 0);
     const first: uint32 = compareSpans(finding.span, request) === 0 || (related !== null && compareSpans(related, request) === 0) ? 1 : 0;
     for (let position: uint32 = first; position < rowCount(requests); position += 1) {

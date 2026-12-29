@@ -15,9 +15,9 @@ async function generation(root) {
     const files = new Map(), links = new Map(), folders = new Set();
     for (const entry of await readdir(root, { recursive: true, withFileTypes: true })) {
         const path = join(entry.parentPath, entry.name), name = relative(root, path);
-        if (entry.isSymbolicLink()) links.set(name, await readlink(path));
-        else if (entry.isDirectory()) folders.add(name);
-        else files.set(name, await readFile(path));
+        if (entry.isSymbolicLink()) {links.set(name, await readlink(path));}
+        else if (entry.isDirectory()) {folders.add(name);}
+        else {files.set(name, await readFile(path));}
     }
     return { files, links, folders };
 }
@@ -26,7 +26,7 @@ function compare(first, next) {
     assert.deepEqual(next.folders, first.folders);
     assert.deepEqual(next.links, first.links);
     assert.deepEqual([...next.files.keys()].sort(), [...first.files.keys()].sort());
-    for (const [name, bytes] of next.files) assert.ok(bytes.equals(first.files.get(name)), name);
+    for (const [name, bytes] of next.files) {assert.ok(bytes.equals(first.files.get(name)), name);}
 }
 
 async function compareInstalled(first) {
@@ -64,6 +64,6 @@ test("both JavaScript generations reproduce the bootstrap files", { skip: proces
     }
     await compareInstalled(first.files);
     let bytes = 0;
-    for (const file of first.files.values()) bytes += file.length;
+    for (const file of first.files.values()) {bytes += file.length;}
     context.diagnostic(first.files.size + " files, " + bytes + " bytes, " + first.links.size + " links");
 });

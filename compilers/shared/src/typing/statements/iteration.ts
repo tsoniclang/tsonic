@@ -56,9 +56,9 @@ export class Visited implements ImplicitlyCopyable {
         }
         const start = rows.expressions.count();
         const id = checkExpression(context, rows, new Request(data.source.of(node), null, false), reports);
-        if (id === null) return null;
+        if (id === null) {return null;}
         const value: TypedExpression = rows.expressions.at(id);
-        if (is<Faulty>(value.meaning)) return null;
+        if (is<Faulty>(value.meaning)) {return null;}
         const types = context.headers.types();
         const kind = types.kind(value.type);
         const stepped = kind.same(data.waits ? kindAsyncSequence : kindSequence);
@@ -77,10 +77,10 @@ export class Visited implements ImplicitlyCopyable {
         }
         // The storage of a temporary lives as long as the loop.
         const grant = stepped ? Grant.binding(ownedPassing, value.type) : Grant.argument(readPassing, value.type, null);
-        if (!grant.accepts(context, rows, value, reports)) return null;
+        if (!grant.accepts(context, rows, value, reports)) {return null;}
         if (!stepped && !text && first === null) {
             const calls = cursorOf(context, rows, id, reports);
-            if (calls === null) return null;
+            if (calls === null) {return null;}
             const holds = leaves(context, rows, start, null);
             return new Visited(id, calls.item, calls, data.item.of(node), holds);
         }
@@ -106,7 +106,7 @@ export class Visited implements ImplicitlyCopyable {
     declare(context: Context, rows: mut<TypedRows>): LocalId {
         const syntax = context.bindings.syntax();
         const data = syntax.production(this.item);
-        if (!is<Parameter>(data)) throw new Error("Expected the name of an item");
+        if (!is<Parameter>(data)) {throw new Error("Expected the name of an item");}
         const name = data.name.of(this.item);
         const bound = this.bound;
         // A character is a value of its own.
@@ -125,10 +125,10 @@ export function relayed(context: mut<Context>, rows: mut<TypedRows>, source: Nod
     reports: mut<Reports>): Relaying | null {
     const modifier = suspension(context);
     const header = context.headers.at(context.declaration);
-    if (modifier === null || !modifier.yields() || !is<CallableHeader>(header)) throw new Error("Expected a generator");
+    if (modifier === null || !modifier.yields() || !is<CallableHeader>(header)) {throw new Error("Expected a generator");}
     const own = context.headers.types().resultType(header.signature);
     const id = checkExpression(context, rows, new Request(source, modifier.waits() ? null : own, false), reports);
-    if (id === null) return null;
+    if (id === null) {return null;}
     const value: TypedExpression = rows.expressions.at(id);
     const types = context.headers.types();
     const element = types.argument(own, 0);
@@ -136,6 +136,6 @@ export function relayed(context: mut<Context>, rows: mut<TypedRows>, source: Nod
     const type = modifier.waits() && other ? value.type : own;
     if (is<Faulty>(value.meaning) || !Grant.binding(ownedPassing, type).accepts(context, rows, value, reports)
         || !Destination.value(type, annotation).fits(context, rows, value.node, value, reports)
-        || !settled(context, rows, id, reports)) return null;
+        || !settled(context, rows, id, reports)) {return null;}
     return new Relaying(id, element);
 }

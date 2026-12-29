@@ -26,14 +26,14 @@ function generator(r) {
     function expression(names, depth) {
         budget -= 1;
         const sub = () => expression(names, depth + 1);
-        if (depth > 9 || budget < 0 || r.chance(25)) switch (r.below(8)) {
+        if (depth > 9 || budget < 0 || r.chance(25)) {switch (r.below(8)) {
             case 0: return { kind: "intrinsic", name: type() };
             case 1: return { kind: "text", value: r.pick(texts) };
             case 2: return { kind: "truth", value: r.chance(50) };
             case 3: case 4: return { kind: "integer", high: r.pick([0, 0xffffffff, r.next()]), low: r.pick([0, 1, r.next()]), signed: r.chance(50) };
             case 5: return { kind: "float", high: r.pick([0, 0x80000000, 0x3ff80000, (r.next() & 0xbfffffff) >>> 0]), low: r.pick([0, 0x3f800000, (r.next() & 0xbfffffff) >>> 0]), single: r.chance(30) };
             default: return names.length ? { kind: "reference", binding: r.pick(names) } : { kind: "truth", value: true };
-        }
+        }}
         switch (r.below(8)) {
             case 0: return { kind: "invoke", callee: sub(), inputs: Array.from({ length: r.below(4) }, sub) };
             case 1: case 2: return { kind: "unary", operator: r.pick(unary), operand: sub() };
@@ -48,7 +48,7 @@ function generator(r) {
         for (let count = depth > 6 || budget < 0 ? r.below(2) : r.below(5); count > 0; count -= 1) {
             const row = statement(names, depth);
             rows.push(row);
-            if (row.kind === "variable") names.push(row.binding);
+            if (row.kind === "variable") {names.push(row.binding);}
         }
         return rows;
     }
@@ -81,8 +81,8 @@ export function generate(seed) {
     const bindings = kinds.map(declare);
     return kinds.map((kind, index) => {
         const binding = bindings[index];
-        if (kind === "import") return { kind, binding, module: "tsonic_program.m" + index, name: r.pick(["x", "in", "λ"]) };
-        if (kind === "constant") return { kind, binding, type: type(), value: expression(bindings, 1) };
+        if (kind === "import") {return { kind, binding, module: "tsonic_program.m" + index, name: r.pick(["x", "in", "λ"]) };}
+        if (kind === "constant") {return { kind, binding, type: type(), value: expression(bindings, 1) };}
         const parameters = Array.from({ length: r.below(4) }, () => ({ convention: r.pick(["", "mut", "var"]), binding: declare(), type: type() }));
         return { kind, binding, parameters, result: r.chance(60) ? type() : null, error: r.chance(40) ? r.pick(bindings) : null,
             body: block([...bindings, ...parameters.map(row => row.binding)], 1) };

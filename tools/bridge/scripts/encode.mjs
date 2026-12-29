@@ -11,10 +11,10 @@ export function putBytes(data: mut<uint8[]>, bytes: Slice<uint8>): void {
 `;
 
 function bits(type, value, local) {
-    if (type.kind === "boolean") return value + " ? 1 : 0";
-    if (type.kind.startsWith("float")) return "uint64(" + local("bitsOf" + type.kind.slice(5)) + "(" + value + "))";
+    if (type.kind === "boolean") {return value + " ? 1 : 0";}
+    if (type.kind.startsWith("float")) {return "uint64(" + local("bitsOf" + type.kind.slice(5)) + "(" + value + "))";}
     const word = "uint64(" + value + ")";
-    if (!type.kind.startsWith("int")) return word;
+    if (!type.kind.startsWith("int")) {return word;}
     return value + " < 0 ? 0xffffffffffffffff - uint64(-1 - int64(" + value + ")) : " + word;
 }
 
@@ -34,8 +34,8 @@ function fixedOption(input, lines, local) {
 function alternative(arm, context) {
     const test = arm.value ? "is<" + arm.value.label + ">(value)" : "value === null";
     const lines = ["if (" + test + ") {", "    " + context.local("putWord") + "(data, " + arm.tag + ", 4);"];
-    if (arm.value) lines.push("    " + put(arm.value, "value", context));
-    if (arm.padding) lines.push("    for (let i: uint32 = 0; i < " + arm.padding + "; i += 1) data.add(0);");
+    if (arm.value) {lines.push("    " + put(arm.value, "value", context));}
+    if (arm.padding) {lines.push("    for (let i: uint32 = 0; i < " + arm.padding + "; i += 1) data.add(0);");}
     return [...lines, "    return;", "}"];
 }
 
@@ -66,10 +66,10 @@ function put(type, value, context, destination = "data") {
         const bytes = value + (type.kind === "string" ? ".toBytes()" : "");
         return context.local("putBytes") + "(" + destination + ", " + bytes + ".slice(0));";
     }
-    if (!type.span) return context.local("putWord") + "(" + destination + ", " + bits(type, value, context.local) + ", " + type.width + ");";
+    if (!type.span) {return context.local("putWord") + "(" + destination + ", " + bits(type, value, context.local) + ", " + type.width + ");";}
     const key = "encode:" + type.typeId + ":" + type.label;
     const previous = context.generated.get(key);
-    if (previous) return previous + "(" + destination + ", " + value + ");";
+    if (previous) {return previous + "(" + destination + ", " + value + ");";}
     const name = context.local("encodePart" + context.index++);
     context.generated.set(key, name);
     const lines = body(type, context);
@@ -87,9 +87,9 @@ export function argument(input, lines, context) {
             "    " + buffer + "[8 + " + i + "] = uint8((" + input.name + ".turn >> (8 * " + i + ")) & 255);", "}");
         return [buffer + ".slice(0)", "16"];
     }
-    if (input.kind === "boolean") return [input.name + " ? 1 : 0"];
-    if (!input.span) return [input.name];
-    if (input.kind === "optional" && !input.item.span) return fixedOption(input, lines, local);
+    if (input.kind === "boolean") {return [input.name + " ? 1 : 0"];}
+    if (!input.span) {return [input.name];}
+    if (input.kind === "optional" && !input.item.span) {return fixedOption(input, lines, local);}
     let value = input.name;
     if (input.kind === "string") {
         value = local(input.id + "Bytes");

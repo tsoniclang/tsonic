@@ -39,17 +39,17 @@ export function signalSupported(signal: string, child: boolean): boolean {
 
 async function watch(source: owned<Rc<Signal>>): Task<void> {
     while (await nextSignal(source.clone())) {
-        if (source.value.live.load()) dispatchSignal(source.value.number);
+        if (source.value.live.load()) {dispatchSignal(source.value.number);}
     }
 }
 
 export function onSignalNative(signal: string, listener: owned<() => void>): origins<() => void, listener> {
     const number = signals().get(signal);
-    if (number === null) throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
+    if (number === null) {throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);}
     const source = prepareSignal(number);
     try {
         const ticket = signalListener(number, move((n: int32): void => { listener(); }));
-        if (source !== null) watch(move(source));
+        if (source !== null) {watch(move(source));}
         return removal(move(ticket));
     } catch (error) {
         releaseSignal(number);
@@ -67,7 +67,7 @@ export function onOutputResize(isError: boolean, listener: owned<() => void>): o
     const previous = new Rc<Atomic<uint32>>(new Atomic<uint32>(terminalSize(fd) ?? 0));
     return onSignalNative("SIGWINCH", move((): void => {
         const current = terminalSize(fd);
-        if (current === null || previous.value.load() === current) return;
+        if (current === null || previous.value.load() === current) {return;}
         previous.value.store(current);
         listener();
     }));
@@ -96,19 +96,19 @@ export function onOutputDrain(isError: boolean, listener: owned<() => void>): or
 export function colorDepth(error: boolean): uint32 {
     const force = variable("FORCE_COLOR");
     if (force !== null) {
-        if (force === "" || force === "true" || force === "1") return 4;
-        if (force === "2") return 8;
-        if (force === "3") return 24;
+        if (force === "" || force === "true" || force === "1") {return 4;}
+        if (force === "2") {return 8;}
+        if (force === "3") {return 24;}
         return 1;
     }
-    if (variable("NO_COLOR") !== null || variable("NODE_DISABLE_COLORS") !== null) return 1;
+    if (variable("NO_COLOR") !== null || variable("NODE_DISABLE_COLORS") !== null) {return 1;}
     const term = (variable("TERM") ?? "").toLowercase();
-    if (term === "dumb") return 1;
+    if (term === "dumb") {return 1;}
     const colors = variable("COLORTERM");
-    if (colors !== null && (colors === "truecolor" || colors === "24bit")) return 24;
-    if (variable("TMUX") !== null || term.contains("256color")) return 8;
+    if (colors !== null && (colors === "truecolor" || colors === "24bit")) {return 24;}
+    if (variable("TMUX") !== null || term.contains("256color")) {return 8;}
     if (term.startsWith("xterm") || term.startsWith("screen") || term.startsWith("vt100")
-        || term.startsWith("linux") || term.contains("color") || colors !== null) return 4;
+        || term.startsWith("linux") || term.contains("color") || colors !== null) {return 4;}
     return 1;
 }
 
@@ -129,15 +129,15 @@ export function clearScreenDown(error: boolean): boolean { return control(error,
 
 export function cursorTo(error: boolean, x: int32, y: int32 | null): boolean {
     const column = int64(x) + 1;
-    if (y === null) return control(error, `\u001b[${column}G`);
+    if (y === null) {return control(error, `\u001b[${column}G`);}
     return control(error, `\u001b[${int64(y) + 1};${column}H`);
 }
 
 export function moveCursor(error: boolean, dx: int32, dy: int32): boolean {
     let text = "";
-    if (dx < 0) text += `\u001b[${-int64(dx)}D`;
-    if (dx > 0) text += `\u001b[${dx}C`;
-    if (dy < 0) text += `\u001b[${-int64(dy)}A`;
-    if (dy > 0) text += `\u001b[${dy}B`;
+    if (dx < 0) {text += `\u001b[${-int64(dx)}D`;}
+    if (dx > 0) {text += `\u001b[${dx}C`;}
+    if (dy < 0) {text += `\u001b[${-int64(dy)}A`;}
+    if (dy > 0) {text += `\u001b[${dy}B`;}
     return control(error, text);
 }

@@ -19,7 +19,7 @@ function combine(inputs, output) {
             if (earlier) {
                 assert.equal(entry.row, earlier.row, name);
                 assert.ok(readFileSync(entry.path).equals(readFileSync(earlier.path)), name);
-            } else combined.set(name, entry);
+            } else {combined.set(name, entry);}
         }
     }
     const expected = packageNames(hosts);
@@ -27,7 +27,7 @@ function combine(inputs, output) {
     mkdirSync(output);
     const destination = join(output, "packages");
     mkdirSync(destination);
-    for (const { path } of combined.values()) copyFileSync(path, join(destination, basename(path)));
+    for (const { path } of combined.values()) {copyFileSync(path, join(destination, basename(path)));}
     const rows = expected.map(name => combined.get(name).row);
     writeFileSync(join(output, "sizes.tsv"), rows.join("\n") + "\n");
     readInventory(destination, version, expected);
@@ -127,7 +127,7 @@ function libraryFiles(source, data) {
     const entries = [];
     for (const item of data.files) {
         const path = join(source, item);
-        if (statSync(path).isFile()) entries.push(item);
+        if (statSync(path).isFile()) {entries.push(item);}
         else {
             const names = files(path);
             assert.ok(names.length, item + " is empty");
@@ -142,7 +142,7 @@ function libraryFiles(source, data) {
 function stageLibrary(path) {
     const source = join(root, path), data = manifest(source);
     checkLibrary(path, data, json(join(source, "tsonic.json")), version);
-    if (data.scripts?.prepack) run(source, "npm", ["run", "prepack"]);
+    if (data.scripts?.prepack) {run(source, "npm", ["run", "prepack"]);}
     const folder = join(work, "libraries", basename(data.name));
     mkdirSync(folder, { recursive: true });
     for (const name of ["package.json", "LICENSE", "README.md", ...data.files]) {
@@ -154,14 +154,14 @@ function stageLibrary(path) {
     const declarations = files(join(folder, "types"));
     assert.ok(declarations.length > 0 && declarations.every(file => file.endsWith(".d.ts")), path);
     data.files.push("types");
-    if (declarations.includes("index.d.ts")) data.types = "./types/index.d.ts";
+    if (declarations.includes("index.d.ts")) {data.types = "./types/index.d.ts";}
     writeFileSync(join(folder, "package.json"), JSON.stringify(data, null, 2) + "\n");
     return folder;
 }
 
 function inventory(source, dry) {
     const args = ["pack", "--ignore-scripts", "--offline", "--json", "--pack-destination", packages];
-    if (dry) args.push("--dry-run");
+    if (dry) {args.push("--dry-run");}
     const [row] = JSON.parse(run(source, "npm", args));
     const kind = dry ? "dry" : "pack";
     writeFileSync(join(work, row.filename + "." + kind + ".json"), JSON.stringify(row, null, 2) + "\n");
@@ -195,7 +195,7 @@ function inspect(file, folder) {
 function binaryFiles(source, folder, program) {
     if (program === "tsonic-csharp" || program === "tsonic-rust") {
         const names = ["bin/" + program, "NOTICE-frontend.md", "README.md"];
-        if (program === "tsonic-rust") return names.concat("NOTICE-rust.txt");
+        if (program === "tsonic-rust") {return names.concat("NOTICE-rust.txt");}
         const prefix = "share/tsonic-csharp/";
         const runtime = runtimeSources("csharp", join(root, "compilers/csharp"), join(folder, prefix, "runtime"));
         return names.concat("NOTICE-dotnet.txt", prefix + "version", runtime.map(f => prefix + "runtime/" + f));
@@ -210,7 +210,7 @@ function binaryFiles(source, folder, program) {
     function moduleTree(directory, prefix, extension) {
         const at = join(project, directory);
         for (const path of files(at)) {
-            if (path.endsWith(extension)) same(base + prefix + basename(path), join(at, path));
+            if (path.endsWith(extension)) {same(base + prefix + basename(path), join(at, path));}
         }
     }
     if (program === "tsonic-mojo") {
@@ -227,11 +227,11 @@ function binaryFiles(source, folder, program) {
                 const text = readFileSync(join(project, path), "utf8");
                 assert.equal(readFileSync(join(folder, base, path), "utf8"), text.replaceAll('"../reader/', '"../libraries/'));
                 expected.push(base + path);
-            } else same(base + path, join(project, path));
+            } else {same(base + path, join(project, path));}
         }
         const reader = "node_modules/typescript/";
         assert.equal(manifest(join(source, reader)).version, manifest(project).dependencies.typescript);
-        for (const name of files(join(source, reader))) same(reader + name, join(source, reader, name));
+        for (const name of files(join(source, reader))) {same(reader + name, join(source, reader, name));}
     }
     return expected;
 }
@@ -249,7 +249,7 @@ function expectedFiles(source, folder, data) {
         const crate = runtimeSources("rust", join(root, "compilers/rust"), join(folder, "runtime"));
         return always.concat("README.md", "program.mjs", crate.map(f => "runtime/" + f));
     }
-    if (data.optionalDependencies) return always.concat("README.md", "program.mjs");
+    if (data.optionalDependencies) {return always.concat("README.md", "program.mjs");}
     return always.concat(libraryFiles(source, data));
 }
 
@@ -257,7 +257,7 @@ function checkLinux(folder, program) {
     const links = run(folder, "ldd", [program]).split("\n");
     assert.ok(!links.some(line => line.includes("not found")), program);
     for (const path of release.keys()) {
-        if (!path.startsWith("lib/")) continue;
+        if (!path.startsWith("lib/")) {continue;}
         const file = basename(path);
         const line = links.find(line => line.trim().startsWith(file + " => "));
         assert.ok(line?.includes(" => /"), file);
@@ -299,9 +299,9 @@ function checkCommand(folder, program) {
     } else {
         const minimum = checkMachO(folder, program);
         minimums.set(basename(program), minimum);
-        if (["tsonic-js", "tsonic-mojo"].includes(basename(program))) assert.equal(minimum, "11.0", program);
+        if (["tsonic-js", "tsonic-mojo"].includes(basename(program))) {assert.equal(minimum, "11.0", program);}
         const linked = run(folder, "otool", ["-L", program]).split("\n").slice(1).filter(Boolean);
-        for (const line of linked) assert.match(line.trim(), /^(\/usr\/lib\/|\/System\/Library\/|@rpath\/|@executable_path\/)/);
+        for (const line of linked) {assert.match(line.trim(), /^(\/usr\/lib\/|\/System\/Library\/|@rpath\/|@executable_path\/)/);}
     }
     assert.equal(run(folder, program, ["--version"]).trim(), basename(program) + " " + version);
 }
@@ -309,11 +309,11 @@ function checkCommand(folder, program) {
 function checkRuntime(folder, data, names) {
     const program = resolve(folder, data.exports["./compiler"]);
     checkCommand(folder, program);
-    if (["tsonic-csharp", "tsonic-rust"].includes(basename(program))) return;
+    if (["tsonic-csharp", "tsonic-rust"].includes(basename(program))) {return;}
     const hashes = verifyDistribution(folder, release);
     writeFileSync(join(work, basename(program) + ".runtime.json"), JSON.stringify(hashes, null, 2) + "\n");
-    if (host.os === "darwin") checkDarwin(folder, program);
-    else checkLinux(folder, program);
+    if (host.os === "darwin") {checkDarwin(folder, program);}
+    else {checkLinux(folder, program);}
     if (basename(program) === "tsonic-js") {
         for (const file of ["LICENSE.txt", "ThirdPartyNoticeText.txt", "lib/typescript.js"]) {
             assert.ok(names.has("node_modules/typescript/" + file), file);
@@ -340,20 +340,20 @@ function archive(source) {
         const original = readFileSync(join(source, file.path));
         assert.ok(original.equals(readFileSync(join(folder, file.path))), file.path);
     }
-    if (data.exports?.["./compiler"]) checkRuntime(folder, data, names);
+    if (data.exports?.["./compiler"]) {checkRuntime(folder, data, names);}
     const row = [data.name, data.version, packed.entryCount, packed.size, packed.unpackedSize, packed.integrity];
     console.log(row.slice(0, 5).join("\t"));
     return row.join("\t");
 }
 
 const sources = [launcher];
-if (js) sources.push(...stage("js", js));
-if (mojo) sources.push(...stage("mojo", mojo));
+if (js) {sources.push(...stage("js", js));}
+if (mojo) {sources.push(...stage("mojo", mojo));}
 for (const [key, installation] of [["csharp", cs], ["rust", rs]]) {
-    if (installation) sources.push(...stageNative(key, join(root, "compilers", key), installation, installation, work));
+    if (installation) {sources.push(...stageNative(key, join(root, "compilers", key), installation, installation, work));}
 }
 const keys = [...targets.keys()].filter(key => ({ js, mojo, csharp: cs, rust: rs })[key]);
-for (const name of libraries(keys)) sources.push(stageLibrary(name));
+for (const name of libraries(keys)) {sources.push(stageLibrary(name));}
 assert.deepEqual(sources.map(folder => manifest(folder).name).sort(), packageNames([host], keys).sort());
 const rows = sources.map(archive);
 if (host.os === "darwin") {

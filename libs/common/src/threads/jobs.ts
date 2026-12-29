@@ -15,7 +15,7 @@ class Completion {
 
     check(this: mut<Completion>): void {
         const error = replace(this.failure, null);
-        if (error !== null) throw move(error);
+        if (error !== null) {throw move(error);}
     }
 }
 
@@ -38,7 +38,7 @@ function extract<T extends Send>(owner: Arc<Mutex<Result<T>>>): T {
     let guard = owner.value.lock();
     guard.value.status.check();
     const slot = replace(guard.value.slot, null);
-    if (slot === null) throw new Error("The job did not publish a result");
+    if (slot === null) {throw new Error("The job did not publish a result");}
     const { value } = move(slot);
     return move(value);
 }

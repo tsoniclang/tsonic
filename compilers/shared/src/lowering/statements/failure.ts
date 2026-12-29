@@ -13,15 +13,15 @@ export function thrown(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
     const origin = new Origin(node, roleWritten);
     frame.beginExpression();
     const value = expression(frame, rows, action.value);
-    if (frame.stopped()) return;
-    if (value !== null) frame.emit(origin, new Leave(new ThrowExit(value)));
+    if (frame.stopped()) {return;}
+    if (value !== null) {frame.emit(origin, new Leave(new ThrowExit(value)));}
     frame.endExpression(origin);
 }
 
 // The scope of the handler owns the error, also if it has no name.
 export function caught(frame: mut<Frame>, rows: TypedRows, handler: Handler, type: TypeId): SlotId {
     const local = handler.error;
-    if (local === null) return frame.temporary(type);
+    if (local === null) {return frame.temporary(type);}
     frame.declare(local, rows.locals.at(local));
     return frame.slot(local);
 }

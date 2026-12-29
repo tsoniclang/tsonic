@@ -14,7 +14,7 @@ export class Members {
         // MethodSemantics. A getter must be associated with a property.
         for (let row: uint32 = 1; row <= doc.count(24); row += 1) {
             if (doc.get(24, row, 0) === 2 && (doc.get(24, row, 2) & 1) === 1)
-                this.getters.add(doc.get(24, row, 1));
+                {this.getters.add(doc.get(24, row, 1));}
         }
         for (let i: uint32 = 1; i <= doc.count(2); i += 1) {
             const end = doc.limit(2, i, 5, 6);

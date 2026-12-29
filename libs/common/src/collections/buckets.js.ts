@@ -24,7 +24,7 @@ export class KeyIndex<K extends Key> {
 
     remove<V>(this: mut<KeyIndex<K>>, key: K, h: uint32, rows: mut<Rows<K, V>>): uint32 | null {
         const slot = this.index.find(key);
-        if (slot !== null) this.index.remove(key);
+        if (slot !== null) {this.index.remove(key);}
         return slot;
     }
 

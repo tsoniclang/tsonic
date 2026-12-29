@@ -11,7 +11,7 @@ function compete(ready: Atomic<uint32>, starts: Arc<Atomic<uint32>>): void {
     while (ready.load() !== 4) {}
     const counter = starts.clone();
     const stamp = slot<Stamp>(process, move(() => new Stamp(counter.value.fetchAdd(1) + 1)));
-    if (stamp.value.value !== 1) throw new Error("conflicting process publications");
+    if (stamp.value.value !== 1) {throw new Error("conflicting process publications");}
 }
 
 export function main(): void {
@@ -24,5 +24,5 @@ export function main(): void {
         group.spawn(() => compete(ready, starts));
     });
     const saved = slot<Stamp>(process, () => new Stamp(9));
-    if (starts.value.load() !== 1 || saved.value.value !== 1) throw new Error("factory count");
+    if (starts.value.load() !== 1 || saved.value.value !== 1) {throw new Error("factory count");}
 }

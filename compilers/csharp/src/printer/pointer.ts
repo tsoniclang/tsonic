@@ -6,7 +6,7 @@ import type { Adapter, PlainRow } from "../tree/binding.js";
 // Application methods use only addresses and managed origins.
 export function rawSource(adapters: Adapter[], layouts: PlainRow[], compare: boolean): string {
     let roles = new Set<string>();
-    for (const row of adapters) if (row.access === "runtime") roles.add(row.name);
+    for (const row of adapters) {if (row.access === "runtime") {roles.add(row.name);}}
     let methods: string[] = [];
     if (roles.has("pointer.heapAllocate")) {
         methods.add("    public static nint Allocate(nuint bytes) => (nint)global::System.Runtime.InteropServices.NativeMemory.Alloc(bytes);");
@@ -20,17 +20,17 @@ export function rawSource(adapters: Adapter[], layouts: PlainRow[], compare: boo
     let read = false;
     let write = false;
     for (const row of layouts) {
-        if (row.leaf && row.read) read = true;
-        if (row.leaf && row.write) write = true;
+        if (row.leaf && row.read) {read = true;}
+        if (row.leaf && row.write) {write = true;}
     }
-    if (read) methods.add("    public static T Load<T>(nint address) where T : unmanaged => *(T*)address;");
-    if (write) methods.add("    public static void Store<T>(nint address, T value) where T : unmanaged => *(T*)address = value;");
+    if (read) {methods.add("    public static T Load<T>(nint address) where T : unmanaged => *(T*)address;");}
+    if (write) {methods.add("    public static void Store<T>(nint address, T value) where T : unmanaged => *(T*)address = value;");}
     let native = false;
-    for (const row of adapters) if (row.access === "raw") native = true;
+    for (const row of adapters) {if (row.access === "raw") {native = true;}}
     if (roles.has("pointer.address") && (compare || read || write || native || roles.has("pointer.copyPrefix"))) {
         methods.add("    public static nint Address(global::System.Buffers.MemoryHandle pin) => (nint)pin.Pointer;");
     }
-    for (const row of adapters) if (row.access === "raw") methods.add(rawBridge(row));
+    for (const row of adapters) {if (row.access === "raw") {methods.add(rawBridge(row));}}
     if (roles.has("pointer.view") || roles.has("pointer.edit")) {
         methods.add(rawRegion());
         if (roles.has("pointer.address")) {
@@ -38,7 +38,7 @@ export function rawSource(adapters: Adapter[], layouts: PlainRow[], compare: boo
             methods.add(rawWindow());
         }
     }
-    if (methods.count === 0) return "";
+    if (methods.count === 0) {return "";}
     return "namespace Tsonic.Generated;\npublic static unsafe class RawStorage\n{\n" + methods.join("\n") + "\n}\n";
 }
 
@@ -149,7 +149,7 @@ export function addressType(lines: mut<string[]>, access: Addressed, compare: bo
         const acquire = access.origin === "Memory" ? "Pin" : "Invoke";
         lines.add(`    internal global::System.Buffers.MemoryHandle Pin() => Source?.${acquire}() ?? default;`);
     }
-    if (!views) lines.add("    internal bool Same(RawAddress<T> other) => Address == other.Address;");
+    if (!views) {lines.add("    internal bool Same(RawAddress<T> other) => Address == other.Address;");}
     else if (compare) {
         lines.add("    internal bool Same(RawAddress<T> other)");
         lines.add("    {");
@@ -166,7 +166,7 @@ export function printPointer(lines: mut<string[]>, row: Adapter): void {
         if (row.pointerOrigin === "Memory") {
             const element = row.inputs[0].type.viewItem;
             lines.add(`        return new(0, new RawStorage.Managed<${element}>(a0.Range()));`);
-        } else lines.add("        return new(0, a0.Range().Pin);");
+        } else {lines.add("        return new(0, a0.Range().Pin);");}
         return;
     }
     const origin = !row.pointerOrigin.isEmpty ? ", a0.Source" : "";
@@ -202,11 +202,11 @@ export function printPointer(lines: mut<string[]>, row: Adapter): void {
         lines.add("        if (a1 == 0) return a0;");
         lines.add(`        return new(checked(a0.Address + (nint)a1 * (nint)${layout}.Stride)${origin});`);
     } else if (row.name === "pointer.read" || row.name === "pointer.write") {
-        if (!row.pointerOrigin.isEmpty) pin(lines, "a0.", 0);
+        if (!row.pointerOrigin.isEmpty) {pin(lines, "a0.", 0);}
         const at = !row.pointerOrigin.isEmpty ? location("a0.", 0) : "a0.Address";
-        if (row.name === "pointer.read") lines.add(`        return ${layout}.Read(${at});`);
-        else lines.add(`        ${layout}.Write(${at}, a1);`);
-    } else throw new Error("Missing pointer projection");
+        if (row.name === "pointer.read") {lines.add(`        return ${layout}.Read(${at});`);}
+        else {lines.add(`        ${layout}.Write(${at}, a1);`);}
+    } else {throw new Error("Missing pointer projection");}
 }
 
 function rawBridge(row: Adapter): string {
@@ -231,8 +231,8 @@ export function printRawCall(lines: mut<string[]>, row: Adapter): void {
         const value = row.inputs[i];
         parameters.add(`${value.mode}${typeName(value.type)} a${i}`);
         const operand = `a${i}.`;
-        if (value.conversion !== "Pointer") inputs.add(`a${i}`);
-        else if (row.pointerOrigin.isEmpty) inputs.add(operand + "Address");
+        if (value.conversion !== "Pointer") {inputs.add(`a${i}`);}
+        else if (row.pointerOrigin.isEmpty) {inputs.add(operand + "Address");}
         else {
             pin(pins, operand, i);
             inputs.add(location(operand, i));
@@ -241,7 +241,7 @@ export function printRawCall(lines: mut<string[]>, row: Adapter): void {
     const output = typeName(row.result.type);
     lines.add(`    private static ${output} N${row.id}(${parameters.join(", ")})`);
     lines.add("    {");
-    for (const line of pins) lines.add(line);
+    for (const line of pins) {lines.add(line);}
     const call = `RawStorage.Call${row.id}(${inputs.join(", ")})`;
     const expression = row.result.conversion === "Pointer" ? `new(${call})` : call;
     lines.add("        " + (output === "void" ? "" : "return ") + expression + ";");

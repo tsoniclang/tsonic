@@ -90,15 +90,15 @@ export class LoopFrame<K, V> {
     }
 
     cost(to: LoopNext, facts: Facts<K, V>): uint32 {
-        if (to.same(enterStep)) return this.step.cost(facts);
+        if (to.same(enterStep)) {return this.step.cost(facts);}
         return to.same(afterwards) ? this.after.cost(facts) : this.head.cost(facts);
     }
 
     // Control arrives from inside the loop.
     arrive<R extends Merge<K, V>>(this: mut<LoopFrame<K, V>>, to: LoopNext, facts: Facts<K, V>, rule: mut<R>): void {
-        if (to.same(enterStep)) this.step.collect(facts, rule);
-        else if (to.same(afterwards)) this.after.collect(facts, rule);
-        else if (this.head.collect(facts, rule)) this.again = true;
+        if (to.same(enterStep)) {this.step.collect(facts, rule);}
+        else if (to.same(afterwards)) {this.after.collect(facts, rule);}
+        else if (this.head.collect(facts, rule)) {this.again = true;}
     }
 
     restart(this: mut<LoopFrame<K, V>>): void {
@@ -192,7 +192,7 @@ export class GuardFrame<K, V> {
 
     // Whether an edge ends here instead of going further out. `failing` is true if a handler can get its error.
     holds(failing: boolean): boolean {
-        if (this.part.same(guardFinalizer)) return false;
+        if (this.part.same(guardFinalizer)) {return false;}
         return this.protect.finalizer !== null || this.handles(failing);
     }
 
@@ -205,7 +205,7 @@ export class GuardFrame<K, V> {
         const handler = this.protect.handler;
         const operation = last(body, handler === null || this.part.same(guardBody) ? this.protect.body : handler.body);
         const row = operation === null ? null : body.rows.operations.at(operation).operation;
-        if (row === null || !is<Scope>(row)) throw new Error("A protected region without a scope");
+        if (row === null || !is<Scope>(row)) {throw new Error("A protected region without a scope");}
         return row.mark;
     }
 
@@ -221,7 +221,7 @@ export class GuardFrame<K, V> {
     // Whether the last edge had the state that the facts have now.
     again(this: mut<GuardFrame<K, V>>, facts: Facts<K, V>): boolean {
         const last = rowCount(this.states) - 1;
-        if (!rowAt(this.states, last).holds(facts, this.seen)) return false;
+        if (!rowAt(this.states, last).holds(facts, this.seen)) {return false;}
         this.seen = facts.logged();
         return true;
     }
@@ -231,7 +231,7 @@ export class GuardFrame<K, V> {
         const state = new Delta<K, V>(facts, this.mark, this.operation.position);
         const count = rowCount(this.states);
         this.seen = facts.logged();
-        if (count === 0 || !rowAt(this.states, count - 1).same(state)) appendRow(this.states, move(state));
+        if (count === 0 || !rowAt(this.states, count - 1).same(state)) {appendRow(this.states, move(state));}
     }
 
     more(): boolean { return this.group < rowCount(this.waiting); }

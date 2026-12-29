@@ -59,36 +59,36 @@ export function unknown(what: string, text: string): Error { return new Error(co
 
 // The label on a public conversion must agree with the closed lane type.
 export function typedElement(label: string): string | null {
-    if (label === "Uint8ClampedArray") return "uint8";
-    if (label === "Int8Array") return "int8";
-    if (label === "Int16Array") return "int16";
-    if (label === "Uint16Array") return "uint16";
-    if (label === "Int32Array") return "int32";
-    if (label === "Uint32Array") return "uint32";
-    if (label === "BigInt64Array") return "int64";
-    if (label === "BigUint64Array") return "uint64";
-    if (label === "Float16Array") return "float16";
-    if (label === "Float32Array") return "float32";
+    if (label === "Uint8ClampedArray") {return "uint8";}
+    if (label === "Int8Array") {return "int8";}
+    if (label === "Int16Array") {return "int16";}
+    if (label === "Uint16Array") {return "uint16";}
+    if (label === "Int32Array") {return "int32";}
+    if (label === "Uint32Array") {return "uint32";}
+    if (label === "BigInt64Array") {return "int64";}
+    if (label === "BigUint64Array") {return "uint64";}
+    if (label === "Float16Array") {return "float16";}
+    if (label === "Float32Array") {return "float32";}
     return label === "Float64Array" ? "float64" : null;
 }
 
 function formNamed(text: string): ConversionForm {
-    if (typedElement(text) !== null) return new ConversionForm(text, 0, false);
-    if (text === convertSame.label) return convertSame;
-    if (text === convertText.label) return convertText;
-    if (text === convertError.label) return convertError;
-    if (text === convertBytes.label) return convertBytes;
-    if (text === convertUnknown.label) return convertUnknown;
-    if (text === convertData.label) return convertData;
-    if (text === convertNull.label) return convertNull;
-    if (text === convertUndefined.label) return convertUndefined;
-    if (text === convertList.label) return convertList;
-    if (text === convertSpread.label) return convertSpread;
-    if (text === convertTask.label) return convertTask;
-    if (text === convertPromise.label) return convertPromise;
-    if (text === convertFunction.label) return convertFunction;
-    if (text === convertRest.label) return convertRest;
-    if (text === convertUnion.label) return convertUnion;
+    if (typedElement(text) !== null) {return new ConversionForm(text, 0, false);}
+    if (text === convertSame.label) {return convertSame;}
+    if (text === convertText.label) {return convertText;}
+    if (text === convertError.label) {return convertError;}
+    if (text === convertBytes.label) {return convertBytes;}
+    if (text === convertUnknown.label) {return convertUnknown;}
+    if (text === convertData.label) {return convertData;}
+    if (text === convertNull.label) {return convertNull;}
+    if (text === convertUndefined.label) {return convertUndefined;}
+    if (text === convertList.label) {return convertList;}
+    if (text === convertSpread.label) {return convertSpread;}
+    if (text === convertTask.label) {return convertTask;}
+    if (text === convertPromise.label) {return convertPromise;}
+    if (text === convertFunction.label) {return convertFunction;}
+    if (text === convertRest.label) {return convertRest;}
+    if (text === convertUnion.label) {return convertUnion;}
     throw unknown("conversion", text);
 }
 
@@ -149,8 +149,8 @@ export class Conversions {
         let part = union + 1;
         while (part < end) {
             const kind = this.at(part).kind;
-            if (belongs(shape, kind)) return part;
-            if (kind.same(convertSame)) plain = part;
+            if (belongs(shape, kind)) {return part;}
+            if (kind.same(convertSame)) {plain = part;}
             part = this.after(part);
         }
         return plain;
@@ -161,7 +161,7 @@ export class Conversions {
         // The parts of a conversion come after it, so their ends are known.
         for (let position = last; position > first; position -= 1) {
             const end = this.end(position - 1, last);
-            if (end === null) return false;
+            if (end === null) {return false;}
             this.ends.replace(position - 1, end);
         }
         const reached = this.skip(first, values, last);
@@ -172,7 +172,7 @@ export class Conversions {
     private skip(from: uint32, count: uint32, last: uint32): uint32 | null {
         let position = from;
         for (let part: uint32 = 0; part < count; part += 1) {
-            if (position >= last) return null;
+            if (position >= last) {return null;}
             position = this.ends.at(position);
         }
         return position;
@@ -180,7 +180,7 @@ export class Conversions {
 
     private end(position: uint32, last: uint32): uint32 | null {
         const row = rowAt(this.rows, position);
-        if (!row.complete()) return null;
+        if (!row.complete()) {return null;}
         const end = this.skip(position + 1, row.parts, last);
         return end === null || !row.kind.same(convertUnion) || this.distinct(position + 1, end) ? end : null;
     }
@@ -190,11 +190,11 @@ export class Conversions {
         let part = first;
         while (part < last) {
             const kind = rowAt(this.rows, part).kind;
-            if (kind.parts === 1 && !kind.open && !kind.same(convertList)) return false;
-            if (kind.same(convertUnion)) return false;
+            if (kind.parts === 1 && !kind.open && !kind.same(convertList)) {return false;}
+            if (kind.same(convertUnion)) {return false;}
             let other = this.ends.at(part);
             while (!kind.same(convertSame) && other < last) {
-                if (rowAt(this.rows, other).kind.same(kind)) return false;
+                if (rowAt(this.rows, other).kind.same(kind)) {return false;}
                 other = this.ends.at(other);
             }
             part = this.ends.at(part);
@@ -210,18 +210,18 @@ export function present(program: Program, type: TypeId): TypeId {
 }
 
 function belongs(shape: Shape, kind: ConversionForm): boolean {
-    if (is<PlainShape>(shape)) return kind.same(convertText) && shape.form.same(formString);
+    if (is<PlainShape>(shape)) {return kind.same(convertText) && shape.form.same(formString);}
     const bytes = kind.same(convertBytes) || kind.same(convertView);
-    if (is<ListShape>(shape)) return kind.same(convertList) || (shape.packed && bytes);
-    if (is<SliceShape>(shape)) return kind.same(convertList) || kind.same(convertSlice) || (shape.packed && bytes);
-    if (is<ArrayShape>(shape)) return kind.same(convertList) || kind.same(convertView);
-    if (is<FunctionShape>(shape)) return kind.same(convertFunction) || kind.same(convertRest);
-    if (is<ObjectShape>(shape)) return kind.same(convertData) || kind.same(convertRecord);
-    if (is<HandleShape>(shape)) return kind.same(convertUnknown);
-    if (!is<ResourceShape>(shape)) return false;
-    if (kind.same(convertError)) return shape.library.same(libraryError);
-    if (kind.same(convertTask) || kind.same(convertPromise)) return shape.library.same(libraryTask);
-    if (kind.same(convertSequence)) return shape.library.same(librarySequence);
+    if (is<ListShape>(shape)) {return kind.same(convertList) || (shape.packed && bytes);}
+    if (is<SliceShape>(shape)) {return kind.same(convertList) || kind.same(convertSlice) || (shape.packed && bytes);}
+    if (is<ArrayShape>(shape)) {return kind.same(convertList) || kind.same(convertView);}
+    if (is<FunctionShape>(shape)) {return kind.same(convertFunction) || kind.same(convertRest);}
+    if (is<ObjectShape>(shape)) {return kind.same(convertData) || kind.same(convertRecord);}
+    if (is<HandleShape>(shape)) {return kind.same(convertUnknown);}
+    if (!is<ResourceShape>(shape)) {return false;}
+    if (kind.same(convertError)) {return shape.library.same(libraryError);}
+    if (kind.same(convertTask) || kind.same(convertPromise)) {return shape.library.same(libraryTask);}
+    if (kind.same(convertSequence)) {return shape.library.same(librarySequence);}
     return kind.same(convertAsyncSequence) && shape.library.same(libraryAsyncSequence);
 }
 
@@ -251,22 +251,22 @@ export class ConversionCheck {
     add(this: mut<ConversionCheck>, type: TypeId, at: uint32): void { appendRow(this.todo, new Part(type, at)); }
 
     object(this: mut<ConversionCheck>, type: TypeId): void {
-        if (this.seen.at(type.position) !== 0) return;
+        if (this.seen.at(type.position) !== 0) {return;}
         this.seen.replace(type.position, 1);
         this.data.append(type);
     }
 
     elements(this: mut<ConversionCheck>, shape: Shape, at: uint32): boolean {
-        if (is<ListShape>(shape)) this.add(shape.element, at + 1);
-        else if (is<SliceShape>(shape)) this.add(shape.element, at + 1);
-        else return false;
+        if (is<ListShape>(shape)) {this.add(shape.element, at + 1);}
+        else if (is<SliceShape>(shape)) {this.add(shape.element, at + 1);}
+        else {return false;}
         return true;
     }
 
     fits(this: mut<ConversionCheck>, program: Program, shapes: Shapes, rows: Conversions): boolean {
         while (rowCount(this.todo) !== 0) {
             const part = popRow(this.todo);
-            if (!this.step(program, shapes, rows, part)) return false;
+            if (!this.step(program, shapes, rows, part)) {return false;}
         }
         return true;
     }
@@ -274,51 +274,51 @@ export class ConversionCheck {
     private step(this: mut<ConversionCheck>, program: Program, shapes: Shapes, rows: Conversions, part: Part): boolean {
         const row = rows.at(part.at);
         const kind = row.kind;
-        if (kind.same(convertSame)) return true;
+        if (kind.same(convertSame)) {return true;}
         const type = part.type;
-        if (!shapes.closed(type)) return false;
+        if (!shapes.closed(type)) {return false;}
         const shape = shapes.at(type);
         if (kind.same(convertNull) || kind.same(convertUndefined)) {
-            if (!is<UnionShape>(shape) || !shape.nullable) return false;
+            if (!is<UnionShape>(shape) || !shape.nullable) {return false;}
             this.add(present(program, type), part.at + 1);
             return true;
         }
         if (kind.same(convertUnion)) {
-            if (!is<UnionShape>(shape)) return false;
+            if (!is<UnionShape>(shape)) {return false;}
             const count = shape.nullable ? shape.count - 1 : shape.count;
-            if (row.parts !== count) return false;
+            if (row.parts !== count) {return false;}
             for (let i: uint32 = 0; i < shape.count; i += 1) {
                 const arm = program.types.alternative(type, i);
-                if (shapes.form(arm).same(formNull)) continue;
+                if (shapes.form(arm).same(formNull)) {continue;}
                 const child = rows.partOf(part.at, shapes.at(arm));
-                if (child === null) return false;
+                if (child === null) {return false;}
                 this.add(arm, child);
             }
             return true;
         }
         const lane = typedElement(kind.label);
         if (lane !== null) {
-            if (!is<ListShape | SliceShape>(shape)) return false;
+            if (!is<ListShape | SliceShape>(shape)) {return false;}
             const element = shapes.at(is<ListShape>(shape) ? shape.element : shape.element);
             return is<NumberShape>(element) && element.domain.name() === lane;
         }
-        if (!belongs(shape, kind)) return false;
-        if (kind.same(convertData)) this.object(type);
-        else if (kind.same(convertFunction) || kind.same(convertRest)) return this.callback(program, shapes, rows, part);
-        else if (kind.same(convertList)) return this.elements(shape, part.at);
-        else if (kind.same(convertPromise) || kind.same(convertTask)) this.add(program.types.argument(type, 0), part.at + 1);
+        if (!belongs(shape, kind)) {return false;}
+        if (kind.same(convertData)) {this.object(type);}
+        else if (kind.same(convertFunction) || kind.same(convertRest)) {return this.callback(program, shapes, rows, part);}
+        else if (kind.same(convertList)) {return this.elements(shape, part.at);}
+        else if (kind.same(convertPromise) || kind.same(convertTask)) {this.add(program.types.argument(type, 0), part.at + 1);}
         return true;
     }
 
     private callback(this: mut<ConversionCheck>, program: Program, shapes: Shapes, rows: Conversions, part: Part): boolean {
         const row = rows.at(part.at);
         const count = program.types.parameterCount(part.type);
-        if (row.parts !== count + 1) return false;
+        if (row.parts !== count + 1) {return false;}
         let at = part.at + 1;
         for (let i: uint32 = 0; i < count; i += 1) {
             const input = program.types.parameterType(part.type, i);
             if (row.kind.same(convertRest) && i + 1 === count) {
-                if (!is<ListShape>(shapes.at(input)) || !rows.at(at).kind.same(convertList)) return false;
+                if (!is<ListShape>(shapes.at(input)) || !rows.at(at).kind.same(convertList)) {return false;}
             }
             this.add(input, at);
             at = rows.after(at);

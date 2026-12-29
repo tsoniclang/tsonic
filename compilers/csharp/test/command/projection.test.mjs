@@ -10,7 +10,7 @@ import { application } from "../support/project.mjs";
 function command(cwd, action, expected = 0) {
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const result = spawnSync(process.execPath,[entry, action],{cwd,timeout:60000,encoding:"utf8"});
-    if (result.error) throw result.error;
+    if (result.error) {throw result.error;}
     const report = result.stdout + result.stderr;
     assert.equal(result.status, expected, report);
     return report;
@@ -143,7 +143,7 @@ export function box(x:Box):int32 { return x.n; }`);
         assert.deepEqual(types.find(t => t.name === "Weight")?.aliases, [{instance:"project",module:"main.ts",name:"Mass"}]);
         const record = types.find(t => t.parts.includes("width: int"));
         assert.match(record.name,/^Record_[0-9a-f]{8}$/);
-        if (more) assert.equal(record.name, prior);
+        if (more) {assert.equal(record.name, prior);}
         prior = record.name;
     }
 });
@@ -483,7 +483,7 @@ test("a compiled public client keeps its named result type after an earlier expo
         if (value.n != 1) throw new Exception();
     }
 }`;
-                if (client === undefined) client = source;
+                if (client === undefined) {client = source;}
                 assert.equal(source, client);
                 return client;
             });
@@ -525,7 +525,7 @@ test("changing just an empty exit's destination breaks the client trace", () => 
         const full = join(root, path);
         const text = readFileSync(full, "utf8");
         const step = text.match(/goto (L\d+)_step;/);
-        if (!step) continue;
+        if (!step) {continue;}
         assert.ok(text.includes(step[1] + "_done:"));
         const modified = text.replace(step[0], "goto " + step[1] + "_done;");
         writeFileSync(full, modified);
@@ -573,7 +573,7 @@ test("a refused projection uses the selected value export and keeps its field pa
         ["f", '\n\nexport * from "./lib.js";', 3, 1],
     ]) {
         const cwd = library([name], source);
-        if (source !== body) writeFileSync(join(cwd, "src/lib.ts"), body);
+        if (source !== body) {writeFileSync(join(cwd, "src/lib.ts"), body);}
         const report = command(cwd, "check", 1);
         assert.ok(report.includes("main.ts:" + row + ":" + column + " CSHARP_EXPORT "), report);
         assert.match(report, /CSHARP_EXPORT.*parameter p\.cb.*immediate delegate/);

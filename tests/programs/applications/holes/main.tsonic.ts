@@ -9,8 +9,8 @@ class F {
     constructor() { this.b = new B("first"); this.o = new B("other"); this.n = 0; }
     d(this: owned<F>): string { const b = move(this.b); this.b = new B("d1"); this.b = new B("d2"); this.n += size(move(b)); return this.b.rows[0]; }
     e(this: owned<F>): uint32 { const b = move(this.b); this.b = new B("e"); return size(move(b)) + this.b.rows.len(); }
-    f(this: owned<F>, when: boolean): uint32 { let n: uint32 = 0; if (when) n = size(move(this.b)); this.b = new B("f"); return n; }
-    g(this: owned<F>): F { const o = move(this.o); this.o = new B("g"); if (o !== null) this.n += 1; return move(this); }
+    f(this: owned<F>, when: boolean): uint32 { let n: uint32 = 0; if (when) {n = size(move(this.b));} this.b = new B("f"); return n; }
+    g(this: owned<F>): F { const o = move(this.o); this.o = new B("g"); if (o !== null) {this.n += 1;} return move(this); }
 }
 function local(when: boolean): string {
     let f = new F();

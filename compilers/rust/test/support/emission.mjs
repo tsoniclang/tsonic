@@ -12,10 +12,10 @@ function string(text) {
 
 function literal(value, type) {
     const loan = type.match(/^&(?:'a )?(mut )? *(.*)$/);
-    if (loan) return "&" + (loan[1] ?? "") + literal(value, loan[2]);
-    if (type === "tsonic_runtime::Text") return "tsonic_runtime::Text::literal(" + string(value) + ")";
-    if (type === "bool") return String(value);
-    if (type.startsWith("Option<")) return value === null ? "None" : "Some(" + literal(value, type.slice(7, -1)) + ")";
+    if (loan) {return "&" + (loan[1] ?? "") + literal(value, loan[2]);}
+    if (type === "tsonic_runtime::Text") {return "tsonic_runtime::Text::literal(" + string(value) + ")";}
+    if (type === "bool") {return String(value);}
+    if (type.startsWith("Option<")) {return value === null ? "None" : "Some(" + literal(value, type.slice(7, -1)) + ")";}
     if (type.startsWith("tsonic_runtime::Empty<")) {
         assert.deepEqual(value, []);
         return "tsonic_runtime::Empty::new()";
@@ -25,8 +25,8 @@ function literal(value, type) {
         assert.equal(value.length, Number(fixed[2]));
         return "[" + value.map(v => literal(v, fixed[1])).join(", ") + "]";
     }
-    if (type.startsWith("Vec<")) return "vec![" + value.map(v => literal(v, type.slice(4, -1))).join(", ") + "]";
-    if (/^[iu](8|16|32|64)$/.test(type)) return String(value.integer ?? value) + type;
+    if (type.startsWith("Vec<")) {return "vec![" + value.map(v => literal(v, type.slice(4, -1))).join(", ") + "]";}
+    if (/^[iu](8|16|32|64)$/.test(type)) {return String(value.integer ?? value) + type;}
     if (type === "f32" || type === "f64" || /^tsonic_runtime::B?F16$/.test(type)) {
         const number = Number(value.float ?? value);
         const source = Number.isNaN(number) ? "f64::NAN" : number === Infinity ? "f64::INFINITY" :
@@ -45,7 +45,7 @@ export function resultAnswers(project) {
     const implementations = project.manifest.types.filter(row => row.category === "class").map(row =>
         'impl Answer for crate::types::' + row.name + ' { fn json(&self) -> String { panic!("class result needs a public projection") } }');
     for (const [type, arms] of Map.groupBy(variants, row => row.owner)) {
-        if (!arms.every(arm => scalar.test(arm.payload))) continue;
+        if (!arms.every(arm => scalar.test(arm.payload))) {continue;}
         const cases = arms.map(arm => "Self::" + arm.name + "(item) => item.json(),");
         implementations.push("impl Answer for " + type + " { fn json(&self) -> String { match self { " + cases.join(" ") + " } } }");
     }
@@ -53,9 +53,9 @@ export function resultAnswers(project) {
 }
 
 function compatible(value, type) {
-    if (!scalar.test(type)) return false;
-    if (typeof value === "string") return type === "tsonic_runtime::Text";
-    if (typeof value === "boolean") return type === "bool";
+    if (!scalar.test(type)) {return false;}
+    if (typeof value === "string") {return type === "tsonic_runtime::Text";}
+    if (typeof value === "boolean") {return type === "bool";}
     return type !== "tsonic_runtime::Text" && type !== "bool";
 }
 
@@ -66,11 +66,11 @@ function input(project, locals, value, type) {
         return "unsafe { tsonic_runtime::Borrowed::bind(" + inner + ") }";
     }
     if (type.startsWith("Option<")) {
-        if (value === null) return "None";
+        if (value === null) {return "None";}
         return "Some(" + input(project, locals, value, type.slice(7, -1)) + ")";
     }
     const arms = project.files.flatMap(file => file.variants).filter(row => row.owner === type);
-    if (arms.length === 0) return literal(value, type);
+    if (arms.length === 0) {return literal(value, type);}
     const matches = arms.filter(row => compatible(value, row.payload.replace(/^core::ptr::NonNull<(.+)>$/, "$1")));
     assert.equal(matches.length, 1, "Ambiguous or missing input arm in " + type);
     const [arm] = matches;

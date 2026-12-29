@@ -17,7 +17,7 @@ function members(name) {
 function classOf(name) {
     const found = files.map(({ file, text }) => ({ file, fields: new RegExp(`^(?:export )?class ${name} [^]*?^}`, "m").exec(text)?.[0] }))
         .find(entry => entry.fields !== undefined);
-    if (found === undefined) throw new Error("No class " + name);
+    if (found === undefined) {throw new Error("No class " + name);}
     return found;
 }
 
@@ -25,8 +25,8 @@ const labels = type => [...all.matchAll(new RegExp(`^export const \\w+ = new ${t
 
 export const nodeKinds = members("Production").map(name => {
     const { file, fields } = classOf(name);
-    if (name === "Routine") return { name, file, label: "modifiers.role.label", kinds: labels("RoutineRole") };
-    if (/readonly label: NodeKind;/.test(fields)) return { name, file, label: "label", kinds: labels(name) };
+    if (name === "Routine") {return { name, file, label: "modifiers.role.label", kinds: labels("RoutineRole") };}
+    if (/readonly label: NodeKind;/.test(fields)) {return { name, file, label: "label", kinds: labels(name) };}
     const [, field, type] = /readonly (role|operator): (\w+);/.exec(fields) ?? [];
     return field === undefined ? { name, file, label: null, kinds: [name] } : { name, file, label: field + ".label", kinds: labels(type) };
 });

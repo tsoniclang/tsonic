@@ -13,9 +13,9 @@ import { constant, install, operand, resultOfExpression } from "./values.js";
 
 // Lower the expression before asking for a proved result. Even a known test may have effects.
 export function predicate(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, value: Taken | null): Operand | null {
-    if (value === null) return null;
+    if (value === null) {return null;}
     const known = rows.known.test(rows.expressions, id);
-    if (known === null) return operand(frame, value);
+    if (known === null) {return operand(frame, value);}
     return constant(frame, rows.expressions.at(id).type, truth(known));
 }
 
@@ -37,8 +37,8 @@ export class Fork implements ImplicitlyCopyable {
 
     static begin(frame: mut<Frame>, row: TypedExpression, source: Choice | ShortCircuit, test: Operand, mode: PassingMode): Fork {
         const result = resultOfExpression(frame, row.type, mode);
-        if (is<Choice>(source)) return new Fork(test, result, source.yes, source.no, mode);
-        if (source.decisive) return new Fork(test, result, null, source.right, mode);
+        if (is<Choice>(source)) {return new Fork(test, result, source.yes, source.no, mode);}
+        if (source.decisive) {return new Fork(test, result, null, source.right, mode);}
         return new Fork(test, result, source.right, null, mode);
     }
 

@@ -44,8 +44,8 @@ export function plain(forms: Forms, row: CallableConstant): FunctionValue {
 }
 
 function effect(forms: Forms, form: BodyForm, fails: boolean, result: TypeId, origin: Origin): TaskStart | boolean {
-    if (form.yields) return false;
-    if (!form.waits) return fails;
+    if (form.yields) {return false;}
+    if (!form.waits) {return fails;}
     const output = forms.program.types.argument(result, 0);
     return new TaskStart(placeText(forms.program, origin), forms.layout.releasePolicy(output));
 }

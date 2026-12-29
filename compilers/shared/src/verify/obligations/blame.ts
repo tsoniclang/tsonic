@@ -52,7 +52,7 @@ function codeOf(ledger: Ledger, by: OperationId, code: DiagnosticCode): Diagnost
 function lateCode(ledger: mut<Ledger>, held: Lending, cause: RegionId): DiagnosticCode {
     const support = ledger.supportOf(held, cause);
     const breaks = ledger.supports.at(support).breaks;
-    if (ledger.supports.operations.count(breaks) === 0) return issueLOAN02;
+    if (ledger.supports.operations.count(breaks) === 0) {return issueLOAN02;}
     return codeOf(ledger, ledger.supports.operations.at(breaks, 0), issueLOAN02);
 }
 
@@ -65,7 +65,7 @@ function ofInput(ledger: Ledger, root: SlotId, code: DiagnosticCode): string | n
 // Whether the operation reads this slot.
 function reads(inputs: InputRun, value: SlotId): boolean {
     for (let position: uint32 = 0; position < inputs.count(); position += 1) {
-        if (inputs.at(position).slot.same(value)) return true;
+        if (inputs.at(position).slot.same(value)) {return true;}
     }
     return false;
 }
@@ -77,8 +77,8 @@ function arrives(ledger: Ledger, by: OperationId, user: OperationId): boolean {
     for (let next = by.position + 1; next <= user.position && value !== null; next += 1) {
         const id = new Id<OperationRow>(next);
         const operation = rows.operations.at(id).operation;
-        if (!reads(ledger.inputs.of(id), value)) continue;
-        if (next === user.position) return true;
+        if (!reads(ledger.inputs.of(id), value)) {continue;}
+        if (next === user.position) {return true;}
         const result = resultOf(operation);
         value = result !== null && !ledger.storage.bare(result) ? result : null;
     }
@@ -89,8 +89,8 @@ function arrives(ledger: Ledger, by: OperationId, user: OperationId): boolean {
 // the statement. If both loans go into one call, no order of the statements helps.
 function earlier(ledger: Ledger, by: OperationId, user: OperationId | null): string | null {
     const operation = ledger.body.rows.operations.at(by).operation;
-    if (is<Await | Start>(operation)) return awaitFirst;
-    if (is<Copy>(operation)) return readFirst;
+    if (is<Await | Start>(operation)) {return awaitFirst;}
+    if (is<Copy>(operation)) {return readFirst;}
     return is<Borrow>(operation) && user !== null && !arrives(ledger, by, user) ? readFirst : null;
 }
 
@@ -126,7 +126,7 @@ export class Blame {
         this.marks = new Uint32Vector(0xffff_ffff);
     }
 
-    add(this: mut<Blame>, entry: Misuse): void { if (this.recording.findings) this.journal.add(entry); }
+    add(this: mut<Blame>, entry: Misuse): void { if (this.recording.findings) {this.journal.add(entry);} }
 
     rewind(this: mut<Blame>, mark: uint32): void {
         this.journal.rewind(mark);
@@ -141,10 +141,10 @@ export class Blame {
     private together(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, cell: RegionId, by: OperationId): boolean {
         const support = ledger.supportOf(held, cell);
         const cuts = ledger.supports.at(support).breaks;
-        if (ledger.supports.operations.count(cuts) === 0) return false;
+        if (ledger.supports.operations.count(cuts) === 0) {return false;}
         for (let i: uint32 = 0; i < ledger.supports.operations.count(cuts); i += 1) {
             const cut = ledger.supports.operations.at(cuts, i);
-            if (!ledger.comparisons.simultaneous(cut.position, by.position)) return false;
+            if (!ledger.comparisons.simultaneous(cut.position, by.position)) {return false;}
         }
         const other = ledger.supports.operations.at(cuts, 0);
         const early = other.position < by.position;
@@ -159,12 +159,12 @@ export class Blame {
         const slot = ledger.rootOf(cell);
         const since = named(ledger, slot) ? null : ledger.scopes.filler(slot);
         const cause = this.search.cause(ledger, held, this.endings, cell, new Window(since, operation));
-        if (cause === null) return true;
+        if (cause === null) {return true;}
         const root = ledger.rootOf(cause);
         // A named loan identifies the right lost on the way. A name
         // for the owner of a loan field does not name that loan.
         const source = ledger.body.rows.slots.at(root);
-        if ((source.name === null || source.content.owned()) && this.together(ledger, held, cause, since ?? operation)) return false;
+        if ((source.name === null || source.content.owned()) && this.together(ledger, held, cause, since ?? operation)) {return false;}
         const place = spanOf(ledger, operation);
         if (named(ledger, root)) {
             const code = lateCode(ledger, held, cause);
@@ -186,13 +186,13 @@ export class Blame {
         const before = first.position === 0 ? null : new Id<OperationRow>(first.position - 1);
         const window = new Window(before, new Id<OperationRow>(now.position + 1));
         const cause = this.search.cause(ledger, held, this.endings, cell, window);
-        if (cause === null) return true;
+        if (cause === null) {return true;}
         const root = ledger.rootOf(cause);
         const related = spanOf(ledger, first);
         const maker = ledger.makers.maker(cause, now) ?? ledger.makers.maker(cell, now);
         const site = maker === null ? filledAt(ledger, ledger.rootOf(cell), related) : ledger.evidence.filled(ledger.body.rows.operations.at(maker).origin);
-        if (named(ledger, root)) this.add(Misuse.plain(issueLOAN02, site, declared(ledger, root, site)));
-        else this.add(Misuse.plain(issueACCESS03, site, related));
+        if (named(ledger, root)) {this.add(Misuse.plain(issueLOAN02, site, declared(ledger, root, site)));}
+        else {this.add(Misuse.plain(issueACCESS03, site, related));}
         return false;
     }
 
@@ -201,7 +201,7 @@ export class Blame {
         const cells = ledger.storage.ofSlot(pin);
         const cell = cells.at(0);
         const window = new Window(ledger.scopes.filler(pin), operation);
-        if (!this.search.alone(ledger, held, this.endings, cell, window)) return;
+        if (!this.search.alone(ledger, held, this.endings, cell, window)) {return;}
         const related = spanOf(ledger, ledger.scopes.filler(pin) ?? operation);
         this.overlapping(ledger, held, new Broken(cell, cell, operation), related);
     }
@@ -223,8 +223,8 @@ export class Blame {
         for (let position: uint32 = 0; position < cells.count(); position += 1) {
             const cell = cells.at(position);
             // Several loan positions can have the same cell. They follow each other.
-            if (position !== 0 && cells.at(position - 1).same(cell)) continue;
-            if (!this.use(ledger, held, cell, operation)) return false;
+            if (position !== 0 && cells.at(position - 1).same(cell)) {continue;}
+            if (!this.use(ledger, held, cell, operation)) {return false;}
         }
         return true;
     }
@@ -246,7 +246,7 @@ export class Blame {
         const related = spanOf(ledger, returned);
         for (let position: uint32 = 0; position < cells.count(); position += 1) {
             const cause = this.search.cause(ledger, held, this.endings, cells.at(position), new Window(null, returned));
-            if (cause === null) continue;
+            if (cause === null) {continue;}
             const support = ledger.supportOf(held, cause);
             const breaks = ledger.supports.at(support).breaks;
             for (let next: uint32 = 0; next < ledger.supports.operations.count(breaks); next += 1) {
@@ -258,7 +258,7 @@ export class Blame {
 
     private known(slot: SlotId): boolean {
         for (let position: uint32 = 0; position < this.owners.count(); position += 1) {
-            if (this.owners.at(position).same(slot)) return true;
+            if (this.owners.at(position).same(slot)) {return true;}
         }
         return false;
     }
@@ -267,7 +267,7 @@ export class Blame {
     release(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, slot: SlotId, cells: IdList<Region>, edge: Edge): void {
         for (let position: uint32 = 0; position < cells.count(); position += 1) {
             const cause = this.search.cause(ledger, held, this.endings, cells.at(position), new Window(null, edge.operation));
-            if (cause === null || !this.recording.findings || this.known(slot)) continue;
+            if (cause === null || !this.recording.findings || this.known(slot)) {continue;}
             this.owners.append(slot);
             this.marks.append(this.journal.count());
             const site = leaving(ledger, slot, edge);
@@ -275,7 +275,7 @@ export class Blame {
             const support = ledger.supportOf(held, cause);
             const lost = this.endings.needed(ledger, support);
             const code = lateCode(ledger, held, cause);
-            if (named(ledger, root) || lost) this.add(Misuse.plain(code, site, declared(ledger, root, site)));
+            if (named(ledger, root) || lost) {this.add(Misuse.plain(code, site, declared(ledger, root, site)));}
             else {
                 const related = filledAt(ledger, slot, site);
                 this.overlapping(ledger, held, new Broken(cells.at(position), cause, null), related);
@@ -286,7 +286,7 @@ export class Blame {
 
 // The closing brace at the normal end of a scope, otherwise the operation that leaves it.
 function leaving(ledger: Ledger, slot: SlotId, edge: Edge): Span {
-    if (!edge.way.same(wayCompleted)) return spanOf(ledger, edge.operation);
+    if (!edge.way.same(wayCompleted)) {return spanOf(ledger, edge.operation);}
     const scope = ledger.body.rows.slots.at(slot).scope;
     return ledger.evidence.span(ledger.scopes.closing(ledger.body, scope));
 }

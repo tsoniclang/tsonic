@@ -11,8 +11,8 @@ const always = () => true;
 const most = { float16: 65520, bfloat16: 2 ** 128 - 2 ** 119, float32: 3.4028235677973366e38, float64: Number.MAX_VALUE };
 export function has(type, text) {
     const written = !/[.e]/.test(text);
-    if (float(type)) return Math.abs(Number(text)) < most[type] || text === "0";
-    if (!written) return false;
+    if (float(type)) {return Math.abs(Number(text)) < most[type] || text === "0";}
+    if (!written) {return false;}
     const value = text.startsWith("-") ? -BigInt(text.slice(1)) : BigInt(text), bits = BigInt(width(type));
     return signed(type) ? value >= -(1n << bits - 1n) && value < 1n << bits - 1n : value >= 0n && value < 1n << bits;
 }
@@ -31,7 +31,7 @@ function operations() {
         add(`x ${op}= y`, `let z = x; z ${op}= y; return z;`, always);
         for (const text of numbers) {
             add(`x ${op} ${text}`, `return x ${op} ${text};`, type => has(type, text), "NUM01");
-            if (op === "-" || op === "/") add(`${text} ${op} x`, `return ${text} ${op} x;`, type => has(type, text), "NUM01");
+            if (op === "-" || op === "/") {add(`${text} ${op} x`, `return ${text} ${op} x;`, type => has(type, text), "NUM01");}
         }
     }
     for (const op of ["&", "|", "^"]) {
@@ -55,7 +55,7 @@ function operations() {
         add(`x ${op} y`, `return x ${op} y;`, always, null, "boolean");
         for (const text of numbers) {
             add(`x ${op} ${text}`, `return x ${op} ${text};`, type => has(type, text), "NUM01", "boolean");
-            if (op === "<" || op === "===") add(`${text} ${op} x`, `return ${text} ${op} x;`, type => has(type, text), "NUM01", "boolean");
+            if (op === "<" || op === "===") {add(`${text} ${op} x`, `return ${text} ${op} x;`, type => has(type, text), "NUM01", "boolean");}
         }
     }
     for (const to of types) {
@@ -128,7 +128,7 @@ function randomFunctions(members, bodies) {
     const inner = (text, suffix) => text.replace(/\bf([01])\(/g, `f$1${suffix}(`);
     bodies.forEach((body, i) => {
         lines.push(`function f${i}<T extends ${members.join(" | ")}>(x: T, y: T, n: uint32): T { ${body} }`);
-        for (const type of members) lines.push(written(`function f${i}_${type}(x: T, y: T, n: uint32): T { ${inner(settled(body, type), "_" + type)} }`, type));
+        for (const type of members) {lines.push(written(`function f${i}_${type}(x: T, y: T, n: uint32): T { ${inner(settled(body, type), "_" + type)} }`, type));}
     });
     const calls = [];
     for (const type of members) {
@@ -146,45 +146,45 @@ function randomFunctions(members, bodies) {
 export function random(seed) {
     const next = chooser(seed), pick = list => list[next(list.length)];
     const members = types.filter(() => next(10) < 3);
-    while (members.length < 2) { const type = pick(types); if (!members.includes(type)) members.push(type); }
+    while (members.length < 2) { const type = pick(types); if (!members.includes(type)) {members.push(type);} }
     members.sort((a, b) => types.indexOf(a) - types.indexOf(b));
     const integers = members.every(whole), least = Math.min(...members.filter(whole).map(width), 64), small = numbers.filter(text => members.every(type => has(type, text)));
     const place = () => pick(["x", "y", "z", "sum"]);
     const bare = text => /^-?[\d.e]+$/.test(text) ? place() : text;
     const number = depth => {
         const kind = depth === 0 ? next(3) : next(11);
-        if (kind < 2) return place();
-        if (kind === 2) return pick(small.length === 0 ? ["x"] : small);
-        if (kind < 7) return `(${place()} ${pick(["+", "-", "*", "/", "%"])} ${number(depth - 1)})`;
-        if (kind === 7) return integers ? `(${bare(number(depth - 1))} ${pick(["&", "|", "^"])} ${place()})` : `(-${place()})`;
-        if (kind === 8) return integers ? `(${place()} ${pick(["<<", ">>"])} ${next(3) === 0 ? "n" : next(least)})` : place();
+        if (kind < 2) {return place();}
+        if (kind === 2) {return pick(small.length === 0 ? ["x"] : small);}
+        if (kind < 7) {return `(${place()} ${pick(["+", "-", "*", "/", "%"])} ${number(depth - 1)})`;}
+        if (kind === 7) {return integers ? `(${bare(number(depth - 1))} ${pick(["&", "|", "^"])} ${place()})` : `(-${place()})`;}
+        if (kind === 8) {return integers ? `(${place()} ${pick(["<<", ">>"])} ${next(3) === 0 ? "n" : next(least)})` : place();}
         // A bare number in a condition has the type that it has without a place.
-        if (kind === 9) return `(${test(depth - 1)} ? ${place()} : ${bare(number(depth - 1))})`;
+        if (kind === 9) {return `(${test(depth - 1)} ? ${place()} : ${bare(number(depth - 1))})`;}
         return `f${next(2)}(${place()}, ${place()}, n / 2)`;
     };
     const test = depth => {
         const kind = next(5);
-        if (kind === 0) return `is<${pick([...members, "T"])}>(${place()})`;
-        if (kind === 1) return `${pick(types)}(${place()}) ${pick(["<", "===", ">="])} ${1 + next(9)}`;
-        if (kind === 2 && depth > 0) return `(${test(depth - 1)} ${pick(["&&", "||"])} ${test(depth - 1)})`;
+        if (kind === 0) {return `is<${pick([...members, "T"])}>(${place()})`;}
+        if (kind === 1) {return `${pick(types)}(${place()}) ${pick(["<", "===", ">="])} ${1 + next(9)}`;}
+        if (kind === 2 && depth > 0) {return `(${test(depth - 1)} ${pick(["&&", "||"])} ${test(depth - 1)})`;}
         return `${place()} ${pick(["<", "<=", ">", ">=", "===", "!=="])} ${number(Math.max(depth, 0))}`;
     };
     const statement = depth => {
         const kind = depth === 0 ? next(3) : next(8);
-        if (kind === 0) return `z = ${number(2)};`;
-        if (kind === 1) return `sum ${pick(["+", "-", "*"])}= ${pick(small.length === 0 ? ["x"] : ["x", "y", ...small])};`;
-        if (kind === 2) return `sum = ${number(2)};`;
-        if (kind === 3) return `if (${test(1)}) { ${block(depth - 1)} } else { ${block(depth - 1)} }`;
-        if (kind === 4) return `for (let i${depth}: uint32 = 0; i${depth} < ${1 + next(3)}; i${depth} += 1) { ${block(depth - 1)} }`;
-        if (kind === 5) return `try { ${block(depth - 1)} } catch { ${statement(0)} }`;
-        if (kind === 6) return `switch (${pick(["x", "y"])}) { ${cases(depth - 1)} }`;
+        if (kind === 0) {return `z = ${number(2)};`;}
+        if (kind === 1) {return `sum ${pick(["+", "-", "*"])}= ${pick(small.length === 0 ? ["x"] : ["x", "y", ...small])};`;}
+        if (kind === 2) {return `sum = ${number(2)};`;}
+        if (kind === 3) {return `if (${test(1)}) { ${block(depth - 1)} } else { ${block(depth - 1)} }`;}
+        if (kind === 4) {return `for (let i${depth}: uint32 = 0; i${depth} < ${1 + next(3)}; i${depth} += 1) { ${block(depth - 1)} }`;}
+        if (kind === 5) {return `try { ${block(depth - 1)} } catch { ${statement(0)} }`;}
+        if (kind === 6) {return `switch (${pick(["x", "y"])}) { ${cases(depth - 1)} }`;}
         return `{ const held: T | null = ${test(0)} ? null : ${number(1)}; sum = held ?? ${number(0)}; }`;
     };
     // The cases take each type once, in any order, and `default` stands for those that are left.
     const cases = depth => {
         const left = [...members], rows = [];
-        while (left.length > 0 && !(rows.length > 0 && next(3) === 0)) rows.push(`case is<${left.splice(next(left.length), 1)[0]}>: ${block(depth)}`);
-        if (left.length > 0) rows.push(`default: ${block(depth)}`);
+        while (left.length > 0 && !(rows.length > 0 && next(3) === 0)) {rows.push(`case is<${left.splice(next(left.length), 1)[0]}>: ${block(depth)}`);}
+        if (left.length > 0) {rows.push(`default: ${block(depth)}`);}
         return rows.join(" ");
     };
     const block = depth => Array.from({ length: 1 + next(3) }, () => statement(depth)).join(" ");
@@ -201,8 +201,8 @@ function settled(body, type) {
         const open = text.indexOf("{", at), parts = [];
         let depth = 1, i = open + 1, from = i;
         for (; depth > 0; i += 1) {
-            if (text[i] === "{") depth += 1;
-            if (text[i] === "}") depth -= 1;
+            if (text[i] === "{") {depth += 1;}
+            if (text[i] === "}") {depth -= 1;}
             if (depth === 1 && /^(case is<|default:)/.test(text.slice(i, i + 8)) && i > from) { parts.push(text.slice(from, i)); from = i; }
         }
         parts.push(text.slice(from, i - 1));

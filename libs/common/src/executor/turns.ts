@@ -108,23 +108,23 @@ export class Turns {
     }
 
     issue(this: mut<Turns>): uint64 {
-        if (this.ended) throw new Error("Executor ended");
-        if (this.serial === 18446744073709551615) throw new Error("Executor tickets exhausted");
+        if (this.ended) {throw new Error("Executor ended");}
+        if (this.serial === 18446744073709551615) {throw new Error("Executor tickets exhausted");}
         this.serial += 1;
         return this.serial;
     }
 
     start(this: mut<Turns>, frame: owned<Frame>): void {
-        if (frame.main && this.main !== 0) throw new Error("Main already pending");
+        if (frame.main && this.main !== 0) {throw new Error("Main already pending");}
         const id = frame.ticket;
-        if (frame.main) this.main = id;
-        if (frame.main || frame.independent) this.claims += 1;
+        if (frame.main) {this.main = id;}
+        if (frame.main || frame.independent) {this.claims += 1;}
         this.frames.set(id, move(frame));
         this.admit(id);
     }
 
     admit(this: mut<Turns>, id: uint64): void {
-        if (!this.frames.containsKey(id) || this.frames[id].queued) return;
+        if (!this.frames.containsKey(id) || this.frames[id].queued) {return;}
         this.ready.push(id);
         this.frames[id].queued = true;
         if (this.frames[id].worker) {
@@ -140,9 +140,9 @@ export class Turns {
     }
 
     forget(this: mut<Turns>, frame: Frame): void {
-        if (frame.worker) this.workers -= 1;
-        if (frame.main) this.main = 0;
-        if (frame.main || frame.independent) this.claims -= 1;
+        if (frame.worker) {this.workers -= 1;}
+        if (frame.main) {this.main = 0;}
+        if (frame.main || frame.independent) {this.claims -= 1;}
     }
 
     finish(this: mut<Turns>, frame: owned<Frame>, complete: boolean): origins<Frame | null, frame> {
@@ -154,7 +154,7 @@ export class Turns {
         let next = move(frame);
         next.queued = false;
         next.worker = this.awaitingPost;
-        if (this.awaitingPost) this.workers += 1;
+        if (this.awaitingPost) {this.workers += 1;}
         const id = next.ticket;
         this.frames.set(id, move(next));
         return null;
@@ -162,9 +162,9 @@ export class Turns {
 
     subscribe(this: mut<Turns>, item: owned<Subscription>, deadline: int64 | null): void {
         const id = item.ticket;
-        if (deadline !== null) this.deadlines.add(id, deadline);
-        if (item.question !== null) this.pendingQuestions.insert(id);
-        if (item.live) this.claims += 1;
+        if (deadline !== null) {this.deadlines.add(id, deadline);}
+        if (item.question !== null) {this.pendingQuestions.insert(id);}
+        if (item.live) {this.claims += 1;}
         this.waits.set(id, move(item));
         this.revision += 1;
     }
@@ -172,25 +172,25 @@ export class Turns {
     pending(id: uint64): boolean { return this.waits.containsKey(id) && !this.waits[id].signalled; }
 
     signal(this: mut<Turns>, id: uint64, error: owned<Error | null>): void {
-        if (!this.pending(id)) return;
+        if (!this.pending(id)) {return;}
         this.ready.push(id);
         this.waits[id].error = move(error);
         this.waits[id].signalled = true;
-        if (this.waits[id].question !== null) this.pendingQuestions.remove(id);
+        if (this.waits[id].question !== null) {this.pendingQuestions.remove(id);}
         this.revision += 1;
     }
 
     retire(this: mut<Turns>, item: Subscription): void {
         this.deadlines.remove(item.ticket);
-        if (!item.signalled && item.question !== null) this.pendingQuestions.remove(item.ticket);
-        if (item.live) this.claims -= 1;
+        if (!item.signalled && item.question !== null) {this.pendingQuestions.remove(item.ticket);}
+        if (item.live) {this.claims -= 1;}
         this.revision += 1;
     }
 
     due(this: mut<Turns>, time: int64): void {
         while (true) {
             const id = this.deadlines.elapsed(time);
-            if (id === 0) return;
+            if (id === 0) {return;}
             this.signal(id, null);
         }
     }
@@ -204,41 +204,41 @@ export class Turns {
     producer(): boolean { return this.waits.len() !== 0 || this.workers !== 0; }
 
     questions(): uint64[] | null {
-        if (this.pendingQuestions.len() === 0) return null;
+        if (this.pendingQuestions.len() === 0) {return null;}
         let ids: uint64[] = [];
         ids.reserve(this.pendingQuestions.len());
-        for (const id of this.pendingQuestions) ids.push(id);
+        for (const id of this.pendingQuestions) {ids.push(id);}
         return move(ids);
     }
 
     question(id: uint64): Rc<Question> | null {
-        if (!this.pending(id)) return null;
+        if (!this.pending(id)) {return null;}
         const value: borrow<Rc<Question> | null> = this.waits[id].question;
-        if (value === null) return null;
+        if (value === null) {return null;}
         return value.clone();
     }
 
     claimant(): uint64 {
-        if (this.main !== 0) return this.main;
+        if (this.main !== 0) {return this.main;}
         for (const row of this.frames) {
-            if (row.value.independent) return row.key;
+            if (row.value.independent) {return row.key;}
         }
         throw new Error("Missing task for a live claim");
     }
 
     firstTask(): uint64 {
-        if (this.main !== 0) return this.main;
-        for (const row of this.frames) return row.key;
+        if (this.main !== 0) {return this.main;}
+        for (const row of this.frames) {return row.key;}
         return 0;
     }
 
     firstWait(): uint64 {
-        for (const row of this.waits) return row.key;
+        for (const row of this.waits) {return row.key;}
         return 0;
     }
 
     firstHandler(): uint64 {
-        for (const row of this.handlers) return row.key;
+        for (const row of this.handlers) {return row.key;}
         return 0;
     }
 }

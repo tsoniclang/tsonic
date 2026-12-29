@@ -42,10 +42,10 @@ function oneUse(f: mut<Facts>, at: Id<OperationRow> | Id<Action>, action: UseAct
 }
 
 export function data(f: mut<Facts>, index: uint32): Run<Use> {
-    if (index === 4) return oneUse(f, new Id<OperationRow>(4), usePut, new Id<Slot>(3));
-    if (index === 5) return oneUse(f, new Id<OperationRow>(5), useRead, new Id<Place>(3));
-    if (index === 10) return oneUse(f, new Id<OperationRow>(10), usePut, new Id<Slot>(4));
-    if (index === 11) return oneUse(f, new Id<OperationRow>(11), useTake, new Id<Slot>(4));
+    if (index === 4) {return oneUse(f, new Id<OperationRow>(4), usePut, new Id<Slot>(3));}
+    if (index === 5) {return oneUse(f, new Id<OperationRow>(5), useRead, new Id<Place>(3));}
+    if (index === 10) {return oneUse(f, new Id<OperationRow>(10), usePut, new Id<Slot>(4));}
+    if (index === 11) {return oneUse(f, new Id<OperationRow>(11), useTake, new Id<Slot>(4));}
     return new Run<Use>(0, 0);
 }
 
@@ -57,7 +57,7 @@ export function cleanupAction(f: mut<Facts>, index: uint32, type: TypeId, change
         const flag = new Id<Flag>(f.flags.count());
         const at = new Id<Action>(f.actions.count());
         changes.append(f.changes.add(new FlagChange(at, null, flag, true)));
-        if (change === "opposite") changes.append(f.changes.add(new FlagChange(at, null, flag, false)));
+        if (change === "opposite") {changes.append(f.changes.add(new FlagChange(at, null, flag, false)));}
         f.flags.add(new Flag(new Id<ScopeMark>(index), false, f.pool.run(changes)));
     }
     const id = f.actions.add(new Action(new Id<ScopeMark>(index), new RunEnd(step), null, cannot, f.pool.run(changes)));
@@ -68,7 +68,7 @@ export function cleanupAction(f: mut<Facts>, index: uint32, type: TypeId, change
 
 // The ticket is the only owner saved next to the outstanding task.
 export function saved(f: mut<Facts>, change: string): Run<LivePlace> {
-    if (change === "live") return new Run<LivePlace>(0, 0);
+    if (change === "live") {return new Run<LivePlace>(0, 0);}
     let rights = new IdList<Support>();
     const place = new Id<Place>(0);
     if (change === "circular" || change === "cycle") {
@@ -107,17 +107,17 @@ export function twistIntervals(facts: mut<Facts>, change: string): void {
     for (let i: uint32 = 0; i < facts.exits.count(); i += 1) {
         const row: ScopeExit = facts.exits.at(new Id<ScopeExit>(i));
         const empty = new Run<ScopeExit>(0, 0);
-        if (row.scope.position === 2 && change === "missing empty") facts.spans.exchange(row.start, empty);
+        if (row.scope.position === 2 && change === "missing empty") {facts.spans.exchange(row.start, empty);}
         const site = facts.starts.at(row.start).site;
         if (row.scope.position === 4 && change === "include holding" && is<Edge>(site) && site.way.same(wayClosed)) {
             const spans = facts.spans.at(row.start);
             let changed = new IdList<ScopeExit>();
             changed.append(facts.exits.add(new ScopeExit(row.scope, row.start, new Id<Action>(0), null)));
-            for (let j: uint32 = 1; j < spans.count; j += 1) changed.append(facts.pool.at(spans, j));
+            for (let j: uint32 = 1; j < spans.count; j += 1) {changed.append(facts.pool.at(spans, j));}
             facts.spans.exchange(row.start, facts.pool.run(changed));
             return;
         }
-        if (row.scope.position !== 0) continue;
+        if (row.scope.position !== 0) {continue;}
         if (change === "missing root" && !root || change === "missing resumed" && root) {
             facts.spans.exchange(row.start, empty);
             return;

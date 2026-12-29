@@ -19,7 +19,7 @@ import { readOption, integerOption, applyOption } from "./options";
 export function bufferSize(port: Endpoint, sending: boolean): uint32 {
     const lease = port.acquire();
     const size = readOption(lease.descriptor(), sending ? SO_SNDBUF : SO_RCVBUF);
-    if (size < 0) throw new Error("EOVERFLOW: Negative socket buffer size");
+    if (size < 0) {throw new Error("EOVERFLOW: Negative socket buffer size");}
     return uint32(size);
 }
 
@@ -32,10 +32,10 @@ export function setOption(port: Endpoint, request: Option): void {
 function publish(fd: int32): Endpoint {
     const file = unsafe(() => File.from_raw_fd(fd));
     if (!linux()) {
-        if (unsafe(() => fcntl(fd, F_SETFD, FD_CLOEXEC)) < 0) throw IoError.last_os_error();
+        if (unsafe(() => fcntl(fd, F_SETFD, FD_CLOEXEC)) < 0) {throw IoError.last_os_error();}
         const flags = unsafe(() => fcntl(fd, F_GETFL));
-        if (flags < 0) throw IoError.last_os_error();
-        if (unsafe(() => fcntl(fd, F_SETFL, flags | O_NONBLOCK)) < 0) throw IoError.last_os_error();
+        if (flags < 0) {throw IoError.last_os_error();}
+        if (unsafe(() => fcntl(fd, F_SETFL, flags | O_NONBLOCK)) < 0) {throw IoError.last_os_error();}
         integerOption(fd, SOL_SOCKET, SO_NOSIGPIPE, 1);
     }
     return adopt(move(file));
@@ -44,9 +44,9 @@ function publish(fd: int32): Endpoint {
 export function open(family: int32, datagram: boolean): Endpoint {
     const af = domain(family, false);
     let kind = datagram ? SOCK_DGRAM : SOCK_STREAM;
-    if (linux()) kind |= SOCK_NONBLOCK | SOCK_CLOEXEC;
+    if (linux()) {kind |= SOCK_NONBLOCK | SOCK_CLOEXEC;}
     const fd = unsafe(() => socket(af, kind, 0));
-    if (fd < 0) throw IoError.last_os_error();
+    if (fd < 0) {throw IoError.last_os_error();}
     return publish(fd);
 }
 
@@ -55,18 +55,18 @@ export function bind(port: Endpoint, address: Address): void {
     const input = socketAddress(native.storage);
     const lease = port.acquire();
     const fd = lease.descriptor();
-    if (unsafe(() => bindFd(fd, input, native.length)) < 0) throw IoError.last_os_error();
+    if (unsafe(() => bindFd(fd, input, native.length)) < 0) {throw IoError.last_os_error();}
 }
 
 export function listen(port: Endpoint, backlog: int32): void {
     const lease = port.acquire();
     const fd = lease.descriptor();
-    if (unsafe(() => listenFd(fd, backlog)) < 0) throw IoError.last_os_error();
+    if (unsafe(() => listenFd(fd, backlog)) < 0) {throw IoError.last_os_error();}
 }
 
 function blocked(error: IoError): boolean {
     const code = error.raw_os_error();
-    if (code === null) return false;
+    if (code === null) {return false;}
     return code === EAGAIN || code === EWOULDBLOCK;
 }
 
@@ -81,9 +81,9 @@ function take(lease: Lease): Endpoint | null {
     } else {
         accepted = unsafe(() => takeSocket(fd, output, length.slice(0)));
     }
-    if (accepted >= 0) return publish(accepted);
+    if (accepted >= 0) {return publish(accepted);}
     const error = IoError.last_os_error();
-    if (blocked(error)) return null;
+    if (blocked(error)) {return null;}
     throw move(error);
 }
 
@@ -94,18 +94,18 @@ export function connect(port: Endpoint, address: Address): boolean {
     const input = socketAddress(native.storage);
     const lease = port.acquire();
     const fd = lease.descriptor();
-    if (unsafe(() => connectFd(fd, input, native.length)) === 0) return true;
+    if (unsafe(() => connectFd(fd, input, native.length)) === 0) {return true;}
     const error = IoError.last_os_error();
     const code = error.raw_os_error();
-    if (code === null) throw move(error);
-    if (code === EINPROGRESS || code === EALREADY) return false;
+    if (code === null) {throw move(error);}
+    if (code === EINPROGRESS || code === EALREADY) {return false;}
     throw move(error);
 }
 
 export function finishConnect(port: Endpoint): void {
     const lease = port.acquire();
     const error = readOption(lease.descriptor(), SO_ERROR);
-    if (error !== 0) throw IoError.from_raw_os_error(error);
+    if (error !== 0) {throw IoError.from_raw_os_error(error);}
 }
 
 export function datagramPeer(port: Endpoint, address: Address | null): void {
@@ -114,18 +114,18 @@ export function datagramPeer(port: Endpoint, address: Address | null): void {
     if (address !== null) {
         let native = nativeAddress(address);
         const input = socketAddress(native.storage);
-        if (unsafe(() => connectFd(fd, input, native.length)) < 0) throw IoError.last_os_error();
+        if (unsafe(() => connectFd(fd, input, native.length)) < 0) {throw IoError.last_os_error();}
         return;
     }
     let empty = unsafe(() => zeroed<sockaddr>());
-    if (linux()) empty.sa_family = uint16(AF_UNSPEC);
-    else empty.sa_family = uint8(AF_UNSPEC);
+    if (linux()) {empty.sa_family = uint16(AF_UNSPEC);}
+    else {empty.sa_family = uint8(AF_UNSPEC);}
     const length = uint32(size_of<sockaddr>());
-    if (!linux()) empty.sa_len = uint8(length);
+    if (!linux()) {empty.sa_len = uint8(length);}
     let storage = emptyStorage(length);
     const input = socketAddress(storage);
     unsafe(() => input.write(move(empty)));
-    if (unsafe(() => connectFd(fd, input, length)) < 0) throw IoError.last_os_error();
+    if (unsafe(() => connectFd(fd, input, length)) < 0) {throw IoError.last_os_error();}
 }
 
 export function name(port: Endpoint, peer: boolean): Address {
@@ -137,19 +137,19 @@ export function name(port: Endpoint, peer: boolean): Address {
     const status = peer
         ? unsafe(() => getpeername(fd, output, length.slice(0)))
         : unsafe(() => getsockname(fd, output, length.slice(0)));
-    if (status < 0) throw IoError.last_os_error();
+    if (status < 0) {throw IoError.last_os_error();}
     return addressFrom(storage, length[0]);
 }
 
 export function halfClose(port: Endpoint): void {
     const lease = port.acquire();
     const fd = lease.descriptor();
-    if (unsafe(() => shutdown(fd, SHUT_WR)) < 0) throw IoError.last_os_error();
+    if (unsafe(() => shutdown(fd, SHUT_WR)) < 0) {throw IoError.last_os_error();}
 }
 
 export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null {
     const capacity = data.len();
-    if (capacity === 0) throw new Error("EINVAL: Empty datagram receive buffer");
+    if (capacity === 0) {throw new Error("EINVAL: Empty datagram receive buffer");}
     const lease = port.acquire();
     const fd = lease.descriptor();
     let storage = emptyStorage(storageSize());
@@ -166,7 +166,7 @@ export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null 
     const count = unsafe(() => recvmsg(fd, message, 0));
     if (count < 0) {
         const error = IoError.last_os_error();
-        if (blocked(error)) return null;
+        if (blocked(error)) {return null;}
         throw move(error);
     }
     if ((message.msg_flags & MSG_TRUNC) !== 0 || count > int64(capacity)) {
@@ -180,7 +180,7 @@ export function send(port: Endpoint, data: Slice<uint8>, destination: Address | 
     const fd = lease.descriptor();
     const length = uint64(data.len());
     let count: int64;
-    if (destination === null) count = unsafe(() => sendFd(fd, data, length, MSG_NOSIGNAL));
+    if (destination === null) {count = unsafe(() => sendFd(fd, data, length, MSG_NOSIGNAL));}
     else {
         let native = nativeAddress(destination);
         const input = socketAddress(native.storage);
@@ -188,9 +188,9 @@ export function send(port: Endpoint, data: Slice<uint8>, destination: Address | 
     }
     if (count < 0) {
         const error = IoError.last_os_error();
-        if (blocked(error)) return false;
+        if (blocked(error)) {return false;}
         throw move(error);
     }
-    if (uint64(count) !== length) throw new Error("EMSGSIZE: Incomplete datagram");
+    if (uint64(count) !== length) {throw new Error("EMSGSIZE: Incomplete datagram");}
     return true;
 }

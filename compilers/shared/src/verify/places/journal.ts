@@ -151,7 +151,7 @@ export class Journal {
 
     pointAt(position: uint32): uint32 {
         const point = rowAt(this.entries, position).point;
-        if (point === null) throw new Error("A finding has no flow point");
+        if (point === null) {throw new Error("A finding has no flow point");}
         return point;
     }
 
@@ -160,7 +160,7 @@ export class Journal {
     note(this: mut<Journal>, point: uint32, entry: Entry): void { appendRow(this.entries, new Noted(entry, point)); }
 
     rewind(this: mut<Journal>, count: uint32): void {
-        if (count > this.count()) throw new Error("Invalid journal mark");
-        while (this.count() > count) popRow(this.entries);
+        if (count > this.count()) {throw new Error("Invalid journal mark");}
+        while (this.count() > count) {popRow(this.entries);}
     }
 }

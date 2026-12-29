@@ -21,16 +21,16 @@ async function sample(folder, destination) {
     const { check, prepare, accepted, emit, outcome } = await compiler(folder), { catalog, read } = await load("catalog.mjs");
     const source = await read(await catalog({ backend }), "compilers/backend"), input = prepare(source);
     const begin = performance.now(), checked = check(input), middle = performance.now();
-    if (!accepted(checked)) throw new Error(JSON.stringify(outcome(checked)));
+    if (!accepted(checked)) {throw new Error(JSON.stringify(outcome(checked)));}
     const output = emit(checked, source), end = performance.now();
-    if (output.refused !== undefined) throw new Error(output.message);
+    if (output.refused !== undefined) {throw new Error(output.message);}
     await output.publish(destination);
     return { check: middle - begin, emit: end - middle, total: performance.now(), peak: process.resourceUsage().maxRSS / 1024 };
 }
 
 function measured(folder, destination) {
     const { status, stdout, stderr } = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "sample", folder, destination], { encoding: "utf8" });
-    if (status !== 0) throw new Error(stderr);
+    if (status !== 0) {throw new Error(stderr);}
     return JSON.parse(stdout.trim().split("\n").at(-1));
 }
 
@@ -41,7 +41,7 @@ export function summary(samples, key) {
     return [median, values[0], values.at(-1)].map(value => Math.round(value));
 }
 
-if (import.meta.main) await main(process.argv.slice(2));
+if (import.meta.main) {await main(process.argv.slice(2));}
 
 async function main([mode, ...words]) {
     if (mode === "sample") {

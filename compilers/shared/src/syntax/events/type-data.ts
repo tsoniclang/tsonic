@@ -9,7 +9,7 @@ export function arrayType(parts: Children, construction: boolean): ArrayType { r
 
 // If there is a default, it is the last part.
 export function typeParameter(parts: Children, defaulted: boolean): TypeParameter {
-    if (!defaulted) return new TypeParameter(parts.at(0), parts.from(1), null);
+    if (!defaulted) {return new TypeParameter(parts.at(0), parts.from(1), null);}
     return new TypeParameter(parts.at(0), new Siblings(1, parts.count - 2), parts.last());
 }
 

@@ -27,10 +27,10 @@ import type { Releasing } from "../../layout/release.js";
 // Keep the outermost such scope per loop. Block numbers grow towards the inside.
 function crossing(rows: Body, outline: Outline, exit: ScopeExit, edge: Edge, scopes: mut<Uint32Vector>): boolean {
     const leave = rows.row(edge.operation).operation;
-    if (!is<Leave>(leave)) return false;
+    if (!is<Leave>(leave)) {return false;}
     const jump = leave.exit;
     const target = is<BreakExit>(jump) ? jump.loop : is<ContinueExit>(jump) ? jump.loop : null;
-    if (target === null) return false;
+    if (target === null) {return false;}
     const scope = outline.scope(exit.scope);
     let block = outline.spot(edge.operation).block;
     let crossed = false;
@@ -38,9 +38,9 @@ function crossing(rows: Body, outline: Outline, exit: ScopeExit, edge: Edge, sco
         const owner = new Id<OperationRow>(outline.owner(block) - 1);
         const operation = rows.row(owner).operation;
         if (is<Loop>(operation)) {
-            if (operation.mark.same(target)) break;
+            if (operation.mark.same(target)) {break;}
             const previous = scopes.at(operation.mark.position);
-            if (previous === 0 || scope + 1 < previous) scopes.replace(operation.mark.position, scope + 1);
+            if (previous === 0 || scope + 1 < previous) {scopes.replace(operation.mark.position, scope + 1);}
             crossed = true;
         }
         block = outline.spot(owner).block;
@@ -62,17 +62,17 @@ export class Spaces {
         let endless = false;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
-            if (is<Call>(operation) && !code.completes(id)) endless = true;
-            if (is<Advance>(operation) && is<Element>(operation.item)) this.traversal(source, operation.source);
-            if (is<Test>(operation)) this.tested(source, operation.place);
-            if (is<Move>(operation)) this.part(code.body, operation.place);
+            if (is<Call>(operation) && !code.completes(id)) {endless = true;}
+            if (is<Advance>(operation) && is<Element>(operation.item)) {this.traversal(source, operation.source);}
+            if (is<Test>(operation)) {this.tested(source, operation.place);}
+            if (is<Move>(operation)) {this.part(code.body, operation.place);}
             this.absence(source, operation);
         }
         this.exits(source, outline);
-        if (endless) this.planned(source);
-        if (code.body.loopCount() > 1) this.jumps(code, outline);
+        if (endless) {this.planned(source);}
+        if (code.body.loopCount() > 1) {this.jumps(code, outline);}
         // Mojo follows the fields of out self except when a release depends on a flag or an order of arrival.
-        if (object !== null) this.marks.replace(object.position, 0);
+        if (object !== null) {this.marks.replace(object.position, 0);}
         for (let position: uint32 = 0; position < code.actionCount(); position += 1) {
             this.release(code, source.layout.releasing, code.action(new Id<Action>(position)).work, object);
         }
@@ -83,7 +83,7 @@ export class Spaces {
     private traversal(this: mut<Spaces>, source: Source, slot: SlotId): void {
         const loan = source.fillers.lent(slot);
         const owner = loan === null ? slot : wholeSlot(source.code.body, loan.place);
-        if (owner === null) return;
+        if (owner === null) {return;}
         const row = source.slot(owner);
         if (row.content.owned() && (loan === null || isTemporary(row)) && source.layout.releasing.requiresPlan(row.type)) {
             this.requireCell(owner);
@@ -97,12 +97,12 @@ export class Spaces {
         const code: borrow<Verified> = source.code;
         for (let i: uint32 = 0; i < code.exitCount(); i += 1) {
             const exit = code.exit(new Id<ScopeExit>(i));
-            if (exit.first === null) continue;
+            if (exit.first === null) {continue;}
             const start = code.start(exit.start);
             const site = start.site;
-            if (!is<Edge>(site)) continue;
+            if (!is<Edge>(site)) {continue;}
             const leaves = site.way.same(wayLeft) || (source.running && (site.way.same(wayClosed) || start.closing !== null));
-            if (!leaves && !source.visits) continue;
+            if (!leaves && !source.visits) {continue;}
             let block = outline.spot(site.operation).block;
             const scope = outline.scope(exit.scope);
             while (block !== 0 && block !== scope) {
@@ -116,7 +116,7 @@ export class Spaces {
                 }
                 if (leaves && is<Protect>(operation) && operation.handler !== null && block === outline.inside(owner)) {
                     this.bypassed(code, exit);
-                    if (!source.visits) break;
+                    if (!source.visits) {break;}
                 }
                 block = outline.spot(owner).block;
             }
@@ -143,26 +143,26 @@ export class Spaces {
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const start = new Id<Start>(i);
             const edge = code.start(start).site;
-            if (!is<Edge>(edge) || !edge.way.same(wayLeft) || !is<Possible>(code.answer(start))) continue;
+            if (!is<Edge>(edge) || !edge.way.same(wayLeft) || !is<Possible>(code.answer(start))) {continue;}
             const exits = code.exits(start);
             for (let j: uint32 = 0; j < exits.count; j += 1) {
                 const exit = code.exit(code.at(exits, j));
-                if (!crossing(code.body, outline, exit, edge, scopes)) continue;
+                if (!crossing(code.body, outline, exit, edge, scopes)) {continue;}
                 crossed = true;
                 this.interval(code, exit.first, exit.after);
             }
         }
-        if (!crossed) return;
+        if (!crossed) {return;}
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const operation = code.body.row(id).operation;
             const place = is<Move>(operation) ? operation.place : is<Write>(operation) ? operation.place : null;
-            if (place !== null) this.transfer(code.body, outline, scopes, id, place);
+            if (place !== null) {this.transfer(code.body, outline, scopes, id, place);}
         }
     }
 
     private transfer(this: mut<Spaces>, rows: Body, outline: Outline, scopes: Uint32Vector, id: OperationId, place: PlaceId): void {
         const root = rows.place(place).root;
-        if (!is<Id<Slot>>(root) || !rows.slot(root).content.owned()) return;
+        if (!is<Id<Slot>>(root) || !rows.slot(root).content.owned()) {return;}
         const scope = outline.scope(rows.slot(root).scope);
         let block = outline.spot(id).block;
         while (block !== 0 && block !== scope) {
@@ -170,7 +170,7 @@ export class Spaces {
             const operation = rows.row(owner).operation;
             if (is<Loop>(operation)) {
                 const outer = scopes.at(operation.mark.position);
-                if (outer !== 0 && outer <= scope + 1) return this.requireCell(root);
+                if (outer !== 0 && outer <= scope + 1) {return this.requireCell(root);}
             }
             block = outline.spot(owner).block;
         }
@@ -180,17 +180,17 @@ export class Spaces {
     private tested(this: mut<Spaces>, source: Source, id: PlaceId): void {
         const rows: borrow<Body> = source.code.body;
         const place = rows.place(id);
-        if (place.steps.count === 0 && source.manual(place.type)) this.mark(rows, id);
+        if (place.steps.count === 0 && source.manual(place.type)) {this.mark(rows, id);}
     }
 
     // The plan has no release for `null` in a union with owners, but Mojo wants one of a variable.
     private absence(this: mut<Spaces>, source: Source, operation: Operation): void {
         const rows: borrow<Body> = source.code.body;
         const nothing = is<Widen>(operation) && is<Id<Constant>>(operation.value);
-        if (nothing && is<Widen>(operation) && source.manual(operation.to)) this.requireCell(operation.result);
-        if (!is<Write>(operation) || rows.place(operation.place).steps.count !== 0) return;
+        if (nothing && is<Widen>(operation) && source.manual(operation.to)) {this.requireCell(operation.result);}
+        if (!is<Write>(operation) || rows.place(operation.place).steps.count !== 0) {return;}
         const value = operation.value;
-        if (is<Id<Slot>>(value) ? this.has(value) : source.manual(rows.place(operation.place).type)) this.mark(rows, operation.place);
+        if (is<Id<Slot>>(value) ? this.has(value) : source.manual(rows.place(operation.place).type)) {this.mark(rows, operation.place);}
     }
 
     // Mojo wants to see the release of an owner also before a call that never ends.
@@ -198,7 +198,7 @@ export class Spaces {
         const code: borrow<Verified> = source.code;
         for (let position: uint32 = 0; position < code.body.slotCount(); position += 1) {
             const row = code.body.slot(new Id<Slot>(position));
-            if (row.content.owned() && source.manual(row.type)) this.requireCell(new Id<Slot>(position));
+            if (row.content.owned() && source.manual(row.type)) {this.requireCell(new Id<Slot>(position));}
         }
     }
 
@@ -208,14 +208,14 @@ export class Spaces {
             this.interval(code, work.yes, null);
             this.interval(code, work.no, null);
         }
-        if (is<EndRemaining>(work)) this.marks.replace(code.remaining(work.parts).source.position, 2);
-        if (!is<RunEnd>(work)) return;
+        if (is<EndRemaining>(work)) {this.marks.replace(code.remaining(work.parts).source.position, 2);}
+        if (!is<RunEnd>(work)) {return;}
         const step = code.release(work.step);
         const place = code.body.place(step.place);
         const conditional = !is<Always>(step.when);
         const root = place.root;
-        if (!conditional && (place.steps.count === 0 || (object !== null && is<Id<Slot>>(root) && root.same(object)))) return;
-        if (conditional && step.plain && !releasing.has(step.type)) return;
+        if (!conditional && (place.steps.count === 0 || (object !== null && is<Id<Slot>>(root) && root.same(object)))) {return;}
+        if (conditional && step.plain && !releasing.has(step.type)) {return;}
         this.mark(code.body, step.place);
     }
 
@@ -225,10 +225,10 @@ export class Spaces {
         while (next !== null && (after === null || !next.same(after))) {
             const action = code.action(next);
             const work = action.work;
-            if (is<RunEnd>(work)) this.mark(code.body, code.release(work.step).place);
+            if (is<RunEnd>(work)) {this.mark(code.body, code.release(work.step).place);}
             if (is<Lose>(work)) {
                 const result = work.result;
-                if (is<Value>(result) && result.mode.owned()) this.requireCell(result.slot);
+                if (is<Value>(result) && result.mode.owned()) {this.requireCell(result.slot);}
             }
             next = action.then;
         }
@@ -238,18 +238,18 @@ export class Spaces {
     // moved out.
     private part(this: mut<Spaces>, rows: Body, id: PlaceId): void {
         const place = rows.place(id);
-        if (place.steps.count === 0 || (place.steps.count === 1 && isArm(rows, place))) return;
+        if (place.steps.count === 0 || (place.steps.count === 1 && isArm(rows, place))) {return;}
         const root = place.root;
-        if (is<Id<Slot>>(root) && rows.slot(root).content.owned()) this.marks.replace(root.position, 2);
+        if (is<Id<Slot>>(root) && rows.slot(root).content.owned()) {this.marks.replace(root.position, 2);}
     }
 
     private requireCell(this: mut<Spaces>, slot: Id<Slot>): void {
-        if (!this.has(slot)) this.marks.replace(slot.position, 1);
+        if (!this.has(slot)) {this.marks.replace(slot.position, 1);}
     }
 
     private mark(this: mut<Spaces>, rows: Body, id: PlaceId): void {
         const root = rows.place(id).root;
-        if (is<Id<Slot>>(root) && rows.slot(root).content.owned()) this.requireCell(root);
+        if (is<Id<Slot>>(root) && rows.slot(root).content.owned()) {this.requireCell(root);}
     }
 
     // Give project the action identities requiring physical storage work, including a lost result.
@@ -260,10 +260,10 @@ export class Spaces {
             const work = code.action(id).work;
             if (is<RunEnd>(work)) {
                 const step = code.release(work.step);
-                if (this.manual(code.body, step.place, releasing)) appendRow<Retained>(kept, id);
+                if (this.manual(code.body, step.place, releasing)) {appendRow<Retained>(kept, id);}
             } else if (is<EndRemaining>(work)) {
                 const source = code.remaining(work.parts).source;
-                if (this.has(source) || releasing.has(code.body.slot(source).type)) appendRow<Retained>(kept, id);
+                if (this.has(source) || releasing.has(code.body.slot(source).type)) {appendRow<Retained>(kept, id);}
             } else if (is<Lose>(work)) {
                 const result = work.result;
                 if (is<Value>(result) && result.mode.owned() && (this.has(result.slot) || releasing.has(result.type))) {

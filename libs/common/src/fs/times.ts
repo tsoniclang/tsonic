@@ -5,7 +5,7 @@ function validateTime(value: float64): void {
 }
 
 function seconds(value: float64): int64 {
-    if (value < 0.0) return 0;
+    if (value < 0.0) {return 0;}
     if (value >= 9223372036854775808.0) {
         throw new Error("ERR_OUT_OF_RANGE: The time in seconds is not representable");
     }
@@ -25,8 +25,8 @@ export function fileTimes(atime: float64, mtime: float64): int64[4] {
 }
 
 function validatePair(whole: int64, fraction: int64): void {
-    if (whole === 0 && fraction === -1) return;
-    if (fraction < 0 || fraction >= 1000000000) throw new Error("ERR_INVALID_ARG_VALUE: Invalid nanoseconds");
+    if (whole === 0 && fraction === -1) {return;}
+    if (fraction < 0 || fraction >= 1000000000) {throw new Error("ERR_INVALID_ARG_VALUE: Invalid nanoseconds");}
 }
 
 export function validatePairs(times: int64[4]): void {

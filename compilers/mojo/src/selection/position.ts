@@ -25,13 +25,13 @@ export class Landing implements ImplicitlyCopyable {
 }
 
 function backing(code: Verified, fillers: Fillers, call: Call, input: uint32, rights: Run<Support>): SlotId | null {
-    if (input >= call.inputs.count) return null;
+    if (input >= call.inputs.count) {return null;}
     const actual = code.body.taken(code.body.at(call.inputs, input));
-    if (!is<Id<Slot>>(actual)) return null;
+    if (!is<Id<Slot>>(actual)) {return null;}
     const loan = fillers.lent(actual);
-    if (loan === null) return null;
+    if (loan === null) {return null;}
     const root = wholeSlot(code.body, loan.place);
-    if (root === null || !code.body.slot(root).content.owned() || !supports(code, rights, root)) return null;
+    if (root === null || !code.body.slot(root).content.owned() || !supports(code, rights, root)) {return null;}
     return root;
 }
 
@@ -56,24 +56,24 @@ export class Positions {
             const live = code.live(id);
             for (let i: uint32 = 0; i < live.count; i += 1) {
                 const rights = code.livePlace(code.at(live, i)).supports;
-                if (rights.count === 0) continue;
+                if (rights.count === 0) {continue;}
                 const right = code.support(code.at(rights, 0));
                 const grant = right.grant;
-                if (grant === null || this.holders.lookup(body, grant.position) !== null) continue;
+                if (grant === null || this.holders.lookup(body, grant.position) !== null) {continue;}
                 const call = code.body.row(grant).operation;
-                if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) continue;
+                if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) {continue;}
                 const holder = wholeSlot(code.body, right.at);
-                if (holder === null || code.body.slot(holder).content.owned()) continue;
-                if (fillers === null) fillers = new Fillers(code.body);
-                if (!initialized(code, fillers, holder, grant)) continue;
-                if (!singleGrant(code, rights, holder, grant)) continue;
+                if (holder === null || code.body.slot(holder).content.owned()) {continue;}
+                if (fillers === null) {fillers = new Fillers(code.body);}
+                if (!initialized(code, fillers, holder, grant)) {continue;}
+                if (!singleGrant(code, rights, holder, grant)) {continue;}
                 const paths = this.returns.collect(program, call.target);
-                if (paths === null) continue;
+                if (paths === null) {continue;}
                 const base = this.owners.count();
                 for (let tag: uint32 = 0; tag < paths.count; tag += 1) {
                     const route = this.returns.route(paths, tag);
                     const owner = backing(code, fillers, call, route.input, rights);
-                    if (owner === null) break;
+                    if (owner === null) {break;}
                     this.owners.append(owner.position);
                 }
                 if (this.owners.count() - base !== paths.count) {
@@ -106,7 +106,7 @@ function singleGrant(code: Verified, rights: Run<Support>, holder: SlotId, grant
     for (let i: uint32 = 0; i < rights.count; i += 1) {
         const right = code.support(code.at(rights, i));
         const at = wholeSlot(code.body, right.at);
-        if (at === null || !at.same(holder) || right.grant === null || !right.grant.same(grant) || right.parent !== null) return false;
+        if (at === null || !at.same(holder) || right.grant === null || !right.grant.same(grant) || right.parent !== null) {return false;}
     }
     return true;
 }

@@ -13,7 +13,7 @@ const { treeOf } = await shared("tree.mjs");
 const execute = (path, words, cwd) => launch(process.execPath, [path], cwd, words);
 const native = process.env.TSONIC_JS_NATIVE;
 function command(cwd, words) {
-    if (words[0] === "node") return launch(process.execPath, [], cwd, words.slice(1));
+    if (words[0] === "node") {return launch(process.execPath, [], cwd, words.slice(1));}
     return native ? launch(native, [], cwd, words) : execute(program, words, cwd);
 }
 
@@ -74,7 +74,7 @@ test("the file that starts the command is the one that a program gets", async ()
     assert.equal(startText([{ name: "main", module: "module0.mjs" }], "."), await readFile(join(at, "out/js/start.mjs"), "utf8"));
 });
 
-if (native) test("the native host needs Node only for JavaScript and identifies the requesting file", async () => {
+if (native) {test("the native host needs Node only for JavaScript and identifies the requesting file", async () => {
     const at = join(folder, "without-node"), empty = join(at, "empty");
     await mkdir(join(at, "src"), { recursive: true });
     await mkdir(empty);
@@ -112,7 +112,7 @@ export declare function show(value: int32): void;`);
     const installed = await launch(native, [], at, ["build"], { env: toolchain });
     assert.equal(installed.code, 0, installed.errors);
     assert.deepEqual(await execute("out/js/start.mjs", [], at), { code: 0, output: "1\n", errors: "" });
-});
+});}
 
 test("the shared two-arrows case emits host calls without a device or kernel function", async () => {
     const { readCases } = await shared("../read.mjs");
@@ -172,7 +172,7 @@ export declare function deviceOnly(value: uint32): void;`);
     const result = await command(at, ["build"]);
     assert.equal(result.code, 0, result.errors);
     const output = await treeOf(join(at, "out/js"));
-    for (const [name, contents] of Object.entries(output)) if (name.endsWith(".mjs")) assert.doesNotMatch(contents, /deviceOnly/);
+    for (const [name, contents] of Object.entries(output)) {if (name.endsWith(".mjs")) {assert.doesNotMatch(contents, /deviceOnly/);}}
     assert.deepEqual(await execute("out/js/start.mjs", [], at), { code: 0, output: "1\n6\n", errors: "" });
 });
 
@@ -277,7 +277,7 @@ test("the compiler package supplies its own Location argument and keeps direct e
     }
 });
 
-for (const kind of ["direct", "link into output", "link in output"]) test("check protects a native re-export input, " + kind, async () => {
+for (const kind of ["direct", "link into output", "link in output"]) {test("check protects a native re-export input, " + kind, async () => {
     const at = join(folder, kind), output = join(at, "out/js"), src = join(at, "src/js");
     await mkdir(src, { recursive: true });
     await mkdir(output, { recursive: true });
@@ -290,8 +290,8 @@ export declare function now(): float64;`);
     const inside = join(output, "essential.mjs"), outside = join(src, "part.mjs");
     const body = "export const now = () => 1;";
     await writeFile(kind === "link in output" ? outside : inside, body);
-    if (kind === "link in output") await symlink(outside, inside);
-    if (kind === "link into output") await symlink(inside, outside);
+    if (kind === "link in output") {await symlink(outside, inside);}
+    if (kind === "link into output") {await symlink(inside, outside);}
     const from = kind === "link into output" ? 'export { now } from "./part.mjs";' : 'export * from "../../out/js/essential.mjs";';
     await writeFile(join(src, "bell.mjs"), from);
     const result = await command(at, ["check"]);
@@ -299,4 +299,4 @@ export declare function now(): float64;`);
     assert.match(result.errors, /FILE04/);
     assert.match(result.errors, /essential\.mjs/);
     assert.equal(await readFile(inside, "utf8"), body);
-});
+});}

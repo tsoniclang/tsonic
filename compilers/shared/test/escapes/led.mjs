@@ -130,7 +130,7 @@ function text(lead, { place, what, caller, owned }, fixture) {
         parts.push(`class Sent { n: int32; constructor() { this.n = 1; } go(${list}): void { ${steps.replaceAll(/return [^;]*;/g, "return;").replace(/return;$/, "")} } }`, "function send<T extends Send>(t: T): void { }", "export function run(s: Sent): void { send(s); }");
     } else {
         parts.push(`${kind}function work(${list}): ${result} { ${steps} }`);
-        if (caller.between) parts.push(`${kind}function between(${list}): ${result} { return ${prefix}work(zero${inputs === "" ? "" : `, ${inputs.split(", ").map(row => row.includes("owned") ? `move(${row.split(":")[0]})` : row.split(":")[0]).join(", ")}`}); }`);
+        if (caller.between) {parts.push(`${kind}function between(${list}): ${result} { return ${prefix}work(zero${inputs === "" ? "" : `, ${inputs.split(", ").map(row => row.includes("owned") ? `move(${row.split(":")[0]})` : row.split(":")[0]).join(", ")}`}); }`);}
         parts.push(main(caller.run(`${caller.between ? "between" : "work"}(${values})`, prefix, use)));
     }
     return parts.join("\n");
@@ -139,14 +139,14 @@ function text(lead, { place, what, caller, owned }, fixture) {
 // One of `every`: `{ name, released, thrown, native, runs }`. The statement that leads to the place is `lead`.
 export function* programs(every = 1, from = 0, fixture) {
     let count = 0;
-    for (const what of does) for (const place of places) for (const caller of callers) for (const [name, lead, twin = thrown] of leads(fixture?.type)) for (const owned of [false, true]) {
-        if ((what.waits || what.inputs) && (caller.hook || caller.arrow) || (what.waits && caller.thread)) continue;
+    for (const what of does) {for (const place of places) {for (const caller of callers) {for (const [name, lead, twin = thrown] of leads(fixture?.type)) {for (const owned of [false, true]) {
+        if ((what.waits || what.inputs) && (caller.hook || caller.arrow) || (what.waits && caller.thread)) {continue;}
         // A cleanup method lets the error of a release out and no written one, so here the twins differ if the first error goes on.
-        if (caller.hook && place[0] === "finalizer") continue;
+        if (caller.hook && place[0] === "finalizer") {continue;}
         count += 1;
-        if (count % every !== from) continue;
+        if (count % every !== from) {continue;}
         const context = { place: place[1], what, caller, owned };
         yield { name: [what.name, place[0], caller.name, name, owned ? "owner" : "number"].join(" / "), native: what.native === true, runs: !what.native && !caller.thread,
             released: text(lead, context, fixture), thrown: text(twin, context, fixture) };
-    }
+    }}}}}
 }

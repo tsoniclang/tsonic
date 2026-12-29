@@ -88,7 +88,7 @@ export class WaiterSet {
         const first = this.isFirst(id);
         this.remove(id);
         let wakes: Wake[] = [];
-        if (first && this.items.len() > 0) wakes.push(this.items[0].wake.clone());
+        if (first && this.items.len() > 0) {wakes.push(this.items[0].wake.clone());}
         return move(wakes);
     }
 }
@@ -104,15 +104,15 @@ export class WriteQueue {
 
     reserve(this: mut<WriteQueue>, ending: boolean, closed: boolean, failure: string | null): WaitTicket | null {
         if (failure !== null) {
-            if (closed && isPrematureClose(failure)) throw new Error(destroyedMessage());
+            if (closed && isPrematureClose(failure)) {throw new Error(destroyedMessage());}
             throw new Error(failure.clone());
         }
-        if (closed) throw new Error(destroyedMessage());
+        if (closed) {throw new Error(destroyedMessage());}
         if (this.requested) {
-            if (!ending) throw new Error(writeAfterEndMessage());
+            if (!ending) {throw new Error(writeAfterEndMessage());}
             return null;
         }
-        if (ending) this.requested = true;
+        if (ending) {this.requested = true;}
         return this.tickets.add();
     }
 }

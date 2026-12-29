@@ -31,40 +31,40 @@ function behind(machine: Machine, value: Value | null): Value | null {
 
 function shown(machine: Machine, code: Verified, call: Call): ShownValue {
     const receiver = code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, 0));
-    if (!is<Id<Slot>>(receiver)) throw new Error("A constant has no interface");
+    if (!is<Id<Slot>>(receiver)) {throw new Error("A constant has no interface");}
     const value = behind(machine, slotCell(machine, code, receiver).value);
-    if (!is<ShownValue>(value)) throw new Error("Expected an interface value");
+    if (!is<ShownValue>(value)) {throw new Error("Expected an interface value");}
     return value;
 }
 
 function declared(source: Source, id: ConstantId): FunctionValue {
     const constant = source.value(id);
-    if (!is<CallableConstant>(constant)) throw new Error("Expected a function");
+    if (!is<CallableConstant>(constant)) {throw new Error("Expected a function");}
     return new FunctionValue(constant.target, null);
 }
 
 function functionOf(machine: Machine, source: Source, code: Verified, target: ValueTarget): FunctionValue {
     const callee = target.callee;
-    if (!is<Id<Slot>>(callee)) return declared(source, callee);
+    if (!is<Id<Slot>>(callee)) {return declared(source, callee);}
     const held = behind(machine, slotCell(machine, code, callee).value);
-    if (is<FunctionValue>(held)) return held;
+    if (is<FunctionValue>(held)) {return held;}
     // A verified function slot can otherwise only point at a lent declared function.
-    if (!is<ConstantPlace>(held)) throw new Error("Expected a function");
+    if (!is<ConstantPlace>(held)) {throw new Error("Expected a function");}
     return declared(source, held.constant);
 }
 
 // The function that the call reaches with the values of this moment.
 function targetOf(machine: Machine, source: Source, code: Verified, call: Call): Target {
     const target = call.target;
-    if (is<Id<InstanceKey>>(target)) return target;
-    if (is<Id<ExternalKey>>(target)) return target;
-    if (is<ValueTarget>(target)) return functionOf(machine, source, code, target).target;
-    if (!is<SlotTarget>(target)) throw new Error("A closed body has no open target");
+    if (is<Id<InstanceKey>>(target)) {return target;}
+    if (is<Id<ExternalKey>>(target)) {return target;}
+    if (is<ValueTarget>(target)) {return functionOf(machine, source, code, target).target;}
+    if (!is<SlotTarget>(target)) {throw new Error("A closed body has no open target");}
     return source.target(source.delivery(shown(machine, code, call).delivery), target.position);
 }
 
 export function neededByCall(machine: Machine, source: Source, code: Verified, call: Call): NeededInstance | null {
-    if (is<EvaluationTarget>(call.target)) return null;
+    if (is<EvaluationTarget>(call.target)) {return null;}
     if (is<MachineTarget>(call.target)) {
         const clone = cloneOf(call.target.operation);
         return clone !== null && !source.ready(clone) ? new NeededInstance(clone) : null;
@@ -80,7 +80,7 @@ function immediate(form: BodyForm): boolean {
 }
 
 function permitted(source: Source, target: InstanceId | ClosureId): boolean {
-    if (is<Id<InstanceKey>>(target)) return immediate(source.instance(target).form);
+    if (is<Id<InstanceKey>>(target)) {return immediate(source.instance(target).form);}
     return immediate(source.closure(target).form);
 }
 
@@ -100,7 +100,7 @@ function begin(machine: mut<Machine>, source: Source, id: CodeId, slots: ObjectI
 
 export function request(machine: mut<Machine>, source: Source, account: mut<Account>): void {
     const slots = open(machine, source, account, requestCode);
-    if (slots === null) return;
+    if (slots === null) {return;}
     machine.push(new Requested());
     begin(machine, source, requestCode, slots, null);
 }
@@ -109,7 +109,7 @@ export function request(machine: mut<Machine>, source: Source, account: mut<Acco
 export function hook(machine: mut<Machine>, source: Source, account: mut<Account>, id: InstanceId,
     value: CellPlace): void {
     const slots = open(machine, source, account, id);
-    if (slots === null) return;
+    if (slots === null) {return;}
     const body = codeOf(source, id).body.inputs;
     machine.memory.write(slots, codeOf(source, id).body.rows.pool.at(body, 0).position, plainCell(value));
     machine.push(new Hooked());
@@ -118,8 +118,8 @@ export function hook(machine: mut<Machine>, source: Source, account: mut<Account
 
 // What the function behind an interface gets as its first input: a loan, or the value if it takes that.
 function receiver(machine: mut<Machine>, value: ShownValue, takes: boolean): Cell {
-    if (!takes) return plainCell(value.inside);
-    if (!value.owner) throw new Error("The interface value does not own its object");
+    if (!takes) {return plainCell(value.inside);}
+    if (!value.owner) {throw new Error("The interface value does not own its object");}
     const place = owned(new Spot(value.inside, null));
     return machine.memory.read(place.object, place.position);
 }
@@ -127,7 +127,7 @@ function receiver(machine: mut<Machine>, value: ShownValue, takes: boolean): Cel
 function enter(machine: mut<Machine>, source: Source, account: mut<Account>, call: Call,
     id: InstanceId | ClosureId): void {
     const slots = open(machine, source, account, id);
-    if (slots === null) return;
+    if (slots === null) {return;}
     const from = codeOf(source, machine.frame().code);
     const target = call.target;
     const environment = is<ValueTarget>(target) ? functionOf(machine, source, from, target).environment : null;
@@ -143,7 +143,7 @@ function enter(machine: mut<Machine>, source: Source, account: mut<Account>, cal
             account.leave();
             return;
         }
-        if (seen === null || position !== 0) machine.memory.write(slots, into.position, cell);
+        if (seen === null || position !== 0) {machine.memory.write(slots, into.position, cell);}
         else {
             const first = receiver(machine, seen, content.owned());
             machine.memory.write(slots, into.position, first);
@@ -155,10 +155,10 @@ function enter(machine: mut<Machine>, source: Source, account: mut<Account>, cal
 
 // Each return commits one clone. Failure uses the caller's original Resize edge.
 export function grow(machine: mut<Machine>, source: Source, account: mut<Account>, growth: Growth): void {
-    if (!account.takeSteps(1) || !account.takeElements(1)) return;
+    if (!account.takeSteps(1) || !account.takeElements(1)) {return;}
     const id = growth.clone;
     const slots = open(machine, source, account, id);
-    if (slots === null) return;
+    if (slots === null) {return;}
     const inputs = codeOf(source, id).body.inputs;
     machine.memory.write(slots, codeOf(source, id).body.rows.pool.at(inputs, 0).position, growth.fill);
     machine.push(new Calling(null, growth));
@@ -167,21 +167,21 @@ export function grow(machine: mut<Machine>, source: Source, account: mut<Account
 
 function created(machine: mut<Machine>, source: Source, code: Verified, operation: Call): Cell {
     const text = takeFlat(machine, source, code, inputOf(code, operation, 0));
-    if (!is<TextValue>(text)) throw new Error("Expected a text");
+    if (!is<TextValue>(text)) {throw new Error("Expected a text");}
     return plainCell(new ErrorValue(faultThrow, text.text, null));
 }
 
 // The text of an error.
 function told(machine: Machine, code: Verified, operation: Call): Cell {
     const receiver = code.body.rows.taken.at(code.body.rows.pool.at(operation.inputs, 0));
-    if (!is<Id<Slot>>(receiver)) throw new Error("An error is no constant");
+    if (!is<Id<Slot>>(receiver)) {throw new Error("An error is no constant");}
     const value = behind(machine, slotCell(machine, code, receiver).value);
-    if (!is<ErrorValue>(value)) throw new Error("Expected an error");
+    if (!is<ErrorValue>(value)) {throw new Error("Expected an error");}
     return plainCell(new TextValue(value.text));
 }
 
 function complete(machine: mut<Machine>, source: Source, operation: Call, cell: Cell): void {
-    if (operation.result !== null) give(machine, operation.result, cell);
+    if (operation.result !== null) {give(machine, operation.result, cell);}
     machine.advance(source);
 }
 
@@ -195,7 +195,7 @@ function asked(machine: mut<Machine>, code: Verified, operation: Call): TypeId {
 // function without a body runs while the program is compiled.
 export function call(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
     operation: Call): Prohibited | null {
-    if (is<EvaluationTarget>(operation.target)) return new Prohibited(machine.keepTrail(source), true, null);
+    if (is<EvaluationTarget>(operation.target)) {return new Prohibited(machine.keepTrail(source), true, null);}
     if (is<MachineTarget>(operation.target)) {
         const action = operation.target.operation;
         if (!is<ErrorAction>(action) || is<NativeError>(action.action)) {
@@ -208,13 +208,13 @@ export function call(machine: mut<Machine>, source: Source, account: mut<Account
     const target = targetOf(machine, source, code, operation);
     if (is<Id<ExternalKey>>(target)) {
         const row = source.descriptions().callOf(target.position);
-        if (row === null) return new Prohibited(machine.keepTrail(source), false, null);
+        if (row === null) {return new Prohibited(machine.keepTrail(source), false, null);}
         const subject = row.subject ?? asked(machine, code, operation);
         const node = describe(machine, source, account, row.result, subject);
-        if (node !== null) complete(machine, source, operation, node);
+        if (node !== null) {complete(machine, source, operation, node);}
         return null;
     }
-    if (!permitted(source, target)) return new Prohibited(machine.keepTrail(source), false, null);
+    if (!permitted(source, target)) {return new Prohibited(machine.keepTrail(source), false, null);}
     enter(machine, source, account, operation, target);
     return null;
 }
@@ -222,9 +222,9 @@ export function call(machine: mut<Machine>, source: Source, account: mut<Account
 // What the running body returned in this slot. Without a slot the cell is empty.
 export function resultCell(machine: Machine, source: Source, slot: SlotId | null): Cell {
     const code = codeOf(source, machine.frame().code);
-    if (slot === null) return emptyCell;
+    if (slot === null) {return emptyCell;}
     const cell = slotCell(machine, code, slot);
-    if (cell.value === null) throw new Error("The body has not written its result");
+    if (cell.value === null) {throw new Error("The body has not written its result");}
     return cell;
 }
 

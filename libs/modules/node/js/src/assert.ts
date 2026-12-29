@@ -65,9 +65,9 @@ function firstDifference(actual: Slice<uint8>, expected: Slice<uint8>): uint32 |
     const expectedCount = expected.len();
     const common = actualCount < expectedCount ? actualCount : expectedCount;
     for (let i: uint32 = 0; i < common; i += 1) {
-        if (actual[i] !== expected[i]) return i;
+        if (actual[i] !== expected[i]) {return i;}
     }
-    if (actualCount !== expectedCount) return common;
+    if (actualCount !== expectedCount) {return common;}
     return null;
 }
 

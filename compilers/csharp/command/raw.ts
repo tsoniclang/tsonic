@@ -4,7 +4,7 @@ import { content } from "../reader/packages/digest";
 
 export function rawDigest(project: CSharpProject): string | null {
     for (const file of project.files) {
-        if (file.path === "generated/RawStorage.cs") return content(file.text.toBytes());
+        if (file.path === "generated/RawStorage.cs") {return content(file.text.toBytes());}
     }
     return null;
 }
@@ -26,16 +26,16 @@ export class RawSources {
     }
 
     add(this: mut<RawSources>, path: string, digest: string): void {
-        if (digest.toBytes().count !== 64 || this.files.has(path)) throw new Error("Invalid raw input receipt");
+        if (digest.toBytes().count !== 64 || this.files.has(path)) {throw new Error("Invalid raw input receipt");}
         for (const c of digest.toBytes()) {
-            if (!(c >= 48 && c <= 57 || c >= 97 && c <= 102)) throw new Error("Invalid raw input digest");
+            if (!(c >= 48 && c <= 57 || c >= 97 && c <= 102)) {throw new Error("Invalid raw input digest");}
         }
         this.files.set(path, digest);
     }
 
     identity(): string {
         let hashes: string[] = [];
-        for (const file of this.files) hashes.add(file.value);
+        for (const file of this.files) {hashes.add(file.value);}
         return content(hashes.join("\n").toBytes());
     }
 }
@@ -50,8 +50,8 @@ export function rawTarget(rows: mut<string[]>, digest: string | null, raw: RawSo
     const native = raw.files.count !== 0;
     const name = "Tsonic.Raw." + (native ? raw.identity() : digest ?? "");
     rows.add('  <ItemGroup>');
-    if (digest !== null) input(rows, "generated/RawStorage.cs", digest);
-    for (const file of raw.files) input(rows, projectPath(relative(folder, file.key)), file.value);
+    if (digest !== null) {input(rows, "generated/RawStorage.cs", digest);}
+    for (const file of raw.files) {input(rows, projectPath(relative(folder, file.key)), file.value);}
     rows.add('    <Compile Remove="@(_TsonicUnit)" MatchOnMetadata="FullPath" MatchOnMetadataOptions="PathLike" />');
     rows.add('  </ItemGroup>');
     const steps = native ? "ResolveTargetingPackAssets;GenerateGlobalUsings" : "ResolveTargetingPackAssets";

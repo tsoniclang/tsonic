@@ -32,10 +32,10 @@ export class ClosureNames {
 
     constructor(program: Program, order: OutputOrder, bodies: BodyList, names: mut<TakenNames>) {
         this.rows = createList<ClosureName | null>();
-        for (let position: uint32 = 0; position < program.closures(); position += 1) appendRow<ClosureName | null>(this.rows, null);
+        for (let position: uint32 = 0; position < program.closures(); position += 1) {appendRow<ClosureName | null>(this.rows, null);}
         for (let position: uint32 = 0; position < order.bodies.count(); position += 1) {
             const body = order.bodies.at(position);
-            if (body < bodies.instances) continue;
+            if (body < bodies.instances) {continue;}
             const id = new Id<ClosureKey>(body - bodies.instances);
             const closure: borrow<Closure> = program.closure(id);
             const module = order.homes.at(position);
@@ -49,7 +49,7 @@ export class ClosureNames {
 
     at(id: ClosureId): ClosureName {
         const row = rowAt(this.rows, id.position);
-        if (row === null) throw new Error("An arrow that was not found before");
+        if (row === null) {throw new Error("An arrow that was not found before");}
         return row;
     }
 }

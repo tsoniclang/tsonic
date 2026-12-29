@@ -43,7 +43,7 @@ export async function lstatNative(path, throwIfNoEntry) {
     try {
         return await nodeLstat(path);
     } catch (error) {
-        if (!throwIfNoEntry && error.code === "ENOENT") return null;
+        if (!throwIfNoEntry && error.code === "ENOENT") {return null;}
         throw error;
     }
 }
@@ -60,9 +60,9 @@ class Cursor {
     constructor(iterator) { this.iterator = iterator; }
 
     async next() {
-        if (!this.iterator) return null;
+        if (!this.iterator) {return null;}
         const item = await this.iterator.next();
-        if (!item.done) return item.value;
+        if (!item.done) {return item.value;}
         this.iterator = null;
         return null;
     }
@@ -80,7 +80,7 @@ export function directoryEntries(path) {
 
 async function* readDirectory(path) {
     const directory = await nodeOpendir(path);
-    for await (const entry of directory) yield entry;
+    for await (const entry of directory) {yield entry;}
 }
 
 export function globEntries(pattern, cwd, exclude = null) {

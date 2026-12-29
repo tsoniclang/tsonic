@@ -24,9 +24,9 @@ const records = [
 
 function reply(query) {
     const end = query.indexOf(0, 12);
-    if (end < 0 || query.length < end + 5) return;
+    if (end < 0 || query.length < end + 5) {return;}
     const name = query.toString("ascii", 13, 13 + query[12]).toLowerCase();
-    if (name === "pending") return;
+    if (name === "pending") {return;}
     const type = query.readUInt16BE(end + 1);
     const missing = name === "missing";
     const answers = missing ? [] : name === "alias" ? [[5, host("target")]]
@@ -47,7 +47,7 @@ export async function withDns(client) {
     const socket = createSocket("udp4");
     socket.on("message", (query, peer) => {
         const data = reply(query);
-        if (data) socket.send(data, peer.port, peer.address);
+        if (data) {socket.send(data, peer.port, peer.address);}
     });
     socket.bind(0, "127.0.0.1");
     await once(socket, "listening");

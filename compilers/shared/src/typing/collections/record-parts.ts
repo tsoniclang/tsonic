@@ -37,7 +37,7 @@ export class GivenField implements ImplicitlyCopyable {
 // Whether the literal has the fields of another value.
 export function hasSources(syntax: Syntax, node: NodeId, data: RecordLiteral): boolean {
     for (let position: uint32 = 0; position < data.fields.count; position += 1) {
-        if (spreadAt(syntax, syntax.child(node, data.fields.first + position))) return true;
+        if (spreadAt(syntax, syntax.child(node, data.fields.first + position))) {return true;}
     }
     return false;
 }
@@ -45,19 +45,19 @@ export function hasSources(syntax: Syntax, node: NodeId, data: RecordLiteral): b
 // All fields of the source, in the order of its type. Null after a finding.
 export function givenFields(context: mut<Context>, source: TypedExpression, reports: mut<Reports>): List<GivenField> | null {
     const site = context.bindings.syntax().span(source.node);
-    if (is<Faulty>(source.meaning)) return null;
+    if (is<Faulty>(source.meaning)) {return null;}
     const kind = context.headers.types().kind(source.type);
     let fields = createList<GivenField>();
-    if (kind.same(kindNever)) return move(fields);
+    if (kind.same(kindNever)) {return move(fields);}
     if (!kind.same(kindRecord) && !kind.same(kindNominal)) {
         reports.report(Finding.difference(issuePATTERN01, site, null, "Record", term(context, source.type)));
         return null;
     }
     const count = fieldCount(context, source.type);
-    if (!reports.admitWork(chargePublication, count, site)) return null;
+    if (!reports.admitWork(chargePublication, count, site)) {return null;}
     for (let position: uint32 = 0; position < count; position += 1) {
         const type = fieldType(context, source.type, position, source.node, reports);
-        if (type === null) return null;
+        if (type === null) {return null;}
         appendRow(fields, new GivenField(publicName(context, source.type, position), type));
     }
     return move(fields);
@@ -102,15 +102,15 @@ export class SourcePart {
         const site = context.bindings.syntax().span(node);
         const name = field.name;
         const place = name === null ? null : types.fieldPosition(this.record, name);
-        if (name === null || place === null) return false;
+        if (name === null || place === null) {return false;}
         const to = types.argument(this.record, place);
         if (!accepts(types, to, field.type, reports, site)) {
-            if (!reports.stopped()) reports.report(Finding.difference(issueBODY02, site, null, term(context, to), term(context, field.type)));
+            if (!reports.stopped()) {reports.report(Finding.difference(issueBODY02, site, null, term(context, to), term(context, field.type)));}
             return false;
         }
         if (lent && !supportsCopy(types, field.type, implicitCopy, reports, site)) {
             const detail = new Advice(issueBODY04.diagnostic, "Copy", term(context, field.type), ownerNeeded(name));
-            if (!reports.stopped()) reports.report(Finding.advised(detail, site, null));
+            if (!reports.stopped()) {reports.report(Finding.advised(detail, site, null));}
             return false;
         }
         appendRow(this.rows, new SourceField(field.type, place, to));
@@ -122,7 +122,7 @@ export class SourcePart {
         const row: TypedExpression = rows.expressions.at(this.source);
         if (!lent) {
             const never = context.headers.types().kind(row.type).same(kindNever);
-            if (!never && !separable(context, row.type, row.node, reports)) return null;
+            if (!never && !separable(context, row.type, row.node, reports)) {return null;}
             return stored(context, rows, Destination.value(row.type, null), this.source, reports);
         }
         return Grant.argument(readPassing, row.type, null).accepts(context, rows, row, reports) ? this.source : null;
@@ -136,13 +136,13 @@ export class SourcePart {
         for (let position: uint32 = 0; position < rowCount(given.fields) && !reports.stopped(); position += 1) {
             const field: GivenField = rowAt(given.fields, position);
             if (field.name !== null && !rowAt(given.replaced, position)) {
-                if (!this.take(context, field, lent, row.node, reports)) sound = false;
+                if (!this.take(context, field, lent, row.node, reports)) {sound = false;}
                 continue;
             }
             appendRow(this.rows, new SourceField(field.type, null, field.type));
-            if (!lent && uncertain(context, field.type)) this.leaves = true;
+            if (!lent && uncertain(context, field.type)) {this.leaves = true;}
         }
-        if (value === null || !sound || reports.stopped()) return null;
+        if (value === null || !sound || reports.stopped()) {return null;}
         const first = rows.sourceFields(this.rows);
         const source = new RecordSource(value, lent, first, rowCount(this.rows), this.leaves);
         const id = rows.expression(row.node, row.type, source);

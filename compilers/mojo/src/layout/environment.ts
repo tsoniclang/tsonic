@@ -55,14 +55,14 @@ export class Environments {
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const operation = code.body.row(id).operation;
                 // An environment without captures is a constant.
-                if (!is<ClosureBuild>(operation)) continue;
+                if (!is<ClosureBuild>(operation)) {continue;}
                 this.creators.replace(operation.body.position, body);
                 this.builds.replace(operation.body.position, id.position);
-                if (operation.captures.count === 0) continue;
+                if (operation.captures.count === 0) {continue;}
                 const type = code.body.slot(operation.result).type;
-                if (program.callableOnce(type)) this.consuming.replace(operation.body.position, 1);
-                if (selection.index.body(body)) this.capturedTypes.replace(type.position, 1);
-                if (this.blocks.at(operation.body.position) === 0 && stays.inside(program, id)) continue;
+                if (program.callableOnce(type)) {this.consuming.replace(operation.body.position, 1);}
+                if (selection.index.body(body)) {this.capturedTypes.replace(type.position, 1);}
+                if (this.blocks.at(operation.body.position) === 0 && stays.inside(program, id)) {continue;}
                 this.blocks.replace(operation.body.position, 1);
                 this.owners.replace(code.body.slot(operation.result).type.position, 1);
             }
@@ -75,20 +75,20 @@ export class Environments {
             const code: borrow<Verified> = bodies.code(program, body);
             for (let position: uint32 = 0; position < code.actionCount(); position += 1) {
                 const work = code.action(new Id<Action>(position)).work;
-                if (!is<RunEnd>(work)) continue;
+                if (!is<RunEnd>(work)) {continue;}
                 const step = code.release(work.step);
-                if (releasing.throws(step.type)) mark(known, code.end(step.place));
+                if (releasing.throws(step.type)) {mark(known, code.end(step.place));}
             }
         }
         // A known release can itself end functions in the environment.
         while (known.count() !== 0) {
             const id = known.pop();
-            if (this.direct.at(id.position) !== 0) continue;
+            if (this.direct.at(id.position) !== 0) {continue;}
             this.direct.replace(id.position, 1);
             const body: borrow<Body> = program.closure(id).code.body;
             for (let position: uint32 = 0; position < body.captures.count; position += 1) {
                 const slot = body.slot(body.at<Slot>(body.captures, position));
-                if (slot.content.owned() && releasing.throws(slot.type)) mark(known, this.captured(program, bodies, id, position));
+                if (slot.content.owned() && releasing.throws(slot.type)) {mark(known, this.captured(program, bodies, id, position));}
             }
         }
     }
@@ -98,7 +98,7 @@ export class Environments {
     captured(program: Program, bodies: BodyList, id: ClosureId, position: uint32): FunctionEnd | null {
         const code: borrow<Verified> = bodies.code(program, this.creators.at(id.position));
         const build = code.body.row(new Id<OperationRow>(this.builds.at(id.position))).operation;
-        if (!is<ClosureBuild>(build)) throw new Error("Expected the construction of a closure");
+        if (!is<ClosureBuild>(build)) {throw new Error("Expected the construction of a closure");}
         const value = code.body.capture(code.body.at(build.captures, position)).value;
         return code.end(value);
     }
@@ -112,7 +112,7 @@ export class Environments {
             const body: borrow<Body> = program.closure(id).code.body;
             for (let capture: uint32 = 0; capture < body.captures.count; capture += 1) {
                 const slot = body.slot(body.at<Slot>(body.captures, capture));
-                if (slot.content.owned() && releasing.has(slot.type)) this.blocks.replace(position, 1);
+                if (slot.content.owned() && releasing.has(slot.type)) {this.blocks.replace(position, 1);}
             }
         }
     }
@@ -127,5 +127,5 @@ export class Environments {
 
 
 function mark(known: mut<IdList<ClosureKey>>, end: FunctionEnd | null): void {
-    if (end !== null && end.closure !== null) known.append(end.closure);
+    if (end !== null && end.closure !== null) {known.append(end.closure);}
 }

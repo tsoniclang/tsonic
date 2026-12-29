@@ -19,7 +19,7 @@ function bitOf(domain: NumericDomain): uint32 {
 export const scalarCount: uint32 = numericTypes + 2;
 
 export function scalarKind(position: uint32): Kind {
-    if (position < numericTypes) return new Kind(domainAt(position));
+    if (position < numericTypes) {return new Kind(domainAt(position));}
     return position === numericTypes ? kindBoolean : kindString;
 }
 
@@ -34,10 +34,10 @@ export class ScalarSet implements ImplicitlyCopyable {
 
     static member(kind: Kind): ScalarSet | null {
         const domain = kind.domain();
-        if (domain !== null) return ScalarSet.of(domain);
+        if (domain !== null) {return ScalarSet.of(domain);}
         const one: uint32 = 1;
-        if (kind.same(kindBoolean)) return new ScalarSet(one << numericTypes);
-        if (kind.same(kindString)) return new ScalarSet(one << (numericTypes + 1));
+        if (kind.same(kindBoolean)) {return new ScalarSet(one << numericTypes);}
+        if (kind.same(kindString)) {return new ScalarSet(one << (numericTypes + 1));}
         return null;
     }
 
@@ -55,7 +55,7 @@ export class ScalarSet implements ImplicitlyCopyable {
     first(integer: boolean): NumericDomain | null {
         for (let position: uint32 = 0; position < numericTypes; position += 1) {
             const domain = domainAt(position);
-            if (this.at(position) && floating(domain) !== integer) return domain;
+            if (this.at(position) && floating(domain) !== integer) {return domain;}
         }
         return null;
     }
@@ -83,7 +83,7 @@ export class OpenNumber implements ImplicitlyCopyable {
     // The first member that does not have the number, if there is one.
     static write(type: TypeId, set: ScalarSet, value: Literal, negative: boolean): OpenNumber | NumericDomain {
         for (let position: uint32 = 0; position < numericTypes; position += 1) {
-            if (set.at(position) && encodeLiteral(value, negative, domainAt(position)) === null) return domainAt(position);
+            if (set.at(position) && encodeLiteral(value, negative, domainAt(position)) === null) {return domainAt(position);}
         }
         const whole = set.first(true) === null ? null : encodeLiteral(value, negative, negative ? domainInt128 : domainUInt128);
         const half = set.has(domainFloat16) ? encodeLiteral(value, negative, domainFloat16) : null;
@@ -95,13 +95,13 @@ export class OpenNumber implements ImplicitlyCopyable {
     }
 
     value(domain: NumericDomain): Scalar {
-        if (domain.same(domainFloat16)) return Scalar.number(domain, new NumericBits(0, 0, 0, this.small.word2));
-        if (domain.same(domainBFloat16)) return Scalar.number(domain, new NumericBits(0, 0, 0, this.small.word3));
-        if (domain.same(domainFloat32)) return Scalar.number(domain, this.single);
-        if (domain.same(domainFloat64)) return Scalar.number(domain, this.double);
+        if (domain.same(domainFloat16)) {return Scalar.number(domain, new NumericBits(0, 0, 0, this.small.word2));}
+        if (domain.same(domainBFloat16)) {return Scalar.number(domain, new NumericBits(0, 0, 0, this.small.word3));}
+        if (domain.same(domainFloat32)) {return Scalar.number(domain, this.single);}
+        if (domain.same(domainFloat64)) {return Scalar.number(domain, this.double);}
         const width = widthOf(domain);
-        if (width === 128) return Scalar.number(domain, this.whole);
-        if (width === 64) return Scalar.number(domain, new NumericBits(0, 0, this.whole.word2, this.whole.word3));
+        if (width === 128) {return Scalar.number(domain, this.whole);}
+        if (width === 64) {return Scalar.number(domain, new NumericBits(0, 0, this.whole.word2, this.whole.word3));}
         const all: uint32 = 0xffff_ffff;
         return Scalar.number(domain, new NumericBits(0, 0, 0, this.whole.word3 & (all >> (32 - width))));
     }
@@ -140,18 +140,18 @@ export class OpenOperation implements ImplicitlyCopyable {
 
     close(domain: NumericDomain): ClosedOperation {
         const form = this.form;
-        if (is<NumericOperator>(form)) return NumericOperation.select(form, domain);
-        if (is<Relation>(form)) return new ClosedRelation(form, domain);
+        if (is<NumericOperator>(form)) {return NumericOperation.select(form, domain);}
+        if (is<Relation>(form)) {return new ClosedRelation(form, domain);}
         return convertingTo(domain, form);
     }
 
     // Whether the operation can fail in one member. Of the operands only the count of a shift is known.
     fails(set: ScalarSet, count: NumericBits | null): boolean {
         for (let position: uint32 = 0; position < numericTypes; position += 1) {
-            if (!set.at(position)) continue;
+            if (!set.at(position)) {continue;}
             const closed = this.close(domainAt(position));
-            if (is<NumericOperation>(closed) && arithmeticFails(closed, count)) return true;
-            if (is<NumericConversion>(closed) && conversionFails(closed, null)) return true;
+            if (is<NumericOperation>(closed) && arithmeticFails(closed, count)) {return true;}
+            if (is<NumericConversion>(closed) && conversionFails(closed, null)) {return true;}
         }
         return false;
     }
@@ -162,7 +162,7 @@ export class OpenOperation implements ImplicitlyCopyable {
 export type SelectedOperation = NumericOperation | OpenOperation;
 
 export function shifts(operation: SelectedOperation): boolean {
-    if (is<NumericOperation>(operation)) return shift(operation.operator);
+    if (is<NumericOperation>(operation)) {return shift(operation.operator);}
     const form = operation.form;
     return is<NumericOperator>(form) && shift(form);
 }
@@ -170,7 +170,7 @@ export function shifts(operation: SelectedOperation): boolean {
 // The width of the first member for which the count of a shift is too high. Null if it is right for all.
 export function exceededWidth(set: ScalarSet, count: uint32): uint32 | null {
     for (let position: uint32 = 0; position < numericTypes; position += 1) {
-        if (set.at(position) && count >= widthOf(domainAt(position))) return widthOf(domainAt(position));
+        if (set.at(position) && count >= widthOf(domainAt(position))) {return widthOf(domainAt(position));}
     }
     return null;
 }

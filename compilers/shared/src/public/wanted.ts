@@ -5,7 +5,7 @@ import type { Wanted as Collected, WantedModule } from "../project/wanted.js";
 
 function copied(names: List<string>): List<string> {
     let result = createList<string>();
-    for (let position: uint32 = 0; position < rowCount(names); position += 1) appendRow(result, rowAt(names, position));
+    for (let position: uint32 = 0; position < rowCount(names); position += 1) {appendRow(result, rowAt(names, position));}
     return move(result);
 }
 

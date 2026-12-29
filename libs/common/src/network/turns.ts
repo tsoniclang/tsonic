@@ -45,17 +45,17 @@ export class Turns implements Clone {
         let guard = this.queue.value.lock();
         const id = guard.value.next;
         guard.value.next += 1;
-        if (guard.value.active === null) guard.value.active = id;
-        else guard.value.items.push(new Ticket(id));
+        if (guard.value.active === null) {guard.value.active = id;}
+        else {guard.value.items.push(new Ticket(id));}
         return id;
     }
 
     wait(id: uint64): Task<void> | null {
         let guard = this.queue.value.lock();
-        if (guard.value.active !== null && guard.value.active === id) return null;
+        if (guard.value.active !== null && guard.value.active === id) {return null;}
         let i: uint32 = 0;
         while (i < guard.value.items.len()) {
-            if (guard.value.items[i].number === id) return guard.value.items[i].ready.next();
+            if (guard.value.items[i].number === id) {return guard.value.items[i].ready.next();}
             i += 1;
         }
         throw new Error("ERR_INVALID_STATE: Unknown operation");
@@ -64,7 +64,7 @@ export class Turns implements Clone {
     private remove(id: uint64): Ticket | null {
         let guard = this.queue.value.lock();
         if (guard.value.active !== null && guard.value.active === id) {
-            if (guard.value.items.len() === 0) guard.value.active = null;
+            if (guard.value.items.len() === 0) {guard.value.active = null;}
             else {
                 const next = guard.value.items.remove(0);
                 guard.value.active = next.number;
@@ -85,7 +85,7 @@ export class Turns implements Clone {
 
     leave(id: uint64): void {
         const next = this.remove(id);
-        if (next !== null) next.ready.wake();
+        if (next !== null) {next.ready.wake();}
     }
 }
 
@@ -106,7 +106,7 @@ export function interruptible<T>(
 export async function cancellable<T>(
     work: owned<Task<T>>, abort: owned<Waiters>, closed: owned<Rc<Atomic<boolean>>>, message: string
 ): Task<T> {
-    if (closed.value.load()) throw new Error(message);
+    if (closed.value.load()) {throw new Error(message);}
     let delivery: T[];
     {
         const source = move(abort);
@@ -114,7 +114,7 @@ export async function cancellable<T>(
         const wait = source.next(done);
         const observed = signal<T>(move(work), move(done));
         await move(wait);
-        if (closed.value.load()) throw new Error(message);
+        if (closed.value.load()) {throw new Error(message);}
         delivery = await move(observed);
     }
     return delivery.remove(0);
@@ -122,7 +122,7 @@ export async function cancellable<T>(
 
 // Both contenders finish on the same executor. No wait separates the test and publication.
 function publish(ready: Wake, winner: Rc<Atomic<uint32>>, index: uint32): void {
-    if (winner.value.load() !== 0) return;
+    if (winner.value.load() !== 0) {return;}
     winner.value.store(index);
     ready.wake();
 }

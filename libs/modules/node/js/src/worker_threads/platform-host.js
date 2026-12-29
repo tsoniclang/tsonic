@@ -25,7 +25,7 @@ function endpoint(port) {
 }
 
 function checkOpen(handle) {
-    if (handle.closed) throw new Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed");
+    if (handle.closed) {throw new Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed");}
 }
 
 // Node clones the whole backing buffer, including any spare or pooled bytes.
@@ -59,8 +59,8 @@ function send(target, input, transfer) {
 }
 
 function message(target, data) {
-    if (typeof data === "string") return new HostPayload(data);
-    if (!(data instanceof Uint8Array)) return null;
+    if (typeof data === "string") {return new HostPayload(data);}
+    if (!(data instanceof Uint8Array)) {return null;}
     // Node already cloned the payload. A second owner needs independent storage.
     const count = typeof target.listenerCount === "function"
         ? target.listenerCount("message") : getEventListeners(target, "message").length;
@@ -69,15 +69,15 @@ function message(target, data) {
 
 function optionsFor(options, execArgv, argv, workerData) {
     const result = {};
-    if (execArgv !== null) result.execArgv = execArgv;
-    if (argv !== null) result.argv = argv;
-    if (workerData !== null) result.workerData = cloneInput(workerData);
+    if (execArgv !== null) {result.execArgv = execArgv;}
+    if (argv !== null) {result.argv = argv;}
+    if (workerData !== null) {result.workerData = cloneInput(workerData);}
     if (options.env !== null) {
         result.env = Object.create(null);
-        for (const { name, value } of options.env.entries) result.env[name] = value;
+        for (const { name, value } of options.env.entries) {result.env[name] = value;}
     }
     for (const name of ["stdin", "stdout", "stderr", "name"]) {
-        if (options[name] !== null) result[name] = options[name];
+        if (options[name] !== null) {result[name] = options[name];}
     }
     for (const name of ["maxOldGenerationSizeMb", "maxYoungGenerationSizeMb", "codeRangeSizeMb", "stackSizeMb"]) {
         if (options[name] !== null) {
@@ -123,7 +123,7 @@ export function onWorkerMessage(handle, listener) {
         const port = value?.port;
         const attached = port instanceof MessagePort;
         const data = message(handle.worker, attached ? value.data : value);
-        if (data !== null) call(data, attached ? [endpoint(port)] : []);
+        if (data !== null) {call(data, attached ? [endpoint(port)] : []);}
     }, "exit");
 }
 
@@ -157,7 +157,7 @@ export function workerResourceLimits(handle) {
 
 export function parentPortHandle() { return parentPort === null ? null : endpoint(parentPort); }
 export function workerDataPayload() {
-    if (typeof workerData === "string") return new HostPayload(workerData);
+    if (typeof workerData === "string") {return new HostPayload(workerData);}
     return workerData instanceof Uint8Array ? new HostPayload(null, new Uint8Array(workerData)) : null;
 }
 
@@ -172,7 +172,7 @@ export function portPostMessage(handle, data, port) {
 }
 
 export function portClose(handle) {
-    if (handle.closed) return;
+    if (handle.closed) {return;}
     handle.closed = true;
     handle.port.close();
 }
@@ -180,11 +180,11 @@ export function portClose(handle) {
 export function onPortMessage(handle, listener) {
     if (handle.closed) { keep(listener).end(); return () => {}; }
     const remove = subscribe(handle.port, "message", listener, (call, event) => {
-        if (handle.closed) return;
+        if (handle.closed) {return;}
         const data = message(handle.port, event.data);
-        if (data !== null) call(data, event.ports.map(endpoint));
+        if (data !== null) {call(data, event.ports.map(endpoint));}
     });
-    if (handle.port === parentPort) handle.port.start();
+    if (handle.port === parentPort) {handle.port.start();}
     return remove;
 }
 
@@ -209,7 +209,7 @@ export function channelPost(handle, data) {
 }
 
 export function channelClose(handle) {
-    if (handle.closed) return;
+    if (handle.closed) {return;}
     handle.channel.close();
     handle.closed = true;
     handle.group.end();
@@ -218,9 +218,9 @@ export function channelClose(handle) {
 export function onChannelMessage(handle, listener) {
     if (handle.closed) { keep(listener).end(); return () => {}; }
     return subscribe(handle.channel, "message", listener, (call, event) => {
-        if (handle.closed) return;
+        if (handle.closed) {return;}
         const data = message(handle.channel, event.data);
-        if (data !== null) call(data);
+        if (data !== null) {call(data);}
     });
 }
 

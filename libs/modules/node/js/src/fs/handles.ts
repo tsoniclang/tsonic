@@ -23,8 +23,8 @@ export class FileHandleHandle implements Copy {
 
     read(position: int64 | null, buffer: mut<Slice<uint8>>): uint32 {
         const bytes = this.handle.read(sendInt64OrNull(position), float64(buffer.len()));
-        if (bytes.len() > buffer.len()) throw new Error("EIO: Invalid byte count");
-        for (let i: uint32 = 0; i < bytes.len(); i += 1) buffer[i] = bytes[i];
+        if (bytes.len() > buffer.len()) {throw new Error("EIO: Invalid byte count");}
+        for (let i: uint32 = 0; i < bytes.len(); i += 1) {buffer[i] = bytes[i];}
         return bytes.len();
     }
 
@@ -80,6 +80,6 @@ export class FileHandleHandle implements Copy {
 }
 
 function sendInt64OrNull(item: int64 | null): string | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return `${item}`;
 }

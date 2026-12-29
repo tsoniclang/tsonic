@@ -56,7 +56,7 @@ export class Chain {
                 const body = tree.block(one);
                 rest.clear();
                 rest.append(tree.addStatement(new Protect(body, new Finalized(after))));
-            } else rest.append(next);
+            } else {rest.append(next);}
         }
         rest.reverse();
         return move(rest);
@@ -65,7 +65,7 @@ export class Chain {
 
 export function cleanupOf(program: Program, type: TypeId): Cleanup {
     const cleanup = program.cleanup(type);
-    if (!is<Cleanup>(cleanup)) throw new Error("A release of a type without a cleanup");
+    if (!is<Cleanup>(cleanup)) {throw new Error("A release of a type without a cleanup");}
     return cleanup;
 }
 
@@ -79,8 +79,8 @@ export function method(tree: mut<Tree>, value: ExpressionId, name: string): Expr
 export function released(link: mut<Link>, program: Program, layout: Layout, type: TypeId, value: ExpressionId): ExpressionId {
     const shape = layout.shapes.at(type);
     if (is<ResourceShape>(shape)) {
-        if (shape.library.same(librarySequence)) return method(link.tree, value, "return");
-        if (shape.library.same(libraryAsyncSequence)) return link.invoke1(runtimeReturnIterator, value);
+        if (shape.library.same(librarySequence)) {return method(link.tree, value, "return");}
+        if (shape.library.same(libraryAsyncSequence)) {return link.invoke1(runtimeReturnIterator, value);}
         if (shape.library.same(libraryTask)) {
             const result = program.types.argument(type, 0);
             let inputs = new IdList<Expression>();
@@ -95,7 +95,7 @@ export function released(link: mut<Link>, program: Program, layout: Layout, type
 
 // The function that releases a value of the type, or `null`.
 export function releaser(link: mut<Link>, program: Program, layout: Layout, type: TypeId): ExpressionId {
-    if (!layout.releasing.has(type)) return nothing(link.tree);
+    if (!layout.releasing.has(type)) {return nothing(link.tree);}
     const own = link.release(type);
     return reference(link.tree, own);
 }
@@ -104,7 +104,7 @@ export function releaser(link: mut<Link>, program: Program, layout: Layout, type
 export function release(frame: mut<Frame>, source: Source, step: Release, fails: boolean, closing: boolean): Statement {
     if (!fails) {
         const direct = endArray(frame, source, step);
-        if (direct !== null) return direct;
+        if (direct !== null) {return direct;}
     }
     const value = placeValue(frame, source, step.place);
     const shape = source.layout.shapes.at(step.type);
@@ -115,20 +115,20 @@ export function release(frame: mut<Frame>, source: Source, step: Release, fails:
         inputs.append(frame.link.tree.expressions.add(new TruthLiteral(true)));
         const end = frame.link.invoke(runtimeReturnIterator, inputs);
         call = frame.link.tree.expressions.add(new Unary(operatorAwait, end));
-    } else call = released(frame.link, source.program, source.layout, step.type, value);
+    } else {call = released(frame.link, source.program, source.layout, step.type, value);}
     return new Evaluate(call);
 }
 
 // This unconditional exit ends the whole local. No later release can reach the same array.
 function endArray(frame: mut<Frame>, source: Source, step: Release): Statement | null {
     const shape = source.layout.shapes.at(step.type);
-    if (!is<ArrayShape>(shape) || shape.length === 0 || shape.length > 8 || is<ByFlag>(step.when)) return null;
+    if (!is<ArrayShape>(shape) || shape.length === 0 || shape.length > 8 || is<ByFlag>(step.when)) {return null;}
     const slot = wholeSlot(source.code.body, step.place);
-    if (slot === null || !isLocal(source.slot(slot)) || !source.slot(slot).content.owned()) return null;
-    if (source.addressed(slot) || source.lent(slot) || source.boxed(slot) || source.iterator(step.place)) return null;
-    if (source.layout.releasing.throws(shape.element)) return null;
+    if (slot === null || !isLocal(source.slot(slot)) || !source.slot(slot).content.owned()) {return null;}
+    if (source.addressed(slot) || source.lent(slot) || source.boxed(slot) || source.iterator(step.place)) {return null;}
+    if (source.layout.releasing.throws(shape.element)) {return null;}
     const value = frame.storage.home(slot);
-    if (!is<Reference>(frame.link.tree.expressions.at(value))) return null;
+    if (!is<Reference>(frame.link.tree.expressions.at(value))) {return null;}
     let calls = new IdList<Statement>();
     for (let count = shape.length; count > 0; count -= 1) {
         const index = integer(frame.link.tree, count - 1);

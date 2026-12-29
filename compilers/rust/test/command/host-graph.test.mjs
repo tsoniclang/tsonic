@@ -157,13 +157,13 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     assert.ok(failurePlan.kinds.every(k => k.name === byId(k.id).label));
     assert.deepEqual(detail.parts.map(part => part.name), ["kind", "nativeCode"]);
     for (const item of shapes) {
-        for (const part of item.parts) assert.ok(shapes.some(shape => shape.id === part.type));
+        for (const part of item.parts) {assert.ok(shapes.some(shape => shape.id === part.type));}
     }
     application(dir, cli);
     suspension(dir, cli);
     failingThread(dir, cli);
     missingPlatform(dir, cli);
-    if (process.platform === "linux" && process.arch === "x64") invalidImports(dir, cli);
+    if (process.platform === "linux" && process.arch === "x64") {invalidImports(dir, cli);}
 });
 
 function missingPlatform(dir, cli) {

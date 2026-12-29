@@ -144,12 +144,12 @@ export class Console {
 
     async groupEnd(): Task<void> {
         const indent = this.state.depth();
-        if (indent > 0) this.state.setDepth(indent - 1);
+        if (indent > 0) {this.state.setDepth(indent - 1);}
     }
 
     time(label: string): void {
-        if (this.state.start(label) === null) this.state.setStart(label, processHrtime());
-        else emitWarning("Label '" + label + "' already exists for console.time()");
+        if (this.state.start(label) === null) {this.state.setStart(label, processHrtime());}
+        else {emitWarning("Label '" + label + "' already exists for console.time()");}
     }
 
     private elapsed(label: string, finish: boolean): string | null {
@@ -160,13 +160,13 @@ export class Console {
             return null;
         }
         const elapsed = processHrtime() - start;
-        if (finish) this.state.setStart(label, null);
+        if (finish) {this.state.setStart(label, null);}
         return label.clone() + ": " + formatConsoleMilliseconds(float64(elapsed) / 1000000.0);
     }
 
     async timeLog(label: string, ...parts: Slice<string>): Task<void> {
         const value = this.elapsed(label, false);
-        if (value === null) return;
+        if (value === null) {return;}
         let content = value.clone();
         if (parts.len() > 0) {
             content += " " + formatConsoleParts(parts[0], parts.slice(1), this.outColors);
@@ -176,12 +176,12 @@ export class Console {
 
     async timeEnd(label: string): Task<void> {
         const content = this.elapsed(label, true);
-        if (content === null) return;
+        if (content === null) {return;}
         await this.deliver(false, indentConsoleText(content, this.state.depth()) + "\n");
     }
 
     async clear(): Task<void> {
-        if (this.terminal) await this.deliver(false, "\u001b[1;1H\u001b[0J");
+        if (this.terminal) {await this.deliver(false, "\u001b[1;1H\u001b[0J");}
     }
 
     private async deliver(isError: boolean, text: string): Task<void> {

@@ -4,23 +4,23 @@ function inRange(b: uint8, low: uint8, high: uint8): boolean {
 }
 
 function isUnreserved(b: uint8): boolean {
-    if (inRange(b, 0x41, 0x5A)) return true;
-    if (inRange(b, 0x61, 0x7A)) return true;
-    if (inRange(b, 0x30, 0x39)) return true;
+    if (inRange(b, 0x41, 0x5A)) {return true;}
+    if (inRange(b, 0x61, 0x7A)) {return true;}
+    if (inRange(b, 0x30, 0x39)) {return true;}
     return b === 0x2D || b === 0x5F || b === 0x2E || b === 0x21
         || b === 0x7E || b === 0x2A || b === 0x27
         || b === 0x28 || b === 0x29;
 }
 
 function hexDigit(value: uint8): uint8 {
-    if (value < 10) return 0x30 + value;
+    if (value < 10) {return 0x30 + value;}
     return 0x41 + (value - 10);
 }
 
 function hexValue(b: uint8): int32 {
-    if (inRange(b, 0x30, 0x39)) return int32(b - 0x30);
-    if (inRange(b, 0x41, 0x46)) return int32(b - 0x41) + 10;
-    if (inRange(b, 0x61, 0x66)) return int32(b - 0x61) + 10;
+    if (inRange(b, 0x30, 0x39)) {return int32(b - 0x30);}
+    if (inRange(b, 0x41, 0x46)) {return int32(b - 0x41) + 10;}
+    if (inRange(b, 0x61, 0x66)) {return int32(b - 0x61) + 10;}
     return -1;
 }
 
@@ -51,10 +51,10 @@ export function decodeURIComponent(text: string): string {
             i += 1;
             continue;
         }
-        if (source.len() - i < 3) throw new Error("A percent escape is incomplete");
+        if (source.len() - i < 3) {throw new Error("A percent escape is incomplete");}
         const high = hexValue(source[i + 1]);
         const low = hexValue(source[i + 2]);
-        if (high < 0 || low < 0) throw new Error("A percent escape has a non-hexadecimal digit");
+        if (high < 0 || low < 0) {throw new Error("A percent escape has a non-hexadecimal digit");}
         result.push(uint8(high * 16 + low));
         i += 3;
     }
@@ -63,6 +63,6 @@ export function decodeURIComponent(text: string): string {
 
 function componentText(bytes: Slice<uint8>): string {
     const decoded = fromBytes(bytes);
-    if (decoded === null) throw new Error("The decoded bytes are not valid UTF-8");
+    if (decoded === null) {throw new Error("The decoded bytes are not valid UTF-8");}
     return decoded;
 }

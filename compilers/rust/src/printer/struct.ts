@@ -11,11 +11,11 @@ import type { Writer } from "./writer.js";
 
 function packed(out: mut<Writer>, tree: Tree, row: Struct): void {
     const plan = row.packing;
-    if (plan === null) return;
+    if (plan === null) {return;}
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         const field = tree.storage.row(plan.first + i);
         const name = field.wrapper;
-        if (name === null) continue;
+        if (name === null) {continue;}
         out.text("#[repr(C, packed(");
         out.text(decimal(plan.cap));
         out.text("))]");
@@ -55,18 +55,18 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         const word = fieldWord(tree, row, i);
-        if (!mixedCase(word)) continue;
+        if (!mixedCase(word)) {continue;}
         functionSpelling(out, word);
         break;
     }
     typeSpelling(out, row.name);
     out.text("pub struct ");
     out.text(row.name);
-    if (row.form.lifetime) out.text("<'a>");
-    if (row.fields.count === 0 && !row.form.identity) out.text(";");
-    else fields(out, tree, row);
+    if (row.form.lifetime) {out.text("<'a>");}
+    if (row.fields.count === 0 && !row.form.identity) {out.text(";");}
+    else {fields(out, tree, row);}
     const access = row.form.access;
-    if (access !== null) record(out, tree, row, access);
+    if (access !== null) {record(out, tree, row, access);}
     marker(out, tree, row, true);
     marker(out, tree, row, false);
     releaseImpl(out, tree, row.form.lifetime ? concat(row.name, "<'_>") : row.name, row.release);
@@ -74,7 +74,7 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
 
 function marker(out: mut<Writer>, tree: Tree, row: Struct, send: boolean): void {
     const conditions = send ? row.send : row.sync;
-    if (conditions === null) return;
+    if (conditions === null) {return;}
     out.line();
     out.text("// SAFETY: the class author guarantees this capability under the stated conditions.");
     out.line();
@@ -120,8 +120,8 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text("#[allow(dead_code)] pub(crate) ");
         out.text(word);
         out.text(": ");
-        if (wrapper === null) printType(out, tree, tree.types.at(tree.types.item(row.fields, logical)));
-        else out.text(wrapper);
+        if (wrapper === null) {printType(out, tree, tree.types.at(tree.types.item(row.fields, logical)));}
+        else {out.text(wrapper);}
         out.text(",");
     }
     out.depth -= 1;
@@ -130,7 +130,7 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
 }
 
 function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanup | NativeDrop | Descent | null): void {
-    if (release === null) return;
+    if (release === null) {return;}
     if (is<NativeDrop>(release)) {
         out.line();
         out.text("impl Drop for ");
@@ -148,8 +148,8 @@ function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanu
         out.text(" { fn release(self) { drop(self) } }");
         return;
     }
-    if (is<Descent>(release)) return descent(out, tree, name, release);
-    if (release.recursive) return structureStep(out, tree, name, release);
+    if (is<Descent>(release)) {return descent(out, tree, name, release);}
+    if (release.recursive) {return structureStep(out, tree, name, release);}
     releaseHeader(out, name, release.fails, release.executor, release.changes);
     out.depth += 1;
     out.line();
@@ -174,7 +174,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     }
     out.text(item.plain ? ") -> " : ") -> Result<");
     printType(out, tree, item.result);
-    if (!item.plain) out.text(", tsonic_runtime::Failure>");
+    if (!item.plain) {out.text(", tsonic_runtime::Failure>");}
     if (dispatch) {
         out.text(" { match *self { ");
         for (let arm: uint32 = 0; arm < 2; arm += 1) {
@@ -197,8 +197,8 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         return;
     }
     out.text(" { ");
-    if (!item.plain) openCall(out, call.effect);
-    if (call.contract) out.text("unsafe { ");
+    if (!item.plain) {openCall(out, call.effect);}
+    if (call.contract) {out.text("unsafe { ");}
     out.text(call.path);
     out.text(item.receiver === "owned" && !call.forwarded ? "(*self" : "(self");
     for (let n: uint32 = 0; n < call.count; n += 1) {
@@ -206,37 +206,37 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         out.text(decimal(n));
     }
     out.text(")");
-    if (call.contract) out.text(" }");
-    if (!item.plain) closeCall(out, call.effect);
+    if (call.contract) {out.text(" }");}
+    if (!item.plain) {closeCall(out, call.effect);}
     out.text(" }");
 }
 
 export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     const type = row.concrete;
-    if (type === null) typeSpelling(out, row.name);
+    if (type === null) {typeSpelling(out, row.name);}
     if (row.trusted && type === null) {
         out.text("/// # Safety");
         out.line();
         out.text("/// Preserve loan origins, validity and exclusive access for all stored and returned addresses.");
         out.line();
     }
-    if (row.trusted) out.text(type === null ? "pub unsafe trait " : "unsafe impl ");
-    else out.text(type === null ? "pub trait " : "impl ");
+    if (row.trusted) {out.text(type === null ? "pub unsafe trait " : "unsafe impl ");}
+    else {out.text(type === null ? "pub trait " : "impl ");}
     out.text(row.name);
-    if (row.send) out.text(": Send");
-    if (row.sync) out.text(row.send ? " + Sync" : ": Sync");
+    if (row.send) {out.text(": Send");}
+    if (row.sync) {out.text(row.send ? " + Sync" : ": Sync");}
     const parents = row.parents;
-    if (parents !== null) for (let i: uint32 = 0; i < parents.count; i += 1) {
+    if (parents !== null) {for (let i: uint32 = 0; i < parents.count; i += 1) {
         out.text(row.send || row.sync || i !== 0 ? " + " : ": ");
         out.text(tree.parents.at(tree.parents.item(parents, i)));
-    }
+    }}
     if (type !== null) {
         out.text(" for ");
         printType(out, tree, type);
     }
     out.text(" {");
     out.depth += 1;
-    for (let i: uint32 = 0; i < row.methods.count; i += 1) method(out, tree, row, i, false);
+    for (let i: uint32 = 0; i < row.methods.count; i += 1) {method(out, tree, row, i, false);}
     out.line();
     interfaceEnd(out, row);
 }
@@ -247,27 +247,27 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
     out.text("fn end(self: Box<Self>");
     if (row.end.walk) {
         out.text(type === null || row.end.visit || row.end.forwards ? ", steps: &mut tsonic_runtime::Steps" : ", _: &mut tsonic_runtime::Steps");
-        if (executor !== null) out.text(concat("<&", concat(executor, ">")));
+        if (executor !== null) {out.text(concat("<&", concat(executor, ">")));}
     } else if (executor !== null) {
         out.text(row.end.forwards || type === null ? ", ts0_executor: &" : ", _: &");
         out.text(executor);
     }
     out.text(") -> Result<(), tsonic_runtime::Failure>");
-    if (type === null) out.text(";");
-    else if (row.end.visit) out.text(" { steps.boxed(self); Ok(()) }");
-    else if (!row.end.releases) out.text(" { Ok(()) }");
+    if (type === null) {out.text(";");}
+    else if (row.end.visit) {out.text(" { steps.boxed(self); Ok(()) }");}
+    else if (!row.end.releases) {out.text(" { Ok(()) }");}
     else {
         out.text(" { ");
         out.text(endCall(row.end.fails, row.end.forwards));
         out.text("*self");
-        if (row.end.walk && row.end.forwards) out.text(", steps.executor())");
-        else out.text(endTail(row.end.forwards));
+        if (row.end.walk && row.end.forwards) {out.text(", steps.executor())");}
+        else {out.text(endTail(row.end.forwards));}
         out.text(row.end.fails ? " }" : "; Ok(()) }");
     }
     out.depth -= 1;
     out.line();
     out.text("}");
-    if (type !== null) return;
+    if (type !== null) {return;}
     const name = concat("Box<dyn ", concat(row.name, ">"));
     if (row.end.walk) {
         header(out, name, row.end.fails, executor);
@@ -280,7 +280,7 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
         out.text(" ");
         out.text(row.name);
         out.text(executor === null ? "::end(self)" : "::end(self, ts0_executor)");
-        if (!row.end.fails) out.text(".expect(\"infallible interface release\")");
+        if (!row.end.fails) {out.text(".expect(\"infallible interface release\")");}
     }
     out.text(" } }");
 }
@@ -301,7 +301,7 @@ export function sliceView(out: mut<Writer>, tree: Tree, row: SliceView): void {
     out.text(row.trait.name);
     out.text("_Read {");
     out.depth += 1;
-    for (let i: uint32 = 0; i < row.trait.methods.count; i += 1) method(out, tree, row.trait, i, true);
+    for (let i: uint32 = 0; i < row.trait.methods.count; i += 1) {method(out, tree, row.trait, i, true);}
     out.depth -= 1;
     out.line();
     out.text("}");
@@ -326,7 +326,7 @@ function record(out: mut<Writer>, tree: Tree, row: Struct, first: uint32): void 
         out.text(",");
     }
     out.text(") -> Self { Self");
-    if (row.fields.count !== 0) out.text(" { ");
+    if (row.fields.count !== 0) {out.text(" { ");}
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.text(fieldWord(tree, row, i));
         out.text(",");

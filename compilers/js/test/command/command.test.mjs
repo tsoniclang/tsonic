@@ -45,14 +45,14 @@ test("the first build names the files of its library as Node finds them", async 
     for (const [place, installed, from] of [["link", "link", named], ["copy", "copy", named], ["none", "copy", "../../copy/node_modules/" + named]]) {
         const at = join(start, place), library = join(start, installed, node);
         await mkdir(join(at, "node_modules/@tsonic"), { recursive: true });
-        if (place === "link") await symlink(resolve(node), library);
+        if (place === "link") {await symlink(resolve(node), library);}
         if (place === "copy") {
             // A developer checkout can contain test clients that link straight back to it. Install the files of the package.
             const { files } = JSON.parse(await readFile(join(node, "package.json"), "utf8"));
-            for (const path of ["package.json", ...files]) await cp(join(node, path), join(library, path), { recursive: true });
+            for (const path of ["package.json", ...files]) {await cp(join(node, path), join(library, path), { recursive: true });}
         }
         // Above the last place there is the library of this repository.
-        if (place === "none") await write(at, { [node + "/package.json"]: '{ "name": "@tsonic/node-js", "version": "0.0.0" }' });
+        if (place === "none") {await write(at, { [node + "/package.json"]: '{ "name": "@tsonic/node-js", "version": "0.0.0" }' });}
         await firstCommand(api, at + "/out", at + "/out", { ...parts, installed: library });
         const { bindings } = JSON.parse(await readFile(join(at, "out/manifest.json"), "utf8"));
         const names = bindings.map(row => row.specifier).filter(name => name.includes("node-js/"));
@@ -86,7 +86,7 @@ test("manifest text round trips every control character, quotes, backslashes and
     const value = ['"', "\\", ...chars, "🌱"].join("");
     const encoded = quoted(value);
     assert.equal(JSON.parse(encoded), value);
-    for (const ch of chars) assert.ok(!encoded.includes(ch));
+    for (const ch of chars) {assert.ok(!encoded.includes(ch));}
 });
 
 test("the command has no package dependencies when there is no package.json", async () => {

@@ -23,7 +23,7 @@ export function numericField(text: string, spec: uint32): float64 {
 }
 
 function sendInt32OrNull(item: int32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 

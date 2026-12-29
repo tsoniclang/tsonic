@@ -39,7 +39,7 @@ export class Reached {
 
     any(): boolean {
         for (let i: uint32 = 0; i < this.marks.count(); i += 1) {
-            if (this.marks.at(i) !== 0) return true;
+            if (this.marks.at(i) !== 0) {return true;}
         }
         return false;
     }
@@ -111,14 +111,14 @@ export class Invocations {
     executorDemand(): Reached {
         let marks = zeros(this.graph.count());
         for (let node: uint32 = 0; node < marks.count(); node += 1) {
-            if (this.executor.at(node) !== 0) marks.replace(node, 1);
+            if (this.executor.at(node) !== 0) {marks.replace(node, 1);}
         }
         this.graph.spread(marks);
         return new Reached(move(marks), this.nodes);
     }
 
     private deliveries(this: mut<Invocations>, dispatch: Dispatch): void {
-        for (let i: uint32 = 0; i < dispatch.count(); i += 1) this.graph.connect(dispatch.source(i), dispatch.target(i));
+        for (let i: uint32 = 0; i < dispatch.count(); i += 1) {this.graph.connect(dispatch.source(i), dispatch.target(i));}
     }
 
     private build(this: mut<Invocations>, program: Program, bodies: BodyList, selected: DemandIndex | null, nativeWalks: Walks | null): void {
@@ -127,21 +127,21 @@ export class Invocations {
         this.values(program, selected);
         let operands = new Operands();
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
-            if (selected !== null && !selected.body(body)) continue;
+            if (selected !== null && !selected.body(body)) {continue;}
             const code = bodies.code(program, body);
             const rows: borrow<Body> = code.body;
             let walks: Uint32Vector | null = null;
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const operation = rows.row(id).operation;
                 if (is<Advance>(operation) && is<Produce>(operation.item)) {
-                    if (operation.item.waits) this.executor.replace(body, 1);
-                    if (walks === null && nativeWalks !== null) walks = nativeWalks(program, bodies, body);
-                    if (!operation.item.waits && walks !== null && walks.at(operation.source.position) !== 0) this.graph.connect(this.nodes.native, body);
-                    else this.unknown.replace(body, 1);
+                    if (operation.item.waits) {this.executor.replace(body, 1);}
+                    if (walks === null && nativeWalks !== null) {walks = nativeWalks(program, bodies, body);}
+                    if (!operation.item.waits && walks !== null && walks.at(operation.source.position) !== 0) {this.graph.connect(this.nodes.native, body);}
+                    else {this.unknown.replace(body, 1);}
                 } else if (selected !== null && is<Call>(operation)) {
                     this.call(program, rows, body, selected.call(body, id, operation));
-                } else this.operation(program, rows, body, operation);
-                if (is<ClosureBuild>(operation)) this.arrow(rows, operation);
+                } else {this.operation(program, rows, body, operation);}
+                if (is<ClosureBuild>(operation)) {this.arrow(rows, operation);}
                 this.read(program, operands, rows, body, operation);
             }
             this.released(program, bodies, code, body, walks);
@@ -154,10 +154,10 @@ export class Invocations {
     // Who reads one of the constants or calls one of the external functions. Each list has one for a row that counts.
     uses(constants: Uint32Vector, externals: Uint32Vector): Reached {
         let begins = zeros(this.graph.count());
-        for (let row: uint32 = 0; row < constants.count(); row += 1) if (constants.at(row) !== 0) begins.replace(this.nodes.constant(new Id<Constant>(row)), 1);
-        for (let row: uint32 = 0; row < externals.count(); row += 1) if (externals.at(row) !== 0) begins.replace(this.nodes.external(new Id<ExternalKey>(row)), 1);
+        for (let row: uint32 = 0; row < constants.count(); row += 1) {if (constants.at(row) !== 0) {begins.replace(this.nodes.constant(new Id<Constant>(row)), 1);}}
+        for (let row: uint32 = 0; row < externals.count(); row += 1) {if (externals.at(row) !== 0) {begins.replace(this.nodes.external(new Id<ExternalKey>(row)), 1);}}
         for (let i: uint32 = 0; i < begins.count(); i += 1) {
-            if (begins.at(i) === 0) continue;
+            if (begins.at(i) === 0) {continue;}
             // Native code can use native objects without calling a program body.
             begins.replace(this.nodes.native, 1);
             return this.reached(begins, this.unknown);
@@ -167,7 +167,7 @@ export class Invocations {
 
     private reached(begins: Uint32Vector, unknown: Uint32Vector): Reached {
         let marks = zeros(this.graph.count());
-        for (let node: uint32 = 0; node < marks.count(); node += 1) if (begins.at(node) !== 0 || unknown.at(node) !== 0) marks.replace(node, 1);
+        for (let node: uint32 = 0; node < marks.count(); node += 1) {if (begins.at(node) !== 0 || unknown.at(node) !== 0) {marks.replace(node, 1);}}
         this.graph.spread(marks);
         return new Reached(move(marks), this.nodes);
     }
@@ -175,23 +175,23 @@ export class Invocations {
     private releases(this: mut<Invocations>, program: Program, bodies: BodyList, selected: DemandIndex | null): void {
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             const type = new Id<TypeRow>(position);
-            if (selected !== null && !selected.release(type)) continue;
+            if (selected !== null && !selected.release(type)) {continue;}
             const kind = program.types.kind(type);
-            if (produces(kind)) this.unknown.replace(this.nodes.release(type), 1);
+            if (produces(kind)) {this.unknown.replace(this.nodes.release(type), 1);}
         }
         for (let position: uint32 = 0; position < program.rows.classes.count(); position += 1) {
             const layout = program.rows.classes.at(new Id<ClassLayout>(position));
-            if (selected !== null && !selected.release(layout.type)) continue;
-            if (layout.form.category === null) continue;
+            if (selected !== null && !selected.release(layout.type)) {continue;}
+            if (layout.form.category === null) {continue;}
             const release = this.nodes.release(layout.type);
-            if (layout.form.external === null) this.unknown.replace(release, 1);
-            else this.graph.connect(this.nodes.native, release);
+            if (layout.form.external === null) {this.unknown.replace(release, 1);}
+            else {this.graph.connect(this.nodes.native, release);}
         }
         for (let position: uint32 = 0; position < program.rows.cleanups.count(); position += 1) {
             const cleanup = program.rows.cleanups.at(new Id<Cleanup>(position));
-            if (selected !== null && !selected.release(cleanup.type)) continue;
+            if (selected !== null && !selected.release(cleanup.type)) {continue;}
             const to = this.nodes.release(cleanup.type);
-            if (cleanup.hook !== null) this.graph.connect(bodies.instance(cleanup.hook), to);
+            if (cleanup.hook !== null) {this.graph.connect(bodies.instance(cleanup.hook), to);}
             for (let part: uint32 = 0; part < cleanup.parts.count; part += 1) {
                 this.graph.connect(this.nodes.release(partType(program.part(program.at(cleanup.parts, part)))), to);
             }
@@ -201,7 +201,7 @@ export class Invocations {
     private constants(this: mut<Invocations>, program: Program, selected: DemandIndex | null): void {
         for (let position: uint32 = 0; position < program.values(); position += 1) {
             const id = new Id<Constant>(position);
-            if (selected !== null && !selected.constant(id)) continue;
+            if (selected !== null && !selected.constant(id)) {continue;}
             const row = program.value(id);
             const to = this.nodes.constant(id);
             if (is<AggregateConstant>(row)) {
@@ -220,7 +220,7 @@ export class Invocations {
     private values(this: mut<Invocations>, program: Program, selected: DemandIndex | null): void {
         for (let position: uint32 = 0; position < program.deliveries(); position += 1) {
             const id = new Id<DeliveryKey>(position);
-            if (selected !== null && !selected.delivery(id)) continue;
+            if (selected !== null && !selected.delivery(id)) {continue;}
             const delivery = program.delivery(id);
             this.graph.connect(this.nodes.release(delivery.concrete), this.nodes.release(delivery.seen));
         }
@@ -232,9 +232,9 @@ export class Invocations {
             const type = new Id<TypeRow>(position);
             if (outside.retained(type)) {
                 this.graph.connect(this.nodes.release(type), this.nodes.native);
-                if (program.types.kind(type).same(kindCallable)) this.graph.connect(this.nodes.value(type), this.nodes.native);
+                if (program.types.kind(type).same(kindCallable)) {this.graph.connect(this.nodes.value(type), this.nodes.native);}
             }
-            if (!outside.gives(type) || !program.types.kind(type).same(kindCallable)) continue;
+            if (!outside.gives(type) || !program.types.kind(type).same(kindCallable)) {continue;}
             this.unknown.replace(this.nodes.value(type), 1);
             this.unknown.replace(this.nodes.release(type), 1);
         }
@@ -242,12 +242,12 @@ export class Invocations {
             const layout = program.rows.interfaces.at(new Id<InterfaceLayout>(position));
             const received = outside.gives(layout.type);
             const kept = outside.retained(layout.type);
-            if (!received && !kept) continue;
-            if (received) this.unknown.replace(this.nodes.release(layout.type), 1);
+            if (!received && !kept) {continue;}
+            if (received) {this.unknown.replace(this.nodes.release(layout.type), 1);}
             for (let slot: uint32 = 0; slot < layout.requirements.count; slot += 1) {
                 const node = this.nodes.requirement(program.at(layout.requirements, slot));
-                if (received) this.unknown.replace(node, 1);
-                if (kept) this.graph.connect(node, this.nodes.native);
+                if (received) {this.unknown.replace(node, 1);}
+                if (kept) {this.graph.connect(node, this.nodes.native);}
             }
         }
     }
@@ -276,22 +276,22 @@ export class Invocations {
     private released(this: mut<Invocations>, program: Program, bodies: BodyList, code: Verified, body: uint32, walks: Uint32Vector | null): void {
         for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
             const work = code.action(new Id<Action>(i)).work;
-            if (is<RunEnd>(work) && code.release(work.step).plain) continue;
+            if (is<RunEnd>(work) && code.release(work.step).plain) {continue;}
             const type = endType(code.body, code.facts, work);
-            if (type === null) continue;
-            if (walks !== null && nativeEnd(code, work, walks)) this.graph.connect(this.nodes.native, body);
-            else this.graph.connect(this.nodes.release(type), body);
+            if (type === null) {continue;}
+            if (walks !== null && nativeEnd(code, work, walks)) {this.graph.connect(this.nodes.native, body);}
+            else {this.graph.connect(this.nodes.release(type), body);}
         }
         const form = bodies.form(program, body);
-        if (!form.waits) return;
+        if (!form.waits) {return;}
         this.starts.replace(body, 1);
         // A result that nobody received.
         const result = code.body.result;
-        if (result !== null && result.content.owned()) this.graph.connect(this.nodes.release(result.type), body);
+        if (result !== null && result.content.owned()) {this.graph.connect(this.nodes.release(result.type), body);}
     }
 
     private operation(this: mut<Invocations>, program: Program, rows: Body, body: uint32, operation: Operation): void {
-        if (is<Call>(operation)) this.call(program, rows, body, operation);
+        if (is<Call>(operation)) {this.call(program, rows, body, operation);}
         else if (is<Background>(operation)) {
             this.starts.replace(body, 1);
             this.executor.replace(body, 1);
@@ -302,54 +302,54 @@ export class Invocations {
         else if (is<Yield>(operation)) {
             // An item that nobody took.
             const value = operation.value;
-            if (is<Id<Slot>>(value) && rows.slot(value).content.owned()) this.graph.connect(this.nodes.release(rows.slot(value).type), body);
+            if (is<Id<Slot>>(value) && rows.slot(value).content.owned()) {this.graph.connect(this.nodes.release(rows.slot(value).type), body);}
         }
     }
 
     private call(this: mut<Invocations>, program: Program, rows: Body, body: uint32, call: Call): void {
         const target = call.target;
-        if (is<Id<InstanceKey>>(target)) this.graph.connect(target.position, body);
-        else if (is<Id<ExternalKey>>(target)) this.graph.connect(this.nodes.external(target), body);
-        else if (is<ValueTarget>(target)) this.value(valueType(program, rows, target.callee), body);
+        if (is<Id<InstanceKey>>(target)) {this.graph.connect(target.position, body);}
+        else if (is<Id<ExternalKey>>(target)) {this.graph.connect(this.nodes.external(target), body);}
+        else if (is<ValueTarget>(target)) {this.value(valueType(program, rows, target.callee), body);}
         else if (is<SlotTarget>(target)) {
             const type = valueType(program, rows, rows.taken(rows.at(call.inputs, 0)));
-            if (type !== null) this.graph.connect(this.nodes.requirement(program.requirementAt(type, target.position)), body);
+            if (type !== null) {this.graph.connect(this.nodes.requirement(program.requirementAt(type, target.position)), body);}
         }
         else if (is<MachineTarget>(target)) {
             const element = releasedElement(program.types, call);
-            if (element !== null) this.graph.connect(this.nodes.release(element), body);
+            if (element !== null) {this.graph.connect(this.nodes.release(element), body);}
             const clone = cloneOf(target.operation);
-            if (clone !== null) this.graph.connect(clone.position, body);
+            if (clone !== null) {this.graph.connect(clone.position, body);}
         }
     }
 
     // A call of a function value.
     private value(this: mut<Invocations>, type: TypeId | null, body: uint32): void {
-        if (type !== null) this.graph.connect(this.nodes.value(type), body);
+        if (type !== null) {this.graph.connect(this.nodes.value(type), body);}
     }
 
     // A library can call the functions that it gets, and release what it is given.
     private externals(this: mut<Invocations>, program: Program, contents: CallContents, selected: DemandIndex | null, callerDemand: boolean): void {
         for (let row: uint32 = 0; row < program.externals(); row += 1) {
             const id = new Id<ExternalKey>(row);
-            if (selected !== null && !selected.external(id)) continue;
+            if (selected !== null && !selected.external(id)) {continue;}
             const node = this.nodes.external(id);
             const external = program.external(id);
             const driver = program.driverRoots;
-            if (external.rules.effects.needsExecutor || (driver.uncaught !== null && driver.uncaught.same(id))) this.executor.replace(node, 1);
+            if (external.rules.effects.needsExecutor || (driver.uncaught !== null && driver.uncaught.same(id))) {this.executor.replace(node, 1);}
             const signature = external.signature;
-            if (contents.starts(signature.result)) this.starts.replace(node, 1);
+            if (contents.starts(signature.result)) {this.starts.replace(node, 1);}
             for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
                 const input = program.input(program.at(signature.inputs, position));
                 // A new context satisfies the call edge. Rejected jobs can still end in the caller.
-                if (input.content.owned()) this.graph.connect(this.nodes.release(input.type), node);
+                if (input.content.owned()) {this.graph.connect(this.nodes.release(input.type), node);}
                 const rule = external.rules.input(position);
-                if (callerDemand && rule.executor !== null) continue;
+                if (callerDemand && rule.executor !== null) {continue;}
                 const immediate = rule.calls.stated && !rule.calls.later && !rule.retained;
                 if ((immediate || rule.calls.foreign) && input.content.owned() && program.types.kind(input.type).same(kindCallable)) {
                     this.value(input.type, node);
                 } else if (contents.calls(input.type)) {
-                    if (program.types.kind(input.type).same(kindCallable)) this.value(input.type, node);
+                    if (program.types.kind(input.type).same(kindCallable)) {this.value(input.type, node);}
                     this.unknown.replace(node, 1);
                 }
             }
@@ -366,7 +366,7 @@ class CallContents {
         this.tasks = zeros(program.types.count());
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             const kind = program.types.kind(new Id<TypeRow>(position));
-            if (kind.same(kindTask) || kind.same(kindAsyncSequence)) this.tasks.replace(position, 1);
+            if (kind.same(kindTask) || kind.same(kindAsyncSequence)) {this.tasks.replace(position, 1);}
         }
         contents.named().spread(this.tasks);
         this.contents = contents;

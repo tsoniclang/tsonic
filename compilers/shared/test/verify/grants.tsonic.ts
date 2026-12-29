@@ -24,11 +24,11 @@ export function depth(program: Program): uint32 {
                 let count: uint32 = 1;
                 while (link.needsParent) {
                     const parent = link.parent;
-                    if (parent === null || count > code.supportCount()) throw new Error("Invalid required parent");
+                    if (parent === null || count > code.supportCount()) {throw new Error("Invalid required parent");}
                     count += 1;
                     link = code.support(parent);
                 }
-                if (count > best) best = count;
+                if (count > best) {best = count;}
             }
         }
     }
@@ -101,8 +101,8 @@ export function sharedReturn(): boolean {
         let seen = new PairIndex();
         const at = i % 2 === 0 ? root : late;
         limits.find(points, facts, grant, at).append(ids, seen);
-        if (at === late && ids.count() !== 0) return false;
-        if (at === root && (ids.count() !== 1 || ids.at(0).position !== 0)) return false;
+        if (at === late && ids.count() !== 0) {return false;}
+        if (at === root && (ids.count() !== 1 || ids.at(0).position !== 0)) {return false;}
     }
     return true;
 }

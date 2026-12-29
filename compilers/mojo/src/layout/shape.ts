@@ -13,42 +13,42 @@ import { type Intrinsic, intrinsicBool, intrinsicBFloat16, intrinsicFloat16, int
 import { dispatched, scalar, scalarUnion } from "./union.js";
 
 export function nativeCount(program: Program, type: TypeId): uint32 | null {
-    if (!program.types.kind(type).same(kindStaticValue)) return null;
+    if (!program.types.kind(type).same(kindStaticValue)) {return null;}
     const value = program.types.staticValue(type);
     return value.kind.same(kindUInt32) ? value.bits.word3 : null;
 }
 
 export function numberKind(domain: NumericDomain): NumberName {
-    if (domain.same(domainInt8)) return numberInt8;
-    if (domain.same(domainInt16)) return numberInt16;
-    if (domain.same(domainInt32)) return numberInt32;
-    if (domain.same(domainInt64)) return numberInt64;
-    if (domain.same(domainInt128)) return numberInt128;
-    if (domain.same(domainUInt8)) return numberUInt8;
-    if (domain.same(domainUInt16)) return numberUInt16;
-    if (domain.same(domainUInt32)) return numberUInt32;
-    if (domain.same(domainUInt64)) return numberUInt64;
-    if (domain.same(domainUInt128)) return numberUInt128;
-    if (domain.same(domainFloat16)) return numberFloat16;
-    if (domain.same(domainBFloat16)) return numberBFloat16;
+    if (domain.same(domainInt8)) {return numberInt8;}
+    if (domain.same(domainInt16)) {return numberInt16;}
+    if (domain.same(domainInt32)) {return numberInt32;}
+    if (domain.same(domainInt64)) {return numberInt64;}
+    if (domain.same(domainInt128)) {return numberInt128;}
+    if (domain.same(domainUInt8)) {return numberUInt8;}
+    if (domain.same(domainUInt16)) {return numberUInt16;}
+    if (domain.same(domainUInt32)) {return numberUInt32;}
+    if (domain.same(domainUInt64)) {return numberUInt64;}
+    if (domain.same(domainUInt128)) {return numberUInt128;}
+    if (domain.same(domainFloat16)) {return numberFloat16;}
+    if (domain.same(domainBFloat16)) {return numberBFloat16;}
     return domain.same(domainFloat32) ? numberFloat32 : numberFloat64;
 }
 
 export function numberType(domain: NumericDomain): Intrinsic {
-    if (domain.same(domainInt32)) return intrinsicInt32;
-    if (domain.same(domainUInt32)) return intrinsicUInt32;
-    if (domain.same(domainInt64)) return intrinsicInt64;
-    if (domain.same(domainInt128)) return intrinsicInt128;
-    if (domain.same(domainUInt64)) return intrinsicUInt64;
-    if (domain.same(domainUInt128)) return intrinsicUInt128;
-    if (domain.same(domainFloat64)) return intrinsicFloat64;
-    if (domain.same(domainFloat16)) return intrinsicFloat16;
-    if (domain.same(domainBFloat16)) return intrinsicBFloat16;
-    if (domain.same(domainFloat32)) return intrinsicFloat32;
-    if (domain.same(domainInt8)) return intrinsicInt8;
-    if (domain.same(domainUInt8)) return intrinsicUInt8;
-    if (domain.same(domainInt16)) return intrinsicInt16;
-    if (domain.same(domainUInt16)) return intrinsicUInt16;
+    if (domain.same(domainInt32)) {return intrinsicInt32;}
+    if (domain.same(domainUInt32)) {return intrinsicUInt32;}
+    if (domain.same(domainInt64)) {return intrinsicInt64;}
+    if (domain.same(domainInt128)) {return intrinsicInt128;}
+    if (domain.same(domainUInt64)) {return intrinsicUInt64;}
+    if (domain.same(domainUInt128)) {return intrinsicUInt128;}
+    if (domain.same(domainFloat64)) {return intrinsicFloat64;}
+    if (domain.same(domainFloat16)) {return intrinsicFloat16;}
+    if (domain.same(domainBFloat16)) {return intrinsicBFloat16;}
+    if (domain.same(domainFloat32)) {return intrinsicFloat32;}
+    if (domain.same(domainInt8)) {return intrinsicInt8;}
+    if (domain.same(domainUInt8)) {return intrinsicUInt8;}
+    if (domain.same(domainInt16)) {return intrinsicInt16;}
+    if (domain.same(domainUInt16)) {return intrinsicUInt16;}
     throw new Error("Unknown number");
 }
 
@@ -56,12 +56,12 @@ export function numberType(domain: NumericDomain): Intrinsic {
 export function typeName(program: Program, type: TypeId): Intrinsic | RuntimeName | null {
     const kind = program.types.kind(type);
     const domain = numeric(kind);
-    if (domain !== null) return numberType(domain);
-    if (kind.same(kindBoolean)) return intrinsicBool;
-    if (kind.same(kindString)) return intrinsicString;
-    if (kind.same(kindChar)) return intrinsicUInt32;
-    if (kind.same(kindError)) return runtimeFailure;
-    if (kind.same(kindNever)) return intrinsicNever;
+    if (domain !== null) {return numberType(domain);}
+    if (kind.same(kindBoolean)) {return intrinsicBool;}
+    if (kind.same(kindString)) {return intrinsicString;}
+    if (kind.same(kindChar)) {return intrinsicUInt32;}
+    if (kind.same(kindError)) {return runtimeFailure;}
+    if (kind.same(kindNever)) {return intrinsicNever;}
     return kind.same(kindAbsence) || kind.same(kindVoid) ? intrinsicNoneType : null;
 }
 

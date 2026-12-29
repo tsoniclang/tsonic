@@ -68,7 +68,7 @@ test("each ambient module gets all names, and a library gives none", () => {
     api.useAmbient(project, "app", "k", "tsonic.json", 4, 7);
     const { rows } = api.wantedModules(project);
     assert.deepEqual(names(rows).map(([name]) => name), ["g", "k"]);
-    for (const row of rows) assert.deepEqual(row.names, ["int32", "now"]);
+    for (const row of rows) {assert.deepEqual(row.names, ["int32", "now"]);}
 });
 
 test("a place in the settings has no line", () => {
@@ -89,7 +89,7 @@ test("only a file for this target uses a name of a module for this target", () =
         openList(project);
         api.useAmbient(project, "app", "g", "tsonic.json", 3, 6);
         api.restrictModule(project, "lib", "g.ts");
-        if (restricted) api.restrictModule(project, "app", "a.ts");
+        if (restricted) {api.restrictModule(project, "app", "a.ts");}
         return check(project);
     };
     assert.notEqual(outcome(true).program, null);
@@ -150,7 +150,7 @@ function forwarded(order, source) {
         add(project, name + ".ts", pass, "lib");
         api.mapModule(project, "app", name, "lib", name + ".ts");
         api.useAmbient(project, "app", name, "tsonic.json", i * 10, i * 10 + name.length);
-        if (name.startsWith("only")) api.restrictModule(project, "lib", name + ".ts");
+        if (name.startsWith("only")) {api.restrictModule(project, "lib", name + ".ts");}
     });
     return check(project);
 }

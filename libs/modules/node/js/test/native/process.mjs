@@ -67,7 +67,7 @@ if (isMainThread) {
     const received = [];
     const stop = onWorkerMessage(handle, (payload, ports) => {
         const data = payload.text ?? payload.bytes;
-        if (typeof data === "string") received.push(data);
+        if (typeof data === "string") {received.push(data);}
         else {
             checkBytes(data);
             received.push("bytes");

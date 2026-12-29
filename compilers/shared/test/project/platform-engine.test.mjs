@@ -117,7 +117,7 @@ test("a handle in a shared class needs its own sharing promise", () => {
         api.addModule(p, "app", "platform.ts", Buffer.from(source));
         const result = api.checkSource(p);
         const details = JSON.stringify([result.issue, result.diagnostics, result.limit]);
-        if (accepted) assert.ok(result.program, details);
-        else assert.deepEqual(result.diagnostics.map(d => d.code), ["CAP03"], details);
+        if (accepted) {assert.ok(result.program, details);}
+        else {assert.deepEqual(result.diagnostics.map(d => d.code), ["CAP03"], details);}
     }
 });

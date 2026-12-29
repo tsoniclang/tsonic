@@ -16,7 +16,7 @@ function mojo(folder, words) {
 
 export function version(folder) {
     const { error, status, stdout } = mojo(folder, ["--version"]);
-    if (error !== undefined || status !== 0) return "";
+    if (error !== undefined || status !== 0) {return "";}
     return stdout.split(/\s+/).find(word => /^\d+\.\d+\./.test(word)) ?? "";
 }
 
@@ -24,15 +24,15 @@ export function searched(folder) { return [join(folder, environment, "lib/mojo")
 
 export function documentation(folder, path, beside) {
     const { error, status, stdout, stderr } = mojo(folder, ["doc", ...beside === "" ? [] : ["-I", beside], path]);
-    if (error !== undefined || status !== 0) throw new Error(error?.message ?? stderr.trim());
+    if (error !== undefined || status !== 0) {throw new Error(error?.message ?? stderr.trim());}
     return stdout;
 }
 
 export function contentOf(path) {
     const hash = createHash("sha256");
     const add = (at, name) => {
-        if (statSync(at).isDirectory()) for (const next of readdirSync(at).sort()) add(join(at, next), `${name}/${next}`);
-        else hash.update(`${name}\0`).update(readFileSync(at)).update("\0");
+        if (statSync(at).isDirectory()) {for (const next of readdirSync(at).sort()) {add(join(at, next), `${name}/${next}`);}}
+        else {hash.update(`${name}\0`).update(readFileSync(at)).update("\0");}
     };
     add(path, "");
     return hash.digest("hex");

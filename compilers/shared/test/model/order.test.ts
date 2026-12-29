@@ -33,7 +33,7 @@ test("seven keys combine package and module with stable equal keys", () => {
     const result = new OrderedPositions(keys.length, (first, second) => {
         const left = keys[first];
         const right = keys[second];
-        if (left === undefined || right === undefined) throw new RangeError("Out of range key");
+        if (left === undefined || right === undefined) {throw new RangeError("Out of range key");}
         return left.compare(right);
     });
     const expected = [2, 4, 1, 6, 3, 0, 5];
@@ -41,7 +41,7 @@ test("seven keys combine package and module with stable equal keys", () => {
     for (let ordinal = 0; ordinal < expected.length; ordinal += 1) {
         assert.equal(result.at(ordinal), expected[ordinal]);
     }
-    for (const [position, key] of snapshot.entries()) assert.equal(keys[position], key);
+    for (const [position, key] of snapshot.entries()) {assert.equal(keys[position], key);}
 });
 
 test("reverse ordering around powers of two uses independent descending order", () => {
@@ -49,7 +49,7 @@ test("reverse ordering around powers of two uses independent descending order", 
     for (const width of widths) {
         let comparisons = 0;
         const result = new OrderedPositions(width, (first, second) => {
-            if (first >= width || second >= width) throw new RangeError("Out of range comparison");
+            if (first >= width || second >= width) {throw new RangeError("Out of range comparison");}
             comparisons += 1;
             return second - first;
         });

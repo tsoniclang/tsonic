@@ -34,7 +34,7 @@ export async function* watchEventSequence(
     try {
         while (true) {
             const record = await reader.next();
-            if (record === null) return;
+            if (record === null) {return;}
             yield new WatchEvent(record.eventType(), record.filename());
         }
     } finally {

@@ -10,11 +10,11 @@ import { addWide, compareWide, lowWord, quotientWide, remainderWide, shiftLeftWi
 import { Literal, readLiteral } from "./literals.js";
 
 export function widthOf(domain: NumericDomain): uint32 {
-    if (domain.same(domainInt8) || domain.same(domainUInt8)) return 8;
-    if (domain.same(domainInt16) || domain.same(domainUInt16) || domain.same(domainFloat16) || domain.same(domainBFloat16)) return 16;
-    if (domain.same(domainInt32) || domain.same(domainUInt32) || domain.same(domainFloat32)) return 32;
-    if (domain.same(domainInt64) || domain.same(domainUInt64) || domain.same(domainFloat64)) return 64;
-    if (domain.same(domainInt128) || domain.same(domainUInt128)) return 128;
+    if (domain.same(domainInt8) || domain.same(domainUInt8)) {return 8;}
+    if (domain.same(domainInt16) || domain.same(domainUInt16) || domain.same(domainFloat16) || domain.same(domainBFloat16)) {return 16;}
+    if (domain.same(domainInt32) || domain.same(domainUInt32) || domain.same(domainFloat32)) {return 32;}
+    if (domain.same(domainInt64) || domain.same(domainUInt64) || domain.same(domainFloat64)) {return 64;}
+    if (domain.same(domainInt128) || domain.same(domainUInt128)) {return 128;}
     throw new Error("Missing numeric width");
 }
 
@@ -24,7 +24,7 @@ export function signedInteger(domain: NumericDomain): boolean {
 
 function biasedExponent(numerator: Wide, denominator: Wide, numeratorBits: uint32, bias: uint32): uint32 {
     const denominatorBits = wideLength(denominator);
-    if (numeratorBits + bias <= denominatorBits + 1) return 1;
+    if (numeratorBits + bias <= denominatorBits + 1) {return 1;}
     const upper = numeratorBits + bias - denominatorBits;
     const comparison = numeratorBits < denominatorBits
         ? compareWide(shiftLeftWide(numerator, denominatorBits - numeratorBits), denominator)
@@ -42,23 +42,23 @@ function roundEven(above: Wide, below: Wide, sticky: boolean, offset: Wide): Wid
 }
 
 export function fractionOf(domain: NumericDomain): uint32 {
-    if (domain.same(domainFloat16)) return 10;
-    if (domain.same(domainBFloat16)) return 7;
+    if (domain.same(domainFloat16)) {return 10;}
+    if (domain.same(domainBFloat16)) {return 7;}
     return domain.same(domainFloat32) ? 23 : 52;
 }
 
 export function biasOf(domain: NumericDomain): uint32 {
-    if (domain.same(domainFloat16)) return 15;
+    if (domain.same(domainFloat16)) {return 15;}
     return domain.same(domainFloat64) ? 1023 : 127;
 }
 
 // Expand a 16-bit encoding into the low word of a binary32 value. A bfloat16 uses its high half.
 export function widen16(bits: NumericBits, domain: NumericDomain): NumericBits {
-    if (domain.same(domainBFloat16)) return new NumericBits(0, 0, 0, bits.word3 << 16);
+    if (domain.same(domainBFloat16)) {return new NumericBits(0, 0, 0, bits.word3 << 16);}
     const sign = (bits.word3 & 0x8000) << 16;
     const power = (bits.word3 >> 10) & 31;
     let fraction = bits.word3 & 1023;
-    if (power === 0 && fraction === 0) return new NumericBits(0, 0, 0, sign);
+    if (power === 0 && fraction === 0) {return new NumericBits(0, 0, 0, sign);}
     let exponent: uint32 = power === 31 ? 255 : power + 112;
     if (power === 0) {
         exponent += 1;
@@ -84,8 +84,8 @@ export function narrow16(bits: NumericBits, domain: NumericDomain): NumericBits 
     if (exponent === 2047 && (top !== 0 || bits.word3 !== 0)) {
         return new NumericBits(0, 0, 0, sign | infinity | (one << (fraction - 1)));
     }
-    if (exponent > 1023 + bias) return new NumericBits(0, 0, 0, sign | infinity);
-    if (exponent + bias + fraction < 1023) return new NumericBits(0, 0, 0, sign);
+    if (exponent > 1023 + bias) {return new NumericBits(0, 0, 0, sign | infinity);}
+    if (exponent + bias + fraction < 1023) {return new NumericBits(0, 0, 0, sign);}
     const power: uint32 = exponent + bias > 1023 ? exponent + bias - 1023 : 1;
     const shift = 20 - fraction + power + 1023 - exponent - bias;
     const full = top | 0x10_0000;
@@ -103,15 +103,15 @@ export function floatBits(numerator: Wide, denominator: Wide, sticky: boolean, n
     const bias = biasOf(domain);
     const sign = negative ? shiftLeftWide(wideWord(1), width - 1) : wideWord(0);
     const numeratorBits = wideLength(numerator);
-    if (numeratorBits === 0) return wideBits(sign);
+    if (numeratorBits === 0) {return wideBits(sign);}
     const exponent = biasedExponent(numerator, denominator, numeratorBits, bias);
-    if (exponent > 2 * bias) return null;
+    if (exponent > 2 * bias) {return null;}
     const scale = fraction + bias;
     const offset = shiftLeftWide(wideWord(exponent - 1), fraction);
     const bits = scale > exponent ? roundEven(shiftLeftWide(numerator, scale - exponent), denominator, sticky, offset)
         : scale < exponent ? roundEven(numerator, shiftLeftWide(denominator, exponent - scale), sticky, offset)
         : roundEven(numerator, denominator, sticky, offset);
-    if (compareWide(bits, shiftLeftWide(wideWord(2 * bias + 1), fraction)) >= 0) return null;
+    if (compareWide(bits, shiftLeftWide(wideWord(2 * bias + 1), fraction)) >= 0) {return null;}
     return wideBits(addWide(sign, bits));
 }
 
@@ -120,11 +120,11 @@ export function encodeLiteral(value: Literal, negative: boolean, domain: Numeric
     if (floating(domain)) {
         return floatBits(value.numerator, value.denominator, value.sticky, negative, domain);
     }
-    if (value.floating) return null;
+    if (value.floating) {return null;}
     const signed = signedInteger(domain);
     const limit = shiftLeftWide(wideWord(1), signed ? width - 1 : width);
     if (negative && wideLength(value.numerator) !== 0) {
-        if (!signed || compareWide(value.numerator, limit) > 0) return null;
+        if (!signed || compareWide(value.numerator, limit) > 0) {return null;}
         return wideBits(subtractWide(shiftLeftWide(wideWord(1), width), value.numerator));
     }
     return compareWide(value.numerator, limit) < 0 ? wideBits(value.numerator) : null;
@@ -136,9 +136,9 @@ export function numberIn(source: SourceText, domain: NumericDomain): NumericBits
     let begin: uint32 = negative || source.hasScalar(0, 0x2b) ? 1 : 0;
     const real = floating(domain);
     const end = numberEnd(source, begin, real);
-    if (end === null || end !== source.length) return null;
+    if (end === null || end !== source.length) {return null;}
     // A zero in front of other digits would name another base.
-    while (!real && begin + 1 < end && source.hasScalar(begin, 0x30)) begin += 1;
+    while (!real && begin + 1 < end && source.hasScalar(begin, 0x30)) {begin += 1;}
     let value = new Literal(real);
     return readLiteral(value, source, begin, end) ? encodeLiteral(value, negative, domain) : null;
 }

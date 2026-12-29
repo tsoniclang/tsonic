@@ -12,7 +12,7 @@ function note(count: mut<Count>, by: uint32): null {
 }
 
 function text(count: mut<Count>, absent: boolean): string | null {
-    if (absent) return note(count, 3);
+    if (absent) {return note(count, 3);}
     return "text";
 }
 

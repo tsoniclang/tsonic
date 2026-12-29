@@ -29,7 +29,7 @@ export type Changed = (settings: SettingsSnapshot) => void;
 export function notify(list: Listeners<Notify>): boolean {
     let any = false;
     for (const item of list.snapshot()) {
-        if (item.value.id.load() === 0) continue;
+        if (item.value.id.load() === 0) {continue;}
         any = true;
         item.value.handler();
     }
@@ -68,9 +68,9 @@ export class Ping {
     }
 
     matches(bytes: uint8[]): boolean {
-        if (bytes.len() !== this.payload.len()) return false;
+        if (bytes.len() !== this.payload.len()) {return false;}
         for (let i: uint32 = 0; i < bytes.len(); i += 1) {
-            if (bytes[i] !== this.payload[i]) return false;
+            if (bytes[i] !== this.payload[i]) {return false;}
         }
         return true;
     }
@@ -137,7 +137,7 @@ export class Session {
 
     check(): void {
         let guard = this.failure.lock();
-        if (guard.value !== null) throw new Error(guard.value);
+        if (guard.value !== null) {throw new Error(guard.value);}
     }
 }
 
@@ -194,13 +194,13 @@ export class Stream {
 
     owner(): SessionPlatform {
         const live = this.session.upgrade();
-        if (live === null || live.value.closed.load()) throw new Error(prematureCloseMessage());
+        if (live === null || live.value.closed.load()) {throw new Error(prematureCloseMessage());}
         return move(live);
     }
 
     check(): void {
         let guard = this.failure.lock();
-        if (guard.value !== null) throw new Error(guard.value);
+        if (guard.value !== null) {throw new Error(guard.value);}
     }
 
     credit(count: uint32): void {
@@ -222,7 +222,7 @@ export class Stream {
     }
 
     finish(reason: string | null): void {
-        if (this.closed.load()) return;
+        if (this.closed.load()) {return;}
         this.closed.store(true);
         this.deadline.stop();
         if (reason !== null) {
@@ -245,7 +245,7 @@ export function openStream(owner: SessionPlatform, id: uint32, ended: boolean, t
 }
 
 export function reset(stream: StreamPlatform, code: uint32): void {
-    if (stream.value.closed.load()) return;
+    if (stream.value.closed.load()) {return;}
     const live = stream.value.owner();
     nativeReset(live.value.engine, stream.value.id, code);
     live.value.output.wake();
@@ -253,7 +253,7 @@ export function reset(stream: StreamPlatform, code: uint32): void {
 }
 
 export function destroySession(owner: SessionPlatform): void {
-    if (owner.value.closed.load()) return;
+    if (owner.value.closed.load()) {return;}
     owner.value.closed.store(true);
     owner.value.deadline.stop();
     owner.value.socket.close();
@@ -262,7 +262,7 @@ export function destroySession(owner: SessionPlatform): void {
         let guard = owner.value.active.lock();
         streams = replace(guard.value, new Map<uint32, StreamPlatform>());
     }
-    for (const entry of streams) entry.value.value.finish(prematureCloseMessage());
+    for (const entry of streams) {entry.value.value.finish(prematureCloseMessage());}
     owner.value.output.wake();
     owner.value.changed.wake();
     notify(owner.value.close);
@@ -272,9 +272,9 @@ export function setSessionTimeout(owner: SessionPlatform, delay: uint32): void {
     const weak = owner.downgrade();
     owner.value.deadline.set(delay, move((): void => {
         const live = weak.upgrade();
-        if (live === null || live.value.closed.load()) return;
+        if (live === null || live.value.closed.load()) {return;}
         const handled = notify(live.value.timeouts);
         const registry = live.value.registry.clone();
-        if (registry !== null && !notify(registry.value.timeouts) && !handled) destroySession(live);
+        if (registry !== null && !notify(registry.value.timeouts) && !handled) {destroySession(live);}
     }));
 }

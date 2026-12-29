@@ -38,7 +38,7 @@ function wordCount(link: mut<Link>, type: TypeId, device: boolean): Id<Type> {
     let arms = new IdList<Type>();
     for (let position: uint32 = 0; position < link.program.types.memberCount(type); position += 1) {
         const arm = link.program.types.member(type, position);
-        if (absence(link.program, arm)) continue;
+        if (absence(link.program, arm)) {continue;}
         const mapped = device ? link.gpu.forms.lookup(arm.position, 0) : null;
         arms.append(mapped === null ? armType(link, arm) : new Id<Type>(mapped));
     }
@@ -121,10 +121,10 @@ function lending(link: mut<Link>, type: TypeId): Method {
     let chain: If | null = null;
     for (let position = link.program.types.memberCount(type); position > 0; position -= 1) {
         const arm = link.program.types.member(type, position - 1);
-        if (absence(link.program, arm)) continue;
+        if (absence(link.program, arm)) {continue;}
         const words = own(link, "words");
         let place = stored(link, arm, words);
-        if (link.layout.boxes.has(arm)) place = method0(link.tree, place, "at");
+        if (link.layout.boxes.has(arm)) {place = method0(link.tree, place, "at");}
         const lent = lentSpot(link, new Spot(place, arm, ownedPassing), readPassing);
         const held = heldAs(link, arm, readPassing);
         const loan = holding(link, lent, held);
@@ -134,7 +134,7 @@ function lending(link: mut<Link>, type: TypeId): Method {
         const test = own(link, "tag");
         chain = onlyFor(link, arm, test, new Return(value), chain);
     }
-    if (chain !== null) add(link, statements, chain);
+    if (chain !== null) {add(link, statements, chain);}
     const from = link.plain(intrinsicRead);
     const name = link.runtime(wide ? runtimeWideLoan : runtimeUnionLoan);
     const result = typeOf1(link, name, from);
@@ -162,14 +162,14 @@ function copying(link: mut<Link>, type: TypeId, device: boolean): Method {
     let chain: If | null = null;
     for (let position = link.program.types.memberCount(type); !device && position > 0; position -= 1) {
         const arm = link.program.types.member(type, position - 1);
-        if (link.layout.bitsOnly(arm) || plainType(link.program, arm) || !link.program.copies(arm)) continue;
-        if (link.layout.boxes.has(arm)) throw new Error("A class cannot be copied, so no arm in a box can");
+        if (link.layout.bitsOnly(arm) || plainType(link.program, arm) || !link.program.copies(arm)) {continue;}
+        if (link.layout.boxes.has(arm)) {throw new Error("A class cannot be copied, so no arm in a box can");}
         const place = stored(link, arm, from);
         const value = method0(link.tree, place, "copy");
         const store = runtimeCall2(link, runtimePutarm, words, value);
         chain = onlyFor(link, arm, number, new Evaluate(store, true), chain);
     }
-    if (chain !== null) add(link, statements, chain);
+    if (chain !== null) {add(link, statements, chain);}
     const itself = link.plain(intrinsicSelf);
     let inputs = new IdList<Parameter>();
     inputs.append(link.tree.parameters.add(new Parameter(conventionNamed, given, itself)));
@@ -197,7 +197,7 @@ function copyingLoan(link: mut<Link>, type: TypeId): Method {
     let chain: If | null = null;
     for (let position = link.program.types.memberCount(type); position > 0; position -= 1) {
         const arm = link.program.types.member(type, position - 1);
-        if (absence(link.program, arm) || !link.program.copies(arm)) continue;
+        if (absence(link.program, arm) || !link.program.copies(arm)) {continue;}
         const inside = loanType(link, arm, false);
         const held = applied(link, wide ? runtimeLoanwide : runtimeLoanarm, inside, loan);
         const pointer = !loanForm(link.program, arm, false).whole;
@@ -211,7 +211,7 @@ function copyingLoan(link: mut<Link>, type: TypeId): Method {
         const store = runtimeCall2(link, runtimePutarm, words, value);
         chain = onlyFor(link, arm, number, new Evaluate(store, true), chain);
     }
-    if (chain !== null) add(link, statements, chain);
+    if (chain !== null) {add(link, statements, chain);}
     let inputs = new IdList<Parameter>();
     inputs.append(link.tree.parameters.add(new Parameter(conventionRead, given, form)));
     const written = routine(link, inputs, new Outcome(null, null), statements);
@@ -226,7 +226,7 @@ function endingArm(link: mut<Link>, type: TypeId, planned: boolean): Method {
     let chain: If | null = null;
     for (let position = link.program.types.memberCount(type); position > 0; position -= 1) {
         const arm = link.program.types.member(type, position - 1);
-        if (link.layout.bitsOnly(arm)) continue;
+        if (link.layout.bitsOnly(arm)) {continue;}
         const words = own(link, "words");
         let end: Statement = new Evaluate(words, false);
         if (link.layout.releasing.has(arm)) {
@@ -241,7 +241,7 @@ function endingArm(link: mut<Link>, type: TypeId, planned: boolean): Method {
         const tag = own(link, "tag");
         chain = onlyFor(link, arm, tag, end, chain);
     }
-    if (chain !== null) add(link, statements, chain);
+    if (chain !== null) {add(link, statements, chain);}
     const error = planned && link.layout.releasing.throws(type) ? link.runtimeType(runtimeFailure) : null;
     const written = routine(link, inputs, new Outcome(null, error), statements);
     return new Method(planned ? "release" : "__deinit__", conventionEnd, null, written);
@@ -251,8 +251,8 @@ function endingArm(link: mut<Link>, type: TypeId, planned: boolean): Method {
 export function writeUnion(link: mut<Link>, type: TypeId): void {
     const binding = link.struct(type);
     const read = link.names.structs.at(type).readName;
-    if (read !== null) return writeFieldChoice(link, type, binding, read);
-    if (!nativeChoice(link, type)) return variant(link, type, binding, false);
+    if (read !== null) {return writeFieldChoice(link, type, binding, read);}
+    if (!nativeChoice(link, type)) {return variant(link, type, binding, false);}
     const payload = choiceType(link, type);
     oneField(link, binding, "payload", payload);
 }

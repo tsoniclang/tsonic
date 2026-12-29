@@ -149,7 +149,7 @@ function impossible(link: mut<Link>, failure: Id<Type>, produces: boolean): void
         const message = text(link.tree, "A defect of the compiler: a value of an interface without a class");
         const stop = damaged(link, message);
         body.append(link.tree.addStatement(new Evaluate(stop, true)));
-    } else input(link, inputs, "value", type, false);
+    } else {input(link, inputs, "value", type, false);}
     const parameters = link.tree.parameters.run(inputs);
     const statements = link.tree.block(body);
     const outcome = new Outcome(produces ? type : null, produces ? failure : null);
@@ -207,5 +207,5 @@ export function writeFault(link: mut<Link>, plan: FailurePlan): void {
     impossible(link, failure, true);
     uncaught(link, failure);
     const host = link.names.functions.host;
-    if (host !== null) writeHost(link, host, plan, failure);
+    if (host !== null) {writeHost(link, host, plan, failure);}
 }

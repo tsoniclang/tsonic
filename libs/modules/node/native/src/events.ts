@@ -137,17 +137,17 @@ export class EventEmitter<T extends Clone> {
             id = guard.value.allocateId();
             exceeded = guard.value.errors.add(id, move(listener), false, false, this.max.load());
         }
-        if (exceeded) warn("error");
+        if (exceeded) {warn("error");}
         return makeSubscription<T>(state.downgrade(), null, move(id));
     }
 
     emit(event: string, value: T): boolean {
         const snapshot = ordinarySnapshot<T>(this.state, event);
-        if (snapshot === null) return false;
+        if (snapshot === null) {return false;}
         for (const entry of snapshot.value) {
             const registration: borrow<Entry<(value: T) => void>> = entry.value;
             if (registration.once) {
-                if (!registration.claim()) continue;
+                if (!registration.claim()) {continue;}
                 removeOrdinary<T>(this.state, event, registration.id.load());
             }
             registration.handler(value.clone());
@@ -157,8 +157,8 @@ export class EventEmitter<T extends Clone> {
 
     emitError(error: Error): boolean {
         const snapshot = errorSnapshot<T>(this.state);
-        if (snapshot.value.len() === 0) throw new Error(error.message);
-        for (const entry of snapshot.value) entry.value.handler(error);
+        if (snapshot.value.len() === 0) {throw new Error(error.message);}
+        for (const entry of snapshot.value) {entry.value.handler(error);}
         return true;
     }
 
@@ -179,7 +179,7 @@ export class EventEmitter<T extends Clone> {
                 errors = replace(guard.value.errors, new List<(value: Error) => void>());
             } else {
                 removed = guard.value.events.remove(event);
-                if (event === "error") errors = replace(guard.value.errors, new List<(value: Error) => void>());
+                if (event === "error") {errors = replace(guard.value.errors, new List<(value: Error) => void>());}
             }
         }
     }
@@ -204,7 +204,7 @@ export class EventEmitter<T extends Clone> {
         for (const entry of guard.value.events) {
             names.push(entry.key.clone());
         }
-        if (guard.value.errors.entries.len() > 0 && !guard.value.events.containsKey("error")) names.push("error");
+        if (guard.value.errors.entries.len() > 0 && !guard.value.events.containsKey("error")) {names.push("error");}
         return move(names);
     }
 
@@ -233,7 +233,7 @@ export class EventEmitter<T extends Clone> {
             }
             exceeded = guard.value.events[event].add(id, move(listener), once, first, this.max.load());
         }
-        if (exceeded) warn(event);
+        if (exceeded) {warn(event);}
         const name = event.clone();
         return makeSubscription<T>(state.downgrade(), move(name), move(id));
     }
@@ -243,7 +243,7 @@ function ordinarySnapshot<T extends Clone>(
     state: Rc<Mutex<EmitterState<T>>>, event: string
 ): Rc<Rc<Entry<(value: T) => void>>[]> | null {
     let guard = state.value.lock();
-    if (!guard.value.events.containsKey(event)) return null;
+    if (!guard.value.events.containsKey(event)) {return null;}
     return guard.value.events[event].snapshot();
 }
 
@@ -286,9 +286,9 @@ function removeOrdinary<T extends Clone>(
     let removed: Rc<Entry<(value: T) => void>> | null = null;
     {
         let guard = state.value.lock();
-        if (!guard.value.events.containsKey(event)) return;
+        if (!guard.value.events.containsKey(event)) {return;}
         removed = guard.value.events[event].remove(id);
-        if (guard.value.events[event].entries.len() === 0) guard.value.events.remove(event);
+        if (guard.value.events[event].entries.len() === 0) {guard.value.events.remove(event);}
     }
 }
 

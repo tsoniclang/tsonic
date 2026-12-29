@@ -57,9 +57,9 @@ export function describeLoans(client) {
     const types = client.createTypes();
     for (const { duty, array = false, trait = "", fields } of loanTypes) {
         client.addType(types, duty, array, trait);
-        for (const [type, content] of fields) client.addField(types, type, content);
+        for (const [type, content] of fields) {client.addField(types, type, content);}
     }
-    for (const [instance, rows] of Object.entries(promises)) for (const row of rows) client.addPromise(types, Number(instance), client.originPromise(...row));
+    for (const [instance, rows] of Object.entries(promises)) {for (const row of rows) {client.addPromise(types, Number(instance), client.originPromise(...row));}}
     return types;
 }
 
@@ -72,7 +72,7 @@ function addLoanSlot(context, kind, type, content, scope) {
 
 function loanKinds(splitting) {
     const kinds = [[int, "owned"], [pair, "owned"], [editor, "owned"], [view, "owned"], [guard, "owned"], [outer, "owned"], [int, "mut"], [int, "read"], [pair, "mut"], [editor, "mut"], [view, "read"]];
-    if (splitting) kinds.push([numbers, "owned"], [numbers, "mut"], [keeper, "owned"], [keeper, "owned"]);
+    if (splitting) {kinds.push([numbers, "owned"], [numbers, "mut"], [keeper, "owned"], [keeper, "owned"]);}
     return kinds;
 }
 
@@ -83,17 +83,17 @@ function places(context, view) {
     const visit = (place, [type, content], changes) => {
         found.push({ place, is: [type, content], changes });
         const inside = content === "owned" ? place : [...place, "*"], can = content === "owned" ? changes : content === "mut" && changes;
-        if (content !== "owned") found.push({ place: inside, is: [type, "owned"], changes: can });
-        if (!loanTypes[type].array) loanTypes[type].fields.forEach((field, position) => visit([...inside, position], field, can));
+        if (content !== "owned") {found.push({ place: inside, is: [type, "owned"], changes: can });}
+        if (!loanTypes[type].array) {loanTypes[type].fields.forEach((field, position) => visit([...inside, position], field, can));}
     };
-    for (const slot of view.names) visit([slot], [slots[slot].type, slots[slot].content ?? "owned"], true);
+    for (const slot of view.names) {visit([slot], [slots[slot].type, slots[slot].content ?? "owned"], true);}
     return found;
 }
 
 function lent(context, into, view, [type, content]) {
     const { pick } = context;
     const from = places(context, view).filter(row => row.is[1] === "owned" && row.is[0] === type && (content === "read" || row.changes));
-    if (from.length === 0) return null;
+    if (from.length === 0) {return null;}
     const to = addLoanSlot(context, "temporary", type, content, view.scope);
     into.push({ kind: "lend", to, from: pick(from).place, access: content });
     return to;
@@ -107,22 +107,22 @@ function makeValue(context, into, view, want, depth = 2) {
     const names = view.own.filter(slot => same([slots[slot].type, slots[slot].content ?? "owned"], want));
     if (content === "owned" && names.length !== 0 && type !== int && chance(35)) {
         const slot = pick(names), to = addLoanSlot(context, "temporary", type, content, view.scope);
-        for (const list of [view.own, view.names]) list.splice(list.indexOf(slot), 1);
+        for (const list of [view.own, view.names]) {list.splice(list.indexOf(slot), 1);}
         into.push({ kind: "move", to, from: [slot] });
         return to;
     }
     if (depth > 0 && makers.length !== 0 && (content === "owned" || chance(40))) {
         const instance = Number(pick(makers)), inputs = [];
-        for (const input of signatures[instance].inputs) inputs.push(makeValue(context, into, view, input, depth - 1));
+        for (const input of signatures[instance].inputs) {inputs.push(makeValue(context, into, view, input, depth - 1));}
         if (inputs.every(input => input !== null)) {
             const to = addLoanSlot(context, "temporary", type, content, view.scope);
             into.push({ kind: "call", to, instance, inputs });
             return to;
         }
-        for (const input of inputs) if (input !== null) into.push({ kind: "call", instance: 0, inputs: [input] });
+        for (const input of inputs) {if (input !== null) {into.push({ kind: "call", instance: 0, inputs: [input] });}}
         return content === "owned" ? null : lent(context, into, view, want);
     }
-    if (content !== "owned") return lent(context, into, view, want);
+    if (content !== "owned") {return lent(context, into, view, want);}
     if (type === int && chance(70)) {
         const from = places(context, view).filter(row => same(row.is, want));
         if (from.length !== 0) {
@@ -131,7 +131,7 @@ function makeValue(context, into, view, want, depth = 2) {
             return to;
         }
     }
-    if (type !== int && type !== pair && type !== numbers) return null;
+    if (type !== int && type !== pair && type !== numbers) {return null;}
     const to = addLoanSlot(context, "temporary", type, content, view.scope);
     into.push(type === int ? { kind: "set", to } : { kind: "call", to, instance: 0, inputs: [] });
     return to;
@@ -155,17 +155,17 @@ function split(context, into, view) {
     const { chance, pick, below } = context;
     const access = chance(70) ? "mut" : "read", kept = places(context, view).filter(row => row.is[0] === keeper && row.is[1] === "owned" && row.changes);
     const { to: from, refill } = kept.length !== 0 && chance(60) ? again(context, into, view, pick(kept).place, access) : { to: makeValue(context, into, view, [numbers, access]), refill: null };
-    if (from === null) return;
+    if (from === null) {return;}
     const at = addLoanSlot(context, "temporary", int, "owned", view.scope), halves = [0, 1].map(() => addLoanSlot(context, "temporary", numbers, access, view.scope));
     into.push({ kind: "set", to: at }, { kind: "split", from, at, first: halves[0], second: halves[1] });
-    if (chance(50)) halves.reverse();
+    if (chance(50)) {halves.reverse();}
     if (refill !== null) {
         const object = addLoanSlot(context, "temporary", keeper, "owned", view.scope);
         into.push({ kind: "call", to: object, instance: 10, inputs: [halves.pop()] }, { kind: "write", to: refill, value: object });
     }
     for (const half of halves) {
         const choice = below(access === "mut" ? 5 : 3), objects = places(context, view).filter(row => row.is[0] === keeper && row.is[1] === "owned" && row.changes);
-        if (choice === 0) into.push({ kind: "call", instance: 0, inputs: [half] });
+        if (choice === 0) {into.push({ kind: "call", instance: 0, inputs: [half] });}
         else if (choice === 1 || choice === 2 || (choice === 4 && objects.length === 0)) {
             const to = addLoanSlot(context, "local", numbers, access, view.scope);
             into.push({ kind: "write", to, value: half });
@@ -174,7 +174,7 @@ function split(context, into, view) {
         } else if (choice > 2) {
             const object = addLoanSlot(context, "temporary", keeper, "owned", view.scope), to = choice === 4 ? pick(objects).place : addLoanSlot(context, "local", keeper, "owned", view.scope);
             into.push({ kind: "call", to: object, instance: 10, inputs: [half] }, { kind: "write", to, value: object });
-            if (choice === 4) continue;
+            if (choice === 4) {continue;}
             view.names.push(to);
             view.own.push(to);
         }
@@ -201,7 +201,7 @@ function held(context, into, view) {
     const { chance, below, pick } = context;
     const made = chance(30) ? chest(context, into, view) : null;
     const all = places(context, view).filter(row => row.is[1] === "owned" && row.changes), targets = all.filter(row => row.is[0] === numbers || (row.is[0] === int && row.place.length > 1));
-    if (targets.length === 0) return;
+    if (targets.length === 0) {return;}
     const { place, is: [held] } = made === null ? pick(targets) : targets.find(row => key(row.place) === key(made)), older = [];
     const near = all.filter(row => row.place.every((step, i) => step === place[i]));
     const lend = () => {
@@ -215,19 +215,19 @@ function held(context, into, view) {
         }
         older.push(slot);
     };
-    for (let count = below(3); count > 0; count -= 1) lend();
+    for (let count = below(3); count > 0; count -= 1) {lend();}
     const pin = addLoanSlot(context, "temporary", held, "read", view.scope), at = addLoanSlot(context, "temporary", int, "owned", view.scope), index = chance(50) ? "@" + at : "#" + below(2);
     const use = () => into.push({ kind: "call", instance: 0, inputs: [older.pop()] });
     into.push({ kind: "pin", to: pin, from: place });
-    while (older.length !== 0 && chance(70)) use();
+    while (older.length !== 0 && chance(70)) {use();}
     if (chance(40)) {
         lend();
         use();
     }
     into.push({ kind: "set", to: at }, { kind: "unpin", from: pin });
-    if (older.length !== 0 && chance(30)) use();
+    if (older.length !== 0 && chance(30)) {use();}
     into.push({ kind: "set", to: held === numbers ? [...place, index] : place });
-    while (older.length !== 0) use();
+    while (older.length !== 0) {use();}
 }
 
 function statement(context, into, view) {
@@ -241,11 +241,11 @@ function statement(context, into, view) {
         return;
     }
     const choice = splitting && view.depth !== 0 && chance(25) ? 13 : view.depth === 0 ? below(guarded ? 12 : 10) : below(guarded ? 21 : 14);
-    if (choice > (view.depth === 0 ? 9 : 17)) leave(context, into, view);
-    else if (choice > 13) region(context, into, view);
+    if (choice > (view.depth === 0 ? 9 : 17)) {leave(context, into, view);}
+    else if (choice > 13) {region(context, into, view);}
     else if (choice < 4) {
         const want = pick(kinds), from = makeValue(context, into, view, want);
-        if (from === null) return;
+        if (from === null) {return;}
         const to = addLoanSlot(context, "local", want[0], want[1], view.scope);
         into.push({ kind: "write", to, value: from });
         view.names.push(to);
@@ -254,17 +254,17 @@ function statement(context, into, view) {
         const to = pick(places(context, view).filter(row => row.is[1] === "owned" && row.changes)), field = to.place.length > 1 && to.place.at(-1) !== "*";
         const base = field && places(context, view).find(row => key(row.place) === key(to.place.slice(0, -1)));
         const pin = field && chance(50) ? addLoanSlot(context, "temporary", base.is[0], "read", view.scope) : null;
-        if (pin !== null) into.push({ kind: "pin", to: pin, from: base.place });
+        if (pin !== null) {into.push({ kind: "pin", to: pin, from: base.place });}
         const from = makeValue(context, into, view, to.is);
-        if (pin !== null) into.push({ kind: "unpin", from: pin });
+        if (pin !== null) {into.push({ kind: "unpin", from: pin });}
         // Moving the value can have taken the place away.
-        if (from !== null && view.names.includes(to.place[0])) into.push({ kind: "write", to: to.place, value: from });
-        else if (from !== null) into.push({ kind: "call", instance: 0, inputs: [from] });
+        if (from !== null && view.names.includes(to.place[0])) {into.push({ kind: "write", to: to.place, value: from });}
+        else if (from !== null) {into.push({ kind: "call", instance: 0, inputs: [from] });}
     } else if (choice < 10) {
         const inputs = [makeValue(context, into, view, pick(kinds)), chance(50) ? makeValue(context, into, view, pick(kinds)) : null].filter(input => input !== null);
         into.push({ kind: "call", instance: 0, inputs });
-    } else if (choice < 12) into.push({ kind: "choose", test: makeValue(context, into, view, [int, "owned"]), yes: arm(context, view), no: chance(50) ? [] : arm(context, view) });
-    else if (choice === 12) into.push(...arm(context, view));
+    } else if (choice < 12) {into.push({ kind: "choose", test: makeValue(context, into, view, [int, "owned"]), yes: arm(context, view), no: chance(50) ? [] : arm(context, view) });}
+    else if (choice === 12) {into.push(...arm(context, view));}
     else {
         const mark = body.loops++, scope = body.scopes++, inside = { ...view, names: [...view.names], own: [], scope, depth: view.depth - 1 }, start = [];
         inside.loops = [...view.loops, mark];
@@ -276,7 +276,7 @@ function statement(context, into, view) {
 function block(context, view) {
     const { below } = context;
     const into = [];
-    for (let count = 1 + below(4); count > 0; count -= 1) statement(context, into, view);
+    for (let count = 1 + below(4); count > 0; count -= 1) {statement(context, into, view);}
     return into;
 }
 
@@ -301,16 +301,16 @@ function region(context, into, view) {
 
 function leave(context, into, view) {
     const { chance, pick } = context;
-    if (view.loops.length !== 0 && chance(40)) into.push({ kind: "break", mark: pick(view.loops) });
-    else if (chance(40)) into.push({ kind: "throw", error: makeValue(context, into, view, [int, "owned"]) });
-    else end(context, into, view);
+    if (view.loops.length !== 0 && chance(40)) {into.push({ kind: "break", mark: pick(view.loops) });}
+    else if (chance(40)) {into.push({ kind: "throw", error: makeValue(context, into, view, [int, "owned"]) });}
+    else {end(context, into, view);}
 }
 
 function end(context, into, view) {
     const { returns } = context;
     const from = returns ? makeValue(context, into, view, [int, "mut"]) : null;
-    if (returns && from === null) into.push({ kind: "throw", error: makeValue(context, into, view, [int, "owned"]) });
-    else if (from === null) into.push({ kind: "return" });
+    if (returns && from === null) {into.push({ kind: "throw", error: makeValue(context, into, view, [int, "owned"]) });}
+    else if (from === null) {into.push({ kind: "return" });}
     else {
         view.result.slot ??= addLoanSlot(context, "result", int, "mut", 0);
         into.push({ kind: "write", to: view.result.slot, value: from }, { kind: "return", value: view.result.slot });
@@ -323,7 +323,7 @@ export function generateLoans(random, guarded = false, splitting = false) {
     const below = count => random() % count, chance = percent => below(100) < percent, pick = items => items[below(items.length)];
     const returns = chance(35);
     const slots = [{ kind: "input", type: pair, content: "mut" }, { kind: "input", type: editor, content: "mut" }, { kind: "input", type: view }];
-    if (returns) slots.push({ kind: "result", type: int, content: "mut" });
+    if (returns) {slots.push({ kind: "result", type: int, content: "mut" });}
     const body = { slots, scopes: 1, loops: 0, operations: [] };
     const context = { returns, slots, body, guarded, splitting, below, chance, pick, kinds: loanKinds(splitting) };
     const root = { names: [0, 1, 2], own: [], scope: 0, depth: 2, loops: [], result: { slot: 3 } };

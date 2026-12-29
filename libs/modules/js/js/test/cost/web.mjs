@@ -9,14 +9,14 @@ export function bench(name) {
     if (name === "encode") {
         for (let i = 0; i < 1000; i++) {
             const bytes = encoder.encode(text);
-            if (bytes.length !== data.length || bytes[i] !== data[i]) throw new Error("encode");
+            if (bytes.length !== data.length || bytes[i] !== data[i]) {throw new Error("encode");}
             total += bytes.length;
         }
     } else if (name === "decode") {
         for (let i = 0; i < 1000; i++) {
-            if (decoder.decode(data) !== text) throw new Error("decode");
+            if (decoder.decode(data) !== text) {throw new Error("decode");}
             total++;
         }
-    } else throw new Error("unknown web case");
+    } else {throw new Error("unknown web case");}
     return [hrtime.bigint() - begin, total];
 }

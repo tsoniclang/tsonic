@@ -45,12 +45,12 @@ function follow(steps, start, state) {
         if (at === null) { state.odd = true; return null; }
         const [kind] = step;
         const region = state.regions.at(-1);
-        if ((["store", "leave"].includes(kind) || kind === "may" && region === undefined) && at.owed()) state.wrong = true;
+        if ((["store", "leave"].includes(kind) || kind === "may" && region === undefined) && at.owed()) {state.wrong = true;}
         if (at.vague && ["test", "end", "carry"].includes(kind)) { state.odd = true; return at; }
-        if (kind === "may" && region !== undefined) region.arrived = joined(region.arrived, at);
-        if (kind === "store") at = new Point(needs[step[1]], [step[1]]);
-        else if (kind === "leave") at = null;
-        else if (kind === "branch") at = joined(follow(step[1], at, state), follow(step[2], at, state));
+        if (kind === "may" && region !== undefined) {region.arrived = joined(region.arrived, at);}
+        if (kind === "store") {at = new Point(needs[step[1]], [step[1]]);}
+        else if (kind === "leave") {at = null;}
+        else if (kind === "branch") {at = joined(follow(step[1], at, state), follow(step[2], at, state));}
         else if (kind === "loop") {
             for (let size = -1; size !== at.size(); ) { size = at.size(); at = at.with(follow(step[1], at, state)); }
         } else if (kind === "region") {
@@ -62,17 +62,17 @@ function follow(steps, start, state) {
             if (caught === null) { state.odd = true; return at; }
             at = joined(end, follow(step[2], new Point(caught.need, caught.seen, caught.absent, true), state));
         } else if (kind !== "may") {
-            if (at.absent) state.wrong = true;
+            if (at.absent) {state.wrong = true;}
             if (kind === "test") {
                 const yes = at.only(arm => arm === step[1]), no = at.only(arm => arm !== step[1]);
                 if (yes.seen.size === 0 || no.seen.size === 0) { state.odd = true; return at; }
                 at = joined(follow(step[2], yes, state), follow(step[3], no, state));
             } else if (kind === "end" || kind === "settle") {
-                if (kind === "end" && (at.seen.size !== 1 || most(at.seen) !== 3)) state.odd = true;
+                if (kind === "end" && (at.seen.size !== 1 || most(at.seen) !== 3)) {state.odd = true;}
                 at = new Point(0, state.union, true);
-            } else if (kind === "change") at = new Point(most(state.union), state.union);
+            } else if (kind === "change") {at = new Point(most(state.union), state.union);}
             // A value whose type is one class is known by this type.
-            else at = new Point(at.seen.size === 1 && !state.whole ? most(at.seen) : at.need, state.union);
+            else {at = new Point(at.seen.size === 1 && !state.whole ? most(at.seen) : at.need, state.union);}
         }
     }
     return at;
@@ -84,16 +84,16 @@ function write(steps, place, used) {
     const block = inner => `{ ${write(inner, place, used)} }`, next = () => "c" + used.count++;
     return steps.map(step => {
         const [kind] = step;
-        if (kind === "store") return `${x} = ${values[step[1]]};`;
-        if (kind === "may") return [c => `may(${c});`, c => `if (${c}) late();`, c => `if (${c}) { const t = start(); }`][step[1]](next());
-        if (kind === "region") return `try ${block(step[1])} catch (e) ${block(step[2])}`;
-        if (kind === "leave") return "return;";
-        if (kind === "branch") return `if (${next()}) ${block(step[1])}${step[2].length === 0 ? "" : ` else ${block(step[2])}`}`;
+        if (kind === "store") {return `${x} = ${values[step[1]]};`;}
+        if (kind === "may") {return [c => `may(${c});`, c => `if (${c}) late();`, c => `if (${c}) { const t = start(); }`][step[1]](next());}
+        if (kind === "region") {return `try ${block(step[1])} catch (e) ${block(step[2])}`;}
+        if (kind === "leave") {return "return;";}
+        if (kind === "branch") {return `if (${next()}) ${block(step[1])}${step[2].length === 0 ? "" : ` else ${block(step[2])}`}`;}
         if (kind === "loop") { const c = next(); return `for (let i${c} = 0; ${c} && i${c} < 2; i${c} += 1) ${block(step[1])}`; }
-        if (kind === "test") return `if (${step[4] ? "!(" : ""}${testOf(step[1], x)}${step[4] ? ")" : ""}) ${block(step[4] ? step[3] : step[2])} else ${block(step[4] ? step[2] : step[3])}`;
-        if (kind === "end") return `move(${x}).end();`;
-        if (kind === "settle") return `settle(move(${x}));`;
-        if (kind === "change") return `change(${x});`;
+        if (kind === "test") {return `if (${step[4] ? "!(" : ""}${testOf(step[1], x)}${step[4] ? ")" : ""}) ${block(step[4] ? step[3] : step[2])} else ${block(step[4] ? step[2] : step[3])}`;}
+        if (kind === "end") {return `move(${x}).end();`;}
+        if (kind === "settle") {return `settle(move(${x}));`;}
+        if (kind === "change") {return `change(${x});`;}
         const y = "y" + used.count;
         used.count += 1;
         return `const ${y}: ${type} = move(${whole}); ${whole} = move(${y});`;
@@ -110,13 +110,13 @@ function steps(pick, union, kinds, depth) {
     const inner = () => steps(pick, union, kinds, depth - 1), arm = () => union[pick(union.length)];
     return Array.from({ length: pick(depth + 2) }, () => {
         const kind = kinds[pick(kinds.length)];
-        if (depth === 0 && ["branch", "loop", "test", "region"].includes(kind)) return ["store", arm()];
-        if (kind === "may") return ["may", pick(3)];
-        if (kind === "region") return ["region", [...inner(), ["may", pick(3)], ...inner()], inner()];
-        if (kind === "store") return ["store", arm()];
-        if (kind === "branch") return ["branch", inner(), pick(2) === 0 ? [] : inner()];
-        if (kind === "loop") return ["loop", inner()];
-        if (kind !== "test") return [kind];
+        if (depth === 0 && ["branch", "loop", "test", "region"].includes(kind)) {return ["store", arm()];}
+        if (kind === "may") {return ["may", pick(3)];}
+        if (kind === "region") {return ["region", [...inner(), ["may", pick(3)], ...inner()], inner()];}
+        if (kind === "store") {return ["store", arm()];}
+        if (kind === "branch") {return ["branch", inner(), pick(2) === 0 ? [] : inner()];}
+        if (kind === "loop") {return ["loop", inner()];}
+        if (kind !== "test") {return [kind];}
         const asked = arm(), ends = finished.includes(asked) && kinds.includes("end") && pick(3) !== 0;
         return ["test", asked, ends ? [["end"]] : inner(), inner(), pick(3) === 0];
     });
@@ -160,13 +160,13 @@ export function* programs(count, fixture) {
         const body = steps(pick, union, place.kinds, 2);
         const state = { wrong: false, odd: false, regions: [], union, whole: place.whole !== undefined };
         const end = follow(body, new Point(place.open ? 3 : needs[first], place.assigned ? [first] : union), state);
-        if (end !== null && (!place.stays && end.owed() || place.fails && end.absent)) state.wrong = true;
-        if (body.length === 0 || state.odd) continue;
+        if (end !== null && (!place.stays && end.owed() || place.fails && end.absent)) {state.wrong = true;}
+        if (body.length === 0 || state.odd) {continue;}
         const used = { count: 0 }, text = write(body, place, used);
-        if (place.fails) used.count += 1;
-        if (used.count > 5) continue;
+        if (place.fails) {used.count += 1;}
+        if (used.count > 5) {continue;}
         const source = [...lines(fixture), ...helpers(union), ...place.around(text, values[first], used.count, fixture), run(used.count)].join("\n");
-        if (seen.has(source)) continue;
+        if (seen.has(source)) {continue;}
         seen.add(source);
         made += 1;
         yield { name: `${place.id} / ${union.join(" | ")} / ${first} / ${text}`, source, wrong: state.wrong, ways: 1 << used.count };

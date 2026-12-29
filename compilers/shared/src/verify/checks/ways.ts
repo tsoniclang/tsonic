@@ -25,13 +25,13 @@ import { Suppliers } from "../effects/suppliers.js";
 export function waysOf(course: Course, reports: mut<Reports>): Ways | null {
     const fillers: borrow<Fillers> = course.fillers;
     const conditions = conditionsOf(course, fillers, reports);
-    if (conditions === null) return null;
+    if (conditions === null) {return null;}
     const suppliers = new Suppliers(course.body.rows, fillers);
     let fallible = new Fallible(course, suppliers);
     let rule = new Ownership(course, fallible, conditions, fillers, null);
     let walk = new Forward<Subject, State>(course.body, conditions, false);
     rule.begin(walk.facts);
-    if (!walk.run(course, rule, reports)) return null;
+    if (!walk.run(course, rule, reports)) {return null;}
     let ways = new Ways();
     for (let position: uint32 = 0; position < course.body.rows.operations.count(); position += 1) {
         const id = new Id<OperationRow>(position);
@@ -50,11 +50,11 @@ export function waysOf(course: Course, reports: mut<Reports>): Ways | null {
 // Both ids use the renumbered operations of the retained template. A
 // closed scope may lose failing exits or move its first one later.
 export function includesWay(template: Ways, id: OperationId, outcome: Outcome, endFails: boolean, exit: uint32): boolean {
-    if (id.position >= template.count()) return false;
-    if (!outcome.reached) return !outcome.fails && !outcome.completes && !endFails && exit === 0;
-    if (!template.reached(id)) return false;
-    if ((outcome.fails || endFails) && !template.fails(id)) return false;
-    if (outcome.completes && !template.completes(id)) return false;
+    if (id.position >= template.count()) {return false;}
+    if (!outcome.reached) {return !outcome.fails && !outcome.completes && !endFails && exit === 0;}
+    if (!template.reached(id)) {return false;}
+    if ((outcome.fails || endFails) && !template.fails(id)) {return false;}
+    if (outcome.completes && !template.completes(id)) {return false;}
     const first = template.exit(id);
     return exit === 0 || (first !== 0 && first <= exit);
 }
@@ -62,24 +62,24 @@ export function includesWay(template: Ways, id: OperationId, outcome: Outcome, e
 // Intervals end before their shared suffix. An arm of Select can fail
 // before the common continuation, even when the other arm is empty.
 function canFail(code: Verified, first: ActionId | null, after: ActionId | null): boolean {
-    if (first === null) return false;
+    if (first === null) {return false;}
     let pending = new IdList<Action>();
     let seen = new PairIndex();
     pending.append(first);
     while (pending.count() !== 0) {
         const id = pending.pop();
-        if (after !== null && after.same(id)) continue;
-        if (seen.insert(id.position, 0, 0) !== null) continue;
+        if (after !== null && after.same(id)) {continue;}
+        if (seen.insert(id.position, 0, 0) !== null) {continue;}
         const action = code.action(id);
-        if (is<Possible>(action.failure)) return true;
+        if (is<Possible>(action.failure)) {return true;}
         const then = action.then;
-        if (then !== null) pending.append(then);
+        if (then !== null) {pending.append(then);}
         const work = action.work;
-        if (!is<Select>(work)) continue;
+        if (!is<Select>(work)) {continue;}
         const yes = work.yes;
         const no = work.no;
-        if (yes !== null) pending.append(yes);
-        if (no !== null) pending.append(no);
+        if (yes !== null) {pending.append(yes);}
+        if (no !== null) {pending.append(no);}
     }
     return false;
 }
@@ -89,8 +89,8 @@ function leaving(code: Verified, start: StartId, operation: OperationId, exits: 
     for (let i: uint32 = 0; i < span.count; i += 1) {
         const row = code.exit(code.at(span, i));
         const known = exits.at(row.scope.position);
-        if (known !== 0 && known <= operation.position + 1) continue;
-        if (canFail(code, row.first, row.after)) exits.replace(row.scope.position, operation.position + 1);
+        if (known !== 0 && known <= operation.position + 1) {continue;}
+        if (canFail(code, row.first, row.after)) {exits.replace(row.scope.position, operation.position + 1);}
     }
 }
 
@@ -98,7 +98,7 @@ function leaving(code: Verified, start: StartId, operation: OperationId, exits: 
 // Derive end failures from the checked actions, never from the superset.
 export function checkWays(template: Ways, closed: Verified): boolean {
     const count = closed.body.rows.operations.count();
-    if (count !== template.count()) return false;
+    if (count !== template.count()) {return false;}
     let exits = zeros(closed.body.rows.scopes.count());
     for (let i: uint32 = 0; i < count; i += 1) {
         const id = new Id<OperationRow>(i);
@@ -107,16 +107,16 @@ export function checkWays(template: Ways, closed: Verified): boolean {
         for (let j: uint32 = 0; j < starts.count; j += 1) {
             const start = closed.at(starts, j);
             const answer = closed.answer(start);
-            if (!is<Possible>(answer)) continue;
+            if (!is<Possible>(answer)) {continue;}
             const site = closed.start(start).site;
             if (is<Replace | Shorten>(site)) {
-                if (canFail(closed, closed.route(answer.route).first, null)) ends = true;
-            } else leaving(closed, start, id, exits);
+                if (canFail(closed, closed.route(answer.route).first, null)) {ends = true;}
+            } else {leaving(closed, start, id, exits);}
         }
         const outcome = new Outcome(closed.reached(id), closed.fails(id), closed.completes(id));
         const row = closed.body.row(id).operation;
         const exit: uint32 = is<Scope>(row) ? exits.at(row.mark.position) : 0;
-        if (!includesWay(template, id, outcome, ends, exit)) return false;
+        if (!includesWay(template, id, outcome, ends, exit)) {return false;}
     }
     return true;
 }

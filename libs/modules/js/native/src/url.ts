@@ -90,14 +90,14 @@ export class URLSearchParams implements Clone {
 
     forEach(callback: (entry: URLSearchParamsEntry) => void): void {
         const items = this.entries();
-        for (const entry of items) callback(entry);
+        for (const entry of items) {callback(entry);}
     }
 
     entries(): URLSearchParamsEntry[] {
         let result: URLSearchParamsEntry[] = [];
         let guard = this.state.value.lock();
         result.reserve(guard.value.size());
-        for (const entry of guard.value.list) result.push(new URLSearchParamsEntry(entry.name, entry.value));
+        for (const entry of guard.value.list) {result.push(new URLSearchParamsEntry(entry.name, entry.value));}
         return move(result);
     }
 }
@@ -110,8 +110,8 @@ export class URL implements Address, Clone {
     }
 
     constructor(input: string, base: string | null) {
-        if (base === null) this.state = document(required(input, null));
-        else this.state = document(required(input, required(base, null)));
+        if (base === null) {this.state = document(required(input, null));}
+        else {this.state = document(required(input, required(base, null)));}
     }
 
     static canParse(input: string): boolean {
@@ -125,7 +125,7 @@ export class URL implements Address, Clone {
     static parse(input: string): URL | null {
         try { return new URL(input); }
         catch (error) {
-            if (error.message.startsWith("ERR_INVALID_URL:")) return null;
+            if (error.message.startsWith("ERR_INVALID_URL:")) {return null;}
             throw move(error);
         }
     }
@@ -133,7 +133,7 @@ export class URL implements Address, Clone {
     static parse(input: string, base: string): URL | null {
         try { return new URL(input, base); }
         catch (error) {
-            if (error.message.startsWith("ERR_INVALID_URL:")) return null;
+            if (error.message.startsWith("ERR_INVALID_URL:")) {return null;}
             throw move(error);
         }
     }

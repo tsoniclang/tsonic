@@ -24,19 +24,19 @@ export function nameCrossings(code: Verified, fillers: Fillers, names: mut<Uint3
 }
 
 function direct(code: Verified, fillers: Fillers, right: Support, names: mut<Uint32Vector>, kept: mut<Uint32Vector>): void {
-    if (right.grant === null || right.parent !== null) return;
+    if (right.grant === null || right.parent !== null) {return;}
     const grant = code.body.row(right.grant).operation;
-    if (!is<Borrow>(grant)) return;
+    if (!is<Borrow>(grant)) {return;}
     const holder = wholeSlot(code.body, right.at);
-    if (holder === null || code.body.slot(holder).content.owned()) return;
+    if (holder === null || code.body.slot(holder).content.owned()) {return;}
     const init = fillers.lent(holder);
-    if (init === null || !init.result.same(grant.result)) return;
+    if (init === null || !init.result.same(grant.result)) {return;}
     const place = code.body.place(grant.place);
     const root = place.root;
-    if (!is<Id<Slot>>(root) || !code.body.slot(root).content.owned()) return;
+    if (!is<Id<Slot>>(root) || !code.body.slot(root).content.owned()) {return;}
     for (let i: uint32 = 0; i < place.steps.count; i += 1) {
         const step = code.body.step(code.body.at(place.steps, i));
-        if (!is<FieldStep | ElementStep>(step)) return;
+        if (!is<FieldStep | ElementStep>(step)) {return;}
     }
     // Keep the original evaluations. The checked Bound runs at the borrow, never at a later use.
     for (let i: uint32 = 0; i < place.steps.count; i += 1) {

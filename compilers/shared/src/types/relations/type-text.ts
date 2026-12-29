@@ -42,9 +42,9 @@ export class TypeWriter<S extends TypeSource> {
     private value(this: mut<TypeWriter<S>>, value: Scalar): void {
         const logical = value.booleanValue();
         const domain = value.kind.domain();
-        if (logical !== null) this.text(logical ? "true" : "false");
-        else if (domain !== null) this.text(whole(value.bits, domain));
-        else throw new Error("Expected a static argument");
+        if (logical !== null) {this.text(logical ? "true" : "false");}
+        else if (domain !== null) {this.text(whole(value.bits, domain));}
+        else {throw new Error("Expected a static argument");}
     }
 
     private passed(this: mut<TypeWriter<S>>, source: S, type: TypeId, mode: PassingMode): void {
@@ -60,7 +60,7 @@ export class TypeWriter<S extends TypeSource> {
     private callable(this: mut<TypeWriter<S>>, source: S, type: TypeId): void {
         this.text("(");
         for (let slot: uint32 = 0; slot < source.types().parameterCount(type); slot += 1) {
-            if (slot !== 0) this.text(", ");
+            if (slot !== 0) {this.text(", ");}
             this.passed(source, source.types().parameterType(type, slot), source.types().parameterAccess(type, slot));
         }
         this.text(") => ");
@@ -90,13 +90,13 @@ export class TypeWriter<S extends TypeSource> {
                 continue;
             }
             const grouped = source.types().kind(alternative).same(kindCallable);
-            if (!first) this.text(" | ");
+            if (!first) {this.text(" | ");}
             first = false;
-            if (grouped) this.text("(");
+            if (grouped) {this.text("(");}
             this.type(source, alternative);
-            if (grouped) this.text(")");
+            if (grouped) {this.text(")");}
         }
-        if (absent) this.text(" | null");
+        if (absent) {this.text(" | null");}
     }
 
     // Each member can have the same part of what is left, whatever the order.
@@ -114,30 +114,30 @@ export class TypeWriter<S extends TypeSource> {
             }
             const grouped = types.kind(alternative).same(kindCallable);
             let member = new TypeWriter<S>(share, true);
-            if (grouped) member.text("(");
+            if (grouped) {member.text("(");}
             member.type(source, alternative);
-            if (grouped) member.text(")");
+            if (grouped) {member.text(")");}
             this.left -= share - member.left;
             appendRow(texts, member.result());
         }
         const order = new OrderedPositions(rowCount(texts), (left, right) => compareScalars(rowAt(texts, left), rowAt(texts, right)));
         for (let place: uint32 = 0; place < order.count(); place += 1) {
-            if (place !== 0) this.text(" | ");
+            if (place !== 0) {this.text(" | ");}
             this.text(rowAt(texts, order.at(place)));
         }
-        if (absent) this.text(" | null");
+        if (absent) {this.text(" | null");}
     }
 
     private record(this: mut<TypeWriter<S>>, source: S, type: TypeId): void {
         this.text("{ ");
         for (let position: uint32 = 0; position < source.types().argumentCount(type); position += 1) {
-            if (position !== 0) this.text(", ");
+            if (position !== 0) {this.text(", ");}
             this.text(source.types().fieldName(type, position));
             this.text(": ");
             const access = source.types().fieldAccess(type, position);
-            if (!access.owned()) this.text(access.mutable() ? "mut<" : "borrow<");
+            if (!access.owned()) {this.text(access.mutable() ? "mut<" : "borrow<");}
             this.type(source, source.types().argument(type, position));
-            if (!access.owned()) this.text(">");
+            if (!access.owned()) {this.text(">");}
         }
         this.text(" }");
     }
@@ -149,23 +149,23 @@ export class TypeWriter<S extends TypeSource> {
             this.text(slot === 0 ? "<" : ", ");
             this.type(source, source.types().argument(type, slot));
         }
-        if (count !== 0) this.text(">");
+        if (count !== 0) {this.text(">");}
     }
 
     // `int32[2][]` is an array of two lists. The outer brackets come first.
     private array(this: mut<TypeWriter<S>>, source: S, type: TypeId): void {
         const types: borrow<Types> = source.types();
         let element = type;
-        while (types.kind(element).same(kindArray) || types.kind(element).same(kindList)) element = types.argument(element, 0);
+        while (types.kind(element).same(kindArray) || types.kind(element).same(kindList)) {element = types.argument(element, 0);}
         const kind = types.kind(element);
         const grouped = kind.same(kindCallable) || kind.same(kindUnion) || types.at(element).contract !== null;
-        if (grouped) this.text("(");
+        if (grouped) {this.text("(");}
         this.type(source, element);
-        if (grouped) this.text(")");
+        if (grouped) {this.text(")");}
         let around = type;
         while (!around.same(element)) {
             this.text("[");
-            if (types.kind(around).same(kindArray)) this.type(source, types.argument(around, 1));
+            if (types.kind(around).same(kindArray)) {this.type(source, types.argument(around, 1));}
             this.text("]");
             around = types.argument(around, 0);
         }
@@ -180,13 +180,13 @@ export class TypeWriter<S extends TypeSource> {
         const contract = source.types().at(type).contract;
         if (contract !== null) {
             const callable = source.types().kind(contract.base).same(kindCallable);
-            if (contract.once) this.text("once<");
-            else if (callable) this.text("(");
+            if (contract.once) {this.text("once<");}
+            else if (callable) {this.text("(");}
             this.type(source, contract.base);
-            if (contract.once) this.text(">");
-            else if (callable) this.text(")");
-            if (contract.sends) this.text(" & Send");
-            if (contract.shares) this.text(" & Sync");
+            if (contract.once) {this.text(">");}
+            else if (callable) {this.text(")");}
+            if (contract.sends) {this.text(" & Send");}
+            if (contract.shares) {this.text(" & Sync");}
             return;
         }
         const shape = source.types().at(type).shape;
@@ -196,31 +196,31 @@ export class TypeWriter<S extends TypeSource> {
         }
         const kind = source.types().kind(type);
         const subject = kind.domain();
-        if (subject !== null) this.text(subject.name());
-        else if (kind.same(kindArray) || kind.same(kindList)) this.array(source, type);
-        else if (kind.library()) this.applied(source, kind.family().name(), type);
-        else if (kind.same(kindNominal) || kind.same(kindInterface)) this.applied(source, source.nameOf(source.types().nominalOwner(type)), type);
-        else if (kind.same(kindUnion)) this.union(source, type);
-        else if (kind.same(kindRecord)) this.record(source, type);
-        else if (kind.same(kindCallable)) this.callable(source, type);
+        if (subject !== null) {this.text(subject.name());}
+        else if (kind.same(kindArray) || kind.same(kindList)) {this.array(source, type);}
+        else if (kind.library()) {this.applied(source, kind.family().name(), type);}
+        else if (kind.same(kindNominal) || kind.same(kindInterface)) {this.applied(source, source.nameOf(source.types().nominalOwner(type)), type);}
+        else if (kind.same(kindUnion)) {this.union(source, type);}
+        else if (kind.same(kindRecord)) {this.record(source, type);}
+        else if (kind.same(kindCallable)) {this.callable(source, type);}
         else if (is<StaticCalculation>(shape)) {
             const member = source.types().calculations.declaration(shape.site);
-            if (member === null || shape.parameter !== null) this.text("local constant");
+            if (member === null || shape.parameter !== null) {this.text("local constant");}
             else {
                 this.text(source.nameOf(shape.declaration));
                 this.text(".");
                 this.text(source.nameOf(member));
             }
         }
-        else if (kind.same(kindStaticValue)) this.value(source.types().staticValue(type));
-        else if (kind.same(kindBoolean)) this.text("boolean");
-        else if (kind.same(kindChar)) this.text("char");
-        else if (kind.same(kindString)) this.text("string");
-        else if (kind.same(kindAbsence)) this.text("null");
-        else if (kind.same(kindNever)) this.text("never");
-        else if (kind.same(kindVoid)) this.text("void");
-        else if (kind.same(kindVariable)) this.text(source.nameOfParameter(source.types().variable(type)));
-        else this.text(typeName(kind));
+        else if (kind.same(kindStaticValue)) {this.value(source.types().staticValue(type));}
+        else if (kind.same(kindBoolean)) {this.text("boolean");}
+        else if (kind.same(kindChar)) {this.text("char");}
+        else if (kind.same(kindString)) {this.text("string");}
+        else if (kind.same(kindAbsence)) {this.text("null");}
+        else if (kind.same(kindNever)) {this.text("never");}
+        else if (kind.same(kindVoid)) {this.text("void");}
+        else if (kind.same(kindVariable)) {this.text(source.nameOfParameter(source.types().variable(type)));}
+        else {this.text(typeName(kind));}
     }
 }
 

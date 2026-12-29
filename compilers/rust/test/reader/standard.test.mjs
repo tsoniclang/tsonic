@@ -27,8 +27,8 @@ function compiler() {
     const home = join(process.env.RUSTUP_HOME ?? join(homedir(), ".rustup"), "toolchains");
     for (const path of new Set([root, join(home, release + "-" + host), join(home, "stable-" + host)])) {
         const source = join(path, "lib/rustlib/src/rust/library");
-        if (!existsSync(join(source, "std/src/lib.rs"))) continue;
-        if (read(join(path, "bin/rustc"), ["-vV"]) !== version) continue;
+        if (!existsSync(join(source, "std/src/lib.rs"))) {continue;}
+        if (read(join(path, "bin/rustc"), ["-vV"]) !== version) {continue;}
         return { bin, root, target, source };
     }
     assert.fail("Install matching rust-src for " + release);
@@ -40,9 +40,9 @@ function library(tool, name, mode) {
     const args = [join(source, name, "src/lib.rs"), "--sysroot", root, "--crate-name", name, "--edition=2024", "--target", target];
     if (name === "std") {
         args.push("-Zcrate-attr=feature(rustc_private)", "--cfg", "backtrace_in_libstd");
-        for (const dep of ["alloc", "cfg_if", "hashbrown", "std_detect", "rustc_demangle"]) args.push("--extern", dep);
+        for (const dep of ["alloc", "cfg_if", "hashbrown", "std_detect", "rustc_demangle"]) {args.push("--extern", dep);}
     }
-    if (mode === "expanded") return read(tool.bin, [...args, "--crate-type=lib", "-Zunpretty=expanded"], { env });
+    if (mode === "expanded") {return read(tool.bin, [...args, "--crate-type=lib", "-Zunpretty=expanded"], { env });}
     const work = mkdtempSync(join(tmpdir(), "rust-std-json-"));
     read(join(root, "bin/rustdoc"), [...args, "-Zunstable-options", "--output-format=json", "-o", work], { env });
     return JSON.parse(readFileSync(join(work, name + ".json"), "utf8"));
@@ -54,15 +54,15 @@ function additions(source) {
     let owner, pending = false;
     const names = [];
     for (const line of source.split("\n")) {
-        if (/^\s*impl\b/.test(line)) owner = /^\s*impl (\w+) \{$/.exec(line)?.[1];
+        if (/^\s*impl\b/.test(line)) {owner = /^\s*impl (\w+) \{$/.exec(line)?.[1];}
         if (line.trim() === "#[rustc_allow_incoherent_impl]") {
             assert.ok(owner && !pending, line);
             pending = true;
         }
-        if (!pending || !/^\s*pub\s/.test(line)) continue;
+        if (!pending || !/^\s*pub\s/.test(line)) {continue;}
         const name = /\bfn (\w+)/.exec(line)?.[1];
         assert.ok(name, line);
-        if (!/^f(?:16|32|64|128)$/.test(owner)) names.push(owner + "::" + name);
+        if (!/^f(?:16|32|64|128)$/.test(owner)) {names.push(owner + "::" + name);}
         pending = false;
     }
     assert.equal(pending, false);
@@ -80,10 +80,10 @@ function documented(doc) {
     const names = new Set();
     for (const row of Object.values(doc.index)) {
         const impl = row.inner.impl;
-        if (!impl || impl.trait || String(impl.for.resolved_path?.id) !== key) continue;
-        for (const child of impl.items) names.add(doc.index[child].name);
+        if (!impl || impl.trait || String(impl.for.resolved_path?.id) !== key) {continue;}
+        for (const child of impl.items) {names.add(doc.index[child].name);}
     }
-    for (const { name } of methods) assert.ok(!names.has(name), "Remove redundant supplemental row for " + name);
+    for (const { name } of methods) {assert.ok(!names.has(name), "Remove redundant supplemental row for " + name);}
     return names;
 }
 

@@ -33,32 +33,32 @@ export class ObjectValue {
     // The names of the fields in the order of a package manifest.
     names(): string[] {
         let result: string[] = [];
-        for (const entry of this.fields) result.add(entry.key);
+        for (const entry of this.fields) {result.add(entry.key);}
         return move(result);
     }
 
     // The text of a field. Empty without one.
     text(name: string): string {
-        if (!this.fields.has(name)) return "";
+        if (!this.fields.has(name)) {return "";}
         const value: borrow<Value> = this.fields[name];
         return is<TextValue>(value) ? value.text : "";
     }
 
     truth(name: string): boolean {
-        if (!this.fields.has(name)) return false;
+        if (!this.fields.has(name)) {return false;}
         const value: borrow<Value> = this.fields[name];
         return is<WordValue>(value) && value.text === "true";
     }
 
     object(name: string): borrow<ObjectValue | null, this> {
-        if (!this.fields.has(name)) return null;
+        if (!this.fields.has(name)) {return null;}
         const value: borrow<Value> = this.fields[name];
         return is<ObjectValue>(value) ? value : null;
     }
 
     // The items of a list. None without one.
     list(name: string): borrow<Value[], this> {
-        if (!this.fields.has(name)) return this.none;
+        if (!this.fields.has(name)) {return this.none;}
         const value: borrow<Value> = this.fields[name];
         return is<ListValue>(value) ? value.items : this.none;
     }
@@ -67,17 +67,17 @@ export class ObjectValue {
 export type Value = WordValue | TextValue | ListValue | ObjectValue;
 
 function hexDigit(code: uint32): uint32 {
-    if (code >= char("0").code && code <= char("9").code) return code - char("0").code;
-    if (code >= char("A").code && code <= char("F").code) return code - char("A").code + 10;
-    if (code >= char("a").code && code <= char("f").code) return code - char("a").code + 10;
+    if (code >= char("0").code && code <= char("9").code) {return code - char("0").code;}
+    if (code >= char("A").code && code <= char("F").code) {return code - char("A").code + 10;}
+    if (code >= char("a").code && code <= char("f").code) {return code - char("a").code + 10;}
     throw new Error("The text has a wrong escape.");
 }
 
 function escaped(code: uint32): uint32 {
-    if (code === char("b").code) return 8;
-    if (code === char("t").code) return 9;
-    if (code === char("n").code) return 10;
-    if (code === char("f").code) return 12;
+    if (code === char("b").code) {return 8;}
+    if (code === char("t").code) {return 9;}
+    if (code === char("n").code) {return 10;}
+    if (code === char("f").code) {return 12;}
     return code === char("r").code ? 13 : code;
 }
 
@@ -95,31 +95,31 @@ class Reader {
 
     private next(this: mut<Reader>): void {
         const after = this.at.next();
-        if (after === null) throw new Error("The text ends too early.");
+        if (after === null) {throw new Error("The text ends too early.");}
         this.at = after;
     }
 
     private stands(this: mut<Reader>, wanted: uint32): boolean {
-        while (this.code() === 32 || this.code() === 10 || this.code() === 13 || this.code() === 9) this.next();
+        while (this.code() === 32 || this.code() === 10 || this.code() === 13 || this.code() === 9) {this.next();}
         return this.code() === wanted;
     }
 
     private take(this: mut<Reader>, wanted: uint32): boolean {
-        if (!this.stands(wanted)) return false;
+        if (!this.stands(wanted)) {return false;}
         this.next();
         return true;
     }
 
     private expect(this: mut<Reader>, wanted: uint32): void {
-        if (!this.take(wanted)) throw new Error("The text is no JSON.");
+        if (!this.take(wanted)) {throw new Error("The text is no JSON.");}
     }
 
     value(this: mut<Reader>): Value {
-        if (this.stands(char("{").code)) return this.object();
-        if (this.stands(char("[").code)) return this.list();
-        if (this.stands(char("\"").code)) return new TextValue(this.quoted());
+        if (this.stands(char("{").code)) {return this.object();}
+        if (this.stands(char("[").code)) {return this.list();}
+        if (this.stands(char("\"").code)) {return new TextValue(this.quoted());}
         const from = this.at;
-        while (this.code() > 32 && this.code() !== char(",").code && this.code() !== char("]").code && this.code() !== char("}").code) this.next();
+        while (this.code() > 32 && this.code() !== char(",").code && this.code() !== char("]").code && this.code() !== char("}").code) {this.next();}
         return new WordValue(this.text.slice(from, this.at));
     }
 
@@ -132,13 +132,13 @@ class Reader {
             this.expect(char(":").code);
             const value = this.value();
             fields.set(name, move(value));
-            if (!this.stands(char("}").code)) this.expect(char(",").code);
+            if (!this.stands(char("}").code)) {this.expect(char(",").code);}
         }
         return new ObjectValue(move(fields));
     }
 
     private expectText(this: mut<Reader>): void {
-        if (!this.stands(char("\"").code)) throw new Error("The name of a field is a text.");
+        if (!this.stands(char("\"").code)) {throw new Error("The name of a field is a text.");}
     }
 
     private list(this: mut<Reader>): ListValue {
@@ -147,7 +147,7 @@ class Reader {
         while (!this.take(char("]").code)) {
             const value = this.value();
             items.add(move(value));
-            if (!this.stands(char("]").code)) this.expect(char(",").code);
+            if (!this.stands(char("]").code)) {this.expect(char(",").code);}
         }
         return new ListValue(move(items));
     }
@@ -176,7 +176,7 @@ class Reader {
     // The four digits after `\u`. The last one stays. A character above the first plane has two such escapes.
     private wide(this: mut<Reader>): uint32 {
         const high = this.four();
-        if (high < 0xd800 || high > 0xdbff) return high;
+        if (high < 0xd800 || high > 0xdbff) {return high;}
         this.next();
         this.next();
         return 0x10000 + (high - 0xd800) * 1024 + (this.four() - 0xdc00);
@@ -196,6 +196,6 @@ class Reader {
 export function jsonOf(text: string): ObjectValue {
     let reader = new Reader(text);
     const value = reader.value();
-    if (!is<ObjectValue>(value)) throw new Error("The text is no object.");
+    if (!is<ObjectValue>(value)) {throw new Error("The text is no object.");}
     return move(value);
 }

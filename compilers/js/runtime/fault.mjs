@@ -16,7 +16,7 @@ const codes = {
 };
 
 function detail(code) {
-    if (code === null || kinds === undefined) return null;
+    if (code === null || kinds === undefined) {return null;}
     const name = Object.hasOwn(codes, code) ? codes[code] : "Other";
     const tag = kinds[name] ?? kinds.Other;
     return tag === undefined ? null : { kind: { tag, value: {} }, nativeCode: code };
@@ -30,7 +30,7 @@ export function failureDetail(error) {
 
 export function claimFailure(base, key) {
     const report = base[key].report;
-    if (report.offered) return false;
+    if (report.offered) {return false;}
     report.offered = true;
     return true;
 }
@@ -39,7 +39,7 @@ export function claimFailure(base, key) {
 export const Failure = class Error extends globalThis.Error {
     constructor(text, place = "", options, code = null) {
         super(text, options);
-        if (makeReport !== undefined) this.report = makeReport(text, place, detail(code));
+        if (makeReport !== undefined) {this.report = makeReport(text, place, detail(code));}
     }
 };
 
@@ -67,16 +67,16 @@ export function order(operation, site, start, end) { fault("Order", "The end is 
 export function uncopied() { throw new Error("Internal error: this member of a union has no copy"); }
 
 export function code8(code, ...site) {
-    if (code > 0x7f) conversion(...site);
+    if (code > 0x7f) {conversion(...site);}
     return code;
 }
 
 export function code16(code, ...site) {
-    if (code > 0xffff) conversion(...site);
+    if (code > 0xffff) {conversion(...site);}
     return code;
 }
 
 export function character(code, ...site) {
-    if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) conversion(...site);
+    if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {conversion(...site);}
     return code;
 }

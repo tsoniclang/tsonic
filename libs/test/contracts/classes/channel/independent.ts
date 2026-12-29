@@ -6,7 +6,7 @@ class Mail<T> {
     private closed: boolean;
     constructor() { this.pending = null; this.closed = false; }
     send(this: mut<Mail<T>>, x: owned<T>): void {
-        if (this.closed || this.pending !== null) throw new Error("Unavailable");
+        if (this.closed || this.pending !== null) {throw new Error("Unavailable");}
         this.pending = { value: move(x) };
     }
     receive(this: mut<Mail<T>>): Item<T> | null { return replace(this.pending, null); }
@@ -17,5 +17,5 @@ export function main(): void {
     box.send(null);
     box.close();
     const msg = box.receive();
-    if (msg === null || msg.value !== null || box.receive() !== null) throw new Error("Drain");
+    if (msg === null || msg.value !== null || box.receive() !== null) {throw new Error("Drain");}
 }

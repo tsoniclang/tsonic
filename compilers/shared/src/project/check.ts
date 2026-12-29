@@ -28,15 +28,15 @@ function checkProgress(progress: owned<Progress>, input: ProjectInput): Outcome 
     progress.problems = null;
     let reports = move(progress.reports);
     progress.reports = null;
-    if (problems === null) throw new Error("The problems of this project have already been taken");
-    if (problems.stopped() || reports === null) return move(problems).issue();
+    if (problems === null) {throw new Error("The problems of this project have already been taken");}
+    if (problems.stopped() || reports === null) {return move(problems).issue();}
     reports.continueBytes(move(problems).takeBytes());
     return checkCollected(progress.collection, input, move(reports));
 }
 
 // A finding in a described module is no fault of the program. It says that the description is wrong.
 function fault(admitted: Admitted, syntax: Syntax, reports: Reports): InputIssue | null {
-    if (admitted.described.count() === 0 && admitted.wrappers === null) return null;
+    if (admitted.described.count() === 0 && admitted.wrappers === null) {return null;}
     for (let position: uint32 = 0; position < reports.findingCount(); position += 1) {
         const span = reports.spanAt(position);
         const key = span.key();
@@ -45,7 +45,7 @@ function fault(admitted: Admitted, syntax: Syntax, reports: Reports): InputIssue
             return InputIssue.inside(wrappers.registration, null, reports.codeAt(position).name);
         }
         for (let row: uint32 = 0; row < admitted.described.count(); row += 1) {
-            if (admitted.catalog.key(admitted.described.at(row)).compare(key) !== 0) continue;
+            if (admitted.catalog.key(admitted.described.at(row)).compare(key) !== 0) {continue;}
             const id = syntax.items.around(key, span.start());
             const item = id === null ? null : syntax.items.find(id);
             const native = item === null ? null : syntax.items.at(item).native;
@@ -56,28 +56,28 @@ function fault(admitted: Admitted, syntax: Syntax, reports: Reports): InputIssue
 }
 
 function checkCollected(collection: mut<Collection>, input: ProjectInput, reports: owned<Reports>): Outcome {
-    if (reports.stopped()) return move(reports).limit(collection.admitted.catalog);
+    if (reports.stopped()) {return move(reports).limit(collection.admitted.catalog);}
     let closure = new Closure();
     const items = collection.admitted.take();
     let syntax = collection.discovery.close(collection.admitted.catalog, collection.admitted.paths, closure, move(items), reports);
-    if (syntax === null) return move(reports).limit(collection.admitted.catalog);
+    if (syntax === null) {return move(reports).limit(collection.admitted.catalog);}
     const early = fault(collection.admitted, syntax, reports);
-    if (early !== null) return move(early);
+    if (early !== null) {return move(early);}
     const misplaced = placeItems(input, syntax);
-    if (misplaced !== null) return move(misplaced);
+    if (misplaced !== null) {return move(misplaced);}
     let bindings = bindProject(move(syntax), closure, reports);
-    if (bindings === null) return move(reports).limit(collection.admitted.catalog);
+    if (bindings === null) {return move(reports).limit(collection.admitted.catalog);}
     if (is<Syntax>(bindings)) {
         const issue = fault(collection.admitted, bindings, reports);
-        if (issue !== null) return move(issue);
+        if (issue !== null) {return move(issue);}
         return reports.rejection(new Places(bindings, input));
     }
     const roots = new Roots(input.application, closure.roots, input.drivers, collection.admitted.wrappers);
     const program = compile(bindings, roots, reports);
-    if (reports.stopped()) return move(reports).limit(collection.admitted.catalog);
+    if (reports.stopped()) {return move(reports).limit(collection.admitted.catalog);}
     const late = fault(collection.admitted, bindings.syntax(), reports);
-    if (late !== null) return move(late);
-    if (reports.hasErrors()) return reports.rejection(new Places(bindings.syntax(), input));
-    if (program === null) throw new Error("No program and no finding");
+    if (late !== null) {return move(late);}
+    if (reports.hasErrors()) {return reports.rejection(new Places(bindings.syntax(), input));}
+    if (program === null) {throw new Error("No program and no finding");}
     return move(program);
 }

@@ -10,7 +10,7 @@ export { readVolatile, writeVolatile } from "platform:volatile";
 const lastAddress: uint64 = 0xffff_ffff_ffff_ffff;
 
 function requireAddress(address: uint64): void {
-    if (address === 0) throw new Error("A mapped address cannot be zero");
+    if (address === 0) {throw new Error("A mapped address cannot be zero");}
 }
 
 attr(native({ requires: { text: "Supply a mapped address aligned for T and permitted for the intended access. Keep the mapping live and stationary through every use of the pointer and its derivatives." } }));
@@ -40,9 +40,9 @@ export class MappedRegion implements ThreadBound {
         if (offset > this.byteLength || byteSize<T>() > this.byteLength - offset) {
             throw new Error("Access outside the mapped region");
         }
-        if (offset > lastAddress - this.address) throw new Error("Mapped address overflow");
+        if (offset > lastAddress - this.address) {throw new Error("Mapped address overflow");}
         const start = this.address + offset;
-        if (start % byteAlignment<T>() !== 0) throw new Error("Misaligned mapped address");
+        if (start % byteAlignment<T>() !== 0) {throw new Error("Misaligned mapped address");}
         return unsafe(() => pointerAt<T>(start));
     }
 }
@@ -91,21 +91,21 @@ export class AllocatedList<T extends Plain, A extends Allocator<T>> {
     }
 
     reserve(this: mut<AllocatedList<T, A>>, additional: uint32): void {
-        if (additional > 4294967295 - this.length) throw new Error("The list is too large");
+        if (additional > 4294967295 - this.length) {throw new Error("The list is too large");}
         const count = this.length + additional;
-        if (count <= this.capacity) return;
+        if (count <= this.capacity) {return;}
         const next = this.allocator.allocate(count);
         const old = this.first;
         const size = this.capacity;
-        if (this.length !== 0) unsafe(() => copyPrefix<T>(next, old, this.length));
+        if (this.length !== 0) {unsafe(() => copyPrefix<T>(next, old, this.length));}
         this.first = next;
         this.capacity = count;
-        if (size !== 0) unsafe(() => this.allocator.release(old, size));
+        if (size !== 0) {unsafe(() => this.allocator.release(old, size));}
     }
 
     push(this: mut<AllocatedList<T, A>>, value: T): void {
         if (this.length === this.capacity) {
-            if (this.length === 4294967295) throw new Error("The list is too large");
+            if (this.length === 4294967295) {throw new Error("The list is too large");}
             const next: uint32 = this.capacity === 0 ? 1
                 : this.capacity > 2147483647 ? 4294967295 : this.capacity * 2;
             this.reserve(next - this.length);
@@ -120,12 +120,12 @@ export class AllocatedList<T extends Plain, A extends Allocator<T>> {
     }
 
     slice(this: mut<AllocatedList<T, A>>, start: uint32): mut<Slice<T>, this> {
-        if (start > this.length) throw new Error("Slice start exceeds list length");
+        if (start > this.length) {throw new Error("Slice start exceeds list length");}
         return unsafe(() => edit<T>(this.first, this.length)).slice(start);
     }
 
     pop(this: mut<AllocatedList<T, A>>): T | null {
-        if (this.length === 0) return null;
+        if (this.length === 0) {return null;}
         this.length -= 1;
         const last = unsafe(() => this.first.offset(int64(this.length)));
         return unsafe(() => last.read());
@@ -137,7 +137,7 @@ export class AllocatedList<T extends Plain, A extends Allocator<T>> {
 
     @drop
     close(this: mut<AllocatedList<T, A>>): void {
-        if (this.capacity !== 0) unsafe(() => this.allocator.release(this.first, this.capacity));
+        if (this.capacity !== 0) {unsafe(() => this.allocator.release(this.first, this.capacity));}
     }
 }
 

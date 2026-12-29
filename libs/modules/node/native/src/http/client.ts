@@ -77,10 +77,10 @@ export class ClientRequest implements WritableSink, StreamCompletion {
 }
 
 function methodName(method: string): string {
-    if (method.isEmpty()) return "GET";
+    if (method.isEmpty()) {return "GET";}
     let bytes: uint8[] = [];
     for (const c of method) {
-        if (!token(c.code)) throw new Error("ERR_INVALID_HTTP_TOKEN: Invalid HTTP method");
+        if (!token(c.code)) {throw new Error("ERR_INVALID_HTTP_TOKEN: Invalid HTTP method");}
         bytes.push(uint8(c.code >= 97 && c.code <= 122 ? c.code - 32 : c.code));
     }
     return fromBytes(bytes) ?? "";
@@ -88,8 +88,8 @@ function methodName(method: string): string {
 
 function hostHeader(remote: Destination): string {
     let host = remote.host;
-    if (host.find(":") !== null && !host.startsWith("[")) host = "[" + host + "]";
-    if (remote.port === uint16(80)) return host;
+    if (host.find(":") !== null && !host.startsWith("[")) {host = "[" + host + "]";}
+    if (remote.port === uint16(80)) {return host;}
     return `${host}:${remote.port}`;
 }
 
@@ -113,7 +113,7 @@ export function build(
     const method = methodName(options.method ?? "GET");
     const path = options.path ?? "/";
     for (const c of path) {
-        if (c.code <= 32 || c.code > 255) throw new Error("ERR_UNESCAPED_CHARACTERS: Request path contains unescaped characters");
+        if (c.code <= 32 || c.code > 255) {throw new Error("ERR_UNESCAPED_CHARACTERS: Request path contains unescaped characters");}
     }
     let headers = new Headers();
     if (supplied !== null) {
@@ -122,7 +122,7 @@ export function build(
             headers.setValues(name, supplied.getValues(name));
         }
     }
-    if ((options.setHost ?? true) && !headers.has("Host")) headers.set("Host", hostHeader(peer));
+    if ((options.setHost ?? true) && !headers.has("Host")) {headers.set("Host", hostHeader(peer));}
     if (!pool.value.keep && pool.value.limit === 4294967295 && !headers.has("Connection")) {
         headers.set("Connection", "close");
     }
@@ -130,16 +130,16 @@ export function build(
     const state = new Rc<Exchange>(new Exchange(move(lease), null));
     const writer = new Rc<Writer>(new Writer(state.clone(), method, path.isEmpty() ? "/" : path, move(headers), null));
     const client = new ClientRequest(new ClientRequestHandle(move(writer)));
-    if (options.timeout !== null) client.setTimeout(options.timeout);
+    if (options.timeout !== null) {client.setTimeout(options.timeout);}
     return move(client);
 }
 
 function buildRequest(options: RequestOptions, forceGet: boolean): ClientRequest {
-    if (options.protocol !== null) requirePlain(options.protocol.toLowercase());
-    if (options.protocol !== null && options.protocol !== "http:") throw new Error("ERR_INVALID_PROTOCOL: Expected http:");
+    if (options.protocol !== null) {requirePlain(options.protocol.toLowercase());}
+    if (options.protocol !== null && options.protocol !== "http:") {throw new Error("ERR_INVALID_PROTOCOL: Expected http:");}
     checkPort(options.port);
     let slot = new AgentSlot(defaultManager());
-    if (options.agent !== null) options.agent.select(slot);
+    if (options.agent !== null) {options.agent.select(slot);}
     const host = options.hostname.isEmpty() ? "localhost" : options.hostname;
     const peer = new Destination(host, uint16(options.port));
     const message = new Message(forceGet ? "GET" : options.method, options.path, options.timeout, options.setHost);
@@ -149,7 +149,7 @@ function buildRequest(options: RequestOptions, forceGet: boolean): ClientRequest
 function endpoint(text: string): Endpoint {
     const url = new URL(text);
     requirePlain(url.protocol());
-    if (url.protocol() !== "http:") throw new Error("ERR_INVALID_PROTOCOL: Incorrect request protocol");
+    if (url.protocol() !== "http:") {throw new Error("ERR_INVALID_PROTOCOL: Incorrect request protocol");}
     return new Endpoint(url);
 }
 

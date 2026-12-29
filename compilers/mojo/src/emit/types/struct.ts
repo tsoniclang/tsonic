@@ -39,9 +39,9 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
         const form = storage(link, type, logical) ?? contentType(link, field.type, field.content);
         rows.append(link.tree.fields.add(new StructField(fieldName(link.program, type, field.name), form)));
         const origin = field.origin;
-        if (origin === null) continue;
+        if (origin === null) {continue;}
         const old = link.program.attributes.find(origin, attrDeprecated);
-        if (old !== null) notes.append(link.tree.notes.add(new Deprecation(position, field.name, link.program.attributes.text(old))));
+        if (old !== null) {notes.append(link.tree.notes.add(new Deprecation(position, field.name, link.program.attributes.text(old))));}
     }
     link.inside = false;
     return move(rows);
@@ -50,7 +50,7 @@ function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>):
 // The object as the functions of the program take it, with the wildcards for its loans.
 function object(link: mut<Link>, type: TypeId): ExpressionId {
     const self = link.tree.expressions.add(receiver);
-    if (!readsLoans(link, type) && !changesLoans(link, type)) return self;
+    if (!readsLoans(link, type) && !changesLoans(link, type)) {return self;}
     const form = valueType(link, type);
     return applied(link, runtimePlaceas, form, self);
 }
@@ -60,7 +60,7 @@ function releasing(link: mut<Link>, type: TypeId): Method {
     let endings = new Endings();
     let inputs = new IdList<Parameter>();
     let loop: ExpressionId | null = null;
-    if (link.layout.releaseLooped(type)) loop = loopParameter(link, inputs);
+    if (link.layout.releaseLooped(type)) {loop = loopParameter(link, inputs);}
     const cleanup = link.program.cleanup(type);
     const hook = is<Cleanup>(cleanup) ? cleanup.hook : null;
     if (hook !== null && link.names.reached(hook)) {
@@ -72,7 +72,7 @@ function releasing(link: mut<Link>, type: TypeId): Method {
     for (let position = fieldRun(link.program, type).count; position > 0; position -= 1) {
         const field: Field = fieldAt(link.program, type, position - 1);
         const inside = field.type;
-        if (!field.content.owned() || !link.layout.releasing.has(inside)) continue;
+        if (!field.content.owned() || !link.layout.releasing.has(inside)) {continue;}
         const name = fieldName(link.program, type, field.name);
         endField(link, endings, name, inside, loop);
     }
@@ -137,8 +137,8 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
         members.append(contentType(link, row.type, row.content));
         const place = member(link.tree, object, fieldName(link.program, type, row.name));
         const stored = storedField(link, type, i, place, row.type);
-        if (is<PackedValue>(stored)) values.append(stored.value);
-        else values.append(row.content.owned() ? movedOut(link, row.type, place) : place);
+        if (is<PackedValue>(stored)) {values.append(stored.value);}
+        else {values.append(row.content.owned() ? movedOut(link, row.type, place) : place);}
     }
     let result = members.at(0);
     let value = values.at(0);
@@ -176,7 +176,7 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
     for (let i = link.names.methods.first(type); i !== 0; i = link.names.methods.after(i)) {
         const id = new Id<InstanceKey>(i - 1);
         const name = link.names.methods.name(id);
-        if (name === null) throw new Error("A selected method must have a name");
+        if (name === null) {throw new Error("A selected method must have a name");}
         const inputs = program.instance(id).signature.inputs;
         const access = program.input(program.at(inputs, 0)).content;
         const body = instanceBody(link, program, layout, id, new IdList<Parameter>());
@@ -208,11 +208,11 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
 
 function structLabels(link: mut<Link>, type: TypeId, notes: IdList<Deprecation>): StructLabels | null {
     const row = link.program.classLayout(type);
-    if (row === null) return null;
+    if (row === null) {return null;}
     const aligned = link.program.attributes.find(row.origin, attrAlign);
     const old = link.program.attributes.find(row.origin, attrDeprecated);
     const plan = link.program.packed(type);
-    if (plan === null && aligned === null && old === null && notes.count() === 0) return null;
+    if (plan === null && aligned === null && old === null && notes.count() === 0) {return null;}
     const alignment = plan !== null ? plan.alignment() : aligned === null ? null : link.program.attributes.alignment(aligned);
     const message = old === null ? null : link.program.attributes.text(old);
     return new StructLabels(alignment, message, link.tree.notes.run(notes));

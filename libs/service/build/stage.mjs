@@ -19,15 +19,15 @@ function checkProducer(source) {
     const expected = Object.entries(roots).flatMap(([path, names]) =>
         names.map(name => path.slice("src/".length) + ":" + name));
     const actual = manifest.exports.map(row => row.module + ":" + row.name);
-    if (!isDeepStrictEqual(actual.sort(), expected.sort())) throw Error("Wrong platform service selection");
+    if (!isDeepStrictEqual(actual.sort(), expected.sort())) {throw Error("Wrong platform service selection");}
 }
 
 function pair(source, system, archive) {
-    if (!/^lib[a-zA-Z0-9_]+\.a$/.test(archive)) throw Error("Invalid library name");
+    if (!/^lib[a-zA-Z0-9_]+\.a$/.test(archive)) {throw Error("Invalid library name");}
     const other = archive.slice(0, -2) + (system === "macos" ? ".dylib" : ".so");
     const expected = [archive, other];
     const directory = join(source, "lib", system);
-    if (!isDeepStrictEqual(readdirSync(directory).sort(), expected)) throw Error("Incomplete " + system + " service pair");
+    if (!isDeepStrictEqual(readdirSync(directory).sort(), expected)) {throw Error("Incomplete " + system + " service pair");}
     return expected.map(name => join("lib", system, name));
 }
 
@@ -42,17 +42,17 @@ function outputs(source) {
     const archives = config.archives.library;
     for (const system of systems) {
         const path = archives[system];
-        if (!path?.startsWith("lib/" + system + "/")) throw Error("Missing " + system + " archive");
+        if (!path?.startsWith("lib/" + system + "/")) {throw Error("Missing " + system + " archive");}
         files.push(...pair(source, system, path.slice(("lib/" + system + "/").length)));
     }
     for (const entry of readdirSync(join(source, "src"), { recursive: true, withFileTypes: true })) {
-        if (entry.isDirectory()) continue;
-        if (!entry.isFile() || !/\.ts$/.test(entry.name)) throw Error("Unexpected reader input " + entry.name);
+        if (entry.isDirectory()) {continue;}
+        if (!entry.isFile() || !/\.ts$/.test(entry.name)) {throw Error("Unexpected reader input " + entry.name);}
         files.push(relative(source, join(entry.parentPath, entry.name)));
     }
     files.push("tsonic.json");
     for (const path of files) {
-        if (!lstatSync(join(source, path)).isFile()) throw Error("Expected a regular service file " + path);
+        if (!lstatSync(join(source, path)).isFile()) {throw Error("Expected a regular service file " + path);}
     }
     return files;
 }
@@ -61,7 +61,7 @@ function place(source) {
     const directory = dirname(import.meta.dirname);
     const files = outputs(source);
     for (const path of ["src", "lib", "tsonic.json"]) {
-        if (lstatSync(join(directory, path), { throwIfNoEntry: false })) throw Error("Existing service output " + path);
+        if (lstatSync(join(directory, path), { throwIfNoEntry: false })) {throw Error("Existing service output " + path);}
     }
     for (const path of files) {
         const target = join(directory, path);

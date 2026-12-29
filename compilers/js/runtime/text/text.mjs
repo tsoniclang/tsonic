@@ -8,7 +8,7 @@ const tens = Array.from({ length: 23 }, (_, power) => Number("1e" + power));
 
 // The shortest digits that give the same float32 again, in the notation of JavaScript.
 export function showSingle(value) {
-    if (value === 0 || !Number.isFinite(value)) return showDouble(value);
+    if (value === 0 || !Number.isFinite(value)) {return showDouble(value);}
     const size = Math.abs(value);
     single[0] = size;
     // Below a power of two the next number is nearer than above it.
@@ -20,22 +20,22 @@ export function showSingle(value) {
             const scaled = places < 0 ? size / tens[-places] : size * tens[places], digits = Math.round(scaled);
             const near = places < 0 ? digits * tens[-places] : digits / tens[places];
             // Two texts are equally near, and they fit or are close to it.
-            if (Math.abs(scaled - digits) > 0.499999 && Math.abs(near - size) < (high - low) * 0.50001) break;
-            if (near === low || near === high) break;
-            if (near > low && near < high) return String(value < 0 ? -near : near);
+            if (Math.abs(scaled - digits) > 0.499999 && Math.abs(near - size) < (high - low) * 0.50001) {break;}
+            if (near === low || near === high) {break;}
+            if (near > low && near < high) {return String(value < 0 ? -near : near);}
         }
     }
     return showExactly(value, uneven, readSingle);
 }
 
 export function showHalf(value) {
-    if (value === 0 || !Number.isFinite(value)) return showDouble(value);
+    if (value === 0 || !Number.isFinite(value)) {return showDouble(value);}
     half[0] = value;
     return showExactly(value, (halfWord[0] & 1023) === 0, readHalf);
 }
 
 export function showBFloat(value) {
-    if (value === 0 || !Number.isFinite(value)) return showDouble(value);
+    if (value === 0 || !Number.isFinite(value)) {return showDouble(value);}
     return showExactly(value, (packBFloat(value) & 127) === 0, readBFloat);
 }
 
@@ -44,7 +44,7 @@ function nearest(value, digits) {
     const near = value.toExponential(digits);
     // In the middle between two texts with up to nine digits, a float32 that both of them mean has a fraction of at most 14 binary digits.
     // So 60 digits show all of it.
-    if (Number.isInteger(value) || !Number.isInteger(value * 16384)) return near;
+    if (Number.isInteger(value) || !Number.isInteger(value * 16384)) {return near;}
     // `toExponential` takes the larger one of the two.
     const all = value.toExponential(60), power = all.indexOf("e"), end = all.indexOf(".") + digits + (digits === 0 ? 0 : 1);
     const rest = all.slice(digits === 0 ? end + 1 : end, power);
@@ -54,12 +54,12 @@ function nearest(value, digits) {
 function showExactly(value, uneven, read) {
     for (let digits = 0; ; digits += 1) {
         const near = nearest(value, digits);
-        if (read(near) === value) return String(Number(near));
-        if (!uneven) continue;
+        if (read(near) === value) {return String(Number(near));}
+        if (!uneven) {continue;}
         // The nearest digits can be on the narrow side. Then the next ones above can fit.
         const [, sign, head, tail, exponent] = /^(-?)(\d)\.?(\d*)e([+-]\d+)$/.exec(near);
         const above = sign + (Number(head + tail) + 1) + "e" + (Number(exponent) - digits);
-        if (read(above) === value) return String(Number(above));
+        if (read(above) === value) {return String(Number(above));}
     }
 }
 
@@ -80,12 +80,12 @@ function stepBFloat(value, by) { return expandBFloat(packBFloat(value) + by); }
 // Rounding to binary64 can give the exact midpoint between consecutive values. Then the original digits decide.
 function rounded(text, round, next, largest, overflow) {
     const found = decimal.exec(text);
-    if (found === null) return null;
+    if (found === null) {return null;}
     const value = Number(text), near = round(value);
-    if (near === value) return Number.isFinite(near) ? near : null;
+    if (near === value) {return Number.isFinite(near) ? near : null;}
     const size = Math.abs(value), below = size < Math.abs(near) ? next(Math.abs(near), -1) : Math.abs(near);
     const above = below === largest ? overflow : next(below, 1);
-    if (size !== (below + above) / 2) return Number.isFinite(near) ? near : null;
+    if (size !== (below + above) / 2) {return Number.isFinite(near) ? near : null;}
     const side = compareDigits(found, size), result = side === 0 ? Math.abs(near) : side < 0 ? below : above;
     return result > largest ? null : value < 0 ? -result : result;
 }
@@ -102,6 +102,6 @@ function compareDigits([, , whole, fraction = "", exponent = "0"], value) {
     while (!Number.isInteger(value)) { value *= 2; shift += 1; }
     let other = BigInt(value);
     digits <<= BigInt(shift);
-    if (scale < 0) other *= 10n ** BigInt(-scale); else digits *= 10n ** BigInt(scale);
+    if (scale < 0) {other *= 10n ** BigInt(-scale);} else {digits *= 10n ** BigInt(scale);}
     return digits < other ? -1 : digits > other ? 1 : 0;
 }

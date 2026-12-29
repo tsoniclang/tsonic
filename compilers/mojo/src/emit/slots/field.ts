@@ -56,7 +56,7 @@ export class FrameFields {
     // The name of the field of a slot.
     slot(slot: SlotId): string {
         const position = this.slots.at(slot.position);
-        if (position === 0) throw new Error("A slot without a field");
+        if (position === 0) {throw new Error("A slot without a field");}
         return this.row(position - 1).name;
     }
 

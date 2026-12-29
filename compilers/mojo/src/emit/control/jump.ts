@@ -66,7 +66,7 @@ export class Jumps {
 
     private around(mark: LoopId): uint32 {
         let position: uint32 = 0;
-        while (!rowAt(this.loops, position).mark.same(mark)) position += 1;
+        while (!rowAt(this.loops, position).mark.same(mark)) {position += 1;}
         return position;
     }
 
@@ -75,7 +75,7 @@ export class Jumps {
 
     // `break`, also out of a loop further out.
     out(this: mut<Jumps>, frame: mut<Frame>, loop: LoopId): void {
-        if (this.innermost(loop)) return frame.statement(jumpBreak);
+        if (this.innermost(loop)) {return frame.statement(jumpBreak);}
         this.start(frame, loop, false);
     }
 
@@ -86,14 +86,14 @@ export class Jumps {
         let found: uint32 | null = null;
         for (let position: uint32 = 0; position < rowCount(this.rows); position += 1) {
             const row = rowAt(this.rows, position);
-            if (row.loop.same(loop) && row.again === again) found = position;
+            if (row.loop.same(loop) && row.again === again) {found = position;}
         }
         if (found === null) {
             found = rowCount(this.rows);
             const flag = frame.link.tree.bindings.add(new Binding(again ? "again" : "leave"));
             appendRow(this.rows, new Jump(loop, again, flag));
             this.open.append(1);
-        } else this.open.replace(found, 1);
+        } else {this.open.replace(found, 1);}
         const flag = reference(frame.link.tree, rowAt(this.rows, found).flag);
         const yes = truth(frame.link.tree, true);
         frame.statement(new Assign(flag, yes));
@@ -110,12 +110,12 @@ export class Jumps {
         let result = new IdList<Statement>();
         for (let position: uint32 = 0; position < rowCount(this.rows); position += 1) {
             const row = rowAt(this.rows, position);
-            if (!row.loop.same(loop)) continue;
+            if (!row.loop.same(loop)) {continue;}
             const type = frame.link.plain(intrinsicBool);
             const no = truth(frame.link.tree, false);
             result.append(frame.link.tree.addStatement(new Variable(row.flag, type, no)));
         }
-        for (let position: uint32 = 0; position < body.count(); position += 1) result.append(body.at(position));
+        for (let position: uint32 = 0; position < body.count(); position += 1) {result.append(body.at(position));}
         return move(result);
     }
 }

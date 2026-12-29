@@ -76,7 +76,7 @@ export class AbortSignal implements Clone {
     }
 
     throwIfAborted(): void {
-        if (!this.aborted()) return;
+        if (!this.aborted()) {return;}
         const text = this.reason();
         if (text === null || text === "") {
             throw new Error("AbortError");

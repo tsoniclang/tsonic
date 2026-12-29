@@ -20,5 +20,5 @@ function finish(session: owned<Session>, samples: uint32): void {
 
 export function record(stats: mut<Stats>, enabled: boolean, frames: uint32, channels: uint32): void {
     const session = new Session(stats);
-    if (enabled) finish(move(session), frames / channels);
+    if (enabled) {finish(move(session), frames / channels);}
 }

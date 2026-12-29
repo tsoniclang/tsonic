@@ -44,7 +44,7 @@ class Loop {
     take(id: uint64): Subscription | null {
         let guard = this.state.lock();
         const item = guard.value.waits.remove(id);
-        if (item === null) return null;
+        if (item === null) {return null;}
         guard.value.retire(item);
         return move(item);
     }
@@ -58,9 +58,9 @@ class Loop {
                 return;
             }
             frame = guard.value.frames.remove(id);
-            if (frame !== null) guard.value.forget(frame);
+            if (frame !== null) {guard.value.forget(frame);}
         }
-        if (frame !== null) frame.end();
+        if (frame !== null) {frame.end();}
     }
 
     private finish(frame: owned<Frame>, complete: boolean): void {
@@ -69,7 +69,7 @@ class Loop {
             let guard = this.state.lock();
             ending = guard.value.finish(move(frame), complete);
         }
-        if (ending !== null) ending.end();
+        if (ending !== null) {ending.end();}
     }
 
     dispatch(id: uint64): void {
@@ -77,7 +77,7 @@ class Loop {
         {
             let guard = this.state.lock();
             frame = guard.value.frames.remove(id);
-            if (frame !== null) guard.value.begin(id);
+            if (frame !== null) {guard.value.begin(id);}
         }
         if (frame !== null) {
             let complete = true;
@@ -86,12 +86,12 @@ class Loop {
             return;
         }
         let item = this.take(id);
-        if (item !== null) item.complete();
+        if (item !== null) {item.complete();}
     }
 
     micro(): Rc<Job> | null {
         let guard = this.state.lock();
-        if (!guard.value.microtasks.hasValue()) return null;
+        if (!guard.value.microtasks.hasValue()) {return null;}
         return guard.value.microtasks.take();
     }
 
@@ -100,7 +100,7 @@ class Loop {
         const time = now(false);
         let guard = this.state.lock();
         if (posts !== null) {
-            for (const id of posts) guard.value.admit(id);
+            for (const id of posts) {guard.value.admit(id);}
         }
         guard.value.due(time);
         return guard.value.depth();
@@ -117,7 +117,7 @@ class Loop {
             let guard = this.state.lock();
             question = guard.value.question(id);
         }
-        if (question === null) return false;
+        if (question === null) {return false;}
         try {
             const answer = question.value.ask();
             let guard = this.state.lock();
@@ -140,20 +140,20 @@ class Loop {
         let live = false;
         if (questions !== null) {
             for (const id of questions) {
-                if (this.ask(id)) live = true;
-                if (this.failed()) return 0;
+                if (this.ask(id)) {live = true;}
+                if (this.failed()) {return 0;}
             }
         }
         const time = now(false);
         let stalled: uint64 = 0;
         {
             let guard = this.state.lock();
-            if (revision !== guard.value.revision || guard.value.depth() !== 0 || guard.value.microtasks.hasValue()) return 0;
-            if (!live && !guard.value.live()) return null;
-            if (guard.value.producer()) return guard.value.timeout(time);
+            if (revision !== guard.value.revision || guard.value.depth() !== 0 || guard.value.microtasks.hasValue()) {return 0;}
+            if (!live && !guard.value.live()) {return null;}
+            if (guard.value.producer()) {return guard.value.timeout(time);}
             stalled = guard.value.claimant();
         }
-        if (this.port.pending()) return 0;
+        if (this.port.pending()) {return 0;}
         this.stop(stalled);
         throw new Error("No producer for a pending task");
     }
@@ -166,18 +166,18 @@ class Loop {
         {
             let guard = this.state.lock();
             task = guard.value.firstTask();
-            if (task === 0) pending = guard.value.firstWait();
+            if (task === 0) {pending = guard.value.firstWait();}
             if (task === 0 && pending === 0) {
                 const key = guard.value.firstHandler();
-                if (key !== 0) handler = guard.value.handlers.remove(key);
+                if (key !== 0) {handler = guard.value.handlers.remove(key);}
             }
         }
-        if (task !== 0) this.stop(task);
+        if (task !== 0) {this.stop(task);}
         else if (pending !== 0) {
             const item = this.take(pending);
-            if (item !== null) item.detach();
-        } else if (handler !== null) handler();
-        else return false;
+            if (item !== null) {item.detach();}
+        } else if (handler !== null) {handler();}
+        else {return false;}
         return true;
     }
 
@@ -187,7 +187,7 @@ class Loop {
             try {
                 const action = this.micro();
                 if (action !== null) {
-                    if (this.failed()) continue;
+                    if (this.failed()) {continue;}
                     notified = false;
                     try { action.value.invoke(); }
                     catch (error) { this.report(move(error), false); }
@@ -206,9 +206,9 @@ class Loop {
                         continue;
                     }
                     const delay = this.timeout();
-                    if (this.port.pending()) continue;
+                    if (this.port.pending()) {continue;}
                     if (delay !== null) {
-                        if (delay !== 0) wait(delay, 0);
+                        if (delay !== 0) {wait(delay, 0);}
                         continue;
                     }
                     if (!notified) {
@@ -218,8 +218,8 @@ class Loop {
                         continue;
                     }
                 }
-                if (this.retireOne()) continue;
-                if (this.port.retire(this.failed())) return;
+                if (this.retireOne()) {continue;}
+                if (this.port.retire(this.failed())) {return;}
             } catch (error) {
                 this.report(move(error), true);
             }
@@ -229,7 +229,7 @@ class Loop {
     drive(): int32 {
         {
             let guard = this.state.lock();
-            if (guard.value.started) throw new Error("Executor already started");
+            if (guard.value.started) {throw new Error("Executor already started");}
             guard.value.started = true;
         }
         this.drain();
@@ -245,7 +245,7 @@ class Loop {
             let guard = this.state.lock();
             finalError = replace(guard.value.failure, null);
         }
-        if (finalError !== null) throw move(finalError);
+        if (finalError !== null) {throw move(finalError);}
         return code;
     }
 }
@@ -276,7 +276,7 @@ export function current(): uint64 {
 export function worker(): void {
     const owner = slot<Loop>(executor, create);
     let guard = owner.value.state.lock();
-    if (guard.value.running === 0) throw new Error("No current frame");
+    if (guard.value.running === 0) {throw new Error("No current frame");}
     guard.value.awaitingPost = true;
 }
 
@@ -295,7 +295,7 @@ export function uncaught(error: owned<Error>): void {
 export function microtask(action: owned<Action>): void {
     const owner = slot<Loop>(executor, create);
     let guard = owner.value.state.lock();
-    if (guard.value.ended) throw new Error("Executor ended");
+    if (guard.value.ended) {throw new Error("Executor ended");}
     guard.value.microtasks.push(new Rc<Job>(new Job(move(action))));
 }
 
@@ -314,19 +314,19 @@ export function removeHandler(id: uint64): void {
         let guard = owner.value.state.lock();
         close = guard.value.handlers.remove(id);
     }
-    if (close !== null) close();
+    if (close !== null) {close();}
 }
 
 function signal(id: uint64, error: owned<Error | null>): void {
     const owner = slot<Loop>(executor, create);
     let guard = owner.value.state.lock();
-    if (guard.value.pending(id)) guard.value.signal(id, move(error));
+    if (guard.value.pending(id)) {guard.value.signal(id, move(error));}
 }
 
 export function cancel(id: uint64): void {
     const owner = slot<Loop>(executor, create);
     const item = owner.value.take(id);
-    if (item !== null) item.detach();
+    if (item !== null) {item.detach();}
 }
 
 function add(loop: Loop, item: owned<Subscription>, due: int64 | null): void {
@@ -339,7 +339,7 @@ export function subscribe(register: owned<Register>, detach: owned<Action>, refe
     const owner = slot<Loop>(executor, create);
     const id = owner.value.ticket();
     let question: Rc<Question> | null = null;
-    if (referenced !== null) question = new Rc<Question>(new Question(move(referenced)));
+    if (referenced !== null) {question = new Rc<Question>(new Question(move(referenced)));}
     const live = question === null;
     add(owner.value, new Subscription(id, move(deliver), move(detach), move(question), live), null);
     try {
@@ -362,7 +362,7 @@ export function timer(id: uint64, delay: uint32, referenced: boolean, deliver: o
     const owner = slot<Loop>(executor, create);
     const time = now(false);
     const nanos = int64(delay) * 1000000;
-    if (time > 9223372036854775807 - nanos) throw new Error("Timer deadline overflow");
+    if (time > 9223372036854775807 - nanos) {throw new Error("Timer deadline overflow");}
     add(owner.value, new Subscription(id, move(deliver), nothing, null, referenced), time + nanos);
 }
 
@@ -378,7 +378,7 @@ export function endMain(failure: owned<Error | null>): void {
     const owner = slot<Loop>(executor, create);
     let guard = owner.value.state.lock();
     guard.value.releaseMain();
-    if (failure !== null) guard.value.failure = move(failure);
+    if (failure !== null) {guard.value.failure = move(failure);}
 }
 
 export function run(): int32 {

@@ -59,7 +59,7 @@ test("joining text charges a step for each full 64 native units", () => {
             const limits = { ...input.limits, evaluationSteps };
             const result = api.checkSource(build(api, { ...input, limits }));
             assert.deepEqual(result.diagnostics.map(row => row.code), []);
-            if (result.program !== null) return true;
+            if (result.program !== null) {return true;}
             assert.equal(result.limit?.dimension, "evaluationSteps");
             return false;
         }
@@ -67,8 +67,8 @@ test("joining text charges a step for each full 64 native units", () => {
         assert.ok(fits(high));
         while (low + 1 < high) {
             const mid = (low + high) >>> 1;
-            if (fits(mid)) high = mid;
-            else low = mid;
+            if (fits(mid)) {high = mid;}
+            else {low = mid;}
         }
         return high;
     }
@@ -130,7 +130,7 @@ test("a compiler with texts in UTF-8 gives the same rows and the same program", 
     const all = process.env.EVERY_CASE !== undefined;
     for (const { name, content } of await readCases()) {
         const project = projectOf(content);
-        if (!all && !project.modules.some(row => wide.test(row.text)) && !wide.test(JSON.stringify(content.libraries ?? null))) continue;
+        if (!all && !project.modules.some(row => wide.test(row.text)) && !wide.test(JSON.stringify(content.libraries ?? null))) {continue;}
         count += 1;
         try {
             assert.deepEqual(outcome(other, project), outcome(host, project));

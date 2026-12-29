@@ -13,7 +13,7 @@ export async function compareWith(client, text) {
     const root = { instance: "app", module: "main.ts", bytes: Buffer.from(text), named: null };
     const program = accepted(client, await collect(client, false, [root], {}));
     const choices = client.createChoices(), entries = client.programEntries(program);
-    for (const [i] of entries.entries()) client.selectEntry(choices, i);
+    for (const [i] of entries.entries()) {client.selectEntry(choices, i);}
     const request = prepared(client, program, choices);
     const start = performance.now();
     const expected = entries.map((_, index) => evaluate(client, request, index));
@@ -28,7 +28,7 @@ export async function compareWith(client, text) {
 function evaluate(client, request, index) {
     const answer = client.evaluateEntry(request, index);
     const { name, steps, fault } = answer;
-    if (fault !== null) return { name, steps, value: "escaped: " + fault };
+    if (fault !== null) {return { name, steps, value: "escaped: " + fault };}
     const view = new DataView(new ArrayBuffer(8));
     function scalar(field, position = null) {
         const { word2: high, word3: low } = client.eventBits(answer, field, position);

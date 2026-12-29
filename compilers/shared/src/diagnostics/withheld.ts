@@ -18,7 +18,7 @@ export class Withheld {
             reports.withdraw(before, this.findings);
             return true;
         }
-        while (rowCount(this.findings) !== 0) if (!reports.report(popRow(this.findings))) return false;
+        while (rowCount(this.findings) !== 0) {if (!reports.report(popRow(this.findings))) {return false;}}
         return true;
     }
 }

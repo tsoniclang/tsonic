@@ -18,7 +18,7 @@ export function calibrate(sensor: Mutex<Reading>, degrees: float64): void {
 export function temperature(sensor: Mutex<Reading>): float64 | null {
     using guard = sensor.lock();
     const reading = guard.value;
-    if (reading === null) return null;
-    if (is<int32>(reading)) return float64(reading) / 100.0;
+    if (reading === null) {return null;}
+    if (is<int32>(reading)) {return float64(reading) / 100.0;}
     return reading;
 }

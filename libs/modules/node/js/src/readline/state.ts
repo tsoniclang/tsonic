@@ -27,7 +27,7 @@ export class Lines {
     count(): uint32 { return this.items.len() - this.first; }
 
     take(this: mut<Lines>): string | null {
-        if (this.count() === 0) return null;
+        if (this.count() === 0) {return null;}
         const line = replace(this.items[this.first], "");
         this.first += 1;
         return move(line);
@@ -56,12 +56,12 @@ export class Writer {
 }
 
 export function send(writer: owned<Rc<Writer>>, text: owned<string>, ended: Rc<Atomic<boolean>>): void {
-    if (text.isEmpty()) return;
+    if (text.isEmpty()) {return;}
     const queue = writer.value.queue.clone();
     {
         let guard = queue.value.lock();
         guard.value.entries.push(move(text));
-        if (guard.value.active) return;
+        if (guard.value.active) {return;}
         guard.value.active = true;
     }
     const finished = ended.clone();
@@ -72,7 +72,7 @@ export function send(writer: owned<Rc<Writer>>, text: owned<string>, ended: Rc<A
             guard.value.entries.clear();
             guard.value.active = false;
         }
-        if (finished.value.load() && (isPrematureClose(error.message) || error.message === destroyedMessage())) return;
+        if (finished.value.load() && (isPrematureClose(error.message) || error.message === destroyedMessage())) {return;}
         reportUncaught(error.message);
     }));
 }

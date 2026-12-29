@@ -41,9 +41,9 @@ function lower(program: Program, ending: Ending, target: MachineTarget, id: Oper
     if (is<ListAction>(op) && is<AppendOwned>(op.action)) {
         const body: borrow<Body> = ending.code.body;
         const call = body.row(id).operation;
-        if (!is<Call>(call)) return null;
+        if (!is<Call>(call)) {return null;}
         const source = body.taken(body.at(call.inputs, 2));
-        if (!is<Id<Slot>>(source)) return null;
+        if (!is<Id<Slot>>(source)) {return null;}
         kind = program.types.kind(body.slot(source).type);
     }
     const executor = policy !== 0 && layout.releaseExecutor(type) !== null;
@@ -59,7 +59,7 @@ export function machineValue(tree: mut<Tree>, target: MachineTarget, index: uint
     if (index === 0 && is<ErrorAction>(op) && is<NativeError>(op.action)) {
         return tree.expressions.add(new NativeField(value, 0, false));
     }
-    if (index !== 2 || !is<ListAction>(op)) return value;
+    if (index !== 2 || !is<ListAction>(op)) {return value;}
     if (is<Append>(op.action) || (is<Resize>(op.action) && op.clone === null)) {
         return tree.expressions.add(new Address(value, false, true));
     }
@@ -69,14 +69,14 @@ export function machineValue(tree: mut<Tree>, target: MachineTarget, index: uint
 export function machineCall(tree: mut<Tree>, ending: Ending, program: Program, id: OperationId,
     inputs: IdList<Expression>): Statement | null {
     const row = ending.code.body.row(id).operation;
-    if (!is<Call>(row)) return null;
+    if (!is<Call>(row)) {return null;}
     const target = row.target;
-    if (!is<MachineTarget>(target)) return null;
+    if (!is<MachineTarget>(target)) {return null;}
     const value = lower(program, ending, target, id, tree.expressions.run(inputs));
-    if (value === null) return null;
+    if (value === null) {return null;}
     const result = tree.expressions.add(value);
     const slot = row.result;
-    if (slot === null) return new Evaluate(result);
+    if (slot === null) {return new Evaluate(result);}
     const op = target.operation;
     if (is<ListAction>(op) && is<Pop>(op.action)) {
         const element = program.types.argument(target.type, 0);

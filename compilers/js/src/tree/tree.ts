@@ -64,13 +64,13 @@ export class Tree {
     // The number of a mark. The same mark twice in a row has one number.
     mark(this: mut<Tree>, mark: Mark): uint32 {
         const count = this.marks.count();
-        if (count === 0 || !this.marks.at(new Id<Mark>(count - 1)).same(mark)) this.marks.add(mark);
+        if (count === 0 || !this.marks.at(new Id<Mark>(count - 1)).same(mark)) {this.marks.add(mark);}
         return this.marks.count();
     }
 
     // What is added from now on has the mark with this number.
     from(this: mut<Tree>, number: uint32): void {
-        if (number === this.current) return;
+        if (number === this.current) {return;}
         this.ofExpressions.fill(this.expressions.count(), this.current);
         this.ofStatements.fill(this.statements.count(), this.current);
         this.current = number;

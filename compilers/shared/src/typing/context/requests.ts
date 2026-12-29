@@ -25,7 +25,7 @@ export class Range {
         while (rows.hasRequests && cursor > first) {
             cursor -= 1;
             const form = rows.expressions.at(rows.expressionAt(cursor)).meaning;
-            if (!is<Required>(form)) continue;
+            if (!is<Required>(form)) {continue;}
             skips.insert(form.first, 0, cursor);
             cursor = form.first;
         }
@@ -41,11 +41,11 @@ export class Range {
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
             const value = row.meaning;
-            if (!is<Read>(value) || rows.known.constant(rows.expressions, id) !== null) continue;
-            if (rows.known.deferred(rows.expressions, id) !== null) continue;
+            if (!is<Read>(value) || rows.known.constant(rows.expressions, id) !== null) {continue;}
+            if (rows.known.deferred(rows.expressions, id) !== null) {continue;}
             const origin = rows.known.reason(rows.expressions, value.local);
             // The initializer of a captured function alias belongs to the enclosing body.
-            if (origin === null && !is<Selected>(rows.known.localBody(rows.expressions, value.local))) continue;
+            if (origin === null && !is<Selected>(rows.known.localBody(rows.expressions, value.local))) {continue;}
             const related = origin === null ? row.node : rows.expressions.at(origin).node;
             reports.report(Finding.hinted(issueCONST03, site, syntax.span(related), runningValue));
             return false;
@@ -60,9 +60,9 @@ export function operandRows(rows: TypedRows, request: ExpressionId): Uint32Vecto
     let needed = zeros(request.position + 1);
     mark(needed, rows, request);
     for (let i = request.position; i > 0; i -= 1) {
-        if (needed.at(i - 1) === 0) continue;
+        if (needed.at(i - 1) === 0) {continue;}
         const source = rows.known.deferred(rows.expressions, rows.expressionAt(i - 1));
-        if (source !== null) mark(needed, rows, source);
+        if (source !== null) {mark(needed, rows, source);}
     }
     return move(needed);
 }
@@ -70,5 +70,5 @@ export function operandRows(rows: TypedRows, request: ExpressionId): Uint32Vecto
 function mark(needed: mut<Uint32Vector>, rows: TypedRows, request: ExpressionId): void {
     const form = rows.expressions.at(request).meaning;
     const first = is<Required>(form) ? form.first : request.position;
-    for (let i = first; i <= request.position; i += 1) needed.replace(i, 1);
+    for (let i = first; i <= request.position; i += 1) {needed.replace(i, 1);}
 }

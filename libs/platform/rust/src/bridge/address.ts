@@ -8,7 +8,7 @@ export function resolveHost(
     const addresses = lookup(host, port, family, datagram, flags);
     let result: AddressData[] = [];
     result.reserve(addresses.len());
-    for (const address of addresses) result.push(describe(address));
+    for (const address of addresses) {result.push(describe(address));}
     return move(result);
 }
 

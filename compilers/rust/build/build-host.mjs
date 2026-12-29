@@ -26,7 +26,7 @@ async function stage(libs, output, directory, { name, prefix, version }) {
     await mkdir(output, { recursive: true });
     await cp(join(origin, "src"), join(output, "src"), { recursive: true });
     if (directory === "host") {
-        if (pkg.dependencies?.["@tsonic/platform-rust"] !== version) throw Error("Host provider version mismatch");
+        if (pkg.dependencies?.["@tsonic/platform-rust"] !== version) {throw Error("Host provider version mismatch");}
         manifest.targets = { rust: { exports: { "src/fs.ts": ["rename"] }, hostService: "host:fs.rename" } };
     }
     await writeFile(join(output, "tsonic.json"), JSON.stringify(manifest));
@@ -64,8 +64,8 @@ panic = "unwind"
     run(process.execPath, [join(command, "out/js/start.mjs"), "build"], project);
     const manifest = await json(join(project, "out/rust/manifest.json"));
     if (manifest.start !== "lib.rs" || manifest.exports.length !== 1 || manifest.exports[0].symbol !== symbol)
-        throw Error("Missing the selected Rust service export " + symbol);
-    if (!manifest.files.includes("fault.rs")) throw Error("Missing checked host failure report");
+        {throw Error("Missing the selected Rust service export " + symbol);}
+    if (!manifest.files.includes("fault.rs")) {throw Error("Missing checked host failure report");}
     await copyFile(join(project, "out/rust/fault.rs"), join(packages, "rust/runtime/fault.rs"));
     run("cargo", ["build", "--offline", "--locked", "--release", "--lib"], project);
     const library = join(output, "libtsonic_host.a");
@@ -73,5 +73,5 @@ panic = "unwind"
     console.log(library);
 }
 
-if (process.argv.length !== 4) throw Error("Usage: node build/build-host.mjs LIBS FRESH_OUTPUT_DIRECTORY");
+if (process.argv.length !== 4) {throw Error("Usage: node build/build-host.mjs LIBS FRESH_OUTPUT_DIRECTORY");}
 await build(await realpath(process.argv[2]), resolve(process.argv[3]));

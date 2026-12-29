@@ -34,7 +34,7 @@ export function project(type: Type, output: boolean, nullable: uint32, names: Sp
 }
 
 export function annotated(type: Type, output: boolean, flags: mut<Nulls>, returned: boolean, names: Spellings): Form {
-    if (type.name === "*") throw new Error("Unmanaged pointer signature");
+    if (type.name === "*") {throw new Error("Unmanaged pointer signature");}
     const basic = scalar(type.name);
     const skip = type.name === "System.Nullable\u00601" || type.value && type.args.count === 0 ||
         !basic.isEmpty && basic !== "string";
@@ -54,7 +54,7 @@ export function taskProjection(name: string): boolean {
 }
 
 function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings): Form {
-    if (type.parameter) return new Form(type.name, "handle", true);
+    if (type.parameter) {return new Form(type.name, "handle", true);}
     const name = type.name;
     const basic = scalar(name);
     if (!basic.isEmpty) {

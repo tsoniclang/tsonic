@@ -21,7 +21,7 @@ export function placedTicket(failure: boolean, delayed: boolean): boolean {
     const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
     const choices = nesting(code, delayed ? late : ordered);
     const guard = choices.at(new Site(new Id<OperationRow>(5), 0));
-    if (guard === null || guard.producer.position !== 4 || !guard.here || guard.original !== null) return false;
+    if (guard === null || guard.producer.position !== 4 || !guard.here || guard.original !== null) {return false;}
     const awaitInput = choices.at(new Site(new Id<OperationRow>(11), 0));
     return (awaitInput === null || !awaitInput.here) && !choices.spares(new Id<OperationRow>(10))
         && choices.at(new Site(new Id<OperationRow>(5), 1)) === null;
@@ -37,20 +37,20 @@ export function ticketPrefixes(failure: boolean): boolean {
 
 function part(code: Verified, id: Id<OperationRow>): string {
     const op = code.body.row(id).operation;
-    if (is<ArrayBuild>(op)) return "build";
-    if (is<Join>(op)) return "join";
-    if (is<Copy>(op)) return "copy";
-    if (is<Borrow>(op)) return "borrow";
-    if (is<Move>(op)) return "move";
-    if (is<Widen>(op)) return "widen";
-    if (is<Choose>(op)) return "choose";
-    if (is<Write>(op)) return "write";
-    if (!is<Call>(op)) return "other";
+    if (is<ArrayBuild>(op)) {return "build";}
+    if (is<Join>(op)) {return "join";}
+    if (is<Copy>(op)) {return "copy";}
+    if (is<Borrow>(op)) {return "borrow";}
+    if (is<Move>(op)) {return "move";}
+    if (is<Widen>(op)) {return "widen";}
+    if (is<Choose>(op)) {return "choose";}
+    if (is<Write>(op)) {return "write";}
+    if (!is<Call>(op)) {return "other";}
     const target = op.target;
-    if (!is<MachineTarget>(target)) return "other";
+    if (!is<MachineTarget>(target)) {return "other";}
     const action = target.operation;
-    if (is<SliceAction>(action) && is<Part>(action.action)) return "part";
-    if (!is<ListAction>(action)) return "other";
+    if (is<SliceAction>(action) && is<Part>(action.action)) {return "part";}
+    if (!is<ListAction>(action)) {return "other";}
     return is<Push>(action.action) ? "push" : is<Append>(action.action) ? "append" : "other";
 }
 
@@ -59,17 +59,17 @@ export function constructionTrace(program: Program): string {
     let result = createText();
     for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
-        if (!is<Write>(code.body.row(id).operation)) continue;
+        if (!is<Write>(code.body.row(id).operation)) {continue;}
         const steps = code.prefix(id);
-        if (steps.count === 0) continue;
+        if (steps.count === 0) {continue;}
         appendText(result, "[");
         for (let j: uint32 = 0; j < steps.count; j += 1) {
             const row = code.prefixRow(code.at(steps, j));
             appendText(result, part(code, row.step));
-            if (row.canGive) appendText(result, "+");
+            if (row.canGive) {appendText(result, "+");}
             for (let k: uint32 = 0; k < row.sources.count; k += 1) {
                 const source = code.source(code.at(row.sources, k));
-                if (is<Arm>(source)) appendText(result, source.yes ? ":yes" : ":no");
+                if (is<Arm>(source)) {appendText(result, source.yes ? ":yes" : ":no");}
                 else {
                     appendText(result, ":");
                     appendText(result, part(code, source.step));
@@ -96,15 +96,15 @@ export function stores(program: Program): string {
     for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
         const op = code.body.row(id).operation;
-        if (!is<Write>(op)) continue;
+        if (!is<Write>(op)) {continue;}
         const root = code.body.place(op.place).root;
-        if (!is<Id<Slot>>(root)) continue;
+        if (!is<Id<Slot>>(root)) {continue;}
         const name = code.body.slot(root).name;
-        if (name === null || name.text === null || name.text !== "x") continue;
+        if (name === null || name.text === null || name.text !== "x") {continue;}
         const starts = code.starts(id);
         for (let j: uint32 = 0; j < starts.count; j += 1) {
             const start = code.at(starts, j);
-            if (!is<Replace>(code.start(start).site) || !is<Possible>(code.answer(start))) continue;
+            if (!is<Replace>(code.start(start).site) || !is<Possible>(code.answer(start))) {continue;}
             const prior = code.replaced(start);
             appendText(result, is<FirstStore>(prior) ? "F" : is<Occupied>(prior) ? "O" : "C");
         }
@@ -163,12 +163,12 @@ export function copyComparisons(size: uint32): uint32 {
         point = records.points.point(i, afterOperation, 0);
         records.points.edge(before, point, completedRoute, null);
     }
-    for (let i: uint32 = 0; i < size; i += 1) records.comparisons.ask(point, i + 2, 1, compareParent);
+    for (let i: uint32 = 0; i < size; i += 1) {records.comparisons.ask(point, i + 2, 1, compareParent);}
     solveComparisons(course, records);
     verifyComparisons(records.points, records.comparisons);
     for (let i: uint32 = 0; i < size; i += 1) {
         const id = records.comparisons.request(point, i + 2, 1, compareParent);
-        if (!records.comparisons.paired(id, i % 2, 1) || records.comparisons.paired(id, 1 - i % 2, 1)) return 0;
+        if (!records.comparisons.paired(id, i % 2, 1) || records.comparisons.paired(id, 1 - i % 2, 1)) {return 0;}
     }
     return records.comparisons.count();
 }
@@ -186,21 +186,21 @@ export function comparisonChain(count: uint32): boolean {
     }
     table.seed(last, 1);
     table.offer(last, 3, 4);
-    if (!table.solve() || !table.paired(first, 3, 4) || table.paired(first, 4, 3)) return false;
+    if (!table.solve() || !table.paired(first, 3, 4) || table.paired(first, 4, 3)) {return false;}
     for (let i: uint32 = 0; i < count; i += 1) {
-        if (!table.accounts(i, i + 7) || table.accounts(i, i + 8)) return false;
+        if (!table.accounts(i, i + 7) || table.accounts(i, i + 8)) {return false;}
     }
     table.reopen(last);
-    if (table.settledAt(0) || table.solve()) return false;
+    if (table.settledAt(0) || table.solve()) {return false;}
     table.exclude(last, 1, 0);
-    if (!table.solve() || table.paired(first, 3, 4)) return false;
+    if (!table.solve() || table.paired(first, 3, 4)) {return false;}
     const proof = table.exclusion(last, 1);
-    if (proof === null || proof !== 0) return false;
-    if (table.exclusion(first, 7) !== null) return false;
+    if (proof === null || proof !== 0) {return false;}
+    if (table.exclusion(first, 7) !== null) {return false;}
     table.reopen(first);
     table.seed(first, 6);
     table.offer(first, 4, 3);
-    if (table.solve()) return false;
+    if (table.solve()) {return false;}
     table.require(first, 7, last);
     return table.solve() && table.paired(first, 4, 3) && !table.paired(last, 4, 3);
 }
@@ -212,13 +212,13 @@ export function comparisonCycle(sameEdge: boolean): boolean {
     const c = table.ask(2, 3, 4, compareParent);
     table.require(a, 0, b);
     table.require(b, 1, a);
-    if (table.solve()) return false;
+    if (table.solve()) {return false;}
     table.seed(c, 2);
     table.offer(c, 4, 5);
-    if (table.solve()) return false;
+    if (table.solve()) {return false;}
     table.rename(b, sameEdge ? 1 : 3, c, 9, null);
-    if (!table.solve() || !table.paired(a, 9, 5) || table.paired(a, 4, 5)) return false;
-    if (!table.accounts(1, 1) || table.accounts(1, 3) === sameEdge) return false;
+    if (!table.solve() || !table.paired(a, 9, 5) || table.paired(a, 4, 5)) {return false;}
+    if (!table.accounts(1, 1) || table.accounts(1, 3) === sameEdge) {return false;}
     table.require(c, 4, a);
     return table.solve() && table.paired(c, 4, 5) && table.paired(c, 9, 5) && !table.paired(a, 4, 5);
 }
@@ -233,15 +233,15 @@ export function sameVisits(): boolean {
         const op = new Id<OperationRow>(i);
         full.before(op);
         local.before(op);
-        if (full.here !== local.here || full.points.incoming(full.here) !== 1) return false;
+        if (full.here !== local.here || full.points.incoming(full.here) !== 1) {return false;}
         full.finished(op);
         local.finished(op);
-        if (full.here !== local.here || full.points.incoming(full.here) !== 1) return false;
+        if (full.here !== local.here || full.points.incoming(full.here) !== 1) {return false;}
     }
-    if (full.points.count() !== 17 || local.points.count() !== 17) return false;
+    if (full.points.count() !== 17 || local.points.count() !== 17) {return false;}
     for (let i: uint32 = 0; i < 17; i += 1) {
-        if (full.points.phase(i) !== local.points.phase(i) || full.points.site(i) !== local.points.site(i)) return false;
-        if (full.points.frame(i) !== local.points.frame(i)) return false;
+        if (full.points.phase(i) !== local.points.phase(i) || full.points.site(i) !== local.points.site(i)) {return false;}
+        if (full.points.frame(i) !== local.points.frame(i)) {return false;}
     }
     const nested = local.points.point(7, beforeOperation, 1);
     return nested === 17 && local.points.point(7, beforeOperation, 0) === 15
@@ -327,15 +327,15 @@ export function distinctQuestions(): boolean {
     const parent = table.ask(7, 1, 1, compareParent);
     const access = table.ask(7, 1, 1, compareAccess);
     const retained = table.ask(7, 1, 1, compareRetained);
-    if (table.count() !== 4 || !table.ask(7, 1, 1, compareParent).same(parent)) return false;
+    if (table.count() !== 4 || !table.ask(7, 1, 1, compareParent).same(parent)) {return false;}
     table.exclude(transfer, 3, 1);
     table.exclude(parent, 3, 2);
-    if (table.solve()) return false;
+    if (table.solve()) {return false;}
     table.seed(access, 3);
     table.offer(access, 1, 1);
-    if (table.solve()) return false;
+    if (table.solve()) {return false;}
     table.exclude(retained, 3, 4);
-    if (!table.solve()) return false;
+    if (!table.solve()) {return false;}
     return table.request(7, 1, 1, compareTransfer).same(transfer) && table.request(7, 1, 1, compareParent).same(parent)
         && table.request(7, 1, 1, compareAccess).same(access) && table.request(7, 1, 1, compareRetained).same(retained)
         && table.paired(access, 1, 1) && !table.paired(transfer, 1, 1) && !table.paired(parent, 1, 1) && !table.paired(retained, 1, 1);
@@ -378,7 +378,7 @@ export function chargeEnd(budget: uint32, loss: boolean, part: boolean, changes:
         new EvaluationLimits(100, 100, 1000));
     let setup = new Reports(limits, new Counter(budgetWork, 10000));
     const conditions = conditionsOf(course, course.fillers, setup);
-    if (conditions === null) return false;
+    if (conditions === null) {return false;}
     const suppliers = new Suppliers(course.body.rows, course.fillers);
     let fallible = new Fallible(course, suppliers);
     let rule = new Ownership(course, fallible, conditions, course.fillers, null);
@@ -386,14 +386,14 @@ export function chargeEnd(budget: uint32, loss: boolean, part: boolean, changes:
     const slot = rule.records.subjects.slot(first);
     walk.facts.set(slot, full());
     walk.facts.set(rule.records.subjects.slot(second), full());
-    if (part) walk.facts.set(rule.records.subjects.field(slot, 0), empty());
+    if (part) {walk.facts.set(rule.records.subjects.field(slot, 0), empty());}
     const before = walk.facts.mark();
     let reports = new Reports(limits, new Counter(budgetWork, budget));
     const ok = loss ? rule.lose(walk.facts, scope, new Edge(end, wayFailed), first, reports)
         : rule.forget(walk.facts, scope, end, reports);
-    if (ok !== (changes !== 0) || ok === reports.stopped()) return false;
-    if (rule.records.returns.loses(end) !== (loss && ok)) return false;
-    if (ok && reports.spend(1)) return false;
+    if (ok !== (changes !== 0) || ok === reports.stopped()) {return false;}
+    if (rule.records.returns.loses(end) !== (loss && ok)) {return false;}
+    if (ok && reports.spend(1)) {return false;}
     return walk.facts.logged() === before + changes && walk.facts.mark() === before + changes;
 }
 
@@ -424,28 +424,28 @@ export function receiverOnFailure(fails: boolean): boolean {
         new EvaluationLimits(100, 100, 1000));
     let reports = new Reports(limits, new Counter(budgetWork, 10000));
     const conditions = conditionsOf(course, course.fillers, reports);
-    if (conditions === null) return false;
+    if (conditions === null) {return false;}
     const suppliers = new Suppliers(course.body.rows, course.fillers);
     let fallible = new Fallible(course, suppliers);
     let rule = new Ownership(course, fallible, conditions, course.fillers, null);
     let walk = new Forward<Subject, State>(body, conditions, true);
     rule.begin(walk.facts);
-    if (!walk.run(course, rule, reports) || reports.stopped() || rule.records.returns.loses(leave)) return false;
+    if (!walk.run(course, rule, reports) || reports.stopped() || rule.records.returns.loses(leave)) {return false;}
     let ended = false;
     let delivered = false;
     for (let i: uint32 = 0; i < rule.records.journal.count(); i += 1) {
         const row = rule.records.journal.at(i);
-        if (!is<Departure>(row) || !row.edge.operation.same(leave)) continue;
+        if (!is<Departure>(row) || !row.edge.operation.same(leave)) {continue;}
         const list = rule.records.lists.at(row.releases);
         const id = list.step;
-        if (id === null || list.rest === null || list.rest.position !== 0 || !row.scope.same(root)) return false;
+        if (id === null || list.rest === null || list.rest.position !== 0 || !row.scope.same(root)) {return false;}
         const step = rule.records.lists.step(id);
-        if (!is<OwnerStep>(step) || step.flagged) return false;
+        if (!is<OwnerStep>(step) || step.flagged) {return false;}
         if (row.edge.way.same(wayFailed)) {
-            if (ended || !step.subject.same(rule.records.subjects.slot(result))) return false;
+            if (ended || !step.subject.same(rule.records.subjects.slot(result))) {return false;}
             ended = true;
         } else {
-            if (delivered || !step.subject.same(rule.records.subjects.slot(input))) return false;
+            if (delivered || !step.subject.same(rule.records.subjects.slot(input))) {return false;}
             delivered = true;
         }
     }
@@ -461,20 +461,20 @@ import { Await } from "../../../src/core/operations/control.js";
 function selectedLoss(code: Verified, first: ActionId, result: Value): ActionId | null {
     const action = code.action(first);
     const select = action.work;
-    if (!is<Select>(select)) return first;
-    if (action.then !== null || select.no !== null || select.yes === null) return null;
+    if (!is<Select>(select)) {return first;}
+    if (action.then !== null || select.no !== null || select.yes === null) {return null;}
     const flag = code.flag(select.flag);
-    if (flag.start || flag.changes.count !== 2) return null;
+    if (flag.start || flag.changes.count !== 2) {return null;}
     let set = false;
     let clear = false;
     for (let i: uint32 = 0; i < flag.changes.count; i += 1) {
         const change = code.change(code.at(flag.changes, i));
         const at = change.at;
-        if (!is<Id<Action>>(at) || change.unless !== null) return null;
-        if (!change.value) clear = at.same(select.yes);
+        if (!is<Id<Action>>(at) || change.unless !== null) {return null;}
+        if (!change.value) {clear = at.same(select.yes);}
         else {
             const work = code.action(at).work;
-            if (!is<Install>(work)) return null;
+            if (!is<Install>(work)) {return null;}
             const place = code.body.place(work.place);
             set = is<Id<Slot>>(place.root) && place.root.same(result.slot) && place.steps.count === 0;
         }
@@ -490,21 +490,21 @@ export function lossAfterEnd(program: Program): boolean {
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
         const start = new Id<Start>(i);
         const answer = code.answer(start);
-        if (!is<Possible>(answer)) continue;
+        if (!is<Possible>(answer)) {continue;}
         const route = code.route(answer.route);
         const delivered = route.to;
-        if (!is<Caller>(delivered)) continue;
-        if (seen || !is<Value>(delivered.result) || route.first === null) return false;
+        if (!is<Caller>(delivered)) {continue;}
+        if (seen || !is<Value>(delivered.result) || route.first === null) {return false;}
         const end = code.action(route.first);
-        if (!is<RunEnd>(end.work) || end.then !== null || !is<Possible>(end.failure)) return false;
+        if (!is<RunEnd>(end.work) || end.then !== null || !is<Possible>(end.failure)) {return false;}
         const failed = code.route(end.failure.route);
-        if (!is<CallerError>(failed.to) || failed.first === null) return false;
+        if (!is<CallerError>(failed.to) || failed.first === null) {return false;}
         const selected = selectedLoss(code, failed.first, delivered.result);
-        if (selected === null) return false;
+        if (selected === null) {return false;}
         const loss = code.action(selected);
         const work = loss.work;
-        if (!is<Lose>(work) || !is<Value>(work.result) || !work.result.slot.same(delivered.result.slot)) return false;
-        if (loss.then !== null || (is<Possible>(loss.failure) && code.route(loss.failure.route).first !== null)) return false;
+        if (!is<Lose>(work) || !is<Value>(work.result) || !work.result.slot.same(delivered.result.slot)) {return false;}
+        if (loss.then !== null || (is<Possible>(loss.failure) && code.route(loss.failure.route).first !== null)) {return false;}
         seen = true;
     }
     return seen;
@@ -518,21 +518,21 @@ export function oneRange(program: Program): boolean {
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
         const id = new Id<Start>(i);
         const site = code.start(id).site;
-        if (!is<Shorten>(site)) continue;
+        if (!is<Shorten>(site)) {continue;}
         const answer = code.answer(id);
-        if (seen || !is<Possible>(answer)) return false;
+        if (seen || !is<Possible>(answer)) {return false;}
         const first = code.route(answer.route).first;
-        if (first === null) return false;
+        if (first === null) {return false;}
         const end = code.action(first);
         const work = end.work;
-        if (!is<EndRemaining>(work) || end.then !== null || !is<Possible>(end.failure)) return false;
+        if (!is<EndRemaining>(work) || end.then !== null || !is<Possible>(end.failure)) {return false;}
         const parts = code.remaining(work.parts);
         const call = code.body.row(site.call).operation;
-        if (!is<Call>(call) || !is<Range>(parts.live) || !parts.live.bounds.same(site.call)) return false;
+        if (!is<Call>(call) || !is<Range>(parts.live) || !parts.live.bounds.same(site.call)) {return false;}
         const receiver = code.body.taken(code.body.at(call.inputs, 0));
-        if (!is<Id<Slot>>(receiver) || !parts.source.same(receiver) || !parts.order.same(descendingIndex)) return false;
+        if (!is<Id<Slot>>(receiver) || !parts.source.same(receiver) || !parts.order.same(descendingIndex)) {return false;}
         const failed = code.route(end.failure.route);
-        if (failed.first !== null || !is<CallerError>(failed.to)) return false;
+        if (failed.first !== null || !is<CallerError>(failed.to)) {return false;}
         seen = true;
     }
     return seen;
@@ -543,7 +543,7 @@ export function awaits(program: Program): string {
     let result = createText();
     for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
-        if (is<Await>(code.body.row(id).operation)) appendText(result, code.fails(id) ? "F" : "N");
+        if (is<Await>(code.body.row(id).operation)) {appendText(result, code.fails(id) ? "F" : "N");}
     }
     return finishText(result);
 }
@@ -553,12 +553,12 @@ export function widenedField(program: Program): boolean {
     const choices = nesting(code, late);
     for (let i: uint32 = 0; i < code.body.rows.operations.count(); i += 1) {
         const id = new Id<OperationRow>(i);
-        if (!is<Call>(code.body.row(id).operation)) continue;
+        if (!is<Call>(code.body.row(id).operation)) {continue;}
         const answer = choices.at(new Site(id, 0));
-        if (answer === null || answer.original === null) return false;
+        if (answer === null || answer.original === null) {return false;}
         const original = answer.original;
         const copy = code.body.row(original.copy).operation;
-        if (!is<Copy>(copy) || !original.place.same(copy.place) || original.via.count !== 2) return false;
+        if (!is<Copy>(copy) || !original.place.same(copy.place) || original.via.count !== 2) {return false;}
         return is<Widen>(code.body.row(choices.via(original.via, 0)).operation)
             && is<Borrow>(code.body.row(choices.via(original.via, 1)).operation);
     }
@@ -567,15 +567,15 @@ export function widenedField(program: Program): boolean {
 
 export function closesRequest(program: Program): boolean {
     const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
-    if (code.frameRowCount() !== 1) return false;
+    if (code.frameRowCount() !== 1) {return false;}
     const frame = code.frameRow(new Id<Frame>(0));
     const task = frame.outstanding;
     const answer = code.answer(frame.close);
-    if (task === null || !is<Possible>(answer)) return false;
+    if (task === null || !is<Possible>(answer)) {return false;}
     const first = code.route(answer.route).first;
-    if (first === null) return false;
+    if (first === null) {return false;}
     const work = code.action(first).work;
-    if (!is<RunEnd>(work)) return false;
+    if (!is<RunEnd>(work)) {return false;}
     const release = code.release(work.step);
     const owner = wholeSlot(code.body.rows, release.place);
     return owner !== null && owner.same(task) && is<Always>(release.when) && !release.plain;
@@ -586,9 +586,9 @@ export function readsOriginalArgument(program: Program, order: uint32): boolean 
     const choices = nesting(code, late);
     for (let i: uint32 = code.body.rows.operations.count(); i !== 0; i -= 1) {
         const id = new Id<OperationRow>(i - 1);
-        if (!is<Call>(code.body.row(id).operation)) continue;
+        if (!is<Call>(code.body.row(id).operation)) {continue;}
         const answer = choices.at(new Site(id, order));
-        if (answer === null || answer.original === null) return false;
+        if (answer === null || answer.original === null) {return false;}
         const original = answer.original;
         const copy = code.body.row(original.copy).operation;
         return is<Copy>(copy) && original.place.same(copy.place) && original.via.count === 1

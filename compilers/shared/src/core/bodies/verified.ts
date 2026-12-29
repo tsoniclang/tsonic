@@ -205,9 +205,9 @@ export class FunctionEnds {
     }
 
     at(slot: SlotId): FunctionEnd | null {
-        if (slot.position >= this.rows.count()) return null;
+        if (slot.position >= this.rows.count()) {return null;}
         const row = this.rows.at(slot.position);
-        if (row === 0) return null;
+        if (row === 0) {return null;}
         return new FunctionEnd(row === 1 ? null : new Id<ClosureKey>(row - 2));
     }
 }
@@ -329,7 +329,7 @@ export class Verified {
         this.body = move(body);
         let rows = move(facts);
         let ids = new IdList<Flag>();
-        for (let i: uint32 = 0; i < rows.flags.count(); i += 1) ids.append(new Id<Flag>(i));
+        for (let i: uint32 = 0; i < rows.flags.count(); i += 1) {ids.append(new Id<Flag>(i));}
         this.conditions = rows.pool.run(ids);
         this.facts = move(rows);
     }
@@ -398,31 +398,31 @@ export class Verified {
 
     replaced(start: StartId): Replacement {
         const id = this.facts.replaced.at(start);
-        if (id === null) throw new Error("No replacement for this start");
+        if (id === null) {throw new Error("No replacement for this start");}
         return this.facts.replacements.at(id);
     }
 
     conversion(widen: OperationId): Conversion {
         const id = this.facts.conversion.at(widen);
-        if (id === null) throw new Error("No conversion for this operation");
+        if (id === null) {throw new Error("No conversion for this operation");}
         return this.facts.conversions.at(id);
     }
 
     frame(start: StartId): Frame {
         const answer = this.answer(start);
-        if (!is<Possible>(answer)) throw new Error("Impossible suspension");
+        if (!is<Possible>(answer)) {throw new Error("Impossible suspension");}
         const to = this.facts.routes.at(answer.route).to;
-        if (!is<Paused>(to)) throw new Error("No frame at this start");
+        if (!is<Paused>(to)) {throw new Error("No frame at this start");}
         return this.facts.frames.at(to.frame);
     }
 
     // The validated traversal shape starts a round scope with one request.
     request(loop: OperationId): OperationId | null {
         const op = this.body.rows.operations.at(loop).operation;
-        if (!is<Loop>(op)) throw new Error("Request requires a loop");
-        if (op.body.count === 0) return null;
+        if (!is<Loop>(op)) {throw new Error("Request requires a loop");}
+        if (op.body.count === 0) {return null;}
         const round = this.body.rows.operations.at(this.body.rows.operation(op.body, 0)).operation;
-        if (!is<Scope>(round) || round.body.count === 0) return null;
+        if (!is<Scope>(round) || round.body.count === 0) {return null;}
         const id = this.body.rows.operation(round.body, 0);
         return is<Advance>(this.body.rows.operations.at(id).operation) ? id : null;
     }
@@ -431,7 +431,7 @@ export class Verified {
     nextReached(start: uint32): OperationId | null {
         for (let position = start; position < this.facts.operations.count(); position += 1) {
             const id = new Id<OperationRow>(position);
-            if (this.reached(id)) return id;
+            if (this.reached(id)) {return id;}
         }
         return null;
     }

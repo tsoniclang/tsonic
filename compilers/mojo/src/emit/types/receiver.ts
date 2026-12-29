@@ -31,7 +31,7 @@ export function receiverFields(link: mut<Link>, type: TypeId, fields: mut<IdList
     for (let i: uint32 = 0; i < count; i += 1) {
         const row = rowAt(rows, i);
         const target = row.target;
-        if (!is<Id<DeliveryKey>>(target)) throw new Error("An interface receiver needs a delivery");
+        if (!is<Id<DeliveryKey>>(target)) {throw new Error("An interface receiver needs a delivery");}
         const concrete = link.program.delivery(target).concrete;
         const slice = link.program.types.kind(concrete).same(kindSlice);
         const item = slice ? contentType(link, concrete, readPassing) : valueType(link, concrete);
@@ -73,7 +73,7 @@ export function readSubject(link: mut<Link>, count: uint32, number: uint32, conc
     const self = link.tree.expressions.add(receiver);
     const slot = member(link.tree, self, field(count, number));
     const view = count === 1 ? slot : method0(link.tree, slot, "value");
-    if (link.program.types.kind(concrete).same(kindSlice)) return view;
+    if (link.program.types.kind(concrete).same(kindSlice)) {return view;}
     const value = load(link.tree, view, true);
     return link.layout.loans.cell(concrete) ? holding(link, value, heldRead) : value;
 }

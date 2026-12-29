@@ -44,8 +44,8 @@ class Answers implements Evidence {
 
     constantType(id: ConstantId): TypeId {
         const type = storedType(this.rows.constants.at(id));
-        if (type !== null) return type;
-        if (this.types === null) throw new Error("A text constant needs the string type");
+        if (type !== null) {return type;}
+        if (this.types === null) {throw new Error("A text constant needs the string type");}
         return this.types.existingPrimitive(kindString);
     }
 
@@ -55,7 +55,7 @@ class Answers implements Evidence {
     }
     index(constant: ConstantId): uint32 | null {
         const row: Constant = this.rows.constants.at(constant);
-        if (!is<ScalarConstant>(row)) throw new Error("The index is not a number");
+        if (!is<ScalarConstant>(row)) {throw new Error("The index is not a number");}
         return row.value.bits.word3;
     }
     filled(origin: Origin): Span { return this.span(origin); }
@@ -106,7 +106,7 @@ class Answers implements Evidence {
     placing(outer: TypeId, seen: TypeId | null): Placing { return new Placing(true, true, true, true, 1); }
     private known(): borrow<Types, this> {
         const types: borrow<Types | null> = this.types;
-        if (types === null) throw new Error("The type is not a function");
+        if (types === null) {throw new Error("The type is not a function");}
         return types;
     }
     inputCount(type: TypeId): uint32 { return this.known().parameterCount(type); }
@@ -119,19 +119,19 @@ class Answers implements Evidence {
 
     // Only a class has storage that has to be given back here. The type of everything else with an owner has a cleanup.
     duty(type: TypeId): Duty {
-        if (this.rows.cleanup(type) !== null) return dutyRelease;
+        if (this.rows.cleanup(type) !== null) {return dutyRelease;}
         return this.rows.classLayout(type) === null ? dutyNothing : dutyPlain;
     }
     element(type: TypeId): TypeId | null {
         const types: borrow<Types | null> = this.types;
-        if (types === null) return null;
+        if (types === null) {return null;}
         const kind = types.kind(type);
         return grows(kind) || kind.same(kindBlock) ? this.inside(type) : null;
     }
 
     inside(type: TypeId): TypeId | null {
         const types: borrow<Types | null> = this.types;
-        if (types === null) return null;
+        if (types === null) {return null;}
         const at = insideAt(types.kind(type));
         return at === null ? null : types.argument(type, at);
     }
@@ -145,7 +145,7 @@ class Answers implements Evidence {
     }
     field(type: TypeId, position: uint32): Field {
         const fields = this.rows.fieldsOf(type);
-        if (fields === null) throw new Error("The type has no fields");
+        if (fields === null) {throw new Error("The type has no fields");}
         return this.rows.fields.at(this.rows.pool.at(fields, position));
     }
 }
@@ -153,7 +153,7 @@ class Answers implements Evidence {
 // Whether something in the body can fail.
 function failing(code: Verified): boolean {
     for (let position: uint32 = 0; position < code.facts.operations.count(); position += 1) {
-        if (code.fails(new Id<OperationRow>(position))) return true;
+        if (code.fails(new Id<OperationRow>(position))) {return true;}
     }
     return false;
 }
@@ -190,6 +190,6 @@ export function checked(body: owned<Body>, rows: ProgramRows, types: Types | nul
     let threads = new Threads();
     let handover = new Handover(instanceOwner(new Id<InstanceKey>(known)), demands, threads, null);
     const verified = verify(move(body), effects, new Answers(rows, types), handover, reports);
-    if (verified === null) throw new Error(refusal(reports));
+    if (verified === null) {throw new Error(refusal(reports));}
     return move(verified);
 }

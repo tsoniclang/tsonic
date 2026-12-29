@@ -23,7 +23,7 @@ function digit(n: uint8): uint8 { return n < 10 ? n + 48 : n + 87; }
 function hardware(bytes: Slice<uint8>): string {
     let text: uint8[] = [];
     for (const byte of bytes) {
-        if (text.len() !== 0) text.push(58);
+        if (text.len() !== 0) {text.push(58);}
         text.push(digit(byte >> 4));
         text.push(digit(byte & 15));
     }
@@ -31,7 +31,7 @@ function hardware(bytes: Slice<uint8>): string {
 }
 
 function nameOf(name: Pointer<c_char> | null): string {
-    if (name === null) throw new Error("Missing interface name");
+    if (name === null) {throw new Error("Missing interface name");}
     const start = name.cast<uint8>();
     let bytes: uint8[] = [];
     for (let i: uint32 = 0; i < uint32(IF_NAMESIZE); i += 1) {
@@ -51,7 +51,7 @@ function familyOf(source: Pointer<sockaddr>): int32 {
         return int32(unsafe(() => family.read()));
     }
     const bytes = source.cast<uint8>();
-    if (unsafe(() => bytes.read()) < 2) throw new Error("Short interface address");
+    if (unsafe(() => bytes.read()) < 2) {throw new Error("Short interface address");}
     const family = unsafe(() => bytes.offset(1));
     return int32(unsafe(() => family.read()));
 }
@@ -64,38 +64,38 @@ function lengthOf(source: Pointer<sockaddr>): uint32 {
 // A Darwin netmask may omit its trailing zero bytes.
 function record<T extends Plain>(source: Pointer<sockaddr>, mask: boolean): T {
     const input = source.cast<T>();
-    if (linux()) return unsafe(() => input.read());
+    if (linux()) {return unsafe(() => input.read());}
     const size = uint32(size_of<T>());
     const length = lengthOf(source);
-    if (length >= size) return unsafe(() => input.read());
-    if (!mask) throw new Error("Short interface address");
+    if (length >= size) {return unsafe(() => input.read());}
+    if (!mask) {throw new Error("Short interface address");}
     let row: T[1] = [unsafe(() => zeroed<T>())];
     const output = unsafe(() => firstAddress<T>(row.slice(0)));
-    if (length > 0) unsafe(() => copyPrefix<uint8>(output.cast<uint8>(), source.cast<uint8>(), length));
+    if (length > 0) {unsafe(() => copyPrefix<uint8>(output.cast<uint8>(), source.cast<uint8>(), length));}
     return unsafe(() => output.read());
 }
 
 function hardwareOf(source: Pointer<sockaddr>, family: int32): string | null {
     if (linux()) {
-        if (family !== AF_PACKET) return null;
+        if (family !== AF_PACKET) {return null;}
         const input = source.cast<sockaddr_ll>();
         const link = unsafe(() => input.read());
         const count = uint32(link.sll_halen);
-        if (count > link.sll_addr.slice(0).len()) throw new Error("Invalid packet address length");
+        if (count > link.sll_addr.slice(0).len()) {throw new Error("Invalid packet address length");}
         return hardware(link.sll_addr.slice(0, count));
     } else {
-        if (family !== AF_LINK) return null;
+        if (family !== AF_LINK) {return null;}
         let row: sockaddr_dl[1] = [unsafe(() => zeroed<sockaddr_dl>())];
         const length = lengthOf(source);
         const header = uint32(size_of<sockaddr_dl>()) - row[0].sdl_data.slice(0).len();
-        if (length < header) throw new Error("Short link address");
+        if (length < header) {throw new Error("Short link address");}
         const output = unsafe(() => firstAddress<sockaddr_dl>(row.slice(0)));
         const input = source.cast<uint8>();
         unsafe(() => copyPrefix<uint8>(output.cast<uint8>(), input, header));
         const start = header + uint32(row[0].sdl_nlen);
         const count = uint32(row[0].sdl_alen);
-        if (start + count > length) throw new Error("Invalid hardware address length");
-        if (count === 0) return "";
+        if (start + count > length) {throw new Error("Invalid hardware address length");}
+        if (count === 0) {return "";}
         let data: uint8[] = [];
         data.resize(count, 0);
         const bytes = unsafe(() => firstAddress<uint8>(data.slice(0)));
@@ -107,8 +107,8 @@ function hardwareOf(source: Pointer<sockaddr>, family: int32): string | null {
 
 export function snapshot(index: (name: string) => uint32): InterfaceAddress[] {
     let first: Pointer<ifaddrs> | null = null;
-    if (unsafe(() => getifaddrs(first)) < 0) throw IoError.last_os_error();
-    if (first === null) return [];
+    if (unsafe(() => getifaddrs(first)) < 0) {throw IoError.last_os_error();}
+    if (first === null) {return [];}
     const head = first;
     try {
         let links: string[] = [];
@@ -119,11 +119,11 @@ export function snapshot(index: (name: string) => uint32): InterfaceAddress[] {
             const row = unsafe(() => pointer.read());
             current = row.ifa_next;
             const owner = index(nameOf(row.ifa_name));
-            if (owner === links.len()) links.push("");
+            if (owner === links.len()) {links.push("");}
             const source = row.ifa_addr;
-            if (source === null) continue;
+            if (source === null) {continue;}
             const mac = hardwareOf(source, familyOf(source));
-            if (mac !== null) links[owner] = mac;
+            if (mac !== null) {links[owner] = mac;}
         }
         current = head;
         while (current !== null) {
@@ -131,12 +131,12 @@ export function snapshot(index: (name: string) => uint32): InterfaceAddress[] {
             const row = unsafe(() => pointer.read());
             current = row.ifa_next;
             const source = row.ifa_addr;
-            if (source === null) continue;
+            if (source === null) {continue;}
             const family = familyOf(source);
-            if (family !== AF_INET && family !== AF_INET6) continue;
+            if (family !== AF_INET && family !== AF_INET6) {continue;}
             const owner = index(nameOf(row.ifa_name));
             const mask = row.ifa_netmask;
-            if (mask === null) throw new Error("Missing network mask");
+            if (mask === null) {throw new Error("Missing network mask");}
             const internal = (uint32(row.ifa_flags) & uint32(IFF_LOOPBACK)) !== 0;
             const mac = links[owner];
             if (family === AF_INET) {

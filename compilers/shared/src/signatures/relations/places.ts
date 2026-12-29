@@ -70,7 +70,7 @@ class Reader {
 
     // The last one is pushed first, so that the parts come in the order of the text.
     private pushAll(this: mut<Reader>, syntax: Syntax, cursor: Cursor, first: uint32, count: uint32): void {
-        for (let slot = count; slot > 0; slot -= 1) this.push(syntax.child(cursor.node, first + slot - 1), cursor.use);
+        for (let slot = count; slot > 0; slot -= 1) {this.push(syntax.child(cursor.node, first + slot - 1), cursor.use);}
     }
 
     // The types of the fields of a record, in the order of the text and not of the record.
@@ -84,8 +84,8 @@ class Reader {
     private typeOf(headers: mut<Headers>, cursor: Cursor, reports: mut<Reports>): TypeId | null {
         const type = headers.typeAt(cursor.node);
         const use = cursor.use;
-        if (type === null) throw new Error("Missing type");
-        if (use === null) return type;
+        if (type === null) {throw new Error("Missing type");}
+        if (use === null) {return type;}
         const environment = rowAt(this.uses, use).environment;
         return headers.project(environment, type, reports, this.site);
     }
@@ -93,7 +93,7 @@ class Reader {
     // A part that the text does not open.
     private rest(this: mut<Reader>, headers: mut<Headers>, cursor: Cursor, given: boolean, reports: mut<Reports>): boolean {
         const type = this.typeOf(headers, cursor, reports);
-        if (type === null) return false;
+        if (type === null) {return false;}
         appendRow(this.places, new Place(null, type, valueMode, given));
         return true;
     }
@@ -101,12 +101,12 @@ class Reader {
     private callable(this: mut<Reader>, bindings: Bindings, headers: mut<Headers>, cursor: Cursor, form: FunctionType, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const list = parameters(syntax, cursor.node);
-        if (list === null) throw new Error("Expected function type");
+        if (list === null) {throw new Error("Expected function type");}
         for (let slot: uint32 = 0; slot < list.count; slot += 1) {
-            if (!reports.admitWork(chargeHeaders, 1, this.site)) return false;
+            if (!reports.admitWork(chargeHeaders, 1, this.site)) {return false;}
             const parameter = syntax.child(cursor.node, list.first + slot);
             const type = this.typeOf(headers, new Cursor(parameter, cursor.use), reports);
-            if (type === null) return false;
+            if (type === null) {return false;}
             const access = headers.parameterAccess(syntax, parameter).local();
             appendRow(this.places, new Place(this.numbered, type, access, false));
             this.numbered += 1;
@@ -118,7 +118,7 @@ class Reader {
     private alias(this: mut<Reader>, bindings: Bindings, headers: mut<Headers>, cursor: Cursor, target: DeclaredType, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const form = syntax.production(target.site);
-        if (!is<TypeAlias>(form)) return this.rest(headers, cursor, false, reports);
+        if (!is<TypeAlias>(form)) {return this.rest(headers, cursor, false, reports);}
         const body = form.target.of(target.site);
         if (typeParameterCount(syntax, target.site) === 0) {
             this.push(body, null);
@@ -126,12 +126,12 @@ class Reader {
         }
         let actuals = new IdList<TypeRow>();
         for (let slot: uint32 = 1; slot < syntax.childCount(cursor.node); slot += 1) {
-            if (!reports.admitWork(chargeHeaders, 1, this.site)) return false;
+            if (!reports.admitWork(chargeHeaders, 1, this.site)) {return false;}
             const actual = this.typeOf(headers, new Cursor(syntax.child(cursor.node, slot), cursor.use), reports);
-            if (actual === null) return false;
+            if (actual === null) {return false;}
             actuals.append(actual);
         }
-        if (!headers.complete(target.owner, actuals, reports, this.site)) return false;
+        if (!headers.complete(target.owner, actuals, reports, this.site)) {return false;}
         const environment = headers.editTypes().environment(target.owner, actuals, null);
         const use = rowCount(this.uses);
         appendRow(this.uses, new Use(target.owner, cursor.node, cursor.use, environment));
@@ -141,14 +141,14 @@ class Reader {
 
     private declared(this: mut<Reader>, bindings: Bindings, headers: mut<Headers>, cursor: Cursor, target: TypeBinding, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        if (is<DeclaredType>(target)) return this.alias(bindings, headers, cursor, target, reports);
+        if (is<DeclaredType>(target)) {return this.alias(bindings, headers, cursor, target, reports);}
         const source = target.declaration;
         const at = cursor.use;
         if (at !== null && !is<TypeApplication>(syntax.production(cursor.node))) {
             const use: Use = rowAt(this.uses, at);
             if (use.owner.same(source.owner)) {
                 const given = givenAt(syntax, headers.types().layouts, use.application, source.site, target.position);
-                if (given === null) throw new Error("Missing type argument");
+                if (given === null) {throw new Error("Missing type argument");}
                 this.push(given.node, given.omitted ? at : use.outer);
                 return true;
             }
@@ -162,9 +162,9 @@ class Reader {
         const applied = is<TypeApplication>(syntax.production(node));
         const head = applied ? syntax.child(node, 0) : node;
         const target = bindings.sourceType(head);
-        if (target !== null) return this.declared(bindings, headers, cursor, target, reports);
+        if (target !== null) {return this.declared(bindings, headers, cursor, target, reports);}
         const role = bindings.coreType(head);
-        if (role === null || !applied) return true;
+        if (role === null || !applied) {return true;}
         // The other inputs of `borrow`, `mut` and `origins` are names of origins.
         const count: uint32 = role.isLibrary() ? syntax.childCount(node) - 1 : 1;
         this.pushAll(syntax, cursor, 1, count);
@@ -175,14 +175,14 @@ class Reader {
         const syntax = bindings.syntax();
         const node = cursor.node;
         const form = syntax.production(node);
-        if (is<FunctionType>(form)) return this.callable(bindings, headers, cursor, form, reports);
-        if (is<TypeApplication>(form) || (is<Identifier>(form) && form.role.same(typeNameRole))) return this.named(bindings, headers, cursor, reports);
-        if (is<Primitive>(form) && form.same(primitiveSelfType)) return this.rest(headers, cursor, false, reports);
-        if (is<GroupedType>(form)) this.push(form.inner.of(node), cursor.use);
-        else if (is<QualifiedType>(form)) this.push(form.base.of(node), cursor.use);
-        else if (is<ArrayType>(form)) this.push(form.element.of(node), cursor.use);
-        else if (is<TypeSequence>(form) && form.role.same(sequenceRecord)) this.fields(syntax, cursor);
-        else if (is<UnionType>(form)) this.pushAll(syntax, cursor, form.members.first, form.members.count);
+        if (is<FunctionType>(form)) {return this.callable(bindings, headers, cursor, form, reports);}
+        if (is<TypeApplication>(form) || (is<Identifier>(form) && form.role.same(typeNameRole))) {return this.named(bindings, headers, cursor, reports);}
+        if (is<Primitive>(form) && form.same(primitiveSelfType)) {return this.rest(headers, cursor, false, reports);}
+        if (is<GroupedType>(form)) {this.push(form.inner.of(node), cursor.use);}
+        else if (is<QualifiedType>(form)) {this.push(form.base.of(node), cursor.use);}
+        else if (is<ArrayType>(form)) {this.push(form.element.of(node), cursor.use);}
+        else if (is<TypeSequence>(form) && form.role.same(sequenceRecord)) {this.fields(syntax, cursor);}
+        else if (is<UnionType>(form)) {this.pushAll(syntax, cursor, form.members.first, form.members.count);}
         return true;
     }
 
@@ -198,7 +198,7 @@ class Reader {
         this.push(result, null);
         while (rowCount(this.pending) !== 0) {
             const cursor = popRow(this.pending);
-            if (!reports.admitWork(chargeHeaders, 1, this.site) || !this.visit(bindings, headers, cursor, reports)) return false;
+            if (!reports.admitWork(chargeHeaders, 1, this.site) || !this.visit(bindings, headers, cursor, reports)) {return false;}
         }
         return true;
     }
@@ -207,8 +207,8 @@ class Reader {
 // What the program changes in a result that belongs to the object, the object has.
 function fromReceiver(types: Types, signature: TypeId): boolean {
     const binding = types.resultBinding(signature);
-    if (!binding.access.same(mutableMode)) return false;
-    for (let index: uint32 = 0; index < binding.count(); index += 1) if (binding.at(index).parameter === null) return true;
+    if (!binding.access.same(mutableMode)) {return false;}
+    for (let index: uint32 = 0; index < binding.count(); index += 1) {if (binding.at(index).parameter === null) {return true;}}
     return false;
 }
 
@@ -222,8 +222,8 @@ export function resultPlaces(bindings: Bindings, headers: mut<Headers>, declarat
     const reached = fromReceiver(headers.types(), signature);
     let reader = new Reader(syntax.span(node));
     // A constructor has no written result.
-    if (!is<Routine>(form)) appendRow(reader.places, new Place(null, type, valueMode, false));
-    else if (!reader.read(bindings, headers, form.written().of(node), reports)) return null;
-    if (reached) appendRow(reader.places, new Place(null, type, valueMode, true));
+    if (!is<Routine>(form)) {appendRow(reader.places, new Place(null, type, valueMode, false));}
+    else if (!reader.read(bindings, headers, form.written().of(node), reports)) {return null;}
+    if (reached) {appendRow(reader.places, new Place(null, type, valueMode, true));}
     return move(reader).finish();
 }

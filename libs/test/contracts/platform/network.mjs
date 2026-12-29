@@ -92,6 +92,6 @@ async function verify() {
     console.log("Network conversions passed, installed reader modules checked");
 }
 
-if (process.argv[2] === "prepare") prepare();
-else if (process.argv[2] === "verify") await verify();
-else throw Error("Use prepare PROJECT or verify PROJECT DESTINATION");
+if (process.argv[2] === "prepare") {prepare();}
+else if (process.argv[2] === "verify") {await verify();}
+else {throw Error("Use prepare PROJECT or verify PROJECT DESTINATION");}

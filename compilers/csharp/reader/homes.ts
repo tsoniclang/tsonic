@@ -10,22 +10,22 @@ import { Spellings } from "./packages/identity";
 // LLD 11 §4. The signature decoder distinguishes the class parameters
 // T0, T1 ... from method parameters. A result may contain several of them.
 function delivered(type: Type, pending: mut<Set<string>>): void {
-    if (type.parameter) pending.add(type.name);
-    for (const part of type.args) delivered(part, pending);
+    if (type.parameter) {pending.add(type.name);}
+    for (const part of type.args) {delivered(part, pending);}
 }
 
 function contents(item: mut<Item>, source: Assembly, row: uint32, arity: uint32): void {
-    if (arity === 0) return;
+    if (arity === 0) {return;}
     let pending = new Set<string>();
-    if (taskProjection(item.link.owner)) pending.add("T0");
+    if (taskProjection(item.link.owner)) {pending.add("T0");}
     const doc: borrow<Document> = source.doc;
     const end = doc.limit(2, row, 5, 6);
     for (let method = doc.get(2, row, 5); method < end; method += 1) {
-        if (!source.members.getters.has(method) || (doc.get(6, method, 2) & 23) !== 6) continue;
+        if (!source.members.getters.has(method) || (doc.get(6, method, 2) & 23) !== 6) {continue;}
         const getter = new Signature(doc, method);
-        if (getter.inputs.count !== 0 || getter.generic !== 0) continue;
+        if (getter.inputs.count !== 0 || getter.generic !== 0) {continue;}
         const result: borrow<Type> = getter.result;
-        if (taskProjection(result.name) && result.args.count === 1) delivered(result.args[0], pending);
+        if (taskProjection(result.name) && result.args.count === 1) {delivered(result.args[0], pending);}
     }
     for (let i: uint32 = 0; i < arity; i += 1) {
         const storage = pending.has(`T${i}`) ? "pending" : "stored";
@@ -51,12 +51,12 @@ export function head(source: Assembly, path: string, names: Spellings): Item {
         item.text = "export declare class " + item.name + suffix;
         item.whole("category", "owner");
         item.whole("release", "platform");
-        for (let i: uint32 = 0; i < arity; i += 1) item.facts.add(new Fact("type", i, "takes", "any", ""));
+        for (let i: uint32 = 0; i < arity; i += 1) {item.facts.add(new Fact("type", i, "takes", "any", ""));}
         return move(item);
     }
     const enumeration = base(source.doc, row) === "System.Enum";
     item.whole("category", enumeration ? "value" : "handle");
-    if (enumeration) item.whole("equality", "yes");
+    if (enumeration) {item.whole("equality", "yes");}
     else { item.whole("identity", valueType(source.doc, row) ? "no" : "yes"); }
     return move(item);
 }
@@ -80,7 +80,7 @@ export function arrayMember(name: string, text: string): Item {
     item.link.result = "array:" + name;
     item.text = text;
     item.facts.add(new Fact("receiver", 0, "escapes", name === "get" || name === "toList" ? "result" : "no", ""));
-    if (name === "set") item.facts.add(new Fact("input", 1, "escapes", "no", ""));
+    if (name === "set") {item.facts.add(new Fact("input", 1, "escapes", "no", ""));}
     item.whole("thread", "any");
     item.whole("fails", "yes");
     item.whole("requires", "nothing");

@@ -38,7 +38,7 @@ function generic(body, type, use) {
     assert.deepEqual([...new Set(api.idleRows(result.program))], [0]);
     assert.ok(api.verifyAgain(result.program) > 0);
     const live = new Set();
-    for (let i = 0; i < api.instanceCount(result.program); i += 1) live.add(api.instanceText(result.program, i));
+    for (let i = 0; i < api.instanceCount(result.program); i += 1) {live.add(api.instanceText(result.program, i));}
     return numbers(body).map(n => live.has(`yes<${n}>`) ? live.has(`no<${n}>`) ? "open" : "yes" : live.has(`no<${n}>`) ? "no" : "dead");
 }
 
@@ -48,14 +48,14 @@ const numbers = body => [...new Set([...body.matchAll(/\bY(\d+);/g)].map(row => 
 function written(body, type) {
     let plain = body.replace(/<T extends [A-Za-z &]+>|<T>(?=\()/g, "").replace(/\bT\b/g, `(${type})`);
     const starts = new Map();
-    for (const row of plain.matchAll(/\bY(\d+);/g)) starts.set(Number(row[1]), plain.lastIndexOf("has<", row.index));
+    for (const row of plain.matchAll(/\bY(\d+);/g)) {starts.set(Number(row[1]), plain.lastIndexOf("has<", row.index));}
     plain = shapes + plain.replace(/\b[YN]\d+;/g, mark => " ".repeat(mark.length));
     const result = check(plain);
     const answers = new Map(), others = [];
     for (const row of result.diagnostics) {
         const at = plain.split("\n").slice(0, row.site.line).join("\n").length + 1 + row.site.column - shapes.length;
-        if (row.code !== "SHAPE01") others.push(`${row.code} ${plain.slice(at + shapes.length).split("\n")[0]}`);
-        for (const [n, start] of starts) if (row.code === "SHAPE01" && at === start + 4) answers.set(n, (row.spelling ?? row.actual) === "Never" ? "no" : "yes");
+        if (row.code !== "SHAPE01") {others.push(`${row.code} ${plain.slice(at + shapes.length).split("\n")[0]}`);}
+        for (const [n, start] of starts) {if (row.code === "SHAPE01" && at === start + 4) {answers.set(n, (row.spelling ?? row.actual) === "Never" ? "no" : "yes");}}
     }
     assert.deepEqual(others, []);
     return numbers(body).map(n => answers.get(n) ?? "open");
@@ -160,11 +160,11 @@ const more = [
     ["the same choice as two writes", `if (!has<A>(y) || !has<B>(x)) { return; } let z: T; if (n > 0) { z = x; } else { z = y; } if (has<C>(z)) { Y0; } else { N0; }`, "no", "no"],
     ["a later write of such a value", `if (!has<A>(y)) { return; } const z: T = y; let w: T; w = z; if (has<B>(w)) { Y0; } else { N0; }`, "no", "open"],
 ];
-for (const [name, body, inside, typed] of more) test(`known only in an instance: ${name}`, () => {
+for (const [name, body, inside, typed] of more) {test(`known only in an instance: ${name}`, () => {
     assert.deepEqual([generic(`${head} ${body} }`, three, byValue), written(`${head} ${body} }`, three)], [[inside], [typed]]);
-});
+});}
 
-for (const { name, body, answers, use } of groups) test(name, () => {
+for (const { name, body, answers, use } of groups) {test(name, () => {
     for (const [type, expected] of Object.entries(answers)) {
         const inside = generic(body, type, use);
         assert.equal(inside.join(" "), expected, type);
@@ -172,4 +172,4 @@ for (const { name, body, answers, use } of groups) test(name, () => {
         // Nothing gets to a dead test, so an instance does not have it.
         assert.equal(inside.map((answer, i) => answer === "dead" ? "dead" : concrete[i]).join(" "), expected, `${type} written out`);
     }
-});
+});}

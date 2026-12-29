@@ -102,9 +102,9 @@ export class Ambients {
 
     copied(): Ambients {
         let result = new Ambients();
-        for (let position: uint32 = 0; position < this.count(); position += 1) result.add(this.at(position));
-        for (let file: uint32 = 0; file < this.targeted.count(); file += 1) result.addFile(this.targeted.at(file) !== 0);
-        for (let owner: uint32 = 0; owner < this.incomplete.count(); owner += 1) result.miss(this.incomplete.key(owner));
+        for (let position: uint32 = 0; position < this.count(); position += 1) {result.add(this.at(position));}
+        for (let file: uint32 = 0; file < this.targeted.count(); file += 1) {result.addFile(this.targeted.at(file) !== 0);}
+        for (let owner: uint32 = 0; owner < this.incomplete.count(); owner += 1) {result.miss(this.incomplete.key(owner));}
         return move(result);
     }
 }
@@ -135,8 +135,8 @@ export type AmbientMatch = Targets | AmbientProblem;
 
 // Null if another place has the finding.
 export function ambientFinding(match: AmbientMatch, span: Span, name: string): Finding | null {
-    if (is<Targets>(match) || is<AmbientFailure>(match)) return null;
-    if (is<AmbientConflict>(match)) return Finding.ambiguous(span, name, null, match.second.place);
-    if (is<AmbientOmission>(match)) return Finding.unavailable(issueLINK10, span, name, match.reason);
+    if (is<Targets>(match) || is<AmbientFailure>(match)) {return null;}
+    if (is<AmbientConflict>(match)) {return Finding.ambiguous(span, name, null, match.second.place);}
+    if (is<AmbientOmission>(match)) {return Finding.unavailable(issueLINK10, span, name, match.reason);}
     return Finding.named(issueLINK09, span, match.module.specifier, match.module.place);
 }

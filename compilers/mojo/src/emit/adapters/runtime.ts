@@ -47,7 +47,7 @@ export function runtimeExpression(link: mut<Link>, loop: ExpressionId | null, id
         const detail = member(link.tree, given.at(0), "detail");
         return method0(link.tree, detail, "copy");
     }
-    if (role === "failure.damaged") return damaged(link, given.at(0));
+    if (role === "failure.damaged") {return damaged(link, given.at(0));}
     if (role === "target.linux") {
         const target = link.library("std.sys.info", "CompilationTarget");
         const name = reference(link.tree, target);
@@ -56,7 +56,7 @@ export function runtimeExpression(link: mut<Link>, loop: ExpressionId | null, id
     if (role === "task.suspend" || role === "task.spawn" || role === "task.background"
         || role === "thread.spawn" || role === "thread.join"
         || role === "failure.claim" || role === "loop.idle" || role === "diagnostics.stack" || role === "pointer.heapAllocate"
-        || role === "pointer.freeBlock" || role === "pointer.copyPrefix") return localCall(link, loop, id, role, given, place);
+        || role === "pointer.freeBlock" || role === "pointer.copyPrefix") {return localCall(link, loop, id, role, given, place);}
     const signature = link.program.external(id).signature;
     if (role === "pointer.address") {
         const span = link.program.input(link.program.at(signature.inputs, 0));
@@ -74,7 +74,7 @@ export function runtimeExpression(link: mut<Link>, loop: ExpressionId | null, id
     }
     if (role === "pointer.read") {
         const element = load(link.tree, given.at(0), false);
-        if (plainType(link.program, signature.result)) return element;
+        if (plainType(link.program, signature.result)) {return element;}
         return method0(link.tree, element, "copy");
     }
     if (role === "pointer.write") {

@@ -151,7 +151,7 @@ function terminal(read) {
         closeSync(fd);
     }
     const dimensions = process.env.TSONIC_TEST_TERMINAL;
-    if (dimensions === undefined) return;
+    if (dimensions === undefined) {return;}
     assert.equal(process.stdin.isTTY, true);
     assert.match(dimensions, /^\d+x\d+$/);
     const [columns, rows] = dimensions.split("x").map(Number);
@@ -199,15 +199,15 @@ function together(platform, outside, linked, path) {
             assert.equal(bytes.readBigUInt64LE(), BigInt(input.length));
             assert.deepEqual(bytes.subarray(8), input);
         };
-        for (const read of order ? [readError, readText] : [readText, readError]) read();
+        for (const read of order ? [readError, readText] : [readText, readError]) {read();}
     }
     if (withProcess) {
         checkOpen(host.functions[first.entry(["bridge", "transfer", "open"])], ticket => claim(host, first, ticket), path + "-transfer");
         checkProcess(linked ?? platform.shared, first);
     }
-    if (withEndpoints) checkEndpoints(host, first, ticket => claim(host, first, ticket), path + "-endpoint");
-    if (withOS) checkOS(host, first, ticket => claim(host, first, ticket));
-    if (withChildren) checkChildren(host, first, ticket => claim(host, first, ticket));
+    if (withEndpoints) {checkEndpoints(host, first, ticket => claim(host, first, ticket), path + "-endpoint");}
+    if (withOS) {checkOS(host, first, ticket => claim(host, first, ticket));}
+    if (withChildren) {checkChildren(host, first, ticket => claim(host, first, ticket));}
     if (withWatch) {
         checkWatch(host, first, ticket => claim(host, first, ticket), path);
     }
@@ -215,10 +215,10 @@ function together(platform, outside, linked, path) {
         checkNetwork(host, first, ticket => claim(host, first, ticket));
         checkChannels(host, first, ticket => claim(host, first, ticket));
     }
-    if (withTerminal) terminal(host.functions[first.entry(["process", "native", "terminal"])]);
-    if (withMode) checkTerminalState(linked ?? platform.shared, first);
-    if (withState) checkProcessState(linked ?? platform.shared, first);
-    if (withFiles) checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files", withDirectory);
+    if (withTerminal) {terminal(host.functions[first.entry(["process", "native", "terminal"])]);}
+    if (withMode) {checkTerminalState(linked ?? platform.shared, first);}
+    if (withState) {checkProcessState(linked ?? platform.shared, first);}
+    if (withFiles) {checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files", withDirectory);}
 }
 
 const flags = process.argv.slice(5);
@@ -247,19 +247,19 @@ async function run() {
         throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY " + options.map(flag => "[" + flag + "]").join(" "));
     }
     const platform = library(process.argv[2], "../../../service/producer/package.json");
-    if (withOS) assert(!platform.expected.includes(platform.names.entry(["os", "targetArchitecture"])));
-    if (withEndpoints) checkReaders(process.argv[2], withNetwork);
+    if (withOS) {assert(!platform.expected.includes(platform.names.entry(["os", "targetArchitecture"])));}
+    if (withEndpoints) {checkReaders(process.argv[2], withNetwork);}
     const outside = library(process.argv[3], "../../../../tools/bridge/examples/outside/package.json");
     const linked = link(platform, outside, process.argv[4]);
     const problems = [];
     for (const [file, label] of [[linked, "static"], [null, "dynamic"]]) {
         try {
             together(platform, outside, file, join(process.argv[4], label + "-file"));
-            if (withWorker) await anotherThread(file ?? platform.shared, join(process.argv[4], label + "-worker"));
+            if (withWorker) {await anotherThread(file ?? platform.shared, join(process.argv[4], label + "-worker"));}
         } catch (error) {
             problems.push(new Error(label + " failed", { cause: error }));
         }
     }
-    if (problems.length) throw new AggregateError(problems, "Platform contracts failed");
+    if (problems.length) {throw new AggregateError(problems, "Platform contracts failed");}
     console.log("Both archives and both companions passed on", system, process.arch);
 }

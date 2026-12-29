@@ -34,16 +34,16 @@ class Blocks {
 
     entry(points: mut<Points>, owner: uint32, ordinal: uint32, frame: uint32): uint32 {
         const block = this.children.lookup(owner, ordinal);
-        if (block === null) throw new Error("Missing child occurrence");
+        if (block === null) {throw new Error("Missing child occurrence");}
         const first = this.starts.at(block);
         return first === 0 ? points.point(block, emptyBlock, frame) : points.point(first - 1, beforeOperation, frame);
     }
 }
 
 export function routeOf(edge: Edge | null): uint32 {
-    if (edge === null) return completedRoute;
-    if (edge.way.same(wayClosed)) return closedRoute;
-    if (edge.way.same(wayFailed)) return failedRoute;
+    if (edge === null) {return completedRoute;}
+    if (edge.way.same(wayClosed)) {return closedRoute;}
+    if (edge.way.same(wayFailed)) {return failedRoute;}
     return edge.way.same(wayLeft) ? leftRoute : completedRoute;
 }
 
@@ -56,7 +56,7 @@ export function waitingReason(body: Body, item: Departing): Reason {
     }
     if (item.failing) {
         const error = item.slot;
-        if (error === null) throw new Error("Waiting error has no slot");
+        if (error === null) {throw new Error("Waiting error has no slot");}
         return new Raising(error);
     }
     return edge === null ? new Normal() : leaveReason(body, edge.operation, null);
@@ -76,7 +76,7 @@ export class Continuations {
         let points = new Points(predecessors);
         const source = points.point(0, enteringBody, 0);
         const root = blocks.entry(points, 0, 0, 0);
-        if (predecessors) points.edge(source, root, completedRoute, null);
+        if (predecessors) {points.edge(source, root, completedRoute, null);}
         this.here = root;
         this.blocks = move(blocks);
         this.points = move(points);
@@ -91,28 +91,28 @@ export class Continuations {
     }
 
     loop(this: mut<Continuations>, id: OperationId, to: LoopNext, frame: uint32): uint32 {
-        if (to.same(after)) return this.points.point(id.position, afterOperation, frame);
-        if (to.same(enterStep)) return this.child(id, 1, frame);
-        if (to.same(enterBody)) return this.child(id, 0, frame);
+        if (to.same(after)) {return this.points.point(id.position, afterOperation, frame);}
+        if (to.same(enterStep)) {return this.child(id, 1, frame);}
+        if (to.same(enterBody)) {return this.child(id, 0, frame);}
         throw new Error("Loop does not receive this exit");
     }
 
     link(this: mut<Continuations>, to: uint32, route: uint32): void {
-        if (this.points.predecessors) this.points.edge(this.here, to, route, null);
+        if (this.points.predecessors) {this.points.edge(this.here, to, route, null);}
         this.here = to;
     }
 
     before(this: mut<Continuations>, id: OperationId): void {
         const frame = this.frame();
         const to = this.points.point(id.position, beforeOperation, frame);
-        if (this.here !== to) this.link(to, completedRoute);
+        if (this.here !== to) {this.link(to, completedRoute);}
     }
 
     // Replacement and shortening begin only after evaluating all inputs.
     // Both the completed and failed-end paths commit their installation.
     prepare(this: mut<Continuations>, id: OperationId, operation: Operation): void {
         const use = is<Call>(operation) ? elementUse(operation.target) : null;
-        if (!is<Write>(operation) && (use === null || !use.use.releases)) return;
+        if (!is<Write>(operation) && (use === null || !use.use.releases)) {return;}
         const phase = is<Write>(operation) ? replacing : shortening;
         const frame = this.frame();
         const start = this.points.point(id.position, phase, frame);
@@ -122,7 +122,7 @@ export class Continuations {
     finished(this: mut<Continuations>, id: OperationId): void {
         const frame = this.frame();
         const to = this.points.point(id.position, afterOperation, frame);
-        if (this.here !== to) this.link(to, completedRoute);
+        if (this.here !== to) {this.link(to, completedRoute);}
     }
 
     start(this: mut<Continuations>, id: OperationId, ordinal: uint32, route: uint32): void {
@@ -140,7 +140,7 @@ export class Continuations {
             this.link(pause, completedRoute);
             const close = this.close(edge.operation, frame);
             to = this.points.point(edge.operation.position, departing, close);
-        } else to = this.points.point(edge.operation.position, departing, frame);
+        } else {to = this.points.point(edge.operation.position, departing, frame);}
         this.link(to, route);
     }
 
@@ -207,7 +207,7 @@ export class Continuations {
         for (let i: uint32 = 0; i < calls.count(); i += 1) {
             const source = calls.at(i);
             this.sources.insert(frame, source, route);
-            if (this.points.predecessors) this.points.edge(source, entry, route, source);
+            if (this.points.predecessors) {this.points.edge(source, entry, route, source);}
         }
         this.here = entry;
     }
@@ -220,7 +220,7 @@ export class Continuations {
         // through this guard under a different enclosing transfer.
         const saved = this.points.frameAt(frame);
         let destination = saved.resume;
-        if (destination === null) throw new Error("Finalizer without a continuation");
+        if (destination === null) {throw new Error("Finalizer without a continuation");}
         if (is<Normal>(saved.reason)) {
             const caller = calls.at(0);
             const outer = this.points.frame(caller);
@@ -229,8 +229,8 @@ export class Continuations {
         for (let i: uint32 = 0; i < calls.count(); i += 1) {
             const caller = calls.at(i);
             const incoming = this.sources.lookup(frame, caller);
-            if (incoming === null || incoming !== route) throw new Error("Unmatched finalizer return");
-            if (this.points.predecessors) this.points.edge(this.here, destination, route, caller);
+            if (incoming === null || incoming !== route) {throw new Error("Unmatched finalizer return");}
+            if (this.points.predecessors) {this.points.edge(this.here, destination, route, caller);}
         }
         this.here = destination;
     }

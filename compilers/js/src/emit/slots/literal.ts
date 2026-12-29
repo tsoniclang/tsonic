@@ -14,8 +14,8 @@ import type { Source } from "../frame/source.js";
 // The object whose construction ends with the operation, or null. A return ends the one of a constructor. In another
 // function it gives the result, which nothing builds.
 export function finished(operation: Operation): SlotId | null {
-    if (is<Complete>(operation)) return operation.object;
-    if (!is<Leave>(operation)) return null;
+    if (is<Complete>(operation)) {return operation.object;}
+    if (!is<Leave>(operation)) {return null;}
     const exit = operation.exit;
     return is<ReturnExit>(exit) ? exit.value : null;
 }
@@ -35,13 +35,13 @@ export class Literals {
         this.fields = new Uint32Vector(allOperations);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const open = code.body.row(id).operation;
-            if (!is<Begin>(open) || source.layout.classes.maker(open.type) !== null) continue;
+            if (!is<Begin>(open) || source.layout.classes.maker(open.type) !== null) {continue;}
             const group = construction(source.program, code, outline, id);
-            if (group === null || levels.guardedAt(group.complete)) continue;
+            if (group === null || levels.guardedAt(group.complete)) {continue;}
             const block = levels.operation(group.complete).block;
             const start = levels.operation(id).block;
-            if (!levels.opens(start, block) && !levels.opens(block, start)) continue;
-            if (needs.at(id, open.result)) continue;
+            if (!levels.opens(start, block) && !levels.opens(block, start)) {continue;}
+            if (needs.at(id, open.result)) {continue;}
             let moved = false;
             let visible = true;
             for (let i: uint32 = 0; i < group.count(); i += 1) {
@@ -51,9 +51,9 @@ export class Literals {
                     visible = false;
                     break;
                 }
-                if (store.field !== i) moved = true;
+                if (store.field !== i) {moved = true;}
             }
-            if (visible && (!moved || source.layout.shapes.object(open.type).form === null)) this.mark(id, group, moved);
+            if (visible && (!moved || source.layout.shapes.object(open.type).form === null)) {this.mark(id, group, moved);}
         }
     }
 
@@ -69,7 +69,7 @@ export class Literals {
         for (let i: uint32 = 0; i < group.count(); i += 1) {
             const store = group.at(i);
             this.parts.replace(store.operation.position, 1);
-            if (moved) this.fields.append(store.field);
+            if (moved) {this.fields.append(store.field);}
         }
     }
 }

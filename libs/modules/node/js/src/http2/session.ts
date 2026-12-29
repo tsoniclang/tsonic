@@ -24,7 +24,7 @@ type RequestFlags = {
 };
 
 export function sendPing(session: SessionPlatform, payload: owned<uint8[] | null>): Task<void> {
-    if (payload === null) return jsSendPing(session);
+    if (payload === null) {return jsSendPing(session);}
     return jsSendPing(session, payload);
 }
 export function localSettings(session: SessionPlatform): SettingsSnapshot {
@@ -72,7 +72,7 @@ export function subscribeSessionClose(session: SessionPlatform, sink: owned<() =
 }
 
 function readUint32OrNull(item: float64 | null): uint32 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return uint32From(item);
 }
 

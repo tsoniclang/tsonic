@@ -37,9 +37,9 @@ function inventory(files, read) {
         assert.notEqual(folder, "test", file + " needs a subject");
         for (const part of folder.split("/")) {
             assert.ok(!["internal", "misc", "common", "helpers"].includes(part), folder);
-            if (part === "support") assert.equal(folder, "test/support");
+            if (part === "support") {assert.equal(folder, "test/support");}
         }
-        if (!folders.has(folder)) folders.set(folder, new Set());
+        if (!folders.has(folder)) {folders.set(folder, new Set());}
         folders.get(folder).add(posix.basename(file).replace(/(?:\.(?:rules|test|d))?\.[^.]+$/, ""));
         const text = read(file), lines = text.split("\n").length - Number(text.endsWith("\n"));
         assert.ok(lines <= 1050, file + " has " + lines + " lines, limit 1050");
@@ -70,12 +70,12 @@ function checkEdges(edges) {
     const visiting = new Set(), done = new Set();
     function visit(path) {
         assert.ok(edges.has(path), "Missing module " + path);
-        if (done.has(path)) return;
+        if (done.has(path)) {return;}
         assert.ok(!visiting.has(path), "Import cycle through " + path);
         visiting.add(path);
-        for (const next of edges.get(path)) visit(next);
+        for (const next of edges.get(path)) {visit(next);}
         visiting.delete(path);
         done.add(path);
     }
-    for (const file of edges.keys()) visit(file);
+    for (const file of edges.keys()) {visit(file);}
 }

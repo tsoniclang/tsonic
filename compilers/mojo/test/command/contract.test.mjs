@@ -26,7 +26,7 @@ checkPackages(folder, {
 });
 
 const { shutdown } = await shared("shutdown.mjs");
-for (const row of shutdown) test("shutdown " + row.name, async () => {
+for (const row of shutdown) {test("shutdown " + row.name, async () => {
     const at = join(folder, row.name);
     mkdirSync(join(at, "src"), { recursive: true });
     writeFileSync(join(at, "src/main.ts"), row.source);
@@ -34,5 +34,5 @@ for (const row of shutdown) test("shutdown " + row.name, async () => {
     assert.ok(result.ok, result.errors);
     assert.equal(result.code, row.code, result.errors);
     assert.equal(readFileSync(join(at, "trace"), "utf8"), row.trace);
-    if (row.error) assert.ok(result.errors.includes(row.error), result.errors);
-});
+    if (row.error) {assert.ok(result.errors.includes(row.error), result.errors);}
+});}

@@ -54,7 +54,7 @@ export class Math {
     static atanh(x: float64): float64 { return nativeAtanh(x); }
     static clz32(x: int32): int32 {
         const count = nativeClz32(float64(x));
-        if (!(count >= 0.0 && count <= 32.0) || float64(int32(count)) !== count) throw new Error("Invalid bit count");
+        if (!(count >= 0.0 && count <= 32.0) || float64(int32(count)) !== count) {throw new Error("Invalid bit count");}
         return int32(count);
     }
     static expm1(x: float64): float64 { return nativeExpm1(x); }

@@ -38,15 +38,15 @@ class Hooks implements ImplicitlyCopyable {
 
     private add(context: Context, choices: mut<List<Callee>>, owner: DeclarationId, head: NodeId | null, reports: mut<Reports>): void {
         const family = context.bindings.operatorFamily(owner, this.key);
-        if (family === null || !reports.admitWork(chargeCandidate, family.count(), context.bindings.syntax().span(this.node))) return;
+        if (family === null || !reports.admitWork(chargeCandidate, family.count(), context.bindings.syntax().span(this.node))) {return;}
         for (let index: uint32 = 0; index < family.count(); index += 1) {
             const method = context.bindings.overload(family, index);
             const header = context.headers.at(method);
-            if (!is<CallableHeader>(header)) continue;
-            if (head === null) appendRow(choices, new Callee(method, this.receiver, header, null, null));
+            if (!is<CallableHeader>(header)) {continue;}
+            if (head === null) {appendRow(choices, new Callee(method, this.receiver, header, null, null));}
             else {
                 const signature = context.headers.requirement(head, method);
-                if (signature === null) continue;
+                if (signature === null) {continue;}
                 const bound = new Requirement(head, method, signature);
                 appendRow(choices, new Callee(method, this.receiver, requiredHeader(context, bound, header), head, null));
             }
@@ -61,7 +61,7 @@ class Hooks implements ImplicitlyCopyable {
             this.add(context, choices, types.nominalOwner(this.receiver), null, reports);
         } else if (kind.same(kindVariable)) {
             const count = context.headers.claimCount(this.receiver);
-            if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(this.node))) return move(choices);
+            if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(this.node))) {return move(choices);}
             for (let i: uint32 = 0; i < count && !reports.stopped(); i += 1) {
                 const claim = context.headers.claim(this.receiver, i);
                 this.add(context, choices, claim.environment.owner, claim.head, reports);
@@ -73,7 +73,7 @@ class Hooks implements ImplicitlyCopyable {
 
 function resolve(context: mut<Context>, callee: Callee, node: NodeId, receiver: ExpressionId, reports: mut<Reports>): Selected | null {
     const result = callee.select(context, node, receiver, reports);
-    if (!is<PartialCall>(result)) return result;
+    if (!is<PartialCall>(result)) {return result;}
     const inference = new Inference(context.headers.types(), result, new IdList<TypeRow>());
     return inference.complete(context, node, reports);
 }
@@ -98,16 +98,16 @@ class Pair implements ImplicitlyCopyable {
     apply(context: mut<Context>, rows: mut<TypedRows>, source: ExpressionId, reports: mut<Reports>): CursorCalls | null {
         const node = rows.expressions.at(source).node;
         const first = resolve(context, this.iterate, node, source, reports);
-        if (first === null) return null;
+        if (first === null) {return null;}
         const cursor = call(context, rows, source, first);
         const second = resolve(context, this.next, node, cursor, reports);
-        if (second === null) return null;
+        if (second === null) {return null;}
         const next = call(context, rows, cursor, second);
         const result = rows.expressions.at(next).type;
         const site = context.bindings.syntax().span(node);
         const split = partitionAbsence(context.headers.editTypes(), result, reports, site);
         const types = context.headers.types();
-        if (split === null || !types.kind(split.matched).same(kindAbsence) || types.kind(split.remaining).same(kindNever)) return null;
+        if (split === null || !types.kind(split.matched).same(kindAbsence) || types.kind(split.remaining).same(kindNever)) {return null;}
         const lent = types.resultBinding(second.header.signature).access.read();
         return new CursorCalls(cursor, next, split.remaining, lent);
     }
@@ -123,15 +123,15 @@ function select(context: mut<Context>, rows: mut<TypedRows>, source: ExpressionI
         const make = rowAt(constructors, i);
         const trial = new Attempt(context, rows, reports);
         const target = resolve(context, make, node, source, reports);
-        if (!trial.discard(context, rows, reports) || target === null) continue;
+        if (!trial.discard(context, rows, reports) || target === null) {continue;}
         const type = context.headers.types().resultType(target.header.signature);
         const advances = new Hooks(type, slotNext, node).candidates(context, reports);
         for (let j: uint32 = 0; j < rowCount(advances) && !reports.stopped(); j += 1) {
             const pair = new Pair(make, rowAt(advances, j));
             const attempt = new Attempt(context, rows, reports);
             const valid = pair.apply(context, rows, source, reports);
-            if (!attempt.discard(context, rows, reports) || valid === null) continue;
-            if (chosen !== null) return null;
+            if (!attempt.discard(context, rows, reports) || valid === null) {continue;}
+            if (chosen !== null) {return null;}
             chosen = pair;
         }
     }
@@ -142,12 +142,12 @@ export function cursorOf(context: mut<Context>, rows: mut<TypedRows>, source: Ex
     const value: TypedExpression = rows.expressions.at(source);
     const site = context.bindings.syntax().span(value.node);
     const pair = select(context, rows, source, reports);
-    if (reports.stopped()) return null;
+    if (reports.stopped()) {return null;}
     if (pair === null) {
         reports.report(Finding.difference(issueLOOP03, site, null, "Iterable", term(context, value.type)));
         return null;
     }
     const calls = pair.apply(context, rows, source, reports);
-    if (context.exits.active) fail(context, site, reports);
+    if (context.exits.active) {fail(context, site, reports);}
     return calls;
 }

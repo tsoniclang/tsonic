@@ -6,7 +6,7 @@ let api;
 before(async () => { api = await compileClient("test/program/ownership/control.tsonic.ts"); });
 
 test("Ticket retains the same close, ticket end and three destinations at every storage demand", () => {
-    for (const mode of ["none","one","all"]) assert.equal(api.ticketControl(mode), true, mode);
+    for (const mode of ["none","one","all"]) {assert.equal(api.ticketControl(mode), true, mode);}
 });
 
 test("a projection cannot silently select a different body", () => {
@@ -25,11 +25,11 @@ test("ordinary and closing failures retain different recipients, including the h
 });
 
 test("physical storage never replaces an observable end and a retained arm pulls in its guards", () => {
-    for (const mode of ["none","action","type","place","all"]) assert.equal(api.storage(mode), true, mode);
+    for (const mode of ["none","action","type","place","all"]) {assert.equal(api.storage(mode), true, mode);}
 });
 
 test("a guarded clear tests the old presence even when the presence clears at the same start", () => {
-    for (const old of [true, false]) assert.equal(api.afterClear(old), old);
+    for (const old of [true, false]) {assert.equal(api.afterClear(old), old);}
 });
 
 test("a foreign action cannot read the first suffix bit", () => {
@@ -41,7 +41,7 @@ test("a foreign call cannot read the next body's first frame decision", () => {
 });
 
 test("storage requests outside the body do not silently disappear", () => {
-    for (const place of [false, true]) assert.throws(() => api.unknownRetention(place), /retained/i);
+    for (const place of [false, true]) {assert.throws(() => api.unknownRetention(place), /retained/i);}
 });
 
 test("a typed read stays inside its own run and checks the full extent before adding offsets", () => {

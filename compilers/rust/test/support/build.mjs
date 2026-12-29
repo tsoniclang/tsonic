@@ -58,7 +58,7 @@ function settings(cwd, env) {
 export function executeAsync(cwd, tool, args, env = {}) {
     return new Promise((resolve, reject) => {
         const child = execFile(tool, args, settings(cwd, env), (error, stdout, stderr) => {
-            if (error && (error.killed || error.signal || !Number.isInteger(error.code))) return reject(error);
+            if (error && (error.killed || error.signal || !Number.isInteger(error.code))) {return reject(error);}
             resolve({ status: error?.code ?? 0, stdout, stderr });
         });
         child.stdin.end();
@@ -67,7 +67,7 @@ export function executeAsync(cwd, tool, args, env = {}) {
 
 export function execute(cwd, tool, args, env = {}) {
     const child = spawnSync(tool, args, settings(cwd, env));
-    if (child.error) throw child.error;
+    if (child.error) {throw child.error;}
     assert.equal(child.signal, null, child.stderr);
     return child;
 }
@@ -88,17 +88,17 @@ export function buildCalls(folder, release, checkOnly) {
     const rejected = new Map();
     const other = [];
     for (const line of built.stdout.split("\n")) {
-        if (!line) continue;
+        if (!line) {continue;}
         const event = JSON.parse(line);
-        if (event.reason !== "compiler-message") continue;
-        if (!["warning", "error"].includes(event.message.level)) continue;
+        if (event.reason !== "compiler-message") {continue;}
+        if (!["warning", "error"].includes(event.message.level)) {continue;}
         const text = event.message.rendered ?? event.message.message;
         const match = /^case_(\d+)$/.exec(event.target.name);
-        if (!match || realpathSync(event.target.src_path) !== join(realpathSync(folder), event.target.name, "lib.rs")) other.push(text);
-        else if (!rejected.has(Number(match[1]))) rejected.set(Number(match[1]), text);
+        if (!match || realpathSync(event.target.src_path) !== join(realpathSync(folder), event.target.name, "lib.rs")) {other.push(text);}
+        else if (!rejected.has(Number(match[1]))) {rejected.set(Number(match[1]), text);}
     }
     assert.equal(other.length, 0, other.join("\n"));
-    if (rejected.size) return { rejected };
+    if (rejected.size) {return { rejected };}
     assert.equal(built.status, 0, built.stderr);
     assert.equal(built.stderr, "");
     return { executable: join(target(folder), release ? "release" : "debug", "calls") };
@@ -111,7 +111,7 @@ export function runClient(project, client, release = false) {
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, text);
     }
-    for (const file of project.files) write("library/" + file.path, file.text);
+    for (const file of project.files) {write("library/" + file.path, file.text);}
     const dependency = `tsonic_runtime = { path = ${JSON.stringify(runtime)} }`;
     write("library/Cargo.toml", `[package]
 name = "library"

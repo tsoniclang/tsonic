@@ -88,9 +88,9 @@ export function closeMember(link: Link, actuals: string[], owner: Link, argument
     }
     let combined = link.copy();
     let values: string[] = [];
-    for (const argument of actuals) values.add(argument);
-    for (const parameter of owner.parameters) combined.parameters.add(parameter);
-    for (const argument of argumentsOfOwner) values.add(argument);
+    for (const argument of actuals) {values.add(argument);}
+    for (const parameter of owner.parameters) {combined.parameters.add(parameter);}
+    for (const argument of argumentsOfOwner) {values.add(argument);}
     return closeLink(combined, values);
 }
 
@@ -124,24 +124,24 @@ export function closeLink(link: Link, actuals: string[]): Match {
     closed.bounds = [];
     for (const constraint of link.bounds) {
         const bound = instantiate(constraint, closed, link.names, true);
-        if (!link.proven.has(bound)) closed.bounds.add(bound);
+        if (!link.proven.has(bound)) {closed.bounds.add(bound);}
     }
     return new Match(move(closed), "");
 }
 
 export function compareClass(link: Link, actuals: string[], fields: { name: string, type: string }[]): string {
-    if (fields.count === 0) return "";
-    if (link.parameters.count !== actuals.count) return link.path + ": wrong type argument count";
+    if (fields.count === 0) {return "";}
+    if (link.parameters.count !== actuals.count) {return link.path + ": wrong type argument count";}
     let closed = link.copy();
-    for (const actual of actuals) closed.arguments.add(actual);
+    for (const actual of actuals) {closed.arguments.add(actual);}
     let native = new Map<string, string>();
     for (const member of link.fields) {
-        if (native.has(member.source)) return link.path + " repeats field " + member.source;
+        if (native.has(member.source)) {return link.path + " repeats field " + member.source;}
         native.set(member.source, member.type);
     }
     for (const field of fields) {
         const template = native.get(field.name);
-        if (template === null) return link.path + " lacks public field " + field.name;
+        if (template === null) {return link.path + " lacks public field " + field.name;}
         const found = instantiate(template, closed, link.names, true);
         if (field.type !== found) {
             return link.path + " field " + field.name + " expects " + field.type + ", found " + found;

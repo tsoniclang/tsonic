@@ -27,16 +27,16 @@ function parsed(text: string, reports: mut<Reports>): Syntax {
     const unit = new UnitSource(new Id<ModuleKey>(0), new ModuleKey("app", "main", 0), paths,
         new SourceText(text, unitLength(text)), null);
     const file = parseModule(move(unit), reports);
-    if (file === null || reports.hasErrors()) throw new Error("Invalid literal input");
+    if (file === null || reports.hasErrors()) {throw new Error("Invalid literal input");}
     let sources = createList<ParsedFile>();
     appendRow(sources, move(file));
     return new Syntax(move(sources), new Items());
 }
 
 function destination(name: string, syntax: Syntax, types: mut<Types>, reports: mut<Reports>): TypeId | null {
-    if (name === "default") return null;
-    if (name === "int8") return types.existingPrimitive(kindInt8);
-    if (name === "uint8") return types.existingPrimitive(kindUInt8);
+    if (name === "default") {return null;}
+    if (name === "int8") {return types.existingPrimitive(kindInt8);}
+    if (name === "uint8") {return types.existingPrimitive(kindUInt8);}
     let arms = new IdList<TypeRow>();
     arms.append(types.existingPrimitive(kindInt8));
     arms.append(types.existingPrimitive(name === "preferred" ? kindInt32 : kindInt16));
@@ -50,16 +50,16 @@ export function sample(text: string, name: string): string {
     const syntax = parsed(text, reports);
     const node = syntax.definition(0);
     const data = syntax.production(node);
-    if (!is<ModuleConstant>(data)) throw new Error("Expected a module constant");
+    if (!is<ModuleConstant>(data)) {throw new Error("Expected a module constant");}
     let types = new Types();
     preparePrimitives(types);
     const type = destination(name, syntax, types, reports);
     const count = types.count();
     const value = fitNumber(syntax, types, data.value.of(node), type, reports);
-    if (value === null) return reports.latestCode().name;
-    if (is<OpenNumber>(value)) throw new Error("Expected a closed type");
-    if (is<Unfit>(value)) return value.code.diagnostic.name;
+    if (value === null) {return reports.latestCode().name;}
+    if (is<OpenNumber>(value)) {throw new Error("Expected a closed type");}
+    if (is<Unfit>(value)) {return value.code.diagnostic.name;}
     const identity = types.existingPrimitive(value.kind);
-    if (count !== types.count()) throw new Error("Type allocated after publication");
+    if (count !== types.count()) {throw new Error("Type allocated after publication");}
     return typeName(types.kind(identity));
 }

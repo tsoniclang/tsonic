@@ -25,7 +25,7 @@ export function signals(onLinux: boolean): Map<string, int32> {
     result.set("SIGALRM", 14);
     result.set("SIGTERM", 15);
     result.set("SIGCHLD", onLinux ? 17 : 20);
-    if (onLinux) result.set("SIGSTKFLT", 16);
+    if (onLinux) {result.set("SIGSTKFLT", 16);}
     result.set("SIGCONT", onLinux ? 18 : 19);
     result.set("SIGSTOP", onLinux ? 19 : 17);
     result.set("SIGTSTP", onLinux ? 20 : 18);
@@ -38,9 +38,9 @@ export function signals(onLinux: boolean): Map<string, int32> {
     result.set("SIGPROF", 27);
     result.set("SIGWINCH", 28);
     result.set("SIGIO", onLinux ? 29 : 23);
-    if (onLinux) result.set("SIGPOLL", 29);
-    if (onLinux) result.set("SIGPWR", 30);
-    if (!onLinux) result.set("SIGINFO", 29);
+    if (onLinux) {result.set("SIGPOLL", 29);}
+    if (onLinux) {result.set("SIGPWR", 30);}
+    if (!onLinux) {result.set("SIGINFO", 29);}
     result.set("SIGSYS", onLinux ? 31 : 12);
     return move(result);
 }

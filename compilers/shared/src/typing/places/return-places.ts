@@ -17,11 +17,11 @@ import type { Selected } from "../rows/targets.js";
 function origin(context: Context, rows: TypedRows, value: TypedExpression): Selected | null {
     const waits = is<Awaiting>(value.meaning);
     const form = is<Awaiting>(value.meaning) ? rows.expressions.at(value.meaning.task).meaning : value.meaning;
-    if (!is<DirectCall>(form)) return null;
+    if (!is<DirectCall>(form)) {return null;}
     const id = form.target.declaration;
-    if (context.headers.returnCount(id) === 0) return null;
+    if (context.headers.returnCount(id) === 0) {return null;}
     const data = context.bindings.syntax().production(context.bindings.definition(id));
-    if (!is<Routine>(data)) return null;
+    if (!is<Routine>(data)) {return null;}
     const modifier = data.modifiers.suspension;
     return (modifier !== null && modifier.waits()) === waits ? form.target : null;
 }
@@ -31,23 +31,23 @@ export function returnPlaces(context: mut<Context>, rows: TypedRows, value: Type
     reports: mut<Reports>): List<Span> {
     let places = createList<Span>();
     const target = origin(context, rows, value);
-    if (target === null) return move(places);
+    if (target === null) {return move(places);}
     const site = context.bindings.syntax().span(value.node);
     const id = target.declaration;
     const count = context.headers.returnCount(id);
-    if (!reports.admitWork(chargeCandidate, count, site)) return move(places);
+    if (!reports.admitWork(chargeCandidate, count, site)) {return move(places);}
     let actuals = new IdList<TypeRow>();
     for (let slot: uint32 = 0; slot < target.actuals.count; slot += 1) {
         actuals.append(context.headers.types().argument(target.actuals, slot));
     }
     const projection = new Application(id, target.owner).bind(context.headers, actuals, site, reports);
-    if (projection === null) return move(places);
+    if (projection === null) {return move(places);}
     for (let position: uint32 = 0; position < count; position += 1) {
         const source = context.headers.returnAt(id, position);
         const type = projection.project(context.headers, source.type, site, reports);
-        if (type === null) return move(places);
-        if (accepts(context.headers.types(), expected, type, reports, site)) continue;
-        if (reports.stopped()) return move(places);
+        if (type === null) {return move(places);}
+        if (accepts(context.headers.types(), expected, type, reports, site)) {continue;}
+        if (reports.stopped()) {return move(places);}
         appendRow(places, context.bindings.syntax().span(source.node));
     }
     return move(places);

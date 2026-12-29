@@ -78,14 +78,14 @@ export class Links {
         this.exported = createList<List<ExportLink>>();
         this.names = new ExportedNames();
         const files = this.modules.count();
-        for (let file: uint32 = 0; file < files; file += 1) appendRow(this.exported, createList<ExportLink>());
+        for (let file: uint32 = 0; file < files; file += 1) {appendRow(this.exported, createList<ExportLink>());}
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
             appendRow(this.instances, new Home(program.instance(instanceAt(position)).module, null, false));
         }
         for (let position: uint32 = 0; position < program.constants(); position += 1) {
             appendRow(this.constants, new Home(program.constant(constantAt(position)).module, null, false));
         }
-        for (let position: uint32 = 0; position < rowCount(publications); position += 1) this.publish(rowAt(publications, position));
+        for (let position: uint32 = 0; position < rowCount(publications); position += 1) {this.publish(rowAt(publications, position));}
         this.linkInstances(program, request);
         this.linkConstants(program, request);
     }
@@ -105,7 +105,7 @@ export class Links {
         for (let position: uint32 = 0; position < request.linkedInstances.count(); position += 1) {
             const home = rowAt(this.instances, position);
             const launched = program.main !== null && start !== null && start.position === position;
-            if ((!launched && request.linkedInstances.at(position) === 0) || home.name !== null) continue;
+            if ((!launched && request.linkedInstances.at(position) === 0) || home.name !== null) {continue;}
             const module = home.module;
             const published = home.publicEntry;
             const id = instanceAt(position);
@@ -117,7 +117,7 @@ export class Links {
 
     private linkConstants(this: mut<Links>, program: Program, request: JavaScriptRequest): void {
         for (let position: uint32 = 0; position < request.linkedConstants.count(); position += 1) {
-            if (request.linkedConstants.at(position) === 0) continue;
+            if (request.linkedConstants.at(position) === 0) {continue;}
             const id = constantAt(position);
             const module = rowAt(this.constants, position).module;
             const name = this.free(module, constantName(program, id));
@@ -133,7 +133,7 @@ export class Links {
 
     // The wanted name, with a number if the module exports something else under it.
     private free(this: mut<Links>, module: ModuleId, wanted: string): string {
-        if (!callable(wanted) && this.names.take(module, wanted)) return wanted;
+        if (!callable(wanted) && this.names.take(module, wanted)) {return wanted;}
         const stem = concat(wanted, "_");
         let number: uint32 = 1;
         let name = concat(stem, decimal(number));
@@ -148,7 +148,7 @@ export class Links {
     launcher(id: InstanceId): ImportLink {
         const home = rowAt(this.instances, id.position);
         const name = home.name;
-        if (name === null) throw new Error("Missing link to driver start");
+        if (name === null) {throw new Error("Missing link to driver start");}
         return new ImportLink(this.modules.path(home.module), name);
     }
 
@@ -160,9 +160,9 @@ export class Links {
     constant(from: ModuleId, id: ModuleConstantId): ImportLink | null { return this.find(from, rowAt(this.constants, id.position)); }
 
     private find(from: ModuleId, home: Home): ImportLink | null {
-        if (home.module.same(from)) return null;
+        if (home.module.same(from)) {return null;}
         const name = home.name;
-        if (name === null) throw new Error("A reference to another module that was not found before");
+        if (name === null) {throw new Error("A reference to another module that was not found before");}
         return new ImportLink(concat("./", this.modules.path(home.module)), name);
     }
 

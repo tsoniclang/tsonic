@@ -12,7 +12,7 @@ const words = text => new Set(text.split(/\s+/).filter(Boolean));
 const modules = new Map();
 function allow(path, names) {
     const symbols = modules.get(path) ?? new Set();
-    for (const name of words(names)) symbols.add(name);
+    for (const name of words(names)) {symbols.add(name);}
     modules.set(path, symbols);
 }
 
@@ -261,17 +261,17 @@ function canonical(file) {
 }
 function sharedPath(file) {
     const rel = relative(shared, file);
-    if (rel === ".." || rel.startsWith(".." + sep)) return undefined;
+    if (rel === ".." || rel.startsWith(".." + sep)) {return undefined;}
     return rel.replaceAll(sep, "/").replace(/\.[cm]?[tj]s$/, "");
 }
 
 // Tsonic narrows nominal variants. Without a distinct class identity TypeScript
 // may eliminate two variants together when the first is a structural subset.
 function nominalSource(file, version) {
-    if (!file || !sharedPath(file.fileName)) return file;
+    if (!file || !sharedPath(file.fileName)) {return file;}
     let start = 0, text = "";
     for (const row of file.statements) {
-        if (!ts.isClassDeclaration(row)) continue;
+        if (!ts.isClassDeclaration(row)) {continue;}
         text += file.text.slice(start, row.members.pos) + "private readonly __identity: never;";
         start = row.members.pos;
     }
@@ -305,7 +305,7 @@ function load(files, root) {
     const host = ts.createCompilerHost(options);
     const directories = new Set();
     for (const file of sources.keys()) {
-        for (let d = dirname(file); !directories.has(d); d = dirname(d)) directories.add(d);
+        for (let d = dirname(file); !directories.has(d); d = dirname(d)) {directories.add(d);}
     }
     const disk = host.getSourceFile.bind(host);
     host.getSourceFile = (name, version, ...args) => sources.has(name)
@@ -319,7 +319,7 @@ function load(files, root) {
 
 function commandPath(file) {
     const rel = relative(command, file);
-    if (rel === ".." || rel.startsWith(".." + sep)) return undefined;
+    if (rel === ".." || rel.startsWith(".." + sep)) {return undefined;}
     return "command/" + rel.replaceAll(sep, "/").replace(/\.[cm]?[tj]s$/, "");
 }
 
@@ -330,27 +330,27 @@ function moduleName(checker, specifier) {
         return sharedPath(file) ?? commandPath(file);
     }
     const path = specifier.text;
-    if (path.startsWith("@")) return path.slice(1).replace(/\.[jt]s$/, "");
-    if (!path.startsWith(".") && !path.startsWith("/")) return undefined;
+    if (path.startsWith("@")) {return path.slice(1).replace(/\.[jt]s$/, "");}
+    if (!path.startsWith(".") && !path.startsWith("/")) {return undefined;}
     return sharedPath(canonical(resolve(dirname(specifier.getSourceFile().fileName), path)));
 }
 
 function namesOf(node) {
-    if (ts.isImportTypeNode(node)) return node.qualifier ? [node.qualifier.getText().split(".")[0]] : [];
-    if (ts.isImportEqualsDeclaration(node)) return [];
+    if (ts.isImportTypeNode(node)) {return node.qualifier ? [node.qualifier.getText().split(".")[0]] : [];}
+    if (ts.isImportEqualsDeclaration(node)) {return [];}
     const clause = ts.isImportDeclaration(node) ? node.importClause?.namedBindings : node.exportClause;
-    if (!clause || !("elements" in clause)) return [];
+    if (!clause || !("elements" in clause)) {return [];}
     const names = clause.elements.map(element => (element.propertyName ?? element.name).text);
-    if (node.importClause?.name) names.push("default");
+    if (node.importClause?.name) {names.push("default");}
     return names;
 }
 
 function specifierOf(node) {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return node.moduleSpecifier;
-    if (ts.isImportTypeNode(node)) return node.argument.literal;
-    if (ts.isImportEqualsDeclaration(node)) return node.moduleReference.expression;
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {return node.moduleSpecifier;}
+    if (ts.isImportTypeNode(node)) {return node.argument.literal;}
+    if (ts.isImportEqualsDeclaration(node)) {return node.moduleReference.expression;}
     if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-        (ts.isIdentifier(node.expression) && node.expression.text === "require"))) return node.arguments[0];
+        (ts.isIdentifier(node.expression) && node.expression.text === "require"))) {return node.arguments[0];}
 }
 
 // Command inputs are used to read native declarations and to name output files.
@@ -363,13 +363,13 @@ const commandInputs = new Map([
 
 // TypeScript cannot bind the files that part 14 reads through native compilers.
 function nativeSource(node, specifier, root) {
-    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return false;
+    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) {return false;}
     const name = specifier.text;
-    if (!name.startsWith("./") && !name.startsWith("../")) return false;
+    if (!name.startsWith("./") && !name.startsWith("../")) {return false;}
     const suffix = extname(name);
-    if (![".cs", ".rs", ".mojo"].includes(suffix)) return false;
+    if (![".cs", ".rs", ".mojo"].includes(suffix)) {return false;}
     const path = resolve(dirname(specifier.getSourceFile().fileName), name);
-    if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return false;
+    if (!statSync(path, { throwIfNoEntry: false })?.isFile()) {return false;}
     const file = realpathSync(path);
     const rel = relative(root, file);
     return extname(file) === suffix && !isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep);
@@ -377,8 +377,8 @@ function nativeSource(node, specifier, root) {
 
 function checkImport(node, checker, fail, file, root) {
     const specifier = specifierOf(node);
-    if (!specifier) return;
-    if (!ts.isStringLiteralLike(specifier)) return fail(node, "nonliteral dependency");
+    if (!specifier) {return;}
+    if (!ts.isStringLiteralLike(specifier)) {return fail(node, "nonliteral dependency");}
     const path = moduleName(checker, specifier);
     if (path === undefined) {
         if (specifier.text.startsWith(".") && !checker.getSymbolAtLocation(specifier) && !nativeSource(node, specifier, root)) {
@@ -387,12 +387,12 @@ function checkImport(node, checker, fail, file, root) {
         return;
     }
     const names = namesOf(node);
-    if (names.length === 0) return fail(node, "named imports required for @" + path);
+    if (names.length === 0) {return fail(node, "named imports required for @" + path);}
     for (const name of names) {
-        if (modules.get(path)?.has(name)) continue;
+        if (modules.get(path)?.has(name)) {continue;}
         if (ts.isImportDeclaration(node) && file.startsWith("command/")) {
-            if (commandInputs.get(path)?.has(name)) continue;
-            if (file === "command/reader.mojo.ts" && path === "mojo/bytes" && name === "input") continue;
+            if (commandInputs.get(path)?.has(name)) {continue;}
+            if (file === "command/reader.mojo.ts" && path === "mojo/bytes" && name === "input") {continue;}
         }
         fail(node, "unlisted @" + path + "." + name);
     }
@@ -409,15 +409,15 @@ function owners(checker, expr) {
         // A command supplies its question to the writer. Only the answer belongs to the writer.
         const input = file && commandPath(file);
         const path = file && (sharedPath(file) ?? (input === "command/project/question" ? input : undefined));
-        if (path) result.push({path, name: symbol.name, type: part});
+        if (path) {result.push({path, name: symbol.name, type: part});}
     }
     return result;
 }
 
 function assignment(node) {
     const parent = node.parent;
-    if (ts.isParenthesizedExpression(parent)) return assignment(parent);
-    if (ts.isDeleteExpression(parent)) return true;
+    if (ts.isParenthesizedExpression(parent)) {return assignment(parent);}
+    if (ts.isDeleteExpression(parent)) {return true;}
     if (ts.isPostfixUnaryExpression(parent) || ts.isPrefixUnaryExpression(parent)) {
         return parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken;
     }
@@ -428,13 +428,13 @@ function assignment(node) {
 // A constructed output belongs to the target. A binding that can be
 // redirected to an input cannot be used as evidence of fresh storage.
 function freshLocal(checker, expr, name) {
-    if (!constructible.has(name) || !ts.isIdentifier(expr)) return false;
+    if (!constructible.has(name) || !ts.isIdentifier(expr)) {return false;}
     const symbol = checker.getSymbolAtLocation(expr);
     const row = symbol?.valueDeclaration;
-    if (!row || !ts.isVariableDeclaration(row) || !row.initializer || !ts.isNewExpression(row.initializer)) return false;
-    if (!owners(checker, row.initializer).some(owner => owner.name === name)) return false;
+    if (!row || !ts.isVariableDeclaration(row) || !row.initializer || !ts.isNewExpression(row.initializer)) {return false;}
+    if (!owners(checker, row.initializer).some(owner => owner.name === name)) {return false;}
     function rebound(part) {
-        if (ts.isIdentifier(part) && assignment(part) && checker.getSymbolAtLocation(part) === symbol) return true;
+        if (ts.isIdentifier(part) && assignment(part) && checker.getSymbolAtLocation(part) === symbol) {return true;}
         return ts.forEachChild(part, rebound);
     }
     return !rebound(row.parent.parent.parent);
@@ -449,9 +449,9 @@ function constructedHere(checker, expr, name, declaration) {
 // Resolve the actual declaration so a writer cannot substitute a same-named function.
 function operandRows(checker, node) {
     const call = node.parent;
-    if (!ts.isCallExpression(call) || call.arguments[0] !== node) return false;
+    if (!ts.isCallExpression(call) || call.arguments[0] !== node) {return false;}
     const reader = checker.getResolvedSignature(call)?.declaration;
-    if (!reader || sharedPath(reader.getSourceFile().fileName) !== "program/rows/function-source") return false;
+    if (!reader || sharedPath(reader.getSourceFile().fileName) !== "program/rows/function-source") {return false;}
     return reader.name?.text === "argument" || reader.name?.text === "buildAt";
 }
 
@@ -459,16 +459,16 @@ function checkMember(checker, node, expr, key, fail) {
     for (const {path, name, type} of owners(checker, expr)) {
         const label = name + "." + key;
         const declared = type.getProperty(key)?.declarations?.[0];
-        if (assignment(node) && !constructedHere(checker, expr, name, declared)) fail(node, "write to " + label);
-        if (path.startsWith("base/") || path.startsWith("platform/")) continue;
+        if (assignment(node) && !constructedHere(checker, expr, name, declared)) {fail(node, "write to " + label);}
+        if (path.startsWith("base/") || path.startsWith("platform/")) {continue;}
         const permitted = fields.get(name);
-        if (name === "Body" && key === "rows" && operandRows(checker, node)) continue;
+        if (name === "Body" && key === "rows" && operandRows(checker, node)) {continue;}
         const readable = modules.get(path)?.has(name) ? !permitted || permitted.has(key) : fieldTypes.get(path + "." + name)?.has(key);
         if (!key || !readable) {
             fail(node, "unlisted member " + label);
         } else if (declared && ts.getCombinedModifierFlags(declared) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) {
             fail(node, "private member " + label);
-        } else if (!permitted && !declared) fail(node, "unknown member " + label);
+        } else if (!permitted && !declared) {fail(node, "unknown member " + label);}
         else if (declared && ts.isMethodDeclaration(declared) && declared.parameters.some(p =>
             p.name.getText() === "this" && p.type?.getText().startsWith("mut<"))) {
             fail(node, "write through " + label);
@@ -477,15 +477,15 @@ function checkMember(checker, node, expr, key, fail) {
 }
 
 function required(checker, expr, seen = new Set()) {
-    if (seen.has(expr)) return false;
+    if (seen.has(expr)) {return false;}
     seen.add(expr);
-    if (ts.isParenthesizedExpression(expr) || ts.isNonNullExpression(expr) || ts.isAsExpression(expr)) return required(checker, expr.expression, seen);
+    if (ts.isParenthesizedExpression(expr) || ts.isNonNullExpression(expr) || ts.isAsExpression(expr)) {return required(checker, expr.expression, seen);}
     if (ts.isIdentifier(expr)) {
         const declaration = checker.getSymbolAtLocation(expr)?.valueDeclaration;
         return declaration && ts.isVariableDeclaration(declaration) && declaration.initializer && required(checker, declaration.initializer, seen);
     }
-    if (ts.isCallExpression(expr)) return required(checker, expr.expression, seen);
-    if (!ts.isPropertyAccessExpression(expr) && !ts.isElementAccessExpression(expr)) return false;
+    if (ts.isCallExpression(expr)) {return required(checker, expr.expression, seen);}
+    if (!ts.isPropertyAccessExpression(expr) && !ts.isElementAccessExpression(expr)) {return false;}
     return owners(checker, expr.expression).some(owner => /^(core|program)\//.test(owner.path)) || required(checker, expr.expression, seen);
 }
 
@@ -498,7 +498,7 @@ function use(checker, node, fail, file, root) {
                 fail(node, "cannot construct " + name);
             }
         }
-    } else if (ts.isPropertyAccessExpression(node)) checkMember(checker, node, node.expression, node.name.text, fail);
+    } else if (ts.isPropertyAccessExpression(node)) {checkMember(checker, node, node.expression, node.name.text, fail);}
     else if (ts.isElementAccessExpression(node)) {
         const key = ts.isStringLiteralLike(node.argumentExpression) ? node.argumentExpression.text : "";
         checkMember(checker, node, node.expression, key, fail);
@@ -509,7 +509,7 @@ function use(checker, node, fail, file, root) {
         }
     } else if (ts.isBinaryExpression(node) && (node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
         node.operatorToken.kind === ts.SyntaxKind.BarBarToken) && node.right.kind === ts.SyntaxKind.FalseKeyword &&
-        required(checker, node.left)) fail(node, "missing required answer treated as false");
+        required(checker, node.left)) {fail(node, "missing required answer treated as false");}
 }
 
 export function checkTargetReads(files, root = process.cwd()) {
@@ -518,7 +518,7 @@ export function checkTargetReads(files, root = process.cwd()) {
     const checker = program.getTypeChecker();
     const problems = [];
     for (const source of program.getSourceFiles()) {
-        if (!sources.has(source.fileName) && (sharedPath(source.fileName) || commandPath(source.fileName) || program.isSourceFileFromExternalLibrary(source))) continue;
+        if (!sources.has(source.fileName) && (sharedPath(source.fileName) || commandPath(source.fileName) || program.isSourceFileFromExternalLibrary(source))) {continue;}
         function fail(node, message) {
             const position = source.getLineAndCharacterOfPosition(node.getStart(source));
             problems.push(relative(root, source.fileName) + ":" + (position.line + 1) + " " + message);

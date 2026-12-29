@@ -51,7 +51,7 @@ export class MadeTexts {
     constructor() { this.rows = createList<MadeText>(); }
 
     add(this: mut<MadeTexts>, number: uint32, text: owned<MadeText>): void {
-        if (number !== rowCount(this.rows) + 1) throw new Error("Text of `code` out of order");
+        if (number !== rowCount(this.rows) + 1) {throw new Error("Text of `code` out of order");}
         appendRow(this.rows, move(text));
     }
 
@@ -99,7 +99,7 @@ export class MadePlaces {
     constructor(made: MadeTexts) {
         this.made = made;
         this.units = createList<Units>();
-        for (let position: uint32 = 0; position < made.count(); position += 1) appendRow(this.units, new Units(made.row(position).text));
+        for (let position: uint32 = 0; position < made.count(); position += 1) {appendRow(this.units, new Units(made.row(position).text));}
     }
 
     site(span: Span): Span { return this.made.site(span); }
@@ -107,7 +107,7 @@ export class MadePlaces {
     // The place in its text, or null for one in a source.
     inside(span: Span): TextPlace | null {
         const number = span.key().text();
-        if (number === null) return null;
+        if (number === null) {return null;}
         const extent = rowAt(this.units, number - 1).extent(span.start(), span.end());
         return new TextPlace(this.made.row(number - 1).text, extent);
     }
@@ -120,7 +120,7 @@ export class MadePlaces {
     // The applications that lead to the text with this place, from the innermost one to the one that a source asks for.
     applications(span: Span, lines: SourceIndex): List<LocatedApplication> {
         let result = createList<LocatedApplication>();
-        if (span.key().text() === null) return move(result);
+        if (span.key().text() === null) {return move(result);}
         let calls = createList<Application>();
         this.made.follow(span, calls);
         for (let i: uint32 = 0; i < rowCount(calls); i += 1) {

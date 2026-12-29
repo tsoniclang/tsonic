@@ -14,9 +14,9 @@ import {
 import { createMessageChannel, endReader, portClose, sendInitial, portPostMessage, onPortMessage, onPortMessageError } from "./ports";
 
 function workerEnvironment(plan: mut<NativePlan>, options: WorkerCreateOptions): void {
-    if (options.env === null) return;
+    if (options.env === null) {return;}
     let entries: string[] = [];
-    for (const pair of options.env) entries.push(pair.name + "=" + pair.value);
+    for (const pair of options.env) {entries.push(pair.name + "=" + pair.value);}
     useEnvironment(plan, move(entries));
 }
 
@@ -82,7 +82,7 @@ export function createWorker(
         child = startChild(move(plan), 0, 9);
     } finally { portClose(pair.port2); }
     const handle = activate(child, pair.port1, options);
-    if (processId(child) !== null) sendInitial(pair.port1, workerData);
+    if (processId(child) !== null) {sendInitial(pair.port1, workerData);}
     return {
         handle: move(handle), stdin: childPipe(child, 0),
         stdout: streamFor(child, 1), stderr: streamFor(child, 2)
@@ -125,7 +125,7 @@ export function onWorkerError(
 ): origins<() => void, listener> {
     const child = handle.child.clone();
     return removal(privateListener(handle.events, move((kind: int32): void => {
-        if (kind !== 2) return;
+        if (kind !== 2) {return;}
         const code = problem(child) ?? "EIO";
         const name = code === "ENOENT" ? "ERR_MODULE_NOT_FOUND" : code;
         listener(new Error(name + ": Worker cannot start"));
@@ -137,7 +137,7 @@ export function onWorkerExit(
 ): origins<() => void, listener> {
     const child = handle.child.clone();
     return removal(privateListener(handle.events, move((kind: int32): void => {
-        if (kind === 3) listener(exitCode(child));
+        if (kind === 3) {listener(exitCode(child));}
     })));
 }
 
@@ -145,7 +145,7 @@ export function onWorkerOnline(
     handle: WorkerHandle, listener: owned<() => void>
 ): origins<() => void, listener> {
     return removal(privateListener(handle.events, move((kind: int32): void => {
-        if (kind === 1) listener();
+        if (kind === 1) {listener();}
     })));
 }
 
@@ -153,12 +153,12 @@ export function workerRef(handle: WorkerHandle): void { referenceChild(handle.ch
 export function workerUnref(handle: WorkerHandle): void { referenceChild(handle.child, false); }
 
 export function workerThreadId(handle: WorkerHandle): int32 {
-    if (status(handle.child) !== null) return -1;
+    if (status(handle.child) !== null) {return -1;}
     return processId(handle.child) ?? -1;
 }
 
 export function workerThreadName(handle: WorkerHandle): string | null {
-    if (status(handle.child) !== null) return null;
+    if (status(handle.child) !== null) {return null;}
     return handle.label;
 }
 

@@ -59,7 +59,7 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
 
     skips(operation: OperationId): boolean {
         const row = this.body.rows.operations.at(operation).operation;
-        if (is<Split>(row)) return !row.fails;
+        if (is<Split>(row)) {return !row.fails;}
         return is<Transfer | Build | Parts>(row) || (is<Compute>(row) && !computeFails(row));
     }
 
@@ -68,7 +68,7 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
     give(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, operation: OperationId, reports: mut<Reports>): boolean { return true; }
 
     leave(this: mut<Calls>, facts: Facts<Slot, NoFact>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
-        if (scope.same(rootScope())) this.escapes.leave(edge, this.recording.failedEnd, this.recording.closing, this.recording.point, null);
+        if (scope.same(rootScope())) {this.escapes.leave(edge, this.recording.failedEnd, this.recording.closing, this.recording.point, null);}
         return true;
     }
 
@@ -120,7 +120,7 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
 export function scan(course: Course, reports: mut<Reports>): Escaped | null {
     const fillers: borrow<Fillers> = course.fillers;
     const conditions = conditionsOf(course, fillers, reports);
-    if (conditions === null) return null;
+    if (conditions === null) {return null;}
     const suppliers = new Suppliers(course.body.rows, fillers);
     // Escape tracing needs the predecessor chain only if a suspension can close.
     const predecessors = waits(course.body);
@@ -131,14 +131,14 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
             let rule = new Ownership(course, fallible, conditions, fillers, null);
             let walk = new Forward<Subject, State>(course.body, conditions, predecessors);
             rule.begin(walk.facts);
-            if (!walk.run(course, rule, reports)) return null;
+            if (!walk.run(course, rule, reports)) {return null;}
             const points = move(walk).takePoints();
             return rule.escapes.finish(points);
         }
     }
     let calls = new Calls(course);
     let walk = new Forward<Slot, NoFact>(course.body, conditions, predecessors);
-    if (!walk.run(course, calls, reports)) return null;
+    if (!walk.run(course, calls, reports)) {return null;}
     const points = move(walk).takePoints();
     return calls.escapes.finish(points);
 }
@@ -147,9 +147,9 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
 export function link(summaries: mut<Summaries>, id: BodyId, body: Body, evidence: Evidence): void {
     for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
         const row = body.rows.operations.at(new Id<OperationRow>(position)).operation;
-        if (!is<Call>(row)) continue;
+        if (!is<Call>(row)) {continue;}
         const callee = is<MachineTarget>(row.target) ? cloneOf(row.target.operation) : bodyOfTarget(row.target);
-        if (callee !== null) summaries.relies(id, callee);
+        if (callee !== null) {summaries.relies(id, callee);}
     }
     releases(summaries, id, owning(body), evidence);
     releases(summaries, id, changing(body, evidence), evidence);
@@ -159,8 +159,8 @@ function releases(summaries: mut<Summaries>, id: BodyId, types: IdList<TypeRow>,
     for (let position: uint32 = 0; position < types.count(); position += 1) {
         const type = types.at(position);
         const hooks = evidence.hooks(type);
-        for (let next: uint32 = 0; next < hooks.count(); next += 1) summaries.relies(id, hooks.at(next));
-        if (evidence.doubtful(type)) summaries.doubt(id);
+        for (let next: uint32 = 0; next < hooks.count(); next += 1) {summaries.relies(id, hooks.at(next));}
+        if (evidence.doubtful(type)) {summaries.doubt(id);}
     }
 }
 
@@ -171,14 +171,14 @@ function carrier(evidence: Evidence, slot: Slot): boolean {
 
 function transferRequest(course: Course, point: uint32, id: SlotId, requests: mut<List<Request>>): void {
     const slot = course.body.slot(id);
-    if (slot.content.read()) return;
+    if (slot.content.read()) {return;}
     const count = course.evidence.loanCount(slot.type);
     for (let i: uint32 = 0; i < count; i += 1) {
-        if (!combinesGrants(course.evidence, slot, i)) continue;
+        if (!combinesGrants(course.evidence, slot, i)) {continue;}
         appendRow(requests, new Request(point, id.position, id.position, compareRetained));
         break;
     }
-    if (count > 1) appendRow(requests, new Request(point, id.position, id.position, compareTransfer));
+    if (count > 1) {appendRow(requests, new Request(point, id.position, id.position, compareTransfer));}
 }
 
 // Derive demands from the reached operands, independently of the answers.
@@ -188,30 +188,30 @@ function comparisons(course: Course, points: Points): List<Request> {
     let result = createList<Request>();
     const evidence: borrow<Evidence> = course.evidence;
     for (let point: uint32 = 0; point < points.count(); point += 1) {
-        if (points.phase(point) !== beforeOperation || points.incoming(point) === 0) continue;
+        if (points.phase(point) !== beforeOperation || points.incoming(point) === 0) {continue;}
         const id = new Id<OperationRow>(points.site(point));
         const operation = course.body.row(id).operation;
         // A pending result still belongs to the departure through its finalizers.
         // It is compared at handoff without consuming the slot as an input.
         if (is<Leave>(operation) && is<ReturnExit>(operation.exit)) {
             const resultSlot = operation.exit.value;
-            if (resultSlot !== null) transferRequest(course, point, resultSlot, result);
+            if (resultSlot !== null) {transferRequest(course, point, resultSlot, result);}
         }
         const inputs = course.inputs.of(id);
         for (let i: uint32 = 0; i < inputs.count(); i += 1) {
             const input = inputs.at(i);
             const a = course.body.slot(input.slot);
             const left = input.slot.position;
-            if (input.taken) transferRequest(course, point, input.slot, result);
-            if (!carrier(evidence, a)) continue;
+            if (input.taken) {transferRequest(course, point, input.slot, result);}
+            if (!carrier(evidence, a)) {continue;}
             if (is<Borrow>(operation) && input.place !== null) {
                 appendRow(result, new Request(point, left, left, compareParent));
             }
             for (let j = i + 1; j < inputs.count(); j += 1) {
                 const slot = inputs.at(j).slot;
                 const b = course.body.slot(slot);
-                if (!carrier(evidence, b)) continue;
-                if (a.content.read() && b.content.read()) continue;
+                if (!carrier(evidence, b)) {continue;}
+                if (a.content.read() && b.content.read()) {continue;}
                 appendRow(result, new Request(point, left, slot.position, compareAccess));
             }
         }

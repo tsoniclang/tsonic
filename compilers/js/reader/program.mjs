@@ -12,7 +12,7 @@ export function open(libraries, inputs) {
     const read = host.readFile;
     host.readFile = path => {
         const text = read(path);
-        if (text !== undefined) inputs?.add(path);
+        if (text !== undefined) {inputs?.add(path);}
         return text;
     };
     host.resolveModuleNameLiterals = (names, from, redirected, all, file) => names.map(name => {
@@ -23,18 +23,18 @@ export function open(libraries, inputs) {
         const mode = ts.getModeForUsageLocation(file, name, all);
         const found = ts.resolveModuleName(name.text, from, all, host, undefined, redirected, mode);
         const target = found.resolvedModule;
-        if (!target || !/\.d\.[cm]?ts$/.test(target.resolvedFileName)) return { resolvedModule: undefined };
+        if (!target || !/\.d\.[cm]?ts$/.test(target.resolvedFileName)) {return { resolvedModule: undefined };}
         // Distinct installations of a version have distinct type identities.
         return { resolvedModule: { ...target, resolvedFileName: realpathSync(target.resolvedFileName), packageId: undefined } };
     });
     const program = ts.createProgram(libraries.map(row => row.types), options, host);
-    for (const file of program.getSourceFiles()) inputs?.add(file.fileName);
+    for (const file of program.getSourceFiles()) {inputs?.add(file.fileName);}
     const checker = program.getTypeChecker();
     function exportsOf(row) {
         const file = program.getSourceFile(row.types), symbol = checker.getSymbolAtLocation(file);
-        if (!symbol || file.parseDiagnostics.length) return null;
+        if (!symbol || file.parseDiagnostics.length) {return null;}
         const found = new Map();
-        if (symbol.exports?.has("export=")) return new Map([["export=", null]]);
+        if (symbol.exports?.has("export=")) {return new Map([["export=", null]]);}
         for (const item of checker.getExportsOfModule(symbol)) {
             const target = plainSymbol(checker, item);
             const member = row.format === "commonjs" || (row.native.startsWith("node:") && (target.flags & ts.SymbolFlags.Variable));

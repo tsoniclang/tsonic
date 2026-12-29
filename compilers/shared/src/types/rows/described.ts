@@ -118,7 +118,7 @@ export class Descriptions {
 
     classOf(type: TypeId): borrow<DescribedClass, this> {
         const position = this.classes.lookup(type.position, 0);
-        if (position === null) throw new Error("The class was not followed");
+        if (position === null) {throw new Error("The class was not followed");}
         return rowAt(this.classRows, position);
     }
 
@@ -131,7 +131,7 @@ export class Descriptions {
 
     unionOf(type: TypeId): borrow<DescribedUnion, this> {
         const position = this.unions.lookup(type.position, 0);
-        if (position === null) throw new Error("The union was not followed");
+        if (position === null) {throw new Error("The union was not followed");}
         return rowAt(this.unionRows, position);
     }
 

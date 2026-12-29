@@ -57,7 +57,7 @@ function checkEntry(): void {
         nativeService("Submit", fresh).call("", ["Job"]) !== "Submit(Job)" ||
         needs.callback(ordinary, 0, "owner") !== "() => Work(owner)" ||
         needs.callback(entered, 1, "") !== "Work" || closed.callback(entered, 1, "") !== "_ => Job()" ||
-        closed.callback(fresh, 0, "") !== "Job") throw new Error("Incorrect callback executor");
+        closed.callback(fresh, 0, "") !== "Job") {throw new Error("Incorrect callback executor");}
 }
 
 function checkDriver(): void {
@@ -65,27 +65,27 @@ function checkDriver(): void {
     if (calls.entry(new Service("Main", false), "owner") !== "Begin0(owner)" ||
         calls.report("owner", "failure") !== "Service0(owner, failure)" ||
         calls.preserve("owner", "payload") !== "Service1(payload)" ||
-        calls.offer("owner", "error") !== "Service2(ref error)") throw new Error("Incorrect driver route");
+        calls.offer("owner", "error") !== "Service2(ref error)") {throw new Error("Incorrect driver route");}
     let item = new Item(new Link("input", "Surface", "member", 0));
-    if (!is<Unknown>(readerCondition(item, "whole", 0))) throw new Error("Unknown condition");
+    if (!is<Unknown>(readerCondition(item, "whole", 0))) {throw new Error("Unknown condition");}
     item.condition = new Required();
-    if (!is<Required>(readerCondition(item, "whole", 0))) throw new Error("Raw condition");
+    if (!is<Required>(readerCondition(item, "whole", 0))) {throw new Error("Raw condition");}
     item.condition = statedCondition("nothing", "");
-    if (!is<None>(readerCondition(item, "whole", 0))) throw new Error("Absent condition");
+    if (!is<None>(readerCondition(item, "whole", 0))) {throw new Error("Absent condition");}
     item.condition = statedCondition("text", "no overlap");
-    if (!is<Stated>(readerCondition(item, "whole", 0))) throw new Error("Stated condition");
+    if (!is<Stated>(readerCondition(item, "whole", 0))) {throw new Error("Stated condition");}
 }
 
 function storageFacts(item: Item, expected: string, count: uint32): void {
     let seen: uint32 = 0;
     for (const fact of item.facts) {
-        if (fact.name === "sendable" || fact.name === "shareable") throw new Error("Unexpected transfer claim");
-        if (fact.name !== "storage") continue;
+        if (fact.name === "sendable" || fact.name === "shareable") {throw new Error("Unexpected transfer claim");}
+        if (fact.name !== "storage") {continue;}
         if (fact.subject !== "type" || fact.position !== seen || fact.value !== expected)
-            throw new Error("Invalid content of " + item.name);
+            {throw new Error("Invalid content of " + item.name);}
         seen++;
     }
-    if (seen !== count) throw new Error("Missing content of " + item.name);
+    if (seen !== count) {throw new Error("Missing content of " + item.name);}
 }
 
 function checkStorage(runtime: string): void {
@@ -101,11 +101,11 @@ function checkStorage(runtime: string): void {
 
 function checkShapes(): void {
     if (!validDriverAndConditions() || !refuseMalformed() || validFixture(machineCount))
-        throw new Error("Invalid shared machine fixture");
+        {throw new Error("Invalid shared machine fixture");}
     for (let success: uint32 = 0; success <= 5; success++) {
         for (let failure: uint32 = 0; failure <= 5; failure++) {
             const allowed = success < 5 && (failure === 0 || failure === 1 || failure === 4);
-            if (validPair(success, failure) !== allowed) throw new Error("Invalid order pair");
+            if (validPair(success, failure) !== allowed) {throw new Error("Invalid order pair");}
         }
     }
     checkDriver();
@@ -119,14 +119,14 @@ export function fixtureProgram(runtime: string): string {
     const element = new Element(int32Type, kindInt32, "int", false, false);
     let calls: string[] = [];
     for (let i: uint32 = 0; i < machineCount; i++) {
-        if (!validFixture(i)) throw new Error(`Malformed action ${i}`);
+        if (!validFixture(i)) {throw new Error(`Malformed action ${i}`);}
         const fixture = machineFixture(i);
-        if (fixture === null) throw new Error("Missing row");
+        if (fixture === null) {throw new Error("Missing row");}
         const target = fixture.target;
         let site = new MachineSite(target.type, i, element, fixtureCarrier(target.type), true);
         site.indexed.absence = "default(int?)";
         let names: string[] = [];
-        for (let j: uint32 = 0; j < fixture.inputs.types().count(); j++) names.add(`arg${j}`);
+        for (let j: uint32 = 0; j < fixture.inputs.types().count(); j++) {names.add(`arg${j}`);}
         requireMachine(used, target, false);
         calls.add(machineCall(target, site, names));
     }

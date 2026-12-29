@@ -43,7 +43,7 @@ function hidden(machine: mut<Machine>, source: Source, discarding: Discarding): 
     if (is<FunctionValue>(value)) {
         const environment = value.environment;
         const target = value.target;
-        if (environment === null || !is<Id<ClosureKey>>(target)) return;
+        if (environment === null || !is<Id<ClosureKey>>(target)) {return;}
         const count = machine.memory.count(environment);
         machine.push(new Captures(environment, target, count));
     } else if (is<ShownValue>(value)) {
@@ -51,22 +51,22 @@ function hidden(machine: mut<Machine>, source: Source, discarding: Discarding): 
         if (value.owner && is<CellPlace>(place)) {
             machine.push(new Discarding(place, source.delivery(value.delivery).concrete, 0));
         }
-    } else throw new Error("Expected a function or an interface value");
+    } else {throw new Error("Expected a function or an interface value");}
 }
 
 // Null, or the hook that is not ready.
 function begin(machine: mut<Machine>, source: Source, account: mut<Account>,
     discarding: Discarding): NeededInstance | Escaped | null {
     const value = cellOf(machine, discarding).value;
-    if (value === null) throw new Error("The value is released twice");
+    if (value === null) {throw new Error("The value is released twice");}
     if (is<Id<ObjectMark>>(value)) {
         const allocation = machine.memory.allocation(value);
         if (allocation !== null && allocation.type.same(discarding.type)) {
             if (is<Block>(allocation.kind)) {
                 const reason = freeBlock(machine.memory, account, value);
-                if (reason !== null) return violation(machine, source, reason);
+                if (reason !== null) {return violation(machine, source, reason);}
             } else if (is<UnsafeCell>(allocation.kind)) {
-                if (allocation.retired) return violation(machine, source, "The interior cell was already opened");
+                if (allocation.retired) {return violation(machine, source, "The interior cell was already opened");}
                 machine.memory.retire(value);
                 finish(machine, discarding);
                 const element = source.types().argument(discarding.type, 0);
@@ -92,8 +92,8 @@ function begin(machine: mut<Machine>, source: Source, account: mut<Account>,
         next(machine, discarding);
         return null;
     }
-    if (!source.ready(id)) return new NeededInstance(id);
-    if (!account.takeSteps(1)) return null;
+    if (!source.ready(id)) {return new NeededInstance(id);}
+    if (!account.takeSteps(1)) {return null;}
     next(machine, discarding);
     hook(machine, source, account, id, discarding.location);
     return null;
@@ -109,22 +109,22 @@ function part(machine: mut<Machine>, account: mut<Account>, discarding: Discardi
         }
         return;
     }
-    if (!account.takeSteps(1)) return;
+    if (!account.takeSteps(1)) {return;}
     const object = cell.value;
-    if (!is<Id<ObjectMark>>(object)) throw new Error("Expected an object");
-    if (is<FieldPart>(row)) machine.push(new Discarding(new CellPlace(object, row.position), row.type, 0));
+    if (!is<Id<ObjectMark>>(object)) {throw new Error("Expected an object");}
+    if (is<FieldPart>(row)) {machine.push(new Discarding(new CellPlace(object, row.position), row.type, 0));}
     else if (is<ElementsPart>(row)) {
         const count = machine.memory.count(object);
         machine.push(new Elements(object, row.type, count));
-    } else throw new Error("No shared value exists in the compiler");
+    } else {throw new Error("No shared value exists in the compiler");}
 }
 
 // The hook of a value, or its next part.
 export function discard(machine: mut<Machine>, source: Source, account: mut<Account>,
     discarding: Discarding): NeededInstance | Escaped | null {
-    if (discarding.position === 0) return begin(machine, source, account, discarding);
+    if (discarding.position === 0) {return begin(machine, source, account, discarding);}
     const cleanup = source.cleanup(discarding.type);
-    if (cleanup === null) throw new Error("The type has no cleanup");
+    if (cleanup === null) {throw new Error("The type has no cleanup");}
     if (discarding.position > cleanup.parts.count) {
         finish(machine, discarding);
         return null;
@@ -140,10 +140,10 @@ export function element(machine: mut<Machine>, account: mut<Account>, elements: 
         machine.pop();
         return;
     }
-    if (!account.takeSteps(1)) return;
+    if (!account.takeSteps(1)) {return;}
     const position = elements.left - 1;
     machine.replace(new Elements(elements.object, elements.type, position));
-    if (!machine.memory.has(elements.object, position) || machine.memory.gap(elements.object, position)) return;
+    if (!machine.memory.has(elements.object, position) || machine.memory.gap(elements.object, position)) {return;}
     machine.push(new Discarding(new CellPlace(elements.object, position), elements.type, 0));
 }
 
@@ -152,9 +152,9 @@ export function capture(machine: mut<Machine>, source: Source, account: mut<Acco
     while (left !== 0) {
         left -= 1;
         const type = ownedCapture(source.closure(captures.closure).code.body, left);
-        if (type === null) continue;
-        if (!account.takeSteps(1)) return;
-        if (source.cleanup(type) === null) continue;
+        if (type === null) {continue;}
+        if (!account.takeSteps(1)) {return;}
+        if (source.cleanup(type) === null) {continue;}
         machine.replace(new Captures(captures.environment, captures.closure, left));
         machine.push(new Discarding(new CellPlace(captures.environment, left), type, 0));
         return;
@@ -165,31 +165,31 @@ export function capture(machine: mut<Machine>, source: Source, account: mut<Acco
 // Only published changes write flags. A replacement keeps the arrival rank through Install.
 function end(machine: mut<Machine>, source: Source, code: Verified, id: ActionId, step: Release): void {
     const when = step.when;
-    if (is<IfReady>(when)) throw new Error("Suspension during evaluation");
-    if (is<ByFlag>(when) && !machine.isSet(when.flag)) return;
+    if (is<IfReady>(when)) {throw new Error("Suspension during evaluation");}
+    if (is<ByFlag>(when) && !machine.isSet(when.flag)) {return;}
     machine.pass(id);
-    if (step.plain) return;
+    if (step.plain) {return;}
     const place = owned(resolve(machine, source, code, step.place));
     machine.push(new Discarding(place, step.type, 0));
 }
 
 function lose(machine: mut<Machine>, code: Verified, work: Lose): void {
     const result = work.result;
-    if (!is<Value>(result)) return;
+    if (!is<Value>(result)) {return;}
     const cell = slotCell(machine, code, result.slot);
-    if (cell.value === null) return;
+    if (cell.value === null) {return;}
     const place = slotPlace(machine, code, result.slot);
-    if (result.mode.owned()) machine.push(new Discarding(place, result.type, 0));
-    else machine.memory.write(place.object, place.position, emptied(cell));
+    if (result.mode.owned()) {machine.push(new Discarding(place, result.type, 0));}
+    else {machine.memory.write(place.object, place.position, emptied(cell));}
 }
 
 function range(machine: mut<Machine>, account: mut<Account>, draining: Draining, live: Range): boolean {
     const parts = draining.detached;
     if (is<Shrinking>(parts)) {
-        if (!parts.operation.same(live.bounds)) throw new Error("Different shortened list");
+        if (!parts.operation.same(live.bounds)) {throw new Error("Different shortened list");}
         return shrink(machine, account, parts);
     }
-    if (!is<Installing>(parts) || !parts.operation.same(live.bounds)) throw new Error("Missing detached interval");
+    if (!is<Installing>(parts) || !parts.operation.same(live.bounds)) {throw new Error("Missing detached interval");}
     if (draining.cursor === 0) {
         machine.push(new Discarding(parts.place, parts.type, 0));
         return true;
@@ -202,15 +202,15 @@ function remaining(machine: mut<Machine>, source: Source, account: mut<Account>,
     const code = codeOf(source, machine.frame().code);
     const parts = code.remaining(work.parts);
     const live = parts.live;
-    if (is<Range>(live)) return range(machine, account, draining, live);
-    if (draining.cursor !== 0) return false;
+    if (is<Range>(live)) {return range(machine, account, draining, live);}
+    if (draining.cursor !== 0) {return false;}
     const held = draining.detached;
     const site = code.start(draining.departure.start).site;
     if (is<Held>(held) && is<Replace>(site)) {
         const occupied = held.occupied;
-        if (occupied === null || !occupied.same(work.parts)) throw new Error("Unselected replacement parts");
+        if (occupied === null || !occupied.same(work.parts)) {throw new Error("Unselected replacement parts");}
         const write = code.body.rows.operations.at(site.write).operation;
-        if (!is<Write>(write)) throw new Error("Replacement without a write");
+        if (!is<Write>(write)) {throw new Error("Replacement without a write");}
         const type = write.view ?? code.body.rows.places.at(write.place).type;
         machine.push(new Discarding(held.place, type, 0));
     } else {
@@ -229,14 +229,14 @@ function finishAction(machine: mut<Machine>, code: Verified, draining: Draining,
         return;
     }
     const failed = action.failure;
-    if (!is<Possible>(failed)) throw new Error("Impossible end failure");
+    if (!is<Possible>(failed)) {throw new Error("Impossible end failure");}
     machine.pop();
     // The failure answer already includes all the remaining common suffixes.
-    while (is<Selected>(machine.top())) machine.pop();
+    while (is<Selected>(machine.top())) {machine.pop();}
     const site = new FailedEnd(id);
     machine.depart(code, site, draining.detached, error);
     const current = machine.top();
-    if (!is<Draining>(current) || !current.departure.route.same(failed.route)) throw new Error("Different end failure");
+    if (!is<Draining>(current) || !current.departure.route.same(failed.route)) {throw new Error("Different end failure");}
 }
 
 export function release(machine: mut<Machine>, source: Source, account: mut<Account>, draining: Draining,
@@ -245,7 +245,7 @@ export function release(machine: mut<Machine>, source: Source, account: mut<Acco
     const action = code.action(id);
     const work = action.work;
     // An Install is the store of the Write already charged by the machine.
-    if (draining.cursor === 0 && !is<Install>(work) && !account.takeSteps(1)) return;
+    if (draining.cursor === 0 && !is<Install>(work) && !account.takeSteps(1)) {return;}
     if (is<Select>(work)) {
         const arm = machine.isSet(work.flag) ? work.yes : work.no;
         machine.pass(id);
@@ -254,19 +254,19 @@ export function release(machine: mut<Machine>, source: Source, account: mut<Acco
         return;
     }
     if (is<EndRemaining>(work)) {
-        if (draining.cursor === 0) machine.pass(id);
+        if (draining.cursor === 0) {machine.pass(id);}
         machine.replace(draining.advance());
-        if (remaining(machine, source, account, draining, work)) return;
+        if (remaining(machine, source, account, draining, work)) {return;}
     } else if (draining.cursor === 0) {
         machine.replace(draining.advance());
-        if (is<RunEnd>(work)) end(machine, source, code, id, code.release(work.step));
+        if (is<RunEnd>(work)) {end(machine, source, code, id, code.release(work.step));}
         else {
             machine.pass(id);
             if (is<Install>(work)) {
                 const held = draining.detached;
-                if (!is<Held>(held)) throw new Error("Missing prepared value");
+                if (!is<Held>(held)) {throw new Error("Missing prepared value");}
                 put(machine, account, held.place, held.value);
-            } else lose(machine, code, work);
+            } else {lose(machine, code, work);}
         }
         return;
     }

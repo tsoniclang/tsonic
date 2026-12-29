@@ -21,8 +21,8 @@ const fixedSize = "The size of an array is fixed. A list has this member, and it
 // What to write if the value has no member with this name.
 function instead(context: Context, type: TypeId, name: string): string | null {
     const types = context.headers.types();
-    if (needsList(types, type, name)) return fixedSize;
-    if (!types.kind(type).same(kindUnion)) return null;
+    if (needsList(types, type, name)) {return fixedSize;}
+    if (!types.kind(type).same(kindUnion)) {return null;}
     return includes(types, type, types.existingPrimitive(kindAbsence)) ? absent : otherTypes;
 }
 
@@ -43,11 +43,11 @@ export function unknownName(syntax: Syntax, name: NodeId, related: Span | null):
 function asked(syntax: Syntax, name: string): boolean {
     for (let position: uint32 = 0; position < syntax.formEnd(); position += 1) {
         const file = syntax.file(position);
-        if (file.findName(name) === null) continue;
+        if (file.findName(name) === null) {continue;}
         for (let node = file.start; node < file.end(); node += 1) {
             const id = new Id<Node>(node);
             const data = syntax.production(id);
-            if (is<Member>(data) && spelling(syntax, data.name.of(id)) === name) return true;
+            if (is<Member>(data) && spelling(syntax, data.name.of(id)) === name) {return true;}
         }
     }
     return false;
@@ -55,6 +55,6 @@ function asked(syntax: Syntax, name: string): boolean {
 
 // A text of `code` names a member of a class that a target has described, and no source has this name. `owner` is the class.
 export function unasked(syntax: Syntax, owner: NodeId, name: NodeId): Finding | null {
-    if (!syntax.computed(name) || !syntax.fileOf(owner).parsed.unit().described() || asked(syntax, spelling(syntax, name))) return null;
+    if (!syntax.computed(name) || !syntax.fileOf(owner).parsed.unit().described() || asked(syntax, spelling(syntax, name))) {return null;}
     return Finding.named(issueCODE06, syntax.span(name), spelling(syntax, name), syntax.span(owner));
 }

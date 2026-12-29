@@ -90,7 +90,7 @@ function entries(kind: string | null, name: string | null): PerformanceEntry[] {
 
 function snapshot(rows: Slice<Entry>): PerformanceEntry[] {
     let out: PerformanceEntry[] = [];
-    for (const row of rows) out.push(new PerformanceEntry(row.name, row.kind, row.start, row.duration, row.detail));
+    for (const row of rows) {out.push(new PerformanceEntry(row.name, row.kind, row.start, row.duration, row.detail));}
     return move(out);
 }
 
@@ -111,7 +111,7 @@ export class performance {
 
     static mark(name: string, options: PerformanceMarkOptions): PerformanceEntry {
         const start = options.startTime ?? nativeNow();
-        if (start < 0.0) throw invalidArgument("The start time of a mark cannot be negative");
+        if (start < 0.0) {throw invalidArgument("The start time of a mark cannot be negative");}
         return record(name, "mark", start, 0.0, options.detail);
     }
 
@@ -130,15 +130,15 @@ export class performance {
         const endName = options.endMark;
         const start = startName === null ? options.start : markTime(startName);
         const end = endName === null ? options.end : markTime(endName);
-        if (start !== null && start < 0.0) throw invalidArgument("The start time cannot be negative");
-        if (end !== null && end < 0.0) throw invalidArgument("The end time cannot be negative");
-        if (duration === null) return measured(name, start ?? 0.0, end ?? nativeNow(), options.detail);
-        if (start !== null && end !== null) throw invalidArgument("A measure takes at most two of start, end and duration");
+        if (start !== null && start < 0.0) {throw invalidArgument("The start time cannot be negative");}
+        if (end !== null && end < 0.0) {throw invalidArgument("The end time cannot be negative");}
+        if (duration === null) {return measured(name, start ?? 0.0, end ?? nativeNow(), options.detail);}
+        if (start !== null && end !== null) {throw invalidArgument("A measure takes at most two of start, end and duration");}
         if (duration < 0.0 && (start !== null || end !== null)) {
             throw invalidArgument("The duration of a measure cannot be negative");
         }
-        if (end !== null) return measured(name, end - duration, end, options.detail);
-        if (start === null) return measured(name, 0.0, nativeNow(), options.detail);
+        if (end !== null) {return measured(name, end - duration, end, options.detail);}
+        if (start === null) {return measured(name, 0.0, nativeNow(), options.detail);}
         return measured(name, start, start + duration, options.detail);
     }
 
@@ -192,8 +192,8 @@ function matching(
 ): PerformanceEntry[] {
     let result: PerformanceEntry[] = [];
     for (const entry of entries) {
-        if (name !== null && entry.name !== name) continue;
-        if (type !== null && entry.entryType !== type) continue;
+        if (name !== null && entry.name !== name) {continue;}
+        if (type !== null && entry.entryType !== type) {continue;}
         result.push(entry);
     }
     return move(result);
@@ -242,12 +242,12 @@ export class PerformanceObserver {
         const type = options.type;
         const types: borrow<string[] | null> = options.entryTypes;
         if (type !== null) {
-            if (types !== null) throw invalidArgument("Cannot supply type and entryTypes together");
+            if (types !== null) {throw invalidArgument("Cannot supply type and entryTypes together");}
             const single: string[] = [type];
             this.owner.observe(single, true, options.buffered ?? false);
             return;
         }
-        if (types === null) throw invalidArgument("An observer needs type or entryTypes");
+        if (types === null) {throw invalidArgument("An observer needs type or entryTypes");}
         this.owner.observe(types, false, false);
     }
 

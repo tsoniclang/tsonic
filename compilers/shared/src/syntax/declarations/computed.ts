@@ -50,8 +50,8 @@ function next(scanner: mut<Scanner>, reports: mut<Reports>): boolean {
 
 // Reads `<A, B>` if it is there. Null after a finding.
 function writtenNames(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): uint32 | null {
-    if (!scanner.kind().same(tokenLess)) return 0;
-    if (!next(scanner, reports)) return null;
+    if (!scanner.kind().same(tokenLess)) {return 0;}
+    if (!next(scanner, reports)) {return null;}
     let own: uint32 = 0;
     while (true) {
         const site = scanner.span();
@@ -63,14 +63,14 @@ function writtenNames(scanner: mut<Scanner>, events: mut<Completions>, reports: 
             reports.report(Finding.hinted(issueCODE05, site, null, languageName));
             return null;
         }
-        if (!reports.admitNodes(chargeType, 2, site)) return null;
+        if (!reports.admitNodes(chargeType, 2, site)) {return null;}
         name(events, site, scanner.decodedName());
         own += 1;
-        if (!next(scanner, reports)) return null;
-        if (!scanner.kind().same(tokenComma)) break;
-        if (!next(scanner, reports)) return null;
+        if (!next(scanner, reports)) {return null;}
+        if (!scanner.kind().same(tokenComma)) {break;}
+        if (!next(scanner, reports)) {return null;}
     }
-    if (scanner.kind().same(tokenGreater)) return own;
+    if (scanner.kind().same(tokenGreater)) {return own;}
     refuse(scanner.span(), plainNames, reports);
     return null;
 }
@@ -86,7 +86,7 @@ class Refusal {
 
     // The first place counts.
     add(this: mut<Refusal>, site: Span, reason: string): void {
-        if (this.site !== null && this.site.start() <= site.start()) return;
+        if (this.site !== null && this.site.start() <= site.start()) {return;}
         this.site = site;
         this.reason = reason;
     }
@@ -101,10 +101,10 @@ function excess(events: Completions, first: uint32): Refusal {
         const data = event.data;
         if (is<Arrow>(data)) {
             const modifier = data.suspension;
-            if (index !== last) found.add(event.span, noOther);
-            else if (modifier !== null) found.add(modifier.word ?? modifier.star ?? event.span, noWaiting);
+            if (index !== last) {found.add(event.span, noOther);}
+            else if (modifier !== null) {found.add(modifier.word ?? modifier.star ?? event.span, noWaiting);}
         } else if ((is<Unary>(data) && data.operator.same(unaryAwait)) || (is<ForEach>(data) && data.waits)
-            || (is<Evaluation>(data) && (data.role.same(evaluateYield) || data.role.same(evaluateRelay)))) found.add(event.span, noWaiting);
+            || (is<Evaluation>(data) && (data.role.same(evaluateYield) || data.role.same(evaluateRelay)))) {found.add(event.span, noWaiting);}
     }
     return move(found);
 }
@@ -113,11 +113,11 @@ function excess(events: Completions, first: uint32): Refusal {
 function define(events: mut<Completions>, own: uint32, site: Span): void {
     const base: uint32 = events.rootCount() - 1;
     const arrow = events.open().data;
-    if (!is<Arrow>(arrow)) throw new Error("Expected an arrow");
+    if (!is<Arrow>(arrow)) {throw new Error("Expected an arrow");}
     const inputs = new Siblings(base, arrow.parameters.count);
     for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
         const data = events.at(events.root(base + slot)).data;
-        if (!is<Parameter>(data)) throw new Error("Expected a parameter");
+        if (!is<Parameter>(data)) {throw new Error("Expected a parameter");}
         events.replace(base + slot, new Parameter(ordinaryParameter, data.name, data.annotation));
     }
     const children = new Children(events, 0);
@@ -128,30 +128,30 @@ function define(events: mut<Completions>, own: uint32, site: Span): void {
 }
 
 function read(scanner: mut<Scanner>, around: List<string>, events: mut<Completions>, reports: mut<Reports>): boolean {
-    if (!next(scanner, reports)) return false;
+    if (!next(scanner, reports)) {return false;}
     const start = scanner.start();
     const own = writtenNames(scanner, events, reports);
-    if (own === null) return false;
+    if (own === null) {return false;}
     const end = own === 0 ? start : scanner.end();
     if (own !== 0) {
-        if (!next(scanner, reports)) return false;
-        if (!scanner.kind().same(tokenLParen)) return refuse(scanner.span(), inBrackets, reports);
+        if (!next(scanner, reports)) {return false;}
+        if (!scanner.kind().same(tokenLParen)) {return refuse(scanner.span(), inBrackets, reports);}
     }
     const nowhere = scanner.range(start, start);
-    if (!reports.admitNodes(chargeType, 2 * rowCount(around), nowhere)) return false;
-    for (let position: uint32 = 0; position < rowCount(around); position += 1) name(events, nowhere, rowAt(around, position));
+    if (!reports.admitNodes(chargeType, 2 * rowCount(around), nowhere)) {return false;}
+    for (let position: uint32 = 0; position < rowCount(around); position += 1) {name(events, nowhere, rowAt(around, position));}
     if (events.count() !== 0) {
         const list = sequence(new Children(events, 0), sequenceTypeParameters);
         events.close(list, scanner.range(start, end), 0);
     }
     const first = events.count();
-    if (scanner.kind().same(tokenEnd)) return refuse(scanner.span(), oneArrow, reports);
-    if (!readValue(scanner, events, reports, 0) || scanner.kind().same(tokenError)) return false;
+    if (scanner.kind().same(tokenEnd)) {return refuse(scanner.span(), oneArrow, reports);}
+    if (!readValue(scanner, events, reports, 0) || scanner.kind().same(tokenError)) {return false;}
     const last = events.at(events.count() - 1);
-    if (!is<Arrow>(last.data)) return refuse(last.span, oneArrow, reports);
-    if (!scanner.kind().same(tokenEnd)) return refuse(scanner.span(), oneArrow, reports);
+    if (!is<Arrow>(last.data)) {return refuse(last.span, oneArrow, reports);}
+    if (!scanner.kind().same(tokenEnd)) {return refuse(scanner.span(), oneArrow, reports);}
     const found = excess(events, first);
-    if (found.site !== null) return refuse(found.site, found.reason, reports);
+    if (found.site !== null) {return refuse(found.site, found.reason, reports);}
     define(events, own, scanner.range(start, last.span.end()));
     return true;
 }
@@ -159,15 +159,15 @@ function read(scanner: mut<Scanner>, around: List<string>, events: mut<Completio
 // The text of a `code`: one arrow, with a name in `<…>` for each type of the list. `around` has the names of the type
 // parameters that are visible at the place of `code`. Null after a finding.
 export function parseComputed(unit: owned<UnitSource>, around: List<string>, reports: mut<Reports>): ParsedFile | null {
-    if (!reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0))) return null;
+    if (!reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0))) {return null;}
     let cursor = new SourceCursor(unit.text());
     let events = new Completions();
     let scanner = new Scanner(unit.key(), unit.text(), cursor);
-    if (!read(scanner, around, events, reports)) return null;
+    if (!read(scanner, around, events, reports)) {return null;}
     let builder = new SyntaxBuilder();
     // ComputedFunction has no item charge. Interning its names in finish still needs table space.
-    if (!builder.appendItem(move(events), reports)) return null;
+    if (!builder.appendItem(move(events), reports)) {return null;}
     const rows = builder.finish(move(unit), true, reports);
-    if (rows === null) return null;
+    if (rows === null) {return null;}
     return new ParsedFile(move(rows), move(cursor));
 }

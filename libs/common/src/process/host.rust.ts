@@ -9,14 +9,14 @@ import { Slot, register, unregister } from "platform:process/signals";
 function linuxMask(): uint32 {
     const text = statusText();
     for (const line of text.split("\n")) {
-        if (!line.startsWith("Umask:")) continue;
+        if (!line.startsWith("Umask:")) {continue;}
         const colon = line.find(":");
-        if (colon === null) break;
+        if (colon === null) {break;}
         const digits = line.slice(colon.next() ?? line.end()).trim();
-        if (digits.isEmpty()) break;
+        if (digits.isEmpty()) {break;}
         let value: uint32 = 0;
         for (const byte of digits.toBytes()) {
-            if (byte < 48 || byte > 55 || value > 63) throw new Error("Invalid Linux file mask");
+            if (byte < 48 || byte > 55 || value > 63) {throw new Error("Invalid Linux file mask");}
             value = value * 8 + uint32(byte) - 48;
         }
         return value;
@@ -33,8 +33,8 @@ function createMaskLock(): Mutex<MaskLock> {
 export function fileMask(mask: uint32 | null): uint32 {
     const lock = slot<Mutex<MaskLock>>(process, createMaskLock);
     let guard = lock.value.lock();
-    if (mask !== null) return changeMask(mask & 0o777);
-    if (linux()) return linuxMask();
+    if (mask !== null) {return changeMask(mask & 0o777);}
+    if (linux()) {return linuxMask();}
     const old = changeMask(0o077);
     changeMask(old);
     return old;
@@ -47,7 +47,7 @@ class Signals {
     constructor() {
         let entries: Slot[] = [];
         entries.reserve(128);
-        for (let i = 0; i < 128; i += 1) entries.push(new Slot());
+        for (let i = 0; i < 128; i += 1) {entries.push(new Slot());}
         this.channels = new Mutex<Slot[]>(move(entries));
     }
 }
@@ -55,7 +55,7 @@ class Signals {
 function createSignals(): Signals { return new Signals(); }
 
 function signalFile(number: int32, nativeCode: (error: Error) => int32 | null): File {
-    if (number <= 0 || number >= 128) invalidSignal();
+    if (number <= 0 || number >= 128) {invalidSignal();}
     const table = slot<Signals>(process, createSignals);
     let guard = table.value.channels.lock();
     return register(guard.value[uint32(number)], number, nativeCode);
@@ -70,7 +70,7 @@ export function signalDescriptor(number: int32, nativeCode: (error: Error) => in
 }
 
 export function releaseSignal(number: int32): void {
-    if (number <= 0 || number >= 128) invalidSignal();
+    if (number <= 0 || number >= 128) {invalidSignal();}
     const table = slot<Signals>(process, createSignals);
     let guard = table.value.channels.lock();
     unregister(guard.value[uint32(number)], number);

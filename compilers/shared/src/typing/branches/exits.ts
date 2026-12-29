@@ -34,12 +34,12 @@ export function closeScope(context: mut<Context>, site: Span, reports: mut<Repor
 export function jump(context: mut<Context>, exit: LoopExit, site: Span, reports: mut<Reports>): Break | Continue {
     const breaking = exit.breaking;
     const route = breaking ? routeBreak : routeContinue;
-    if (context.exits.looping()) leave(context, route.past(exit.loops), site, reports);
+    if (context.exits.looping()) {leave(context, route.past(exit.loops), site, reports);}
     else {
         reports.report(Finding.plain(issueLOOP01, site, null));
         context.exits.active = false;
     }
-    if (breaking) return new Break(exit.loops);
+    if (breaking) {return new Break(exit.loops);}
     return new Continue(exit.loops);
 }
 
@@ -63,5 +63,5 @@ export function closeGuard(context: mut<Context>, finalizer: boolean, site: Span
     const from: uint32 = finalizer ? context.flow.watched() : 0;
     let union = new Union(context.headers.editTypes(), reports, site);
     context.exits.closeGuard(context.flow.facts, union, context.flow.written, from);
-    if (finalizer) context.flow.unwatch();
+    if (finalizer) {context.flow.unwatch();}
 }

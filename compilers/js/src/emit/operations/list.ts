@@ -15,12 +15,12 @@ export function remove(frame: mut<Frame>, source: Source, id: OperationId, packe
     const count = member(frame.link.tree, list, packed ? "count" : "length");
     const outside = binary(frame.link.tree, operatorGreaterEqual, index, count);
     frame.fault(outside, runtimeBounds, faultSite(source, id, "Remove"));
-    if (packed) return frame.link.invoke(runtimeRemoveByte, inputs);
+    if (packed) {return frame.link.invoke(runtimeRemoveByte, inputs);}
     let part = new IdList<Expression>();
     part.append(index);
     part.append(integer(frame.link.tree, 1));
     const removed = invokeMember(frame.link.tree, list, "splice", part);
-    if (!used) return removed;
+    if (!used) {return removed;}
     const zero = integer(frame.link.tree, 0);
     return frame.link.tree.expressions.add(new Element(removed, zero));
 }

@@ -19,10 +19,10 @@ export function argumentsOf(frame: mut<Frame>, count: uint32, values: mut<List<T
     let inputs = new IdList<Taken>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const value: Taken | null = rowAt(values, first + i);
-        if (value !== null) inputs.append(frame.builder.rows.taken.add(value));
+        if (value !== null) {inputs.append(frame.builder.rows.taken.add(value));}
     }
-    while (rowCount(values) > first) popRow(values);
-    if (inputs.count() !== count) return null;
+    while (rowCount(values) > first) {popRow(values);}
+    if (inputs.count() !== count) {return null;}
     return frame.builder.rows.pool.run(inputs);
 }
 
@@ -54,13 +54,13 @@ export function directed(frame: mut<Frame>, row: TypedExpression, call: DirectCa
 }
 
 function knownOf(frame: Frame, known: KnownBody | null): BodyId | ExternalId | EvaluationTarget | null {
-    if (known === null) return null;
+    if (known === null) {return null;}
     if (is<MadeBody>(known)) {
         const made = frame.targets.required(known.node, true);
-        if (is<EvaluationTarget>(made)) return made;
+        if (is<EvaluationTarget>(made)) {return made;}
         return is<CallableConstant>(made) ? made.target : null;
     }
-    if (!is<Selected>(known)) return frame.knownClosure(known);
+    if (!is<Selected>(known)) {return frame.knownClosure(known);}
     return frame.targets.target(known);
 }
 
@@ -69,7 +69,7 @@ export function invokeValue(frame: mut<Frame>, row: TypedExpression, type: TypeI
     values: mut<List<Taken | null>>): SlotId | null {
     const run = argumentsOf(frame, call.count, values);
     const callee = popRow(values);
-    if (run === null || callee === null) return null;
+    if (run === null || callee === null) {return null;}
     const mode = frame.targets.output(type);
     const result = resultOfExpression(frame, row.type, mode);
     const target = new ValueTarget(callee, knownOf(frame, call.known), call.exclusive);

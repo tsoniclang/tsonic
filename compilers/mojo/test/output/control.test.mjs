@@ -14,7 +14,7 @@ function runOutput(files, label, program) {
         writeFileSync(path, file.text);
     }
     const main = join(dir, program === undefined ? "start.mojo" : "main.mojo");
-    if (program !== undefined) writeFileSync(main, program);
+    if (program !== undefined) {writeFileSync(main, program);}
     const result = runMojo(main, ["-I", resolve("dist/mojo")]);
     assert.equal(result.code, 0, result.errors);
     return result.out;
@@ -938,7 +938,7 @@ export function main(): void {
     assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "arc-failure"), "");
 });
 
-for (const captures of [false, true]) test(`shared cells carry the origins of a stored callback into enclosing records (captures ${captures})`, () => {
+for (const captures of [false, true]) {test(`shared cells carry the origins of a stored callback into enclosing records (captures ${captures})`, () => {
     const source = `
 class Job {
     run: () => int32;
@@ -968,7 +968,7 @@ export function main(): void {
     check(code, /struct SharedCell_\d+\[origin_r:/);
     check(code, /struct SharedOwner_\d+\[origin_r:/);
     assert.equal(runOutput(files, "arc-callback"), "");
-});
+});}
 
 test("a direct loan across a pending turn keeps its owner and the evaluated position", () => {
     const source = `

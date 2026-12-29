@@ -32,13 +32,13 @@ export class StreamReader implements Clone {
     async read(): Task<uint8[] | null> {
         const port = this.port.clone();
         const busy = this.busy.clone();
-        if (busy.value.load()) throw new Error("ERR_STREAM_BUSY: A read is already pending");
+        if (busy.value.load()) {throw new Error("ERR_STREAM_BUSY: A read is already pending");}
         busy.value.store(true);
         try {
             while (true) {
                 const data = hostTake(port);
-                if (data !== null) return move(data);
-                if (port.stream().readableEnded()) return null;
+                if (data !== null) {return move(data);}
+                if (port.stream().readableEnded()) {return null;}
                 await hostWait(port);
             }
         } finally {

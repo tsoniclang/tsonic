@@ -18,7 +18,7 @@ export class Writer {
 
     check(wait) {
         const i = this.pick(4), bit = bits[i];
-        if (!wait) return { kind: "check", i, source: "checked(" + bit + " + 2147483647);" };
+        if (!wait) {return { kind: "check", i, source: "checked(" + bit + " + 2147483647);" };}
         if (this.form === "sequence") {
             const n = ++this.tick;
             return { kind: "yield", n, source: "yield " + n + ";" };
@@ -57,7 +57,7 @@ export class Writer {
         const inner = [...available], yes = this.block(depth, loop, inner);
         const no = this.block(depth, loop, []);
         for (let at = available.length - 1; at >= 0; at--) {
-            if (!inner.includes(available[at])) available.splice(at, 1);
+            if (!inner.includes(available[at])) {available.splice(at, 1);}
         }
         const i = this.pick(4);
         return { kind: "branch", i, yes, no, source: "if(" + bits[i] + "===1)" + text(yes) + "else" + text(no) };
@@ -67,7 +67,7 @@ export class Writer {
         const body = this.block(depth, loop, []);
         const handler = this.pick(3) ? [this.note(), ...this.block(depth, loop, [])] : null;
         const after = handler && this.pick(2) ? [] : [this.note()];
-        if (after.length && this.pick(3) === 0) after.push(this.check(false, []));
+        if (after.length && this.pick(3) === 0) {after.push(this.check(false, []));}
         const source = "try" + text(body) + (handler ? "catch(error)" + text(handler) : "") +
             (after.length ? "finally" + text(after) : "");
         return { kind: "guard", body, handler, after, source };
@@ -85,17 +85,17 @@ export class Writer {
     block(depth, loop, available) {
         const steps = [], locals = new Set();
         for (let left = 2 + this.pick(3); left > 0; left--) {
-            if (this.form !== "ordinary" && this.pick(3) === 0) steps.push(this.check(true));
+            if (this.form !== "ordinary" && this.pick(3) === 0) {steps.push(this.check(true));}
             const kind = this.pick(depth === 0 ? 6 : 12);
-            if (kind < 1) steps.push(this.note());
-            else if (kind < 3) steps.push(this.check(false, available));
-            else if (kind < 6) steps.push(this.transfer(available, locals));
+            if (kind < 1) {steps.push(this.note());}
+            else if (kind < 3) {steps.push(this.check(false, available));}
+            else if (kind < 6) {steps.push(this.transfer(available, locals));}
             else if (kind < 7) {
                 const body = this.block(depth - 1, loop, []);
                 steps.push({ kind: "scope", body, source: text(body) });
-            } else if (kind < 9) steps.push(this.nested(depth - 1, loop, available));
-            else if (kind < 11) steps.push(this.guarded(depth - 1, loop));
-            else steps.push(this.repeat(depth - 1));
+            } else if (kind < 9) {steps.push(this.nested(depth - 1, loop, available));}
+            else if (kind < 11) {steps.push(this.guarded(depth - 1, loop));}
+            else {steps.push(this.repeat(depth - 1));}
             if (this.pick(12) === 0) {
                 const kind = loop ? ["break", "continue", "return"][this.pick(3)] : "return";
                 steps.push(this.leave(kind));

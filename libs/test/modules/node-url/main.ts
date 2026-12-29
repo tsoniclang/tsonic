@@ -5,7 +5,7 @@ import {
 } from "node:url";
 
 export function main(): void {
-    if (domainToUnicode(domainToASCII("example.org")) !== "example.org") throw new Error("domain");
+    if (domainToUnicode(domainToASCII("example.org")) !== "example.org") {throw new Error("domain");}
 }
 
 // The checker validates these calls without executing host operations.

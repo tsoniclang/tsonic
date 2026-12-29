@@ -82,10 +82,10 @@ class Origin implements ImplicitlyCopyable {
 
     // Everything except for the fields, of which each side has its own.
     agrees(other: Origin): boolean {
-        if (!samePlace(this.parameter, other.parameter)) return false;
+        if (!samePlace(this.parameter, other.parameter)) {return false;}
         const stored = this.stored;
         const field = other.stored;
-        if (stored === null ? field !== null : field === null || !stored.same(field)) return false;
+        if (stored === null ? field !== null : field === null || !stored.same(field)) {return false;}
         return samePlace(this.inputDepth, other.inputDepth)
             && this.carried === other.carried && this.shape.same(other.shape) && this.access.same(other.access)
             && this.width === other.width;
@@ -111,22 +111,22 @@ export class ResultBinding {
 
     append(this: mut<ResultBinding>, first: uint32, path: StepList, source: Provider,
         access: ResultMode, shape: OriginExtent): void {
-        if (shape.subtree() || shape.common()) this.projectable = true;
+        if (shape.subtree() || shape.common()) {this.projectable = true;}
         const width = path.count();
         let offset: uint32 = 0;
         if (width !== 0) {
             if (first === this.count()) {
-                if (this.fields === null) this.fields = new IdList<LoanStep>();
+                if (this.fields === null) {this.fields = new IdList<LoanStep>();}
                 offset = this.fields.count();
-                for (let step: uint32 = 0; step < width; step += 1) this.fields.append(path.at(step));
-            } else offset = this.at(first).offset;
+                for (let step: uint32 = 0; step < width; step += 1) {this.fields.append(path.at(step));}
+            } else {offset = this.at(first).offset;}
         }
         appendRow(this.origins, new Origin(offset, width, source, access, shape));
     }
 
     field(position: uint32, depth: uint32): StepId {
         const origin = this.at(position);
-        if (this.fields === null || depth >= origin.fieldCount()) invalidRange("Invalid origin field");
+        if (this.fields === null || depth >= origin.fieldCount()) {invalidRange("Invalid origin field");}
         return this.fields.at(origin.offset + depth);
     }
 
@@ -161,7 +161,7 @@ export class ResultBindings {
     intern(this: mut<ResultBindings>, binding: owned<ResultBinding>): ResultBindingId {
         const access = binding.access;
         if (binding.count() === 0) {
-            if (!access.value()) throw new Error("Loan without origin");
+            if (!access.value()) {throw new Error("Loan without origin");}
             return this.owned;
         }
         let prefix: uint32 = 0;
@@ -183,7 +183,7 @@ export class ResultBindings {
         }
         prefix = this.extend(prefix, access.read() ? 1 : 0);
         const known = this.terminals.insert(prefix, access.mutable() ? 1 : 0, this.records.count());
-        if (known !== null) return new Id<ResultBinding>(known);
+        if (known !== null) {return new Id<ResultBinding>(known);}
         return this.records.add(move(binding));
     }
 }
@@ -208,11 +208,11 @@ export class LoanPath {
 
     // A certain loan makes the common path certain.
     merge(this: mut<LoanPath>, fields: StepList, access: ResultMode, shape: OriginExtent): boolean {
-        if (this.fields.count() !== fields.count()) return false;
+        if (this.fields.count() !== fields.count()) {return false;}
         for (let i: uint32 = 0; i < fields.count(); i += 1) {
-            if (this.fields.at(i).position !== fields.at(i).position) return false;
+            if (this.fields.at(i).position !== fields.at(i).position) {return false;}
         }
-        if (!shape.subtree()) this.shape = commonOrigin;
+        if (!shape.subtree()) {this.shape = commonOrigin;}
         this.access = strongest(this.access, access);
         return true;
     }
@@ -244,7 +244,7 @@ export class LoanContents {
     // Each of these says whether that is new.
     addLoan(this: mut<LoanContents>, owner: DeclarationId, access: ResultMode): boolean {
         const first = this.add(owner, loanRow);
-        if (access.value()) return first;
+        if (access.value()) {return first;}
         return this.add(owner, access.mutable() ? mutableRow : readRow) || first;
     }
 
@@ -257,7 +257,7 @@ export class LoanContents {
 
     // The strongest access of a loan that every use can have, or null if there is none.
     loan(owner: DeclarationId): ResultMode | null {
-        if (!this.has(owner, loanRow)) return null;
+        if (!this.has(owner, loanRow)) {return null;}
         return this.has(owner, mutableRow) ? mutableMode : this.has(owner, readRow) ? readMode : valueMode;
     }
 
@@ -307,7 +307,7 @@ export class OriginLayouts {
 
     // The paths of the closed type that a name, or its application, stands for.
     close(this: mut<OriginLayouts>, node: NodeId, paths: owned<List<LoanPath>>): void {
-        if (this.closings.insert(node.position, 0, rowCount(this.closed)) !== null) throw new Error("Repeated closed type");
+        if (this.closings.insert(node.position, 0, rowCount(this.closed)) !== null) {throw new Error("Repeated closed type");}
         appendRow(this.closed, move(paths));
     }
 
@@ -315,7 +315,7 @@ export class OriginLayouts {
     reopen(this: mut<OriginLayouts>, start: uint32, end: uint32): void {
         while (this.closings.count() !== 0) {
             const node = this.closings.leftAt(this.closings.count() - 1);
-            if (node < start || node >= end) return;
+            if (node < start || node >= end) {return;}
             this.closings.pop();
             popRow(this.closed);
         }
@@ -344,7 +344,7 @@ export class OriginLayouts {
             const path = rowAt(paths, i);
             const slot = path.slot;
             // Below a container the value of the parameter is not at the end of the path.
-            if (slot === null || path.opaque) continue;
+            if (slot === null || path.opaque) {continue;}
             let prefix: uint32 = 0;
             for (let depth: uint32 = 0; depth < path.fields.count(); depth += 1) {
                 const next = this.prefixes.count() + 1;
@@ -371,7 +371,7 @@ export class OriginLayouts {
 
     path(owner: owned<DeclarationId>, position: owned<uint32>): borrow<LoanPath> {
         const index = this.classes.lookup(owner.position, 0);
-        if (index === null) invalidRange("Missing class layout");
+        if (index === null) {invalidRange("Missing class layout");}
         return rowAt(rowAt(this.paths, index), position);
     }
 }

@@ -22,9 +22,9 @@ const mayFail = new Outcome(true, true, true);
 function continuing(fails: boolean): Outcome { return fails ? mayFail : completes; }
 
 export function computeFails(operation: Compute): boolean {
-    if (is<Arithmetic>(operation)) return operation.fails;
-    if (is<Convert>(operation)) return operation.fails;
-    if (is<OpenCompute>(operation)) return operation.fails;
+    if (is<Arithmetic>(operation)) {return operation.fails;}
+    if (is<Convert>(operation)) {return operation.fails;}
+    if (is<OpenCompute>(operation)) {return operation.fails;}
     // The texts of two positions can be different.
     return is<Bound>(operation) && operation.fails;
 }
@@ -32,8 +32,8 @@ export function computeFails(operation: Compute): boolean {
 function callOutcome(course: Course, row: Call): Outcome {
     const target = row.target;
     const body = bodyOfTarget(target);
-    if (body !== null) return new Outcome(true, course.fails(body), course.effects.completes(body));
-    if (is<CopyTarget>(target)) return mayFail;
+    if (body !== null) {return new Outcome(true, course.fails(body), course.effects.completes(body));}
+    if (is<CopyTarget>(target)) {return mayFail;}
     if (is<EvaluationTarget>(target)) {
         const read = row.result;
         return read !== null && course.evidence.isNever(course.body.rows.slots.at(read).type) ? entered : completes;
@@ -56,25 +56,25 @@ function callOutcome(course: Course, row: Call): Outcome {
 
 // The place that an operation reads because the source names it.
 export function readPlace(operation: Operation): PlaceId | null {
-    if (is<Copy>(operation)) return operation.place;
-    if (is<Move>(operation)) return operation.place;
-    if (is<Borrow>(operation)) return operation.place;
+    if (is<Copy>(operation)) {return operation.place;}
+    if (is<Move>(operation)) {return operation.place;}
+    if (is<Borrow>(operation)) {return operation.place;}
     return is<Test>(operation) ? operation.place : null;
 }
 
 // For an operation that is no `Leave` and has no blocks except those at the end of a sequence.
 export function outcomeOf(course: Course, operation: Operation): Outcome {
-    if (is<Call>(operation)) return callOutcome(course, operation);
+    if (is<Call>(operation)) {return callOutcome(course, operation);}
     const read = readPlace(operation);
-    if (read !== null && course.evidence.isNever(course.body.rows.places.at(read).type)) return entered;
-    if (is<Compute>(operation)) return continuing(computeFails(operation) && !course.before());
+    if (read !== null && course.evidence.isNever(course.body.rows.places.at(read).type)) {return entered;}
+    if (is<Compute>(operation)) {return continuing(computeFails(operation) && !course.before());}
     if (is<Await>(operation)) {
         const task = operation.task;
-        if (!is<Id<Slot>>(task)) return new Outcome(true, true, true);
+        if (!is<Id<Slot>>(task)) {return new Outcome(true, true, true);}
         const result = course.evidence.taskResult(course.body.rows.slots.at(task).type);
         return new Outcome(true, course.executionMayFail(task), result === null || !course.evidence.isNever(result));
     }
-    if (is<Advance>(operation)) return continuing(is<Produce>(operation.item) && course.executionMayFail(operation.source));
-    if (is<Split>(operation)) return continuing(operation.fails && !course.before());
+    if (is<Advance>(operation)) {return continuing(is<Produce>(operation.item) && course.executionMayFail(operation.source));}
+    if (is<Split>(operation)) {return continuing(operation.fails && !course.before());}
     return completes;
 }

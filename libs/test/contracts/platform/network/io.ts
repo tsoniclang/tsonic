@@ -5,5 +5,5 @@ export class Endpoint implements Copy {
 }
 
 export function close(port: Endpoint): void {
-    if (port.id < 0) throw new Error("Closed endpoint");
+    if (port.id < 0) {throw new Error("Closed endpoint");}
 }

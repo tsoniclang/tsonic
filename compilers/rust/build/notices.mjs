@@ -7,8 +7,8 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 const [lock, install, ...homes] = process.argv.slice(2);
-if (!install) throw Error("Expected command Cargo.lock, installation and optional Cargo homes");
-if (!homes.length) homes.push(process.env.CARGO_HOME ?? join(homedir(), ".cargo"));
+if (!install) {throw Error("Expected command Cargo.lock, installation and optional Cargo homes");}
+if (!homes.length) {homes.push(process.env.CARGO_HOME ?? join(homedir(), ".cargo"));}
 const caches = homes.flatMap(home => {
     const cache = join(home, "registry/cache");
     return readdirSync(cache, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => join(cache, d.name));
@@ -22,9 +22,9 @@ function archive(id, checksum) {
     for (const path of caches) {
         try {
             const bytes = readFileSync(join(path, id + ".crate"));
-            if (digest(bytes) === checksum) return bytes;
+            if (digest(bytes) === checksum) {return bytes;}
         } catch (error) {
-            if (error.code !== "ENOENT") throw error;
+            if (error.code !== "ENOENT") {throw error;}
         }
     }
     throw Error("No cached archive matches Cargo.lock for " + id);
@@ -37,10 +37,10 @@ function crate(id, checksum) {
         name.startsWith(id + "/") && !name.endsWith("/") &&
         /\/(licen[cs]es?|authors|copying|notice|copyright)([.-]|$)/i.test(name)
     ).sort();
-    if (!names.length) throw Error("No license text in " + id);
+    if (!names.length) {throw Error("No license text in " + id);}
     return names.flatMap(name => {
         const text = tar("-xOzf", "-", name);
-        if (!text.trim() || text.includes("\uFFFD")) throw Error("Review " + name);
+        if (!text.trim() || text.includes("\uFFFD")) {throw Error("Review " + name);}
         return [name, text];
     });
 }
@@ -49,7 +49,7 @@ function standard() {
     const version = rustc("--version");
     const doc = join(rustc("--print", "sysroot"), "share/doc/rust");
     const page = read(join(doc, "COPYRIGHT-library.html"));
-    if (!page.includes("Copyright notices for The Rust Standard Library")) throw Error("Review Rust notices");
+    if (!page.includes("Copyright notices for The Rust Standard Library")) {throw Error("Review Rust notices");}
     const text = page.replace(/<a href="(https?:[^"]+)">([^<]*)<\/a>/g, "$2 ($1)")
         .replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)));
     const parts = [version, "COPYRIGHT-library.html (plain text)", text];
@@ -76,7 +76,7 @@ const notices = [
     ...standard(),
 ];
 const parsed = parse(locked);
-if (parsed.version !== 4) throw Error("Expected Cargo.lock version 4");
+if (parsed.version !== 4) {throw Error("Expected Cargo.lock version 4");}
 for (const { name, version, source, checksum } of parsed.package) {
     if (!/^[\w-]+$/.test(name ?? "") || !/^[\w.+-]+$/.test(version ?? "")) {
         throw Error("Invalid Cargo.lock package identity");
@@ -86,9 +86,9 @@ for (const { name, version, source, checksum } of parsed.package) {
         notices.push(...crate(id, checksum));
     } else if (!source && local.delete(name)) {
         notices.push(id + " (Tsonic MIT license reproduced in LICENSE)");
-    } else throw Error("Review package source for " + id);
+    } else {throw Error("Review package source for " + id);}
 }
-if (local.size) throw Error("Missing compiler packages " + [...local].join(", "));
+if (local.size) {throw Error("Missing compiler packages " + [...local].join(", "));}
 const license = [
     "Tsonic Rust compiler, runtime and native library packages", mit,
     "The shared compiler has its own MIT license in NOTICE-frontend.md.",

@@ -26,11 +26,11 @@ type CaseValue = Scalar | string | OpenNumber;
 
 // `===` on two values of one type.
 function equal(left: CaseValue, right: CaseValue): boolean {
-    if (is<string>(left)) return is<string>(right) && left === right;
-    if (is<OpenNumber>(left)) return is<OpenNumber>(right) && left.same(right);
-    if (left.kind.same(kindChar)) return is<Scalar>(right) && right.kind.same(kindChar) && left.bits.word3 === right.bits.word3;
+    if (is<string>(left)) {return is<string>(right) && left === right;}
+    if (is<OpenNumber>(left)) {return is<OpenNumber>(right) && left.same(right);}
+    if (left.kind.same(kindChar)) {return is<Scalar>(right) && right.kind.same(kindChar) && left.bits.word3 === right.bits.word3;}
     const domain = numeric(left.kind);
-    if (!is<Scalar>(right) || domain === null) return false;
+    if (!is<Scalar>(right) || domain === null) {return false;}
     let arithmetic = new Arithmetic();
     return arithmetic.equal(left.bits, right.bits, domain);
 }
@@ -48,10 +48,10 @@ export function onlyValues(context: Context, node: NodeId, data: Switch): boolea
     for (let position: uint32 = 0; position < data.clauses.count; position += 1) {
         const clause = syntax.child(node, data.clauses.first + position);
         const form = syntax.production(clause);
-        if (!is<Clause>(form)) return false;
+        if (!is<Clause>(form)) {return false;}
         for (let slot: uint32 = 0; slot < form.labels.count; slot += 1) {
             const label = syntax.production(syntax.child(clause, form.labels.first + slot));
-            if (is<CaseTest>(label) || (is<CaseLabel>(label) && !label.same(caseOther))) return false;
+            if (is<CaseTest>(label) || (is<CaseLabel>(label) && !label.same(caseOther))) {return false;}
         }
     }
     return true;
@@ -62,7 +62,7 @@ export function held(context: mut<Context>, rows: mut<TypedRows>, steps: mut<Ste
     const row: TypedExpression = rows.expressions.at(id);
     const site = context.bindings.syntax().span(row.node);
     const lent = lends(context, rows, id) && !supportsCopy(context.headers.types(), row.type, implicitCopy, reports, site);
-    if (reports.stopped()) return null;
+    if (reports.stopped()) {return null;}
     return lent ? steps.hold(context, rows, id, reports) : steps.store(context, rows, id, true, reports);
 }
 
@@ -86,10 +86,10 @@ export class ValueCase implements ImplicitlyCopyable {
         const bare = peers.inspect(context.bindings.syntax(), label, reports) !== null;
         const expected = bare && types.numbers(type) !== null ? type : null;
         const right = checkExpression(context, rows, new Request(label, expected, false), reports);
-        if (right === null) return null;
+        if (right === null) {return null;}
         const row: TypedExpression = rows.expressions.at(right);
         const meaning = row.meaning;
-        if (is<Faulty>(meaning)) return null;
+        if (is<Faulty>(meaning)) {return null;}
         const site = context.bindings.syntax().span(label);
         const value: CaseValue | null = is<OpenNumber>(meaning) ? meaning : rows.known.constant(rows.expressions, right);
         const later = value === null && rows.known.open(rows.expressions, right);
@@ -118,7 +118,7 @@ export class CaseValues {
     earlier(this: mut<CaseValues>, found: ValueCase): Span | null {
         for (let position: uint32 = 0; position < rowCount(this.rows); position += 1) {
             const row = rowAt(this.rows, position);
-            if (found.repeats(row)) return row.site;
+            if (found.repeats(row)) {return row.site;}
         }
         appendRow(this.rows, found);
         return null;

@@ -13,8 +13,8 @@ import { operand } from "../slots/operand.js";
 export function bound(frame: mut<Frame>, source: Source, id: OperationId, operation: Bound): void {
     const index = operand(frame, source, operation.index);
     const length = operand(frame, source, operation.length);
-    if (!operation.check(frame.link.test)) return;
-    if (frame.link.gpu.device !== null) return deviceBound(frame, source, id, index, length);
+    if (!operation.check(frame.link.test)) {return;}
+    if (frame.link.gpu.device !== null) {return deviceBound(frame, source, id, index, length);}
     const inclusive = operation.comparison.same(through);
     const site = frame.link.place(source.code.body.row(id).origin);
     const check = runtimeCall3(frame.link, inclusive ? runtimeSplitcheck : runtimeCheckindex, index, length, site);

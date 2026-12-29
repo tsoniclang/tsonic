@@ -7,18 +7,18 @@ import {
 import { Compression } from "./http2/hpack";
 
 function check(value: boolean, what: string): void {
-    if (!value) throw new Error(what);
+    if (!value) {throw new Error(what);}
 }
 
 function next(session: NativeSession, kind: uint32, id: uint32): NativeEvent {
     const event = nativeNext(session);
-    if (event === null || eventKind(event) !== kind || eventStream(event) !== id) throw new Error("event order");
+    if (event === null || eventKind(event) !== kind || eventStream(event) !== id) {throw new Error("event order");}
     return move(event);
 }
 
 function send(a: NativeSession, b: NativeSession): void {
     const bytes = nativeOutput(a);
-    for (let i: uint32 = 0; i < bytes.len(); i += 1) nativeFeed(b, bytes.slice(i, i + 1));
+    for (let i: uint32 = 0; i < bytes.len(); i += 1) {nativeFeed(b, bytes.slice(i, i + 1));}
 }
 
 function hpack(): void {
@@ -53,7 +53,7 @@ function session(): void {
     const pong = next(client, 5, 0);
     check(eventBytes(pong).len() === 8 && eventBytes(pong).len() === 0, "ping");
     let value = "a";
-    while (value.byteCount() < 16384) value += value;
+    while (value.byteCount() < 16384) {value += value;}
     const request: string[] = [":method", "POST", ":scheme", "http", ":path", "/", "x", value];
     const first = nativeHeaders(client, -1, request, false, true);
     const second = nativeHeaders(client, -1, request, true, false);

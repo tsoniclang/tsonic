@@ -56,7 +56,7 @@ function end(f: mut<Facts>, guard: boolean, change: string, next: Id<Action> | n
         guard && change !== "always" ? new ByFlag(flag) : always, false));
     const no = new Impossible(f.proofs.add(new NoSuchOutcome()));
     let cuts = new Run<FlagChange>(0, 0);
-    if (guard || change !== "missing cut") cuts = f.pool.single(f.changes.add(new FlagChange(at, null, bit, false)));
+    if (guard || change !== "missing cut") {cuts = f.pool.single(f.changes.add(new FlagChange(at, null, bit, false)));}
     return f.actions.add(new Action(rootScope(), new RunEnd(release), next, no, cuts));
 }
 
@@ -91,7 +91,7 @@ export function joined(change: string): boolean {
     exit.append(start(f, new Edge(join, wayYes), new Route(new Normal(), change === "abandoned" ? null : last, new Caller(new Void()))));
     observe(f, exit);
     f.flags.add(new Flag(scope, true, new Run<FlagChange>(0, f.changes.count())));
-    if (change === "other flag") f.flags.add(new Flag(scope, true, new Run<FlagChange>(0, 0)));
+    if (change === "other flag") {f.flags.add(new Flag(scope, true, new Run<FlagChange>(0, 0)));}
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
     duties.owner(input, false, false);
@@ -121,12 +121,12 @@ export function tails(change: string): boolean {
         const resume = new Id<Route>(f.routes.count());
         const waiting = f.waiting.add(new Waiting(new Id<OperationRow>(0), new Normal(), resume, null, null));
         start(f, new EnterBody(), new Route(new Normal(), null, new ResumeWaiting(waiting)));
-    } else start(f, new EnterBody(), new Route(new Normal(), head, new Caller(new Void())));
+    } else {start(f, new EnterBody(), new Route(new Normal(), head, new Caller(new Void())));}
     const args = rows.pool.run(inputs);
     const body = new Body(move(rows), args, new Run<Slot>(0, 0), null, new Block(0, 0));
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
-    for (let i: uint32 = 0; i < 40; i += 1) duties.owner(new Id<Slot>(i), false, false);
+    for (let i: uint32 = 0; i < 40; i += 1) {duties.owner(new Id<Slot>(i), false, false);}
     return duties.replay(null, null);
 }
 
@@ -180,7 +180,7 @@ export function tested(change: string): boolean {
     const test = rows.operations.add(new OperationRow(origin, new Test(answer, subject, rows.pool.single(arm), null, type)));
     let ops = new IdList<OperationRow>();
     ops.append(test);
-    if (change === "old version") ops.append(rows.operations.add(new OperationRow(origin, new Write(here, y, null))));
+    if (change === "old version") {ops.append(rows.operations.add(new OperationRow(origin, new Write(here, y, null))));}
     const empty = new Block(0, 0);
     const choice = rows.operations.add(new OperationRow(origin, new Choose(condition, empty, empty)));
     ops.append(choice);
@@ -354,7 +354,7 @@ function round(f: mut<Facts>, after: Id<Action> | null, change: string, fails: b
         const test = f.actions.add(new Action(rootScope(), new Select(rival, next, end), null, no, empty));
         next = f.actions.add(new Action(rootScope(), new Select(field, test, next), i === 0 ? after : null, no, empty));
     }
-    if (next === null) throw new Error("Empty fixture");
+    if (next === null) {throw new Error("Empty fixture");}
     return next;
 }
 

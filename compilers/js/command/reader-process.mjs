@@ -7,12 +7,12 @@ const reader = new Reader();
 
 function answer([question, file, rows]) {
     for (const [method, ...args] of rows) {
-        if (!["use", "name", "member", "site"].includes(method)) throw new Error("Unknown reader method " + method);
+        if (!["use", "name", "member", "site"].includes(method)) {throw new Error("Unknown reader method " + method);}
         reader[method](...args);
     }
-    if (question === "read") reader.read(file);
-    else if (question === "link") reader.link(file);
-    else throw new Error("Unknown reader question " + question);
+    if (question === "read") {reader.read(file);}
+    else if (question === "link") {reader.link(file);}
+    else {throw new Error("Unknown reader question " + question);}
     return { steps: reader.steps() };
 }
 

@@ -15,16 +15,16 @@ import { taken } from "../slots/operand.js";
 export function array(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: ArrayBuild | ArrayFill): Assign | null {
     if (is<ArrayFill>(row)) {
         const filled = zeros(tree, new Forms(program, frame.layout), row.type, null);
-        if (filled === null) return null;
+        if (filled === null) {return null;}
         return new Assign(frame.name(row.result), filled);
     }
     const fixed = program.types.kind(row.type).same(kindArray);
-    if (!fixed && !program.types.kind(row.type).same(kindList)) return null;
+    if (!fixed && !program.types.kind(row.type).same(kindList)) {return null;}
     let values = new IdList<Expression>();
     for (let i: uint32 = 0; i < row.elements.count; i += 1) {
         const item = code.body.taken(code.body.at(row.elements, i));
         const value = taken(tree, frame, program, item);
-        if (value === null) return null;
+        if (value === null) {return null;}
         values.append(value);
     }
     const run = tree.expressions.run(values);

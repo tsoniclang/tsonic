@@ -59,7 +59,7 @@ function resolution(call) {
     assert(count > 0);
     const item = address(12345);
     assert.equal(list.length, 8 + count * item.length);
-    for (let i = 8; i < list.length; i += item.length) assert.deepEqual(list.subarray(i, i + item.length), item);
+    for (let i = 8; i < list.length; i += item.length) {assert.deepEqual(list.subarray(i, i + item.length), item);}
     const reverse = call("resolveService", range(item), 1);
     assert.equal(text(text(reverse)).length, 0);
 }
@@ -126,7 +126,7 @@ function datagrams(call, open) {
     const buffer = Buffer.alloc(5, 42);
     assert.deepEqual(call("receive", [...range(server), ...range(buffer)], 1), Buffer.from([response.none, 0, 0, 0]));
     for (const destination of [some, none]) {
-        if (destination === none) call("datagramPeer", [...range(client), ...range(some)]);
+        if (destination === none) {call("datagramPeer", [...range(client), ...range(some)]);}
         const sent = call("send", [...range(client), ...range(data), ...range(destination)]);
         assert.equal(sent[0], 1);
         ready(call, server);
@@ -175,6 +175,6 @@ export function checkNetwork(host, names, claim) {
             try { call("close", range(port)); }
             catch (error) { failures.push(error); }
         }
-        if (failures.length) throw new AggregateError(failures);
+        if (failures.length) {throw new AggregateError(failures);}
     }
 }

@@ -29,7 +29,7 @@ export function removeFolder(path: string): void {
 
 export function accessPath(path: string, mode: uint32): void {
     checkPath(path);
-    if (mode > 7) throw new Error("ERR_OUT_OF_RANGE: Invalid access mode");
+    if (mode > 7) {throw new Error("ERR_OUT_OF_RANGE: Invalid access mode");}
     access(path, mode);
 }
 

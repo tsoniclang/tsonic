@@ -37,11 +37,11 @@ export class Selected implements ImplicitlyCopyable {
 
 export function declaredOwner(bindings: Bindings, headers: Headers, declaration: DeclarationId): TypeId | null {
     const parent = bindings.parent(declaration);
-    if (parent === null) return null;
+    if (parent === null) {return null;}
     const definition = bindings.syntax().production(bindings.definition(declaration));
-    if (beside(definition)) return null;
+    if (beside(definition)) {return null;}
     const owner = headers.at(parent);
-    if (is<InterfaceHeader>(owner)) return owner.self;
-    if (!is<ClassHeader>(owner)) throw new Error("Missing type of callable owner");
+    if (is<InterfaceHeader>(owner)) {return owner.self;}
+    if (!is<ClassHeader>(owner)) {throw new Error("Missing type of callable owner");}
     return owner.type;
 }

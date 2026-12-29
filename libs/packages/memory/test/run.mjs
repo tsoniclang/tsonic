@@ -44,7 +44,7 @@ function javascript(cwd) {
     };
     const cli = process.env.TSONIC_JS;
     const build = cli ? run(process.execPath, [cli, "build"]) : run("tsonic", ["build", "js"]);
-    if (build.status !== 0) return { ok: false, buildCode: build.status, output: build.stdout, errors: build.stderr };
+    if (build.status !== 0) {return { ok: false, buildCode: build.status, output: build.stdout, errors: build.stderr };}
     const result = run(process.execPath, ["out/js/start.mjs"]);
     return { ok: true, code: result.status, output: result.stdout, errors: result.stderr };
 }
@@ -59,14 +59,14 @@ async function run(group, name, expected, check) {
     const file = join(tests, group, name + ".ts");
     mkdirSync(src, { recursive: true });
     copyFileSync(file, join(src, "main.ts"));
-    if (readFileSync(file, "utf8").includes('"./arena"')) copyFileSync(join(tests, "arena.ts"), join(src, "arena.ts"));
+    if (readFileSync(file, "utf8").includes('"./arena"')) {copyFileSync(join(tests, "arena.ts"), join(src, "arena.ts"));}
     const result = native ? await native.runClient(cwd, root, check ?? ["-O3"]) : javascript(cwd);
     const text = result.output + result.errors;
     if (expected) {
         assert.equal(result.ok, false, text);
         assert.equal(result.buildCode, 1, text);
         assert.deepEqual(text.match(/\b[A-Z]+\d{2}\b/g), expected, text);
-        if (expected[0] === "LINK07") assert.match(text, /@tsonic\/pointers.*not made for js/);
+        if (expected[0] === "LINK07") {assert.match(text, /@tsonic\/pointers.*not made for js/);}
     } else {
         assert.ok(result.ok && result.code === 0, text);
         assert.equal(text, "");
@@ -82,7 +82,7 @@ if (library === "pointers" && !native) {
     assert.ok(clients.length);
     for (const name of clients) {
         await run("cases", name);
-        if (native) await run("cases", name, null, native.memoryCheck());
+        if (native) {await run("cases", name, null, native.memoryCheck());}
     }
-    for (const name of Object.keys(refusals)) await run("refused", name, refusals[name]);
+    for (const name of Object.keys(refusals)) {await run("refused", name, refusals[name]);}
 }

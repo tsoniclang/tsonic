@@ -10,7 +10,7 @@ export class Sha256 {
     digest(): uint8[32] {
         const bytes = this.state.digest();
         let result = new uint8[32]();
-        for (let i: uint32 = 0; i < 32; i += 1) result[i] = bytes[i];
+        for (let i: uint32 = 0; i < 32; i += 1) {result[i] = bytes[i];}
         return move(result);
     }
 }

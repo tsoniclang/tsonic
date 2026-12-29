@@ -25,7 +25,7 @@ test("the runtime inventory covers every handwritten and generated module", () =
 
 function denied(packages, local) {
     return packages.filter(pkg => {
-        if (pkg.source === null) return local.get(pkg.name) !== pkg.manifest_path;
+        if (pkg.source === null) {return local.get(pkg.name) !== pkg.manifest_path;}
         return pkg.source !== registry || !crates.has(pkg.name) || crates.get(pkg.name) !== pkg.repository;
     });
 }
@@ -46,7 +46,7 @@ function verify(context, folder, paths, locked = false) {
     for (const pkg of root.packages) {
         context.diagnostic(pkg.name + " declares " + pkg.dependencies.map(dep => dep.name + "@" + dep.req).sort().join(", "));
     }
-    if (!locked) cargo(folder, "generate-lockfile");
+    if (!locked) {cargo(folder, "generate-lockfile");}
     const graph = JSON.parse(cargo(folder, "metadata", "--format-version=1", "--all-features", "--locked"));
     assert.ok(graph.resolve?.root && graph.packages.length);
     context.diagnostic(graph.packages.map(label).sort().join(", "));
@@ -111,11 +111,11 @@ function npmProblems(lock, manifests, inventory) {
     const failures = new Set();
     const allowed = new Map([...tools].map(([name, path]) => [path, name]));
     for (const [path, entry] of Object.entries(lock.packages)) {
-        if (path === "") continue;
+        if (path === "") {continue;}
         if (entry.link && allowed.has(entry.resolved) && path === "node_modules/" + allowed.get(entry.resolved) &&
-            lock.packages[entry.resolved]?.name === allowed.get(entry.resolved)) continue;
+            lock.packages[entry.resolved]?.name === allowed.get(entry.resolved)) {continue;}
         inventory.add(path + "@" + entry.version);
-        if (!entry.name || allowed.get(path) !== entry.name) failures.add(path);
+        if (!entry.name || allowed.get(path) !== entry.name) {failures.add(path);}
     }
     for (const manifest of [...Object.values(lock.packages), ...manifests]) {
         for (const [name, version] of npmEdges(manifest)) {
@@ -124,7 +124,7 @@ function npmProblems(lock, manifests, inventory) {
             const target = tools.get(name);
             if (!target || lock.packages[target]?.name !== name || !lock.packages["node_modules/" + name]?.link ||
                 lock.packages["node_modules/" + name].resolved !== target ||
-                !["file:" + target, lock.packages[target].version].includes(version)) failures.add(row);
+                !["file:" + target, lock.packages[target].version].includes(version)) {failures.add(row);}
         }
     }
     return [...failures].sort();

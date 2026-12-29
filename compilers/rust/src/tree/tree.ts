@@ -57,7 +57,7 @@ export class Tree {
     private relay: Offer | null;
 
     begin(this: mut<Tree>, request: Request): void {
-        if (request.mode === walkRound) this.assigned(request.target, false);
+        if (request.mode === walkRound) {this.assigned(request.target, false);}
         const index = this.requests.add(request);
         this.enter(index.position);
     }
@@ -100,20 +100,20 @@ export class Tree {
     visit(this: mut<Tree>, source: uint32, loop: Repeat): Visit {
         let locals = new IdList<Statement>();
         for (let i: uint32 = 0; i < this.localKeys.count(); i += 1) {
-            if (this.localKeys.at(i) === source) locals.append(this.declarations.at(i));
+            if (this.localKeys.at(i) === source) {locals.append(this.declarations.at(i));}
         }
         const block = this.block(locals);
         const index = this.leave();
         const request = this.requests.row(index);
-        if (request.source.position !== source) throw new Error("Traversal nesting disagrees with the request");
+        if (request.source.position !== source) {throw new Error("Traversal nesting disagrees with the request");}
         let exits = new IdList<Resume>();
         for (let j: uint32 = 0; j < this.targets.count(); j += 1) {
-            if (this.targets.at(j) === index) exits.append(new Id<Resume>(j));
+            if (this.targets.at(j) === index) {exits.append(new Id<Resume>(j));}
         }
         const routes = this.transfers.run(exits);
         const relay = this.relay;
         this.relay = null;
-        if ((request.mode === forwardRound) !== (relay !== null)) throw new Error("Missing forwarding yield");
+        if ((request.mode === forwardRound) !== (relay !== null)) {throw new Error("Missing forwarding yield");}
         return new Visit(loop, request, block, routes, relay);
     }
 
@@ -159,14 +159,14 @@ export class Tree {
     }
 
     read(this: mut<Tree>, slot: Id<Binding>): Id<Expression> {
-        if (this.inlined(slot)) return new Id<Expression>(this.nested.at(slot.position) - 1);
-        if (this.bindings.at(slot).local !== null) this.observed.insert(slot.position, 0, 1);
+        if (this.inlined(slot)) {return new Id<Expression>(this.nested.at(slot.position) - 1);}
+        if (this.bindings.at(slot).local !== null) {this.observed.insert(slot.position, 0, 1);}
         return this.expressions.add(new Variable(slot));
     }
 
     dereference(this: mut<Tree>, pointer: Id<Expression>): Id<Expression> {
         const source = this.expressions.at(pointer);
-        if (is<Address>(source)) return source.place;
+        if (is<Address>(source)) {return source.place;}
         return this.expressions.add(new Load(pointer, false));
     }
 
@@ -178,9 +178,9 @@ export class Tree {
     overwritten(place: Id<Expression>): boolean { return this.overwrittenStores.lookup(place.position, 0) !== null; }
 
     private storeName(row: Statement): Id<Binding> | null {
-        if (!is<Store>(row)) return null;
+        if (!is<Store>(row)) {return null;}
         const place = this.expressions.at(row.place);
-        if (!is<Variable>(place) || this.bindings.at(place.name).local === null) return null;
+        if (!is<Variable>(place) || this.bindings.at(place.name).local === null) {return null;}
         return place.name;
     }
 
@@ -188,10 +188,10 @@ export class Tree {
     // the first use of that binding. The attribute belongs to that store.
     private remember(this: mut<Tree>, row: Store): void {
         const name = this.storeName(row);
-        if (name === null || this.observedName(name)) return;
+        if (name === null || this.observedName(name)) {return;}
         this.initialStores.extend(name.position + 1);
         const previous = this.initialStores.at(name.position);
-        if (previous !== 0) this.overwrittenStores.insert(previous - 1, 0, 1);
+        if (previous !== 0) {this.overwrittenStores.insert(previous - 1, 0, 1);}
         this.initialStores.replace(name.position, row.place.position + 1);
     }
 
@@ -201,9 +201,9 @@ export class Tree {
         let target: Id<Binding> | null = null;
         for (let i: uint32 = 0; i < row.arms.count; i += 1) {
             const arm = this.statement(row.arms, i);
-            if (!is<Resume>(arm) || arm.body.count === 0) return;
+            if (!is<Resume>(arm) || arm.body.count === 0) {return;}
             const name = this.storeName(this.statement(arm.body, 0));
-            if (name === null || target !== null && name.position !== target.position) return;
+            if (name === null || target !== null && name.position !== target.position) {return;}
             target = name;
         }
         if (target !== null && this.placeWrites.at(target.position) === row.arms.count) {
@@ -214,20 +214,20 @@ export class Tree {
     // A constructor part written once on each side is initialized once.
     // Any additional write or mutable address still needs a mutable local.
     private parts(this: mut<Tree>, row: Branch): void {
-        if (row.yes.count === 0 || row.no.count === 0) return;
+        if (row.yes.count === 0 || row.no.count === 0) {return;}
         let first = new PairIndex();
         for (let side: uint32 = 0; side < 2; side += 1) {
             const body = side === 0 ? row.yes : row.no;
             for (let i: uint32 = 0; i < body.count; i += 1) {
                 const store = this.statement(body, i);
-                if (!is<Store>(store)) continue;
+                if (!is<Store>(store)) {continue;}
                 const place = this.expressions.at(store.place);
-                if (!is<Variable>(place)) continue;
+                if (!is<Variable>(place)) {continue;}
                 const role = this.bindings.at(place.name).wanted;
-                if (this.bindings.at(place.name).local === null && (role === null || role !== "part")) continue;
+                if (this.bindings.at(place.name).local === null && (role === null || role !== "part")) {continue;}
                 const at = place.name.position;
-                if (side === 0) first.insert(at, 0, 1);
-                else if (first.lookup(at, 0) !== null && this.placeWrites.at(at) === 2) this.placeWrites.replace(at, 1);
+                if (side === 0) {first.insert(at, 0, 1);}
+                else if (first.lookup(at, 0) !== null && this.placeWrites.at(at) === 2) {this.placeWrites.replace(at, 1);}
             }
         }
     }
@@ -237,13 +237,13 @@ export class Tree {
     }
 
     private straight(row: Statement): boolean {
-        if (!is<Guarded>(row)) return is<Store | Assign | Evaluate | Destroy | End>(row);
+        if (!is<Guarded>(row)) {return is<Store | Assign | Evaluate | Destroy | End>(row);}
         const failed = row.failed;
         return failed === null || this.returns(failed);
     }
 
     private exitsLoop(body: Block): boolean {
-        if (body.count === 0 || this.loopDepth !== 1) return false;
+        if (body.count === 0 || this.loopDepth !== 1) {return false;}
         const last = this.statement(body, body.count - 1);
         return is<Jump>(last) && (last.target === "break" || last.target === "break 'outer");
     }
@@ -252,8 +252,8 @@ export class Tree {
         for (let i: uint32 = 0; i < body.count; i += 1) {
             const row = this.statement(body, i);
             if (is<Branch>(row)) {
-                if (!this.straightArm(row.yes) || !this.straightArm(row.no)) return false;
-            } else if (!this.straight(row) && !is<Return>(row)) return false;
+                if (!this.straightArm(row.yes) || !this.straightArm(row.no)) {return false;}
+            } else if (!this.straight(row) && !is<Return>(row)) {return false;}
         }
         return true;
     }
@@ -261,15 +261,15 @@ export class Tree {
     // No statement in the suffix can transfer control back to the loop.
     // A loop store contributes two writes, one of which is the possible repeat.
     private terminal(this: mut<Tree>, body: Block): void {
-        if (!this.returns(body) && !this.exitsLoop(body)) return;
+        if (!this.returns(body) && !this.exitsLoop(body)) {return;}
         for (let i = body.count - 1; i > 0; i -= 1) {
             const row = this.statement(body, i - 1);
             if (is<Branch>(row)) {
-                if (!this.straightArm(row.yes) || !this.straightArm(row.no)) return;
+                if (!this.straightArm(row.yes) || !this.straightArm(row.no)) {return;}
             } else if (is<Store>(row)) {
                 const name = this.storeName(row);
-                if (name !== null && this.placeWrites.at(name.position) === 2) this.placeWrites.replace(name.position, 1);
-            } else if (!this.straight(row)) return;
+                if (name !== null && this.placeWrites.at(name.position) === 2) {this.placeWrites.replace(name.position, 1);}
+            } else if (!this.straight(row)) {return;}
         }
     }
 
@@ -281,7 +281,7 @@ export class Tree {
         if (write && (part || this.receiver(id) || this.bindings.at(id).local !== null)) {
             const repeated = !part && this.repeating;
             this.writeBinding(id, repeated);
-            if (this.bindings.at(id).local !== null) return this.expressions.add(new Variable(id));
+            if (this.bindings.at(id).local !== null) {return this.expressions.add(new Variable(id));}
         }
         return this.read(id);
     }
@@ -294,22 +294,22 @@ export class Tree {
     }
 
     private assigned(this: mut<Tree>, id: Id<Binding> | null, repeated: boolean): void {
-        if (id !== null && this.bindings.at(id).local !== null) this.writeBinding(id, repeated);
+        if (id !== null && this.bindings.at(id).local !== null) {this.writeBinding(id, repeated);}
     }
 
     // Destinations printed without going through a place expression.
     private destinationsOf(this: mut<Tree>, row: Statement): void {
         const loop = this.repeating;
-        if (is<Store>(row)) this.remember(row);
-        else if (!loop && is<Cases>(row)) this.routes(row);
-        else if (!loop && is<Branch>(row)) this.parts(row);
+        if (is<Store>(row)) {this.remember(row);}
+        else if (!loop && is<Cases>(row)) {this.routes(row);}
+        else if (!loop && is<Branch>(row)) {this.parts(row);}
         else if (is<Handled>(row)) {
             const repeated = loop && !this.exitsLoop(row.handler);
             this.assigned(row.error, repeated);
-        } else if (is<Assign>(row)) this.assigned(row.target, loop);
-        else if (is<ReadNext>(row)) this.assigned(row.target, loop);
-        else if (is<Delivery>(row)) this.assigned(row.target, loop);
-        else if (is<Request>(row)) this.assigned(row.target, loop);
+        } else if (is<Assign>(row)) {this.assigned(row.target, loop);}
+        else if (is<ReadNext>(row)) {this.assigned(row.target, loop);}
+        else if (is<Delivery>(row)) {this.assigned(row.target, loop);}
+        else if (is<Request>(row)) {this.assigned(row.target, loop);}
         else if (is<Pair>(row)) {
             this.assigned(row.first, loop);
             this.assigned(row.second, loop);
@@ -321,7 +321,7 @@ export class Tree {
                 this.assigned(target, repeated);
             }
             const rest = row.rest;
-            if (rest === null) return;
+            if (rest === null) {return;}
             this.assigned(rest.count, repeated);
             this.assigned(rest.tail, repeated);
             this.assigned(rest.skipped, repeated);
@@ -332,7 +332,7 @@ export class Tree {
     // grants that case, use a role only for a single recorded initialization.
     localName(id: Id<Binding>): LocalName | null {
         const name = this.bindings.at(id).local;
-        if (name === null || name.authored) return name;
+        if (name === null || name.authored) {return name;}
         const writes: uint32 = id.position < this.placeWrites.count() ? this.placeWrites.at(id.position) : 0;
         const first: uint32 = name.input ? 0 : 1;
         return this.observedName(id) && writes === first ? name : null;
@@ -340,12 +340,12 @@ export class Tree {
 
     mutable(id: Id<Binding>): boolean {
         const writes: uint32 = id.position < this.placeWrites.count() ? this.placeWrites.at(id.position) : 0;
-        if (this.receiver(id)) return writes !== 0;
+        if (this.receiver(id)) {return writes !== 0;}
         const source = this.bindings.at(id).local;
-        if (source !== null) return source.input ? writes !== 0 : writes > 1;
+        if (source !== null) {return source.input ? writes !== 0 : writes > 1;}
         const name = this.bindings.at(id).wanted;
-        if (name === null) return true;
-        if (name === "environment") return false;
+        if (name === null) {return true;}
+        if (name === "environment") {return false;}
         return name !== "part" || writes > 1;
     }
 
@@ -378,7 +378,7 @@ export class Tree {
     }
 
     element(at: Id<Binding>): Id<Binding> | null {
-        if (at.position >= this.elements.count()) return null;
+        if (at.position >= this.elements.count()) {return null;}
         const item = this.elements.at(at.position);
         return item === 0 ? null : new Id<Binding>(item - 1);
     }
@@ -390,7 +390,7 @@ export class Tree {
 
     isReference(value: Id<Expression>): boolean {
         const row = this.expressions.at(value);
-        if (is<Address>(row)) return row.reference;
+        if (is<Address>(row)) {return row.reference;}
         return is<Variable>(row) && this.reference(row.name);
     }
 
@@ -476,16 +476,16 @@ export class Tree {
 
     addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
         this.destinationsOf(statement);
-        if (is<CatchError>(statement)) this.labels.insert(0, statement.target.position, 1);
+        if (is<CatchError>(statement)) {this.labels.insert(0, statement.target.position, 1);}
         if (is<Jump>(statement)) {
             const label = statement.label;
             if (statement.target === "break 'outer") {
-                if (this.directLoop === label + 1) return this.statements.add(localJump(label, true));
+                if (this.directLoop === label + 1) {return this.statements.add(localJump(label, true));}
                 const source = this.walking();
-                if (source !== null) this.consumerExits.insert(source, label, 1);
+                if (source !== null) {this.consumerExits.insert(source, label, 1);}
                 this.exits.replace(label, 1);
             } else if (statement.target === "break 'step") {
-                if (this.directLoop === label + 1) return this.statements.add(localJump(label, false));
+                if (this.directLoop === label + 1) {return this.statements.add(localJump(label, false));}
                 const count = this.continues.at(label);
                 if (count === 0) {
                     this.exits.replace(label, 1);
@@ -502,7 +502,7 @@ export class Tree {
     block(this: mut<Tree>, statements: IdList<Statement>): Block {
         const run = this.statements.run(statements);
         const body = new Block(run.first, run.count);
-        if (this.repeating) this.terminal(body);
+        if (this.repeating) {this.terminal(body);}
         return body;
     }
 

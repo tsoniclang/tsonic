@@ -30,7 +30,7 @@ export class Counter {
 
     rewind(this: mut<Counter>, count: uint32): void {
         if ((!this.dimension.same(budgetNodes) && !this.dimension.same(budgetDiagnostics))
-            || count > this.consumed) throw new Error("Invalid trial prefix");
+            || count > this.consumed) {throw new Error("Invalid trial prefix");}
         this.consumed = count;
     }
 
@@ -38,7 +38,7 @@ export class Counter {
 
     // False if the request does not fit. Then nothing is taken.
     take(this: mut<Counter>, request: uint32): boolean {
-        if (!fits(this.consumed, request, this.ceiling)) return false;
+        if (!fits(this.consumed, request, this.ceiling)) {return false;}
         this.consumed += request;
         return true;
     }

@@ -27,8 +27,8 @@ public static class Probe {
             };
             const result = joined([row], () => {}, direct).get(row.id);
             assert.deepEqual(result.answers, [{ gives: 11 }]);
-            if (status === 0) assert.equal(result.error, undefined);
-            else assert.match(result.error, /C0: exit 7/);
+            if (status === 0) {assert.equal(result.error, undefined);}
+            else {assert.match(result.error, /C0: exit 7/);}
         }
     });
 }
@@ -68,7 +68,7 @@ test("the SDK builds the original uncalled libraries including complete module p
     let reported = 0;
     let modules = 0;
     for (const {name, content} of await readCases()) {
-        if (!content.library || content.calls !== undefined || !content.accepted?.length) continue;
+        if (!content.library || content.calls !== undefined || !content.accepted?.length) {continue;}
         const {program, differences} = found(tool, content);
         assert.deepEqual(differences, [], name);
         const entries = api.programEntries(program);
@@ -85,7 +85,7 @@ test("the SDK builds the original uncalled libraries including complete module p
             required.delete(name);
             ++reported;
         }
-        if (content.modules) ++modules;
+        if (content.modules) {++modules;}
     }
     runAll(rows);
     context.diagnostic(JSON.stringify({compiled:rows.length, modules, reported}));
@@ -132,9 +132,9 @@ test("the SDK compiles all additional shared roots as internal functions", async
             single: output => output === null || (output.diagnostic?.code === "CSHARP_EXPORT" &&
                 output.diagnostic.message.startsWith("Repeated at entry ")),
             check({ project, diagnostic }) {
-                if (diagnostic !== null) return diagnostic.code + " " + diagnostic.message;
+                if (diagnostic !== null) {return diagnostic.code + " " + diagnostic.message;}
                 rows.push({ name: row.name, calls: [], output: project });
-                if (row.content.calls === undefined) uncalled.add(row.name);
+                if (row.content.calls === undefined) {uncalled.add(row.name);}
                 return null;
             },
         });
@@ -163,7 +163,7 @@ test("public projections are emitted even when the client calls only their wrapp
     ]);
     const rows = [];
     for (const { name, content } of await calledCases()) {
-        if (!remaining.has(content.name)) continue;
+        if (!remaining.has(content.name)) {continue;}
         remaining.delete(content.name);
         const { project, program, differences } = found(publicCompiler, content);
         assert.deepEqual(differences, [], name);

@@ -17,7 +17,7 @@ export function integerValue({ high, low, signed }) {
 export function parsed(texts) {
     const child = spawnSync("python3", ["-I", fileURLToPath(new URL("shape.py", import.meta.url))],
         { input: JSON.stringify(texts), encoding: "utf8", maxBuffer: 1 << 30 });
-    if (child.status !== 0) throw new Error(child.stderr);
+    if (child.status !== 0) {throw new Error(child.stderr);}
     return JSON.parse(child.stdout);
 }
 
@@ -38,7 +38,7 @@ export function expected(items) {
             case "unary": {
                 // `-` before a number and a negative number are the same text.
                 const { kind, high, low, single } = row.operand, positive = kind === "float" ? (single ? low : high) < 0x80000000 : kind === "integer" && integerValue(row.operand) >= 0n;
-                if (row.operator !== "-" || !positive) return [row.operator, expression(row.operand)];
+                if (row.operator !== "-" || !positive) {return [row.operator, expression(row.operand)];}
                 return kind === "integer" ? { integer: String(-integerValue(row.operand)) } : expression({ ...row.operand, [single ? "low" : "high"]: (single ? low : high) + 0x80000000 });
             }
             case "binary": return [row.operator, expression(row.left), expression(row.right)];
@@ -63,8 +63,8 @@ export function expected(items) {
     }
     items.forEach(row => declare(row.binding));
     return items.map(row => {
-        if (row.kind === "import") return ["import", name(row.binding), row.module, spelled(row.name)];
-        if (row.kind === "constant") return ["comptime", name(row.binding), row.type, expression(row.value)];
+        if (row.kind === "import") {return ["import", name(row.binding), row.module, spelled(row.name)];}
+        if (row.kind === "constant") {return ["comptime", name(row.binding), row.type, expression(row.value)];}
         row.parameters.forEach(({ binding }) => declare(binding));
         return ["def", name(row.binding), row.parameters.map(({ convention, type }) => [convention, type]),
             row.error === null ? null : name(row.error), row.result, block(row.body)];

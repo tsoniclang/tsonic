@@ -43,14 +43,14 @@ export class Made {
 
     find(site: NodeId, owner: InstanceKey | null): MadeFunction | null {
         const known = owner === null ? null : this.keys.lookup(owner);
-        if (owner !== null && known === null) return null;
+        if (owner !== null && known === null) {return null;}
         const row = this.rows.lookup(site.position, known === null ? 0 : known.position + 1);
         return row === null ? null : rowAt(this.functions, row);
     }
 
     places(): NodeList {
         let places = new IdList<Node>();
-        for (let i: uint32 = 0; i < this.sites.count(); i += 1) places.append(this.sites.at(i));
+        for (let i: uint32 = 0; i < this.sites.count(); i += 1) {places.append(this.sites.at(i));}
         return move(places);
     }
 }

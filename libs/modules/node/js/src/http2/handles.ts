@@ -19,9 +19,9 @@ export function setSessionTimeout(session: SessionPlatform, milliseconds: uint32
 }
 
 export function destroySession(session: SessionPlatform): void {
-    if (!session.destroyed()) session.destroy();
+    if (!session.destroyed()) {session.destroy();}
 }
 
 export function destroyStream(stream: StreamPlatform): void {
-    if (!stream.destroyed()) stream.destroy();
+    if (!stream.destroyed()) {stream.destroy();}
 }

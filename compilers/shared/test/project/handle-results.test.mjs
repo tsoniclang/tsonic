@@ -23,7 +23,7 @@ function check(options = {}, expected = null) {
     const { program, issue, limit, diagnostics } = api.checkSource(p);
     const details = JSON.stringify([issue, limit, diagnostics.slice(0, 4)]);
     assert.equal(program !== null, expected === null, details);
-    if (expected !== null) assert.ok(diagnostics.some(d => d.code === expected), details);
+    if (expected !== null) {assert.ok(diagnostics.some(d => d.code === expected), details);}
 }
 test("an explicitly lent handle may supply stable storage", () => check({
     body: "export function read(x: Handle): uint32 { return unsafe(() => x.read()).count; }"

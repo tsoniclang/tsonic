@@ -28,13 +28,13 @@ export type DeclarationList = IdList<Declaration>;
 
 export function nameId(syntax: Syntax, node: NodeId): NameId {
     const data = syntax.production(node);
-    if (!is<Identifier>(data)) throw new Error("Expected name");
+    if (!is<Identifier>(data)) {throw new Error("Expected name");}
     return syntax.nameId(node, data);
 }
 
 export function spelling(syntax: Syntax, node: NodeId): string {
     const data = syntax.production(node);
-    if (!is<Identifier>(data)) throw new Error("Expected name");
+    if (!is<Identifier>(data)) {throw new Error("Expected name");}
     return syntax.spelling(node, data);
 }
 
@@ -46,15 +46,15 @@ export function libraryName(syntax: Syntax, definition: NodeId, name: NodeId): s
 
 export function definitionName(syntax: Syntax, node: NodeId): NodeId {
     const data = syntax.production(node);
-    if (is<Contract>(data)) return data.header.name.of(node);
-    if (is<TypeAlias>(data)) return data.name.of(node);
-    if (is<ModuleConstant>(data)) return data.name.of(node);
-    if (is<PartName>(data)) return data.name.of(node);
-    if (is<Field>(data)) return data.name.of(node);
-    if (is<Constructor>(data)) return data.name.of(node);
+    if (is<Contract>(data)) {return data.header.name.of(node);}
+    if (is<TypeAlias>(data)) {return data.name.of(node);}
+    if (is<ModuleConstant>(data)) {return data.name.of(node);}
+    if (is<PartName>(data)) {return data.name.of(node);}
+    if (is<Field>(data)) {return data.name.of(node);}
+    if (is<Constructor>(data)) {return data.name.of(node);}
     // The arrow of a text has no name. The whole stands for it.
-    if (is<ComputedFunction>(data)) return node;
-    if (!is<Routine>(data)) throw new Error("Expected declaration");
+    if (is<ComputedFunction>(data)) {return node;}
+    if (!is<Routine>(data)) {throw new Error("Expected declaration");}
     const name = data.name.of(node);
     const key = syntax.production(name);
     return is<OperatorKey>(key) ? key.name.of(name) : name;
@@ -68,10 +68,10 @@ export function beside(data: Production): boolean {
 export function exported(syntax: Syntax, node: NodeId): boolean {
     const whole = syntax.patternOf(node);
     const data = syntax.production(whole === null ? node : syntax.definition(whole));
-    if (is<Routine>(data)) return data.modifiers.exported;
-    if (is<ModuleConstant>(data)) return data.exported;
-    if (is<Contract>(data)) return data.exported;
-    if (is<TypeAlias>(data)) return data.exported;
+    if (is<Routine>(data)) {return data.modifiers.exported;}
+    if (is<ModuleConstant>(data)) {return data.exported;}
+    if (is<Contract>(data)) {return data.exported;}
+    if (is<TypeAlias>(data)) {return data.exported;}
     return false;
 }
 
@@ -88,7 +88,7 @@ export class PointedName implements ImplicitlyCopyable {
 
 export function pointed(label: string): PointedName | null {
     const point: uint32 | null = findUnits(label, ".", 0);
-    if (point === null) return null;
+    if (point === null) {return null;}
     const space = sliceUnits(label, 0, point);
     const name = sliceUnits(label, point + 1, unitLength(label));
     return space === null || name === null ? null : new PointedName(space, name);

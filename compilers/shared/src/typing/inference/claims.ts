@@ -25,12 +25,12 @@ export class Question implements ImplicitlyCopyable {
 }
 
 function asks(types: Types, pattern: TypeId): boolean {
-    if (!types.open(pattern)) return false;
-    if (types.kind(pattern).same(kindInterface)) return true;
-    if (!types.kind(pattern).same(kindUnion)) return false;
+    if (!types.open(pattern)) {return false;}
+    if (types.kind(pattern).same(kindInterface)) {return true;}
+    if (!types.kind(pattern).same(kindUnion)) {return false;}
     for (let i: uint32 = 0; i < types.alternativeCount(pattern); i += 1) {
         const arm = types.alternative(pattern, i);
-        if (types.open(arm) && types.kind(arm).same(kindInterface)) return true;
+        if (types.open(arm) && types.kind(arm).same(kindInterface)) {return true;}
     }
     return false;
 }
@@ -39,7 +39,7 @@ function asks(types: Types, pattern: TypeId): boolean {
 export function canAsk(context: mut<Context>, call: PartialCall, site: NodeId, reports: mut<Reports>): boolean {
     const types = context.headers.types();
     const signature = call.pattern.header.signature;
-    for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) if (asks(types, types.parameterType(signature, i))) return true;
+    for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {if (asks(types, types.parameterType(signature, i))) {return true;}}
     return rowCount(call.bounds(context, site, reports)) !== 0;
 }
 
@@ -62,20 +62,20 @@ export class Answers {
         let sites = new IdList<Node>();
         for (let i: uint32 = 0; i < count; i += 1) {
             const arm = union ? context.headers.types().alternative(question.pattern, i) : question.pattern;
-            if (!context.headers.types().open(arm) || !context.headers.types().kind(arm).same(kindInterface)) continue;
+            if (!context.headers.types().open(arm) || !context.headers.types().kind(arm).same(kindInterface)) {continue;}
             const claims = offers(context, question, arm, reports);
-            if (claims === null) continue;
+            if (claims === null) {continue;}
             for (let position: uint32 = 0; position < claims.types.count(); position += 1) {
                 let known = slots.copy();
                 let work = new Equations(question.site);
                 work.add(arm, claims.types.at(position));
-                if (!work.solve(context, known, reports) || work.misfit) continue;
+                if (!work.solve(context, known, reports) || work.misfit) {continue;}
                 appendRow(fitting, new Question(arm, claims.types.at(position), question.site));
                 sites.append(claims.sites.at(position));
             }
         }
-        if (rowCount(fitting) === 1) appendRow(this.found, rowAt(fitting, 0));
-        else for (let i: uint32 = 0; i < sites.count(); i += 1) this.open.append(sites.at(i));
+        if (rowCount(fitting) === 1) {appendRow(this.found, rowAt(fitting, 0));}
+        else {for (let i: uint32 = 0; i < sites.count(); i += 1) {this.open.append(sites.at(i));}}
     }
 }
 
@@ -88,7 +88,7 @@ function offers(context: mut<Context>, question: Question, arm: TypeId, reports:
         own.add(question.type, question.site);
         return move(own);
     }
-    if (!kind.same(kindNominal) && !kind.same(kindVariable)) return null;
+    if (!kind.same(kindNominal) && !kind.same(kindVariable)) {return null;}
     const owner = types.nominalOwner(arm);
     const site = context.bindings.syntax().span(question.site);
     return context.headers.offered(question.type, owner, site, reports);

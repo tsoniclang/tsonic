@@ -29,8 +29,8 @@ const declared = new Map([
 ]);
 
 function conversion(target, input) {
-    if (target === "same" && input.type === "tsonic_runtime::Text") return "string";
-    if (!input.callback || target === "twice" || target === "later_call") return "direct";
+    if (target === "same" && input.type === "tsonic_runtime::Text") {return "string";}
+    if (!input.callback || target === "twice" || target === "later_call") {return "direct";}
     return target === "map" ? "Fn" : "FnOnce";
 }
 
@@ -50,11 +50,11 @@ export function boundary(program, options) {
             source += "\npub fn reset(tx: &mut " + site.inputs[0].type + ") { tx.id += 1; }\n";
         }
         let target = site.id.startsWith("boundary#") ? operations.get(site.id.slice("boundary#".length)) : declared.get(site.id);
-        if (target === undefined) continue;
-        if (target === "cell" && !site.inputs.length) target = "blank";
-        if (target === "consumer" && site.name === "get") target = "generic_consumer";
+        if (target === undefined) {continue;}
+        if (target === "cell" && !site.inputs.length) {target = "blank";}
+        if (target === "consumer" && site.name === "get") {target = "generic_consumer";}
         api.linkApplication(options, program, i, "crate::boundary::" + target);
-        for (const input of site.inputs) api.linkValue(options, conversion(target, input));
+        for (const input of site.inputs) {api.linkValue(options, conversion(target, input));}
         api.linkValue(options, target === "same" ? conversion(target, site.result) : "direct");
         const fails = ["apply", "invoke", "map", "next", "call_kept", "stop", "fail_close"];
         api.linkNeeds(options, fails.includes(target) ? "failure" : "none", null, null, "safe");
@@ -66,13 +66,13 @@ export function boundary(program, options) {
     const linked = new Set();
     for (const { id } of api.externalClasses(program)) {
         const name = names.get(id);
-        if (!name || linked.has(id) || !used.size) continue;
+        if (!name || linked.has(id) || !used.size) {continue;}
         linked.add(id);
         api.linkClass(options, id, "crate::boundary::" + name);
-        if (name === "Stats" || name === "B") api.linkTrait(options, id, "core::cmp::PartialEq");
-        if (!["Deque", "Conn", "It"].includes(name)) api.linkTrait(options, id, "core::clone::Clone");
-        if (["Left", "Right", "Port"].includes(name)) api.linkTrait(options, id, "core::marker::Copy");
-        if (name === "Point") for (const field of ["x", "y"]) api.linkField(options, id, field, field, "direct");
+        if (name === "Stats" || name === "B") {api.linkTrait(options, id, "core::cmp::PartialEq");}
+        if (!["Deque", "Conn", "It"].includes(name)) {api.linkTrait(options, id, "core::clone::Clone");}
+        if (["Left", "Right", "Port"].includes(name)) {api.linkTrait(options, id, "core::marker::Copy");}
+        if (name === "Point") {for (const field of ["x", "y"]) {api.linkField(options, id, field, field, "direct");}}
     }
     return used.size === 0 ? null : source;
 }

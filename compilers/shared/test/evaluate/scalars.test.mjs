@@ -80,26 +80,26 @@ test("conversions", () => {
 test("comparisons of numbers", () => {
     const relations = { equal: (a, b) => a === b, "not equal": (a, b) => a !== b, less: (a, b) => a < b, "less or equal": (a, b) => a <= b, greater: (a, b) => a > b, "greater or equal": (a, b) => a >= b };
     for (const [type, values] of [["int32", [-2, 0, 3]], ["uint64", [0n, 1n, (1n << 64n) - 1n]], ["int64", [-1n, 0n, 1n << 40n]], ["float16", [NaN, -0, 0, 1.5, Infinity]], ["bfloat16", [NaN, -0, 0, 1.5, Infinity]], ["float64", [NaN, -0, 0, 1.5, Infinity]]]) {
-        for (const [name, apply] of Object.entries(relations)) for (const left of values) for (const right of values) {
+        for (const [name, apply] of Object.entries(relations)) {for (const left of values) {for (const right of values) {
             const program = new Program();
             assert.equal(result(program, program.truth, code => code.compare(code.temporary(program.truth), name, constant(program, type, left), constant(program, type, right), type)),
                 apply(left, right), [type, name, left, right].join(" "));
-        }
+        }}}
     }
 });
 
 test("comparisons of texts and truth values, and not", () => {
-    for (const [left, right] of [["a", "a"], ["a", "b"], ["", "\u{1f600}"]]) for (const name of ["equal", "not equal"]) {
+    for (const [left, right] of [["a", "a"], ["a", "b"], ["", "\u{1f600}"]]) {for (const name of ["equal", "not equal"]) {
         const program = new Program();
         assert.equal(result(program, program.truth, code => code.compare(code.temporary(program.truth), name, { constant: program.textValue(left) }, { constant: program.textValue(right) }, "text")),
             (left === right) === (name === "equal"));
-    }
-    for (const left of [true, false]) for (const right of [true, false]) {
+    }}
+    for (const left of [true, false]) {for (const right of [true, false]) {
         const program = new Program();
         assert.equal(result(program, program.truth, code => code.compare(code.temporary(program.truth), "equal", { constant: program.truthValue(left) }, { constant: program.truthValue(right) }, "truth")), left === right);
         const other = new Program();
         assert.equal(result(other, other.truth, code => code.negate(code.temporary(other.truth), { constant: other.truthValue(left) })), !left);
-    }
+    }}
 });
 
 test("truth values have no order", () => {

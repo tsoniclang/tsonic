@@ -77,8 +77,8 @@ function boundary(f: mut<Facts>, row: Start, answer: Answer, work: ActionId | nu
     f.answers.append(answer);
     f.replaced.append(null);
     // The failed end has consumed the last owner but still crosses the root.
-    if (work === null && !is<FailedEnd>(row.site)) f.spans.append(new Run<ScopeExit>(0, 0));
-    else f.spans.append(f.pool.single(f.exits.add(new ScopeExit(rootScope(), id, work, null))));
+    if (work === null && !is<FailedEnd>(row.site)) {f.spans.append(new Run<ScopeExit>(0, 0));}
+    else {f.spans.append(f.pool.single(f.exits.add(new ScopeExit(rootScope(), id, work, null))));}
     return id;
 }
 
@@ -143,7 +143,7 @@ function hookCode(t: TicketTypes, sequence: TypeId, damaged: boolean): Verified 
     const normal = path(f, new Route(new Normal(), work, new Caller(new Void())));
     let exits = new IdList<Start>();
     exits.append(boundary(f, new Start(new EnterBody(), null, null), enter, null));
-    if (!damaged) exits.append(boundary(f, new Start(new FailedEnd(work), null, null), fail, null));
+    if (!damaged) {exits.append(boundary(f, new Start(new FailedEnd(work), null, null), fail, null));}
     f.boundaries.append(f.pool.run(exits));
     let starts = new IdList<Start>();
     starts.append(boundary(f, new Start(new Edge(op(0), wayCompleted), null, null), normal, work));
@@ -186,7 +186,7 @@ function splitEnd(f: mut<Facts>): ActionId {
             f.answers.exchange(id, row.closing === null ? fail : duringClose);
             const rest = f.exits.add(new ScopeExit(rootScope(), id, null, null));
             f.spans.exchange(id, f.pool.single(rest));
-        } else starts.add(row);
+        } else {starts.add(row);}
     }
     f.starts = move(starts);
     return close;
@@ -198,8 +198,8 @@ function failingFacts(): Facts {
     let routes = new Arena<Route>();
     for (let i: uint32 = 0; i < f.routes.count(); i += 1) {
         const route: Route = f.routes.at(new Id<Route>(i));
-        if (is<Closer>(route.to) && route.first !== null) routes.add(new Route(route.reason, close, route.to));
-        else routes.add(route);
+        if (is<Closer>(route.to) && route.first !== null) {routes.add(new Route(route.reason, close, route.to));}
+        else {routes.add(route);}
     }
     f.routes = move(routes);
     let exits = new Arena<ScopeExit>();
@@ -207,7 +207,7 @@ function failingFacts(): Facts {
         const exit: ScopeExit = f.exits.at(new Id<ScopeExit>(i));
         if (exit.first !== null && exit.scope.same(rootScope()) && f.starts.at(exit.start).closing !== null) {
             exits.add(new ScopeExit(rootScope(), exit.start, close, exit.after));
-        } else exits.add(exit);
+        } else {exits.add(exit);}
     }
     f.exits = move(exits);
     return move(f);
@@ -228,7 +228,7 @@ export function acceptsExternalHook(): boolean { return validateProgram(candidat
 
 export function failingTicketProgram(): Program {
     const program = candidate(false);
-    if (!validateProgram(program)) throw new Error("Invalid failing Ticket program");
+    if (!validateProgram(program)) {throw new Error("Invalid failing Ticket program");}
     return move(program);
 }
 
@@ -240,7 +240,7 @@ function edge(code: Verified, index: uint32, way: EdgeWay): Route {
         const site = code.start(id).site;
         if (is<Edge>(site) && site.way.same(way)) {
             const answer = code.answer(id);
-            if (is<Possible>(answer)) return code.route(answer.route);
+            if (is<Possible>(answer)) {return code.route(answer.route);}
         }
     }
     throw new Error("Expected an executable edge");
@@ -248,46 +248,46 @@ function edge(code: Verified, index: uint32, way: EdgeWay): Route {
 
 function called(program: Program, code: Verified, index: uint32): string {
     const call = code.body.row(op(index)).operation;
-    if (!is<Call>(call)) throw new Error("Expected a call");
+    if (!is<Call>(call)) {throw new Error("Expected a call");}
     const target = call.target;
-    if (!is<Id<ExternalKey>>(target)) throw new Error("Expected an imported function");
+    if (!is<Id<ExternalKey>>(target)) {throw new Error("Expected an imported function");}
     return program.external(target).name;
 }
 
 function ended(code: Verified, id: ActionId): Route {
     const action = code.action(id);
-    if (!is<RunEnd>(action.work) || action.then !== null) throw new Error("Expected one final end");
+    if (!is<RunEnd>(action.work) || action.then !== null) {throw new Error("Expected one final end");}
     const failure = action.failure;
-    if (!is<Possible>(failure)) throw new Error("Expected a possible end error");
+    if (!is<Possible>(failure)) {throw new Error("Expected a possible end error");}
     const route = code.route(failure.route);
-    if (route.first !== null) throw new Error("The end was already consumed");
+    if (route.first !== null) {throw new Error("The end was already consumed");}
     return route;
 }
 
 function hookTrace(program: Program, code: Verified, id: ActionId): string {
     const work = code.action(id).work;
-    if (!is<RunEnd>(work)) throw new Error("Missing Ticket end");
+    if (!is<RunEnd>(work)) {throw new Error("Missing Ticket end");}
     const cleanup = program.cleanup(code.release(work.step).type);
-    if (!is<Cleanup>(cleanup)) throw new Error("Missing cleanup");
+    if (!is<Cleanup>(cleanup)) {throw new Error("Missing cleanup");}
     const target = cleanup.hook;
-    if (target === null) throw new Error("Missing Ticket hook");
+    if (target === null) {throw new Error("Missing Ticket hook");}
     const drop: borrow<Verified> = program.instance(target).code;
     const first = edge(drop, 0, wayCompleted).first;
-    if (first === null || !is<CallerError>(ended(drop, first).to)) throw new Error("Missing sequence release failure");
-    if (!drop.effect().same(releaseFailureOnly)) throw new Error("Unexpected written failure of drop");
+    if (first === null || !is<CallerError>(ended(drop, first).to)) {throw new Error("Missing sequence release failure");}
+    if (!drop.effect().same(releaseFailureOnly)) {throw new Error("Unexpected written failure of drop");}
     let output = createText();
     appendText(output, called(program, drop, 0));
     appendText(output, " closeSequence");
-    if (cleanup.parts.count !== 1) throw new Error("Expected one native field");
+    if (cleanup.parts.count !== 1) {throw new Error("Expected one native field");}
     const part = program.part(program.at(cleanup.parts, 0));
-    if (!is<FieldPart>(part) || part.position !== 0) throw new Error("Expected the Ticket field");
+    if (!is<FieldPart>(part) || part.position !== 0) {throw new Error("Expected the Ticket field");}
     const layout: borrow<ClassLayout | null> = program.classLayout(part.type);
-    if (layout === null) throw new Error("Expected the native layout");
+    if (layout === null) {throw new Error("Expected the native layout");}
     const name = layout.form.external;
-    if (name === null || name !== "Ticket") throw new Error("Expected the native Ticket");
+    if (name === null || name !== "Ticket") {throw new Error("Expected the native Ticket");}
     const end = program.cleanup(part.type);
-    if (!is<Cleanup>(end)) throw new Error("Expected a native end");
-    if (end.hook !== null || end.parts.count !== 0) throw new Error("Expected the platform end alone");
+    if (!is<Cleanup>(end)) {throw new Error("Expected a native end");}
+    if (end.hook !== null || end.parts.count !== 0) {throw new Error("Expected the platform end alone");}
     appendText(output, " end");
     return finishText(output);
 }
@@ -296,10 +296,10 @@ function resultOfEnd(code: Verified, action: ActionId): string {
     const error = ended(code, action).to;
     if (is<Closer>(error)) {
         const given = error.error;
-        if (given === null || !given.same(slot(1))) throw new Error("Lost close error");
+        if (given === null || !given.same(slot(1))) {throw new Error("Lost close error");}
         return " closer-end-error";
     }
-    if (!is<CallerError>(error) || !error.error.same(slot(1))) throw new Error("Lost end error");
+    if (!is<CallerError>(error) || !error.error.same(slot(1))) {throw new Error("Lost end error");}
     return " caller-end-error";
 }
 
@@ -315,22 +315,22 @@ export function endingTrace(scenario: string): string {
     } else if (scenario === "close") {
         route = edge(code, 11, wayClosed);
         const first = route.first;
-        if (first === null || !is<RunEnd>(code.action(first).work)) throw new Error("Unclosed task");
+        if (first === null || !is<RunEnd>(code.action(first).work)) {throw new Error("Unclosed task");}
         appendText(trace, "closeTask ");
     }
     const to = route.to;
-    if (!is<Finalizer>(to)) throw new Error("Missing finalizer");
+    if (!is<Finalizer>(to)) {throw new Error("Missing finalizer");}
     appendText(trace, called(program, code, 13));
     appendText(trace, " ");
     const waiting = code.waiting(to.waiting);
     let resumed: Route = code.route(waiting.resume);
-    if (is<Completed>(resumed.to)) resumed = edge(code, 0, wayCompleted);
+    if (is<Completed>(resumed.to)) {resumed = edge(code, 0, wayCompleted);}
     const action = resumed.first;
-    if (action === null) throw new Error("Missing Ticket release");
+    if (action === null) {throw new Error("Missing Ticket release");}
     appendText(trace, hookTrace(program, code, action));
-    if (scenario !== "success") appendText(trace, resultOfEnd(code, action));
+    if (scenario !== "success") {appendText(trace, resultOfEnd(code, action));}
     else {
-        if (!is<Caller>(resumed.to)) throw new Error("Expected normal return");
+        if (!is<Caller>(resumed.to)) {throw new Error("Expected normal return");}
         appendText(trace, " return");
     }
     return finishText(trace);

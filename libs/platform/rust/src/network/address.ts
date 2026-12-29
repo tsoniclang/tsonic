@@ -15,23 +15,23 @@ import { addressFrom, domain, nativeAddress, storageSize, socketAddress, emptySt
 export function scopeIndex(zone: string): uint32 {
     const name = cString(zone);
     const index = unsafe(() => if_nametoindex(name));
-    if (index === 0) throw IoError.last_os_error();
+    if (index === 0) {throw IoError.last_os_error();}
     return index;
 }
 
 function resolverError(code: int32): never {
-    if (code === EAI_SYSTEM) throw IoError.last_os_error();
-    if (code === EAI_NONAME) throw new Error("ENOTFOUND: Name not found");
-    if (code === EAI_AGAIN) throw new Error("EAI_AGAIN: Temporary name service failure");
+    if (code === EAI_SYSTEM) {throw IoError.last_os_error();}
+    if (code === EAI_NONAME) {throw new Error("ENOTFOUND: Name not found");}
+    if (code === EAI_AGAIN) {throw new Error("EAI_AGAIN: Temporary name service failure");}
     throw new Error(`Name service failed (${code})`);
 }
 
 function hints(flags: int32): int32 {
-    if ((flags & 56) !== flags) throw new Error("EINVAL: Invalid address hints");
+    if ((flags & 56) !== flags) {throw new Error("EINVAL: Invalid address hints");}
     let bits = AI_NUMERICSERV;
-    if ((flags & 8) !== 0) bits |= AI_V4MAPPED;
-    if ((flags & 16) !== 0) bits |= AI_ALL;
-    if ((flags & 32) !== 0) bits |= AI_ADDRCONFIG;
+    if ((flags & 8) !== 0) {bits |= AI_V4MAPPED;}
+    if ((flags & 16) !== 0) {bits |= AI_ALL;}
+    if ((flags & 32) !== 0) {bits |= AI_ADDRCONFIG;}
     return bits;
 }
 
@@ -46,8 +46,8 @@ export function resolveHost(
     query.ai_flags = hints(flags);
     let first: Pointer<addrinfo> | null = null;
     const code = unsafe(() => getaddrinfo(name, service, query, first));
-    if (code !== 0) return resolverError(code);
-    if (first === null) return [];
+    if (code !== 0) {return resolverError(code);}
+    if (first === null) {return [];}
     try {
         let results: Address[] = [];
         let current: Pointer<addrinfo> | null = first;
@@ -74,13 +74,13 @@ export function resolveHost(
 
 function decoded(bytes: uint8[]): string {
     let count: uint32 = 0;
-    while (count < bytes.len() && bytes[count] !== 0) count += 1;
-    if (count === bytes.len()) throw new Error("EOVERFLOW: Unterminated name service result");
+    while (count < bytes.len() && bytes[count] !== 0) {count += 1;}
+    if (count === bytes.len()) {throw new Error("EOVERFLOW: Unterminated name service result");}
     return decodeUtf8(bytes.slice(0, count), "EINVAL: Name service result is not UTF-8");
 }
 
 export function resolveService(address: Address): string[2] {
-    if (address.family === 0) throw new Error("EAFNOSUPPORT: Expected IP address");
+    if (address.family === 0) {throw new Error("EAFNOSUPPORT: Expected IP address");}
     let source = nativeAddress(address);
     let host: uint8[] = [];
     let service: uint8[] = [];
@@ -92,6 +92,6 @@ export function resolveService(address: Address): string[2] {
     const code = unsafe(() => getnameinfo(
         input, source.length, host.slice(0), hostCount, service.slice(0), serviceCount, NI_NAMEREQD
     ));
-    if (code !== 0) return resolverError(code);
+    if (code !== 0) {return resolverError(code);}
     return [decoded(host), decoded(service)];
 }

@@ -16,11 +16,11 @@ async function waitFor(first: owned<Tickets>, second: owned<Tickets | null>, sig
     const id = List.appendLocked<Wake>(first, signal.clone());
     let other: uint64 = 0;
     try {
-        if (second !== null) other = List.appendLocked<Wake>(second, signal.clone());
+        if (second !== null) {other = List.appendLocked<Wake>(second, signal.clone());}
         await signal.wait();
     } finally {
         leave(first, id);
-        if (second !== null && other !== 0) leave(second, other);
+        if (second !== null && other !== 0) {leave(second, other);}
     }
 }
 
@@ -41,7 +41,7 @@ export class Waiters implements Clone {
             let guard = this.tickets.value.lock();
             pending = guard.value.drain();
         }
-        for (const entry of pending) entry.value.handler.wake();
+        for (const entry of pending) {entry.value.handler.wake();}
     }
 }
 

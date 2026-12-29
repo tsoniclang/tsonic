@@ -9,6 +9,6 @@ export {
 } from "./bridge/files";
 
 export function changeMode(file: string | Endpoint, mode: uint32): void {
-    if (is<string>(file)) pathMode(file, mode);
-    else endpointMode(file, mode);
+    if (is<string>(file)) {pathMode(file, mode);}
+    else {endpointMode(file, mode);}
 }

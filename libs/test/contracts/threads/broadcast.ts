@@ -10,8 +10,8 @@ class State {
 function arrive(state: Mutex<State>, ready: Condvar, gate: Condvar): void {
     let g = state.lock();
     g.value.waiting += 1;
-    if (g.value.waiting === 3) ready.notifyOne();
-    while (!g.value.open) gate.wait(g);
+    if (g.value.waiting === 3) {ready.notifyOne();}
+    while (!g.value.open) {gate.wait(g);}
     g.value.entered += 1;
 }
 
@@ -25,10 +25,10 @@ export function main(): void {
         group.spawn(() => arrive(state, ready, gate));
         let g = state.lock();
         // The last increment is protected until that worker registers its wait.
-        while (g.value.waiting !== 3) ready.wait(g);
+        while (g.value.waiting !== 3) {ready.wait(g);}
         g.value.open = true;
         gate.notifyAll();
     });
     let finalState = state.lock();
-    if (finalState.value.entered !== 3) throw new Error("missed broadcast");
+    if (finalState.value.entered !== 3) {throw new Error("missed broadcast");}
 }

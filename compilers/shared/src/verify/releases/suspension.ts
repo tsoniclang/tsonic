@@ -85,7 +85,7 @@ class Chains {
 
     region(mark: Id<Mark>): OperationId {
         const row: Mark = this.rows.at(mark);
-        if (!is<Closing>(row)) throw new Error("Expected a body that is being closed");
+        if (!is<Closing>(row)) {throw new Error("Expected a body that is being closed");}
         return row.protect;
     }
 
@@ -109,7 +109,7 @@ class Chains {
         const none = this.stored();
         while (!first.same(second)) {
             // Nothing to add from a chain that has ended.
-            if (second.same(none)) break;
+            if (second.same(none)) {break;}
             if (first.same(none)) {
                 first = second;
                 break;
@@ -117,9 +117,9 @@ class Chains {
             const one = this.crossing(first);
             const other = this.crossing(second);
             this.work += 1;
-            if (one === null || other === null) throw new Error("Expected a suspension");
+            if (one === null || other === null) {throw new Error("Expected a suspension");}
             if (one.point >= other.point) {
-                if (other.point === one.point) second = other.earlier;
+                if (other.point === one.point) {second = other.earlier;}
                 cuts.append(one.point);
                 first = one.earlier;
             } else {
@@ -128,7 +128,7 @@ class Chains {
             }
         }
         let result = first;
-        while (cuts.count() !== 0) result = this.link(cuts.pop(), result);
+        while (cuts.count() !== 0) {result = this.link(cuts.pop(), result);}
         return result;
     }
 }
@@ -148,7 +148,7 @@ class LiveSlots {
     }
 
     add(this: mut<LiveSlots>, key: uint32, slot: SlotId): boolean {
-        if (this.known.insert(slot.position, key, 0) !== null) return false;
+        if (this.known.insert(slot.position, key, 0) !== null) {return false;}
         this.lasts.extend(key + 1);
         this.links.append(this.lasts.at(key));
         this.slots.append(slot);
@@ -173,7 +173,7 @@ export class Survivors {
     }
 
     add(this: mut<Survivors>, point: uint32, operation: uint32, slot: SlotId): boolean {
-        if (!this.arrivals.add(point, slot)) return false;
+        if (!this.arrivals.add(point, slot)) {return false;}
         this.operations.add(operation, slot);
         return true;
     }
@@ -255,7 +255,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     private follow(this: mut<Suspension>, facts: Facts<Slot, Mark>): void {
         for (let position = this.followed; position < facts.logged(); position += 1) {
             const slot = facts.loggedAt(position).key;
-            if (slot.same(this.whole()) || this.listed.at(slot.position) !== 0 || facts.get(slot) === null) continue;
+            if (slot.same(this.whole()) || this.listed.at(slot.position) !== 0 || facts.get(slot) === null) {continue;}
             this.listed.replace(slot.position, 1);
             this.held.append(slot);
         }
@@ -279,13 +279,13 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         }
         for (let position: uint32 = 0; position < inputCount; position += 1) {
             const input = this.inputs.of(operation).at(position);
-            if (input.taken) facts.set(input.slot, null);
+            if (input.taken) {facts.set(input.slot, null);}
         }
         const written = is<Write>(row) ? wholeSlot(this.body.rows, row.place) : null;
-        if (written !== null && this.captured(written)) this.use(facts, written, operation);
+        if (written !== null && this.captured(written)) {this.use(facts, written, operation);}
         const moved = is<Move>(row) ? wholeSlot(this.body.rows, row.place) : null;
-        if (moved !== null) facts.set(moved, null);
-        if (!suspends(row)) return this.charge(operation, 0, reports);
+        if (moved !== null) {facts.set(moved, null);}
+        if (!suspends(row)) {return this.charge(operation, 0, reports);}
         return this.suspend(facts, operation, reports);
     }
 
@@ -295,7 +295,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     private use(this: mut<Suspension>, facts: Facts<Slot, Mark>, slot: SlotId, operation: OperationId): void {
         const known = facts.get(slot);
         const last = known === null ? null : this.chains.crossing(known);
-        if (known === null || last === null) return;
+        if (known === null || last === null) {return;}
         if (this.captured(slot)) {
             const site = this.records.evidence.root(this.body.rows.operations.at(operation).origin);
             const related = declaration(this.records, slot);
@@ -305,7 +305,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         let chain = known;
         let next: Crossing | null = last;
         while (next !== null) {
-            if (this.seen.insert(slot.position, chain.position, 0) !== null) return;
+            if (this.seen.insert(slot.position, chain.position, 0) !== null) {return;}
             this.survive(next.point, slot);
             this.chains.work += 1;
             chain = next.earlier;
@@ -319,7 +319,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         pending.append(slot);
         while (pending.count() !== 0) {
             const next = pending.pop();
-            if (!this.survivors.add(point, this.records.points.site(point), next)) continue;
+            if (!this.survivors.add(point, this.records.points.site(point), next)) {continue;}
             if (this.records.evidence.excludesSuspension(this.body.rows.slots.at(next).type)) {
                 const wait = new Id<OperationRow>(this.records.points.site(point));
                 const site = this.records.span(wait);
@@ -327,10 +327,10 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
                 this.add(Misuse.plain(issueSUSPEND03, site, related));
             }
             const backing = this.suppliers.backing(next);
-            if (backing !== null) pending.append(backing);
+            if (backing !== null) {pending.append(backing);}
             const parts = this.suppliers.parts(next);
             this.chains.work += parts.count();
-            for (let position: uint32 = 0; position < parts.count(); position += 1) pending.append(parts.at(position));
+            for (let position: uint32 = 0; position < parts.count(); position += 1) {pending.append(parts.at(position));}
         }
     }
 
@@ -343,7 +343,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             this.add(Misuse.plain(issueCLOSE01, site, whole));
         }
         const point = this.recording.point;
-        if (point === null || this.records.points.site(point) !== operation.position) throw new Error("Unmatched suspension point");
+        if (point === null || this.records.points.site(point) !== operation.position) {throw new Error("Unmatched suspension point");}
         this.follow(facts);
         const count = this.held.count();
         let kept: uint32 = 0;
@@ -356,26 +356,26 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             }
             this.held.replace(kept, slot);
             kept += 1;
-            if (this.needed.at(slot.position) !== 0) this.survive(point, slot);
+            if (this.needed.at(slot.position) !== 0) {this.survive(point, slot);}
             facts.set(slot, this.chains.add(chain, point));
         }
         this.held.truncate(kept);
         return this.charge(operation, count, reports);
     }
 
-    private add(this: mut<Suspension>, entry: Misuse): void { if (this.recording.findings) this.journal.add(entry); }
+    private add(this: mut<Suspension>, entry: Misuse): void { if (this.recording.findings) {this.journal.add(entry);} }
 
     give(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, operation: OperationId, reports: mut<Reports>): boolean {
         const row = this.body.rows.operations.at(operation).operation;
         if (is<Parts>(row)) {
             const slots = partSlots(this.body.rows, row);
-            for (let position: uint32 = 0; position < slots.count(); position += 1) this.store(facts, slots.at(position));
+            for (let position: uint32 = 0; position < slots.count(); position += 1) {this.store(facts, slots.at(position));}
             return true;
         }
         const slot = is<Write>(row) ? wholeSlot(this.body.rows, row.place) : resultOf(row);
-        if (slot !== null) this.store(facts, slot);
+        if (slot !== null) {this.store(facts, slot);}
         const back = returnedTo(row);
-        if (back !== null) this.store(facts, back);
+        if (back !== null) {this.store(facts, back);}
         return true;
     }
 
@@ -408,16 +408,16 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         const slot = waiting.slot;
         if (slot !== null && waiting.failing) {
             // The pending error is consumed by the exit itself, without an explicit operand.
-            if (waiting.waits) this.needed.replace(slot.position, 1);
+            if (waiting.waits) {this.needed.replace(slot.position, 1);}
             this.store(facts, slot);
         }
-        if (waiting.closing && facts.get(this.whole()) === null) facts.set(this.whole(), this.chains.closing(protect));
+        if (waiting.closing && facts.get(this.whole()) === null) {facts.set(this.whole(), this.chains.closing(protect));}
         return true;
     }
 
     resume(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, protect: OperationId, waiting: Departing, reports: mut<Reports>): boolean {
         const slot = waiting.slot;
-        if (slot !== null && waiting.failing) facts.set(slot, null);
+        if (slot !== null && waiting.failing) {facts.set(slot, null);}
         return true;
     }
 
@@ -438,7 +438,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     rewind(this: mut<Suspension>, mark: uint32): void { this.journal.rewind(mark); }
 
     merge(this: mut<Suspension>, key: SlotId, left: Id<Mark> | null, right: Id<Mark> | null): Id<Mark> | null {
-        if (left === null || right === null) return left ?? right;
+        if (left === null || right === null) {return left ?? right;}
         return key.same(this.whole()) ? left : this.chains.join(left, right);
     }
 }
@@ -446,7 +446,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
 // Whether the walk has anything to do.
 export function waits(body: Body): boolean {
     for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {
-        if (suspends(body.rows.operations.at(new Id<OperationRow>(row)).operation)) return true;
+        if (suspends(body.rows.operations.at(new Id<OperationRow>(row)).operation)) {return true;}
     }
     return false;
 }

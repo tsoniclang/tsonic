@@ -20,7 +20,7 @@ function nativeSearchParamsEntries(params: NativeURLSearchParams): Parameter[] {
 
 function parseUrl(input: string, base: string | null): NativeURL {
     try {
-        if (base === null) return new NativeURL(input);
+        if (base === null) {return new NativeURL(input);}
         return new NativeURL(input, base);
     } catch {
         throw new Error("ERR_INVALID_URL: Invalid URL");
@@ -265,6 +265,6 @@ function readParameter(item: HostParameter_Object): Parameter {
 function readParameterList(items: HostParameter_Object[]): Parameter[] {
     let result: Parameter[] = [];
     result.reserve(items.len());
-    for (const item of items) result.push(readParameter(item));
+    for (const item of items) {result.push(readParameter(item));}
     return move(result);
 }

@@ -15,10 +15,10 @@ export { check, frontend, describe, portable } from "./project.mjs";
 
 async function index(staging, entries, target) {
     let types = await readFile(new URL("host.d.ts", import.meta.url), "utf8");
-    if (target) types += "\n" + await readFile(target, "utf8");
+    if (target) {types += "\n" + await readFile(target, "utf8");}
     const known = new Map();
     for (const [, name, parameters] of types.matchAll(/^export function (\w+)\(([^)]*)\)/gm)) {
-        if (known.has(name)) throw Error("Duplicate declaration " + name);
+        if (known.has(name)) {throw Error("Duplicate declaration " + name);}
         known.set(name, parameters ? parameters.split(",").length : 0);
     }
     const lines = [];
@@ -30,7 +30,7 @@ async function index(staging, entries, target) {
         known.delete(name);
         lines.push('export { ' + name + ' } from "./compiler/' + module + '";');
     }
-    if (known.size) throw Error("Missing compiler entries " + [...known.keys()]);
+    if (known.size) {throw Error("Missing compiler entries " + [...known.keys()]);}
     await writeFile(join(staging, "index.js"), lines.join("\n") + "\n");
     await writeFile(join(staging, "index.d.ts"), types);
 }
@@ -43,16 +43,16 @@ export async function build(options = {}) {
     await mkdir(staging);
     const entries = await compile(join(staging, "compiler"), parent, options);
     await index(staging, entries, options.types);
-    if (options.assemble) await options.assemble(staging);
+    if (options.assemble) {await options.assemble(staging);}
     const roots = options.roots ?? ["src", "bootstrap"];
     await writeFile(join(staging, "build.json"), await receipt(staging, roots));
     const destination = resolve("dist");
     const previous = join(parent, "previous");
-    if (existsSync(destination)) await rename(destination, previous);
+    if (existsSync(destination)) {await rename(destination, previous);}
     try {
         await rename(staging, destination);
     } catch (error) {
-        if (existsSync(previous)) await rename(previous, destination);
+        if (existsSync(previous)) {await rename(previous, destination);}
         throw error;
     }
 }

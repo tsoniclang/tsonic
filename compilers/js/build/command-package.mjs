@@ -14,7 +14,7 @@ const shared = join(fileURLToPath(import.meta.resolve("@tsonic/host/build")), ".
 
 // The names `@command/run` and `@base/identity/id` as paths from the file at `path`.
 const placed = (path, text) => text.replace(/ from "@([a-z0-9/-]+)";$/gm, (whole, name) => {
-    if (name.startsWith("tsonic/")) return whole;
+    if (name.startsWith("tsonic/")) {return whole;}
     const target = posix.relative(posix.dirname(path), name.startsWith("command/") ? name : "frontend/" + name);
     return ` from "${target.startsWith(".") ? target : "./" + target}";`;
 });
@@ -36,10 +36,10 @@ export async function commandSources(further = []) {
     const frontend = await portable(), sources = new Map();
     const hosts = new Set(frontend.spec.modules.map(row => row.source));
     const add = (path, bytes, native = null) => sources.set(path, { text: placed(path, bytes.toString()), native });
-    for (const { path, bytes } of frontend.files) add("frontend/" + path, bytes, hosts.has(path) ? platform : null);
+    for (const { path, bytes } of frontend.files) {add("frontend/" + path, bytes, hosts.has(path) ? platform : null);}
     await targetSources(root, (path, bytes, external) => add("backend/" + path, bytes, external ? platform : null), () => {});
     for (const path of (await readdir(shared, { recursive: true })).map(slashed)) {
-        if (path.endsWith(".ts")) add("command/" + path, await readFile(join(shared, path)));
+        if (path.endsWith(".ts")) {add("command/" + path, await readFile(join(shared, path)));}
     }
     const own = (await readdir(join(root, "command"))).filter(path => path.endsWith(".ts") && !path.endsWith(".mojo.ts")).map(path => "command/" + path);
     for (const path of [...own, ...further]) {
@@ -50,8 +50,8 @@ export async function commandSources(further = []) {
 }
 
 export function hostRole(row) {
-    if (row.native === platform) return "platform";
-    if (row.native === join(root, "command/reader.mjs")) return "reader";
+    if (row.native === platform) {return "platform";}
+    if (row.native === join(root, "command/reader.mjs")) {return "reader";}
     throw new Error("Unrecognized compiler input " + row.native);
 }
 
@@ -65,7 +65,7 @@ export async function commandPackage(directory) {
     const tsonicCompilerHosts = {};
     for (const [path, row] of await commandSources()) {
         await write("src/" + path, row.text);
-        if (row.native) tsonicCompilerHosts[path] = hostRole(row);
+        if (row.native) {tsonicCompilerHosts[path] = hostRole(row);}
     }
     const { version, dependencies, devDependencies } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     await write("package.json", JSON.stringify({ name: "tsonic-js", version, private: true, type: "module", dependencies, devDependencies, tsonicCompilerHosts }, null, 4) + "\n");
@@ -80,6 +80,6 @@ export async function commandPackage(directory) {
 }
 
 if (import.meta.main) {
-    if (process.argv.length !== 3) throw new Error("Usage: node build/command-package.mjs NEW_DIRECTORY");
+    if (process.argv.length !== 3) {throw new Error("Usage: node build/command-package.mjs NEW_DIRECTORY");}
     await commandPackage(resolve(process.argv[2]));
 }

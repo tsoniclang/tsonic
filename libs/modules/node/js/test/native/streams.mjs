@@ -20,8 +20,8 @@ for (const end of [false, true]) {
         const port = new NativePort(target, false);
         const pending = end ? hostEnd(port) : hostWrite(port, Uint8Array.of(7));
         assert.equal(typeof done, "function");
-        if (event === "cancel") hostClose(port);
-        else target.emit(event, Object.assign(new Error("write failed"), { code: "EPIPE" }));
+        if (event === "cancel") {hostClose(port);}
+        else {target.emit(event, Object.assign(new Error("write failed"), { code: "EPIPE" }));}
         await assert.rejects(pending, event === "error" ? /^Error: EPIPE:/ : /^Error: ERR_STREAM_PREMATURE_CLOSE:/);
         assert.equal(target.listenerCount("close"), 0);
         hostClose(port);
@@ -147,7 +147,7 @@ await assert.rejects(compress("unknown", Uint8Array.of(0), {}, false, null), /^E
     const pending = hostWait(port);
     hostClose(port);
     await pending;
-    for (const event of ["end", "close", "readable"]) assert.equal(input.listenerCount(event), 0);
+    for (const event of ["end", "close", "readable"]) {assert.equal(input.listenerCount(event), 0);}
     assert.deepEqual(input.listeners("error"), [port.onError]);
 }
 
@@ -209,7 +209,7 @@ for (const quiet of [true, false]) {
     const fd = openSync(path, "r");
     const handle = new FileHandleHandle(fd);
     closeSync(fd);
-    if (quiet) handle.closeQuietly();
-    else await assert.rejects(handle.closeAsync(), /^Error: EBADF:/);
+    if (quiet) {handle.closeQuietly();}
+    else {await assert.rejects(handle.closeAsync(), /^Error: EBADF:/);}
     assert(handle.isClosed());
 }

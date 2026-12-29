@@ -8,7 +8,7 @@ import { Owner, Warning } from "./events/registry";
 import { Registration, Ticks } from "./timers/handles";
 
 function check(value: boolean, what: string): void {
-    if (!value) throw new Error(what);
+    if (!value) {throw new Error(what);}
 }
 
 function ignoreNumber(n: int32): void {}

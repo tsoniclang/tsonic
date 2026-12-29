@@ -4,7 +4,7 @@ import { examples, native } from "../../../support/run-text.mjs";
 
 for (const [name, sample] of Object.entries(await examples("ownership/finish/when-leaving"))) {
     const failures = sample.calls.filter(row => row.throws !== undefined);
-    if (!failures.length) continue;
+    if (!failures.length) {continue;}
     test("the native error retains its category and operation in " + name, async () => {
         const api = await native(sample, [...new Set(failures.map(row => row.call))]);
         for (const row of failures) {

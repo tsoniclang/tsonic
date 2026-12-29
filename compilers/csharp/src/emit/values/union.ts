@@ -29,15 +29,15 @@ export function test(shapes: Shapes, rows: Body, operation: Test): Assign | null
     const program: borrow<Program> = shapes.program;
     const place = rows.place(operation.place);
     const source = operand(shapes, rows, operation.place);
-    if (source === null) return null;
+    if (source === null) {return null;}
     let check = new ArmTest(move(source));
     let matches = false;
     for (let i: uint32 = 0; i < operation.arms.count; i += 1) {
         const type = rows.at(operation.arms, i);
         check.tags.add(armTag(program, type));
-        if (type.same(place.type)) matches = true;
+        if (type.same(place.type)) {matches = true;}
     }
-    if (!tagged(program, place.type)) return new Assign(operation.result.position, localLiteral(new Type("bool"), 0, matches ? 1 : 0));
+    if (!tagged(program, place.type)) {return new Assign(operation.result.position, localLiteral(new Type("bool"), 0, matches ? 1 : 0));}
     return new Assign(operation.result.position, move(check));
 }
 
@@ -46,52 +46,52 @@ export function widenValue(shapes: Shapes, code: Verified, id: OperationId, oper
     const closed = code.conversion(id);
     const access = closed.access;
     let source = argumentValue(shapes, operation.value, access.read());
-    if (source === null) return null;
+    if (source === null) {return null;}
     const descriptor = descriptorConversion(program, closed.from, closed.to);
     if (access.read()) {
-        if (!is<Reference>(source)) return null;
-        if (descriptor) return new Assign(operation.result.position, move(source));
+        if (!is<Reference>(source)) {return null;}
+        if (descriptor) {return new Assign(operation.result.position, move(source));}
         if (tagged(program, closed.to)) {
             if (!tagged(program, closed.from)) {
                 source.arm = armTag(program, closed.from);
                 source.scalarArm = armType(shapes, closed.from).scalar;
             }
-            else if (source.constant) source.lend = true;
+            else if (source.constant) {source.lend = true;}
             return new Assign(operation.result.position, move(source));
         }
-        if (!tagged(program, closed.from)) return null;
+        if (!tagged(program, closed.from)) {return null;}
         const payload = closed.payload;
         const single = payload === null && closed.absent ? closed.to : payload;
-        if (single === null) return null;
+        if (single === null) {return null;}
         const arm = armType(shapes, single);
         if (source.constant) {
             source.fields.add(new Member("Data", null));
             source.fields.add(new Member("a", armTag(program, single)));
-        } else source.fields.add(projection(arm));
+        } else {source.fields.add(projection(arm));}
         let narrow = new Assign(operation.result.position, move(source));
         narrow.bind = !arm.scalar && arm.keyword !== "global::Tsonic.Runtime.Binding";
         return move(narrow);
     }
-    if (!access.owned()) return null;
+    if (!access.owned()) {return null;}
     const owns = storage(shapes, closed.to);
     if (descriptor || closed.from.same(closed.to)) {
-        if (owns && is<Reference>(source)) source.take = true;
+        if (owns && is<Reference>(source)) {source.take = true;}
         let same = new Assign(operation.result.position, move(source));
         same.install = owns;
         return move(same);
     }
     const name = new Type(`T${closed.to.position}`);
     if (!tagged(program, closed.from)) {
-        if (!tagged(program, closed.to)) return null;
+        if (!tagged(program, closed.to)) {return null;}
         let aggregate = new Aggregate(name);
         aggregate.armIndex = armTag(program, closed.from);
-        if (storage(shapes, closed.from) && is<Reference>(source)) source.take = true;
+        if (storage(shapes, closed.from) && is<Reference>(source)) {source.take = true;}
         aggregate.items.add(move(source));
         let assign = new Assign(operation.result.position, move(aggregate));
         assign.install = owns;
         return move(assign);
     }
-    if (storage(shapes, closed.from) && is<Reference>(source)) source.take = true;
+    if (storage(shapes, closed.from) && is<Reference>(source)) {source.take = true;}
     const destination = tagged(program, closed.to) ? name : null;
     let conversion = new Widening(move(source), destination);
     for (let i: uint32 = 0; i < closed.possible.count; i += 1) {

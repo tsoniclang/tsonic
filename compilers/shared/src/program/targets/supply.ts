@@ -22,16 +22,16 @@ export class Supply {
         this.numbers = zeros(count);
         for (let position: uint32 = 0; position < count; position += 1) {
             const number = ids.intern(program.rows.externals.at(used.at(position)).rules.id);
-            if (number === null) throw new Error("Too many functions without a body");
+            if (number === null) {throw new Error("Too many functions without a body");}
             this.numbers.replace(position, number);
         }
         this.first = zeros(count);
         this.repeats = zeros(count);
         for (let position: uint32 = 0; position < rowCount(links); position += 1) {
             const found = ids.lookup(rowAt(links, position));
-            if (found === null) continue;
-            if (this.first.at(found) === 0) this.first.replace(found, position + 1);
-            else this.repeats.replace(found, 1);
+            if (found === null) {continue;}
+            if (this.first.at(found) === 0) {this.first.replace(found, position + 1);}
+            else {this.repeats.replace(found, 1);}
         }
     }
 

@@ -63,7 +63,7 @@ export class Server {
     }
 
     async closed(): Task<void> {
-        if (!this.handle.isOpen()) return;
+        if (!this.handle.isOpen()) {return;}
         const wait = new CloseWait();
         const signal = wait.ready.clone();
         await wait.wait(this.onClose(move((): void => { signal.wake(); })));
@@ -169,7 +169,7 @@ export class Server {
 
     private async closeTask(): Task<void> {
         const handle = this.handle;
-        if (handle.wasClosed()) return;
+        if (handle.wasClosed()) {return;}
         if (!handle.isOpen()) {
             throw new Error("ERR_SERVER_NOT_RUNNING: Server is not running");
         }
@@ -246,8 +246,8 @@ function serverTimeoutSink(handler: owned<(socket: Duplex) => void>): origins<(s
 function buildServer(options: ServerOptions): Server {
     const native = createServerNative(options.keepAliveTimeout, options.headersTimeout, options.requestTimeout);
     const server = new Server(new ServerHandle(native));
-    if (options.maxHeadersCount !== null) server.setMaxHeadersCount(options.maxHeadersCount);
-    if (options.maxRequestsPerSocket !== null) server.setMaxRequestsPerSocket(options.maxRequestsPerSocket);
+    if (options.maxHeadersCount !== null) {server.setMaxHeadersCount(options.maxHeadersCount);}
+    if (options.maxRequestsPerSocket !== null) {server.setMaxRequestsPerSocket(options.maxRequestsPerSocket);}
     return move(server);
 }
 

@@ -37,13 +37,13 @@ export class Report {
 
     takePlan(this: mut<Report>, source: Report): void {
         this.factory = source.factory;
-        for (let i: uint32 = 0; i < rowCount(source.kinds); i += 1) appendRow(this.kinds, rowAt(source.kinds, i));
+        for (let i: uint32 = 0; i < rowCount(source.kinds); i += 1) {appendRow(this.kinds, rowAt(source.kinds, i));}
     }
 }
 
 export function reportProviders(program: Program, factory: InstanceId | null): Providers {
     let requests = new Providers();
-    if (factory === null) return move(requests);
+    if (factory === null) {return move(requests);}
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const id = new Id<ExternalKey>(i);
         const effects = program.external(id).rules.effects;
@@ -56,7 +56,7 @@ export function reportProviders(program: Program, factory: InstanceId | null): P
         const code: borrow<Verified> = bodies.code(program, b);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const row = code.body.row(id).operation;
-            if (!is<Call>(row)) continue;
+            if (!is<Call>(row)) {continue;}
             const target = row.target;
             if (is<MachineTarget>(target) && is<ErrorAction>(target.operation)) {
                 requests.operation(b, id, factory);

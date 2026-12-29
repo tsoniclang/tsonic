@@ -78,7 +78,7 @@ export class Dimensions {
 
     // Whether the place of a split or an end of a slice is right or not known.
     part(at: NumericBits | null, size: uint32 | null, origin: Origin, input: uint32, reports: mut<Reports>): boolean {
-        if (at === null || size === null || at.word3 <= size) return true;
+        if (at === null || size === null || at.word3 <= size) {return true;}
         const sites = this.sites.part(origin, input);
         reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, at.word3));
         return false;
@@ -86,7 +86,7 @@ export class Dimensions {
 
     // An open type did not say whether it has the operation.
     private integerWord(types: Types, word: TypeId, origin: Origin, reports: mut<Reports>): boolean {
-        if (atomicInteger(types.kind(types.argument(word, 0)))) return true;
+        if (atomicInteger(types.kind(types.argument(word, 0)))) {return true;}
         const sites = this.sites.typeArgument(origin, 0);
         reports.report(Finding.hinted(issueRESOURCE01, sites.primary, sites.related, "fetchAdd requires an integer word."));
         return false;
@@ -95,7 +95,7 @@ export class Dimensions {
     // An operation that these types do not allow, or a number that its contract excludes.
     called(types: Types, map: Relocation, numbers: Numbers, row: OperationRow, reports: mut<Reports>): boolean {
         const op = row.operation;
-        if (!is<Call>(op)) return true;
+        if (!is<Call>(op)) {return true;}
         const called = op.target;
         if (is<MachineTarget>(called)) {
             const operation = called.operation;
@@ -113,20 +113,20 @@ export class Dimensions {
                 reports.report(this.sites.lacking(row.origin));
                 return false;
             }
-            if (!is<SliceAction>(operation)) return true;
+            if (!is<SliceAction>(operation)) {return true;}
             // Input zero is the receiver. The other inputs are the ends of the slice.
             const size = numbers.extent(types, map, op);
             for (let i: uint32 = 1; i < op.inputs.count; i += 1) {
-                if (!this.part(numbers.input(types, map, op, i), size, row.origin, i - 1, reports)) return false;
+                if (!this.part(numbers.input(types, map, op, i), size, row.origin, i - 1, reports)) {return false;}
             }
             return true;
         }
-        if (!is<Id<ExternalKey>>(called)) return true;
+        if (!is<Id<ExternalKey>>(called)) {return true;}
         const target = map.external(called);
-        if (this.sites.refused(target, row.origin, reports)) return false;
+        if (this.sites.refused(target, row.origin, reports)) {return false;}
         let valid = true;
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
-            if (!this.sites.excludes(target, i) || !numbers.least(types, map, op, i)) continue;
+            if (!this.sites.excludes(target, i) || !numbers.least(types, map, op, i)) {continue;}
             const sites = this.sites.input(row.origin, target, i);
             reports.report(Finding.plain(issueUNSAFE03, sites.primary, sites.related));
             valid = false;
@@ -135,10 +135,10 @@ export class Dimensions {
     }
 
     array(types: Types, map: Relocation, op: ArrayBuild, origin: Origin, reports: mut<Reports>): boolean {
-        if (!types.open(op.type) || types.kind(op.type).same(kindList)) return true;
+        if (!types.open(op.type) || types.kind(op.type).same(kindList)) {return true;}
         const size = types.size(types.extent(map.type(op.type)));
-        if (size === null) throw new Error("Open array length");
-        if (size === op.elements.count) return true;
+        if (size === null) {throw new Error("Open array length");}
+        if (size === op.elements.count) {return true;}
         const site = this.sites.array(origin);
         reports.report(Finding.difference(issueCALL02, site, null, size, op.elements.count));
         return false;
@@ -159,7 +159,7 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
     let valid = true;
     let numbers = new Numbers(dimensions.constants, rows);
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
-        if (reports.stopped()) return false;
+        if (reports.stopped()) {return false;}
         const row = rows.operations.at(new Id<OperationRow>(i));
         const written = row.operation;
         const op = is<OpenCompute>(written) ? closed(types, map, written) : written;
@@ -169,15 +169,15 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
                 dimensions.shift(issue, row.origin, reports);
                 valid = false;
             }
-        } else if (is<Unary | Convert>(op)) numbers.single(types, map, op, i);
-        else if (is<Copy | Write>(op)) numbers.transferred(types, map, op);
-        else if (is<Call>(op)) numbers.called(map, op);
-        else if (is<ClosureBuild>(op)) numbers.enclosed(types, map, op);
+        } else if (is<Unary | Convert>(op)) {numbers.single(types, map, op, i);}
+        else if (is<Copy | Write>(op)) {numbers.transferred(types, map, op);}
+        else if (is<Call>(op)) {numbers.called(map, op);}
+        else if (is<ClosureBuild>(op)) {numbers.enclosed(types, map, op);}
         else if (is<Bound>(op)) {
             const index = numbers.value(types, map, op.index);
             const size = numbers.value(types, map, op.length);
-            if (index === null || size === null) continue;
-            if (op.comparison.permits(index.word3, size.word3)) map.prove(i);
+            if (index === null || size === null) {continue;}
+            if (op.comparison.permits(index.word3, size.word3)) {map.prove(i);}
             else {
                 dimensions.bound(index.word3, size.word3, op, row.origin, reports);
                 valid = false;
@@ -185,18 +185,18 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
         } else if (is<Split>(op)) {
             const size = length(types, map.type(rows.slots.at(op.source).type));
             const at = numbers.value(types, map, op.at);
-            if (!dimensions.part(at, size, row.origin, 0, reports)) valid = false;
-            else if (size !== null && at !== null) map.prove(i);
+            if (!dimensions.part(at, size, row.origin, 0, reports)) {valid = false;}
+            else if (size !== null && at !== null) {map.prove(i);}
         }
-        if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) valid = false;
-        if (!dimensions.called(types, map, numbers, row, reports)) valid = false;
+        if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) {valid = false;}
+        if (!dimensions.called(types, map, numbers, row, reports)) {valid = false;}
         // The closed members are asked for a shape later.
-        if (!is<Test>(op)) continue;
-        if (op.shape !== null) continue;
+        if (!is<Test>(op)) {continue;}
+        if (op.shape !== null) {continue;}
         let arms = new IdList<TypeRow>();
-        for (let j: uint32 = 0; j < op.arms.count; j += 1) arms.append(map.type(rows.pool.at(op.arms, j)));
+        for (let j: uint32 = 0; j < op.arms.count; j += 1) {arms.append(map.type(rows.pool.at(op.arms, j)));}
         const split = divide(types, map.type(rows.places.at(op.place).type), arms, reports, site);
-        if (split === null) return false;
+        if (split === null) {return false;}
         map.matches.insert(op.result.position, 0, split.matched.position);
     }
     if (!valid && !reports.stopped()) {

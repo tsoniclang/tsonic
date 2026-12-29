@@ -31,7 +31,7 @@ export function openReadStream(path: string, flags: string, options: StreamOptio
 export function openWriteStream(path: string, flags: string, options: WriteStreamOptions): NativeStream {
     validatePosition(options.start);
     const mode = options.mode;
-    if (mode !== null) validateMode(mode);
+    if (mode !== null) {validateMode(mode);}
     return writeStream(path, {
         flags: flags, start: options.start, end: null, mode: mode,
         highWaterMark: options.highWaterMark, autoClose: options.autoClose
@@ -39,12 +39,12 @@ export function openWriteStream(path: string, flags: string, options: WriteStrea
 }
 
 function sendInt64OrNull(item: int64 | null): string | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return `${item}`;
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) return null;
+    if (item === null) {return null;}
     return float64(item);
 }
 

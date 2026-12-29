@@ -155,7 +155,7 @@ test("what may not run is refused when it is reached, with the calls that led to
         start: code => code.start(),
         task: (code, program, task) => code.call(task, [], code.temporary(program.task(program.int32))),
     };
-    for (const [name, write] of Object.entries(forms)) for (const reached of [true, false]) {
+    for (const [name, write] of Object.entries(forms)) {for (const reached of [true, false]) {
         const program = new Program(), waiting = program.code().suspends("task").done("task"), code = program.code();
         let last;
         code.choose({ constant: program.truthValue(reached) }, () => { write(code, program, waiting); last = code.last(); });
@@ -164,7 +164,7 @@ test("what may not run is refused when it is reached, with the calls that led to
         const evaluation = program.evaluate(start.done("start"));
         assert.equal(evaluation.run(), reached ? "prohibited" : "produced", name);
         assert.deepEqual(evaluation.trail(), reached ? [code.first + last, start.first] : []);
-    }
+    }}
 });
 
 test("a result that cannot be a constant is refused", () => {
@@ -191,7 +191,7 @@ test("a result that cannot be a constant is refused", () => {
         const program = new Program(), [type, write, content = "value"] = make(program), code = program.code(), out = code.output(type, content);
         code.leave(out, write(code));
         // `verify` does not accept a loan of a local variable as the result.
-        if (name === "loan") code.facts({});
+        if (name === "loan") {code.facts({});}
         const evaluation = program.evaluate(code.done("start", out, type, content));
         assert.equal(evaluation.run(), "produced", name);
         assert.equal(evaluation.value(), "prohibited", name);

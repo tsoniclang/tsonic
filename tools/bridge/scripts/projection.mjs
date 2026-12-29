@@ -5,7 +5,7 @@ const output = () => [
 ];
 
 function wire(arg) {
-    if (!arg.span) return [word(arg.id, arg.kind === "boolean" ? "uint8" : arg.kind)];
+    if (!arg.span) {return [word(arg.id, arg.kind === "boolean" ? "uint8" : arg.kind)];}
     const count = arg.id + "Length";
     const mutable = arg.mode === "mut";
     const type = mutable ? "mut<Slice<uint8>>" : "Slice<uint8>";
@@ -20,24 +20,24 @@ function projection(name, symbol, inputs, initialized, thread) {
 function operation(row, i) {
     const inputs = [...row.inputs.flatMap(wire), ...output()];
     const initialized = { 2: 24, 3: 0, 4: 0 };
-    if (row.result.width === null) initialized[1] = 24;
-    else if (row.result.kind !== "never") initialized[0] = row.capacity;
+    if (row.result.width === null) {initialized[1] = 24;}
+    else if (row.result.kind !== "never") {initialized[0] = row.capacity;}
     return projection("entry" + i, row.symbol, inputs, initialized, row.thread);
 }
 
 function inputContract(row, arg) {
-    if (row.runtime) return { escapes: "no" };
-    if (!arg.range) return null;
+    if (row.runtime) {return { escapes: "no" };}
+    if (!arg.range) {return null;}
     const byteCount = row.inputs.findIndex(value => value.name === arg.count);
-    if (byteCount < 0) throw Error("Unknown byte count " + arg.count);
+    if (byteCount < 0) {throw Error("Unknown byte count " + arg.count);}
     const input = { escapes: "no", byteCount };
-    if (arg.range === "exclusive") input.writes = ["contents", "none"];
+    if (arg.range === "exclusive") {input.writes = ["contents", "none"];}
     return input;
 }
 
 function attribute(value) {
-    if (value === null || typeof value !== "object") return JSON.stringify(value);
-    if (Array.isArray(value)) return "[" + value.map(attribute).join(", ") + "]";
+    if (value === null || typeof value !== "object") {return JSON.stringify(value);}
+    if (Array.isArray(value)) {return "[" + value.map(attribute).join(", ") + "]";}
     const fields = Object.entries(value).map(([key, item]) => {
         const name = /^[$_\p{ID_Start}][$\u200C\u200D\p{ID_Continue}]*$/u.test(key) ? key : JSON.stringify(key);
         return name + ": " + attribute(item);
@@ -59,7 +59,7 @@ function declaration(row, archive) {
     const inputs = [];
     for (const arg of row.inputs) {
         const input = inputContract(row, arg);
-        if (input) inputs.push("    " + arg.name + ": native(" + attribute(input) + ")");
+        if (input) {inputs.push("    " + arg.name + ": native(" + attribute(input) + ")");}
     }
     const named = inputs.length ? ", {\n" + inputs.join(",\n") + "\n}" : "";
     return "attr(native(" + attribute(facts) + ")" + named + ");\n" +
@@ -79,13 +79,13 @@ export function project(files, rows, info, options) {
     const takeRow = projection("take", take, [...ticket, ...output()], { 0: "capacity", 3: 0, 4: 0 }, supportThread);
     const releaseRow = projection("release", release, ticket, {}, supportThread);
     const tickets = [takeRow, releaseRow];
-    if (rows.some(row => row.result.owners)) tickets.push(projection("finish", options.symbols.finish, ticket, {}, supportThread));
+    if (rows.some(row => row.result.owners)) {tickets.push(projection("finish", options.symbols.finish, ticket, {}, supportThread));}
     const groups = new Map([[directory + "tickets", tickets]]);
-    for (let i = 0; i < calls.length; i += 12) groups.set(directory + "group" + i / 12, calls.slice(i, i + 12));
+    for (let i = 0; i < calls.length; i += 12) {groups.set(directory + "group" + i / 12, calls.slice(i, i + 12));}
     const bindings = [];
     for (const [module, group] of groups) {
         add(files, module, group, options.archiveKey);
-        for (const row of group) bindings.push({ module: module + ".ts", ...row });
+        for (const row of group) {bindings.push({ module: module + ".ts", ...row });}
     }
     const restore = {
         name: "raise", runtime: "failure.host", result: "never", fails: true, reenters: false, thread: supportThread,

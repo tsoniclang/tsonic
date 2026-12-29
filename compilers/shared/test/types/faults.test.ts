@@ -20,7 +20,7 @@ function raw(input: bigint, width: number): NumericBits {
 
 // Every number of 8 bits, and those near the limits of the others.
 function samples(width: number, signed: boolean): bigint[] {
-    if (width === 8) return Array.from({ length: 256 }, (_, value) => BigInt(value));
+    if (width === 8) {return Array.from({ length: 256 }, (_, value) => BigInt(value));}
     const limit = 1n << BigInt(width - (signed ? 1 : 0)), least = signed ? -limit : 0n;
     return [least, least + 1n, -1n, 0n, 1n, 2n, 7n, limit - 2n, limit - 1n];
 }
@@ -39,14 +39,14 @@ test("an operation can fail if some value of its unknown operands makes it fail"
                 const answer = arithmeticFails(operation, right);
                 for (const left of values) {
                     const failed = fails(it => it.calculate(operator, domain, left, right));
-                    if (failed) some = true;
+                    if (failed) {some = true;}
                     assert.equal(answer, failed, [width, signed, left.word3, right.word3].join(" "));
                 }
             }
             assert.equal(arithmeticFails(operation, null), some);
         }
         for (const operator of [opNegate, opComplement]) {
-            for (const value of values) assert.equal(fails(it => it.calculate(operator, domain, value, null)), false);
+            for (const value of values) {assert.equal(fails(it => it.calculate(operator, domain, value, null)), false);}
         }
     }
 });

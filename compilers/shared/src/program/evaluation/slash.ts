@@ -28,9 +28,9 @@ function location(range: Span, text: string, offset: uint32): Span | null {
     let units: uint32 = 0;
     while (position < unitLength(text)) {
         const scalar = scalarAt(text, position);
-        if (scalar === null || units > offset) return null;
+        if (scalar === null || units > offset) {return null;}
         const next = position + unitWidth(scalar);
-        if (units === offset) return new Span(range.key(), range.start() + position, range.start() + next);
+        if (units === offset) {return new Span(range.key(), range.start() + position, range.start() + next);}
         units += width16(scalar);
         position = next;
     }
@@ -46,37 +46,37 @@ function problem(machine: Machine, types: Types, type: TypeId, object: ObjectId,
     const flags = field(machine, types, type, object, "flags");
     const offset = field(machine, types, type, object, "offset");
     const reason = field(machine, types, type, object, "reason");
-    if (!is<Scalar>(flags) || !is<Scalar>(offset) || !is<TextValue>(reason) || unitLength(reason.text) === 0) return null;
+    if (!is<Scalar>(flags) || !is<Scalar>(offset) || !is<TextValue>(reason) || unitLength(reason.text) === 0) {return null;}
     const flag = flags.booleanValue();
-    if (flag === null) return null;
+    if (flag === null) {return null;}
     const text = flag ? data.flags : data.text;
     const range = flag ? data.flagsSpan : data.patternSpan;
     const at = location(range, text, offset.bits.word3);
-    if (at === null) return null;
+    if (at === null) {return null;}
     const written = sliceUnits(text, at.start() - range.start(), at.end() - range.start());
-    if (written === null) return null;
+    if (written === null) {return null;}
     return Finding.unavailable(flag ? issueREG02 : issueREG01, at, written, reason.text);
 }
 
 export function projectSlash(bindings: Bindings, site: NodeId, machine: Machine, types: Types, result: Produced): Produced | Finding {
     const data = bindings.syntax().production(site);
-    if (!is<SlashLiteral>(data)) return result;
+    if (!is<SlashLiteral>(data)) {return result;}
     const arm = result.value.arm;
     const record = result.value.value;
     if (arm !== null && is<Id<ObjectMark>>(record)) {
         const value = types.fieldPosition(arm, "value");
         const error = types.fieldPosition(arm, "error");
-        if (value === null || error === null) throw new Error("Missing checked slash fields");
+        if (value === null || error === null) {throw new Error("Missing checked slash fields");}
         const type = types.argument(arm, error);
-        if (types.kind(type).same(kindAbsence)) return new Produced(machine.memory.read(record, value), types.argument(arm, value));
+        if (types.kind(type).same(kindAbsence)) {return new Produced(machine.memory.read(record, value), types.argument(arm, value));}
         const detail = machine.memory.read(record, error).value;
         if (is<Id<ObjectMark>>(detail)) {
             const finding = problem(machine, types, type, detail, data);
-            if (finding !== null) return move(finding);
+            if (finding !== null) {return move(finding);}
         }
     }
     const binding = bindings.slash(site);
-    if (binding === null) throw new Error("Missing checked slash factory");
+    if (binding === null) {throw new Error("Missing checked slash factory");}
     const name = bindings.syntax().span(bindings.nameNode(binding.declaration));
     return Finding.unavailable(issueLINK07, name, "slash", "Return a reason and an offset on a character boundary in the selected spelling.");
 }
@@ -97,10 +97,10 @@ export class SlashPool {
     share(this: mut<SlashPool>, bindings: Bindings, site: NodeId, value: ConstantId): ConstantId {
         const syntax = bindings.syntax();
         const data = syntax.production(site);
-        if (!is<SlashLiteral>(data)) return value;
+        if (!is<SlashLiteral>(data)) {return value;}
         const text = this.names.intern(data.text);
         const flags = this.names.intern(data.flags);
-        if (text === null || flags === null) throw new Error("Too many spellings for the syntax");
+        if (text === null || flags === null) {throw new Error("Too many spellings for the syntax");}
         const next = this.spellings.count();
         const spelling = this.spellings.insert(text, flags, next) ?? next;
         const existing = this.values.insert(syntax.homeOf(site), spelling, value.position);

@@ -6,7 +6,7 @@ import { addUtf8 } from "../text/utf8";
 export function asciiRun(data: Slice<uint8>, mark: uint8): uint32 {
     let count: uint32 = 0;
     for (const byte of data) {
-        if (byte < 32 || byte > 126 || byte === mark) break;
+        if (byte < 32 || byte > 126 || byte === mark) {break;}
         count += 1;
     }
     return count;
@@ -28,7 +28,7 @@ const complete: int32 = 9;
 const failed: int32 = 10;
 
 export function checkSize(count: uint32, limit: uint32): void {
-    if (limit !== 0 && count > limit) throw new Error("HPE_HEADER_OVERFLOW: HTTP header limit exceeded");
+    if (limit !== 0 && count > limit) {throw new Error("HPE_HEADER_OVERFLOW: HTTP header limit exceeded");}
 }
 
 export class Decoder {
@@ -67,7 +67,7 @@ export class Decoder {
     }
 
     private check(): void {
-        if (this.state === failed) throw new Error("HPE_CLOSED_CONNECTION: Failed HTTP message");
+        if (this.state === failed) {throw new Error("HPE_CLOSED_CONNECTION: Failed HTTP message");}
     }
 
     done(): boolean { return this.state === complete; }
@@ -77,14 +77,14 @@ export class Decoder {
 
     put(this: mut<Decoder>, bytes: owned<uint8[]>): void {
         this.check();
-        if (this.offset !== this.input.len()) throw new Error("ERR_INVALID_STATE: Pending HTTP input");
+        if (this.offset !== this.input.len()) {throw new Error("ERR_INVALID_STATE: Pending HTTP input");}
         this.input = move(bytes);
         this.offset = 0;
     }
 
     end(this: mut<Decoder>): void {
         this.check();
-        if (this.state === unbounded) this.state = complete;
+        if (this.state === unbounded) {this.state = complete;}
         if (!this.done()) {
             this.state = failed;
             throw new Error("HPE_INVALID_EOF_STATE: HTTP message ended prematurely");
@@ -93,11 +93,11 @@ export class Decoder {
     }
 
     private keepRun(this: mut<Decoder>, first: uint32, last: uint32): void {
-        for (const byte of this.input.slice(first, last)) this.line.push(byte);
+        for (const byte of this.input.slice(first, last)) {this.line.push(byte);}
     }
 
     private text(this: mut<Decoder>, first: uint32, last: uint32): string {
-        if (this.line.len() === 0) return fromBytes(this.input.slice(first, last)) ?? "";
+        if (this.line.len() === 0) {return fromBytes(this.input.slice(first, last)) ?? "";}
         this.keepRun(first, last);
         const result = fromBytes(this.line) ?? "";
         this.line.clear();
@@ -116,7 +116,7 @@ export class Decoder {
                 this.offset += count;
                 this.used += count;
                 checkSize(this.used, limit);
-                if (this.offset === this.input.len()) break;
+                if (this.offset === this.input.len()) {break;}
             }
             const at = this.offset;
             const byte = this.input[at];
@@ -124,13 +124,13 @@ export class Decoder {
             this.used += 1;
             checkSize(this.used, limit);
             if (this.cr) {
-                if (byte !== 10) throw new Error("HPE_LF_EXPECTED: Expected LF after CR");
+                if (byte !== 10) {throw new Error("HPE_LF_EXPECTED: Expected LF after CR");}
                 this.cr = false;
                 return this.text(first, at === first ? at : at - 1);
             }
-            if (byte === 13) this.cr = true;
-            else if (byte === 10) throw new Error("HPE_CR_EXPECTED: Bare LF");
-            else if ((byte < 32 && byte !== 9) || byte === 127) throw new Error("HPE_INVALID_HEADER_TOKEN: Control byte");
+            if (byte === 13) {this.cr = true;}
+            else if (byte === 10) {throw new Error("HPE_CR_EXPECTED: Bare LF");}
+            else if ((byte < 32 && byte !== 9) || byte === 127) {throw new Error("HPE_INVALID_HEADER_TOKEN: Control byte");}
             else if (byte === 58) {
                 const name = this.text(first, at);
                 this.name = name;
@@ -142,7 +142,7 @@ export class Decoder {
                 first = this.offset;
             }
         }
-        if (this.offset > first) this.keepRun(first, this.cr ? this.offset - 1 : this.offset);
+        if (this.offset > first) {this.keepRun(first, this.cr ? this.offset - 1 : this.offset);}
         return null;
     }
 
@@ -188,7 +188,7 @@ export class Decoder {
         try {
             while (this.state === startLine || this.state === fields) {
                 const line = this.scan(headLimit);
-                if (line === null) return null;
+                if (line === null) {return null;}
                 if (this.state === startLine) {
                     this.start = line;
                     this.state = fields;
@@ -208,7 +208,7 @@ export class Decoder {
     }
 
     private take(this: mut<Decoder>, count: uint32): uint8[] {
-        if (this.offset === 0 && count === this.input.len()) return replace(this.input, []);
+        if (this.offset === 0 && count === this.input.len()) {return replace(this.input, []);}
         const end = this.offset + count;
         const result = [...this.input.slice(this.offset, end)];
         this.offset = end;
@@ -218,9 +218,9 @@ export class Decoder {
     private data(this: mut<Decoder>): uint8[] {
         let count = this.input.len() - this.offset;
         if (this.state !== unbounded) {
-            if (this.remaining < uint64(count)) count = uint32(this.remaining);
+            if (this.remaining < uint64(count)) {count = uint32(this.remaining);}
             this.remaining -= uint64(count);
-            if (this.remaining === 0) this.state = this.state === fixed ? complete : terminator;
+            if (this.remaining === 0) {this.state = this.state === fixed ? complete : terminator;}
         }
         return this.take(count);
     }
@@ -231,12 +231,12 @@ export class Decoder {
             this.state = this.remaining === 0 ? trailing : payload;
             this.used = 0;
         } else if (this.state === terminator) {
-            if (!line.isEmpty()) throw new Error("HPE_INVALID_CHUNK_SIZE: Missing CRLF");
+            if (!line.isEmpty()) {throw new Error("HPE_INVALID_CHUNK_SIZE: Missing CRLF");}
             this.state = sizeLine;
             this.used = 0;
         } else if (this.state === trailing) {
-            if (line.isEmpty() && this.name === null) this.state = complete;
-            else this.addField(line);
+            if (line.isEmpty() && this.name === null) {this.state = complete;}
+            else {this.addField(line);}
         } else {
             throw new Error("ERR_INVALID_STATE: Missing HTTP head");
         }
@@ -246,10 +246,10 @@ export class Decoder {
         this.check();
         try {
             while (!this.done() && this.offset < this.input.len()) {
-                if (this.state === fixed || this.state === payload || this.state === unbounded) return this.data();
+                if (this.state === fixed || this.state === payload || this.state === unbounded) {return this.data();}
                 const limit = this.state === trailing ? headLimit : chunkLineLimit;
                 const line = this.scan(limit);
-                if (line === null) return null;
+                if (line === null) {return null;}
                 this.advance(line);
             }
             return null;
@@ -260,12 +260,12 @@ export class Decoder {
     }
 
     trailers(): Header[] {
-        if (!this.done()) throw new Error("ERR_INVALID_STATE: Body not finished");
+        if (!this.done()) {throw new Error("ERR_INVALID_STATE: Body not finished");}
         return [...this.entries];
     }
 
     rest(this: mut<Decoder>): uint8[] {
-        if (!this.done()) throw new Error("ERR_INVALID_STATE: Body not finished");
+        if (!this.done()) {throw new Error("ERR_INVALID_STATE: Body not finished");}
         return this.take(this.input.len() - this.offset);
     }
 }

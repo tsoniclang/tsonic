@@ -17,10 +17,10 @@ function nativeName(program: Program, names: StructNames, type: TypeId): string 
     const kind = program.types.kind(type);
     if (kind.same(kindArray)) {
         const size = program.types.size(program.types.extent(type));
-        if (size === null) return "";
+        if (size === null) {return "";}
         const item = nativeName(program, names, program.types.argument(type, 0));
-        if (item === "") return "";
-        if (size === 0) return concat("tsonic_runtime::Empty<", concat(item, ">"));
+        if (item === "") {return "";}
+        if (size === 0) {return concat("tsonic_runtime::Empty<", concat(item, ">"));}
         return concat(concat("[", item), concat("; ", concat(decimal(size), "]")));
     }
     if (kind.same(kindList)) {
@@ -28,7 +28,7 @@ function nativeName(program: Program, names: StructNames, type: TypeId): string 
         return item === "" ? "" : concat("Vec<", concat(item, ">"));
     }
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
-    if (layout !== null && layout.form.external === null) return names.path(type);
+    if (layout !== null && layout.form.external === null) {return names.path(type);}
     const scalar = scalarType(kind);
     return scalar === null ? "" : scalar.name;
 }
@@ -102,7 +102,7 @@ export class ExternalType implements ImplicitlyCopyable {
 
 export function externalSites(program: Program): List<ExternalSite> {
     let result = createList<ExternalSite>();
-    if (program.externals() === 0) return move(result);
+    if (program.externals() === 0) {return move(result);}
     const names = structNames(program, null);
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         appendRow(result, new ExternalSite(program, names, program.external(new Id<ExternalKey>(i))));
@@ -114,9 +114,9 @@ export function externalTypes(program: Program): List<ExternalType> {
     let result = createList<ExternalType>();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const layout: borrow<ClassLayout | null> = program.classLayout(new Id<TypeRow>(i));
-        if (layout === null) continue;
+        if (layout === null) {continue;}
         const id = layout.form.external;
-        if (id !== null) appendRow(result, new ExternalType(program, id, layout));
+        if (id !== null) {appendRow(result, new ExternalType(program, id, layout));}
     }
     return move(result);
 }

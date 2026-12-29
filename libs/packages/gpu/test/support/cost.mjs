@@ -15,7 +15,7 @@ function samples(program) {
         assert(Number.isFinite(duration) && duration > 0, line);
         rows.get(name).push(duration);
     }
-    for (const [name, values] of rows) assert.equal(values.length, 16, program + " " + name);
+    for (const [name, values] of rows) {assert.equal(values.length, 16, program + " " + name);}
     return rows;
 }
 
@@ -41,6 +41,6 @@ for (const name of operations) {
     const direct = checked.get("direct-" + name);
     const limit = limits.get(name) ?? 1.10;
     console.log([name, reference.toFixed(2), result.toFixed(2), ratio.toFixed(3), limit.toFixed(2), direct ? best(direct).toFixed(2) : "-"].join("\t"));
-    if (ratio > limit) failed.push(name);
+    if (ratio > limit) {failed.push(name);}
 }
 assert.deepEqual(failed, [], "Operations above their cost limits");

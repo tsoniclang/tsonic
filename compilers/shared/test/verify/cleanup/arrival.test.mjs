@@ -24,7 +24,7 @@ test("every permutation and subset consumes each winner once", () => {
         const ends = arrivals.toReversed().reduce((n, field) => n * 10 + field, 0);
         assert.equal(trace(...ranks), ends, "arrivals " + arrivals);
         for (let i = 0; i < 4; i++) {
-            if (ranks[i]) continue;
+            if (ranks[i]) {continue;}
             visit([...arrivals, i + 1], ranks.with(i, arrivals.length + 1));
         }
     }

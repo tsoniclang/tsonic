@@ -61,35 +61,35 @@ function maybe(builder: Builder, position: uint32 | null): Block | null {
 function form(star: boolean): RoutineForm { return star ? generatorRoutine : plainRoutine; }
 
 function binaryOperator(text: string): BinaryOperator {
-    if (text === "+") return operatorAdd;
-    if (text === "-") return operatorSubtract;
-    if (text === "*") return operatorMultiply;
-    if (text === "/") return operatorDivide;
-    if (text === "%") return operatorRemainder;
-    if (text === "**") return operatorPower;
-    if (text === "&") return operatorBitAnd;
-    if (text === "|") return operatorBitOr;
-    if (text === "^") return operatorBitXor;
-    if (text === "<<") return operatorShiftLeft;
-    if (text === ">>") return operatorShiftRight;
-    if (text === ">>>") return operatorShiftUnsigned;
-    if (text === "===") return operatorEqual;
-    if (text === "!==") return operatorNotEqual;
-    if (text === "<") return operatorLess;
-    if (text === "<=") return operatorLessEqual;
-    if (text === ">") return operatorGreater;
-    if (text === ">=") return operatorGreaterEqual;
-    if (text === "&&") return operatorAnd;
-    if (text === "||") return operatorOr;
-    if (text === "??") return operatorCoalesce;
+    if (text === "+") {return operatorAdd;}
+    if (text === "-") {return operatorSubtract;}
+    if (text === "*") {return operatorMultiply;}
+    if (text === "/") {return operatorDivide;}
+    if (text === "%") {return operatorRemainder;}
+    if (text === "**") {return operatorPower;}
+    if (text === "&") {return operatorBitAnd;}
+    if (text === "|") {return operatorBitOr;}
+    if (text === "^") {return operatorBitXor;}
+    if (text === "<<") {return operatorShiftLeft;}
+    if (text === ">>") {return operatorShiftRight;}
+    if (text === ">>>") {return operatorShiftUnsigned;}
+    if (text === "===") {return operatorEqual;}
+    if (text === "!==") {return operatorNotEqual;}
+    if (text === "<") {return operatorLess;}
+    if (text === "<=") {return operatorLessEqual;}
+    if (text === ">") {return operatorGreater;}
+    if (text === ">=") {return operatorGreaterEqual;}
+    if (text === "&&") {return operatorAnd;}
+    if (text === "||") {return operatorOr;}
+    if (text === "??") {return operatorCoalesce;}
     throw new Error("Unknown operator");
 }
 
 function unaryOperator(text: string): UnaryOperator {
-    if (text === "-") return operatorNegate;
-    if (text === "!") return operatorNot;
-    if (text === "~") return operatorComplement;
-    if (text === "typeof") return operatorTypeof;
+    if (text === "-") {return operatorNegate;}
+    if (text === "!") {return operatorNot;}
+    if (text === "~") {return operatorComplement;}
+    if (text === "typeof") {return operatorTypeof;}
     throw new Error("Unknown operator");
 }
 

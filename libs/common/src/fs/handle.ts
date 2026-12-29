@@ -25,7 +25,7 @@ function runOpen(request: owned<FileRequest>): Lease {
 
 function readPart(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | null): uint32 {
     const count = read(port, data, position);
-    if (count === null) throw new Error("EAGAIN: File read would block");
+    if (count === null) {throw new Error("EAGAIN: File read would block");}
     return count;
 }
 
@@ -39,9 +39,9 @@ function runRead(request: owned<Read>): uint8[] {
 
 function writePart(port: Endpoint, data: Slice<uint8>, position: int64 | null): uint32 {
     const count = write(port, data, position);
-    if (count === null) throw new Error("EPIPE: Broken pipe");
-    if (count > data.len()) throw new Error("File write exceeded request");
-    if (count === 0 && data.len() !== 0) throw new Error("EAGAIN: File write would block");
+    if (count === null) {throw new Error("EPIPE: Broken pipe");}
+    if (count > data.len()) {throw new Error("File write exceeded request");}
+    if (count === 0 && data.len() !== 0) {throw new Error("EAGAIN: File write would block");}
     return count;
 }
 
@@ -63,7 +63,7 @@ class Lease {
     }
 
     endpoint(): Endpoint {
-        if (this.retired.load()) throw new Error("EBADF: file closed");
+        if (this.retired.load()) {throw new Error("EBADF: file closed");}
         return this.port;
     }
 
@@ -75,7 +75,7 @@ class Lease {
 
     finish(): void {
         const port = this.take();
-        if (port !== null) close(port);
+        if (port !== null) {close(port);}
     }
 
     @drop
@@ -176,7 +176,7 @@ export function writeBytes(path: string, data: Slice<uint8>, append: boolean): v
 
 export function truncateFile(path: string, length: int64): void {
     checkPath(path);
-    if (length < 0) throw new Error("ERR_OUT_OF_RANGE: Negative file length");
+    if (length < 0) {throw new Error("ERR_OUT_OF_RANGE: Negative file length");}
     const port = open(path, 2, 0);
     try {
         truncateOpen(port, length);
@@ -191,12 +191,12 @@ export function readBytes(path: string): uint8[] {
     try {
         const size = statFile(port)[1];
         let result: uint8[] = [];
-        if (size > 0) result.reserve(size < 1048576 ? uint32(size) : 1048576);
+        if (size > 0) {result.reserve(size < 1048576 ? uint32(size) : 1048576);}
         while (true) {
             const part = runRead({ port, position: null, length: 65536 });
-            if (part.len() === 0) return move(result);
-            if (part.len() > 4294967295 - result.len()) throw new Error("ERR_FS_FILE_TOO_LARGE: File too large");
-            for (const byte of part) result.push(byte);
+            if (part.len() === 0) {return move(result);}
+            if (part.len() > 4294967295 - result.len()) {throw new Error("ERR_FS_FILE_TOO_LARGE: File too large");}
+            for (const byte of part) {result.push(byte);}
         }
     } finally {
         close(port);
@@ -205,11 +205,11 @@ export function readBytes(path: string): uint8[] {
 
 function copyOpen(input: Endpoint, output: Endpoint, source: int64[8]): void {
     const target = statFile(output);
-    if (source[4] === target[4] && source[5] === target[5]) return;
+    if (source[4] === target[4] && source[5] === target[5]) {return;}
     truncateOpen(output, 0);
     while (true) {
         const part = runRead({ port: input, position: null, length: 65536 });
-        if (part.len() === 0) break;
+        if (part.len() === 0) {break;}
         writeAll(output, part);
     }
     changeMode(output, uint32(source[0] & 4095));
@@ -221,7 +221,7 @@ export function copyContents(source: string, destination: string): void {
     const input = open(source, 1, 0);
     try {
         const info = statFile(input);
-        if ((info[0] & 61440) === 16384) throw new Error("EISDIR: Cannot copy a directory as a file");
+        if ((info[0] & 61440) === 16384) {throw new Error("EISDIR: Cannot copy a directory as a file");}
         const output = open(destination, 6, uint32(info[0] & 4095));
         try {
             copyOpen(input, output, info);

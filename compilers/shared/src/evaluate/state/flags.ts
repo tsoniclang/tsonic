@@ -66,12 +66,12 @@ class Changes {
 
     apply(states: mut<Uint32Vector>, base: uint32, site: StartId | ActionId): void {
         let next = this.first.at(point(site, this.offset));
-        if (next === 0) return;
+        if (next === 0) {return;}
         let enabled = createList<FlagChange>();
         while (next !== 0) {
             const row = rowAt(this.rows, next - 1);
             const unless = row.change.unless;
-            if (unless === null || states.at(base + unless.position) === 0) appendRow(enabled, row.change);
+            if (unless === null || states.at(base + unless.position) === 0) {appendRow(enabled, row.change);}
             next = row.next;
         }
         for (let i: uint32 = 0; i < rowCount(enabled); i += 1) {
@@ -82,12 +82,12 @@ class Changes {
 }
 
 function family(code: CodeId): uint32 {
-    if (is<RequestCode>(code)) return 0;
+    if (is<RequestCode>(code)) {return 0;}
     return is<Id<InstanceKey>>(code) ? 1 : 2;
 }
 
 function position(code: CodeId): uint32 {
-    if (is<RequestCode>(code)) return 0;
+    if (is<RequestCode>(code)) {return 0;}
     return is<Id<InstanceKey>>(code) ? code.position : code.position;
 }
 
@@ -107,9 +107,9 @@ export class Flags {
     enter(this: mut<Flags>, id: CodeId, code: Verified): uint32 {
         const base = this.states.count();
         const count = code.flagCount();
-        if (count === 0) return base;
-        for (let index: uint32 = 0; index < count; index += 1) this.states.append(0);
-        if (this.known.lookup(family(id), position(id)) !== null) return base;
+        if (count === 0) {return base;}
+        for (let index: uint32 = 0; index < count; index += 1) {this.states.append(0);}
+        if (this.known.lookup(family(id), position(id)) !== null) {return base;}
         const changes = new Changes(code);
         const table = this.tables.add(move(changes));
         this.known.insert(family(id), position(id), table.position);
@@ -122,19 +122,19 @@ export class Flags {
 
     private table(frame: Frame): Id<Changes> {
         const table = this.known.lookup(family(frame.code), position(frame.code));
-        if (table === null) throw new Error("Flags without a table");
+        if (table === null) {throw new Error("Flags without a table");}
         return new Id<Changes>(table);
     }
 
     // Control of the last body enters a scope.
     open(this: mut<Flags>, frame: Frame, scope: ScopeId): void {
-        if (this.states.count() === frame.flags) return;
+        if (this.states.count() === frame.flags) {return;}
         this.tables.at(this.table(frame)).begin(this.states, frame.flags, scope);
     }
 
     // Control of the last body goes through a change point.
     pass(this: mut<Flags>, frame: Frame, site: StartId | ActionId): void {
-        if (this.states.count() === frame.flags) return;
+        if (this.states.count() === frame.flags) {return;}
         this.tables.at(this.table(frame)).apply(this.states, frame.flags, site);
     }
 }

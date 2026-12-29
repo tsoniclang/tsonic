@@ -20,19 +20,19 @@ export class Destination {
     readonly protocols: string[];
 
     constructor(text: string, protocols: Slice<string>) {
-        if (!URL.canParse(text)) throw invalid();
+        if (!URL.canParse(text)) {throw invalid();}
         let url = new URL(text);
         const scheme = url.protocol();
-        if (scheme === "http:") url.setProtocol("ws:");
-        else if (scheme === "https:") url.setProtocol("wss:");
-        else if (scheme !== "ws:" && scheme !== "wss:") throw invalid();
-        if (url.href().contains("#")) throw invalid();
-        if (url.username() !== "" || url.password() !== "") throw invalid();
+        if (scheme === "http:") {url.setProtocol("ws:");}
+        else if (scheme === "https:") {url.setProtocol("wss:");}
+        else if (scheme !== "ws:" && scheme !== "wss:") {throw invalid();}
+        if (url.href().contains("#")) {throw invalid();}
+        if (url.username() !== "" || url.password() !== "") {throw invalid();}
         let seen: string[] = [];
         for (const protocol of protocols) {
-            if (protocol.isEmpty()) throw invalid();
-            for (const code of protocol) if (!token(code.code)) throw invalid();
-            for (const existing of seen) if (protocol === existing) throw invalid();
+            if (protocol.isEmpty()) {throw invalid();}
+            for (const code of protocol) {if (!token(code.code)) {throw invalid();}}
+            for (const existing of seen) {if (protocol === existing) {throw invalid();}}
             seen.push(protocol);
         }
         this.href = url.href();
@@ -50,7 +50,7 @@ function offer(site: Destination, key: string): Request {
         new Header("Sec-WebSocket-Key", key),
         new Header("Sec-WebSocket-Version", "13")
     ];
-    if (site.protocols.len() > 0) headers.push(new Header("Sec-WebSocket-Protocol", site.protocols.join(", ")));
+    if (site.protocols.len() > 0) {headers.push(new Header("Sec-WebSocket-Protocol", site.protocols.join(", ")));}
     return new Request("GET", site.endpoint.target, move(headers), null);
 }
 
@@ -65,21 +65,21 @@ function check(headers: Header[], expected: string, offered: string[]): string {
         const name = header.name.toLowercase();
         const value = header.value;
         if (name === "connection") {
-            for (const item of value.split(",")) if (trimOWS(item).toLowercase() === "upgrade") connection = true;
+            for (const item of value.split(",")) {if (trimOWS(item).toLowercase() === "upgrade") {connection = true;}}
         } else if (name === "upgrade") {
-            if (upgrade || value.toLowercase() !== "websocket") throw rejected();
+            if (upgrade || value.toLowercase() !== "websocket") {throw rejected();}
             upgrade = true;
         } else if (name === "sec-websocket-accept") {
-            if (accepted || value !== expected) throw rejected();
+            if (accepted || value !== expected) {throw rejected();}
             accepted = true;
-        } else if (name === "sec-websocket-extensions") throw rejected();
+        } else if (name === "sec-websocket-extensions") {throw rejected();}
         else if (name === "sec-websocket-protocol") {
-            if (protocol !== "") throw rejected();
-            for (const item of offered) if (value === item) protocol = item;
-            if (protocol === "") throw rejected();
+            if (protocol !== "") {throw rejected();}
+            for (const item of offered) {if (value === item) {protocol = item;}}
+            if (protocol === "") {throw rejected();}
         }
     }
-    if (!upgrade || !connection || !accepted || (protocol === "" && offered.len() !== 0)) throw rejected();
+    if (!upgrade || !connection || !accepted || (protocol === "" && offered.len() !== 0)) {throw rejected();}
     return protocol;
 }
 
@@ -101,7 +101,7 @@ export async function handshake(connection: owned<Connection>, target: owned<Rc<
     const host = target.value.endpoint.hostname;
     await connection.connect(host, target.value.endpoint.port);
     const response = await request(connection, offer(target.value, key));
-    if (response.status !== 101) throw rejected();
+    if (response.status !== 101) {throw rejected();}
     const protocol = check(response.headers, expected, target.value.protocols);
     const { connection: active, bytes } = response.body.upgrade();
     return new Opening(protocol, move(bytes));

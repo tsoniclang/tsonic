@@ -36,7 +36,7 @@ export class Progress implements Clone, Upload {
 
     fail(error: owned<Error>): boolean {
         let guard = this.record.value.lock();
-        if (guard.value.final) return false;
+        if (guard.value.final) {return false;}
         guard.value.error = move(error);
         return true;
     }
@@ -44,8 +44,8 @@ export class Progress implements Clone, Upload {
     check(final: boolean): void {
         let guard = this.record.value.lock();
         const error = replace(guard.value.error, null);
-        if (error !== null) throw move(error);
-        if (final) guard.value.final = true;
+        if (error !== null) {throw move(error);}
+        if (final) {guard.value.final = true;}
     }
 
     complete(): boolean {
@@ -95,9 +95,9 @@ class Exchange implements Clone {
 
     begin(): void {
         let guard = this.state.value.lock();
-        if (guard.value.aborted) throw new Error("ABORT_ERR: Response was aborted");
-        if (guard.value.busy) throw new Error("ERR_INVALID_STATE: Concurrent HTTP body read");
-        if (guard.value.decoder.upgraded()) throw new Error("ERR_INVALID_STATE: Take the upgraded connection");
+        if (guard.value.aborted) {throw new Error("ABORT_ERR: Response was aborted");}
+        if (guard.value.busy) {throw new Error("ERR_INVALID_STATE: Concurrent HTTP body read");}
+        if (guard.value.decoder.upgraded()) {throw new Error("ERR_INVALID_STATE: Take the upgraded connection");}
         guard.value.busy = true;
     }
 
@@ -118,13 +118,13 @@ class Exchange implements Clone {
 
     put(bytes: owned<uint8[] | null>): void {
         let guard = this.state.value.lock();
-        if (bytes === null) guard.value.decoder.end();
-        else guard.value.decoder.put(move(bytes));
+        if (bytes === null) {guard.value.decoder.end();}
+        else {guard.value.decoder.put(move(bytes));}
     }
 
     detach(sent: boolean, aborted: boolean): Task<void> | null {
         let guard = this.state.value.lock();
-        if (guard.value.finished) return null;
+        if (guard.value.finished) {return null;}
         guard.value.finished = true;
         guard.value.aborted = aborted;
         guard.value.reuse = sent && guard.value.reuse && guard.value.decoder.reusable();
@@ -138,20 +138,20 @@ class Exchange implements Clone {
 
     abort(): void {
         const work = this.detach(false, true);
-        if (work !== null) this.connection.abort();
+        if (work !== null) {this.connection.abort();}
     }
 }
 
 function stop(exchange: Exchange): boolean {
     const sent = exchange.progress.complete();
     const work = exchange.detach(sent, false);
-    if (work === null) return false;
-    if (!sent) exchange.connection.retire();
+    if (work === null) {return false;}
+    if (!sent) {exchange.connection.retire();}
     return !exchange.reusable();
 }
 
 function finish(exchange: Exchange): void {
-    if (stop(exchange)) exchange.connection.abort();
+    if (stop(exchange)) {exchange.connection.abort();}
 }
 
 async function read(exchange: owned<Exchange>): Task<uint8[] | null> {
@@ -174,7 +174,7 @@ async function read(exchange: owned<Exchange>): Task<uint8[] | null> {
         }
     } finally {
         exchange.release();
-        if (!success) exchange.abort();
+        if (!success) {exchange.abort();}
     }
 }
 

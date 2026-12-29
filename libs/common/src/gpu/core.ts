@@ -32,13 +32,13 @@ export class Gpu implements Copy {
 
     static async first(): Task<Gpu | null> {
         const queue = firstQueue();
-        if (queue === null) return null;
+        if (queue === null) {return null;}
         return new Gpu(queue);
     }
 
     static async all(): Task<Gpu[]> {
         let devices: Gpu[] = [];
-        for (const queue of allQueues()) devices.push(new Gpu(queue));
+        for (const queue of allQueues()) {devices.push(new Gpu(queue));}
         return move(devices);
     }
 
@@ -99,7 +99,7 @@ export class Gpu implements Copy {
     }
 
     eachSpace(width: uint32, height: uint32, depth: uint32, kernel: (at: At) => void): void {
-        if (width === 0 || height === 0 || depth === 0) return;
+        if (width === 0 || height === 0 || depth === 0) {return;}
         this.run(automatic(width, height, depth, this.limits), kernel);
     }
 

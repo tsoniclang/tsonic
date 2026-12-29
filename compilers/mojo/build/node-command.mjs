@@ -14,10 +14,10 @@ const calls = { function: "linkFunction", static: "linkStatic", value: "linkValu
 const fixed = { string: "linkText", number: "linkNumber", boolean: "linkTruth" };
 
 function bind(options, [operation, ...args]) {
-    if (operation === "refuse") throw new Error(args[0]);
-    if (operation !== "fixed") api[calls[operation]](options, ...args);
-    else if (args[1] === null) api.linkNothing(options, args[0]);
-    else api[fixed[typeof args[1]]](options, ...args);
+    if (operation === "refuse") {throw new Error(args[0]);}
+    if (operation !== "fixed") {api[calls[operation]](options, ...args);}
+    else if (args[1] === null) {api.linkNothing(options, args[0]);}
+    else {api[fixed[typeof args[1]]](options, ...args);}
 }
 
 const declared = async file => Array.from((await readFile(file, "utf8")).matchAll(/^export function (\w+)/gm), ([, name]) => name);
@@ -32,7 +32,7 @@ const sources = await commandSources(), node = "@tsonic/node-js", program = "pro
 sources.get(main.slice(4)).text = await readFile(join(root, main), "utf8");
 const { source, library, requests } = installedSources(new Map([[node, join(root, "node_modules", node)]]), (instance, module) => {
     const row = sources.get(module.slice(4));
-    if (!row) return null;
+    if (!row) {return null;}
     return { instance, module, bytes: Buffer.from(row.text), autoImport, named: null };
 });
 let modules = [], uses = [];
@@ -41,20 +41,20 @@ const project = await collect(api, false, entries.map(([path]) => source(program
     others(project, rows) { uses = requests(rows); modules = described(api, project, uses); },
 });
 const checked = accepted(api, project), choices = api.createChoices(), options = api.createOptions(false);
-for (const [path, names] of entries) for (const name of names) api.selectName(choices, position(api, checked, program, path), name);
+for (const [path, names] of entries) {for (const name of names) {api.selectName(choices, position(api, checked, program, path), name);}}
 const request = prepared(api, checked, choices), sites = providers(api, request), supplied = new Set();
 for (const row of libraryLinks(folder, uses, sites.map(site => ({ ...site, module: site.source })), modules)) {
-    if (row[0] === "function") supplied.add(row[1]);
+    if (row[0] === "function") {supplied.add(row[1]);}
     bind(options, row);
 }
 for (const { instance, source, runtime, id, name, declaringClass, constructs, method, plain } of sites) {
-    if (runtime != null || supplied.has(id) || instance !== program) continue;
+    if (runtime != null || supplied.has(id) || instance !== program) {continue;}
     const host = sources.get(source.slice(4))?.native;
-    if (!host) continue;
-    if (method && !plain) api.linkFunction(options, id, "native", "", "object", name);
+    if (!host) {continue;}
+    if (method && !plain) {api.linkFunction(options, id, "native", "", "object", name);}
     else {
         api.linkFunction(options, id, constructs ? "native new" : "native", pathTo(folder, host), "named", declaringClass ?? name);
-        if (declaringClass != null && !constructs) api.linkStatic(options, name);
+        if (declaringClass != null && !constructs) {api.linkStatic(options, name);}
     }
 }
 const made = emitted(api, request, options);

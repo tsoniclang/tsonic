@@ -9,7 +9,7 @@ import type {
 export class StreamStrategy implements Copy {
     readonly highWaterMark: int64;
     constructor(highWaterMark: int64) {
-        if (highWaterMark < 0) throw new Error("ERR_INVALID_ARG_VALUE: highWaterMark must be non-negative");
+        if (highWaterMark < 0) {throw new Error("ERR_INVALID_ARG_VALUE: highWaterMark must be non-negative");}
         this.highWaterMark = highWaterMark;
     }
 }

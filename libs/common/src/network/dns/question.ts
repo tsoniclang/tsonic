@@ -8,7 +8,7 @@ function nibbles(word: uint32): string {
     let value = word;
     for (let i: uint32 = 0; i < 8; i += 1) {
         const digit = fromCode(uint32(hexDigit(value & 15)));
-        if (digit === null) throw new Error("EINVAL: Invalid hexadecimal digit");
+        if (digit === null) {throw new Error("EINVAL: Invalid hexadecimal digit");}
         result += digit.toLowercase() + ".";
         value = value >> 4;
     }
@@ -21,7 +21,7 @@ function reverse(text: string): string {
         return `${v4 & 255}.${(v4 >> 8) & 255}.${(v4 >> 16) & 255}.${v4 >> 24}.in-addr.arpa`;
     }
     const v6 = parseIPv6(text);
-    if (v6 === null) throw new Error("EINVAL: Invalid IP address");
+    if (v6 === null) {throw new Error("EINVAL: Invalid IP address");}
     return nibbles(v6.w3) + nibbles(v6.w2) + nibbles(v6.w1) + nibbles(v6.w0) + "ip6.arpa";
 }
 
@@ -39,9 +39,9 @@ export function labelText(label: Slice<uint8>): string {
         if (n < 33 || n > 126) {
             value += `\\${n / 100}${(n / 10) % 10}${n % 10}`;
         } else {
-            if (n === 46 || n === 92) value += "\\";
+            if (n === 46 || n === 92) {value += "\\";}
             const ch = fromCode(n);
-            if (ch === null) throw new Error("EBADRESP: Invalid label");
+            if (ch === null) {throw new Error("EBADRESP: Invalid label");}
             value += ch;
         }
     }
@@ -58,13 +58,13 @@ function appendName(bytes: mut<uint8[]>, name: string): string {
     let result = "";
     for (let i: uint32 = 0; i < parts.len(); i += 1) {
         const label = parts[i].toBytes();
-        if (label.len() === 0 && i + 1 === parts.len() && i !== 0) break;
+        if (label.len() === 0 && i + 1 === parts.len() && i !== 0) {break;}
         if (label.len() === 0 || label.len() > 63 || bytes.len() - first + label.len() + 2 > 255) {
             throw new Error("EBADNAME: Invalid DNS name");
         }
         bytes.push(uint8(label.len()));
-        for (const byte of label) bytes.push(byte);
-        if (i !== 0) result += ".";
+        for (const byte of label) {bytes.push(byte);}
+        if (i !== 0) {result += ".";}
         result += labelText(label);
     }
     bytes.push(0);

@@ -22,7 +22,7 @@ class Rectangle implements Shape {
 }
 
 function shape(width: owned<int32>, height: owned<int32>): Shape {
-    if (width === height) return new Square(width);
+    if (width === height) {return new Square(width);}
     return new Rectangle(width, height);
 }
 

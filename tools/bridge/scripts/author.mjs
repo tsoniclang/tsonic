@@ -13,7 +13,7 @@ function child(root, relative) {
 
 function file(root, relative) {
     const path = child(root, relative);
-    if (realpathSync(path) !== path || !lstatSync(path).isFile()) throw Error("Expected a regular input " + relative);
+    if (realpathSync(path) !== path || !lstatSync(path).isFile()) {throw Error("Expected a regular input " + relative);}
     return readFileSync(path);
 }
 
@@ -32,7 +32,7 @@ function write(root, path, bytes) {
 }
 
 function include(files, path, bytes) {
-    if (files.has(path)) throw Error("Repeated staging file " + path);
+    if (files.has(path)) {throw Error("Repeated staging file " + path);}
     files.set(path, bytes);
 }
 
@@ -40,7 +40,7 @@ function dependency(files, path, source, fault) {
     const root = realpathSync(source);
     for (const entry of readdirSync(root, { recursive: true })) {
         const status = lstatSync(child(root, entry));
-        if (status.isDirectory()) continue;
+        if (status.isDirectory()) {continue;}
         const content = entry === "fault.rs" && fault ? fault : file(root, entry);
         include(files, path + "/" + entry, content);
     }
@@ -61,14 +61,14 @@ function supplier(author, output, manifest, generated) {
             fault = text;
             continue;
         }
-        if (module === entry) text = Buffer.concat([text, Buffer.from('\n#[path = "bridge/host.rs"] mod ts0_bridge;\n')]);
+        if (module === entry) {text = Buffer.concat([text, Buffer.from('\n#[path = "bridge/host.rs"] mod ts0_bridge;\n')]);}
         include(files, output + "/" + module, text);
     }
-    if (generated.facts.restore && !fault) throw Error("Missing selected failure module");
+    if (generated.facts.restore && !fault) {throw Error("Missing selected failure module");}
     for (const [path, contents] of generated.files) {
-        if (path.startsWith("rust/")) include(files, output + "/bridge/" + path.slice(5), contents);
+        if (path.startsWith("rust/")) {include(files, output + "/bridge/" + path.slice(5), contents);}
     }
-    for (const name of ["Cargo.toml", "Cargo.lock"]) include(files, name, file(author, name));
+    for (const name of ["Cargo.toml", "Cargo.lock"]) {include(files, name, file(author, name));}
     return { files, fault };
 }
 
@@ -80,20 +80,20 @@ export function prepareLibrary(directory, destination, settings) {
     const pkg = json(author, "package.json");
     const manifest = json(author, output + "/manifest.json");
     const graph = json(author, output + "/host-graph.json");
-    if (manifest.target !== "rust") throw Error("Expected the Rust writer manifest");
+    if (manifest.target !== "rust") {throw Error("Expected the Rust writer manifest");}
     const result = generateDetached(graph, manifest, { ...options, sources: sourceModules(author, options.sources), instance: "project",
         identity: pkg.name, version: pkg.version });
-    if (result.issues.length || options.development) throw Error("Cannot pack a development selection");
+    if (result.issues.length || options.development) {throw Error("Cannot pack a development selection");}
     const { files, fault } = supplier(author, output, manifest, result);
     dependency(files, runtime, child(author, runtime), fault);
     if (!files.has(runtime + "/Cargo.toml") || (fault && !files.has(runtime + "/fault.rs"))) {
         throw Error("Incomplete staged runtime");
     }
-    for (const path of dependencies) dependency(files, path, child(author, path), null);
-    for (const path of files.keys()) child(root, path);
+    for (const path of dependencies) {dependency(files, path, child(author, path), null);}
+    for (const path of files.keys()) {child(root, path);}
     mkdirSync(root);
     const project = realpathSync(root) + "/project";
-    for (const [path, contents] of files) write(project, path, contents);
+    for (const [path, contents] of files) {write(project, path, contents);}
     return { root, project, entry: child(project, output + "/" + manifest.start), result };
 }
 
@@ -101,7 +101,7 @@ function artifacts(build, messages) {
     const manifest = join(build.project, "Cargo.toml");
     const rows = messages.split("\n").filter(line => line.startsWith("{")).map(line => JSON.parse(line));
     const done = rows.filter(row => row.reason === "build-finished");
-    if (done.length !== 1 || !done[0].success || rows.at(-1) !== done[0]) throw Error("Expected one completed build");
+    if (done.length !== 1 || !done[0].success || rows.at(-1) !== done[0]) {throw Error("Expected one completed build");}
     const targets = rows.filter(row => row.reason === "compiler-artifact" && row.manifest_path === manifest &&
         row.target.src_path === build.entry && !row.profile.test);
     const [selected] = targets;
@@ -121,22 +121,22 @@ function artifacts(build, messages) {
 export function stageSystem(build, messages) {
     const compiled = artifacts(build, messages);
     const result = stageLibraries(build.result, compiled, build.root);
-    for (const [path, contents] of build.result.shared) write(build.root, "package/" + path, contents);
+    for (const [path, contents] of build.result.shared) {write(build.root, "package/" + path, contents);}
     return { ...result, directory: join(build.root, "package") };
 }
 
 export function packLibrary(build, messages, otherSystems = {}) {
     const product = stageSystem(build, messages);
     for (const [system, archive] of Object.entries(build.result.facts.archives)) {
-        if (archive === product.archive) continue;
+        if (archive === product.archive) {continue;}
         const other = otherSystems[system];
-        if (!other) throw Error("Missing staged system " + system);
+        if (!other) {throw Error("Missing staged system " + system);}
         const source = realpathSync(other);
         for (const [path, contents] of build.result.shared) {
-            if (!file(source, path).equals(Buffer.from(contents))) throw Error("Mismatched staged source " + path);
+            if (!file(source, path).equals(Buffer.from(contents))) {throw Error("Mismatched staged source " + path);}
         }
         const companion = archive.slice(0, -2) + (system === "macos" ? ".dylib" : ".so");
-        for (const path of [archive, companion]) write(product.directory, path, file(source, path));
+        for (const path of [archive, companion]) {write(product.directory, path, file(source, path));}
     }
     return product;
 }

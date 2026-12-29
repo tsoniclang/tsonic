@@ -23,12 +23,12 @@ function directories(output: mut<TextPieces>, text: string, end: uint32): boolea
     let start: uint32 = 0;
     while (start < end) {
         const separator = findUnits(text, "/", start);
-        if (separator === null || separator === start || separator >= end) return false;
+        if (separator === null || separator === start || separator >= end) {return false;}
         const part = sliceUnits(text, start, separator + 1);
-        if (part === null) return false;
+        if (part === null) {return false;}
         if (part === "../") {
-            if (!removePart(output)) return false;
-        } else if (part !== "./") appendText(output, part);
+            if (!removePart(output)) {return false;}
+        } else if (part !== "./") {appendText(output, part);}
         start = separator + 1;
     }
     return true;
@@ -40,7 +40,7 @@ export function validEnding(ending: string): boolean {
 }
 
 export function nativePath(text: string, ending: string | null): boolean {
-    if (ending === null) return false;
+    if (ending === null) {return false;}
     const length = unitLength(text);
     const size = unitLength(ending);
     return length > size && startsAt(text, length - size, ending);
@@ -48,22 +48,22 @@ export function nativePath(text: string, ending: string | null): boolean {
 
 // Library names and explicit files share the reader. A file key is already relative to the source root.
 export function validMapping(text: string, ending: string | null): boolean {
-    if (!relative(text)) return validPackagePath(text);
-    if (!nativePath(text, ending)) return false;
+    if (!relative(text)) {return validPackagePath(text);}
+    if (!nativePath(text, ending)) {return false;}
     const path = sourcePath("", text, true);
     return path !== null && text === path;
 }
 
 export function sourcePath(importer: string, text: string, native: boolean): string | null {
     const length = unitLength(text);
-    if (!relative(text) || !validSeparators(text)) return null;
+    if (!relative(text) || !validSeparators(text)) {return null;}
     const start = basename(text);
     // Preserve the written extension of a native import.
     const ended = !native && length >= 3 && (startsAt(text, length - 3, ".js") || startsAt(text, length - 3, ".ts"));
     const name = start >= length ? null : sliceUnits(text, start, ended ? length - 3 : length);
-    if (name === null || name === "" || name === "." || name === "..") return null;
+    if (name === null || name === "" || name === "." || name === "..") {return null;}
     let output = createText();
-    if (!directories(output, importer, basename(importer)) || !directories(output, text, start)) return null;
+    if (!directories(output, importer, basename(importer)) || !directories(output, text, start)) {return null;}
     appendText(output, name);
     if (native) {
         let key = createText();

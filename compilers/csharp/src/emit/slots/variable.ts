@@ -12,7 +12,7 @@ import { Variable } from "../../tree/routine.js";
 import { Type } from "../../tree/type.js";
 
 export function mode(content: PassingMode): string {
-    if (content.owned()) return "";
+    if (content.owned()) {return "";}
     return content.mutable() ? "ref " : "in ";
 }
 
@@ -24,7 +24,7 @@ export function variable(slot: Slot, type: Type, origins: ResultBinding, receive
 }
 
 export function parameter(type: Type, access: PassingMode, scope: uint32, bits: boolean): Variable {
-    if (type.union && access.read()) return new Variable(new Type("global::Tsonic.Runtime.UnionLoan"), "", scope);
+    if (type.union && access.read()) {return new Variable(new Type("global::Tsonic.Runtime.UnionLoan"), "", scope);}
     let slot = type;
     slot.writableView = type.view && access.mutable();
     slot.borrowed = access.read() && type.keyword === "global::Tsonic.Runtime.Binding";
@@ -52,15 +52,15 @@ export class ListInputs {
     }
 
     select(shapes: Shapes, id: Id<Slot>, slot: Slot, type: Type): Type {
-        if (!type.block || !shapes.program.types.kind(slot.type).same(kindList)) return type;
+        if (!type.block || !shapes.program.types.kind(slot.type).same(kindList)) {return type;}
         const uses: borrow<StorageUses> = shapes.table.uses;
         const group = uses.group(shapes.selected.loans.nodes.slot(this.method, id));
         const needs = uses.needs(group);
-        if (needs === null) return type;
+        if (needs === null) {return type;}
         const part = shapes.program.types.argument(slot.type, 0);
-        if (type.ownsElements() || shapes.selected.hasDuty(part) || shapes.table.platformEnd.at(part.position) !== 0) return type;
+        if (type.ownsElements() || shapes.selected.hasDuty(part) || shapes.table.platformEnd.at(part.position) !== 0) {return type;}
         const grows = needs.lengthChange || needs.capacity;
-        if (grows && (needs.readProjection || needs.changeProjection)) return type;
+        if (grows && (needs.readProjection || needs.changeProjection)) {return type;}
         const item = type.viewItem;
         const read = this.reads.has(group);
         const range = read && needs.readProjection;

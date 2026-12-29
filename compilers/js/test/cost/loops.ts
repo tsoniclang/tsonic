@@ -1,19 +1,19 @@
 
 export function scalar(n: uint32): int32 {
     let sum: int32 = 0;
-    for (let i: uint32 = 0; i < n; i += 1) sum += int32(i);
+    for (let i: uint32 = 0; i < n; i += 1) {sum += int32(i);}
     return sum;
 }
 
 export function guarded(n: uint32): int32 {
     let sum: int32 = 0;
-    for (let i: uint32 = 0; i < n; i += 1) sum = checked(sum + int32(i & 7));
+    for (let i: uint32 = 0; i < n; i += 1) {sum = checked(sum + int32(i & 7));}
     return sum;
 }
 
 export function indexed(n: uint32, row: int32[8]): int32 {
     let sum: int32 = 0;
-    for (let i: uint32 = 0; i < n; i += 1) sum += row[i & 7];
+    for (let i: uint32 = 0; i < n; i += 1) {sum += row[i & 7];}
     return sum;
 }
 
@@ -26,7 +26,7 @@ function bump(x: mut<int32>, by: int32): void { x += by; }
 
 export function location(n: uint32): int32 {
     let counter = new Counter(0);
-    for (let i: uint32 = 0; i < n; i += 1) bump(counter.value, int32(i));
+    for (let i: uint32 = 0; i < n; i += 1) {bump(counter.value, int32(i));}
     return counter.value;
 }
 
@@ -39,26 +39,26 @@ class Pair implements Delta {
 }
 function steps<T extends Delta>(item: T, n: uint32): int32 {
     let sum: int32 = 0;
-    for (let i: uint32 = 0; i < n; i += 1) sum += item.step(int32(i));
+    for (let i: uint32 = 0; i < n; i += 1) {sum += item.step(int32(i));}
     return sum;
 }
 
 export function specialized(n: uint32): int32 { return steps(new Unit(), n); }
 
 function choose(first: boolean): Delta {
-    if (first) return new Unit();
+    if (first) {return new Unit();}
     return new Pair();
 }
 export function dispatch(n: uint32, first: boolean): int32 {
     const item = choose(first);
     let sum: int32 = 0;
-    for (let i: uint32 = 0; i < n; i += 1) sum += item.step(int32(i));
+    for (let i: uint32 = 0; i < n; i += 1) {sum += item.step(int32(i));}
     return sum;
 }
 
 function fold(n: uint32, f: (i: int32) => int32): int32 {
     let sum: int32 = 0;
-    for (let i: uint32 = 0; i < n; i += 1) sum += f(int32(i));
+    for (let i: uint32 = 0; i < n; i += 1) {sum += f(int32(i));}
     return sum;
 }
 export function closure(n: uint32, delta: int32): int32 {
@@ -75,7 +75,7 @@ export function cleanup(n: uint32): int32 {
     let counter = new Counter(0);
     for (let i: uint32 = 0; i < n; i += 1) {
         const ticket = new Ticket(counter);
-        if (i === 7) continue;
+        if (i === 7) {continue;}
     }
     return counter.value;
 }

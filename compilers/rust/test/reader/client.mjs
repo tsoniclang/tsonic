@@ -53,11 +53,11 @@ panic = "abort"
 // Consume at least one new declared feature on every retry.
 function requested(text, installed) {
     const match = /\bRUST_LINK Missing (features?) (.+?) of ([\w-]+)\. (.+)$/m.exec(text);
-    if (!match || match[3] !== installed.crate) return null;
+    if (!match || match[3] !== installed.crate) {return null;}
     const list = match[2].split(", ");
-    if (match[1] !== (list.length === 1 ? "feature" : "features")) return null;
+    if (match[1] !== (list.length === 1 ? "feature" : "features")) {return null;}
     const flags = list.join(",");
-    if (match[4] !== "Run cargo add --path '" + installed.path + "' --features " + flags) return null;
+    if (match[4] !== "Run cargo add --path '" + installed.path + "' --features " + flags) {return null;}
     return list.every(feature => installed.available.delete(feature)) ? flags : null;
 }
 
@@ -66,11 +66,11 @@ async function compile(folder, installed) {
     const [tool, ...args] = path.endsWith(".mjs") ? [process.execPath, path] : [path];
     for (;;) {
         const result = await executeAsync(folder, tool, [...args, "build"]);
-        if (result.status === 0) return result;
+        if (result.status === 0) {return result;}
         const flags = requested(result.stdout + result.stderr, installed);
-        if (!flags) return result;
+        if (!flags) {return result;}
         const added = await executeAsync(folder, "cargo", ["add", "--offline", "--path", installed.path, "--features", flags]);
-        if (added.status !== 0) return added;
+        if (added.status !== 0) {return added;}
     }
 }
 
@@ -85,9 +85,9 @@ function completed(child) {
 export async function runClient(folder, provider, options = []) {
     const installed = install(folder, provider);
     const lock = await executeAsync(folder, "cargo", ["generate-lockfile", "--offline"]);
-    if (lock.status !== 0) return refused(lock);
+    if (lock.status !== 0) {return refused(lock);}
     const compiled = await compile(folder, installed);
-    if (compiled.status !== 0) return refused(compiled);
+    if (compiled.status !== 0) {return refused(compiled);}
     if (options.name === "miri") {
         const stacked = completed(await miri(folder, false, executeAsync));
         assert.equal(stacked.code, 0, stacked.output + stacked.errors);
@@ -99,7 +99,7 @@ export async function runClient(folder, provider, options = []) {
     const release = options.includes("-O3");
     const flags = options.map(flag => flag === "-O3" ? "--release" : flag);
     const built = await executeAsync(folder, "cargo", ["build", "--offline", "--locked", "--quiet", ...flags]);
-    if (built.status !== 0) return refused(built);
+    if (built.status !== 0) {return refused(built);}
     assert.equal(built.stderr, "");
     const bin = join(target(folder), release ? "release" : "debug", installed.binary);
     return { ...completed(await executeAsync(folder, bin, [])), command: [bin] };

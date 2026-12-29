@@ -55,19 +55,19 @@ function implementations(doc: Document, path: uint32, facts: mut<Set<string>>): 
     const j: borrow<Json> = doc.json;
     const target = j.field(path, "id");
     const item = doc.inner(doc.item(target));
-    if (j.key(item) !== "trait" || j.first(j.get(path, "args")) !== 0) return;
+    if (j.key(item) !== "trait" || j.first(j.get(path, "args")) !== 0) {return;}
     const full = nativePath(doc, path);
     for (const id of j.children(j.get(item, "implementations"))) {
         const row = doc.inner(doc.item(j.text(id)));
-        if (j.field(row, "is_negative") === "true" || j.kind(j.get(row, "blanket_impl")) !== "null") continue;
+        if (j.field(row, "is_negative") === "true" || j.kind(j.get(row, "blanket_impl")) !== "null") {continue;}
         const generics = j.get(row, "generics");
-        if (j.first(j.get(generics, "params")) !== 0 || j.first(j.get(generics, "where_predicates")) !== 0) continue;
+        if (j.first(j.get(generics, "params")) !== 0 || j.first(j.get(generics, "where_predicates")) !== 0) {continue;}
         const trait = j.get(row, "trait");
-        if (j.field(trait, "id") !== target || j.first(j.get(trait, "args")) !== 0) continue;
+        if (j.field(trait, "id") !== target || j.first(j.get(trait, "args")) !== 0) {continue;}
         const type = j.get(row, "for");
         const primitive = scalar(j.field(type, "primitive"));
         const name = primitive.isEmpty ? runtime(nativePath(doc, j.get(type, "resolved_path"))) : primitive;
-        if (!name.isEmpty) facts.add(name + ":" + full);
+        if (!name.isEmpty) {facts.add(name + ":" + full);}
     }
 }
 

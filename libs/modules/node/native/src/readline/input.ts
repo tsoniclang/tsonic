@@ -30,7 +30,7 @@ export class Input {
     }
 
     resume(): void {
-        if (this.reader.value.ended.value.load() || this.reader.value.reading.load()) return;
+        if (this.reader.value.ended.value.load() || this.reader.value.reading.load()) {return;}
         this.reader.value.paused.store(false);
         this.reader.value.reading.store(true);
         const task = pump(this.reader.clone());

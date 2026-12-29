@@ -22,16 +22,16 @@ function admitItem(root: Completion, reports: mut<Reports>): boolean {
         const charge = data.role.same(contractInterface) ? chargeInterface : chargeClass;
         return reports.admitNodes(charge, 2, root.span);
     }
-    if (is<TypeAlias>(data)) return reports.admitNodes(chargeAlias, 3, root.span);
+    if (is<TypeAlias>(data)) {return reports.admitNodes(chargeAlias, 3, root.span);}
     return true;
 }
 
 function intern(tree: mut<FileTree>, event: Completion): Production | null {
     const data = event.data;
-    if (!is<Spelling>(data)) return data;
+    if (!is<Spelling>(data)) {return data;}
     const span = event.span;
     const word = data.decoded ?? tree.source.text().slice(span.start(), span.end());
-    if (word === null) throw new Error("Name outside source");
+    if (word === null) {throw new Error("Name outside source");}
     // Every distinct word already has an admitted node. Report a storage limit if the table cannot grow.
     const index = tree.words.intern(word);
     return index === null ? null : new Identifier(data.role, new Id<string>(index));
@@ -64,7 +64,7 @@ function appendItem(tree: mut<FileTree>, item: Completions, pending: mut<Uint32V
         const start = tree.offsets.count();
         schedule(item, position, pending, tree.offsets);
         const data = intern(tree, event);
-        if (data === null) return reports.capacity(event.span);
+        if (data === null) {return reports.capacity(event.span);}
         tree.append(event.span, event.width, start, data);
     }
     return true;
@@ -81,8 +81,8 @@ export class SyntaxBuilder {
 
     appendItem(this: mut<SyntaxBuilder>, events: owned<Completions>, reports: mut<Reports>): boolean {
         const root = events.at(events.count() - 1);
-        if (root.width !== events.count()) throw new Error("Unclosed declaration");
-        if (!admitItem(root, reports)) return false;
+        if (root.width !== events.count()) {throw new Error("Unclosed declaration");}
+        if (!admitItem(root, reports)) {return false;}
         this.width += root.width;
         appendRow(this.items, move(events));
         return true;
@@ -98,7 +98,7 @@ export class SyntaxBuilder {
         }
         let pending = new Uint32Vector(this.width);
         for (let index: uint32 = 0; index < count; index += 1) {
-            if (!appendItem(tree, rowAt(this.items, index), pending, reports)) return null;
+            if (!appendItem(tree, rowAt(this.items, index), pending, reports)) {return null;}
         }
         return move(tree);
     }

@@ -21,9 +21,9 @@ async function datagram(
 ): Task<Response> {
     const socket = openSocket(server.family, true);
     try {
-        if (local !== null) bindSocket(socket, local);
+        if (local !== null) {bindSocket(socket, local);}
         selectPeer(socket, server);
-        while (!sendPacket(socket, question.value.bytes, null)) await waitPort(socket, true);
+        while (!sendPacket(socket, question.value.bytes, null)) {await waitPort(socket, true);}
         let data: uint8[] = [];
         data.resize(65535, 0);
         while (true) {
@@ -32,9 +32,9 @@ async function datagram(
                 await waitPort(socket, false);
                 continue;
             }
-            if (!samePeer(packet.source, server)) continue;
+            if (!samePeer(packet.source, server)) {continue;}
             const reply = decode(data.slice(0, packet.count), question.value);
-            if (reply !== null) return move(reply);
+            if (reply !== null) {return move(reply);}
         }
     } finally {
         closeSocket(socket);
@@ -46,8 +46,8 @@ async function exact(socket: Port, length: uint32): Task<uint8[]> {
     bytes.reserve(length);
     while (bytes.len() < length) {
         const part = await readFrom(socket, length - bytes.len());
-        if (part === null) throw malformed();
-        for (const byte of part) bytes.push(byte);
+        if (part === null) {throw malformed();}
+        for (const byte of part) {bytes.push(byte);}
     }
     return move(bytes);
 }
@@ -57,17 +57,17 @@ async function stream(
 ): Task<Response> {
     const socket = openSocket(server.family, false);
     try {
-        if (local !== null) bindSocket(socket, local);
+        if (local !== null) {bindSocket(socket, local);}
         await connectTo(socket, server);
         let frame: uint8[] = [];
         addWord(frame, question.value.bytes.len());
-        for (const byte of question.value.bytes) frame.push(byte);
+        for (const byte of question.value.bytes) {frame.push(byte);}
         await writeTo(socket, move(frame));
         const prefix = await exact(socket, 2);
         const length = (uint32(prefix[0]) << 8) | uint32(prefix[1]);
         const body = await exact(socket, length);
         const reply = decode(body, question.value);
-        if (reply === null || reply.truncated) throw malformed();
+        if (reply === null || reply.truncated) {throw malformed();}
         return move(reply);
     } finally {
         closeSocket(socket);
@@ -78,7 +78,7 @@ async function exchange(
     server: Address, local: Address | null, question: owned<Rc<Question>>
 ): Task<Response> {
     const reply = await datagram(server, local, question.clone());
-    if (reply.truncated) return await stream(server, local, move(question));
+    if (reply.truncated) {return await stream(server, local, move(question));}
     return move(reply);
 }
 
@@ -94,14 +94,14 @@ async function query(request: owned<Request>, name: string, kind: uint32): Task<
                 const work = exchange(server, local, move(question));
                 response = await deadline<Response>(move(work), request.timeout);
             } catch (error) {
-                if (last) throw move(error);
+                if (last) {throw move(error);}
                 continue;
             }
             if (response === null) {
-                if (last) throw new Error("ETIMEOUT: DNS request timed out");
+                if (last) {throw new Error("ETIMEOUT: DNS request timed out");}
                 continue;
             }
-            if ((response.status === 2 || response.status === 5) && !last) continue;
+            if ((response.status === 2 || response.status === 5) && !last) {continue;}
             return response.take();
         }
     }

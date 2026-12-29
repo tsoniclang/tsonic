@@ -101,7 +101,7 @@ export function match(): int32 {return 1;}`;
     });
     const [original, extended] = projects.map(({ manifest }) =>
         Object.fromEntries(manifest.exports.map(e => [e.name, [e.symbol, ...e.types]])));
-    for (const [name, entry] of Object.entries(original)) assert.deepEqual(extended[name], entry);
+    for (const [name, entry] of Object.entries(original)) {assert.deepEqual(extended[name], entry);}
     assert.equal(original.match[0], "r#match");
     assert.match(original.grams[1], /::types::Weight$/);
     assert.match(original.width[1], /::types::Record_[a-f0-9]{8}$/);
@@ -116,7 +116,7 @@ fn main() {
     let _: fn(&${parameter("small")}) -> i32 = library::small;
     let _: fn(&${parameter("large")}) -> i64 = library::large;
 }`;
-    for (const project of projects) runClient(project, client);
+    for (const project of projects) {runClient(project, client);}
 });
 
 test("public aliases take precedence over the helpers of a tagged union", () => {
@@ -231,9 +231,9 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         }
         assert.equal(diagnostic, null, name);
         const file = path => project.files.find(f => f.path === path).text;
-        if (selected === "weak") assert.doesNotMatch(file("tsonic_types.rs"), /impl tsonic_runtime::Release/);
-        else if (name.startsWith("loops/")) assert.match(file("lib.rs"), /Option<&\(dyn .* \+ 'static\)>/);
-        else assert.match(file("lib.rs"), /pub type Sequence_.*Sequence<::std::boxed::Box<dyn /);
+        if (selected === "weak") {assert.doesNotMatch(file("tsonic_types.rs"), /impl tsonic_runtime::Release/);}
+        else if (name.startsWith("loops/")) {assert.match(file("lib.rs"), /Option<&\(dyn .* \+ 'static\)>/);}
+        else {assert.match(file("lib.rs"), /pub type Sequence_.*Sequence<::std::boxed::Box<dyn /);}
     }
 });
 
@@ -516,7 +516,7 @@ ${extra}`));
     const ids = [...api.programEntries(program).keys()];
     for (const order of [ids, ids.toReversed()]) {
         const options = api.createOptions();
-        for (const i of order) api.selectEntry(options, i);
+        for (const i of order) {api.selectEntry(options, i);}
         const { project, diagnostic } = api.emitRust(program, options);
         assert.equal(diagnostic, null);
         assert.deepEqual(project.manifest.exports.map(e => e.symbol).sort(), [

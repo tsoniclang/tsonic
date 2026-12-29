@@ -9,7 +9,7 @@ const loaded = new Map();
 
 function load(identifier) {
     assert.ok(identifier.startsWith(root), identifier);
-    if (!loaded.has(identifier)) loaded.set(identifier, new SourceTextModule(readFileSync(new URL(identifier), "utf8"), { context, identifier }));
+    if (!loaded.has(identifier)) {loaded.set(identifier, new SourceTextModule(readFileSync(new URL(identifier), "utf8"), { context, identifier }));}
     return loaded.get(identifier);
 }
 
@@ -30,7 +30,7 @@ const client = new SourceTextModule(`
     export const answer = [api.programEntries(accepted.program).map(entry => entry.name), refused.diagnostics.map(row => row.code)];
 `, { context });
 await client.link((specifier, parent) => {
-    if (parent === client && specifier === "@tsonic/host") return load(index);
+    if (parent === client && specifier === "@tsonic/host") {return load(index);}
     assert.match(specifier, /^\.{1,2}\//);
     return load(new URL(specifier, parent.identifier).href);
 });

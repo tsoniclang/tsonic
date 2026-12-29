@@ -25,28 +25,28 @@ import { CellPlace, ConstantPlace, type Location, type ObjectId, ObjectMark, pla
 // Each receiver here has a loan mode in the checked signature, including a borrowed list constant.
 export function location(cell: Cell): Location {
     const place = placeOf(cell.value);
-    if (place === null) throw new Error("Expected a loan");
+    if (place === null) {throw new Error("Expected a loan");}
     return place;
 }
 
 // A growing collection lives in an object. Slices and constants are read separately by countAt.
 export function objectAt(machine: Machine, place: Location): ObjectId {
     const value = is<CellPlace>(place) ? machine.memory.read(place.object, place.position).value : null;
-    if (!is<Id<ObjectMark>>(value)) throw new Error("Expected a list");
+    if (!is<Id<ObjectMark>>(value)) {throw new Error("Expected a list");}
     return value;
 }
 
 // The number of elements of an array, a list or a slice.
 export function countAt(machine: Machine, source: Source, place: Location): uint32 {
-    if (is<SlicePlace>(place)) return place.count;
+    if (is<SlicePlace>(place)) {return place.count;}
     if (!is<ConstantPlace>(place)) {
         const object = objectAt(machine, place);
         return machine.memory.count(object);
     }
     // An arm step selects the payload before this access. A constant with a count is a filled array or an aggregate of elements.
     const constant = source.value(place.constant);
-    if (is<FilledConstant>(constant)) return source.types().size(source.types().extent(constant.type)) ?? 0;
-    if (!is<AggregateConstant>(constant)) throw new Error("Expected a constant list");
+    if (is<FilledConstant>(constant)) {return source.types().size(source.types().extent(constant.type)) ?? 0;}
+    if (!is<AggregateConstant>(constant)) {throw new Error("Expected a constant list");}
     return constant.components.count;
 }
 
@@ -77,7 +77,7 @@ export class ListCall {
     private number(machine: mut<Machine>, source: Source, input: uint32): uint32 {
         // List indices, lengths and spare counts have the type uint32.
         const value = takeFlat(machine, source, this.code, inputOf(this.code, this.call, input));
-        if (!is<Scalar>(value)) throw new Error("Expected a number");
+        if (!is<Scalar>(value)) {throw new Error("Expected a number");}
         return value.bits.word3;
     }
 
@@ -87,7 +87,7 @@ export class ListCall {
 
     private add(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): void {
         const value = this.input(machine, source, account, 1);
-        if (value !== null && account.takeElements(1)) machine.memory.push(list, value);
+        if (value !== null && account.takeElements(1)) {machine.memory.push(list, value);}
     }
 
     // The elements of another list, or copies of those in a part.
@@ -95,14 +95,14 @@ export class ListCall {
         // The extra room is a hint for allocation. Its argument is consumed before the source.
         this.number(machine, source, 1);
         const given = this.input(machine, source, account, 2);
-        if (given === null) return;
+        if (given === null) {return;}
         const taken = is<AppendOwned>(this.operation) ? given.value : null;
         const place = taken === null ? location(given) : null;
         let count: uint32 = 0;
-        if (place !== null) count = countAt(machine, source, place);
-        else if (is<Id<ObjectMark>>(taken)) count = machine.memory.count(taken);
+        if (place !== null) {count = countAt(machine, source, place);}
+        else if (is<Id<ObjectMark>>(taken)) {count = machine.memory.count(taken);}
         for (let position: uint32 = 0; position < count; position += 1) {
-            if (!account.takeSteps(1) || !account.takeElements(1)) return;
+            if (!account.takeSteps(1) || !account.takeElements(1)) {return;}
             let cell: Cell | null = null;
             if (is<Id<ObjectMark>>(taken)) {
                 cell = machine.memory.read(taken, position);
@@ -112,7 +112,7 @@ export class ListCall {
                 const spot = elementAt(machine, source, place, position, this.element);
                 cell = copyAt(machine, source, account, spot, this.element);
             }
-            if (cell === null) return;
+            if (cell === null) {return;}
             machine.memory.push(list, cell);
         }
     }
@@ -121,9 +121,9 @@ export class ListCall {
     private insert(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): void {
         const position = this.number(machine, source, 1);
         const value = this.input(machine, source, account, 2);
-        if (value === null) return;
+        if (value === null) {return;}
         const count = machine.memory.count(list);
-        if (account.takeSteps(count - position) && account.takeElements(1)) machine.memory.insert(list, position, value);
+        if (account.takeSteps(count - position) && account.takeElements(1)) {machine.memory.insert(list, position, value);}
     }
 
     // The last element, or `null`.
@@ -134,7 +134,7 @@ export class ListCall {
             const type = this.code.body.rows.slots.at(slot).type;
             // The result of pop always includes null, also for a union element.
             const nothing = zeroOf(source.types(), type);
-            if (nothing === null) throw new Error("Expected a type with null");
+            if (nothing === null) {throw new Error("Expected a type with null");}
             give(machine, slot, nothing);
             return;
         }
@@ -145,8 +145,8 @@ export class ListCall {
     private remove(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): Fault | null {
         const count = machine.memory.count(list);
         const position = this.number(machine, source, 1);
-        if (position >= count) return faultBounds;
-        if (!account.takeSteps(count - position)) return null;
+        if (position >= count) {return faultBounds;}
+        if (!account.takeSteps(count - position)) {return null;}
         const cell = machine.memory.remove(list, position);
         this.result(machine, cell);
         return null;
@@ -160,9 +160,9 @@ export class ListCall {
         const start = written < 2 ? none : this.number(machine, source, 1);
         const end = written < 3 ? count : this.number(machine, source, 2);
         if (written === 3) {
-            if (start > end) return faultOrder;
-            if (end > count) return faultBounds;
-        } else if (start > count) return faultBounds;
+            if (start > end) {return faultOrder;}
+            if (end > count) {return faultBounds;}
+        } else if (start > count) {return faultBounds;}
         const whole = is<SlicePlace>(place) ? place.whole : place;
         const first = is<SlicePlace>(place) ? place.start : none;
         this.result(machine, plainCell(new SlicePlace(whole, first + start, end - start)));
@@ -174,9 +174,9 @@ export class ListCall {
         const first = this.number(machine, source, 1);
         const second = this.number(machine, source, 2);
         const count = countAt(machine, source, place);
-        if (first >= count || second >= count) return faultBounds;
+        if (first >= count || second >= count) {return faultBounds;}
         // As much as one step more for the second element.
-        if (!account.takeSteps(1)) return null;
+        if (!account.takeSteps(1)) {return null;}
         const left = owned(elementAt(machine, source, place, first, this.element));
         const right = owned(elementAt(machine, source, place, second, this.element));
         const before = machine.memory.read(left.object, left.position);
@@ -201,13 +201,13 @@ export class ListCall {
             this.shrink(machine, list, count);
             return false;
         }
-        if (count === machine.memory.count(list)) return true;
-        if (this.clone !== null) return new Growth(list, count, loan, this.clone);
+        if (count === machine.memory.count(list)) {return true;}
+        if (this.clone !== null) {return new Growth(list, count, loan, this.clone);}
         const spot = new Spot(location(loan), loan.arm);
         while (machine.memory.count(list) < count) {
-            if (!account.takeSteps(1) || !account.takeElements(1)) return true;
+            if (!account.takeSteps(1) || !account.takeElements(1)) {return true;}
             const cell = copyAt(machine, source, account, spot, this.element);
-            if (cell === null) return true;
+            if (cell === null) {return true;}
             machine.memory.push(list, cell);
         }
         return true;
@@ -218,12 +218,12 @@ export class ListCall {
         const place = location(takeLoan(machine, this.code, inputOf(this.code, this.call, 0)));
         if (is<SliceAction>(operation)) {
             const fault = this.part(machine, source, place);
-            if (fault === null) machine.advance(source);
+            if (fault === null) {machine.advance(source);}
             return fault;
         }
         if (is<Swap>(operation)) {
             const fault = this.exchange(machine, source, account, place);
-            if (fault === null) machine.advance(source);
+            if (fault === null) {machine.advance(source);}
             return fault;
         }
         if (is<Len>(operation)) {
@@ -234,24 +234,24 @@ export class ListCall {
         }
         const list = objectAt(machine, place);
         let fault: Fault | null = null;
-        if (is<Push>(operation)) this.add(machine, source, account, list);
-        else if (is<Append>(operation) || is<AppendOwned>(operation)) this.append(machine, source, account, list);
-        else if (is<Insert>(operation)) this.insert(machine, source, account, list);
-        else if (is<Pop>(operation)) this.pop(machine, source, list);
-        else if (is<Remove>(operation)) fault = this.remove(machine, source, account, list);
+        if (is<Push>(operation)) {this.add(machine, source, account, list);}
+        else if (is<Append>(operation) || is<AppendOwned>(operation)) {this.append(machine, source, account, list);}
+        else if (is<Insert>(operation)) {this.insert(machine, source, account, list);}
+        else if (is<Pop>(operation)) {this.pop(machine, source, list);}
+        else if (is<Remove>(operation)) {fault = this.remove(machine, source, account, list);}
         else if (is<Clear>(operation)) {
             this.shrink(machine, list, 0);
             return null;
         } else if (is<Resize>(operation)) {
             const resized = this.resize(machine, source, account, list);
-            if (is<Growth>(resized)) return resized;
-            if (!resized) return null;
+            if (is<Growth>(resized)) {return resized;}
+            if (!resized) {return null;}
         } else {
             // Reserve evaluates its count, but the interpreter charges only for live elements.
-            if (!is<Reserve>(operation)) throw new Error("Unknown operation of a list");
+            if (!is<Reserve>(operation)) {throw new Error("Unknown operation of a list");}
             this.number(machine, source, 1);
         }
-        if (fault === null) machine.advance(source);
+        if (fault === null) {machine.advance(source);}
         return fault;
     }
 }
@@ -259,10 +259,10 @@ export class ListCall {
 // Releases one more element. False if there is none.
 export function shrink(machine: mut<Machine>, account: mut<Account>, shrinking: Shrinking): boolean {
     const count = machine.memory.count(shrinking.list);
-    if (count <= shrinking.left) return false;
+    if (count <= shrinking.left) {return false;}
     const last = count - 1;
     // A cell already charged for release is empty.
-    if (machine.memory.gap(shrinking.list, last)) machine.memory.remove(shrinking.list, last);
-    else if (account.takeSteps(1)) machine.push(new Discarding(new CellPlace(shrinking.list, last), shrinking.type, 0));
+    if (machine.memory.gap(shrinking.list, last)) {machine.memory.remove(shrinking.list, last);}
+    else if (account.takeSteps(1)) {machine.push(new Discarding(new CellPlace(shrinking.list, last), shrinking.type, 0));}
     return true;
 }

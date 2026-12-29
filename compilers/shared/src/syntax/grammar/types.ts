@@ -19,13 +19,13 @@ import { binding, failure, unsupported, keyword, memberBinding, readPointedName,
 import type { Scanner } from "../tokens/scan.js";
 
 export function builtin(scanner: Scanner): Primitive | null {
-    if (scanner.kind().same(tokenVoid)) return primitiveVoidType;
-    if (scanner.kind().same(tokenBooleanType)) return primitiveBooleanType;
-    if (!scanner.kind().same(tokenWord) || scanner.decodedName() !== null) return null;
-    if (scanner.wordIs("this")) return primitiveSelfType;
-    if (scanner.wordIs("string")) return primitiveStringType;
-    if (scanner.wordIs("never")) return primitiveNeverType;
-    if (scanner.wordIs("null")) return primitiveNullType;
+    if (scanner.kind().same(tokenVoid)) {return primitiveVoidType;}
+    if (scanner.kind().same(tokenBooleanType)) {return primitiveBooleanType;}
+    if (!scanner.kind().same(tokenWord) || scanner.decodedName() !== null) {return null;}
+    if (scanner.wordIs("this")) {return primitiveSelfType;}
+    if (scanner.wordIs("string")) {return primitiveStringType;}
+    if (scanner.wordIs("never")) {return primitiveNeverType;}
+    if (scanner.wordIs("null")) {return primitiveNullType;}
     return null;
 }
 
@@ -46,10 +46,10 @@ class Beginning implements ImplicitlyCopyable {
 }
 
 function argumentForm(scanner: Scanner): Atom | null {
-    if (scanner.kind().same(tokenMinus)) return new Negative();
-    if (scanner.kind().same(tokenInteger)) return staticIntegerArgument;
-    if (keyword(scanner, "true")) return staticTrueArgument;
-    if (keyword(scanner, "false")) return staticFalseArgument;
+    if (scanner.kind().same(tokenMinus)) {return new Negative();}
+    if (scanner.kind().same(tokenInteger)) {return staticIntegerArgument;}
+    if (keyword(scanner, "true")) {return staticTrueArgument;}
+    if (keyword(scanner, "false")) {return staticFalseArgument;}
     return builtin(scanner);
 }
 
@@ -84,23 +84,23 @@ class TypeParser {
     private record(this: mut<TypeParser>, depth: uint32): boolean {
         const start = this.scanner.start();
         const first = this.events.count();
-        if (!this.reports.checkDepth(chargeType, depth, this.scanner.span()) || !this.next()) return false;
+        if (!this.reports.checkDepth(chargeType, depth, this.scanner.span()) || !this.next()) {return false;}
         while (true) {
             const field = this.events.count();
             const name = this.scanner.span();
             if (!this.reports.admitNodes(chargeType, 3, name)
-                || !memberBinding(this.scanner, this.events, this.reports)) return false;
-            if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "BindingName");
-            if (!this.next() || !this.read(depth + 1)) return false;
+                || !memberBinding(this.scanner, this.events, this.reports)) {return false;}
+            if (!this.scanner.kind().same(tokenColon)) {return failure(this.scanner, this.reports, "Colon", "BindingName");}
+            if (!this.next() || !this.read(depth + 1)) {return false;}
             const end = this.events.lastEnd();
             const data = sequence(new Children(this.events, field), sequenceRecordField);
             this.events.close(data, this.scanner.range(name.start(), end), field);
             if (this.scanner.kind().same(tokenComma) || this.scanner.kind().same(tokenSemicolon)) {
-                if (!this.next()) return false;
+                if (!this.next()) {return false;}
             } else if (!this.scanner.kind().same(tokenRBrace) && !this.scanner.lineBefore()) {
                 return this.missing("RBrace");
             }
-            if (this.scanner.kind().same(tokenRBrace)) break;
+            if (this.scanner.kind().same(tokenRBrace)) {break;}
         }
         const data = sequence(new Children(this.events, first), sequenceRecord);
         this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
@@ -112,19 +112,19 @@ class TypeParser {
             const input = this.events.count();
             const name = this.scanner.span();
             if (!this.reports.admitNodes(chargeParameter, 3, name)
-                || !binding(this.scanner, this.events, this.reports)) return false;
-            if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "Parameters");
-            if (!this.next() || !this.read(depth)) return false;
+                || !binding(this.scanner, this.events, this.reports)) {return false;}
+            if (!this.scanner.kind().same(tokenColon)) {return failure(this.scanner, this.reports, "Colon", "Parameters");}
+            if (!this.next() || !this.read(depth)) {return false;}
             const end = this.events.lastEnd();
             const data = signatureInput(new Children(this.events, input), signatureParameter);
             this.events.close(data, this.scanner.range(name.start(), end), input);
-            if (!this.scanner.kind().same(tokenComma)) break;
-            if (!this.next()) return false;
+            if (!this.scanner.kind().same(tokenComma)) {break;}
+            if (!this.next()) {return false;}
         }
-        if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, this.reports, "RParen", "Parameters");
-        if (!this.next()) return false;
-        if (!this.scanner.kind().same(tokenArrow)) return failure(this.scanner, this.reports, "Arrow", "Result");
-        if (!this.next() || !this.read(depth)) return false;
+        if (!this.scanner.kind().same(tokenRParen)) {return failure(this.scanner, this.reports, "RParen", "Parameters");}
+        if (!this.next()) {return false;}
+        if (!this.scanner.kind().same(tokenArrow)) {return failure(this.scanner, this.reports, "Arrow", "Result");}
+        if (!this.next() || !this.read(depth)) {return false;}
         const end = this.events.lastEnd();
         const data = signature(new Children(this.events, first));
         this.events.close(data, this.scanner.range(start, end), first);
@@ -134,18 +134,18 @@ class TypeParser {
     private parentheses(this: mut<TypeParser>, depth: uint32): boolean {
         const start = this.scanner.start();
         const first = this.events.count();
-        if (!this.reports.enter(chargeType, depth, this.scanner.span()) || !this.next()) return false;
-        if (this.scanner.kind().same(tokenRParen)) return this.signature(first, start, depth + 1);
+        if (!this.reports.enter(chargeType, depth, this.scanner.span()) || !this.next()) {return false;}
+        if (this.scanner.kind().same(tokenRParen)) {return this.signature(first, start, depth + 1);}
         if (word(this.scanner.kind())) {
             const next = this.scanner.followingWord();
-            if (next !== null && next.terminal.same(tokenColon)) return this.signature(first, start, depth + 1);
+            if (next !== null && next.terminal.same(tokenColon)) {return this.signature(first, start, depth + 1);}
         }
-        if (!this.read(depth + 1)) return false;
-        if (!this.scanner.kind().same(tokenRParen)) return this.missing("RParen");
+        if (!this.read(depth + 1)) {return false;}
+        if (!this.scanner.kind().same(tokenRParen)) {return this.missing("RParen");}
         const inside = this.events.at(first).data;
         const data = groupedType(new Children(this.events, first));
         this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
-        if (!this.next()) return false;
+        if (!this.next()) {return false;}
         if (this.scanner.kind().same(tokenArrow) && this.events.count() - first === 2
             && !(is<Primitive>(inside) && (inside.same(primitiveVoidType) || inside.same(primitiveNullType)))) {
             return failure(this.scanner, this.reports, "Colon", "Parameters");
@@ -157,36 +157,36 @@ class TypeParser {
     private entries(this: mut<TypeParser>, depth: uint32): boolean {
         const first = this.events.count();
         const start = this.scanner.start();
-        if (!this.reports.enter(chargeType, depth, this.scanner.span()) || !this.next()) return false;
+        if (!this.reports.enter(chargeType, depth, this.scanner.span()) || !this.next()) {return false;}
         while (!this.scanner.kind().same(tokenRBracket)) {
             const entry = this.events.count();
             const place = this.scanner.span();
-            if (!this.reports.admitNodes(chargeType, 1, place)) return false;
+            if (!this.reports.admitNodes(chargeType, 1, place)) {return false;}
             const open = keyword(this.scanner, "_");
-            if (open ? !this.next() : !this.bounds(depth + 1)) return false;
+            if (open ? !this.next() : !this.bounds(depth + 1)) {return false;}
             const end = open ? place.end() : this.events.lastEnd();
             const data = sequence(new Children(this.events, entry), sequenceEntry);
             this.events.close(data, this.scanner.range(place.start(), end), entry);
-            if (!this.scanner.kind().same(tokenComma)) break;
-            if (!this.next()) return false;
+            if (!this.scanner.kind().same(tokenComma)) {break;}
+            if (!this.next()) {return false;}
         }
-        if (!this.scanner.kind().same(tokenRBracket)) return this.missing("RBracket");
+        if (!this.scanner.kind().same(tokenRBracket)) {return this.missing("RBracket");}
         const data = sequence(new Children(this.events, first), sequenceEntries);
         this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
         return this.next();
     }
 
     private application(this: mut<TypeParser>, first: uint32, start: uint32, depth: uint32, listed: boolean): boolean {
-        if (!this.reports.enter(chargeType, depth, this.scanner.span()) || !this.next()) return false;
+        if (!this.reports.enter(chargeType, depth, this.scanner.span()) || !this.next()) {return false;}
         while (true) {
-            if (!this.reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
+            if (!this.reports.admitNodes(chargeType, 1, this.scanner.span())) {return false;}
             const list = listed && this.scanner.kind().same(tokenLBracket);
-            if (list ? !this.entries(depth + 1) : !this.argument(depth + 1)) return false;
-            if (!this.scanner.kind().same(tokenComma)) break;
-            if (!this.next()) return false;
-            if (this.scanner.kind().same(tokenGreater)) break;
+            if (list ? !this.entries(depth + 1) : !this.argument(depth + 1)) {return false;}
+            if (!this.scanner.kind().same(tokenComma)) {break;}
+            if (!this.next()) {return false;}
+            if (this.scanner.kind().same(tokenGreater)) {break;}
         }
-        if (!this.scanner.kind().same(tokenGreater)) return this.missing("Greater");
+        if (!this.scanner.kind().same(tokenGreater)) {return this.missing("Greater");}
         const data = application(new Children(this.events, first));
         this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
         return this.next();
@@ -197,7 +197,7 @@ class TypeParser {
         const bare = this.bare;
         const listed = bare !== null && bare === depth && keyword(this.scanner, "typefn");
         const name = readPointedName(this.scanner, this.reports, this.production);
-        if (name === null) return false;
+        if (name === null) {return false;}
         const span = name.span;
         const decoded = name.text;
         if (this.scanner.kind().same(tokenLess) && !this.scanner.lineBefore()) {
@@ -217,11 +217,11 @@ class TypeParser {
     // Primitive heads of a scalar union use exactly the same syntax as later members.
     private limit(this: mut<TypeParser>, depth: uint32, primitive: Primitive | null): boolean {
         this.bare = depth;
-        if (this.scanner.kind().same(tokenPipe) || primitive !== null) return this.read(depth);
+        if (this.scanner.kind().same(tokenPipe) || primitive !== null) {return this.read(depth);}
         const first = this.events.count();
         const start = this.scanner.start();
-        if (!this.bound(depth)) return false;
-        if (!this.scanner.kind().same(tokenPipe)) return true;
+        if (!this.bound(depth)) {return false;}
+        if (!this.scanner.kind().same(tokenPipe)) {return true;}
         return this.reports.admitNodes(chargeType, 2, this.scanner.span()) && this.next()
             && this.arms(new Beginning(first, start), depth, scanner => builtin(scanner), true);
     }
@@ -230,19 +230,19 @@ class TypeParser {
     bounds(this: mut<TypeParser>, depth: uint32): boolean {
         const outer = this.bare;
         const joined = this.scanner.kind().same(tokenAmp);
-        if (joined && !this.next()) return false;
+        if (joined && !this.next()) {return false;}
         let free = !joined && this.scanner.kind().same(tokenPipe);
         while (true) {
             const primitive = builtin(this.scanner);
             if (this.scanner.kind().same(tokenLBrace) || (primitive !== null
-                && (primitive.same(primitiveBooleanType) || primitive.same(primitiveStringType)))) free = true;
+                && (primitive.same(primitiveBooleanType) || primitive.same(primitiveStringType)))) {free = true;}
             if (!free && (!this.scanner.kind().same(tokenWord) || reserved(this.scanner) || primitive !== null)) {
                 return failure(this.scanner, this.reports, "Type", "Constraint");
             }
-            if (!this.reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.limit(depth, primitive)) return false;
+            if (!this.reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.limit(depth, primitive)) {return false;}
             free = false;
-            if (!this.scanner.kind().same(tokenAmp)) break;
-            if (!this.next()) return false;
+            if (!this.scanner.kind().same(tokenAmp)) {break;}
+            if (!this.next()) {return false;}
         }
         this.bare = outer;
         return true;
@@ -250,25 +250,25 @@ class TypeParser {
 
     private nameStart(this: mut<TypeParser>): boolean {
         const token = this.scanner.kind();
-        if (token.same(tokenWord) && !reserved(this.scanner)) return true;
-        if (word(token)) return unsupported(this.scanner, this.reports, this.production);
+        if (token.same(tokenWord) && !reserved(this.scanner)) {return true;}
+        if (word(token)) {return unsupported(this.scanner, this.reports, this.production);}
         return failure(this.scanner, this.reports, this.expected, this.production);
     }
 
     private atom(this: mut<TypeParser>, depth: uint32, primitive: Atom | null): boolean {
         const token = this.scanner.kind();
-        if (token.same(tokenLBrace)) return this.record(depth);
+        if (token.same(tokenLBrace)) {return this.record(depth);}
         const bare = this.bare;
-        if (token.same(tokenLParen) && (bare === null || bare !== depth)) return this.parentheses(depth);
-        if (primitive === null) return this.nameStart() && this.named(typeNameRole, depth);
+        if (token.same(tokenLParen) && (bare === null || bare !== depth)) {return this.parentheses(depth);}
+        if (primitive === null) {return this.nameStart() && this.named(typeNameRole, depth);}
         if (!is<Negative>(primitive)) {
             this.events.leaf(primitive, this.scanner.span());
             return this.next();
         }
         const first = this.events.count();
         const span = this.scanner.span();
-        if (!this.reports.admitNodes(chargeType, 1, span) || !this.next()) return false;
-        if (!this.scanner.kind().same(tokenInteger)) return this.missing("Type");
+        if (!this.reports.admitNodes(chargeType, 1, span) || !this.next()) {return false;}
+        if (!this.scanner.kind().same(tokenInteger)) {return this.missing("Type");}
         this.events.leaf(staticMagnitude, this.scanner.span());
         const data = negativeArgument(new Children(this.events, first));
         this.events.close(data, this.scanner.range(span.start(), this.scanner.end()), first);
@@ -277,25 +277,25 @@ class TypeParser {
 
     // The extents after an element. All of them belong to one array type. After `new` the first one needs a number.
     private extents(this: mut<TypeParser>, depth: uint32, read: ReadExpression | null): boolean {
-        if (!this.bracket()) return true;
+        if (!this.bracket()) {return true;}
         const element = this.events.at(this.events.count() - 1);
         const first = this.events.count() - element.width;
         const start = element.span.start();
         let inner = depth;
         let end = start;
-        if (!this.reports.enter(chargeType, depth, this.scanner.span())) return false;
+        if (!this.reports.enter(chargeType, depth, this.scanner.span())) {return false;}
         while (this.bracket()) {
             inner += 1;
             const bracket = this.scanner.span();
-            if (!this.reports.enter(chargeType, inner, bracket) || !this.next()) return false;
+            if (!this.reports.enter(chargeType, inner, bracket) || !this.next()) {return false;}
             const open = !(read !== null && inner === depth + 1) && this.scanner.kind().same(tokenRBracket);
-            if (open) this.events.leaf(openExtent, this.scanner.range(bracket.start(), this.scanner.end()));
+            if (open) {this.events.leaf(openExtent, this.scanner.range(bracket.start(), this.scanner.end()));}
             else if (read !== null && !this.scanner.kind().same(tokenRBracket) && !this.simpleExtent()) {
-                if (!read(this.scanner, this.events, this.reports, inner)) return false;
-            } else if (!this.argument(inner)) return false;
-            if (!this.scanner.kind().same(tokenRBracket)) return this.missing("RBracket");
+                if (!read(this.scanner, this.events, this.reports, inner)) {return false;}
+            } else if (!this.argument(inner)) {return false;}
+            if (!this.scanner.kind().same(tokenRBracket)) {return this.missing("RBracket");}
             end = this.scanner.end();
-            if (!this.next()) return false;
+            if (!this.next()) {return false;}
         }
         const data = arrayType(new Children(this.events, first), read !== null);
         this.events.close(data, this.scanner.range(start, end), first);
@@ -305,7 +305,7 @@ class TypeParser {
     // Keep direct names and integer literals in the same form in types and constructions.
     private simpleExtent(this: mut<TypeParser>): boolean {
         const kind = this.scanner.kind();
-        if (!kind.same(tokenWord) && !kind.same(tokenInteger)) return false;
+        if (!kind.same(tokenWord) && !kind.same(tokenInteger)) {return false;}
         const saved = this.scanner.bookmark();
         const direct = this.scanner.preview() && this.scanner.kind().same(tokenRBracket);
         this.scanner.restore(saved);
@@ -332,20 +332,20 @@ class TypeParser {
             const path = pointed && this.scanner.preview()
                 && word(this.scanner.kind()) && this.scanner.preview() && this.scanner.kind().same(tokenDot);
             this.scanner.restore(saved);
-            if (path) return this.path(depth);
+            if (path) {return this.path(depth);}
         }
         return this.alternatives(depth, scanner => argumentForm(scanner));
     }
 
     private path(this: mut<TypeParser>, depth: uint32): boolean {
-        if (!this.reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
+        if (!this.reports.admitNodes(chargeType, 1, this.scanner.span())) {return false;}
         this.events.text(valueNameRole, this.scanner.span(), this.scanner.decodedName());
-        if (!this.next()) return false;
+        if (!this.next()) {return false;}
         let level = depth;
         while (this.scanner.kind().same(tokenDot)) {
             level += 1;
             if (!this.reports.checkDepth(chargeType, level, this.scanner.span())
-                || !selection(this.scanner, this.events, this.reports)) return false;
+                || !selection(this.scanner, this.events, this.reports)) {return false;}
         }
         return true;
     }
@@ -353,17 +353,17 @@ class TypeParser {
     private alternatives(this: mut<TypeParser>, depth: uint32, read: AtomReader): boolean {
         const beginning = new Beginning(this.events.count(), this.scanner.start());
         const union = this.scanner.kind().same(tokenPipe);
-        if (union && (!this.reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.next())) return false;
+        if (union && (!this.reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.next())) {return false;}
         return this.arms(beginning, depth, read, union);
     }
 
     private qualify(this: mut<TypeParser>, first: uint32, start: uint32): boolean {
-        if (!this.reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
+        if (!this.reports.admitNodes(chargeType, 1, this.scanner.span())) {return false;}
         while (this.scanner.kind().same(tokenAmp)) {
-            if (!this.next() || !this.reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
-            if (!this.nameStart()) return false;
+            if (!this.next() || !this.reports.admitNodes(chargeType, 1, this.scanner.span())) {return false;}
+            if (!this.nameStart()) {return false;}
             const name = readPointedName(this.scanner, this.reports, this.production);
-            if (name === null) return false;
+            if (name === null) {return false;}
             this.events.text(typeHeadName, name.span, name.text);
         }
         const data = qualifiedType(new Children(this.events, first));
@@ -380,14 +380,14 @@ class TypeParser {
             const head = this.scanner.span();
             const primitive = read(this.scanner);
             const sized = !is<StaticAtom | Negative>(primitive);
-            if (!this.atom(depth, primitive) || (sized && !this.extents(depth, null))) return false;
+            if (!this.atom(depth, primitive) || (sized && !this.extents(depth, null))) {return false;}
             if (union && is<FunctionType>(this.events.at(this.events.count() - 1).data)) {
                 this.reports.report(Finding.difference(issueSYN03, head, null, "Type", "LParen"));
                 return false;
             }
-            if (sized && this.scanner.kind().same(tokenAmp) && !this.qualify(first, head.start())) return false;
-            if (!this.scanner.kind().same(tokenPipe)) break;
-            if (!this.reports.admitNodes(chargeType, union ? 1 : 2, this.scanner.span()) || !this.next()) return false;
+            if (sized && this.scanner.kind().same(tokenAmp) && !this.qualify(first, head.start())) {return false;}
+            if (!this.scanner.kind().same(tokenPipe)) {break;}
+            if (!this.reports.admitNodes(chargeType, union ? 1 : 2, this.scanner.span()) || !this.next()) {return false;}
             union = true;
         }
         if (union) {
@@ -432,30 +432,30 @@ export function readBound(scanner: mut<Scanner>, events: mut<Completions>, repor
 export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, defaults: boolean, reports: mut<Reports>): boolean {
     const start = scanner.start();
     const first = events.count();
-    if (!reports.enter(chargeType, 0, scanner.span()) || !scanner.scan(reports)) return false;
+    if (!reports.enter(chargeType, 0, scanner.span()) || !scanner.scan(reports)) {return false;}
     while (true) {
         const name = scanner.span();
         if (builtin(scanner) !== null) {
-            if (reports.report(Finding.expectedName(issueSYN05, name, null, "BindingName", scanner.spelling()))) scanner.scan(reports);
+            if (reports.report(Finding.expectedName(issueSYN05, name, null, "BindingName", scanner.spelling()))) {scanner.scan(reports);}
             return false;
         }
-        if (!reports.admitNodes(chargeType, 2, name) || !binding(scanner, events, reports)) return false;
+        if (!reports.admitNodes(chargeType, 2, name) || !binding(scanner, events, reports)) {return false;}
         const parameter = events.count() - 1;
         if (keyword(scanner, "extends")) {
-            if (!scanner.scan(reports)) return false;
+            if (!scanner.scan(reports)) {return false;}
             let parser = new TypeParser(scanner, events, reports, "Bound", "Type");
-            if (!parser.bounds(1)) return false;
+            if (!parser.bounds(1)) {return false;}
         }
         const defaulted = defaults && scanner.kind().same(tokenAssign);
-        if (defaulted && (!scanner.scan(reports) || !readTypeArgument(scanner, events, reports, 1))) return false;
+        if (defaulted && (!scanner.scan(reports) || !readTypeArgument(scanner, events, reports, 1))) {return false;}
         const end = events.lastEnd();
         const data = typeParameter(new Children(events, parameter), defaulted);
         events.close(data, scanner.range(name.start(), end), parameter);
-        if (!scanner.kind().same(tokenComma)) break;
-        if (!scanner.scan(reports)) return false;
-        if (scanner.kind().same(tokenGreater)) break;
+        if (!scanner.kind().same(tokenComma)) {break;}
+        if (!scanner.scan(reports)) {return false;}
+        if (scanner.kind().same(tokenGreater)) {break;}
     }
-    if (!scanner.kind().same(tokenGreater)) return failure(scanner, reports, "Greater", "Parameters");
+    if (!scanner.kind().same(tokenGreater)) {return failure(scanner, reports, "Greater", "Parameters");}
     const data = sequence(new Children(events, first), sequenceTypeParameters);
     events.close(data, scanner.range(start, scanner.end()), first);
     return scanner.scan(reports);

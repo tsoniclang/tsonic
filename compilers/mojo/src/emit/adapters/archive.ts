@@ -38,7 +38,7 @@ function argumentsOf(link: mut<Link>, id: ExternalId, names: IdList<Expression>,
     for (let i: uint32 = 0; i < names.count(); i += 1) {
         const value = names.at(i);
         const slot = rowAt(link.program.external(id).rules.inputs.parameters, i).byteCount;
-        if (slot === null) inputs.append(value);
+        if (slot === null) {inputs.append(value);}
         else {
             body.append(checkLength(link, value, names.at(slot)));
             // Span.as_ref preserves the loan. The callee may touch only the checked range, never an empty one.
@@ -75,8 +75,8 @@ function adapter(link: mut<Link>, id: ExternalId, symbol: string): Id<Binding> {
     let statements = new IdList<Statement>();
     const inputs = argumentsOf(link, id, names, statements);
     const call = invocation(link, symbol, result, inputs);
-    if (empty) statements.append(link.tree.addStatement(new Evaluate(call, true)));
-    else statements.append(link.tree.addStatement(new Return(call)));
+    if (empty) {statements.append(link.tree.addStatement(new Evaluate(call, true)));}
+    else {statements.append(link.tree.addStatement(new Return(call)));}
     const body = link.tree.block(statements);
     const form = link.tree.parameters.run(parameters);
     const name = link.tree.bindings.add(new Binding(concat("archive_call_", decimal(id.position))));

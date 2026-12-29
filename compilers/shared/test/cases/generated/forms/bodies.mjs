@@ -25,7 +25,7 @@ class Block {
 
     add(...parts) { this.parts.push(...parts); }
 
-    forget(name) { for (const list of [this.writes, this.reads, this.here]) if (list.includes(name)) list.splice(list.indexOf(name), 1); }
+    forget(name) { for (const list of [this.writes, this.reads, this.here]) {if (list.includes(name)) {list.splice(list.indexOf(name), 1);}} }
 }
 
 // A row makes a statement for the numbers from `first` to `last` if the block allows it. The first row that fits is taken.
@@ -83,7 +83,7 @@ export class Body {
             this.budget -= 1;
             const kind = this.random.below(34), number = this.random.below(90) + 10;
             const [, , , form] = rows.find(([first, last, fits]) => first <= kind && kind <= last && fits(block, this));
-            if (this[form](block, number) === "ends") break;
+            if (this[form](block, number) === "ends") {break;}
         }
         return block.parts;
     }
@@ -105,7 +105,7 @@ export class Body {
     variable(block) {
         const name = this.name();
         block.add(`let ${name}: ⟨T⟩ = make();`);
-        for (const list of [block.reads, block.writes, block.here]) list.push(name);
+        for (const list of [block.reads, block.writes, block.here]) {list.push(name);}
     }
 
     write(block) { block.add(`${this.random.of(block.writes)} = make();`); }
@@ -142,13 +142,13 @@ export class Body {
     protected(block, number) {
         const name = this.name(), form = this.random.below(4);
         block.add("try {", ...this.inner(block), "}");
-        if (form !== 3) block.add(`catch (${name}) { note(${number});`, ...this.perhaps(block), "}");
-        if (form >= 2) block.add(`finally { note(${number + 1});`, ...this.perhaps(block, { loop: false }), "}");
+        if (form !== 3) {block.add(`catch (${name}) { note(${number});`, ...this.perhaps(block), "}");}
+        if (form >= 2) {block.add(`finally { note(${number + 1});`, ...this.perhaps(block, { loop: false }), "}");}
     }
 
     branch(block) {
         block.add("if (flip()) {", ...this.inner(block), "}");
-        if (this.random.below(2)) block.add("else {", ...this.inner(block), "}");
+        if (this.random.below(2)) {block.add("else {", ...this.inner(block), "}");}
     }
 
     loop(block) {
@@ -173,7 +173,7 @@ export class Body {
 
     ask(block, number) {
         const on = this.random.of(block.reads);
-        if (!this.copyable) return block.add(`if (${on}.len() > 0) probe<⟨T⟩>(${on}[0]);`);
+        if (!this.copyable) {return block.add(`if (${on}.len() > 0) probe<⟨T⟩>(${on}[0]);`);}
         const id = this.random.below(2) === 1, without = { without: on };
         const yes = [id ? `note(${on}.id);` : "note(44);", ...this.perhaps(block, without)];
         const no = this.random.below(2) ? this.inner(block, without) : id ? [`note(${number});`] : [];
@@ -186,9 +186,9 @@ export class Body {
         const [arg, value] = way === 0 ? ["⟨U⟩", "make()"] : !this.copyable ? ["⟨T⟩", "[make()]"]
             : way === 1 ? ["(⟨T⟩ | null)", "make()"] : ["Box<⟨T⟩>", "new Box<⟨T⟩>(make())"];
         const type = way === 0 ? "⟨T⟩" : this.copyable ? arg : `${arg}[]`;
-        if (this.kind !== "plain") return this.handOver(block, name, { call: callee, arg }, type, value, way);
-        if (way === 0) block.add("note(", { call: callee, arg }, "(x, make));");
-        else block.add(`let ${name}: ${type}[] = [${value}]; note(`, { call: callee, arg }, `(${name}, (): origins<${type}, never> => ${value}));`);
+        if (this.kind !== "plain") {return this.handOver(block, name, { call: callee, arg }, type, value, way);}
+        if (way === 0) {block.add("note(", { call: callee, arg }, "(x, make));");}
+        else {block.add(`let ${name}: ${type}[] = [${value}]; note(`, { call: callee, arg }, `(${name}, (): origins<${type}, never> => ${value}));`);}
     }
 
     // The same for a task or a sequence, which owns its inputs.
@@ -208,8 +208,8 @@ export class Body {
         if (this.kind === "sequence") {
             const use = this.random.of(["if (flip()) break;", "", `yield ${name};`, "break;"]);
             block.add(`for (const ${name} of `, callee, `${inputs}) { note(${name}); ${use} } }`);
-        } else if (this.random.below(4)) block.add(`const ${name} = await `, callee, `${inputs}; note(${name}); }`);
-        else block.add(`const ${name} = `, callee, `${inputs}; ${this.random.of(["await none();", "", "await none(); await none();"])}${this.fixture.await(name)} }`);
+        } else if (this.random.below(4)) {block.add(`const ${name} = await `, callee, `${inputs}; note(${name}); }`);}
+        else {block.add(`const ${name} = `, callee, `${inputs}; ${this.random.of(["await none();", "", "await none(); await none();"])}${this.fixture.await(name)} }`);}
     }
 
     closures(block, number) {
@@ -251,8 +251,8 @@ export class Body {
 
     other(block, number) {
         const suspends = this.kind !== "plain" && this.random.below(3) > 0;
-        if (!suspends) block.add(`note(${number});`);
-        else if (this.kind === "sequence") block.add(`yield ${number};`);
-        else block.add(this.random.below(4) ? "await none();" : "try { await fails(flip()); } catch (e) { note(21); }");
+        if (!suspends) {block.add(`note(${number});`);}
+        else if (this.kind === "sequence") {block.add(`yield ${number};`);}
+        else {block.add(this.random.below(4) ? "await none();" : "try { await fails(flip()); } catch (e) { note(21); }");}
     }
 }

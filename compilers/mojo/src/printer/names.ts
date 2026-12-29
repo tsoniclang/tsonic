@@ -40,13 +40,13 @@ export class Names {
 
     // The names of Mojo that a binding of the module can hide get another one. The definitions of the module have theirs already.
     reserve(this: mut<Names>, bindings: Rows<Binding>): void {
-        for (let position: uint32 = 0; position < bindings.count(); position += 1) this.hide(bindings.row(position).wanted);
+        for (let position: uint32 = 0; position < bindings.count(); position += 1) {this.hide(bindings.row(position).wanted);}
     }
 
     private hide(this: mut<Names>, wanted: string | null): void {
-        if (wanted === null || !intrinsicName(wanted)) return;
+        if (wanted === null || !intrinsicName(wanted)) {return;}
         const word = this.word(wanted);
-        if (this.place(word) !== null) return;
+        if (this.place(word) !== null) {return;}
         const alias = this.free(wanted, word);
         this.taken.replace(alias, 1);
         this.hidden.append(word);
@@ -56,17 +56,17 @@ export class Names {
 
     private place(word: uint32): uint32 | null {
         for (let position: uint32 = 0; position < this.hidden.count(); position += 1) {
-            if (this.hidden.at(position) === word) return position;
+            if (this.hidden.at(position) === word) {return position;}
         }
         return null;
     }
 
     // How the module writes a name of Mojo.
     intrinsic(this: mut<Names>, name: string): string {
-        if (this.hidden.count() === 0) return name;
+        if (this.hidden.count() === 0) {return name;}
         const word = this.words.lookup(name);
         const place = word === null ? null : this.place(word);
-        if (place === null) return name;
+        if (place === null) {return name;}
         this.used.replace(place, 1);
         return this.words.key(this.aliases.at(place));
     }
@@ -97,7 +97,7 @@ export class Names {
 
     private word(this: mut<Names>, text: string): uint32 {
         const word = this.words.intern(text);
-        if (word === null) throw new Error("Too many names in one module");
+        if (word === null) {throw new Error("Too many names in one module");}
         if (word === this.taken.count()) {
             this.taken.append(0);
             this.next.append(1);
@@ -136,7 +136,7 @@ export class Names {
 
     of(id: Id<Binding>): string {
         const word = this.given.at(id.position);
-        if (word === 0) throw new Error("Binding used outside its scope");
+        if (word === 0) {throw new Error("Binding used outside its scope");}
         return this.words.key(word - 1);
     }
 }

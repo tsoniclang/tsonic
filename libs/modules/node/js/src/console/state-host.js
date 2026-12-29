@@ -11,7 +11,7 @@ export class ConsoleState {
 
     start(label) { return this.#times.get(label) ?? null; }
     setStart(label, value) {
-        if (value === null) this.#times.delete(label);
-        else this.#times.set(label, value);
+        if (value === null) {this.#times.delete(label);}
+        else {this.#times.set(label, value);}
     }
 }

@@ -20,13 +20,13 @@ class Context {
 function mapped(item: Statement): boolean {
     if (is<Assign>(item)) {
         const value: borrow<Expression> = item.value;
-        if (is<Literal | TextLiteral | DefaultValue>(value)) return false;
-        if (is<Reference>(value)) return value.fields.count !== 0 || value.materialize !== null || value.arm !== null;
+        if (is<Literal | TextLiteral | DefaultValue>(value)) {return false;}
+        if (is<Reference>(value)) {return value.fields.count !== 0 || value.materialize !== null || value.arm !== null;}
         return true;
     }
-    if (is<If>(item)) return !is<Condition>(item.test);
-    if (is<Loop>(item)) return item.test !== null || item.counter !== null;
-    if (is<Switch>(item)) return true;
+    if (is<If>(item)) {return !is<Condition>(item.test);}
+    if (is<Loop>(item)) {return item.test !== null || item.counter !== null;}
+    if (is<Switch>(item)) {return true;}
     return is<ReleaseValue | Extend | Raise | Wait | RequestItem | Background | Park | ReceiveItem>(item);
 }
 
@@ -43,16 +43,16 @@ class Mapping {
         const site = this.site;
         if (site !== null && mapped(item)) {
             if (site.hidden) {
-                if (!site.path.isEmpty) lines.add(`// source ${site.line} ${quoted(site.path)}`);
-                if (this.next !== 0 || this.path !== "") lines.add("#line hidden");
+                if (!site.path.isEmpty) {lines.add(`// source ${site.line} ${quoted(site.path)}`);}
+                if (this.next !== 0 || this.path !== "") {lines.add("#line hidden");}
                 this.path = "";
             } else if (site.path !== this.path) {
                 lines.add(`#line ${site.line} "${site.path}"`);
                 this.path = site.path;
-            } else if (site.line !== this.next) lines.add(`#line ${site.line}`);
+            } else if (site.line !== this.next) {lines.add(`#line ${site.line}`);}
             this.next = site.hidden ? 0 : site.line;
         }
-        if (this.next !== 0) this.next += 1;
+        if (this.next !== 0) {this.next += 1;}
     }
 }
 
@@ -66,7 +66,7 @@ export function control(symbols: Symbols, lines: mut<string[]>, row: Routine, in
             lines.add(`            case ${number}U:`);
         }
         node(cx, lines, map, index, indent);
-        if (steps) lines.add("                break;");
+        if (steps) {lines.add("                break;");}
         number += 1;
     }
 }
@@ -74,7 +74,7 @@ export function control(symbols: Symbols, lines: mut<string[]>, row: Routine, in
 function block(cx: Context, lines: mut<string[]>, map: mut<Mapping>, id: uint32, at: string): void {
     const save = map.site;
     map.next = 0;
-    for (const index of cx.row.blocks[id].nodes) node(cx, lines, map, index, at);
+    for (const index of cx.row.blocks[id].nodes) {node(cx, lines, map, index, at);}
     map.site = save;
     map.next = 0;
 }
@@ -88,21 +88,21 @@ function node(cx: Context, lines: mut<string[]>, map: mut<Mapping>, index: uint3
         !row.blocks[item.other].work) { block(cx, lines, map, item.body, at); return; }
     if (is<Loop>(item)) { loop(cx, lines, map, item, at); return; }
     if (is<Switch>(item)) { cases(cx, lines, map, item, at); return; }
-    if (is<Wait>(item) && row.omitted.has(item.task)) return;
+    if (is<Wait>(item) && row.omitted.has(item.task)) {return;}
     const wait = row.readyPairs.get(index);
     if (wait !== null) {
         const end: borrow<Statement> = row.nodes[wait];
-        if (!is<Assign>(item) || !is<Invoke>(item.value) || !is<Wait>(end)) throw new Error("Missing direct wait");
+        if (!is<Assign>(item) || !is<Invoke>(item.value) || !is<Wait>(end)) {throw new Error("Missing direct wait");}
         map.write(lines, item);
         const target = end.result;
         const left = target === null ? "" : `${cx.symbols.slots[target]} = `;
         lines.add(at + left + invocation(cx.symbols, item.value, "Ready") + ";");
         return;
     }
-    if (is<Assign>(item) && !item.returning && item.target !== null && !item.target.constant && row.omitted.has(item.target.slot)) return;
+    if (is<Assign>(item) && !item.returning && item.target !== null && !item.target.constant && row.omitted.has(item.target.slot)) {return;}
     // A local handler stops CLR filter search until the replacing finally has run.
     const isolate = is<Try>(item) && item.handler === null && row.blocks[item.other].replacesFailure;
-    if (isolate) lines.add(at + "try {");
+    if (isolate) {lines.add(at + "try {");}
     const code = statement(cx.symbols, row, item, map.callback);
     if (!code.isEmpty) {
         map.write(lines, item);
@@ -115,9 +115,9 @@ function node(cx: Context, lines: mut<string[]>, map: mut<Mapping>, index: uint3
             block(cx, lines, map, item.no, at + "    ");
         }
         lines.add(at + "}");
-    } else if (is<Try | Storage | Guard>(item)) region(cx, lines, map, item, at);
-    else if (is<Wait | Park | RequestItem | Round>(item)) suspension(cx, lines, map, item, at);
-    if (isolate) lines.add(at + "} catch { throw; }");
+    } else if (is<Try | Storage | Guard>(item)) {region(cx, lines, map, item, at);}
+    else if (is<Wait | Park | RequestItem | Round>(item)) {suspension(cx, lines, map, item, at);}
+    if (isolate) {lines.add(at + "} catch { throw; }");}
 }
 
 function region(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Try | Storage | Guard, at: string): void {
@@ -125,7 +125,7 @@ function region(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Try 
     block(cx, lines, map, item.body, inner);
     if (is<Storage>(item)) {
         let end = "} finally {";
-        for (const slot of item.slots) end += ` ${cx.symbols.slots[slot]}.End();`;
+        for (const slot of item.slots) {end += ` ${cx.symbols.slots[slot]}.End();`;}
         lines.add(at + end + " }");
         return;
     }
@@ -136,7 +136,7 @@ function region(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Try 
         const caught = cx.waits ? `global::System.Exception e${id}) when (e${id} is ${fault} or ${cx.symbols.support("Closed")}` : `${fault} e${id}`;
         lines.add(at + `} catch (${caught}) { pending${id} = e${id}; }` + finish);
         block(cx, lines, map, item.finalizer, at);
-        if (!cx.row.blocks[item.finalizer].terminal) lines.add(at + `if (pending${id} != null) throw pending${id};`);
+        if (!cx.row.blocks[item.finalizer].terminal) {lines.add(at + `if (pending${id} != null) throw pending${id};`);}
         return;
     }
     const slot = item.handler;
@@ -147,7 +147,7 @@ function region(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Try 
     } else if (id !== null) {
         const failed = cx.waits ? `!done${id} && interrupted${id} == Interrupted` : `!done${id}`;
         lines.add(at + `done${id} = true; } finally { if (${failed}) {`);
-    } else lines.add(at + "} finally {");
+    } else {lines.add(at + "} finally {");}
     block(cx, lines, map, item.other, inner);
     lines.add(at + (id !== null ? "} }" : "}"));
 }
@@ -156,17 +156,17 @@ function suspension(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: 
     if (is<Round>(item)) {
         map.callback = item.walk;
         block(cx, lines, map, item.body, item.walk ? at + "    " : at);
-        if (item.walk) lines.add(at + "return true; }");
+        if (item.walk) {lines.add(at + "return true; }");}
         map.callback = false;
         return;
     }
-    if (is<Park>(item) && cx.row.directIterator) return;
+    if (is<Park>(item) && cx.row.directIterator) {return;}
     const closed = is<Wait>(item) ? item.closed : is<Park>(item) ? item.closed : item.closed;
-    if (closed === null) return;
-    if (!is<Park>(item)) lines.add(at + leaveWait);
+    if (closed === null) {return;}
+    if (!is<Park>(item)) {lines.add(at + leaveWait);}
     block(cx, lines, map, closed, at + "    ");
-    if (is<Park>(item) && cx.row.iterator) lines.add(at + (item.item === null ? "yield break; }" : "} }"));
-    else lines.add(at + "} } }");
+    if (is<Park>(item) && cx.row.iterator) {lines.add(at + (item.item === null ? "yield break; }" : "} }"));}
+    else {lines.add(at + "} } }");}
 }
 
 function loop(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Loop, at: string): void {
@@ -176,26 +176,26 @@ function loop(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Loop, 
     const restore = `Interrupted = closingLoop${mark};`;
     const condition: borrow<Expression | null> = item.test;
     const test = condition === null ? "true" : expression(cx.symbols, condition, "");
-    if (cx.waits) lines.add(at + `bool closingLoop${mark} = Interrupted;`);
-    if (labels.has(label + "test")) lines.add(at + label + "test: ;");
+    if (cx.waits) {lines.add(at + `bool closingLoop${mark} = Interrupted;`);}
+    if (labels.has(label + "test")) {lines.add(at + label + "test: ;");}
     const inner = at + "    ";
     const counter = item.counter;
-    if (cx.waits || labels.has(label + "test")) map.next = 0;
-    if (!item.after) map.write(lines, item);
+    if (cx.waits || labels.has(label + "test")) {map.next = 0;}
+    if (!item.after) {map.write(lines, item);}
     if (counter !== null) {
         const slot = counter.source;
         const limit = extent(cx.symbols, slot);
         lines.add(at + `for (uint scan${slot} = 0, extent${slot} = ${limit}; scan${slot} < extent${slot};) {`);
         lines.add(inner + `${cx.symbols.slots[counter.result]} = scan${slot}++;`);
-    } else lines.add(at + (item.after ? "do {" : `while (${test}) {`));
+    } else {lines.add(at + (item.after ? "do {" : `while (${test}) {`));}
     block(cx, lines, map, item.body, inner);
-    if (labels.has(label + "step")) lines.add(inner + label + "step: ;");
-    if (cx.waits) lines.add(inner + restore);
+    if (labels.has(label + "step")) {lines.add(inner + label + "step: ;");}
+    if (cx.waits) {lines.add(inner + restore);}
     block(cx, lines, map, item.step, inner);
-    if (item.after) map.write(lines, item);
+    if (item.after) {map.write(lines, item);}
     lines.add(at + (item.after ? `} while (${test});` : "}"));
-    if (labels.has(label + "done")) lines.add(at + label + "done: ;");
-    if (cx.waits) lines.add(at + restore);
+    if (labels.has(label + "done")) {lines.add(at + label + "done: ;");}
+    if (cx.waits) {lines.add(at + restore);}
     map.next = 0;
 }
 
@@ -209,13 +209,13 @@ function cases(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Switc
         const pattern = arm.key.type.wideInteger() ? `var ${cx.symbols.patternLocal} when ${cx.symbols.patternLocal} == ${key}` : key;
         lines.add(at + `    case ${pattern}: {`);
         block(cx, lines, map, arm.body, at + "        ");
-        if (!cx.row.blocks[arm.body].terminal) lines.add(at + "        break;");
+        if (!cx.row.blocks[arm.body].terminal) {lines.add(at + "        break;");}
         lines.add(at + "    }");
     }
     if (cx.row.blocks[item.otherwise].work) {
         lines.add(at + "    default: {");
         block(cx, lines, map, item.otherwise, at + "        ");
-        if (!cx.row.blocks[item.otherwise].terminal) lines.add(at + "        break;");
+        if (!cx.row.blocks[item.otherwise].terminal) {lines.add(at + "        break;");}
         lines.add(at + "    }");
     }
     lines.add(at + "}");

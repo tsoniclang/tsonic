@@ -14,19 +14,19 @@ type Engine = Deflate | Inflate | ZstdReader | ZstdWriter | BrotliReader | Brotl
 function engine(settings: Coding, dictionary: owned<uint8[] | null>, members: boolean, strict: boolean): Engine {
     const method = settings.method;
     if (method === "brotliDecompress" || method === "brotliCompress") {
-        if (dictionary !== null) throw new Error("ERR_INVALID_ARG_VALUE: Unsupported Brotli dictionary");
-        if (method === "brotliCompress") return new BrotliWriter(settings.level, settings.windowBits, settings.mode);
+        if (dictionary !== null) {throw new Error("ERR_INVALID_ARG_VALUE: Unsupported Brotli dictionary");}
+        if (method === "brotliCompress") {return new BrotliWriter(settings.level, settings.windowBits, settings.mode);}
         return new BrotliReader();
     }
     if (method === "zstdCompress" || method === "zstdDecompress") {
-        if (dictionary !== null) throw new Error("ERR_INVALID_ARG_VALUE: Unsupported Zstandard dictionary");
-        if (method === "zstdCompress") return new ZstdWriter(settings.level);
+        if (dictionary !== null) {throw new Error("ERR_INVALID_ARG_VALUE: Unsupported Zstandard dictionary");}
+        if (method === "zstdCompress") {return new ZstdWriter(settings.level);}
         return new ZstdReader();
     }
     if (method === "inflate" || method === "inflateRaw" || method === "gunzip" || method === "unzip") {
         return new Inflate(settings, move(dictionary), members, strict);
     }
-    if (method === "deflate" || method === "deflateRaw" || method === "gzip") return new Deflate(settings, dictionary);
+    if (method === "deflate" || method === "deflateRaw" || method === "gzip") {return new Deflate(settings, dictionary);}
     throw new Error("ERR_INVALID_ARG_VALUE: The compression method is not supported");
 }
 
@@ -49,20 +49,20 @@ export class Codec {
 
     private pull(this: mut<Codec>): uint8[] {
         const flush = this.input.final() ? this.delivery.finish : this.delivery.flush;
-        if (is<BrotliWriter>(this.engine)) return this.engine.pull(this.input, this.delivery.chunk, flush);
-        if (is<BrotliReader>(this.engine)) return this.engine.pull(this.input, this.delivery.chunk, flush);
-        if (is<ZstdWriter>(this.engine)) return this.engine.pull(this.input, this.delivery.chunk, flush);
-        if (is<ZstdReader>(this.engine)) return this.engine.pull(this.input, this.delivery.chunk, flush);
-        if (is<Inflate>(this.engine)) return this.engine.pull(this.input, this.delivery.chunk, flush);
+        if (is<BrotliWriter>(this.engine)) {return this.engine.pull(this.input, this.delivery.chunk, flush);}
+        if (is<BrotliReader>(this.engine)) {return this.engine.pull(this.input, this.delivery.chunk, flush);}
+        if (is<ZstdWriter>(this.engine)) {return this.engine.pull(this.input, this.delivery.chunk, flush);}
+        if (is<ZstdReader>(this.engine)) {return this.engine.pull(this.input, this.delivery.chunk, flush);}
+        if (is<Inflate>(this.engine)) {return this.engine.pull(this.input, this.delivery.chunk, flush);}
         return this.engine.pull(this.input, this.delivery.chunk, flush);
     }
 
     next(this: mut<Codec>): uint8[] | null {
-        if (!this.input.ready()) return null;
+        if (!this.input.ready()) {return null;}
         try {
             const bytes = this.pull();
-            if (bytes.len() !== 0) return move(bytes);
-            if (this.input.ready()) throw new Error("Compression made no progress");
+            if (bytes.len() !== 0) {return move(bytes);}
+            if (this.input.ready()) {throw new Error("Compression made no progress");}
             return null;
         } catch (error) {
             this.input.fail(error.message);
@@ -75,12 +75,12 @@ export class Codec {
         let result: uint8[] = [];
         while (true) {
             const output = this.next();
-            if (output === null) return move(result);
+            if (output === null) {return move(result);}
             if (output.len() > this.delivery.maximum - result.len()) {
                 throw new Error("ERR_BUFFER_TOO_LARGE: The buffer exceeds maxOutputLength");
             }
-            if (result.len() === 0) result = move(output);
-            else for (const byte of output) result.push(byte);
+            if (result.len() === 0) {result = move(output);}
+            else {for (const byte of output) {result.push(byte);}}
         }
     }
 
@@ -113,6 +113,6 @@ function advance(state: owned<Codec>): Codec {
 
 export function step(state: owned<Codec>, data: owned<uint8[] | null>, final: boolean): Task<Codec> {
     let codec = move(state);
-    if (data !== null) codec.put(move(data), final);
+    if (data !== null) {codec.put(move(data), final);}
     return pooled<Codec>(() => advance(move(codec)));
 }

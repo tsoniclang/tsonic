@@ -32,7 +32,7 @@ import { answerKey, answers, available, deliver, external, local, nextKey, optio
 export function driven(link: Link, index: uint32): boolean {
     const row = link.names.frames.row(index);
     const driver = link.names.driver;
-    if (driver !== null && driver.waiting && row.body === driver.main.position) return false;
+    if (driver !== null && driver.waiting && row.body === driver.main.position) {return false;}
     return link.names.functions.mixed && link.program.types.kind(row.result).same(kindTask);
 }
 
@@ -124,7 +124,7 @@ export function takeValue(link: mut<Link>, result: TypeId, loop: ExpressionId, k
 
 function discard(link: mut<Link>, result: TypeId, loop: ExpressionId, key: ExpressionId, kind: ExpressionId, body: mut<IdList<Statement>>): void {
     const inner = link.program.types.argument(result, 0);
-    if (link.program.types.kind(inner).same(kindVoid)) return;
+    if (link.program.types.kind(inner).same(kindVoid)) {return;}
     const tag = integer(link.tree, result.position + 1);
     const test = binary(link.tree, operatorEqual, kind, tag);
     let drop = new IdList<Statement>();
@@ -137,20 +137,20 @@ function discard(link: mut<Link>, result: TypeId, loop: ExpressionId, key: Expre
 export function discardValue(link: mut<Link>, loop: ExpressionId, key: ExpressionId, kind: ExpressionId, body: mut<IdList<Statement>>): void {
     let seen = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < link.names.frames.count(); i += 1) {
-        if (driven(link, i)) seen.append(link.names.frames.row(i).result);
+        if (driven(link, i)) {seen.append(link.names.frames.row(i).result);}
     }
-    for (let i: uint32 = 0; i < link.names.functions.workers.count(); i += 1) seen.append(link.names.functions.workers.at(i));
+    for (let i: uint32 = 0; i < link.names.functions.workers.count(); i += 1) {seen.append(link.names.functions.workers.at(i));}
     for (let i: uint32 = 0; i < seen.count(); i += 1) {
         const result = seen.at(i);
         let first = true;
-        for (let j: uint32 = 0; j < i; j += 1) if (seen.at(j).same(result)) first = false;
-        if (first) discard(link, result, loop, key, kind, body);
+        for (let j: uint32 = 0; j < i; j += 1) {if (seen.at(j).same(result)) {first = false;}}
+        if (first) {discard(link, result, loop, key, kind, body);}
     }
 }
 
 export function enter(link: mut<Link>, loop: ExpressionId, key: ExpressionId, offset: uint32): ExpressionId {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) throw new Error("A coroutine needs the executor");
+    if (plan === null) {throw new Error("A coroutine needs the executor");}
     const poll = plan.resumeType;
     const close = plan.endType;
     const id = plan.enter;
@@ -257,7 +257,7 @@ function drive(link: mut<Link>, index: uint32): void {
     const again = negated(link.tree, first);
     let register = new IdList<Statement>();
     watch(link, loop, frame, register);
-    if (register.count() !== 0) when(link, pause, again, register);
+    if (register.count() !== 0) {when(link, pause, again, register);}
     park(link, loop, index, key, owner, pause);
     done(link, pause, false);
     const success = link.tree.block(complete);
@@ -362,7 +362,7 @@ export function backgroundTask(link: mut<Link>, loop: ExpressionId, task: Expres
 // synchronous failure edge. Offer admission failures on this thread.
 export function transferBackground(link: mut<Link>, loop: ExpressionId, task: ExpressionId): Statement {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
-    if (plan === null) throw new Error("Missing background executor");
+    if (plan === null) {throw new Error("Missing background executor");}
     const id = plan.uncaught;
     let body = new IdList<Statement>();
     const submit = backgroundTask(link, loop, task);
@@ -466,7 +466,7 @@ function driveBackground(link: mut<Link>): void {
 
 export function writeMixed(link: mut<Link>): void {
     for (let i: uint32 = 0; i < link.names.frames.count(); i += 1) {
-        if (!driven(link, i)) continue;
+        if (!driven(link, i)) {continue;}
         drive(link, i);
         start(link, i);
     }

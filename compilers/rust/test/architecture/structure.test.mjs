@@ -13,7 +13,7 @@ const [{ checkStructure, checkFunctions, inspect }, { unused }] = await Promise.
 const folders = ["src", "runtime", "reader", "build", "host", "command", "test"];
 
 async function filesOf(folder) {
-    if (!existsSync(folder)) return [];
+    if (!existsSync(folder)) {return [];}
     const rows = await readdir(folder, { recursive: true, withFileTypes: true });
     return rows.filter(row => row.isFile() && !(folder === "runtime" && row.parentPath === "runtime" && row.name === "Cargo.lock")).map(row => (row.parentPath + "/" + row.name).replaceAll("\\", "/"));
 }
@@ -22,14 +22,14 @@ async function filesOf(folder) {
 function anchor(title) { return title.trim().toLowerCase().replace(/[^\w\- ]/g, "").replaceAll(" ", "-"); }
 
 function countLines(text) {
-    if (text === "") return 0;
+    if (text === "") {return 0;}
     const breaks = text.split("\n").length - 1;
     return breaks + (text.endsWith("\n") ? 0 : 1);
 }
 
 test("a folder imports only from earlier ones, and nothing is declared without a use", async () => {
     const files = new Map();
-    for (const path of await filesOf("src")) if (path.endsWith(".ts")) files.set(path.slice(4), await readFile(path, "utf8"));
+    for (const path of await filesOf("src")) {if (path.endsWith(".ts")) {files.set(path.slice(4), await readFile(path, "utf8"));}}
     checkStructure(rules, files);
     checkAccess(files, rules.choices);
     assert.deepEqual(unused(files), []);
@@ -61,7 +61,7 @@ test("the access rules distinguish safe arguments, raw projections and numeric c
         ["operations/call", "new Routine(a, b, c, d, new Convention(false, false, true))", /Convention/],
         ["values/arm", 'new expr.VerifiedAccess(at)', /VerifiedAccess/],
         ["values/place", 'out.text("unsafe { &raw mut x }")', /pointer spelling/],
-    ]) assert.throws(() => check(file, source), reason);
+    ]) {assert.throws(() => check(file, source), reason);}
 });
 
 test("a registered label owner must actually declare the choice", () => {
@@ -78,10 +78,10 @@ test("the Rust writer and its public declarations use only the published program
     const sources = new Map();
     await target.extend((path, bytes) => sources.set(path, bytes.toString()), () => {});
     for (const file of [...await filesOf("build"), ...await filesOf("command")]) {
-        if (file.endsWith(".ts")) sources.set(file, await readFile(file, "utf8"));
+        if (file.endsWith(".ts")) {sources.set(file, await readFile(file, "utf8"));}
     }
     assert.ok(sources.has(target.target) && sources.has("build/target.d.ts") && sources.has("command/links.ts"));
-    for (const contract of target.contracts) assert.ok(sources.has(contract.source));
+    for (const contract of target.contracts) {assert.ok(sources.has(contract.source));}
     checkTargetReads(sources);
 });
 
@@ -106,15 +106,15 @@ test("the files are the ones in the design", async () => {
 test("every link of the designs leads somewhere", async () => {
     const pages = ["README.md", ...[...await filesOf("docs"), ...await filesOf("design")].filter(path => path.endsWith(".md"))];
     const titles = new Map();
-    for (const page of pages) titles.set(page, new Set([...(await readFile(page, "utf8")).matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))));
+    for (const page of pages) {titles.set(page, new Set([...(await readFile(page, "utf8")).matchAll(/^#+ (.*)$/gm)].map(([, title]) => anchor(title))));}
     const wrong = [];
-    for (const page of pages) for (const [, link] of (await readFile(page, "utf8")).matchAll(/\]\(([^)\s]*(?:\.md|#)[^)\s]*)\)/g)) {
-        if (link.startsWith("https:")) continue;
+    for (const page of pages) {for (const [, link] of (await readFile(page, "utf8")).matchAll(/\]\(([^)\s]*(?:\.md|#)[^)\s]*)\)/g)) {
+        if (link.startsWith("https:")) {continue;}
         const [path, title] = link.split("#"), target = path === "" ? page : join(dirname(page), path);
-        if (!titles.has(target) || (title !== undefined && !titles.get(target).has(title))) wrong.push(`${page}: ${link}`);
-    }
+        if (!titles.has(target) || (title !== undefined && !titles.get(target).has(title))) {wrong.push(`${page}: ${link}`);}
+    }}
     assert.deepEqual(wrong, []);
-    for (const page of pages) assert.ok(countLines(await readFile(page, "utf8")) <= 1050, page);
+    for (const page of pages) {assert.ok(countLines(await readFile(page, "utf8")) <= 1050, page);}
 });
 
 function unit(file) {
@@ -126,12 +126,12 @@ test("folder units and file lengths include native implementations and tests", a
     for (const root of folders) {
         for (const file of await filesOf(root)) {
             const folder = dirname(file);
-            if (!units.has(folder)) units.set(folder, new Set());
+            if (!units.has(folder)) {units.set(folder, new Set());}
             units.get(folder).add(unit(file));
             const text = await readFile(file, "utf8");
             assert.ok(countLines(text) <= 1050, file);
-            if (/\.(mjs|ts|js)$/.test(file)) checkFunctions(file, text);
-            if (root === "test") assert.notEqual(folder, "test", file);
+            if (/\.(mjs|ts|js)$/.test(file)) {checkFunctions(file, text);}
+            if (root === "test") {assert.notEqual(folder, "test", file);}
             if (root === "reader" && file.endsWith(".ts")) {
                 for (const [, path] of text.matchAll(/ from "([^"]+)"/g)) {
                     assert.match(path, /^(?:\.\/|@base\/|@platform\/)/, file);
@@ -139,7 +139,7 @@ test("folder units and file lengths include native implementations and tests", a
             }
         }
     }
-    for (const [folder, names] of units) assert.ok(names.size <= 20, folder + " has " + names.size + " units");
+    for (const [folder, names] of units) {assert.ok(names.size <= 20, folder + " has " + names.size + " units");}
 });
 
 test("companion files share a unit", () => {

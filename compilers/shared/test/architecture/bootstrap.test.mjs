@@ -53,7 +53,7 @@ test("the shared compiler, launcher and build tools account for every npm depend
         assert.equal(rootLock.packages["node_modules/" + name].version, version, name);
     }
     for (const [path, entry] of Object.entries(rootLock.packages)) {
-        if (path !== "") assert.equal(entry.dev, true, path);
+        if (path !== "") {assert.equal(entry.dev, true, path);}
     }
     checkDependencies(json("../../cli/launcher/package.json"), {}, "launcher");
     checkDependencies(json("../../tools/bridge/package.json"), { devDependencies: { "@tsonic/host": "file:../../compilers/shared" } }, "bridge");
@@ -83,7 +83,7 @@ test("the shared compiler, launcher and build tools account for every npm depend
     for (const file of globSync("{compilers/shared/bootstrap,compilers/shared/scripts,cli/launcher,tools/release/src,tests/handbook,tests/release}/**/*.{js,mjs,cjs,ts,mts,cts}", { cwd: repository })) {
         const { importedFiles } = ts.preProcessFile(readFileSync(join(repository, file), "utf8"), true, true);
         for (const { fileName } of importedFiles) {
-            if (isBuiltin(fileName) || (/^\.\.?\//.test(fileName) && !fileName.split("/").includes("node_modules"))) continue;
+            if (isBuiltin(fileName) || (/^\.\.?\//.test(fileName) && !fileName.split("/").includes("node_modules"))) {continue;}
             assert.ok(file.startsWith("compilers/shared/scripts/") && fileName === "typescript", file + " imports " + fileName);
         }
     }
@@ -96,8 +96,8 @@ test("a bootstrap failure never extracts files or changes the acquisition source
     const previous = process.env.TSONIC_BOOTSTRAP;
     delete process.env.TSONIC_BOOTSTRAP;
     t.after(() => {
-        if (previous === undefined) delete process.env.TSONIC_BOOTSTRAP;
-        else process.env.TSONIC_BOOTSTRAP = previous;
+        if (previous === undefined) {delete process.env.TSONIC_BOOTSTRAP;}
+        else {process.env.TSONIC_BOOTSTRAP = previous;}
     });
     const requested = [];
     const responses = [
@@ -126,7 +126,7 @@ test("the compiler is downloaded once, and a damaged copy is refused", async t =
     const bytes = await readFile(process.env.TSONIC_BOOTSTRAP ?? kept);
     const previous = process.env.TSONIC_BOOTSTRAP;
     delete process.env.TSONIC_BOOTSTRAP;
-    t.after(() => { if (previous !== undefined) process.env.TSONIC_BOOTSTRAP = previous; });
+    t.after(() => { if (previous !== undefined) {process.env.TSONIC_BOOTSTRAP = previous;} });
     const answers = [() => { throw new TypeError("no network"); }, () => new Response(bytes)];
     const fetched = t.mock.method(globalThis, "fetch", async () => answers.shift()());
     await assert.rejects(unpack(output, undefined, copy), /TSONIC_BOOTSTRAP can name a copy/);

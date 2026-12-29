@@ -23,7 +23,7 @@ export function sandbox(files = {}) {
     const cwd = join(folder, "project");
     mkdirSync(cwd);
     write(cwd, "package.json", '{"type":"module","private":true}');
-    for (const [file, text] of Object.entries(files)) write(cwd, file, text);
+    for (const [file, text] of Object.entries(files)) {write(cwd, file, text);}
     return cwd;
 }
 
@@ -37,7 +37,7 @@ export function run(cwd, args, { env = {}, status = 0 } = {}) {
     });
     assert.ifError(result.error);
     assert.equal(result.status, status, args.join(" ") + "\n" + result.stdout + result.stderr);
-    if (status === 0) assert.equal(result.stderr, "");
+    if (status === 0) {assert.equal(result.stderr, "");}
     return result;
 }
 
@@ -48,7 +48,7 @@ function imported(out, files) {
         const text = readFileSync(join(out, file), "utf8");
         for (const [, path] of text.matchAll(/^(?:import|export) .*?"(\.[^"]+)";$/gm)) {
             const target = relative(out, resolve(out, dirname(file), path));
-            if (!target.startsWith("..")) found.add(target);
+            if (!target.startsWith("..")) {found.add(target);}
         }
     }
     return found;
@@ -60,7 +60,7 @@ let serial = 0;
 export function execute(cwd, source, worker = false, options) {
     const file = "run" + serial++ + ".mjs";
     write(cwd, file, source);
-    if (!worker) return run(cwd, [file], options);
+    if (!worker) {return run(cwd, [file], options);}
     const launch = "launch" + serial++ + ".mjs";
     write(cwd, launch, 'import { Worker } from "node:worker_threads";\n' +
         'new Worker(new URL("./' + file + '", import.meta.url));\n');
@@ -104,9 +104,9 @@ export function compile(files, options = {}) {
         for (const root of roots) {
             const stem = root.slice(0, -4);
             declarations.push(stem + ".d.ts", stem + ".d.mts");
-            for (const row of manifest.exports) if (row.module === root) assert.equal(row.types, stem + ".d.ts");
+            for (const row of manifest.exports) {if (row.module === root) {assert.equal(row.types, stem + ".d.ts");}}
         }
-        if (declarations.some(path => readFileSync(join(out, path), "utf8").includes('import("./handles.js")'))) declarations.push("handles.d.ts");
+        if (declarations.some(path => readFileSync(join(out, path), "utf8").includes('import("./handles.js")'))) {declarations.push("handles.d.ts");}
     }
     const top = [".tsonic", ...declarations, ...modules, ...modules.map(module => module + ".map"), ...launchers, "manifest.json", ...(runtime.length > 0 ? ["runtime"] : [])];
     assert.deepEqual(readdirSync(out).sort(), top.sort());

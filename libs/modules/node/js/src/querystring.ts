@@ -89,7 +89,7 @@ export function escape(text: string): string {
         }
     }
     const escaped = fromBytes(result);
-    if (escaped === null) throw new Error("Escaped query text must contain only ASCII bytes");
+    if (escaped === null) {throw new Error("Escaped query text must contain only ASCII bytes");}
     return escaped;
 }
 
@@ -105,12 +105,12 @@ export function parse(text: string, options: ParseOptions): QueryString {
     const end = text.textEnd();
     let pos: Position = text.start();
     while (pos.compare(end) < 0) {
-        if (maxKeys !== 0 && count >= maxKeys) break;
+        if (maxKeys !== 0 && count >= maxKeys) {break;}
         count += 1;
         const separator = text.find("&", pos);
         const segment = text.slice(pos, separator ?? end);
         pos = separator === null ? end : nextChar(text, separator);
-        if (segment.isEmpty()) continue;
+        if (segment.isEmpty()) {continue;}
         let keyText = segment;
         let valueText = "";
         const equals = segment.find("=");
@@ -165,7 +165,7 @@ function decodeComponent(text: string, plusAsSpace: boolean, decodePercent: bool
         if (code === 37) {
             const firstByte = percentByteAt(pos);
             if (firstByte >= 0) {
-                if (literalStart.compare(pos) < 0) parts.push(text.slice(literalStart, pos));
+                if (literalStart.compare(pos) < 0) {parts.push(text.slice(literalStart, pos));}
                 const length = utf8Length(firstByte);
                 let bytes: uint8[] = [uint8(firstByte)];
                 pos = afterPercentTriplet(text, pos);
@@ -173,12 +173,12 @@ function decodeComponent(text: string, plusAsSpace: boolean, decodePercent: bool
                 // An incomplete valid prefix produces one replacement character.
                 while (bytes.len() < length) {
                     const part = percentByteAt(pos);
-                    if (part < 128 || part > 191) break;
+                    if (part < 128 || part > 191) {break;}
                     if (bytes.len() === 1) {
-                        if (firstByte === 224 && part < 160) break;
-                        if (firstByte === 237 && part >= 160) break;
-                        if (firstByte === 240 && part < 144) break;
-                        if (firstByte === 244 && part >= 144) break;
+                        if (firstByte === 224 && part < 160) {break;}
+                        if (firstByte === 237 && part >= 160) {break;}
+                        if (firstByte === 240 && part < 144) {break;}
+                        if (firstByte === 244 && part >= 144) {break;}
                     }
                     bytes.push(uint8(part));
                     pos = afterPercentTriplet(text, pos);
@@ -250,7 +250,7 @@ function percentByteAt(at: Position): int32 {
         return -1;
     }
     const second = first.next();
-    if (second === null) return -1;
+    if (second === null) {return -1;}
     const high = hexValue(first.code() ?? 0);
     if (high < 0) {
         return -1;

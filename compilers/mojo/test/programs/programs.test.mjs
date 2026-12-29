@@ -16,7 +16,7 @@ const { applications, printing, runApplication } = await import(new URL("../../.
 // The linked function of the shared printing declaration.
 function withPrint(files) {
     const folder = scratch("sources");
-    for (const [file, text] of Object.entries(files)) write(folder, file, text);
+    for (const [file, text] of Object.entries(files)) {write(folder, file, text);}
     write(folder, "console.mojo", readFileSync("test/programs/console.mojo"));
     return folder;
 }
@@ -55,7 +55,7 @@ function builds(name, checkers, exercise) {
 
 const memory = memoryCheck(), thread = threadCheck();
 
-if (process.platform === "darwin") test("the thread checker sees a race and a read after release", () => {
+if (process.platform === "darwin") {test("the thread checker sees a race and a read after release", () => {
     const folder = scratch("control");
     write(folder, "control.mojo", readFileSync("test/programs/loops/control.mojo"));
     const program = buildMojo(join(folder, "control.mojo"), thread.flags);
@@ -64,7 +64,7 @@ if (process.platform === "darwin") test("the thread checker sees a race and a re
         assert.notEqual(code, 0, mode);
         assert.ok(errors.includes("WARNING: ThreadSanitizer: " + issue), errors);
     }
-});
+});}
 
 for (const name of applications) {
     builds(name, ["primes", "nulls"].includes(name) ? [] : [memory], options =>
@@ -78,12 +78,12 @@ const programs = [
     ["handler", 1, [memory]], ["cleanup", 1, [memory]], ["loops", 0, [memory, thread]],
 ];
 
-for (const [name, code, checkers] of programs) builds(name, checkers, options => {
+for (const [name, code, checkers] of programs) {builds(name, checkers, options => {
     const folder = "test/programs/" + name;
     const errors = existsSync(join(folder, "error.txt")) ? readFileSync(join(folder, "error.txt"), "utf8") : "";
     const output = readFileSync(join(folder, "expected.txt"), "utf8");
     assert.deepEqual(invoke(name === "fault" ? fault : folder, [], options, name === "loops"), { code, output, errors });
-});
+});}
 
 // A signal with no sender remains pending. Put the deadline on the native
 // process inside the normal test limits, never on the supervisor.
@@ -132,7 +132,7 @@ test("a caller must select at least one existing library entry", () => {
         [[0, 0], /index 1 in main\.ts\. Several selected functions are exported as first$/],
     ]) {
         const options = createOptions();
-        for (const entry of entries) selectEntry(options, entry);
+        for (const entry of entries) {selectEntry(options, entry);}
         const { project, diagnostic } = emitMojo(library, options);
         assert.equal(project, null);
         assert.equal(diagnostic.code, "MOJO_EXPORT");
@@ -147,8 +147,8 @@ test("a native function needs one link and callbacks on function inputs", () => 
     for (const [input, reason] of [[null, /Two links/], [1, /Missing callback input/], [0, /Expected a function input/]]) {
         const options = createOptions();
         linkFunction(options, site.id, "console", "", "line");
-        if (input === null) linkFunction(options, site.id, "console", "", "line");
-        else linkCallback(options, input, "console", "Sink");
+        if (input === null) {linkFunction(options, site.id, "console", "", "line");}
+        else {linkCallback(options, input, "console", "Sink");}
         const { project, diagnostic } = emitMojo(program, options);
         assert.equal(project, null);
         assert.equal(diagnostic.code, "MOJO_LINK");
@@ -160,7 +160,7 @@ test("a native function needs one link and callbacks on function inputs", () => 
 function background(source) {
     const native = folder => readFileSync("test/programs/latefault/later." + folder, "utf8");
     const folder = scratch("background");
-    for (const file of ["ts", "mojo"]) write(folder, "later." + file, native(file));
+    for (const file of ["ts", "mojo"]) {write(folder, "later." + file, native(file));}
     write(folder, "main.ts", 'import { print, sleep } from "./later.js";\n' + source);
     return folder;
 }

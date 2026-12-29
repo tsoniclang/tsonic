@@ -25,12 +25,12 @@ function captureType(tree: mut<Tree>, forms: Forms, id: ClosureId, index: uint32
     const slot = body.slot(key);
     if (forms.layout.environments.job(position, key.position)) {
         const job = new Type("tsonic_runtime::scope::Job<'a>", null, null, null);
-        if (slot.content.owned()) return job;
+        if (slot.content.owned()) {return job;}
         return new Type(slot.content.mutable() ? "&'a mut" : "&'a", tree.types.add(job), null, null);
     }
     const scoped = forms.layout.environments.bounded(position);
     const type = contentType(tree, forms, slot.type, slot.content, scoped);
-    if (!scoped || type === null || (type.name !== "&" && type.name !== "&mut")) return type;
+    if (!scoped || type === null || (type.name !== "&" && type.name !== "&mut")) {return type;}
     return new Type(type.name === "&" ? "&'a" : "&'a mut", type.inner, null, null);
 }
 
@@ -39,7 +39,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     let fields = new IdList<Type>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const type = captureType(tree, forms, id, i);
-        if (type === null) return false;
+        if (type === null) {return false;}
         fields.append(tree.types.add(type));
     }
     let actions = new IdList<Statement>();
@@ -49,7 +49,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         // A step stack reverses its actions, so enqueue in capture order.
         const index = recursive ? count - i : i - 1;
         const slot = capture(forms, id, index);
-        if (!slot.content.owned()) continue;
+        if (!slot.content.owned()) {continue;}
         const executor = forms.layout.releaseExecutor(slot.type) !== null;
         if (recursive) {
             const plan: borrow<Releasing> = forms.layout.releasing;
@@ -57,7 +57,7 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
             actions.append(tree.addStatement(new Defer(index, executor && action !== "visit" ? (plan.throws(slot.type) ? "attempt_with" : "release_with") : action)));
             continue;
         }
-        if (!forms.layout.releasing.has(slot.type)) continue;
+        if (!forms.layout.releasing.has(slot.type)) {continue;}
         const field = tree.expressions.add(new Field(receiver, localField(index)));
         actions.append(tree.addStatement(forms.layout.releasing.throws(slot.type) ? new Attempt(field, false, executor) : new Destroy(field, false, executor)));
     }

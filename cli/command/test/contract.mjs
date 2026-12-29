@@ -86,7 +86,7 @@ function installedLibraries(command, folder) {
             await write(at, { "tsonic.json": JSON.stringify(settings), ...files });
             const result = await command(at, ["check"]);
             assert.equal(result.code, reject ? 1 : 0, name + " " + result.errors);
-            if (reject) assert.match(result.errors, /LINK08/, name);
+            if (reject) {assert.match(result.errors, /LINK08/, name);}
         }
         const common = { "src/index.ts": source };
         const own = { "src/index.x.ts": source };
@@ -135,7 +135,7 @@ function installedLibraries(command, folder) {
             await write(at, files);
             const result = await command(at, ["check"]);
             assert.equal(result.code, reason === null ? 0 : 1, result.errors);
-            if (reason !== null) assert.match(result.errors, reason);
+            if (reason !== null) {assert.match(result.errors, reason);}
         };
         const main = path => `import { first } from "${path}"; export function main(): void { first(); }`;
         await check({
@@ -278,21 +278,21 @@ function interruptions(command, folder) {
                 // Only the way back can leave this, and then the older output is complete beside it.
                 assert.equal(now, null, about);
                 assert.deepEqual(left, old, about);
-                if (code !== 99) assert.match(error, /It is complete in out\/x\.old\./, about);
+                if (code !== 99) {assert.match(error, /It is complete in out\/x\.old\./, about);}
             }
-            if (code === 0) assert.ok(complete && left === null && part === null, about);
+            if (code === 0) {assert.ok(complete && left === null && part === null, about);}
             if (code === 3) {
                 assert.match(error, /fault in/, about);
                 assert.equal(/out\/x is unchanged/.test(error), kept && (from === "older" || !/could not be moved/.test(error)), about);
                 assert.equal(/The new output is complete/.test(error), complete, about);
-                if (part !== null) assert.match(error, /out\/x\.new could not be removed/, about);
+                if (part !== null) {assert.match(error, /out\/x\.new could not be removed/, about);}
             }
-            if (code !== 0) await recovery(command, cwd, made, left !== null || part !== null);
+            if (code !== 0) {await recovery(command, cwd, made, left !== null || part !== null);}
             return code !== 0;
         };
         await Promise.all(["fresh", "older"].flatMap(from => ["one", "on", "renames", "stop"].map(mode => context.test(from + " " + mode, async () => {
             let at = 1;
-            while (await attempt(from, mode, at)) at += 1;
+            while (await attempt(from, mode, at)) {at += 1;}
             assert.ok(at > 8, "only " + at + " steps");
         }))));
     });
@@ -311,7 +311,7 @@ function checks(command, folder) {
             ["old", /x\.old is there/],
             ["marker", /is not the output of a build for x any more/],
             ["unreadable", /fault reading the marker/],
-        ]) await context.test(mode, async () => {
+        ]) {await context.test(mode, async () => {
             const cwd = join(folder, "during-" + mode);
             await write(cwd, { ...sources, ...old });
             const before = await treeOf(cwd);
@@ -320,14 +320,14 @@ function checks(command, folder) {
             assert.equal(result.code, 3, result.errors);
             assert.match(result.errors, message);
             assert.match(result.errors, /out\/x is unchanged/);
-            if (mode === "old") before["out/x.old"] = "mine\n";
-            if (mode === "marker") before["out/x/.tsonic"] = "x\ntsonic-x 0.9.bad\n";
+            if (mode === "old") {before["out/x.old"] = "mine\n";}
+            if (mode === "marker") {before["out/x/.tsonic"] = "x\ntsonic-x 0.9.bad\n";}
             assert.deepEqual(await treeOf(cwd), before);
             if (mode === "marker") {
                 assert.equal((await command(cwd, ["build"])).code, 1);
                 assert.deepEqual(await treeOf(cwd), before);
-            } else await recovery(command, cwd, made, mode === "old");
-        });
+            } else {await recovery(command, cwd, made, mode === "old");}
+        });}
     });
 
     test("check changes no file, and finds what build finds about the place of the output", async () => {
@@ -369,8 +369,8 @@ function reservations(command, folder) {
         const expected = await treeOf(cwd);
         const results = await Promise.all(Array.from({ length: 6 }, () => command(cwd, ["build"])));
         for (const { code, errors } of results) {
-            if (code === 0) continue;
-            if (code === 1) assert.match(errors, /^out\/x FILE04 out\/x\.(new|old) is there\./);
+            if (code === 0) {continue;}
+            if (code === 1) {assert.match(errors, /^out\/x FILE04 out\/x\.(new|old) is there\./);}
             else {
                 // A competing build can finish between the failed mkdir and the check for its folder.
                 assert.equal(code, 3, errors);
@@ -397,7 +397,7 @@ function limits(command, folder) {
             const cwd = join(folder, "limits-" + number);
             await write(cwd, { "tsonic.json": text, "src/main.ts": "export function main(): void {}\n" });
             const { code, errors: error } = await command(cwd, ["check"]);
-            if (wanted === "") assert.deepEqual({ code, error }, { code: 0, error: "" });
+            if (wanted === "") {assert.deepEqual({ code, error }, { code: 0, error: "" });}
             else {
                 assert.equal(code, 1);
                 assert.match(error, wanted);

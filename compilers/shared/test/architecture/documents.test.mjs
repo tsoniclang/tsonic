@@ -11,9 +11,9 @@ import { checkTestImports } from "./rules.ts";
 
 test("all relative test imports resolve to actual inputs of the test runners", () => {
     const supplied = new Set(host.map(file => "src/" + file));
-    for (const [file] of graphFiles) supplied.add("test/project/reader/" + file);
+    for (const [file] of graphFiles) {supplied.add("test/project/reader/" + file);}
     for (const name of applications) {
-        for (const file of Object.keys(applicationFiles(name))) supplied.add("../../tests/programs/applications/" + name + "/" + file);
+        for (const file of Object.keys(applicationFiles(name))) {supplied.add("../../tests/programs/applications/" + name + "/" + file);}
     }
     const paths = ["test", "../../cli/command/test", "../../cli/launcher/test", "../../tests"].flatMap(folder =>
         readdirSync(folder, { recursive: true }).map(path => folder + "/" + path.replaceAll("\\", "/")));
@@ -34,7 +34,7 @@ test("the compiler guide quotes the source files it links to", () => {
     const sources = files.map(([, file]) => compact(readFileSync(join(root, dirname(page), file), "utf8")));
     const examples = [...guide.matchAll(/^```ts\n([\s\S]*?)^```/gm)];
     assert.ok(examples.length > 0);
-    for (const [, example] of examples) assert.ok(sources.some(source => source.includes(compact(example))), example);
+    for (const [, example] of examples) {assert.ok(sources.some(source => source.includes(compact(example))), example);}
 });
 
 // The name that GitHub gives to a heading.
@@ -54,7 +54,7 @@ test("every link between the pages leads to a page and a section that exist", ()
     const wrong = [];
     for (const page of pages) {
         for (const [, link] of textOf(page).matchAll(/\]\(([^)\s]+)\)/g)) {
-            if (/^[a-z]+:/.test(link)) continue;
+            if (/^[a-z]+:/.test(link)) {continue;}
             const [path, section] = link.split("#"), target = path === "" ? page : join(dirname(page), path);
             if (!existsSync(join(root, target)) || section !== undefined && target.endsWith(".md") && !anchorsOf(target).has(section)) {
                 wrong.push(`${page}: ${link}`);
@@ -72,7 +72,7 @@ test("retired names occur on no page", () => {
         assert.ok(retired(name), name);
     }
     assert.equal(retired("`common:prelude`"), false);
-    for (const line of ["common:prelude prelude", "other:prelude", "common:prelude/old", "xcommon:prelude"]) assert.ok(retired(line));
+    for (const line of ["common:prelude prelude", "other:prelude", "common:prelude/old", "xcommon:prelude"]) {assert.ok(retired(line));}
     const found = pages.flatMap(page => readFileSync(join(root, page), "utf8").split("\n")
         .filter(line => retired(line)).map(line => `${page}: ${line.slice(0, 120)}`));
     assert.deepEqual(found, []);
@@ -93,13 +93,13 @@ const vectorPages = new Set([
 // Mask only hardware terminology. A note about a work lane on the same line must still fail.
 function prose(page, line) {
     const text = line.replace(/`[^`]*`/g, "");
-    if (vectorPages.has(page)) return text
+    if (vectorPages.has(page)) {return text
         .replace(/\blane (?:type|width|order|zero|number|of [ab]|counts)\b|eight-lane\b/g, "")
         .replace(/\b(?:true|other|active|remaining|corresponding|integer|Rearrange|Select|all|add|its) lanes\b/g, "")
         .replace(/\b(?:each|every|a true|corresponding|reads one|last|in) lane\b|\blanes of\b/g, "")
         .replace(/\b(?:lane by$|^lane\. The numeric|the lane$|a lane from|number of lanes|lanes scalar|lane gives 255)\b/g, "")
-        .replace(/\b(?:three lanes|two lanes write|any lanes are|takes a lane|lanes keep|Lane i reads)\b/g, "");
-    if (!lanePages.has(page)) return text;
+        .replace(/\b(?:three lanes|two lanes write|any lanes are|takes a lane|lanes keep|Lane i reads)\b/g, "");}
+    if (!lanePages.has(page)) {return text;}
     return text.replace(/\b(?:wave[. ]lane|thread position, lane|lane(?= per \[wave\])|a thread's place in it is its lane)\b/gi, "")
         .replace(/\b(?:lane operations|lanes in index order|tail lanes|active lanes and subgroup size|narrow lanes)\b/gi, "")
         .replace(/\b(?:participating lanes receive|values in preceding lanes|lanes satisfy the condition|bit per lane|value from one lane)\b/gi, "")
@@ -110,7 +110,7 @@ function prose(page, line) {
 // The policy of the workspace is about work.
 test("no page tells how the work on it was done", () => {
     const work = /\b(Codex|Jeswin|[AB]-\d{2,4}|[Ll]anes?|[Dd]rafts?|[Ee]stimates? of|estimated by|([Tt]his|next) PR|([Pp]roposed|[Aa]pproved|[Aa]greed|[Dd]ecided) (by [A-Z]|with [A-Z]|on \d)|before the clean-up)\b/;
-    for (const note of ["agreed with X on 2026-12-23", "(A-478)", "Estimate of X", "not part of this PR", "the draft"]) assert.match(note, work);
+    for (const note of ["agreed with X on 2026-12-23", "(A-478)", "Estimate of X", "not part of this PR", "the draft"]) {assert.match(note, work);}
     for (const page of lanePages) {
         assert.doesNotMatch(prose(page, "A wave lane may differ."), work);
         assert.match(prose(page, "A wave lane may differ. Assign this to another lane."), work);
@@ -157,12 +157,12 @@ test("the design names every file of the build, the launcher and the comparisons
         readdirSync(join(root, folder), { recursive: true }).map(file => folder + "/" + file.replaceAll("\\", "/")))
         .filter(file => /\.(mjs|mts|ts|md)$|^(?:compilers\/shared\/bootstrap\/.*|tests\/cost\/.*|tests\/programs\/comparisons\/closure-results)\.json$/.test(file)
             && !file.startsWith("compilers/shared/test/cases/corpus/"));
-    for (const name of readdirSync(join(root, ".githooks"))) files.push(".githooks/" + name);
+    for (const name of readdirSync(join(root, ".githooks"))) {files.push(".githooks/" + name);}
     for (const entry of readdirSync(join(root, "cli/launcher"), { recursive: true, withFileTypes: true })) {
-        if (entry.isFile()) files.push(relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
+        if (entry.isFile()) {files.push(relative(root, join(entry.parentPath, entry.name)).replaceAll("\\", "/"));}
     }
     for (const name of readdirSync(join(root, "tests/handbook"))) {
-        if (name.endsWith(".mjs") && !name.endsWith(".test.mjs")) files.push("tests/handbook/" + name);
+        if (name.endsWith(".mjs") && !name.endsWith(".test.mjs")) {files.push("tests/handbook/" + name);}
     }
     assert.deepEqual(list.toSorted(), files.toSorted());
 });
@@ -219,9 +219,9 @@ test("every compiler and command diagnostic agrees with the current specificatio
     const specified = specifiedCodes(current.map(page => readFileSync(join(root, page), "utf8")));
     const command = new Set();
     for (const file of readdirSync(join(root, "cli/command/src"), { recursive: true })) {
-        if (!file.endsWith(".ts")) continue;
+        if (!file.endsWith(".ts")) {continue;}
         const source = readFileSync(join(root, "cli/command/src", file), "utf8");
-        for (const [, code] of source.matchAll(/"((?:SET|FILE)\d{2})"/g)) command.add(code);
+        for (const [, code] of source.matchAll(/"((?:SET|FILE)\d{2})"/g)) {command.add(code);}
     }
     assert.ok(command.size, "missing command diagnostics");
     assert.deepEqual([...compilerCodes(), ...command].sort(), [...specified].sort());

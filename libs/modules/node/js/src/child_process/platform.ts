@@ -35,7 +35,7 @@ export class ChildProcess {
 
     exitCode(): int32 | null {
         const value = this.handle.exitCode();
-        if (value === null) return null;
+        if (value === null) {return null;}
         return toInt32Value(value, "ERR_OUT_OF_RANGE: The exit code must fit in int32");
     }
 

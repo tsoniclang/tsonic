@@ -48,7 +48,7 @@ export class Flags {
 
     apply(frame: mut<Frame>, at: StartId | ActionId): void {
         const changes: borrow<IdList<FlagChange>> = this.projection.changes(at);
-        for (let i: uint32 = 0; i < changes.count(); i += 1) this.set(frame, this.source.code.change(changes.at(i)));
+        for (let i: uint32 = 0; i < changes.count(); i += 1) {this.set(frame, this.source.code.change(changes.at(i)));}
     }
 
     // The restore runs outside the selected arm. Keep its snapshot in the same scope.

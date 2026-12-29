@@ -10,7 +10,7 @@ export async function resolveCaaFor(resolver: ResolverState | null, host: string
     const rows = await resolve(resolver, host, 257);
     let result: CaaRecord[] = [];
     for (const row of rows) {
-        if (is<AnyCaaRecord>(row)) result.push(new CaaRecord(row.critical, row.tag, row.value));
+        if (is<AnyCaaRecord>(row)) {result.push(new CaaRecord(row.critical, row.tag, row.value));}
     }
     return move(result);
 }
@@ -19,7 +19,7 @@ export async function resolveMxFor(resolver: ResolverState | null, host: string)
     const rows = await resolve(resolver, host, 15);
     let result: MxRecord[] = [];
     for (const row of rows) {
-        if (is<AnyMxRecord>(row)) result.push(new MxRecord(row.priority, row.exchange));
+        if (is<AnyMxRecord>(row)) {result.push(new MxRecord(row.priority, row.exchange));}
     }
     return move(result);
 }
@@ -49,7 +49,7 @@ export async function resolveSrvFor(resolver: ResolverState | null, host: string
     const rows = await resolve(resolver, host, 33);
     let result: SrvRecord[] = [];
     for (const row of rows) {
-        if (is<AnySrvRecord>(row)) result.push(new SrvRecord(row.name, row.port, row.priority, row.weight));
+        if (is<AnySrvRecord>(row)) {result.push(new SrvRecord(row.name, row.port, row.priority, row.weight));}
     }
     return move(result);
 }
@@ -69,7 +69,7 @@ export async function resolveTxtFor(resolver: ResolverState | null, host: string
     const rows = await resolve(resolver, host, 16);
     let result: string[][] = [];
     for (const row of rows) {
-        if (is<AnyTxtRecord>(row)) result.push([...row.entries]);
+        if (is<AnyTxtRecord>(row)) {result.push([...row.entries]);}
     }
     return move(result);
 }
@@ -78,11 +78,11 @@ async function names(resolver: ResolverState | null, host: string, kind: uint32)
     const rows = await resolve(resolver, host, kind);
     let result: string[] = [];
     for (const row of rows) {
-        if (is<AnyARecord>(row)) result.push(row.address);
-        else if (is<AnyAaaaRecord>(row)) result.push(row.address);
-        else if (is<AnyCnameRecord>(row)) result.push(row.value);
-        else if (is<AnyNsRecord>(row)) result.push(row.value);
-        else if (is<AnyPtrRecord>(row)) result.push(row.value);
+        if (is<AnyARecord>(row)) {result.push(row.address);}
+        else if (is<AnyAaaaRecord>(row)) {result.push(row.address);}
+        else if (is<AnyCnameRecord>(row)) {result.push(row.value);}
+        else if (is<AnyNsRecord>(row)) {result.push(row.value);}
+        else if (is<AnyPtrRecord>(row)) {result.push(row.value);}
     }
     return move(result);
 }

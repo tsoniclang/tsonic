@@ -36,7 +36,7 @@ export class WebSocket {
     bufferedAmount(): int64 { return this.socket.buffered(); }
 
     send(data: string): void {
-        if (this.readyState() < WebSocket.CLOSING) this.socket.send(1, data.toBytes());
+        if (this.readyState() < WebSocket.CLOSING) {this.socket.send(1, data.toBytes());}
     }
 
     send(data: Slice<uint8>): void { this.socket.send(2, data); }
@@ -45,7 +45,7 @@ export class WebSocket {
 
     close(code: int32, reason: string): void {
         const state = this.readyState();
-        if (state === WebSocket.CLOSING || state === WebSocket.CLOSED) return;
+        if (state === WebSocket.CLOSING || state === WebSocket.CLOSED) {return;}
         if (code !== 1000 && (code < 3000 || code > 4999)) {
             throw new Error("ERR_INVALID_ARG_VALUE: Invalid WebSocket close code");
         }

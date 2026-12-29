@@ -57,9 +57,9 @@ for (const [name, type, edge] of [
 }
 
 export function syntaxProbe(name) {
-    if (Object.hasOwn(access, name)) return access[name];
-    if (name.startsWith("is") && direct.has(name.slice(2))) return `return is<${name.slice(2)}>(view.production(node));`;
-    if (!Object.hasOwn(observations, name)) return null;
+    if (Object.hasOwn(access, name)) {return access[name];}
+    if (name.startsWith("is") && direct.has(name.slice(2))) {return `return is<${name.slice(2)}>(view.production(node));`;}
+    if (!Object.hasOwn(observations, name)) {return null;}
     return `const row = view.production(node);
         ${observations[name]}
         throw new Error("Unexpected production for ${name}");`;

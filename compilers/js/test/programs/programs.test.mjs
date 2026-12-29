@@ -36,7 +36,7 @@ test("the example client uses the exported names of its current module", async (
     assert.equal(manifest.target, "js");
     assert.equal(manifest.start, null);
     assert.deepEqual(manifest.exports.map(row => row.name), ["translate", "scale"]);
-    for (const row of manifest.exports) assert.equal(row.types, row.module.replace(/\.mjs$/, ".d.ts"));
+    for (const row of manifest.exports) {assert.equal(row.types, row.module.replace(/\.mjs$/, ".d.ts"));}
     assert.match(files["run1.mjs"], /manifest\.json.*\.exports/);
 });
 
@@ -81,7 +81,7 @@ test("every file in a manifest must exist even without a client", async () => {
             for (const file of ${JSON.stringify(files.filter(file => file !== omitted))}) writeFileSync(file, "");
         `;
         const found = await result(source);
-        if (omitted === null) assert.equal(found.result, "accepted");
+        if (omitted === null) {assert.equal(found.result, "accepted");}
         else {
             const name = omitted.startsWith("out/") ? omitted.slice(4) : "../a%20file.mjs";
             assert.deepEqual(found, { result: "failed", error: "missing file " + name });
@@ -107,7 +107,7 @@ test("only a complete limit with its own trail is compared by dimension", async 
     assert.deepEqual(await result(refusing(diagnostic, "  related main.ts:1:1", ...excerpt, "  run · main.ts:3:4")),
         { result: "refused", diagnostics: [{ code: "JS_ASYNC02", place: "main.ts:2:5" }] });
     for (const extra of ["TypeError: internal", "warning: unexpected", "  warning: unexpected", "    at main", "", excerpt[0]]) {
-        for (const first of [limit, diagnostic]) assert.equal((await result(refusing(first, extra))).result, "failed");
+        for (const first of [limit, diagnostic]) {assert.equal((await result(refusing(first, extra))).result, "failed");}
     }
     for (const text of [[limit.slice(0, -1)], [limit, diagnostic], [diagnostic, limit], [limit, "  at main.ts:1:41", ...excerpt.slice(0, 2)]]) {
         assert.equal((await result(refusing(...text))).result, "failed");
@@ -199,12 +199,12 @@ test("the corpus is complete", async () => {
         assert.ok(typeof rule === "string" && rule.trim().length > 0, name);
         assert.equal(words[0], "build", name);
         assert.ok("tsonic.json" in files, name);
-        for (const { arguments: [script] } of runs) assert.ok(script in files || script === "out/start.mjs", name);
-        if (expected.result === "accepted") assert.equal(expected.manifest.program, program, name);
-        for (const word of words) if (/\.(?:ts|json)$/.test(word)) assert.ok(word in files, name + " has no " + word);
+        for (const { arguments: [script] } of runs) {assert.ok(script in files || script === "out/start.mjs", name);}
+        if (expected.result === "accepted") {assert.equal(expected.manifest.program, program, name);}
+        for (const word of words) {if (/\.(?:ts|json)$/.test(word)) {assert.ok(word in files, name + " has no " + word);}}
         assert.match(expected.result, /^(?:accepted|refused|limited)$/, name);
         assert.equal(expected.runs?.length ?? 0, expected.result === "accepted" ? runs.length : 0, name);
-        for (const [file, content] of Object.entries(files)) if (file.endsWith(".ts") && typeof content === "string") texts.add(bare(content));
+        for (const [file, content] of Object.entries(files)) {if (file.endsWith(".ts") && typeof content === "string") {texts.add(bare(content));}}
     }
     for (const file of (await readdir("examples", { recursive: true })).filter(name => name.endsWith(".ts"))) {
         assert.ok(texts.has(bare(await readFile("examples/" + file, "utf8"))), "no case has examples/" + file);

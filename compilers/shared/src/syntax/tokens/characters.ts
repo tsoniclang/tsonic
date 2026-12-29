@@ -13,11 +13,11 @@ function asciiStart(scalar: uint32): boolean {
 }
 
 export function identifierStart(scalar: uint32): boolean {
-    if (scalar < 0x80) return asciiStart(scalar);
+    if (scalar < 0x80) {return asciiStart(scalar);}
     return has(nameStarts, scalar);
 }
 
 export function identifierPart(scalar: uint32): boolean {
-    if (scalar < 0x80) return asciiStart(scalar) || decimal(scalar);
+    if (scalar < 0x80) {return asciiStart(scalar) || decimal(scalar);}
     return has(nameParts, scalar);
 }

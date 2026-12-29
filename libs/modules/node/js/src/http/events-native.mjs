@@ -97,7 +97,7 @@ export function onRequestAbort(request, sink) {
     // An abort may already be queued when close arrives.
     const detach = subscribe(request, "abort", sink, undefined, "abort");
     function closed() {
-        if (!request.aborted) detach();
+        if (!request.aborted) {detach();}
     }
     request.once("close", closed);
     return () => {

@@ -47,41 +47,41 @@ export function requirePlace(link: Link, input: ExpressionId): void {
     let at = input;
     while (true) {
         const row = link.tree.expressions.at(at);
-        if (is<Reference>(row) && !link.text(row.binding)) return;
-        if (is<Receiver>(row) || is<Load>(row)) return;
+        if (is<Reference>(row) && !link.text(row.binding)) {return;}
+        if (is<Receiver>(row) || is<Load>(row)) {return;}
         if (is<Subscript>(row)) { at = row.value; continue; }
         if (is<Member>(row)) {
             at = row.value;
             continue;
         }
-        if (!is<Invoke>(row)) break;
-        if (row.byReference || link.calls(at, runtimePlaceat) || link.calls(at, runtimeAcknowledgedindex)) return;
+        if (!is<Invoke>(row)) {break;}
+        if (row.byReference || link.calls(at, runtimePlaceat) || link.calls(at, runtimeAcknowledgedindex)) {return;}
         const callee = link.tree.expressions.at(row.callee);
-        if (is<Specialize>(callee) && link.staticPlace(callee.callee)) return;
+        if (is<Specialize>(callee) && link.staticPlace(callee.callee)) {return;}
         if (link.calls(at, runtimeUnionarm) || link.calls(at, runtimePlaceas) || link.calls(at, runtimePackedat)) {
             at = link.tree.expressions.item(row.inputs, 0);
             continue;
         }
-        if (!is<Member>(callee)) break;
+        if (!is<Member>(callee)) {break;}
         const name = callee.name;
-        if (name !== "at" && name !== "value" && name !== "keyat" && name !== "valueat") break;
+        if (name !== "at" && name !== "value" && name !== "keyat" && name !== "valueat") {break;}
         at = callee.value;
     }
     throw new Error("A Mojo loan needs a place with storage");
 }
 
 export function requireLoanType(link: mut<Link>, actual: TypeId, wanted: TypeId): void {
-    if (actual.same(wanted)) return;
+    if (actual.same(wanted)) {return;}
     const given = valueType(link, actual);
     const needed = valueType(link, wanted);
-    if (!given.same(needed)) throw new Error("A Mojo loan cannot convert its place to another type");
+    if (!given.same(needed)) {throw new Error("A Mojo loan cannot convert its place to another type");}
 }
 
 export function runtimeCall(link: mut<Link>, name: RuntimeName, input: ExpressionId): ExpressionId {
     const called = name.name;
     if (called === runtimeLend.name || called === runtimeLendmut.name
         || called === runtimeLendmaybe.name || called === runtimeLendmaybebox.name || called === runtimeObjectof.name
-        || called === runtimeViewlist.name || called === runtimeViewarray.name || called === runtimeAddressof.name) requirePlace(link, input);
+        || called === runtimeViewlist.name || called === runtimeViewarray.name || called === runtimeAddressof.name) {requirePlace(link, input);}
     const binding = link.runtime(name);
     const callee = reference(link.tree, binding);
     return invoke1(link.tree, callee, input);

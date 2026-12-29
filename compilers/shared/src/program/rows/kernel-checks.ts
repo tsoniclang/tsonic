@@ -28,7 +28,7 @@ export class KernelChecks {
     }
 
     noteLiteral(this: mut<KernelChecks>, operation: OperationId, value: string): void {
-        if (this.byOperation.insert(operation.position, 0, rowCount(this.literals)) === null) appendRow(this.literals, value);
+        if (this.byOperation.insert(operation.position, 0, rowCount(this.literals)) === null) {appendRow(this.literals, value);}
     }
 
     literal(operation: OperationId): string | null {
@@ -37,7 +37,7 @@ export class KernelChecks {
     }
 
     noteChoice(this: mut<KernelChecks>, operation: OperationId, test: FeatureTest): void {
-        if (this.byOperation.insert(operation.position, 1, rowCount(this.choices)) === null) appendRow(this.choices, test);
+        if (this.byOperation.insert(operation.position, 1, rowCount(this.choices)) === null) {appendRow(this.choices, test);}
     }
 
     choice(operation: OperationId): FeatureTest | null {
@@ -135,7 +135,7 @@ export class KernelPlan {
 
     field(this: mut<KernelPlan>, outer: uint32, position: uint32): uint32 {
         const prior = this.paths.insert(outer, position, rowCount(this.fields) + 1);
-        if (prior !== null) return prior;
+        if (prior !== null) {return prior;}
         appendRow(this.fields, new CaptureField(outer, position));
         return rowCount(this.fields);
     }
@@ -149,7 +149,7 @@ export class KernelPlan {
         this.links.append(0);
         const first = this.starts.insert(use.capture, use.path, link);
         this.tails.append(link);
-        if (first === null) return;
+        if (first === null) {return;}
         const last = this.tails.at(first - 1);
         this.links.replace(last - 1, link);
         this.tails.replace(first - 1, link);
@@ -158,7 +158,7 @@ export class KernelPlan {
     query(this: mut<KernelPlan>, name: string, guard: uint32): void {
         for (let i: uint32 = 0; i < rowCount(this.queries); i += 1) {
             const use = rowAt(this.queries, i);
-            if (use.name === name && use.guard === guard) return;
+            if (use.name === name && use.guard === guard) {return;}
         }
         appendRow(this.queries, new FeatureUse(name, guard));
     }
@@ -166,7 +166,7 @@ export class KernelPlan {
     // Zero is unanswered. Only one enabled occurrence of a name supplies the answer.
     answer(answers: Uint32Vector, name: string): boolean | null {
         for (let i: uint32 = 0; i < rowCount(this.queries); i += 1) {
-            if (answers.at(i) !== 0 && rowAt(this.queries, i).name === name) return answers.at(i) === 1;
+            if (answers.at(i) !== 0 && rowAt(this.queries, i).name === name) {return answers.at(i) === 1;}
         }
         return null;
     }
@@ -175,7 +175,7 @@ export class KernelPlan {
         for (let current = guard; current !== 0; ) {
             const test = rowAt(this.guards, current - 1);
             const answer = this.answer(answers, test.name);
-            if (answer === null || answer !== test.positive) return false;
+            if (answer === null || answer !== test.positive) {return false;}
             current = test.outer;
         }
         return true;
@@ -184,7 +184,7 @@ export class KernelPlan {
     question(answers: Uint32Vector): uint32 | null {
         for (let i: uint32 = 0; i < rowCount(this.queries); i += 1) {
             const use = rowAt(this.queries, i);
-            if (this.answer(answers, use.name) === null && this.enabled(answers, use.guard)) return i;
+            if (this.answer(answers, use.name) === null && this.enabled(answers, use.guard)) {return i;}
         }
         return null;
     }
@@ -193,7 +193,7 @@ export class KernelPlan {
     guard(this: mut<KernelPlan>, outer: uint32, name: string, positive: boolean): uint32 | null {
         for (let key = outer; key !== 0; ) {
             const condition = rowAt(this.guards, key - 1);
-            if (condition.name === name) return condition.positive === positive ? outer : null;
+            if (condition.name === name) {return condition.positive === positive ? outer : null;}
             key = condition.outer;
         }
         appendRow(this.guards, new FeatureGuard(name, positive, outer));
@@ -203,7 +203,7 @@ export class KernelPlan {
     require(this: mut<KernelPlan>, name: string, guard: uint32): void {
         for (let i: uint32 = 0; i < rowCount(this.requirements); i += 1) {
             const use = rowAt(this.requirements, i);
-            if (use.guard === guard && use.name === name) return;
+            if (use.guard === guard && use.name === name) {return;}
         }
         appendRow(this.requirements, new FeatureUse(name, guard));
     }

@@ -16,20 +16,20 @@ const orders = {
 // The statements of a module in another order, or null if there is nothing to move.
 function moved(text, order) {
     const file = ts.createSourceFile("module.ts", text, ts.ScriptTarget.Latest, true);
-    if (file.parseDiagnostics.length !== 0) return null;
+    if (file.parseDiagnostics.length !== 0) {return null;}
     const rows = [], left = new Map();
     let start = 0;
     for (const row of file.statements) {
         // At module level the reader takes a call as a directive candidate.
         // Its subject is the next declaration, even if checking will refuse the name.
-        if (ts.isExpressionStatement(row) && ts.isCallExpression(row.expression)) continue;
+        if (ts.isExpressionStatement(row) && ts.isCallExpression(row.expression)) {continue;}
         const name = ts.isFunctionDeclaration(row) ? row.name?.text : undefined;
         const part = { name, text: text.slice(start, row.end) };
-        if (name !== undefined) left.set(name, [...left.get(name) ?? [], part]);
+        if (name !== undefined) {left.set(name, [...left.get(name) ?? [], part]);}
         rows.push(part);
         start = row.end;
     }
-    if (rows.length < 2) return null;
+    if (rows.length < 2) {return null;}
     const moved = order(rows).map(row => row.name === undefined ? row : left.get(row.name).shift());
     return moved.map(row => row.text).join("\n") + "\n" + text.slice(start);
 }
@@ -39,10 +39,10 @@ const summary = ({ accepted, refused, ...other }) => accepted !== undefined ? "a
     ? "refused " + refused.map(row => row.code).sort() : JSON.stringify(other);
 
 test("each order gives the same order of the same rows", () => {
-    for (const order of Object.values(orders)) for (let count = 0; count < 9; count += 1) {
+    for (const order of Object.values(orders)) {for (let count = 0; count < 9; count += 1) {
         const rows = Array.from({ length: count }, (_, at) => at);
         assert.deepEqual(order(rows).sort((one, two) => one - two), rows);
-    }
+    }}
     assert.equal(moved("function f(): void {}\nconst a = 1;\nfunction f(x: int32): void {}", orders.reversed).replaceAll("\n", ""),
         "function f(): void {}const a = 1;function f(x: int32): void {}");
     const attributed = 'attr(inline);attr(deprecated("a"));function a(): void {}const b = 1;attr(inline);';
@@ -63,11 +63,11 @@ test("a project with its declarations and modules in another order has the same 
         const project = projectOf(content), expected = summary(current.check(project));
         for (const [title, order] of Object.entries(orders)) {
             const texts = project.modules.map(row => row.text === null ? null : moved(row.text, order));
-            if (texts.every(text => text === null) && project.modules.length < 2) continue;
+            if (texts.every(text => text === null) && project.modules.length < 2) {continue;}
             const modules = project.modules.map((row, at) => texts[at] === null ? row : { ...row, text: texts[at], bytes: Buffer.from(texts[at]) });
             const found = summary(current.check({ ...project, modules: order(modules), roots: order(project.roots) }));
             count += 1;
-            if (found !== expected) wrong.push(`${name}, ${title}: ${expected}, and then ${found}`);
+            if (found !== expected) {wrong.push(`${name}, ${title}: ${expected}, and then ${found}`);}
         }
     }
     assert.deepEqual(wrong, []);

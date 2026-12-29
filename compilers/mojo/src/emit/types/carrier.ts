@@ -22,7 +22,7 @@ export function carrierType(link: mut<Link>, carrier: Carrier): Id<Type> {
         return typeOf1(link, cell, element);
     }
     const kind = link.program.types.kind(type);
-    if (!atomicElement(kind, false)) throw new Error("Unsupported Mojo atomic element");
+    if (!atomicElement(kind, false)) {throw new Error("Unsupported Mojo atomic element");}
     const atomic = link.library("std.atomic", "Atomic");
     const scalar = kind.same(kindBoolean) ? link.plain(intrinsicUInt8) : element;
     return typeOf1(link, atomic, scalar);

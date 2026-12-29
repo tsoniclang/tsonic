@@ -7,7 +7,7 @@ import {
 
 export function main(): void {
     const server = createServer();
-    if (server.address() !== null) throw new Error("unbound");
+    if (server.address() !== null) {throw new Error("unbound");}
 }
 
 // The checker validates these calls without executing host operations.

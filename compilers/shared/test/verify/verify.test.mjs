@@ -142,7 +142,7 @@ test("long bodies and deep nesting need no stack", () => {
     const long = { slots: [local], operations: Array.from({ length: 50000 }, () => ({ kind: "set", to: 0 })) };
     assert.deepEqual(check(long).finds, []);
     let operations = [{ kind: "return" }];
-    for (let mark = 1500; mark > 0; mark -= 1) operations = [{ kind: "scope", mark, body: operations }];
+    for (let mark = 1500; mark > 0; mark -= 1) {operations = [{ kind: "scope", mark, body: operations }];}
     assert.equal(check({ slots: [], scopes: 1501, operations }).exits.length, 1501);
 });
 
@@ -259,7 +259,7 @@ test("nested loops start with what the last visit has learned", () => {
     const nest = depth => {
         const slots = [{ kind: "input", type: 0 }];
         const inside = level => {
-            if (level === depth) return [];
+            if (level === depth) {return [];}
             const mark = level + 1, add = kind => slots.push({ kind, type: 1, scope: mark }) - 1;
             const owner = add("local"), first = add("temporary"), next = add("temporary"), taken = add("temporary");
             const fill = value => [{ kind: "call", to: value, instance: 0, inputs: [] }, { kind: "write", to: owner, value }];
@@ -276,7 +276,7 @@ test("nested loops start with what the last visit has learned", () => {
     assert.deepEqual(check(nest(20), instances).finds, []);
     assert.ok(enough(10, 20000) && enough(20, 80000), [10, 20].map(depth => {
         let work = 1000;
-        while (!enough(depth, work) && work < 1e8) work *= 2;
+        while (!enough(depth, work) && work < 1e8) {work *= 2;}
         return depth + ": " + work;
     }).join(", "));
 });
@@ -291,7 +291,7 @@ function guards(first, kind = "result") {
             row.handler = [scope(handler)];
             row.error = add("error", failure, row.handler[0].mark);
         }
-        if (!last) return row;
+        if (!last) {return row;}
         row.finalizer = [scope(last)];
         const outer = scope([row]);
         row.pending = add("pending", failure, outer.mark);
@@ -356,7 +356,7 @@ test("a finalizer inside a finalizer keeps the results apart", () => {
         const it = guards(type), inner = it.guard({ body: [it.when(it.late())], last: [it.fail(0)] });
         const { finds, body } = it.run(it.guard({ body: it.give(), last: [inner] }));
         assert.equal(finds.length, type === 1 ? 0 : 1);
-        if (type === 1) compare(body, {}, "nested");
+        if (type === 1) {compare(body, {}, "nested");}
     }
 });
 
@@ -381,7 +381,7 @@ test("a handler that nothing reaches is not walked, and its error is there once"
     assert.equal(body.operations.length, 2);
     const other = guards(1, "input"), to = other.add("temporary", failure), rows = [{ kind: "throw", error: to }];
     const again = other.guard({ body: [other.fail(1)], handler: [other.when([{ kind: "move", to, from: 0 }]), ...rows] });
-    for (const row of again.handler[0].body[0].yes) row.from = [again.error];
+    for (const row of again.handler[0].body[0].yes) {row.from = [again.error];}
     again.handler[0].body.splice(1, 0, { kind: "move", to, from: [again.error] });
     const { finds } = other.run(again, { kind: "return" });
     assert.deepEqual(finds, ["LOCAL01 " + again.handler[0].body[1].id + " s" + again.error]);
@@ -414,7 +414,7 @@ test("nested finalizers preserve each distinct transfer within the work bound", 
     const nest = (depth, last) => {
         const it = guards(1, "input");
         let body = [it.fail(1)];
-        for (let level = 0; level < depth; level += 1) body = [it.guard({ body, last: last(it) })];
+        for (let level = 0; level < depth; level += 1) {body = [it.guard({ body, last: last(it) })];}
         const program = { slots: it.slots, scopes: body[0].mark + 1, operations: [...body, { kind: "return" }] };
         return check(program, instances, 400_000).stopped;
     };

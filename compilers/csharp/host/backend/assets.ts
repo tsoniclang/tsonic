@@ -14,7 +14,7 @@ export function publicToken(hex: string): string { return Assets.publicToken(hex
 export function inspectFields(tools: string, reference: string, assembly: string, paths: string[], rows: string[]): string[] {
     const files = new List<string>(int32(paths.count));
     const records = new List<string>(int32(rows.count));
-    for (const path of paths) files.Add(path);
-    for (const row of rows) records.Add(row);
+    for (const path of paths) {files.Add(path);}
+    for (const row of rows) {records.Add(row);}
     return Assets.inspectFields(tools, reference, assembly, files.ToArray(), records.ToArray()).toList();
 }

@@ -13,5 +13,5 @@ export function main(): void {
         held.value += 1;
     }
     const again = lock.lock();
-    if (again.value !== 2) throw new Error("Early unlock");
+    if (again.value !== 2) {throw new Error("Early unlock");}
 }

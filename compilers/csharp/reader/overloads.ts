@@ -10,8 +10,8 @@ function objectInput(sig: Signature, omitted: uint32): boolean {
     let found = false;
     for (let i: uint32 = 0; i < sig.inputs.count - omitted; i += 1) {
         const part: borrow<Type> = sig.inputs[i];
-        if (part.name !== "System.Object" || part.reference) continue;
-        if (found) return false;
+        if (part.name !== "System.Object" || part.reference) {continue;}
+        if (found) {return false;}
         found = true;
     }
     return found;
@@ -43,7 +43,7 @@ export class Group {
     }
 
     defaultConstructor(this: mut<Group>, source: Assembly, path: string): void {
-        for (const item of this.items) if (item.link.name === ".ctor" && item.forms.count === 0) return;
+        for (const item of this.items) {if (item.link.name === ".ctor" && item.forms.count === 0) {return;}}
         let item = new Item(new Link(source.id, path, ".ctor", 0));
         item.owner = source.id + "::" + path;
         item.link.signature = "32/0():System.Void";
@@ -62,7 +62,7 @@ export class Group {
             const best = this.keys.get(this.items[index].key);
             const keep = best !== null && best === index;
             let item = this.items.pop();
-            if (keep && item !== null) kept.add(move(item));
+            if (keep && item !== null) {kept.add(move(item));}
         }
         this.items = move(kept);
     }
@@ -113,12 +113,12 @@ function knownInputs(source: Assembly, method: uint32, sig: Signature): string[]
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const type: borrow<Type> = sig.inputs[i];
         const row = parameter(source.doc, method, i + 1);
-        if (type.reference && row !== 0 && (source.doc.get(8, row, 0) & 3) === 2) continue;
+        if (type.reference && row !== 0 && (source.doc.get(8, row, 0) & 3) === 2) {continue;}
         const name = scalar(type.name);
-        if (type.value && name.isEmpty && !type.name.startsWith("System.Nullable")) forms.add("#object");
-        else if (name === "string") forms.add("string | null");
-        else if (!name.isEmpty) forms.add(name);
-        else forms.add("");
+        if (type.value && name.isEmpty && !type.name.startsWith("System.Nullable")) {forms.add("#object");}
+        else if (name === "string") {forms.add("string | null");}
+        else if (!name.isEmpty) {forms.add(name);}
+        else {forms.add("");}
     }
     return move(forms);
 }

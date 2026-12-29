@@ -34,7 +34,7 @@ import { Source } from "./frame/source.js";
 export function checkAttributes(program: Program, attributes: List<uint32>): Refusal | null {
     for (let index: uint32 = 0; index < rowCount(attributes); index += 1) {
         const row = program.attributes.at(rowAt(attributes, index));
-        if (!row.library && (row.core === null || !row.core.same(attrCname))) continue;
+        if (!row.library && (row.core === null || !row.core.same(attrCname))) {continue;}
         const message = concat("JavaScript does not support attribute ", row.marker);
         return new Refusal(codeAttribute, message, siteOf(program, row.site));
     }
@@ -45,7 +45,7 @@ function limited(program: Program, layout: Layout, module: OutputModule): Refusa
     for (let position: uint32 = 0; position < module.functions.count(); position += 1) {
         const id = module.functions.at(position);
         const origin = tooDeep(program, layout.bodies, id);
-        if (origin !== null) return inInstance(program, id, new Refusal(codeLimit, "Statements are nested too deep", siteOf(program, origin)));
+        if (origin !== null) {return inInstance(program, id, new Refusal(codeLimit, "Statements are nested too deep", siteOf(program, origin)));}
     }
     return null;
 }
@@ -62,17 +62,17 @@ function routineOf(link: mut<Link>, program: Program, source: Source, id: Instan
 }
 
 function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: InstanceId): void {
-    if (layout.classes.method(id.position)) return;
+    if (layout.classes.method(id.position)) {return;}
     const row = program.instance(id);
     const source = new Source(program, layout, row.code, id.position, row.form);
     const maker = routineOf(link, program, source, id);
-    if (!layout.classes.constructs(program, id)) return link.item(maker);
+    if (!layout.classes.constructs(program, id)) {return link.item(maker);}
     const type = row.signature.result;
     const count = layout.shapes.object(type).fields.count;
     let fields = new IdList<string>();
     for (let i: uint32 = 0; i < count; i += 1) {
         fields.append(link.tree.properties.add(fieldRow(source, type, i).name));
-        if (fieldKeyed(source, type, i)) fields.append(link.tree.properties.add(keyField(source, type, i)));
+        if (fieldKeyed(source, type, i)) {fields.append(link.tree.properties.add(keyField(source, type, i)));}
     }
     let methods = new IdList<Method>();
     for (let cursor = layout.classes.first(type); cursor !== 0; cursor = layout.classes.after(cursor)) {
@@ -115,9 +115,9 @@ function writeExport(link: mut<Link>, program: Program, module: OutputModule, ro
 // Import the selected home before executing a consumer. Install once, in that home.
 function writeFailure(link: mut<Link>, program: Program, layout: Layout, module: OutputModule): void {
     const factory = link.links.report.factory;
-    if (factory === null) return;
+    if (factory === null) {return;}
     const binding = link.instance(program, factory);
-    if (!program.instance(factory).module.same(module.module)) return;
+    if (!program.instance(factory).module.same(module.module)) {return;}
     let tags = new IdList<FieldValue>();
     for (let i: uint32 = 0; i < rowCount(link.links.report.kinds); i += 1) {
         const kind = rowAt(link.links.report.kinds, i);
@@ -139,7 +139,7 @@ function writeAll(link: mut<Link>, program: Program, layout: Layout, module: Out
     for (let position: uint32 = 0; position < module.constants.count(); position += 1) {
         writeGlobal(link, program, layout, module.constants.at(position));
     }
-    for (let position: uint32 = 0; position < rowCount(exports); position += 1) writeExport(link, program, module, rowAt(exports, position));
+    for (let position: uint32 = 0; position < rowCount(exports); position += 1) {writeExport(link, program, module, rowAt(exports, position));}
     writeHelpers(link, program, layout);
     typeNotes(link, program, module);
 }
@@ -159,7 +159,7 @@ function failed(program: Program, link: Link, cause: owned<Error>): InternalErro
 export function emitModule(program: Program, layout: Layout, links: Links, file: uint32, runtime: mut<RuntimeFiles>): Tree | Refusal | InternalError {
     const module: borrow<OutputModule> = links.modules.at(file);
     const deep = limited(program, layout, module);
-    if (deep !== null) return deep;
+    if (deep !== null) {return deep;}
     let link = new Link(program, links, file);
     const exports = links.exports(file);
     try {
@@ -169,7 +169,7 @@ export function emitModule(program: Program, layout: Layout, links: Links, file:
         return failed(program, link, move(error));
     }
     const refused = link.refusal(program);
-    if (refused !== null) return refused;
+    if (refused !== null) {return refused;}
     link.needs(runtime);
     link.finish();
     const empty = new Tree("");

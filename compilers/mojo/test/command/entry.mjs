@@ -32,18 +32,18 @@ from tsonic_runtime.task import Pending
 def probe(mut loop: Loop, ms: UInt32)`;
 
 export function entryTests() {
-    for (const folder of ["sample.a", "sample-a"]) test("a nonraising Pending entry in " + folder, () => {
+    for (const folder of ["sample.a", "sample-a"]) {test("a nonraising Pending entry in " + folder, () => {
         program(folder, pending, start + ` -> Pending[NoneType]:
     return loop.sleep(UInt64(ms) * 1_000_000)
 `, "await probe(1);");
-    });
-    for (const throws of [false, true]) test("a synchronous native entry with raises " + throws, () => {
+    });}
+    for (const throws of [false, true]) {test("a synchronous native entry with raises " + throws, () => {
         const body = throws ? ' raises -> UInt32:\n    raise Error("entry")' : ' -> UInt32:\n    return n';
         program("sync-" + throws, `attr(${probe}); export declare function probe(n: uint32): uint32;`, "def probe(n: UInt32)" + body + "\n",
             `let caught = false;
     try { calls.value.store(probe(0)); } catch (e) { caught = e.message === "entry"; }
     if (caught !== ${throws}) throw new Error("wrong edge");`);
-    });
+    });}
     test("a native task can fail before giving a Pending value", () => {
         program("pending-raises", pending, start + ` raises -> Pending[NoneType]:
     raise Error("entry")

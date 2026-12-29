@@ -1,7 +1,7 @@
 async function chain(depth: int32, n: int32): Task<int32> {
     const a = n * 3;
     const b = n ^ depth;
-    if (depth === 0) return n;
+    if (depth === 0) {return n;}
     const v = await chain(depth - 1, n + 1);
     return (v + a % 1000 + b + n) % 100000;
 }

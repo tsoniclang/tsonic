@@ -28,10 +28,10 @@ export class Constructors {
         this.counts = zeros(program.types.count());
         this.constants = zeros(program.types.count());
         for (let position: uint32 = 0; position < count; position += 1) {
-            if (!order.selection.index.body(position)) continue;
+            if (!order.selection.index.body(position)) {continue;}
             const instance = program.instance(new Id<InstanceKey>(position));
             const object = instance.form.receiver;
-            if (object === null) continue;
+            if (object === null) {continue;}
             const type = instance.code.body.slot(object).type.position;
             this.types.replace(position, type + 1);
             const number = this.counts.at(type);
@@ -40,14 +40,14 @@ export class Constructors {
         }
         for (let position = count; position > 0; position -= 1) {
             const type = this.types.at(position - 1);
-            if (type === 0) continue;
+            if (type === 0) {continue;}
             const next = this.heads.at(type - 1);
             this.rest.replace(position - 1, next);
             this.heads.replace(type - 1, position);
         }
         for (let position: uint32 = 0; position < program.values(); position += 1) {
             const constant = program.value(new Id<Constant>(position));
-            if (is<AggregateConstant>(constant)) this.constants.replace(constant.type.position, 1);
+            if (is<AggregateConstant>(constant)) {this.constants.replace(constant.type.position, 1);}
         }
     }
 

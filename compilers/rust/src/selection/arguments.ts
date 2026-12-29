@@ -50,7 +50,7 @@ export class Bounds {
 
     conforms(id: string, name: string): boolean {
         for (let i: uint32 = 0; i < rowCount(this.owners); i += 1) {
-            if (rowAt(this.owners, i) === id && rowAt(this.traits, i) === name) return true;
+            if (rowAt(this.owners, i) === id && rowAt(this.traits, i) === name) {return true;}
         }
         return false;
     }
@@ -59,11 +59,11 @@ export class Bounds {
 function argument(program: Program, row: External, bound: TypeBound): TypeId | null {
     if (bound.actual) {
         const actuals = row.application.actuals;
-        if (bound.position >= actuals.count) return null;
+        if (bound.position >= actuals.count) {return null;}
         return program.at(actuals, bound.position);
     }
     const inputs = row.signature.inputs;
-    if (bound.position > inputs.count) return null;
+    if (bound.position > inputs.count) {return null;}
     const type = bound.position === inputs.count ? row.signature.result :
         program.input(program.at(inputs, bound.position)).type;
     return bindingType(program, type, bound.path);
@@ -73,15 +73,15 @@ function argument(program: Program, row: External, bound: TypeBound): TypeId | n
 // requires an actual bitwise representation. Passing a value to a generic
 // Rust owner cannot transfer a Tsonic release schedule to its destructor.
 function cloneable(program: Program, layout: Layout, type: TypeId, id: string, bounds: Bounds): boolean {
-    if (bounds.conforms(id, "core::clone::Clone") || bounds.conforms(id, "core::marker::Copy")) return true;
+    if (bounds.conforms(id, "core::clone::Clone") || bounds.conforms(id, "core::marker::Copy")) {return true;}
     let conditional = false;
     for (let i: uint32 = 0; i < rowCount(bounds.cloneOn); i += 1) {
         const bound: borrow<TypeBound> = rowAt(bounds.cloneOn, i);
         const owner = bound.id;
-        if (!is<string>(owner) || owner !== id) continue;
-        if (bound.position >= program.types.argumentCount(type)) return false;
+        if (!is<string>(owner) || owner !== id) {continue;}
+        if (bound.position >= program.types.argumentCount(type)) {return false;}
         const part = program.types.argument(type, bound.position);
-        if (!satisfies(program, layout, part, bound.trait, bounds)) return false;
+        if (!satisfies(program, layout, part, bound.trait, bounds)) {return false;}
         conditional = true;
     }
     return conditional;
@@ -89,19 +89,19 @@ function cloneable(program: Program, layout: Layout, type: TypeId, id: string, b
 
 function satisfies(program: Program, layout: Layout, type: TypeId, trait: string, bounds: Bounds): boolean {
     const kind = program.types.kind(type);
-    if (kind.same(kindStaticValue)) return false;
+    if (kind.same(kindStaticValue)) {return false;}
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     const id = row === null ? null : row.form.external;
     const role = row === null ? "" : row.form.runtime ?? "";
-    if ((trait === "core::marker::Send" || trait === "core::marker::Sync") && program.threadBound(type)) return false;
+    if ((trait === "core::marker::Send" || trait === "core::marker::Sync") && program.threadBound(type)) {return false;}
     if (role === "io.endpoint" || role === "io.lease" || role === "thread.handle") {
-        if (trait === "core::marker::Send") return program.sendable(type);
-        if (trait === "core::marker::Sync") return program.shareable(type);
-        if (trait === "core::marker::Sized" || trait === "'static") return true;
+        if (trait === "core::marker::Send") {return program.sendable(type);}
+        if (trait === "core::marker::Sync") {return program.shareable(type);}
+        if (trait === "core::marker::Sized" || trait === "'static") {return true;}
         return role === "io.endpoint" && (trait === "core::cmp::PartialEq" || (trait === "core::clone::Clone" && program.copies(type)));
     }
     if (role === "pointer.Pointer") {
-        if (trait === "core::marker::Copy" || trait === "core::clone::Clone") return program.copies(type);
+        if (trait === "core::marker::Copy" || trait === "core::clone::Clone") {return program.copies(type);}
         return trait === "core::cmp::PartialEq" || trait === "core::marker::Sized" || trait === "'static";
     }
     if (id !== null && (trait === "core::marker::Copy" || trait === "core::clone::Clone")) {
@@ -113,9 +113,9 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
         const proved = trait === "core::marker::Send" ? program.sendable(type) : program.shareable(type);
         return proved && (id === null || bounds.conforms(id, trait));
     }
-    if (id !== null && bounds.conforms(id, trait)) return true;
-    if (trait === "core::marker::Sized") return !kind.same(kindSlice);
-    if (trait === "core::marker::Copy") return layout.bitwise(type);
+    if (id !== null && bounds.conforms(id, trait)) {return true;}
+    if (trait === "core::marker::Sized") {return !kind.same(kindSlice);}
+    if (trait === "core::marker::Copy") {return layout.bitwise(type);}
     if (trait === "core::clone::Clone") {
         if (laidOut(kind)) {
             const allowed = program.copies(type);
@@ -123,7 +123,7 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
         }
         return program.copies(type);
     }
-    if (trait === "'static") return layout.independent(type);
+    if (trait === "'static") {return layout.independent(type);}
     return false;
 }
 
@@ -133,9 +133,9 @@ function releaseProblem(position: uint32): string {
 }
 
 function problem(program: Program, layout: Layout, type: TypeId | null, bound: TypeBound, bounds: Bounds): string | null {
-    if (type === null) return concat("Missing native parameter ", decimal(bound.position));
-    if (bound.actual && layout.selection.endWork(type)) return releaseProblem(bound.position);
-    if (satisfies(program, layout, type, bound.trait, bounds)) return null;
+    if (type === null) {return concat("Missing native parameter ", decimal(bound.position));}
+    if (bound.actual && layout.selection.endWork(type)) {return releaseProblem(bound.position);}
+    if (satisfies(program, layout, type, bound.trait, bounds)) {return null;}
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     const name = row === null ? concat("argument ", decimal(bound.position)) : row.name;
     return concat(name, concat(" requires ", bound.trait));
@@ -147,7 +147,7 @@ function retained(layout: Layout, type: TypeId): boolean {
     const contents: borrow<TypeContents> = layout.selection.contents;
     for (let i = contents.first(type); i !== 0; i = contents.next(i)) {
         const edge = contents.edge(i);
-        if (edge.owned && layout.selection.endWork(edge.type)) return true;
+        if (edge.owned && layout.selection.endWork(edge.type)) {return true;}
     }
     return false;
 }
@@ -156,9 +156,9 @@ export function checkArguments(program: Program, layout: Layout, providers: Prov
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
         const row: borrow<ClassLayout | null> = program.classLayout(type);
-        if (row === null) continue;
+        if (row === null) {continue;}
         const external = row.form.external;
-        if (external === null) continue;
+        if (external === null) {continue;}
         if (row.form.compares && !satisfies(program, layout, type, "core::cmp::PartialEq", bounds)) {
             return new Refusal("RUST_LINK", concat(row.name, " requires Rust PartialEq for native identity"), siteOf(program, row.origin));
         }
@@ -175,10 +175,10 @@ export function checkArguments(program: Program, layout: Layout, providers: Prov
         for (let j: uint32 = 0; j < rowCount(bounds.required); j += 1) {
             const bound: borrow<TypeBound> = rowAt(bounds.required, j);
             const id = bound.id;
-            if (!is<string>(id) || id !== external) continue;
+            if (!is<string>(id) || id !== external) {continue;}
             const part = bound.position < count ? program.types.argument(type, bound.position) : null;
             const issue = problem(program, layout, part, bound, bounds);
-            if (issue !== null) return new Refusal("RUST_LINK", issue, siteOf(program, row.origin));
+            if (issue !== null) {return new Refusal("RUST_LINK", issue, siteOf(program, row.origin));}
         }
     }
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
@@ -187,9 +187,9 @@ export function checkArguments(program: Program, layout: Layout, providers: Prov
         for (let j: uint32 = 0; j < rowCount(bounds.required); j += 1) {
             const bound: borrow<TypeBound> = rowAt(bounds.required, j);
             const id = bound.id;
-            if (!is<uint32>(id) || id !== key.position) continue;
+            if (!is<uint32>(id) || id !== key.position) {continue;}
             const issue = problem(program, layout, argument(program, row, bound), bound, bounds);
-            if (issue !== null) return new Refusal("RUST_LINK", issue, siteOf(program, rowAt(providers.origins, i)));
+            if (issue !== null) {return new Refusal("RUST_LINK", issue, siteOf(program, rowAt(providers.origins, i)));}
         }
     }
     return null;

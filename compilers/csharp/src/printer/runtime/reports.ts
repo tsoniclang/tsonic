@@ -50,19 +50,19 @@ export function reportSource(symbols: Symbols, adapters: Adapter[], plan: Report
     let detail = false;
     let claim = false;
     for (const row of adapters) {
-        if (row.access !== "runtime") continue;
-        if (row.name === "failure.host") host = true;
-        if (row.name === "failure.detail") detail = true;
-        if (row.name === "failure.claim") claim = true;
+        if (row.access !== "runtime") {continue;}
+        if (row.name === "failure.host") {host = true;}
+        if (row.name === "failure.detail") {detail = true;}
+        if (row.name === "failure.claim") {claim = true;}
     }
-    if (!host && !detail && !claim) return "";
+    if (!host && !detail && !claim) {return "";}
     let lines: string[] = ["namespace Tsonic.Runtime;", "internal sealed partial class Fault", "{"];
     if (claim) {
         if (host && plan !== null) {
             const field = symbols.member(plan.report, 2);
             lines.add("    private bool ordinaryOffered;");
             lines.add(`    internal ref bool Offered => ref (hostReport == null ? ref ordinaryOffered : ref hostReport.Value.${field});`);
-        } else lines.add("    internal bool Offered;");
+        } else {lines.add("    internal bool Offered;");}
     }
     if (host && plan !== null) {
         const type = programType(symbols, plan.report);

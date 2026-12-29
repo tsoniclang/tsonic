@@ -5,8 +5,8 @@ import { URLSearchParamsEntry } from "./query";
 export function removeName(list: mut<URLSearchParamsEntry[]>, name: string, value: string | null): void {
     let i: uint32 = 0;
     while (i < list.len()) {
-        if (list[i].name === name && (value === null || list[i].value === value)) list.remove(i);
-        else i += 1;
+        if (list[i].name === name && (value === null || list[i].value === value)) {list.remove(i);}
+        else {i += 1;}
     }
 }
 
@@ -25,7 +25,7 @@ export function setName(list: mut<URLSearchParamsEntry[]>, name: string, value: 
             list.remove(i);
         }
     }
-    if (!found) list.push(new URLSearchParamsEntry(name, value));
+    if (!found) {list.push(new URLSearchParamsEntry(name, value));}
 }
 
 // A surrogate pair sorts before BMP scalars above the surrogate range.
@@ -39,7 +39,7 @@ function comesBefore(a: string, b: string): boolean {
     while (left.compare(a.end()) !== 0 && right.compare(b.end()) !== 0) {
         const first = left.code() ?? 0;
         const second = right.code() ?? 0;
-        if (first !== second) return key(first) < key(second);
+        if (first !== second) {return key(first) < key(second);}
         left = left.next() ?? a.end();
         right = right.next() ?? b.end();
     }

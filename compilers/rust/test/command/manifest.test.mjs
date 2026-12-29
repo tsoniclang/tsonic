@@ -161,7 +161,7 @@ function inspectionProject(kind) {
     const root = mkdtempSync(join(tmpdir(), "rust inspect "));
     const write = (name, text) => writeFileSync(join(root, name), text);
     const runtime = "node_modules/@tsonic/rust/runtime";
-    for (const dir of ["src", "math/src", runtime + "/src"]) mkdirSync(join(root, dir), { recursive: true });
+    for (const dir of ["src", "math/src", runtime + "/src"]) {mkdirSync(join(root, dir), { recursive: true });}
     write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
     write(runtime + "/Cargo.toml", '[package]\nname="tsonic_runtime"\nedition="2024"\nversion="' + version() + '"');
     write(runtime + "/src/lib.rs", "");
@@ -185,7 +185,7 @@ calc={path="math"}
     if (kind !== "absent" && kind !== "plain") {
         execFileSync("cargo", ["generate-lockfile", "--offline"], { cwd: root, stdio: "pipe" });
     }
-    if (kind === "unfetched") write("Cargo.toml", manifest + 'no_such_tsonic_crate="1"\n');
+    if (kind === "unfetched") {write("Cargo.toml", manifest + 'no_such_tsonic_crate="1"\n');}
     return { root, manifest, write };
 }
 
@@ -212,10 +212,10 @@ test("check and build both report missing locked inputs and a broken crate", asy
                 const output = commandResult(cmd, root, action, 1);
                 assert.match(output, /tsonic\.json RUST_LINK/);
                 assert.match(output, message);
-                if (kind !== "broken") assert.match(output, /cargo fetch/);
+                if (kind !== "broken") {assert.match(output, /cargo fetch/);}
                 assert.equal(existsSync(join(root, "out")), false);
-                if (original === null) assert.equal(existsSync(lock), false);
-                else assert.deepEqual(readFileSync(lock), original);
+                if (original === null) {assert.equal(existsSync(lock), false);}
+                else {assert.deepEqual(readFileSync(lock), original);}
             }
         }
     }

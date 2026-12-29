@@ -23,19 +23,19 @@ import type { Suppliers } from "../effects/suppliers.js";
 // Whether the release of a value of this type can fail, as far as the course asks.
 function releaseFails(course: Course, type: TypeId): boolean {
     // An open arm counts as one that somebody has to finish, and an instance can have a type there that is released.
-    if (course.opens() && course.evidence.doubtful(type)) return true;
+    if (course.opens() && course.evidence.doubtful(type)) {return true;}
     const types = remainder(course.evidence, type);
     for (let position: uint32 = 0; position < types.count(); position += 1) {
-        if (oneFails(course, types.at(position))) return true;
+        if (oneFails(course, types.at(position))) {return true;}
     }
     return false;
 }
 
 function oneFails(course: Course, type: TypeId): boolean {
-    if (course.evidence.unreliable(type)) return true;
+    if (course.evidence.unreliable(type)) {return true;}
     const hooks = course.evidence.hooks(type);
     for (let position: uint32 = 0; position < hooks.count(); position += 1) {
-        if (course.leaks(hooks.at(position))) return true;
+        if (course.leaks(hooks.at(position))) {return true;}
     }
     return false;
 }
@@ -46,7 +46,7 @@ export function owning(body: Body): IdList<TypeRow> {
     let seen = new PairIndex();
     for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
         const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
-        if (slot.content.owned() && seen.insert(slot.type.position, 0, 0) === null) types.append(slot.type);
+        if (slot.content.owned() && seen.insert(slot.type.position, 0, 0) === null) {types.append(slot.type);}
     }
     return move(types);
 }
@@ -59,8 +59,8 @@ export function changing(body: Body, evidence: Evidence): IdList<TypeRow> {
         const row = body.rows.operations.at(new Id<OperationRow>(position)).operation;
         const target = is<Call>(row) ? elementUse(row.target) : null;
         let type: TypeId | null = is<Write>(row) ? body.rows.places.at(row.place).type : null;
-        if (target !== null && target.use.releases) type = evidence.element(target.type);
-        if (type !== null && seen.insert(type.position, 0, 0) === null) types.append(type);
+        if (target !== null && target.use.releases) {type = evidence.element(target.type);}
+        if (type !== null && seen.insert(type.position, 0, 0) === null) {types.append(type);}
     }
     return move(types);
 }
@@ -68,7 +68,7 @@ export function changing(body: Body, evidence: Evidence): IdList<TypeRow> {
 // Whether the release of one of these types can fail.
 export function uncertain(course: Course, types: IdList<TypeRow>): boolean {
     for (let position: uint32 = 0; position < types.count(); position += 1) {
-        if (releaseFails(course, types.at(position))) return true;
+        if (releaseFails(course, types.at(position))) {return true;}
     }
     return false;
 }
@@ -109,13 +109,13 @@ export class Fallible {
         for (let position: uint32 = 0; position < count; position += 1) {
             const id = new Id<Slot>(position);
             const slot: Slot = course.body.rows.slots.at(id);
-            if (slot.content.owned() ? this.slot(id) : this.type(slot.type)) this.any = true;
+            if (slot.content.owned() ? this.slot(id) : this.type(slot.type)) {this.any = true;}
         }
     }
 
     type(this: mut<Fallible>, type: TypeId): boolean {
         const known = this.types.lookup(type.position, 0);
-        if (known !== null) return known !== 0;
+        if (known !== null) {return known !== 0;}
         const result = releaseFails(this.course, type);
         this.types.insert(type.position, 0, result ? 1 : 0);
         return result;
@@ -123,7 +123,7 @@ export class Fallible {
 
     slot(this: mut<Fallible>, slot: SlotId): boolean {
         const known = this.slots.at(slot.position);
-        if (known !== 0) return known === 2;
+        if (known !== 0) {return known === 2;}
         const result = this.examine(slot);
         this.slots.replace(slot.position, result ? 2 : 1);
         return result;
@@ -132,7 +132,7 @@ export class Fallible {
     // Close either interrupts the producer or ends an unread task result.
     // An execution error stored instead of a value is delivered only by await.
     private close(this: mut<Fallible>, slot: SlotId, type: TypeId): boolean {
-        if (this.course.closeMayFail(slot)) return true;
+        if (this.course.closeMayFail(slot)) {return true;}
         const result = this.course.evidence.taskResult(type);
         return result !== null && this.type(result);
     }
@@ -140,13 +140,13 @@ export class Fallible {
     // A function that is known fails if something that it owns does.
     private examine(this: mut<Fallible>, slot: SlotId): boolean {
         const row: Slot = this.course.body.rows.slots.at(slot);
-        if (!row.content.owned()) return false;
-        if (this.course.evidence.delayed(row.type)) return this.close(slot, row.type);
-        if (!this.type(row.type)) return false;
+        if (!row.content.owned()) {return false;}
+        if (this.course.evidence.delayed(row.type)) {return this.close(slot, row.type);}
+        if (!this.type(row.type)) {return false;}
         const source = this.suppliers.of(slot);
-        if (source === null) return true;
+        if (source === null) {return true;}
         if (is<ClosureBuild>(source)) {
-            if (source.captures.count !== 0 && this.capturesFail(slot, source)) return true;
+            if (source.captures.count !== 0 && this.capturesFail(slot, source)) {return true;}
             this.ends.note(slot, new FunctionEnd(source.captures.count === 0 ? null : source.body));
         } else if (is<EvaluationTarget>(source) ? source.made : this.course.evidence.supplied(source) !== null) {
             this.ends.note(slot, new FunctionEnd(null));
@@ -161,16 +161,16 @@ export class Fallible {
         captured(this.course, closure, pending);
         while (pending.count() !== 0) {
             const id = pending.pop();
-            if (seen.insert(id.position, 0, 0) !== null) continue;
+            if (seen.insert(id.position, 0, 0) !== null) {continue;}
             const row: Slot = this.course.body.rows.slots.at(id);
-            if (!row.content.owned() || !this.type(row.type)) continue;
+            if (!row.content.owned() || !this.type(row.type)) {continue;}
             if (this.course.evidence.delayed(row.type)) {
-                if (this.close(id, row.type)) return true;
+                if (this.close(id, row.type)) {return true;}
                 continue;
             }
             const source = this.suppliers.of(id);
-            if (source === null) return true;
-            if (is<ClosureBuild>(source)) captured(this.course, source, pending);
+            if (source === null) {return true;}
+            if (is<ClosureBuild>(source)) {captured(this.course, source, pending);}
         }
         return false;
     }
@@ -201,20 +201,20 @@ export class Fallible {
     }
 
     private step(this: mut<Fallible>, records: Records, step: ListStep): uint32 {
-        if (is<ForkStep>(step)) return this.reasons.either(this.lists.at(step.first.position), this.lists.at(step.second.position));
-        if (is<OwnerStep>(step)) return this.owner(records, step) ? this.reasons.type(records.subjects.type(step.subject)) : 0;
+        if (is<ForkStep>(step)) {return this.reasons.either(this.lists.at(step.first.position), this.lists.at(step.second.position));}
+        if (is<OwnerStep>(step)) {return this.owner(records, step) ? this.reasons.type(records.subjects.type(step.subject)) : 0;}
         const type = records.body.rows.places.at(step.place).type;
         return this.type(type) ? this.reasons.type(type) : 0;
     }
 
     atPoint(scope: ScopeId | null, operation: OperationId, point: uint32 | null): boolean {
-        if (point === null) throw new Error("Missing departure point");
+        if (point === null) {throw new Error("Missing departure point");}
         const place = this.places.lookup(scope === null ? 0 : scope.position + 1, operation.position);
         return place !== null && this.points.lookup(place, point) !== null;
     }
 
     note(this: mut<Fallible>, scope: ScopeId | null, operation: OperationId, point: uint32 | null, reason: uint32): void {
-        if (point === null) throw new Error("Missing departure point");
+        if (point === null) {throw new Error("Missing departure point");}
         const index = this.places.count();
         const knownPlace = this.places.insert(scope === null ? 0 : scope.position + 1, operation.position, index);
         this.points.insert(knownPlace === null ? index : knownPlace, point, 0);
@@ -224,7 +224,7 @@ export class Fallible {
     // The template includes cleanup during failure even though that path already carries an error.
     departure(this: mut<Fallible>, scope: ScopeId, operation: OperationId): void {
         const known = this.starts.at(scope.position);
-        if (known === 0 || operation.position + 1 < known) this.starts.replace(scope.position, operation.position + 1);
+        if (known === 0 || operation.position + 1 < known) {this.starts.replace(scope.position, operation.position + 1);}
     }
 
     // One more than the first departure with a fallible end, or zero.

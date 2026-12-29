@@ -63,7 +63,7 @@ export function identifierText(name: SourceText): boolean {
     let offset: uint32 = 0;
     while (offset < name.length) {
         const scalar = name.scalarAt(offset);
-        if (scalar === null || !(offset === 0 ? identifierStart(scalar) : identifierPart(scalar))) return false;
+        if (scalar === null || !(offset === 0 ? identifierStart(scalar) : identifierPart(scalar))) {return false;}
         offset += unitWidth(scalar);
     }
     return offset !== 0;
@@ -100,7 +100,7 @@ export class Scanner {
     }
 
     private token(): Token {
-        if (this.current === null) throw new Error("No current token");
+        if (this.current === null) {throw new Error("No current token");}
         return this.current;
     }
 
@@ -117,9 +117,9 @@ export class Scanner {
     }
 
     raw(span: Span): string {
-        if (this.key.compare(span.key()) !== 0) throw new Error("Foreign spelling");
+        if (this.key.compare(span.key()) !== 0) {throw new Error("Foreign spelling");}
         const text = this.source.slice(span.start(), span.end());
-        if (text === null) throw new Error("Invalid token range");
+        if (text === null) {throw new Error("Invalid token range");}
         return text;
     }
 
@@ -140,19 +140,19 @@ export class Scanner {
 
     stringValue(): string {
         const token = this.token();
-        if (!is<QuotedString>(token)) throw new Error("Expected string literal");
+        if (!is<QuotedString>(token)) {throw new Error("Expected string literal");}
         return token.text;
     }
 
     infixKind(this: mut<Scanner>): Terminal {
         const initial = this.kind();
-        if (initial.same(tokenLess)) this.current = lessOperator(this.source, this.cursor);
-        if (initial.same(tokenGreater)) this.current = greaterOperator(this.source, this.cursor);
+        if (initial.same(tokenLess)) {this.current = lessOperator(this.source, this.cursor);}
+        if (initial.same(tokenGreater)) {this.current = greaterOperator(this.source, this.cursor);}
         return this.kind();
     }
 
     preview(this: mut<Scanner>): boolean {
-        if (this.readToken() === null) return true;
+        if (this.readToken() === null) {return true;}
         this.current = tokenError;
         return false;
     }
@@ -178,21 +178,21 @@ export class Scanner {
 
     // Counts the current token when the scanner goes on from it.
     private leave(this: mut<Scanner>): void {
-        if (this.current === null) return;
+        if (this.current === null) {return;}
         const kind = this.kind();
-        if (kind.same(tokenLBrace)) this.braces += 1;
-        if (kind.same(tokenRBrace) && this.braces !== 0) this.braces -= 1;
+        if (kind.same(tokenLBrace)) {this.braces += 1;}
+        if (kind.same(tokenRBrace) && this.braces !== 0) {this.braces -= 1;}
     }
 
     beginCallAngles(this: mut<Scanner>): boolean {
-        if (!this.kind().same(tokenLess) || this.start() < this.angleFloor) return false;
+        if (!this.kind().same(tokenLess) || this.start() < this.angleFloor) {return false;}
         const saved = this.bookmark();
         let opens = new Uint32Vector(this.source.length);
         let maps: uint32 = 0;
         let typeStart = false;
         while (true) {
             const kind = this.kind();
-            if (kind.same(tokenLess)) opens.append(this.start());
+            if (kind.same(tokenLess)) {opens.append(this.start());}
             // No type goes on with a slash or a backquote.
             if (kind.same(tokenEnd) || kind.same(tokenSlash) || kind.same(tokenSlashAssign) || kind.same(tokenTemplate)
                 || (kind.same(tokenLBrace) && !typeStart)
@@ -200,8 +200,8 @@ export class Scanner {
                 this.angleFloor = this.start();
                 break;
             }
-            if (kind.same(tokenLBrace)) maps += 1;
-            if (kind.same(tokenRBrace)) maps -= 1;
+            if (kind.same(tokenLBrace)) {maps += 1;}
+            if (kind.same(tokenRBrace)) {maps -= 1;}
             typeStart = kind.same(tokenLess) || kind.same(tokenComma) || kind.same(tokenColon)
                 || kind.same(tokenLParen) || kind.same(tokenArrow) || kind.same(tokenPipe);
             if (this.readToken() !== null) {
@@ -221,24 +221,24 @@ export class Scanner {
             }
         }
         this.restore(saved);
-        if (this.start() !== this.angleFloor) return false;
+        if (this.start() !== this.angleFloor) {return false;}
         this.angleFloor = this.end();
         return true;
     }
 
     scan(this: mut<Scanner>, reports: mut<Reports>): boolean {
-        if (reports.stopped()) return false;
+        if (reports.stopped()) {return false;}
         const failure = this.readToken();
-        if (failure === null) return true;
+        if (failure === null) {return true;}
         if (is<UnknownEscape>(failure)) {
-            if (!reports.lexical(issueSYN11, this.range(failure.start, failure.end))) return false;
-        } else if (!reports.lexical(failure, this.span())) return false;
+            if (!reports.lexical(issueSYN11, this.range(failure.start, failure.end))) {return false;}
+        } else if (!reports.lexical(failure, this.span())) {return false;}
         this.current = tokenError;
         return true;
     }
 
     private readToken(this: mut<Scanner>): DiagnosticCode | UnknownEscape | null {
-        if (this.current !== null && this.kind().same(tokenEnd)) return null;
+        if (this.current !== null && this.kind().same(tokenEnd)) {return null;}
         this.leave();
         this.breakBefore = false;
         while (true) {
@@ -252,7 +252,7 @@ export class Scanner {
                 this.breakBefore = true;
                 continue;
             }
-            if (this.isTrivia(scalar)) continue;
+            if (this.isTrivia(scalar)) {continue;}
             if (scalar === 0x2f) {
                 const next = this.peek();
                 if (next !== null && next === 0x2f) {
@@ -261,7 +261,7 @@ export class Scanner {
                 }
                 if (next !== null && next === 0x2a) {
                     this.cursor.read();
-                    if (!this.blockComment()) return issueSYN01;
+                    if (!this.blockComment()) {return issueSYN01;}
                     continue;
                 }
             }
@@ -270,23 +270,23 @@ export class Scanner {
     }
 
     private readSignificant(this: mut<Scanner>, scalar: uint32): DiagnosticCode | UnknownEscape | null {
-        if (scalar === 0) return issueSYN02;
+        if (scalar === 0) {return issueSYN02;}
         if (scalar === 0x27 || scalar === 0x22) {
             const quoted = quotedText(this.source, this.cursor, scalar);
-            if (quoted === null) return issueSYN09;
-            if (is<UnknownEscape>(quoted)) return quoted;
-            if (quoted.value === null) return issueSYN10;
+            if (quoted === null) {return issueSYN09;}
+            if (is<UnknownEscape>(quoted)) {return quoted;}
+            if (quoted.value === null) {return issueSYN10;}
             this.current = new QuotedString(quoted.value);
         } else if (scalar === backquote) {
             this.current = tokenTemplate;
         } else if (decimal(scalar) || (scalar === 0x2e && decimal(this.peek()))) {
             const floating = floatingToken(this.source, this.cursor, scalar);
-            if (floating === null) return issueSYN08;
+            if (floating === null) {return issueSYN08;}
             this.current = floating ? tokenFloat : tokenInteger;
         } else if (scalar === 0x5c || identifierStart(scalar)) {
             const failure = this.readIdentifier(scalar);
-            if (failure !== null) return failure;
-            if (this.wordIs("undefined")) return issueSYN14;
+            if (failure !== null) {return failure;}
+            if (this.wordIs("undefined")) {return issueSYN14;}
         } else {
             this.current = punctuation(this.source, this.cursor, scalar);
         }
@@ -295,7 +295,7 @@ export class Scanner {
 
     // The text up to the first expression, or all of it. The backquote is the current token.
     openTemplate(this: mut<Scanner>, reports: mut<Reports>): TemplatePiece | null {
-        if (this.inside === 0) this.outermost = this.bookmark();
+        if (this.inside === 0) {this.outermost = this.bookmark();}
         this.inside += 1;
         const start = this.tokenStart;
         return this.piece(start, reports);
@@ -312,19 +312,19 @@ export class Scanner {
         const text = is<QuotedText>(quoted) ? quoted.value : null;
         if (!is<QuotedText>(quoted) || text === null) {
             this.current = tokenError;
-            if (is<UnknownEscape>(quoted)) reports.lexical(issueSYN11, this.range(quoted.start, quoted.end));
-            else reports.lexical(quoted === null ? issueSYN09 : issueSYN10, this.range(start, this.end()));
+            if (is<UnknownEscape>(quoted)) {reports.lexical(issueSYN11, this.range(quoted.start, quoted.end));}
+            else {reports.lexical(quoted === null ? issueSYN09 : issueSYN10, this.range(start, this.end()));}
             return null;
         }
-        if (quoted.open) this.braces += 1;
-        else this.inside -= 1;
+        if (quoted.open) {this.braces += 1;}
+        else {this.inside -= 1;}
         return new TemplatePiece(text, this.range(begin, this.cursor.position()), quoted.open);
     }
 
     // After a mistake inside of a template the parser goes back to its beginning.
     leaveTemplates(this: mut<Scanner>): void {
         const outermost = this.outermost;
-        if (this.inside === 0 || outermost === null) return;
+        if (this.inside === 0 || outermost === null) {return;}
         this.inside = 0;
         this.restore(outermost);
     }
@@ -334,7 +334,7 @@ export class Scanner {
         this.leave();
         this.current = tokenTemplate;
         const open = passedText(this.source, this.cursor);
-        if (open) this.braces += 1;
+        if (open) {this.braces += 1;}
         return open;
     }
 
@@ -376,15 +376,15 @@ export class Scanner {
             const end = this.cursor.position();
             let scalar = this.cursor.read();
             const escaped = scalar !== null && scalar === 0x5c;
-            if (escaped) scalar = this.cursor.read();
-            if (scalar === null || isLineBreak(scalar)) return false;
-            if (escaped) continue;
+            if (escaped) {scalar = this.cursor.read();}
+            if (scalar === null || isLineBreak(scalar)) {return false;}
+            if (escaped) {continue;}
             if (scalar === 0x2f && !set) {
                 this.slash = end;
                 return true;
             }
-            if (scalar === 0x5b) set = true;
-            if (scalar === 0x5d) set = false;
+            if (scalar === 0x5b) {set = true;}
+            if (scalar === 0x5d) {set = false;}
         }
     }
 
@@ -402,7 +402,7 @@ export class Scanner {
             this.cursor.read();
         }
         const text = escapedName(this.source, this.cursor, this.tokenStart);
-        if (text === null) return issueSYN07;
+        if (text === null) {return issueSYN07;}
         this.current = new EscapedName(text);
         return null;
     }
@@ -422,20 +422,20 @@ export class Scanner {
     private blockComment(this: mut<Scanner>): boolean {
         while (true) {
             const scalar = this.cursor.read();
-            if (scalar === null) return false;
+            if (scalar === null) {return false;}
             if (scalar === 0x2a && this.source.hasScalar(this.cursor.position(), 0x2f)) {
                 this.cursor.read();
                 return true;
             }
-            if (isLineBreak(scalar)) this.breakBefore = true;
+            if (isLineBreak(scalar)) {this.breakBefore = true;}
         }
     }
 
     private word(): Terminal {
-        if (this.source.matches(this.tokenStart, this.end(), "export")) return tokenExport;
-        if (this.source.matches(this.tokenStart, this.end(), "function")) return tokenFunction;
-        if (this.source.matches(this.tokenStart, this.end(), "void")) return tokenVoid;
-        if (this.source.matches(this.tokenStart, this.end(), "boolean")) return tokenBooleanType;
+        if (this.source.matches(this.tokenStart, this.end(), "export")) {return tokenExport;}
+        if (this.source.matches(this.tokenStart, this.end(), "function")) {return tokenFunction;}
+        if (this.source.matches(this.tokenStart, this.end(), "void")) {return tokenVoid;}
+        if (this.source.matches(this.tokenStart, this.end(), "boolean")) {return tokenBooleanType;}
         return tokenWord;
     }
 

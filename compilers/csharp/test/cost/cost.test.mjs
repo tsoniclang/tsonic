@@ -18,10 +18,10 @@ function driver(code, rows) {
         const matches = methods.filter(match => match[2].includes("#line " + row.line + " "));
         assert.equal(matches.length, 1, row.name + " must have one emitted probe");
         let generated = `M0.${matches[0][1]}()`;
-        if (row.waits) generated = row.sequence ? `Complete(Observe(${generated}.Wait(caller)))` : generated + ".Wait(caller).GetResult()";
+        if (row.waits) {generated = row.sequence ? `Complete(Observe(${generated}.Wait(caller)))` : generated + ".Wait(caller).GetResult()";}
         const check = call => row.sequence ? `Checked(${call}, ${row.turns}, ${row.sum}L)` : call;
         const pair = `        Pair("${row.name}", () => ${check(generated)}, () => ${check(row.hand)});`;
-        if (row.name !== "labelledBreak") return pair;
+        if (row.name !== "labelledBreak") {return pair;}
         return pair + `\n        Pair("countedBreak", () => ${generated}, () => Hand.CountedBreak(${groups.operations.labelledBreak}));`;
     });
     // The caller is live for the entire group, including genuine suspension.
@@ -46,14 +46,14 @@ ${body}
 `;
 }
 
-for (const group of Object.keys(groups)) test("cost relative to handwritten C# for " + group, () => {
+for (const group of Object.keys(groups)) {test("cost relative to handwritten C# for " + group, () => {
     const dir = join(import.meta.dirname, group);
     const cwd = mkdtempSync(join(tmpdir(), "csharp-cost-"));
     const shared = join(host, "test/cost");
     const source = read(join(shared, group + ".ts"));
     const rows = probes(group, source);
     const lines = source.split("\n");
-    for (const row of rows) row.line = lines.push(row.definition);
+    for (const row of rows) {row.line = lines.push(row.definition);}
     const entry = rows.some(row => row.waits) ? "async function main(): Task<void>" : "function main(): void";
     lines.push(`export ${entry} { ${rows.map(row => row.run).join(" ")} }`);
     mkdirSync(join(cwd, "src"));
@@ -73,4 +73,4 @@ for (const group of Object.keys(groups)) test("cost relative to handwritten C# f
     execFileSync("dotnet", ["run", "--project", project, "-c", "Release"], {
         cwd, stdio: "inherit", env: { ...process.env, DOTNET_TieredCompilation: "0" },
     });
-});
+});}

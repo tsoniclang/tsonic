@@ -32,7 +32,7 @@ export class ParsedFile {
     private readonly cursor: SourceCursor;
 
     constructor(rows: owned<FileTree>, cursor: owned<SourceCursor>) {
-        if (cursor.position() !== rows.source.text().length) throw new Error("Unfinished syntax");
+        if (cursor.position() !== rows.source.text().length) {throw new Error("Unfinished syntax");}
         this.rows = move(rows);
         this.cursor = move(cursor);
         this.answers = createList<SystemAnswer>();
@@ -45,9 +45,9 @@ export class ParsedFile {
     readSystem(declaration: uint32, marker: uint32, item: mut<Item>): boolean {
         for (let i: uint32 = 0; i < rowCount(this.answers); i += 1) {
             const entry = rowAt(this.answers, i);
-            if (entry.declaration !== declaration || entry.marker !== marker) continue;
+            if (entry.declaration !== declaration || entry.marker !== marker) {continue;}
             for (let j: uint32 = 0; j < entry.item.count(); j += 1) {
-                if (!item.state(entry.item.at(j))) throw new Error("Inconsistent system contract");
+                if (!item.state(entry.item.at(j))) {throw new Error("Inconsistent system contract");}
             }
             return true;
         }
@@ -68,7 +68,7 @@ export class ParsedFile {
     // The number of a word that stands in another file and that this one passes on.
     admit(this: mut<ParsedFile>, word: string): uint32 {
         const known = this.rows.words.lookup(word);
-        if (known !== null) return known;
+        if (known !== null) {return known;}
         const next = this.rows.words.count();
         this.rows.words.intern(word);
         return next;

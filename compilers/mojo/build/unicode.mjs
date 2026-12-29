@@ -19,7 +19,7 @@ function names(tables) {
     let count = 0;
     for (const set of tables.sets) { starts.push(count); count += set.length; }
     for (const [kind, table] of [tables.categories, tables.properties, tables.scripts, tables.extensions].entries()) {
-        for (const [name, set] of table) rows.push(`|${kind}${name}=${starts[set]},${tables.sets[set].length}`);
+        for (const [name, set] of table) {rows.push(`|${kind}${name}=${starts[set]},${tables.sets[set].length}`);}
     }
     return rows.join("") + "|";
 }
@@ -148,4 +148,4 @@ def propertyset(kind: Int, name: String) -> Optional[PropertySet]:
     return PropertySet(start, number)
 `;
 
-if (import.meta.main) writeFileSync(file, source());
+if (import.meta.main) {writeFileSync(file, source());}

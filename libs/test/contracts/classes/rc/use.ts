@@ -12,12 +12,12 @@ function observe(ends: Rc<Atomic<uint32>>): Weak<Item> {
     const b = a.clone();
     const w = b.downgrade();
     const v = w.upgrade();
-    if (v === null || !a.ptrEq(v) || !a.ptrEq(b)) throw new Error("Lost owner");
+    if (v === null || !a.ptrEq(v) || !a.ptrEq(b)) {throw new Error("Lost owner");}
     return w.clone();
 }
 
 export function main(): void {
     const ends = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
     const weak = observe(ends);
-    if (weak.upgrade() !== null || ends.value.load() !== 1) throw new Error("Retired owner");
+    if (weak.upgrade() !== null || ends.value.load() !== 1) {throw new Error("Retired owner");}
 }

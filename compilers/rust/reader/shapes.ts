@@ -11,10 +11,10 @@ import { argumentsOf, nativePath, onType, parameter, qualifiedTrait, Form, scala
 
 function availableTrait(doc: Document, homes: Homes, trait: uint32): boolean {
     const j: borrow<Json> = doc.json;
-    if (!homes.available(nativePath(doc, trait))) return false;
+    if (!homes.available(nativePath(doc, trait))) {return false;}
     for (const arg of argumentsOf(j, trait)) {
         const path = j.get(arg, "resolved_path");
-        if (path !== 0 && !availableTrait(doc, homes, path)) return false;
+        if (path !== 0 && !availableTrait(doc, homes, path)) {return false;}
     }
     return true;
 }
@@ -28,17 +28,17 @@ function methods(doc: Document, homes: Homes, owner: uint32, traits: mut<Map<uin
         if (!onType(doc, impl, owner)) { continue; }
         const trait = j.get(impl, "trait");
         const inherent = j.kind(trait) === "null";
-        if (!inherent && j.key(doc.inner(owner)) === "primitive") continue;
+        if (!inherent && j.key(doc.inner(owner)) === "primitive") {continue;}
         if (!inherent) {
             const path = nativePath(doc, trait);
-            if (path === "core::ops::drop::Drop" || !availableTrait(doc, homes, trait)) continue;
+            if (path === "core::ops::drop::Drop" || !availableTrait(doc, homes, trait)) {continue;}
         }
         for (const ref of j.children(j.get(impl, "items"))) {
             const row = doc.item(j.text(ref));
             if (j.key(doc.inner(row)) !== "function") { continue; }
             if (inherent && j.field(row, "visibility") !== "public") { continue; }
             const name = j.field(row, "name");
-            if (homes.partial && name !== "new" && !homes.members.has(name)) continue;
+            if (homes.partial && name !== "new" && !homes.members.has(name)) {continue;}
             if (!inherent) {
                 const target = doc.item(j.field(trait, "id"));
                 const path = target === 0 ? nativePath(doc, trait) : homes.paths.get(target) ?? "";
@@ -61,7 +61,7 @@ function members(lib: mut<Library>, parent: Forms, owner: Home, type: string, pl
     for (const row of list) {
         if (!seen.add(j.field(row, "name"))) { repeated.add(j.field(row, "name")); }
     }
-    if (j.key(doc.inner(owner.item)) !== "primitive") standardMembers(lib, doc, owner, type, seen);
+    if (j.key(doc.inner(owner.item)) !== "primitive") {standardMembers(lib, doc, owner, type, seen);}
     let groups = new Map<string, uint32>();
     let pending: Item[] = [];
     let direct = new Set<uint32>();
@@ -111,7 +111,7 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
         let field = new Item(lib.instance, name, home.path + "::" + name, owner);
         field.requiresForm(form);
         field.field = form.text;
-        if (form.pointer || form.conversion === "usize" || form.conversion === "isize") field.fieldForm = form.conversion;
+        if (form.pointer || form.conversion === "usize" || form.conversion === "isize") {field.fieldForm = form.conversion;}
         if (!form.error.isEmpty) { field.reason = form.error; }
         else if (copy) { field.text = field.name + ": " + form.text + ";"; }
         else {
@@ -181,9 +181,9 @@ function variants(lib: mut<Library>, doc: Document, home: Home, type: string): v
 function cloneConditions(doc: Document, row: uint32, owner: uint32): uint32[] {
     const j: borrow<Json> = doc.json;
     const path = j.get(j.get(row, "for"), "resolved_path");
-    if (doc.item(j.field(path, "id")) !== owner) return [];
+    if (doc.item(j.field(path, "id")) !== owner) {return [];}
     const generics = j.get(row, "generics");
-    if (j.first(j.get(generics, "where_predicates")) !== 0) return [];
+    if (j.first(j.get(generics, "where_predicates")) !== 0) {return [];}
     const args = j.get(j.get(path, "args"), "angle_bracketed");
     const list = j.get(args, "args");
     let arg = j.first(list);
@@ -193,16 +193,16 @@ function cloneConditions(doc: Document, row: uint32, owner: uint32): uint32[] {
         const kind = j.first(j.get(param, "kind"));
         const name = j.field(param, "name");
         if (j.key(kind) === "type") {
-            if (j.field(j.get(arg, "type"), "generic") !== name) return [];
+            if (j.field(j.get(arg, "type"), "generic") !== name) {return [];}
             for (const bound of j.children(j.get(kind, "bounds"))) {
-                if (nativePath(doc, traitOf(j, bound)) !== "core::clone::Clone") return [];
+                if (nativePath(doc, traitOf(j, bound)) !== "core::clone::Clone") {return [];}
                 required.add(index);
             }
-        } else if (j.key(kind) !== "const" || j.field(j.get(arg, "const"), "expr") !== name) return [];
+        } else if (j.key(kind) !== "const" || j.field(j.get(arg, "const"), "expr") !== name) {return [];}
         index += 1;
         arg = j.next(list, arg);
     }
-    if (arg !== 0) return [];
+    if (arg !== 0) {return [];}
     return move(required);
 }
 
@@ -210,8 +210,8 @@ function conditionalClone(doc: Document, owner: uint32): uint32[] {
     const j: borrow<Json> = doc.json;
     for (const id of j.children(j.get(doc.inner(owner), "impls"))) {
         const row = doc.inner(doc.item(j.text(id)));
-        if (j.field(row, "is_negative") === "true" || j.kind(j.get(row, "blanket_impl")) !== "null") continue;
-        if (onType(doc, row, owner) && nativePath(doc, j.get(row, "trait")) === "core::clone::Clone") return cloneConditions(doc, row, owner);
+        if (j.field(row, "is_negative") === "true" || j.kind(j.get(row, "blanket_impl")) !== "null") {continue;}
+        if (onType(doc, row, owner) && nativePath(doc, j.get(row, "trait")) === "core::clone::Clone") {return cloneConditions(doc, row, owner);}
     }
     return [];
 }
@@ -228,20 +228,20 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements Copy" : "");
     const plain = copy && plainRecord(doc, homes, inner);
     item.link.plain = plain;
-    if (plain) item.text += ", Plain";
-    if (ioError(lib, doc, home)) item.whole("nativeError", "yes");
+    if (plain) {item.text += ", Plain";}
+    if (ioError(lib, doc, home)) {item.whole("nativeError", "yes");}
     item.whole("category", copy ? "value" : "owner");
     if (!copy) { item.whole("release", "platform"); }
     const send = implementsTrait(doc, home.item, "core::marker::Send");
     const sync = implementsTrait(doc, home.item, "core::marker::Sync");
     item.whole("sendable", send);
     item.whole("shareable", sync);
-    if (item.equality) item.link.traits.add("core::cmp::PartialEq");
-    if (copy) item.link.traits.add("core::marker::Copy");
-    if (copy || implementsTrait(doc, home.item, "core::clone::Clone") === "yes") item.link.traits.add("core::clone::Clone");
-    else item.link.cloneOn = conditionalClone(doc, home.item);
-    if (send === "yes") item.link.traits.add("core::marker::Send");
-    if (sync === "yes") item.link.traits.add("core::marker::Sync");
+    if (item.equality) {item.link.traits.add("core::cmp::PartialEq");}
+    if (copy) {item.link.traits.add("core::marker::Copy");}
+    if (copy || implementsTrait(doc, home.item, "core::clone::Clone") === "yes") {item.link.traits.add("core::clone::Clone");}
+    else {item.link.cloneOn = conditionalClone(doc, home.item);}
+    if (send === "yes") {item.link.traits.add("core::marker::Send");}
+    if (sync === "yes") {item.link.traits.add("core::marker::Sync");}
     for (const bound of forms.bounds.native) { item.link.bounds.add(bound); }
     const params: borrow<string[]> = forms.bounds.names;
     for (const parameter of params) { item.link.parameters.add(parameter); }
@@ -254,7 +254,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     lib.add(move(item));
     const type = name + (params.count === 0 ? "" : "<" + params.join(", ") + ">");
     for (const parameter of params) {
-        if (forms.bounds.extents.has(parameter)) continue;
+        if (forms.bounds.extents.has(parameter)) {continue;}
         const field = "_holds_" + parameter;
         let hidden = new Item(lib.instance, field, home.path + "::" + field, lib.instance + "::" + home.path);
         hidden.text = "private " + field + ": " + parameter + "[];";
@@ -281,10 +281,10 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
     item.requiresForm(value);
     const constantRow = j.get(row, "const");
     let literal = j.field(constantRow, "value").split("_").join("");
-    if (literal.isEmpty && j.field(constantRow, "is_literal") === "true") literal = j.field(constantRow, "expr");
+    if (literal.isEmpty && j.field(constantRow, "is_literal") === "true") {literal = j.field(constantRow, "expr");}
     const type = j.get(row, "type");
     let suffix = j.field(type, "primitive");
-    if (suffix.isEmpty) suffix = forms.doc.primitive(j.field(j.get(type, "resolved_path"), "id"), forms.homes.aliases);
+    if (suffix.isEmpty) {suffix = forms.doc.primitive(j.field(j.get(type, "resolved_path"), "id"), forms.homes.aliases);}
     if (!suffix.isEmpty && literal.endsWith(suffix)) { literal = literal.split(suffix)[0]; }
     if (!value.error.isEmpty) { item.reason = value.error; return; }
     if (j.field(row, "is_mutable") === "true") { item.reason = "mutable static requires a native contract"; return; }
@@ -314,7 +314,7 @@ function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, id: st
             const address = forms.directAddress(row);
             const count = choices.count;
             for (let i: uint32 = 0; i < count; i += 1) {
-                if (range) choices.add(choices[i].withInput(type, position, "range"));
+                if (range) {choices.add(choices[i].withInput(type, position, "range"));}
                 if (address) {
                     choices.add(choices[i].withInput(type, position, "address"));
                     choices.add(choices[i].withInput(type, position, "nullable"));
@@ -326,7 +326,7 @@ function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, id: st
     const variadic = j.field(sig, "is_c_variadic") === "true";
     while (choices.count > 0) {
         let choice = choices.pop();
-        if (choice === null) break;
+        if (choice === null) {break;}
         forms.choice = move(choice);
         const suffix = forms.choice.suffix;
         if (!suffix.isEmpty) {
@@ -335,7 +335,7 @@ function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, id: st
             overload(variant, forms, home.item, "");
             lib.add(move(variant));
         }
-        if (!variadic) continue;
+        if (!variadic) {continue;}
         for (const tail of ["int32", "address", "int32+int32"]) {
             let promoted = new Item(lib.instance, name, id + suffix + "#" + tail, "");
             promoted.link.path = home.path;
@@ -365,12 +365,12 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
         overload(item, forms, home.item, "");
         const valid = item.reason.isEmpty;
         lib.add(move(item));
-        if (valid) addressChoices(lib, forms, home, id, name);
+        if (valid) {addressChoices(lib, forms, home, id, name);}
         return;
     }
     else if (!home.primitiveAlias.isEmpty) {
         const target = homes.aliases.get(home.primitiveAlias);
-        if (target === null) item.reason = "unresolved alias " + home.path;
+        if (target === null) {item.reason = "unresolved alias " + home.path;}
         else {
             const form = primitive(target, "inner");
             item.reason = form.error;

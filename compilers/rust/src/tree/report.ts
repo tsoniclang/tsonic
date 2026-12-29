@@ -38,9 +38,9 @@ export class Fault {
     }
 
     supplies(name: string): boolean {
-        if (name === this.report || name === this.detail || name === this.kinds || name === this.codes) return true;
+        if (name === this.report || name === this.detail || name === this.kinds || name === this.codes) {return true;}
         for (let i: uint32 = 0; i < rowCount(this.cases); i += 1) {
-            if (rowAt(this.cases, i).type === name) return true;
+            if (rowAt(this.cases, i).type === name) {return true;}
         }
         return false;
     }

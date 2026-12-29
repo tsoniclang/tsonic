@@ -9,8 +9,8 @@ export function removeFile(path: string): void { unsafe(() => unlink(path)); }
 export function removeFolder(path: string): void { unsafe(() => rmdir(path)); }
 
 export function createLink(target: string, path: string, symbolic: boolean): void {
-    if (symbolic) unsafe(() => symlink(target, path));
-    else unsafe(() => link(target, path));
+    if (symbolic) {unsafe(() => symlink(target, path));}
+    else {unsafe(() => link(target, path));}
 }
 
 export {

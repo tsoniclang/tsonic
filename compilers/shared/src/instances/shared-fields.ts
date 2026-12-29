@@ -43,12 +43,12 @@ export class SharedFields {
             for (let next: uint32 = 0; next < count; next += 1) {
                 const member = this.member(known.member, next);
                 const place = known.position ?? this.shapes.field(member, row.name, row.type);
-                if (place === null || seen.insert(member.position, 0, 0) !== null) continue;
-                if (single) return new FieldStep(place, row.type);
+                if (place === null || seen.insert(member.position, 0, 0) !== null) {continue;}
+                if (single) {return new FieldStep(place, row.type);}
                 found.append(rows.members.add(new MemberField(member, place)));
             }
         }
-        if (found.count() === 0) throw new Error("No member has a common field");
+        if (found.count() === 0) {throw new Error("No member has a common field");}
         return new SharedStep(row.name, row.type, rows.pool.run(found));
     }
 
@@ -58,7 +58,7 @@ export class SharedFields {
         const count = this.count(type);
         for (let position: uint32 = 0; position < count; position += 1) {
             const member: Id<TypeRow> = this.member(type, position);
-            if (this.shapes.fits(member, shape)) result.append(member);
+            if (this.shapes.fits(member, shape)) {result.append(member);}
         }
         return move(result);
     }

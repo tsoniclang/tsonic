@@ -28,16 +28,16 @@ class Name implements ImplicitlyCopyable {
 
 function clrName(program: Program, layout: Layout, type: TypeId): Name | null {
     const scalar = transport(program, type);
-    if (scalar !== null) return new Name(metadata(scalar), scalar.keyword === "global::Tsonic.Runtime.Text" ? "string" : scalar.keyword);
+    if (scalar !== null) {return new Name(metadata(scalar), scalar.keyword === "global::Tsonic.Runtime.Text" ? "string" : scalar.keyword);}
     const row: borrow<ClassLayout | null> = program.classLayout(type);
-    if (row === null || (!clrHandle(program, type) && !opaqueValue(program, type))) return null;
+    if (row === null || (!clrHandle(program, type) && !opaqueValue(program, type))) {return null;}
     const key = row.form.external;
-    if (key === null) return null;
+    if (key === null) {return null;}
     const owner = layout.shapes.declarations.get(key);
-    if (owner === null) return null;
+    if (owner === null) {return null;}
     if (key === "net11.0::System.Array::ClrArray") {
         const part = clrName(program, layout, program.types.argument(type, 0));
-        if (part === null) return null;
+        if (part === null) {return null;}
         return new Name(`Array<${part.signature}>`, part.spelling + "[]");
     }
     const args = containing(program, layout, type);
@@ -46,10 +46,10 @@ function clrName(program: Program, layout: Layout, type: TypeId): Name | null {
 
 function containing(program: Program, layout: Layout, owner: TypeId | null): Name[] | null {
     let args: Name[] = [];
-    if (owner === null) return move(args);
+    if (owner === null) {return move(args);}
     for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
         const name = clrName(program, layout, program.types.argument(owner, i));
-        if (name === null) return null;
+        if (name === null) {return null;}
         args.add(name);
     }
     return move(args);
@@ -58,9 +58,9 @@ function containing(program: Program, layout: Layout, owner: TypeId | null): Nam
 function constructed(owner: string, args: Name[]): Name | null {
     const parts = owner.split("\u0060");
     const spelling = qualified(parts[0]);
-    if (spelling === null) return null;
-    if (parts.count === 1) return args.count === 0 ? new Name(owner, "global::" + spelling) : null;
-    if (parts.count !== 2 || parts[1] !== `${args.count}`) return null;
+    if (spelling === null) {return null;}
+    if (parts.count === 1) {return args.count === 0 ? new Name(owner, "global::" + spelling) : null;}
+    if (parts.count !== 2 || parts[1] !== `${args.count}`) {return null;}
     let native: string[] = [];
     let names: string[] = [];
     for (const arg of args) { native.add(arg.signature); names.add(arg.spelling); }
@@ -78,17 +78,17 @@ function field(program: Program, layout: mut<Layout>, id: TypeId, access: Passin
         }
         return move(result);
     }
-    if (!clrHandle(program, part)) return outcome(program, layout, id, access);
-    if (access.mutable() && !part.same(id)) return null;
+    if (!clrHandle(program, part)) {return outcome(program, layout, id, access);}
+    if (access.mutable() && !part.same(id)) {return null;}
     const name = clrName(program, layout, part);
     const type = layout.select(program, id);
-    if (type === null || name === null) return null;
+    if (type === null || name === null) {return null;}
     const optional = !part.same(id);
     const armIndex: uint32 = optional ? armTag(program, part) : 0;
     let result = new Transport(optional && access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type, managedType(), armIndex, name.signature);
     result.spelling = name.spelling;
-    if (access.mutable()) result.mode = "ref ";
-    if (access.read() && !optional) result.mode = "in ";
+    if (access.mutable()) {result.mode = "ref ";}
+    if (access.read() && !optional) {result.mode = "in ";}
     return result;
 }
 
@@ -103,26 +103,26 @@ function close(signature: string, args: Name[], owners: Name[]): string {
         if ("(<,>&):".contains(letter)) {
             result += substitute(token, args, owners) + letter;
             token = "";
-        } else token += letter;
+        } else {token += letter;}
     }
     return result + substitute(token, args, owners);
 }
 
 function substitute(token: string, args: Name[], owners: Name[]): string {
-    for (let i: uint32 = 0; i < owners.count; i += 1) if (token === `T${i}`) return owners[i].signature;
-    for (let i: uint32 = 0; i < args.count; i += 1) if (token === `M${i}`) return args[i].signature;
+    for (let i: uint32 = 0; i < owners.count; i += 1) {if (token === `T${i}`) {return owners[i].signature;}}
+    for (let i: uint32 = 0; i < args.count; i += 1) {if (token === `M${i}`) {return args[i].signature;}}
     return token;
 }
 
 // The selected reader row may omit a suffix of optional parameters.
 // Leave that suffix off the C# call so the SDK applies its actual defaults.
 function visible(signature: string, omitted: uint32): string {
-    if (omitted === 0) return signature;
+    if (omitted === 0) {return signature;}
     const start = signature.find("(");
     const end = signature.find(")");
-    if (start === null || end === null) return "";
+    if (start === null || end === null) {return "";}
     const inputs = splitTypes(signature.slice(start.next() ?? end, end));
-    if (omitted > inputs.count) return "";
+    if (omitted > inputs.count) {return "";}
     return signature.slice(signature.start, start) + "(" + inputs.slice(0, inputs.count - omitted).join(",") + signature.slice(end);
 }
 
@@ -133,10 +133,10 @@ function splitTypes(text: string): string[] {
     let item = "";
     for (const character of text) {
         const code = character.code;
-        if (code === 60) depth += 1;
-        if (code === 62) depth -= 1;
+        if (code === 60) {depth += 1;}
+        if (code === 62) {depth -= 1;}
         if (code === 44 && depth === 0) { inputs.add(item); item = ""; }
-        else item += string.fromCode(code) ?? "";
+        else {item += string.fromCode(code) ?? "";}
     }
     inputs.add(item);
     return move(inputs);
@@ -144,17 +144,17 @@ function splitTypes(text: string): string[] {
 
 function nativeName(token: string): Name | null {
     const begin = token.find("<");
-    if (begin === null) return constructed(token, []);
+    if (begin === null) {return constructed(token, []);}
     const end = token.findLast(">");
-    if (end === null || !token.endsWith(">")) return null;
+    if (end === null || !token.endsWith(">")) {return null;}
     const path = token.slice(token.start, begin);
     let args: Name[] = [];
     for (const part of splitTypes(token.slice(begin.next() ?? end, end))) {
         const arg = nativeName(part);
-        if (arg === null) return null;
+        if (arg === null) {return null;}
         args.add(arg);
     }
-    if (path === "Array" && args.count === 1) return new Name(token, args[0].spelling + "[]");
+    if (path === "Array" && args.count === 1) {return new Name(token, args[0].spelling + "[]");}
     return constructed(path, args);
 }
 
@@ -162,18 +162,18 @@ function nativeName(token: string): Name | null {
 function pack(signature: string, count: uint32, types: mut<string[]>, adapter: mut<Adapter>): boolean {
     const begin = signature.find("(");
     const end = signature.find(")");
-    if (begin === null || end === null || count > types.count) return false;
+    if (begin === null || end === null || count > types.count) {return false;}
     const inputs = splitTypes(signature.slice(begin.next() ?? end, end));
     const array = inputs[inputs.count - 1];
-    if (!array.startsWith("Array<") || !array.endsWith(">")) return false;
+    if (!array.startsWith("Array<") || !array.endsWith(">")) {return false;}
     const start = array.find("<");
     const stop = array.findLast(">");
-    if (start === null || stop === null) return false;
+    if (start === null || stop === null) {return false;}
     const element = nativeName(array.slice(start.next() ?? stop, stop));
-    if (element === null) return false;
+    if (element === null) {return false;}
     for (let i: uint32 = 0; i < count; i += 1) {
         const actual = types.pop();
-        if (actual === null || actual !== element.signature) return false;
+        if (actual === null || actual !== element.signature) {return false;}
     }
     types.add(array);
     adapter.packType = element.spelling;
@@ -185,9 +185,9 @@ function output(program: Program, layout: mut<Layout>, result: TypeId, name: str
     const fields = fieldRun(program, result);
     for (let i: uint32 = 0; i < fields.count; i += 1) {
         const member: Field = fieldAt(program, result, i);
-        if (member.name !== name) continue;
+        if (member.name !== name) {continue;}
         const value = field(program, layout, member.type, ownedPassing);
-        if (value === null || value.type.block || value.type.runner !== "" || value.scalar.keyword === "global::Tsonic.Runtime.Foreign") return null;
+        if (value === null || value.type.block || value.type.runner !== "" || value.scalar.keyword === "global::Tsonic.Runtime.Foreign") {return null;}
         return new OutputSlot(value, position, i, name === "returned");
     }
     return null;
@@ -195,10 +195,10 @@ function output(program: Program, layout: mut<Layout>, result: TypeId, name: str
 
 function tuple(program: Program, layout: mut<Layout>, type: TypeId, link: Supplier, adapter: mut<Adapter>): boolean {
     const count = fieldRun(program, type).count;
-    if (count === 0 || count > link.tuple.count) return false;
+    if (count === 0 || count > link.tuple.count) {return false;}
     for (let i: uint32 = 0; i < count; i += 1) {
         const member = output(program, layout, type, link.tuple[i], i + 1);
-        if (member === null) return false;
+        if (member === null) {return false;}
         adapter.outputs.add(new OutputSlot(member.transport, i + 1, member.member, true));
     }
     return true;
@@ -206,22 +206,22 @@ function tuple(program: Program, layout: mut<Layout>, type: TypeId, link: Suppli
 
 function outputs(program: Program, layout: mut<Layout>, result: TypeId, link: Supplier, adapter: mut<Adapter>): boolean {
     const signature = link.signature;
-    if (signature === null || link.positions.count !== link.outputs.count) return false;
+    if (signature === null || link.positions.count !== link.outputs.count) {return false;}
     const returned = !signature.endsWith("):System.Void");
     const shift: uint32 = link.instance ? 1 : 0;
     if (!returned && link.outputs.count === 1) {
         adapter.outputs.add(new OutputSlot(adapter.result, link.positions[0] + shift, null, false));
         return true;
     }
-    if (program.recordLayout(result) === null) return false;
+    if (program.recordLayout(result) === null) {return false;}
     for (let i: uint32 = 0; i < link.outputs.count; i += 1) {
         const slot = output(program, layout, result, link.outputs[i], link.positions[i] + shift);
-        if (slot === null) return false;
+        if (slot === null) {return false;}
         adapter.outputs.add(slot);
     }
     if (returned) {
         const slot = output(program, layout, result, "returned", 0);
-        if (slot === null) return false;
+        if (slot === null) {return false;}
         adapter.outputs.add(slot);
     }
     return adapter.outputs.count === fieldRun(program, result).count;
@@ -230,13 +230,13 @@ function outputs(program: Program, layout: mut<Layout>, result: TypeId, link: Su
 function outputType(link: Supplier, adapter: Adapter, types: mut<string[]>): string {
     if (link.tuple.count > 0) {
         let fields: string[] = [];
-        for (const member of adapter.outputs) fields.add(member.transport.native);
+        for (const member of adapter.outputs) {fields.add(member.transport.native);}
         return "System.ValueTuple\u0060" + `${fields.count}<${fields.join(",")}>`;
     }
-    if (adapter.outputs.count === 0) return adapter.result.native;
+    if (adapter.outputs.count === 0) {return adapter.result.native;}
     const shift: uint32 = link.instance ? 1 : 0;
     for (const slot of adapter.outputs) {
-        if (slot.returned) return slot.transport.native;
+        if (slot.returned) {return slot.transport.native;}
         types.insert(slot.position - shift, "&" + slot.transport.native);
     }
     return "System.Void";
@@ -244,30 +244,30 @@ function outputType(link: Supplier, adapter: Adapter, types: mut<string[]>): str
 
 function matches(link: Supplier, args: Name[], owners: Name[], types: mut<string[]>, adapter: mut<Adapter>): boolean {
     const signature = link.signature;
-    if (signature === null) return false;
+    if (signature === null) {return false;}
     const result = adapter.result;
-    if (link.access.startsWith("array:")) return link.instance && result.type.runner === "";
-    if (link.access === "field") return close(signature, args, owners) === "field:" + result.native;
+    if (link.access.startsWith("array:")) {return link.instance && result.type.runner === "";}
+    if (link.access === "field") {return close(signature, args, owners) === "field:" + result.native;}
     const ctor = link.access === "constructor";
     const convention: int32 = (link.instance || ctor ? 32 : 0) + (args.count === 0 ? 0 : 16);
     const closed = close(visible(signature, link.omitted), args, owners);
     if (!link.expansion.isEmpty && link.expansion !== "list") {
         const count = uint32.parse(link.expansion);
-        if (count === null || !pack(closed, count, types, adapter)) return false;
+        if (count === null || !pack(closed, count, types, adapter)) {return false;}
     }
     const expected = outputType(link, adapter, types);
     const prefix = `${convention}/${args.count}(${types.join(",")}):`;
-    if (closed === prefix + (ctor ? "System.Void" : expected)) return true;
-    if (result.type.runner === "") return false;
+    if (closed === prefix + (ctor ? "System.Void" : expected)) {return true;}
+    if (result.type.runner === "") {return false;}
     return closed === prefix + "System.Threading.Tasks.ValueTask" + result.native.split("System.Threading.Tasks.Task")[1];
 }
 
 // Only a closed scalar lane can reverse the shared source spelling.
 // Preserve the real type in the signature check as well as in the call.
 function scalarForm(value: mut<Transport>, form: string): boolean {
-    if (form !== "System.IntPtr" && form !== "System.UIntPtr" && form !== "System.Char") return true;
+    if (form !== "System.IntPtr" && form !== "System.UIntPtr" && form !== "System.Char") {return true;}
     const projected = form === "System.Char" ? "System.UInt16" : form === "System.IntPtr" ? "System.Int64" : "System.UInt64";
-    if (value.native !== projected || value.mode === "ref " || !value.conversion.isEmpty) return false;
+    if (value.native !== projected || value.mode === "ref " || !value.conversion.isEmpty) {return false;}
     value.native = form;
     value.spelling = form === "System.Char" ? "char" : form === "System.IntPtr" ? "nint" : "nuint";
     value.conversion = "ClrScalar";
@@ -279,21 +279,21 @@ function inputsOf(program: Program, layout: mut<Layout>, row: External, link: Su
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.input(program.at(sig.inputs, i));
         let value = field(program, layout, input.type, input.content);
-        if (value === null || value.scalar.keyword === "global::Tsonic.Runtime.Foreign") return false;
+        if (value === null || value.scalar.keyword === "global::Tsonic.Runtime.Foreign") {return false;}
         const vector = input.content.owned() && value.conversion === "Arrays" && value.type.block;
         if (vector || (link.expansion === "list" && i + 1 === sig.inputs.count)) {
-            if (!program.types.kind(input.type).same(kindList)) return false;
+            if (!program.types.kind(input.type).same(kindList)) {return false;}
             const part = clrName(program, layout, program.types.argument(input.type, 0));
-            if (part === null) return false;
+            if (part === null) {return false;}
             value.native = "Array<" + part.signature + ">";
             value.spelling = part.spelling;
-        } else if (value.type.block) return false;
-        if (value.mode === "ref " && value.scalar.keyword === "global::Tsonic.Runtime.Managed" && !(link.exclusive && i === 0)) return false;
-        if (link.instance && i === 0 && value.scalar.keyword !== "global::Tsonic.Runtime.Managed" && !opaqueValue(program, input.type)) return false;
+        } else if (value.type.block) {return false;}
+        if (value.mode === "ref " && value.scalar.keyword === "global::Tsonic.Runtime.Managed" && !(link.exclusive && i === 0)) {return false;}
+        if (link.instance && i === 0 && value.scalar.keyword !== "global::Tsonic.Runtime.Managed" && !opaqueValue(program, input.type)) {return false;}
         if (i < link.forms.count) {
             const form = link.forms[i];
             value.byReference = form.startsWith("in:");
-            if (!scalarForm(value, value.byReference ? form.split(":")[1] : form)) return false;
+            if (!scalarForm(value, value.byReference ? form.split(":")[1] : form)) {return false;}
         }
         adapter.inputs.add(value);
     }
@@ -302,31 +302,31 @@ function inputsOf(program: Program, layout: mut<Layout>, row: External, link: Su
 
 export function assemblyAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32, link: Supplier): Adapter | null {
     const sig = row.signature;
-    if (sig.receiver !== link.instance || !sig.content.owned()) return null;
-    if (rawCall(link)) return rawAdapter(program, layout, row, id, link);
-    if (providerCall(program, row, link)) return providerAdapter(program, layout, row, id, link);
+    if (sig.receiver !== link.instance || !sig.content.owned()) {return null;}
+    if (rawCall(link)) {return rawAdapter(program, layout, row, id, link);}
+    if (providerCall(program, row, link)) {return providerAdapter(program, layout, row, id, link);}
     const actuals = row.application.actuals;
     let args: Name[] = [];
     let names: string[] = [];
-    if (link.fixed.count !== 0 && actuals.count !== 0) return null;
+    if (link.fixed.count !== 0 && actuals.count !== 0) {return null;}
     for (let i: uint32 = 0; i < actuals.count + link.fixed.count; i += 1) {
         const name = clrName(program, layout, link.fixed.count === 0 ? program.at(actuals, i) : link.fixed[i]);
-        if (name === null) return null;
+        if (name === null) {return null;}
         names.add(name.spelling);
         args.add(name);
     }
     let result = field(program, layout, sig.result, sig.content);
     if ((link.outputs.count !== 0 || link.tuple.count > 0) && program.recordLayout(sig.result) !== null) {
         const product = layout.select(program, sig.result);
-        if (product === null) return null;
+        if (product === null) {return null;}
         result = new Transport(product, product, 0, product.keyword);
     }
-    if (result === null || result.scalar.keyword === "global::Tsonic.Runtime.Foreign" || result.extent !== null) return null;
-    if (link.outputs.count === 0 && !scalarForm(result, link.resultForm)) return null;
+    if (result === null || result.scalar.keyword === "global::Tsonic.Runtime.Foreign" || result.extent !== null) {return null;}
+    if (link.outputs.count === 0 && !scalarForm(result, link.resultForm)) {return null;}
     const owners = containing(program, layout, row.application.owner);
-    if (owners === null) return null;
+    if (owners === null) {return null;}
     const owner = constructed(link.owner, owners);
-    if (owner === null && !link.instance) return null;
+    if (owner === null && !link.instance) {return null;}
     const method = names.count === 0 ? link.name : `${link.name}<${names.join(", ")}>`;
     let name = method;
     if (owner !== null && !link.instance) {
@@ -336,14 +336,14 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
     adapter.exclusive = link.exclusive;
     adapter.access = link.access === "constructor" ? "method" : link.instance ? "instance:" + link.access : link.access;
     let types: string[] = [];
-    if (!inputsOf(program, layout, row, link, adapter)) return null;
+    if (!inputsOf(program, layout, row, link, adapter)) {return null;}
     for (let i: uint32 = link.instance ? 1 : 0; i < adapter.inputs.count; i += 1) {
         const value = adapter.inputs[i];
         types.add((value.byReference ? "&" : "") + value.native);
     }
-    if (link.exclusive && (adapter.inputs.count === 0 || adapter.inputs[0].mode !== "ref ")) return null;
-    if (link.tuple.count > 0 && !tuple(program, layout, sig.result, link, adapter)) return null;
-    if (link.outputs.count !== 0 && !outputs(program, layout, sig.result, link, adapter)) return null;
-    if (!matches(link, args, owners, types, adapter)) return null;
+    if (link.exclusive && (adapter.inputs.count === 0 || adapter.inputs[0].mode !== "ref ")) {return null;}
+    if (link.tuple.count > 0 && !tuple(program, layout, sig.result, link, adapter)) {return null;}
+    if (link.outputs.count !== 0 && !outputs(program, layout, sig.result, link, adapter)) {return null;}
+    if (!matches(link, args, owners, types, adapter)) {return null;}
     return move(adapter);
 }

@@ -75,16 +75,16 @@ export class SharedStep implements ImplicitlyCopyable {
 export type Step = FieldStep | SharedStep | ElementStep | ArmStep | TargetStep;
 
 export function stepType(step: Step): TypeId {
-    if (is<FieldStep>(step)) return step.type;
-    if (is<SharedStep>(step)) return step.type;
-    if (is<ElementStep>(step)) return step.type;
-    if (is<ArmStep>(step)) return step.type;
+    if (is<FieldStep>(step)) {return step.type;}
+    if (is<SharedStep>(step)) {return step.type;}
+    if (is<ElementStep>(step)) {return step.type;}
+    if (is<ArmStep>(step)) {return step.type;}
     return step.type;
 }
 
 // The slot that says which part of the place it is.
 export function selector(step: Step): SlotId | null {
-    if (!is<ElementStep>(step)) return null;
+    if (!is<ElementStep>(step)) {return null;}
     const index = step.index;
     return is<Id<Slot>>(index) ? index : null;
 }

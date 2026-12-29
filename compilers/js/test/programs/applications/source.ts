@@ -9,7 +9,7 @@ export function check(entry: owned<InputBytes>, dependency: owned<InputBytes | n
     limitAnalysis(project, 128, 100000000, 1000);
     limitEvaluation(project, 10000, 128, 100000);
     addModule(project, "app", "entry.ts", move(entry));
-    if (dependency !== null) addModule(project, "app", "math.ts", move(dependency));
+    if (dependency !== null) {addModule(project, "app", "math.ts", move(dependency));}
     addRoot(project, "app", "entry.ts");
     return checkSource(project);
 }

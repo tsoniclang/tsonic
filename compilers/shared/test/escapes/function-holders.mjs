@@ -62,22 +62,22 @@ function* pair(name, tied, [family, code, around], slot, named, build = (body, w
 }
 
 function* closed() {
-    for (const [holder, type, make, around, call, ways] of holders) for (const [way, store] of ways) for (const [kind, second] of kinds.entries()) {
+    for (const [holder, type, make, around, call, ways] of holders) {for (const [way, store] of ways) {for (const [kind, second] of kinds.entries()) {
         const b = make(kind, 2), text = `${b.first} ${store("o", b.value)}`, y = `${b.first} const y: ${type} = ${around(b.value)};`;
         for (const [use, one, two] of calls) {
             const used = (o, yes) => yes ? call(o) : "", name = [holder, way, second, use];
             const slot = `${used("o", one)} ${text} ${used("o", two)}`;
             const last = `${y} ${used("y", two)}`;
             const named = [`x: owned<${type}>`, `${used("x", one)} move(x); ${last}`];
-            for (const form of use === "released" ? forms : forms.slice(0, 1)) for (const mode of ["owned", "mut"])
-                yield* pair([`input ${mode}`, ...name], kind !== 0, form, [`o: ${mode}<${type}>`, slot], named);
+            for (const form of use === "released" ? forms : forms.slice(0, 1)) {for (const mode of ["owned", "mut"])
+                {yield* pair([`input ${mode}`, ...name], kind !== 0, form, [`o: ${mode}<${type}>`, slot], named);}}
             for (const [other, first] of kinds.entries()) {
                 const a = make(other, 1);
                 yield* pair([`local with ${first}`, ...name], other !== 0 || kind !== 0, forms[0], ["", `${a.first} let o: ${type} = ${around(a.value)}; ${slot}`],
                     ["", `{ ${a.first} const x: ${type} = ${around(a.value)}; ${used("x", one)} } ${last}`]);
             }
         }
-    }
+    }}}
 }
 
 // Slots with a type parameter: the type, the second value, the call, and the inputs that both need. `T` is the parameter.
@@ -107,15 +107,15 @@ const generic = (around, type) => ([inputs, code], wrong) => type === null ? aro
     : around(inputs.replace(/\bT\b/g, type), `work<${type}>(${names(inputs)});`, [`function work<T>(${inputs}): void { ${code} }`], wrong);
 
 function* opened() {
-    for (const [form, type, make, call, more] of open) for (const [place, input, path] of places) for (const [instance, argument] of instances)
-        for (const [kind, second] of kinds.entries()) for (const [use, one, two] of calls) {
+    for (const [form, type, make, call, more] of open) {for (const [place, input, path] of places) {for (const [instance, argument] of instances)
+        {for (const [kind, second] of kinds.entries()) {for (const [use, one, two] of calls) {
             const b = make(kind), used = (g, yes) => yes ? call(g) : "";
             const slot = `${used(path, one)} ${b.first} ${path} = ${b.value}; ${used(path, two)}`;
             const [x, first] = path === "o" ? ["x", `x: owned<${type}>`] : ["x.v", `x: owned<Box<${type}>>`];
             const named = `${used(x, one)} move(x); ${b.first} const y: ${type} = ${b.value}; ${used("y", two)}`;
             for (const family of use === "released" ? forms : forms.slice(0, 1))
-                yield* pair([form, place, instance, second, use], kind !== 0, family, [joined(input(type), more), slot], [joined(first, more), named], generic(family[2], argument));
-        }
+                {yield* pair([form, place, instance, second, use], kind !== 0, family, [joined(input(type), more), slot], [joined(first, more), named], generic(family[2], argument));}
+        }}}}}
 }
 
 // The duty of an open T becomes known in the instance. Compare each
@@ -125,10 +125,10 @@ function* values() {
         const code = `${path} = move(b);`, inputs = joined(input("T"), "b: owned<T>");
         const program = type => generic(alone, type)([inputs, code], false);
         const duties = ["Ticket", "Box<Ticket>", "{ item: Ticket }"];
-        for (const [i, [instance, argument]] of instances.entries()) yield {
+        for (const [i, [instance, argument]] of instances.entries()) {yield {
             name: ["value of T", place, instance, duties[i]].join(" / "), code: "FINISH02", more: true,
             wrong: program(duties[i]), right: program(argument),
-        };
+        };}
         for (const family of forms) {
             const program = type => generic(family[2], type)([inputs, code], true).replace("work<T>", "work<T extends Clone>");
             const name = ["value of T with a bound", place, family[0]].join(" / ");

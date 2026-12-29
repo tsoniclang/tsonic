@@ -21,10 +21,10 @@ import { taken } from "../slots/operand.js";
 
 export function parts(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Decompose | null {
     const row = code.body.row(id).operation;
-    if (!is<Unpack>(row) && !is<UnpackList>(row)) return null;
+    if (!is<Unpack>(row) && !is<UnpackList>(row)) {return null;}
     const source = is<Unpack>(row) ? row.value : row.value;
     const owner = taken(tree, frame, program, source);
-    if (owner === null) return null;
+    if (owner === null) {return null;}
     const type = code.body.slot(source).type;
     let named = new IdList<Destination>();
     if (is<Unpack>(row)) {
@@ -50,7 +50,7 @@ export function parts(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         }
         const gap = gaps.at(i);
         const after = gap.after;
-        if (after === null) return null;
+        if (after === null) {return null;}
         named.append(tree.destinations.add(new Destination(after - gap.first, frame.name(part.slot), value, "")));
     }
     const count = row.count;
@@ -66,20 +66,20 @@ export function parts(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 }
 
 function exhaustive(program: Program, type: TypeId, row: UnpackList, rest: Remainder): boolean {
-    if (rest.count !== null || rest.skipped !== null || rest.tail !== null || row.width !== row.named.count) return false;
-    if (!program.types.kind(type).same(kindArray)) return false;
+    if (rest.count !== null || rest.skipped !== null || rest.tail !== null || row.width !== row.named.count) {return false;}
+    if (!program.types.kind(type).same(kindArray)) {return false;}
     const extent = program.types.size(program.types.extent(type));
     return extent !== null && extent === row.width;
 }
 
 function binding(tree: mut<Tree>, frame: Frame, id: OperationId, names: IdList<Destination>, structure: string | null): BindingPattern | null {
-    if (names.count() === 0) return null;
+    if (names.count() === 0) {return null;}
     let declare = true;
     for (let i: uint32 = 0; i < names.count(); i += 1) {
         const part = tree.destinations.at(names.at(i));
         const target = tree.bindings.at(part.target);
-        if (part.gap !== 0 || part.next !== null || target.manual || target.capture !== null) return null;
-        if (!frame.uses.binds(new Id<Slot>(part.target.position - frame.first), id)) declare = false;
+        if (part.gap !== 0 || part.next !== null || target.manual || target.capture !== null) {return null;}
+        if (!frame.uses.binds(new Id<Slot>(part.target.position - frame.first), id)) {declare = false;}
     }
     if (declare) {
         for (let i: uint32 = 0; i < names.count(); i += 1) {

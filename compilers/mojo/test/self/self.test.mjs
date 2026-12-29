@@ -50,7 +50,7 @@ function contents(root, saved) {
         const parent = pending.pop();
         for (const row of readdirSync(parent, { withFileTypes: true })) {
             const path = join(parent, row.name), key = path.slice(root.length + 1);
-            if (row.isSymbolicLink()) links.set(key, readlinkSync(path));
+            if (row.isSymbolicLink()) {links.set(key, readlinkSync(path));}
             else if (row.isDirectory()) {
                 directories.push(key);
                 pending.push(path);
@@ -68,7 +68,7 @@ function same(first, second) {
     assert.deepEqual(second.directories, first.directories);
     assert.deepEqual(second.links, first.links);
     assert.deepEqual([...second.files.keys()].sort(), [...first.files.keys()].sort());
-    for (const [path, bytes] of first.files) assert.ok(second.files.get(path).equals(bytes), path);
+    for (const [path, bytes] of first.files) {assert.ok(second.files.get(path).equals(bytes), path);}
 }
 
 test("the native compiler platform preserves words, float bits and character boundaries", () => {
@@ -116,7 +116,7 @@ test("the two hosts give identical source literals for both widths of float", { 
 test("the finished command works where neither `node` nor `npm` can be found", { skip: !native }, () => {
     const at = placed("alone", "test/command/hello", []), empty = join(folder, "empty"), env = { ...process.env, PATH: "/usr/bin:/bin" };
     mkdirSync(empty);
-    for (const name of ["node", "npm"]) writeFileSync(join(empty, name), "#!/bin/sh\nexit 99\n", { mode: 0o755 });
+    for (const name of ["node", "npm"]) {writeFileSync(join(empty, name), "#!/bin/sh\nexit 99\n", { mode: 0o755 });}
     const run = word => limited(native, [word], { cwd: at, env: { ...env, PATH: empty + ":" + env.PATH } });
     assert.match(run("--version").out, /^tsonic-mojo \d/);
     for (const word of ["check", "build"]) {

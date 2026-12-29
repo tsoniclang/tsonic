@@ -101,10 +101,10 @@ test("the package describes exactly the accepted link rows and current target di
         api.linkFunction(options, "owner/f", form, "./file.mjs", access, "default");
         return options;
     }
-    for (const form of forms) linked(form, "named");
-    for (const access of accesses) linked("function", access);
+    for (const form of forms) {linked(form, "named");}
+    for (const access of accesses) {linked("function", access);}
     assert.throws(() => linked("function", "default"), /Unknown access/);
-    for (const [name, count] of Object.entries(parts)) api.linkValue(linked("function", "named"), name, count);
+    for (const [name, count] of Object.entries(parts)) {api.linkValue(linked("function", "named"), name, count);}
     for (const privateName of ["view", "record", "slice", "sequence", "async sequence"]) {
         assert.throws(() => api.linkValue(linked("function", "named"), privateName, 1), /Unknown conversion/);
     }

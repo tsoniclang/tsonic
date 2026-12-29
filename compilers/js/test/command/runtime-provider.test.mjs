@@ -13,7 +13,7 @@ function project(source, replace) {
     const packages = join(cwd, "node_modules/@tsonic");
     mkdirSync(packages, { recursive: true });
     const wrapper = join(packages, "javascript");
-    if (!replace) symlinkSync(root, wrapper, "dir");
+    if (!replace) {symlinkSync(root, wrapper, "dir");}
     else {
         const metadata = manifest();
         replace(metadata);

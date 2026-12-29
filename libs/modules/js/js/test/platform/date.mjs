@@ -22,13 +22,13 @@ export function dateCase(hostLimits = false) {
     for (const input of [...instants.map(value => [value]), ...fields]) {
         const d = new Date(...input);
         // Local Tsonic constructors take literal years, including years below 100.
-        if (input.length > 1 && input[0] >= 0 && input[0] < 100) d.setFullYear(input[0]);
-        if (Number.isNaN(d.getTime())) output.push("range");
-        else output.push([d.getTime(), d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(),
-            d.getSeconds(), d.getMilliseconds(), d.getTimezoneOffset()].join(" "));
-        if (!Number.isNaN(d.getTime())) output.push([
+        if (input.length > 1 && input[0] >= 0 && input[0] < 100) {d.setFullYear(input[0]);}
+        if (Number.isNaN(d.getTime())) {output.push("range");}
+        else {output.push([d.getTime(), d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(),
+            d.getSeconds(), d.getMilliseconds(), d.getTimezoneOffset()].join(" "));}
+        if (!Number.isNaN(d.getTime())) {output.push([
             d.toUTCString(), d.toDateString(), d.toString().split(" (")[0], d.toTimeString().split(" (")[0]
-        ].join(" | "));
+        ].join(" | "));}
         source.push("    try { show(new Date(" + input.join(", ") + ")); }",
             '    catch (error) { if (!error.message.startsWith("ERR_OUT_OF_RANGE:")) throw move(error); console.log("range"); }');
     }

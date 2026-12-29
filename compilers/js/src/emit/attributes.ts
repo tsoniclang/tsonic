@@ -12,16 +12,16 @@ import type { Source } from "./frame/source.js";
 
 export function functionNote(tree: mut<Tree>, program: Program, id: InstanceId, binding: Id<Binding>): void {
     const row = program.attributes.find(program.instance(id).origin, attrDeprecated);
-    if (row !== null) tree.deprecate(binding, program.attributes.text(row));
+    if (row !== null) {tree.deprecate(binding, program.attributes.text(row));}
 }
 
 export function inputNote(tree: mut<Tree>, source: Source, position: uint32, binding: Id<Binding>): void {
-    if (source.body >= source.layout.bodies.instances) return;
+    if (source.body >= source.layout.bodies.instances) {return;}
     const program: borrow<Program> = source.program;
-    if (program.attributes.count() === 0) return;
+    if (program.attributes.count() === 0) {return;}
     const origin = program.instance(new Id<InstanceKey>(source.body)).origin;
     const row = program.attributes.parameter(origin, position, attrDeprecated);
-    if (row !== null) tree.deprecate(binding, program.attributes.text(row));
+    if (row !== null) {tree.deprecate(binding, program.attributes.text(row));}
 }
 
 export function typeNotes(link: mut<Link>, program: Program, module: OutputModule): void {

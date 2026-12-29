@@ -20,7 +20,7 @@ function isMark(c: uint32): boolean {
 
 function textOf(bytes: Slice<uint8>): string {
     const text = fromBytes(bytes);
-    if (text === null) throw new Error("URI malformed");
+    if (text === null) {throw new Error("URI malformed");}
     return text;
 }
 
@@ -29,8 +29,8 @@ export function encodeURI(text: string): string {
     let out: uint8[] = [];
     for (const b of source) {
         const c = uint32(b);
-        if (isLetterOrDigit(c) || isMark(c) || isReserved(c)) out.push(b);
-        else addEscape(out, b);
+        if (isLetterOrDigit(c) || isMark(c) || isReserved(c)) {out.push(b);}
+        else {addEscape(out, b);}
     }
     return textOf(out);
 }
@@ -46,9 +46,9 @@ export function decodeURI(text: string): string {
             continue;
         }
         const value = escapedByte(source, i);
-        if (value < 0) throw new Error("URI malformed");
+        if (value < 0) {throw new Error("URI malformed");}
         if (value < 128 && isReserved(uint32(value))) {
-            for (const b of source.slice(i, i + 3)) out.push(b);
+            for (const b of source.slice(i, i + 3)) {out.push(b);}
         } else {
             out.push(uint8(value));
         }
@@ -100,13 +100,13 @@ function unitAt(source: Slice<uint8>, at: uint32): Unit | null {
         let value: uint32 = 0;
         for (const b of source.slice(at + 2, at + 6)) {
             const digit = hexValue(uint32(b));
-            if (digit < 0) return null;
+            if (digit < 0) {return null;}
             value = value * 16 + uint32(digit);
         }
         return new Unit(value, 6);
     }
     const byte = escapedByte(source, at);
-    if (byte < 0) return null;
+    if (byte < 0) {return null;}
     return new Unit(uint32(byte), 3);
 }
 

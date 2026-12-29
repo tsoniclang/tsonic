@@ -4,7 +4,7 @@ export class Interval implements Copy {
     readonly stop: int32;
 
     constructor(start: int32, stop: int32) {
-        if (start > stop) throw new Error("Reversed interval");
+        if (start > stop) {throw new Error("Reversed interval");}
         this.start = start;
         this.stop = stop;
     }
