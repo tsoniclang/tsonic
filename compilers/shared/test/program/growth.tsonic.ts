@@ -120,7 +120,7 @@ export function growthLink(change: uint32): boolean {
     let parts = createList<ConstructionPart<Child>>();
     appendRow<ConstructionPart<Child>>(
         parts,
-        new AppendRange<Child>(new Child(read, readPassing, first, null), 0, first),
+        new AppendRange<Child>(new Child(read, readPassing, first, null), 0, first, true),
     );
     b.endExpression(list, new Construct<Child>(output, move(parts), finish));
     const replace = b.point(new Activate());

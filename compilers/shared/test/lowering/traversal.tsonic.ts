@@ -532,6 +532,7 @@ export function producers(): boolean {
         }
         if (is<AppendRange<Child>>(second) && is<Initializer<Child>>(first)) {
             listParts =
+                second.whole &&
                 second.remaining === 1 &&
                 first.install.phase < second.install.phase &&
                 second.install.phase < last.install.phase &&
