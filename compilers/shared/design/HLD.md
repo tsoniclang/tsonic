@@ -195,6 +195,10 @@ Beside `src`, in the same repository:
 
 `typing` and `evaluate` need each other's results (array sizes, `comptime`), not each other's code. `program` stands between them: it takes the requests from a checked body, has them evaluated, and gives closed values to the headers and to `lowering`.
 
+### Bootstrap client sources
+
+The development builder in `bootstrap/client.mjs` follows each relative or `@` import and re-export from the client and host roots once per package instance and module path. Its helper in `scripts/client-imports.mjs` uses the TypeScript parser to read top-level module specifiers in source order, including type-only declarations and side-effect imports. The bootstrap test checks that comments and ordinary strings add no dependencies, and the build inventory lists the helper with the development scripts.
+
 ## 3. Data
 
 Report `IN01` for missing required input, including a missing root argument.

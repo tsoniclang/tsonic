@@ -57,7 +57,8 @@ export class Completion implements Clone {
         let wakes: Wake[] = [];
         {
             let guard = state.value.lock();
-            guard.value.errorText = chooseError(guard.value.errorText, message);
+            const chosen = chooseError(guard.value.errorText, message);
+            guard.value.errorText = chosen;
             guard.value.readDone = true;
             guard.value.writeDone = true;
             wakes = guard.value.waiters.drain();
@@ -71,8 +72,9 @@ export class Completion implements Clone {
             let ticket: WaitTicket | null = null;
             {
                 let guard = state.value.lock();
-                if (guard.value.errorText !== null) {
-                    throw new Error(guard.value.errorText.clone());
+                const errorText = guard.value.errorText;
+                if (errorText !== null) {
+                    throw new Error(errorText);
                 }
                 if (!guard.value.readDone || !guard.value.writeDone) {
                     ticket = guard.value.waiters.add();

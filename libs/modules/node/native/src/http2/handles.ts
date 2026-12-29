@@ -147,8 +147,9 @@ export class Session {
 
     check(): void {
         let guard = this.failure.lock();
-        if (guard.value !== null) {
-            throw new Error(guard.value);
+        const failure = guard.value;
+        if (failure !== null) {
+            throw new Error(failure);
         }
     }
 }
@@ -214,8 +215,9 @@ export class Stream {
 
     check(): void {
         let guard = this.failure.lock();
-        if (guard.value !== null) {
-            throw new Error(guard.value);
+        const failure = guard.value;
+        if (failure !== null) {
+            throw new Error(failure);
         }
     }
 
