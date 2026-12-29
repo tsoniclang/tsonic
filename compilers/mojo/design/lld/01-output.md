@@ -80,13 +80,10 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         routine.ts            the function of a body
         adapters/             calling the runtime and native code
           archive.ts              checked archive calls
-          mixed.ts              typed parked frames and results by producer
           driver.ts             selected application and executor inputs
           entry.ts              receiver callback invocation
           local.ts                raw address instructions
           runtime.ts              checked runtime roles
-          subscription.ts         subscription tickets and delivery
-          background.ts           background task handoff
           apply.ts              calls of functions of the runtime
           checks.ts             device bounds, places and integer division
           combine.ts            native device function arguments
@@ -176,7 +173,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           device.ts             device representations and encoding
           fixed.ts              concrete environments of device functions
           environment.ts        the struct of what an arrow has captured
-          frames.ts             the module that steps and closes a frame by its number
           sequence.ts           the struct of `Sequence<T>` with its branches
           struct.ts             the struct of a class or a record with its functions
           typing.ts             the type of Mojo for a value, a loan, an input and a function value
@@ -350,13 +346,13 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `build` | `target.d.ts`, `command-package.mjs`, `native-command.mjs`, `target.mjs` |
 | `src` | `index.ts` |
 | `src/emit` | `module.ts`, `routine.ts` |
-| `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `driver.ts`, `entry.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `slice.ts`, `subscription.ts`, `view.ts` |
+| `src/emit/adapters` | `apply.ts`, `checks.ts`, `device.ts`, `driver.ts`, `entry.ts`, `foreign.ts`, `hidden.ts`, `kernel.ts`, `library.ts`, `numeric.ts`, `slice.ts`, `view.ts` |
 | `src/emit/control` | `control.ts`, `finalizer.ts`, `jump.ts`, `part.ts`, `resume.ts`, `round.ts`, `scope.ts`, `suspend.ts` |
 | `src/emit/frame` | `expression.ts`, `frame.ts`, `link.ts`, `placement.ts`, `source.ts` |
 | `src/emit/operations` | `build.ts`, `call.ts`, `closure.ts`, `compute.ts`, `element.ts`, `parts.ts`, `transfer.ts` |
 | `src/emit/releases` | `ending.ts`, `flags.ts`, `handler.ts`, `release.ts`, `step.ts`, `stepped.ts` |
 | `src/emit/slots` | `access.ts`, `field.ts`, `incoming.ts`, `literal.ts`, `moved.ts`, `operand.ts`, `plan.ts`, `point.ts`, `store.ts`, `variable.ts` |
-| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `sequence.ts`, `struct.ts`, `traversal.ts`, `typing.ts`, `variant.ts` |
+| `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `sequence.ts`, `struct.ts`, `traversal.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `choice.ts`, `constant.ts`, `guard.ts`, `number.ts`, `packed.ts`, `place.ts`, `position.ts`, `text.ts`, `union.ts`, `view.ts` |
 | `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
