@@ -244,7 +244,9 @@ function prepared(frame: mut<Frame>, source: Source, operation: Write): Statemen
         const target = placeSpot(frame, source, operation.place);
         // Mojo would release what it has in a place that it follows. It follows a variable and the object of a constructor.
         const known =
-            row.steps.count === 0 || (is<Id<Slot>>(root) && source.object !== null && root.same(source.object));
+            row.steps.count === 0 ||
+            (is<Id<Slot>>(root) &&
+                ((source.object !== null && root.same(source.object)) || frame.component(root, 0) !== null));
         store =
             known && followed(frame.link.tree, target.value)
                 ? new Assign(target.value, value)

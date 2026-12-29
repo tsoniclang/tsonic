@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/mojo";
-import { checkWithDriver, emit, runAll } from "../support/adapter.mjs";
+import { caseApi, emit, runAll } from "../support/adapter.mjs";
 
 const types = `
 type Delivery = (error: owned<Error | null>) => void;
@@ -57,7 +57,8 @@ test("both suspension shapes call the selected installer and preserve registrati
     api.addRoot(project, "app", "entry.ts");
     api.addModule(project, "owner", "task.ts", Buffer.from(installer));
     api.addDriver(project, "install", "owner", "task.ts", "attach");
-    const { program, issue, limit, diagnostics } = checkWithDriver(project);
+    caseApi.installCaseDriver(project);
+    const { program, issue, limit, diagnostics } = api.checkSource(project);
     assert.ok(program, JSON.stringify({ issue, limit, diagnostics }));
     const root = api.programModules(program).findIndex(row => row.instance === "app" && row.module === "entry.ts");
     const output = emit(program, root, ["direct", "questioned"]);

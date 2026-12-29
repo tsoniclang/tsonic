@@ -31,7 +31,7 @@ import { structForm } from "../releases/ending.js";
 import { binary, type ExpressionId, integer, invoke, invoke0, member, reference, take } from "../frame/expression.js";
 import { Consumer } from "./traversal.js";
 import type { Link } from "../frame/link.js";
-import { frameTypeAt, inputsType, loopInput, loopParameter, valueType } from "./typing.js";
+import { frameTypeAt, inputsType, frameInput, frameParameter, valueType } from "./typing.js";
 
 const addressName = "at";
 
@@ -66,10 +66,11 @@ function branch(
     statements.append(link.tree.addStatement(new If(test, taken, null)));
 }
 
-// Each branch receives the same borrowed executor, including the one for a native producer.
+// All branches use the same selected input for this closed sequence type.
 function branching(link: mut<Link>, type: TypeId, name: string, result: Id<Type> | null): Method {
     let inputs = new IdList<Parameter>();
-    const loop = loopParameter(link, inputs);
+    const loan = link.layout.releaseLooped(type);
+    const loop = frameParameter(link, inputs, loan);
     const rows = link.names.frames.of(type);
     let statements = new IdList<Statement>();
     const item = link.program.types.argument(type, 0);
@@ -130,7 +131,8 @@ function leave(link: mut<Link>, type: Id<Type>): Method {
 // same next and release handle every other state, including native sources.
 function consume(link: mut<Link>, type: TypeId, item: Id<Type>): Method {
     let parameters = new IdList<Parameter>();
-    const consumer = new Consumer(link, parameters, item);
+    const loan = link.layout.releaseLooped(type);
+    const consumer = new Consumer(link, parameters, item, loan);
     let body = new IdList<Statement>();
     let fresh = new IdList<Statement>();
     const rows = link.names.frames.of(type);
@@ -180,7 +182,9 @@ export function writeSequence(link: mut<Link>, type: TypeId): void {
         const item = valueType(link, element);
         const method = consume(link, type, item);
         methods.append(link.tree.methods.add(method));
-        const bound = new ElementTrait(link.runtime(runtimeWalking), item, "T", loopInput(link).type);
+        const loan = link.layout.releaseLooped(type);
+        const input = frameInput(link, loan);
+        const bound = new ElementTrait(link.runtime(runtimeWalking), item, "T", input.type);
         form = new StructForm(false, false, copyNever, form.end, bound);
     }
     const all = link.tree.fields.run(fields);

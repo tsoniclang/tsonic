@@ -201,12 +201,13 @@ export class Variables {
                 empty.append(id);
             }
             const part = literals.has(id);
-            // An object that is written as one call is there with its `Complete`.
-            if (is<Complete>(operation) && part) {
+            // Assembly first defines the whole value at Complete, including copies with separate field homes.
+            const receiver = source.object;
+            if (is<Complete>(operation) && (receiver === null || !receiver.same(operation.object))) {
                 this.write(levels, operation.object, id);
                 continue;
             }
-            if (is<Begin>(operation) && part) {
+            if (is<Begin>(operation) && (receiver === null || !receiver.same(operation.result))) {
                 continue;
             }
             // A named loan reads its place at the uses of the loan.

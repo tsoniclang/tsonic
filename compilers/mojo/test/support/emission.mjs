@@ -1,7 +1,7 @@
 // The outputs of shared cases without Mojo.
 import { readdir } from "node:fs/promises";
 import * as api from "@tsonic/mojo";
-import { checkWithDriver, linkDriver, linkTurn, turn } from "./adapter.mjs";
+import { caseApi, driverSite, linkDriver, linkTurn, turn } from "./adapter.mjs";
 import { linkBoundary, boundaryFiles } from "./boundary.mjs";
 import { targetFiles } from "./target.mjs";
 import { entryGroups } from "./entries.mjs";
@@ -66,7 +66,7 @@ function emitted(program, positions) {
 export function signatureOutcome(source) {
     return outcomeOf(
         api,
-        api.checkSource(build(api, projectOf({ source, library: true, ambient: { app: ["lang:all"] } }))),
+        api.checkSource(build(caseApi, projectOf({ source, library: true, ambient: { app: ["lang:all"] } }))),
     );
 }
 
@@ -74,12 +74,12 @@ export function signatureOutcome(source) {
 // its own.
 export function projectsOf(content) {
     const source = targetFiles(projectOf({ ambient: { app: ["lang:all"] }, ...content }));
-    const result = checkWithDriver(build(api, source)),
+    const result = api.checkSource(build(caseApi, source)),
         { program } = result;
     if (program === null) {
-        throw new Error(
-            "The case is refused: " + JSON.stringify(outcomeOf(api, result).refused.map(row => [row.code, row.reason])),
-        );
+        const outcome = outcomeOf(api, result);
+        const details = outcome.refused?.map(row => [row.code, row.reason]) ?? outcome;
+        throw new Error("The case is refused: " + JSON.stringify(details));
     }
     // An application has its main. A library with no entries must refuse an empty selection.
     const entries = api.programEntries(program);
@@ -107,6 +107,7 @@ export function projectsOf(content) {
         linked: outside.some(
             site =>
                 !turn(site) &&
+                !driverSite(site) &&
                 !site.id.startsWith("boundary#") &&
                 !(site.instance === "app" && site.source === "boundary"),
         ),

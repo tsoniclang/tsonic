@@ -61,7 +61,7 @@ export class OutputNames {
             }
         }
         const structs = new OutputStructs(program, order, layout, names);
-        const constructors = new Constructors(program, order);
+        const constructors = new Constructors(program, order, layout);
         this.modules = new OutputModules(program, order, structs);
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
             const row: borrow<Instance> = program.instance(new Id<InstanceKey>(position));
