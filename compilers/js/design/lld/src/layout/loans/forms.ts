@@ -20,7 +20,7 @@ export function returnsPlace(program: Program, signature: CallSignature): boolea
     design();
 }
 
-/** [lld] Allow a direct mutable record, class, list, array or function object only for a selected private instance with no indirect callers, required address or whole input replacement. Callers and formals read the same answer. */
+/** [lld] One decision for both sides. A selected private instance with no indirect callers, required address, shared cell or whole input replacement may receive a mutable object directly. Pass scalar and union values directly too when no loan escapes or requires backing. Preserve interior addresses. Callers and formals read the same answer. */
 export function direct(shapes: Shapes, selection: Selection, body: SelectedBody, input: BindingRef): boolean {
     design();
 }

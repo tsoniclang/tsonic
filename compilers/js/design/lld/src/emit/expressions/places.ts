@@ -2,6 +2,7 @@
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
+import type { BindingRef } from "@core/bodies/structure";
 import type { Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -9,6 +10,11 @@ import type { Address, Stored } from "../values/place.js";
 
 /** [lld] Take the projected field or computed coordinates directly. Use placeAddress only for a location already represented by a home. Retain unstable coordinates before the next operand. */
 export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selected: Stored): Address {
+    design();
+}
+
+/** [lld] Read a binding with no projection or one direct dereference of the same referent. A projection into a part has no whole binding here. */
+export function wholeBinding(use: Use): BindingRef | null {
     design();
 }
 

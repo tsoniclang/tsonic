@@ -151,7 +151,7 @@ export function writeInterpolate(frame: mut<Frame>, source: Source, id: Expressi
     design();
 }
 
-/** [lld] Take captures in order at creation. For a loan preserve the location pair or lexical reference. Snapshot owned captures independently of shared source cells. Use the selected body identity and environment end. Capture a moved value independently of subsequent assignments. */
+/** [lld] Take captures in order at creation. For a loan preserve the location pair or lexical reference, including a forwarded whole loan. Snapshot owned captures independently of shared source cells. Use the selected body identity and environment end. Capture a moved value independently of subsequent assignments. */
 export function writeFunctionValue(
     frame: mut<Frame>,
     source: Source,
@@ -229,7 +229,7 @@ export function decision(
     design();
 }
 
-/** [lld] Evaluate and observe a child with the chosen ABI. Only stable private object inputs and lexical captures can request direct mutation without a pair. */
+/** [lld] Evaluate and observe a child with the chosen ABI. The selected direct formal or a lexical capture can take the value without a pair. */
 function operand(frame: mut<Frame>, source: Source, use: Use, passLocation: boolean): Stored {
     design();
 }
