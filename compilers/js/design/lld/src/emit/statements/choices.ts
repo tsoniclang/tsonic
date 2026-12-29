@@ -12,7 +12,7 @@ function matchKeys(frame: mut<Frame>, source: Source, arm: Arm<Use>): Expression
     design();
 }
 
-/** [lld] Take a matching arm once, otherwise execute the already built remaining search. Take Arm.decision on the matched flag if supplied. Test a guard only on a match. Complete a reached guard and then the enclosing decision on normal rejoining. A null hit shares the miss block. */
+/** [lld] Take a matching arm once, otherwise execute the already built remaining search. Take Arm.decision on the matched flag if supplied. Test a guard only on a match. Complete a reached guard and then the enclosing decision on normal rejoining. A null hit shares the miss block. Complete its reached tests before that common body. */
 export function comparison(
     frame: mut<Frame>,
     source: Source,

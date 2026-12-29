@@ -63,7 +63,7 @@ Use an opaque handle for direct link tests and
 | test/output/emit/values/construction.test.mjs | constructors, conversion of a record with a loan-holding class, unreachable operands and ignored sequence values | |
 | test/output/emit/values/constants.test.mjs | all shared choices of constants and their results after a call or a wait | |
 | test/output/printer/source-maps.test.mjs | the mappings, and the lines in the stack of an error | |
-| test/output/emit/control/advance.test.mjs | loop requests, changed exit destination and finally reading an entry | |
+| test/output/emit/control/advance.test.mjs | loop requests, changed exit destination, finally reading an entry and a grouped switch with normal and returning arms | |
 | test/output/emit/control/cleanup.test.mjs, test/output/emit/operations/closure.test.mjs, test/output/emit/operations/closure-release.test.mjs, test/output/layout/loans/loans.test.mjs | releases on every way out, closures and what they own, random functions on loans | |
 | test/output/layout/model/views.test.mjs, test/selection/selection.test.mjs, test/output/layout/model/unions.test.mjs, test/output/emit/values/parts.test.mjs, test/output/layout/model/records.test.mjs, test/output/emit/values/records-in-programs.test.mjs | tests and tags of unions, fields that several members have, records | |
 | test/runtime/collections/elements.test.mjs, test/runtime/text/values.test.mjs, test/runtime/collections/slices.test.mjs | arrays, lists, text and slices | |
