@@ -776,7 +776,7 @@ export function coalesced(fault: uint32): boolean {
         decision,
     );
     const b = new Child(right, ownedPassing, complete, null);
-    builder.endExpression(coalesce, new Coalesce<Child>(a, b));
+    builder.endExpression(coalesce, new Coalesce<Child>(a, b, null));
     const finish = builder.point(new Complete());
     builder.endStatement(statement, new Evaluate<Child>(new Child(coalesce, ownedPassing, finish, null)));
     let children = createList<StatementRef>();

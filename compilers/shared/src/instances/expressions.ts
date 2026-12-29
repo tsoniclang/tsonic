@@ -263,7 +263,11 @@ function alternative(
     if (is<ShortCircuit<Child>>(value)) {
         return new ShortCircuit<Child>(ids.child(value.left), value.decisive, ids.child(value.right));
     }
-    return new Coalesce<Child>(ids.child(value.left), ids.child(value.fallback));
+    return new Coalesce<Child>(
+        ids.child(value.left),
+        ids.child(value.fallback),
+        value.acquire === null ? null : ids.point(value.acquire),
+    );
 }
 
 function expression(

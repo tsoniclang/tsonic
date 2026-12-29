@@ -568,7 +568,11 @@ function expression(
         return new ShortCircuit<Use>(view.use(op.left), op.decisive, view.use(op.right));
     }
     if (is<Coalesce<Child>>(op)) {
-        return new Coalesce<Use>(view.use(op.left), view.use(op.fallback));
+        return new Coalesce<Use>(
+            view.use(op.left),
+            view.use(op.fallback),
+            op.acquire === null ? null : view.point(op.acquire),
+        );
     }
     if (is<Construct<Child>>(op)) {
         return construct(view, op);

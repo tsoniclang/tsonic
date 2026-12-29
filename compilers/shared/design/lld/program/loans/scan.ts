@@ -5,6 +5,11 @@
  * At a callable widening, each input of the seen type flows to the corresponding
  * supplier input. Its result flows from the supplier to the seen type. Keep the
  * direction of each loan across the conversion, including any retained loan.
+ * For a loan returned across the external boundary preserve a direct edge
+ * from each declared supplying input to that result. Use the receiver
+ * offset of the exact signature and distinguish whole origins from parts.
+ * Keep these links local to the call or its supplying callable type. The
+ * outside node alone cannot identify the origin when a loan is stored.
  */
 
 import { design } from "../../design.js";
