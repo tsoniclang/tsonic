@@ -14,7 +14,7 @@ import type { SlotId } from "../../../core/storage/slot.js";
 import type { borrow, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
-import type { Selection } from "../selection/selection.js";
+import type { Facts } from "../selection/facts.js";
 import type { Binding, Domain } from "./bodies.js";
 import type { ItemDelivery, Location, Resumption, Use } from "./events.js";
 
@@ -29,7 +29,7 @@ export class Observations {
     /** [lld] The closed types, locations and signatures used by this selection. */
     readonly program: borrow<Program, program>;
     /** [lld] Use the final demand, dispatch, loan, failure and end answers. */
-    readonly selected: borrow<Selection, selected>;
+    readonly selected: borrow<Facts, selected>;
     /** [lld] BodyList number shared by the host and device selections. */
     readonly number: uint32;
     /** [lld] Use only the supplier and permission decisions of this domain. */
@@ -42,7 +42,7 @@ export class Observations {
     readonly points: PointUses;
 
     /** [lld] Index scopes and slots and compute last support on each path before lending any answer. */
-    constructor(program: Program, selected: Selection, number: uint32, domain: Domain, owner: BodyStamp) {
+    constructor(program: Program, selected: Facts, number: uint32, domain: Domain, owner: BodyStamp) {
         design();
     }
 

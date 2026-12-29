@@ -14,7 +14,7 @@ import type { ImplicitlyCopyable, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import { type Supplier } from "./jobs.js";
-import type { Selection } from "./selection.js";
+import type { Facts } from "./facts.js";
 
 export class InputSupplier implements ImplicitlyCopyable {
     readonly supplier: Supplier;
@@ -28,7 +28,7 @@ export class InputSupplier implements ImplicitlyCopyable {
 }
 
 export class Suppliers {
-    constructor(program: Program, selection: Selection) {
+    constructor(program: Program, selection: Facts) {
         design();
     }
 
@@ -36,13 +36,13 @@ export class Suppliers {
         design();
     }
 
-    resolve(program: Program, selection: Selection, body: uint32, value: Taken): List<Supplier> | null {
+    resolve(program: Program, selection: Facts, body: uint32, value: Taken): List<Supplier> | null {
         design();
     }
 
     input(
         program: Program,
-        selection: Selection,
+        selection: Facts,
         body: uint32,
         operation: OperationId,
         position: uint32,
