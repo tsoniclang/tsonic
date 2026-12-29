@@ -1,3 +1,4 @@
+import { Sequence, AsyncSequence } from "lang:sequences";
 import { tick } from "./clock";
 
 // Items of a sequence, and tasks that have ended when they are waited for.

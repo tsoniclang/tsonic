@@ -47,7 +47,7 @@ before(async () => {
     client.selectName(choices, 0, "sample");
     const request = prepared(client, program, choices);
     const link = client.createModule(request, client.links(request));
-    for (const suffix of ["wrapping", "checked", "sure"]) {
+    for (const suffix of ["wrapping", "sure"]) {
         for (const type of integers) {
             for (const operation of [...both, "Negate", "Complement"]) {
                 client.add(link, [operation, type, suffix].join("_"), operation, type, suffix);
@@ -157,12 +157,9 @@ function compare(name, expected, ...inputs) {
     );
 }
 
-function outcome(type, value, checked) {
+function outcome(type, value) {
     if (typeof value === "string") {
         return value;
-    }
-    if (checked && !fits(type, value)) {
-        return "Overflow";
     }
     return native(type, wrapped(type, value));
 }
@@ -171,22 +168,20 @@ for (const type of integers) {
     test(`every operation of ${type}`, () => {
         const values = samples(type),
             counts = [0n, 1n, BigInt(bits(type) - 1), BigInt(bits(type)), 200n];
-        for (const checked of [false, true]) {
-            for (const operation of [...both, "Negate", "Complement"]) {
-                const name = [operation, type, checked ? "checked" : "wrapping"].join("_"),
-                    shifts = operation.startsWith("Shift");
-                for (const a of values) {
-                    for (const b of shifts ? [...counts, BigInt(word() % bits(type))] : values) {
-                        const expected = outcome(type, exact(operation, type, a, b), checked);
-                        compare(name, expected, native(type, a), shifts ? Number(b) : native(type, b));
-                        if (checked && typeof expected !== "string") {
-                            compare(
-                                [operation, type, "sure"].join("_"),
-                                expected,
-                                native(type, a),
-                                shifts ? Number(b) : native(type, b),
-                            );
-                        }
+        for (const operation of [...both, "Negate", "Complement"]) {
+            const name = [operation, type, "wrapping"].join("_"),
+                shifts = operation.startsWith("Shift");
+            for (const a of values) {
+                for (const b of shifts ? [...counts, BigInt(word() % bits(type))] : values) {
+                    const expected = outcome(type, exact(operation, type, a, b));
+                    compare(name, expected, native(type, a), shifts ? Number(b) : native(type, b));
+                    if (typeof expected !== "string") {
+                        compare(
+                            [operation, type, "sure"].join("_"),
+                            expected,
+                            native(type, a),
+                            shifts ? Number(b) : native(type, b),
+                        );
                     }
                 }
             }
@@ -197,14 +192,12 @@ for (const type of integers) {
 test("every conversion between integers", () => {
     for (const from of integers) {
         for (const to of integers) {
-            for (const checked of [false, true]) {
-                const name = [from, to, checked ? "checked" : "wrapping"].join("_");
-                for (const value of samples(from)) {
-                    const expected = outcome(to, value, checked);
-                    compare(name, expected, native(from, value));
-                    if (checked && typeof expected !== "string") {
-                        compare([from, to, "sure"].join("_"), expected, native(from, value));
-                    }
+            const name = [from, to, "wrapping"].join("_");
+            for (const value of samples(from)) {
+                const expected = outcome(to, value);
+                compare(name, expected, native(from, value));
+                if (typeof expected !== "string") {
+                    compare([from, to, "sure"].join("_"), expected, native(from, value));
                 }
             }
         }
@@ -250,16 +243,14 @@ test("every conversion from a float to an integer", () => {
         values.push(view.getFloat64(0), word() / 1024 - 2 ** 21);
     }
     for (const to of integers) {
-        for (const checked of ["checked", "wrapping"]) {
-            for (const from of floats) {
-                for (const value of values) {
-                    const input = from === "float32" ? Math.fround(value) : value;
-                    const whole = Number.isFinite(input) ? BigInt(Math.trunc(input)) : null;
-                    const expected = whole !== null && fits(to, whole) ? native(to, whole) : "ConversionRange";
-                    compare([from, to, checked].join("_"), expected, input);
-                    if (typeof expected !== "string") {
-                        compare([from, to, "sure"].join("_"), expected, input);
-                    }
+        for (const from of floats) {
+            for (const value of values) {
+                const input = from === "float32" ? Math.fround(value) : value;
+                const whole = Number.isFinite(input) ? BigInt(Math.trunc(input)) : null;
+                const expected = whole !== null && fits(to, whole) ? native(to, whole) : "ConversionRange";
+                compare([from, to, "wrapping"].join("_"), expected, input);
+                if (typeof expected !== "string") {
+                    compare([from, to, "sure"].join("_"), expected, input);
                 }
             }
         }
@@ -298,9 +289,9 @@ test("operations of floats", () => {
 
 test("a check is one comparison in place", () => {
     const body = name => text.slice(text.indexOf(`function ${name}(`)).split("\n}")[0];
-    assert.match(body("Add_int32_checked"), /const (\S+) = a \+ b;\s+if \(\1 !== \(\1 \| 0\)\)/);
+    assert.doesNotMatch(body("Add_int32_wrapping"), /\bif\b|site/);
     assert.match(body("Add_int32_wrapping"), /return a \+ b \| 0;/);
-    assert.match(body("Divide_uint32_checked"), /if \(b === 0\)/);
+    assert.match(body("Divide_uint32_wrapping"), /if \(b === 0\)/);
 });
 
 test("an operation that cannot fail has no check", () => {
@@ -311,6 +302,6 @@ test("an operation that cannot fail has no check", () => {
     }
     assert.match(
         parts.find(part => part.startsWith("Add_int32_sure(")),
-        /return a \+ b;/,
+        /return a \+ b \| 0;/,
     );
 });

@@ -7,6 +7,7 @@ const variable = type => "v" + type;
 const width = type => Number(type.match(/\d+/)[0]);
 
 const common = `
+    import { reference, drop } from "lang:classes";
     class Log {
         stop:int32; counted:int32; items:int32[4096];
         longCount:int32; longs:uint64[512]; floatCount:int32; floats:float64[512];

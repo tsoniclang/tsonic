@@ -85,7 +85,7 @@ export async function prepare(group) {
         sources["clock.ts"] = readFileSync(new URL("clock.ts", input), "utf8");
         sources["clock.mjs"] = readFileSync(new URL("./waits/clock.mjs", import.meta.url), "utf8");
     }
-    const output = compile(sources, { names });
+    const output = compile(sources, { names, dependencies: { "@tsonic/common": "*" } });
     if (group === "depth") {
         const code = sourceText(output, output.modules[0]);
         assert.equal(code.match(/^async function /gm)?.length, 2, code);

@@ -4,6 +4,7 @@ import { compile, text } from "../../support/project.mjs";
 
 test("an applied array extent is a number with no runtime call", () => {
     const source = [
+        'import { comptime } from "lang:comptime";',
         "function twice(n: uint32): uint32 { return n * 2; }",
         "function make<N extends comptime<uint32>>(): void { const width = twice(N); new int32[width](); }",
         "export function run(): void { make<4>(); }",
@@ -16,6 +17,7 @@ test("an applied array extent is a number with no runtime call", () => {
 
 test("a class constant supplies the array extent with no runtime call", () => {
     const source = [
+        'import { comptime } from "lang:comptime";',
         "function twice(n: uint32): uint32 { return n * 2; }",
         "class Ring<N extends comptime<uint32>> {",
         "    static readonly size = twice(N);",
@@ -31,6 +33,7 @@ test("a class constant supplies the array extent with no runtime call", () => {
 
 test("two methods of one application read one array constant", () => {
     const source = [
+        'import { comptime } from "lang:comptime";',
         "class Table<N extends comptime<uint32>> {",
         "    static readonly items: uint32[2] = [N, N + 1];",
         "    first(): uint32 { return Table.items[0]; }",
