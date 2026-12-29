@@ -42,6 +42,22 @@ export function commandLibraries(provider) {
     ]);
 }
 
+async function sourceSettings(name, path) {
+    try {
+        return JSON.parse(await readFile(join(path, "tsonic.json"), "utf8"));
+    } catch (error) {
+        if (name !== "service" || error.code !== "ENOENT") {
+            throw error;
+        }
+        throw new Error(
+            "Missing generated @tsonic/service in " +
+                path +
+                ". Set TSONIC_SERVICE to the service directory produced by libs/service/build/build.mjs.",
+            { cause: error },
+        );
+    }
+}
+
 async function install(folder, provider) {
     const packages = commandLibraries(provider);
     packages.set("csharp", resolve(process.env.TSONIC_CSHARP_WRAPPER ?? join(dirname(provider), "csharp")));
@@ -58,7 +74,7 @@ async function install(folder, provider) {
                 throw new Error("Expected the installed @tsonic/csharp wrapper in " + path);
             }
         } else {
-            const settings = JSON.parse(await readFile(join(path, "tsonic.json"), "utf8"));
+            const settings = await sourceSettings(name, path);
             if (!settings.targets.includes("csharp")) {
                 throw new Error(info.name + " does not supply csharp");
             }
