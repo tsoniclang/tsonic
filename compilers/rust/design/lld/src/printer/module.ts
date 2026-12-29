@@ -3,6 +3,7 @@
  * Excludes: Choosing ownership, control flow or evaluation order.
  */
 
+import type { RustFile } from "../project/files.js";
 import { design } from "../../design.js";
 import type { Tree } from "../tree/tree.js";
 
@@ -10,7 +11,8 @@ export function requiresBoundary(tree: Tree): boolean {
     design();
 }
 
-export function printModule(tree: Tree, publicTypes: Tree | null): string {
+/** [lld] Emit declarations and collect variant and static information at the declaration that owns it. */
+export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): RustFile {
     design();
 }
 

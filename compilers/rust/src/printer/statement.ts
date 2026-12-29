@@ -617,7 +617,10 @@ function match(out: mut<Writer>, tree: Tree, row: Match): void {
     for (let i: uint32 = 0; i < row.arms.count; i += 1) {
         out.line();
         const arm = tree.arms.at(tree.arms.item(row.arms, i));
-        keyPattern(out, tree, arm.key);
+        for (let j: uint32 = 0; j < arm.keys.count; j += 1) {
+            if (j !== 0) out.text(" | ");
+            keyPattern(out, tree, tree.expressions.item(arm.keys, j));
+        }
         out.text(" => ");
         block(out, tree, arm.body);
     }

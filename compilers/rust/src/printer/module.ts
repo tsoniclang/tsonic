@@ -1,3 +1,6 @@
+import { RustFile, RustVariant } from "../project/files.js";
+import { move } from "@platform/core";
+import { published } from "./types.js";
 import { queues } from "./release/work.js";
 import { driverModule } from "./driver.js";
 
@@ -250,7 +253,9 @@ export function requiresBoundary(tree: Tree): boolean {
     return false;
 }
 
-export function printModule(tree: Tree, publicTypes: Tree | null): string {
+export function printModule(tree: Tree, publicTypes: Tree | null, path: string, prefix: string, root: Tree): RustFile {
+    let variants = createList<RustVariant>();
+    let statics = createList<string>();
     let out = new Writer();
     if (!requiresBoundary(tree)) {
         out.text("#![forbid(unsafe_code)]");
@@ -268,6 +273,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
         const item = tree.items.row(i);
         if (is<StaticValue>(item)) {
             storage(out, tree, item);
+            if (item.lazy) appendRow(statics, concat(prefix, concat("VALUE_", decimal(item.index))));
         } else if (is<Notice>(item)) {
             out.text("// deprecated ");
             quote(out, item.subject);
@@ -283,6 +289,17 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
             arrowType(out, tree, item);
         } else if (is<Enumeration | LoanEnum>(item)) {
             enumeration(out, tree, item);
+            const owner = published(
+                root,
+                concat("crate::", concat(prefix, is<Enumeration>(item) ? item.name : item.name)),
+            );
+            const arms = is<Enumeration>(item) ? item.arms : item.arms;
+            for (let j: uint32 = 0; j < arms.count; j += 1) {
+                const arm = tree.variants.at(tree.variants.item(arms, j));
+                let payload = new Writer();
+                printType(payload, tree, arm.type);
+                appendRow(variants, new RustVariant(owner, arm.name, payload.finish()));
+            }
         } else if (is<Struct>(item)) {
             structure(out, tree, item);
         } else if (is<Module>(item)) {
@@ -301,7 +318,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
     if (publicTypes !== null) {
         scope(out, tree, "");
     }
-    return out.finish();
+    return new RustFile(path, out.finish(), move(variants), move(statics));
 }
 
 // Only the crate root has native adapters. Keep those private, while

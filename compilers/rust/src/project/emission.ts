@@ -143,14 +143,14 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     }
     const start = program.main === null ? "lib.rs" : "main.rs";
     appendRow(manifest.files, start);
-    appendRow(files, new RustFile(start, printModule(root, types), "", root, root));
+    appendRow(files, printModule(root, types, start, "", root));
     return new RustEmission(new RustProject(move(files), move(manifest)), null);
 }
 
 function addTypes(root: mut<Tree>, types: Tree, manifest: mut<RustManifest>, files: mut<List<RustFile>>): void {
     root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
     appendRow(manifest.files, "tsonic_types.rs");
-    appendRow(files, new RustFile("tsonic_types.rs", printModule(types, null), "tsonic_types::", types, root));
+    appendRow(files, printModule(types, null, "tsonic_types.rs", "tsonic_types::", root));
 }
 
 function addModules(
@@ -176,7 +176,7 @@ function addModules(
         const path = filePath(file.id);
         root.items.add(new Module(file.name, path));
         appendRow(manifest.files, path);
-        appendRow(files, new RustFile(path, printModule(tree, null), concat(file.name, "::"), tree, root));
+        appendRow(files, printModule(tree, null, path, concat(file.name, "::"), root));
     }
     return null;
 }

@@ -60,7 +60,10 @@ import { suspend } from "../suspension/resume.js";
 import { replace } from "./stores.js";
 import { request, deliver, close } from "./iteration.js";
 import { depart } from "./exits.js";
-import { Literal } from "@core/bodies/expressions";
+import type { ConstantId } from "@core/storage/constant";
+import type { Expression } from "../../tree/expression.js";
+import { constant } from "../values/constant.js";
+import { Forms } from "../types/typing.js";
 
 import {
     Sequence,
@@ -142,6 +145,18 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
     const type = page.body.expression(node.source.expression).type;
     const fixed = page.program.types.kind(type).same(kindArray);
     const dynamic = page.program.types.kind(type).same(kindList);
+    const count = node.count;
+    const skipped = node.skipped;
+    const length = count === null ? null : frame.name(count);
+    const omitted = skipped === null ? null : frame.name(skipped);
+    if (dynamic && count !== null) {
+        const param = new Parameter(frame.name(count), frame.type(count));
+        frame.statement(new Local(param));
+    }
+    if (skipped !== null) {
+        const param = new Parameter(frame.name(skipped), frame.type(skipped));
+        frame.statement(new Local(param));
+    }
     let named = new IdList<Destination>();
     let gap: uint32 = 0;
     let rest: Remainder | null = null;
@@ -149,11 +164,15 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         const binding = part.binding;
+        if (dynamic && binding !== null) {
+            const param = new Parameter(frame.name(binding), frame.type(binding));
+            frame.statement(new Local(param));
+        }
         const key: borrow<Use | null> = part.selector;
         const index = key === null ? null : operand(frame, page, key);
         if (part.rest) {
             const tail = binding === null ? null : frame.name(binding);
-            rest = new Remainder(null, null, tail, fixed, gap);
+            rest = new Remainder(length, omitted, tail, fixed, gap);
         } else if (binding === null) gap += 1;
         else {
             const position = fixed || dynamic ? null : part.field;
@@ -166,10 +185,11 @@ function writeDestructure(frame: mut<Frame>, page: Source, id: StatementRef, nod
         point(frame, page, part.acquire);
     }
     const targets = frame.tree.destinations.run(named);
-    const pattern = dynamic ? null : new BindingPattern(structure, true);
-    if (fixed && rest === null) rest = new Remainder(null, null, null, true, gap);
-    if (dynamic && rest === null) rest = new Remainder(null, null, null, false, gap);
-    frame.statement(new Decompose(source, targets, rest, rowCount(node.parts), pattern));
+    const pattern = dynamic || skipped !== null ? null : new BindingPattern(structure, true);
+    if (fixed && rest === null) rest = new Remainder(length, omitted, null, true, gap);
+    if (dynamic && rest === null) rest = new Remainder(length, omitted, null, false, gap);
+    const width = rest !== null && rest.tail !== null ? rowCount(node.parts) - 1 : rowCount(node.parts);
+    frame.statement(new Decompose(source, targets, rest, width, pattern));
     point(frame, page, node.complete);
 }
 
@@ -240,27 +260,28 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
 
 function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Choose<Use>): void {
     const subject = operand(frame, page, node.subject);
-    let native = true;
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
         const arm = rowAt(node.arms, i);
-        if (
-            arm.guard !== null ||
-            rowCount(arm.keys) !== 1 ||
-            !is<Literal>(page.body.expression(rowAt(arm.keys, 0).expression).kind)
-        )
-            native = false;
+        if (arm.guard !== null || arm.constants === null) {
+            selectionArm(frame, page, subject, node, 0);
+            return;
+        }
     }
-    if (!native) {
-        const value = subject;
-        selectionArm(frame, page, value, node, 0);
-        return;
-    }
+    const forms = new Forms(page.program, page.layout);
     let arms = new IdList<MatchArm>();
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
         const arm = rowAt(node.arms, i);
-        const key = operand(frame, page, rowAt(arm.keys, 0));
+        const constants: borrow<List<ConstantId> | null> = arm.constants;
+        if (constants === null) throw new Error("Missing constant pattern");
+        let keys = new IdList<Expression>();
+        for (let j: uint32 = 0; j < rowCount(constants); j += 1) {
+            const key = constant(frame.tree, forms, rowAt(constants, j));
+            if (key === null) throw new Error("Missing Rust pattern representation");
+            keys.append(key);
+        }
         const body = block(frame, page, arm.body);
-        arms.append(frame.tree.arms.add(new MatchArm(key, body)));
+        const alternatives = frame.tree.expressions.run(keys);
+        arms.append(frame.tree.arms.add(new MatchArm(alternatives, body)));
     }
     const other = block(frame, page, node.miss);
     const choice = new Match(subject, frame.tree.arms.run(arms), other);

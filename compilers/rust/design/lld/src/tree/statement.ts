@@ -60,10 +60,10 @@ export class Return implements ImplicitlyCopyable {
 }
 
 export class MatchArm implements ImplicitlyCopyable {
-    readonly key: Id<Expression> | VariantPath;
+    readonly keys: Run<Expression>;
     readonly body: Block;
 
-    constructor(key: Id<Expression> | VariantPath, body: Block) {
+    constructor(keys: Run<Expression>, body: Block) {
         design();
     }
 }

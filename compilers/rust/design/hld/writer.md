@@ -51,7 +51,7 @@ The retained set lists every binding needing explicit physical destruction once.
 
 For a nonmanual declaration with an initializer emit one Rust let. Defer the binding only for an uninitialized declaration or a home whose occupied state must be represented. For a terminal return through a NoWork entry with no changes, samples or entry successor, the Rust return consumes its operand directly. Materialize the pending payload before a cleanup action or a transfer through a finalizer.
 
-Choose a fixed array pattern from the source type. A field number on an array identifies a position, never a struct field. Write one underscore per omitted position and bind the fixed suffix with `tail @ ..`. Move that suffix into the owned list via `Vec::from`. Dynamic lists use the delivered count and element acquisition points. Choose a native match only when every arm supplies plain equality constants representable as Rust patterns and has no guard. Each arm owns one run of alternative keys. Otherwise evaluate the supplied keys and guards in source order.
+Choose a fixed array pattern from the source type. A field number on an array identifies a position, never a struct field. Write one underscore per omitted position and bind the fixed suffix with `tail @ ..`. Move that suffix into the owned list via `Vec::from`. Dynamic lists use Destructure.count, Destructure.skipped and element acquisition points. A whole spread (AppendRange.whole) uses the selected list operand directly. A subrange keeps its evaluated bounds and view. Choose a native match only when every arm supplies plain equality constants representable as Rust patterns and has no guard. Each arm owns one run of alternative keys. Otherwise evaluate the supplied keys and guards in source order.
 
 The [statement dispatcher](../lld/src/emit/statements/statement.ts) and [expression dispatcher](../lld/src/emit/expressions/expression.ts) give one named implementation per kind, in the common outline. They visit named children in their specified order once. The Rust tree can share a resulting block. Reusing a block never means evaluating an expression twice.
 
@@ -115,6 +115,8 @@ At a suspension use the exact case for the active context. Even a ready answer o
 closeUnopened uses initial and ends the inputs without executing a producer statement. closePaused invalidates the outstanding notification, closes its child in the supplied order and enters the stored closed outcome. An offer remains owned until accepted. Only an unclaimed offer can take EndOffer. Drive selected closure to completion before releasing storage. Preserve Delivered, Failed and Closed independently, including a failing close. A dropped future cannot deliver this result.
 
 ## 6. Output boundary
+
+Print each Rust file and its manifest observations together. At the enumeration declaration the printer records every published variant payload. At a lazy static declaration it records its qualified name. RustFile receives the completed lists with its text. Nothing revisits the finished tree to reconstruct file metadata.
 
 Print native rows only. Preserve authored spellings and case, qualify collisions and escape Rust keywords where possible. Use fresh names only for compiler storage or an unavoidable Rust encoding. Emit `#![forbid(unsafe_code)]` in each safe root. The [safety boundary](08-tests.md#safety-boundary) applies to every native exception. A user premise never authorizes unsafe machinery in a generated body.
 

@@ -426,7 +426,7 @@ function listLiteral(frame: mut<Frame>, page: Source, node: Construct<Use>): Exp
             const value = operand(frame, page, part.source);
             let source = value;
             if (!open) {
-                if (!is<Variable>(frame.tree.expressions.at(value)) && part.source.place === null) {
+                if (!(part.whole && part.source.place !== null) && !is<Variable>(frame.tree.expressions.at(value))) {
                     const saved = frame.fresh();
                     frame.statement(new Hold(saved, value));
                     source = frame.tree.read(saved);

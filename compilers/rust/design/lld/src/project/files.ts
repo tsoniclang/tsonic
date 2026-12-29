@@ -2,10 +2,9 @@
  * Owns: A generated file.
  * Excludes: Reading verification instructions or deciding program behavior.
  */
-
+import type { List } from "@platform/list";
+import type { owned } from "@platform/core";
 import { design } from "../../design.js";
-import { type List } from "@platform/list";
-import type { Tree } from "../tree/tree.js";
 
 export class RustVariant {
     readonly owner: string;
@@ -23,7 +22,7 @@ export class RustFile {
     readonly variants: List<RustVariant>;
     readonly statics: List<string>;
 
-    constructor(path: string, text: string, prefix: string, tree: Tree, root: Tree) {
+    constructor(path: string, text: string, variants: owned<List<RustVariant>>, statics: owned<List<string>>) {
         design();
     }
 }
