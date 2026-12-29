@@ -331,6 +331,7 @@ function capturedName(body: SelectedBody, row: Routine, use: Use): string | null
     const item = row.variables[root.position];
     if (
         item.type.stackOnly ||
+        (item.type.union && use.mode.read()) ||
         !item.mode.isEmpty() ||
         (body.signature.receiver !== null && body.signature.receiver.position === root.position)
     ) {

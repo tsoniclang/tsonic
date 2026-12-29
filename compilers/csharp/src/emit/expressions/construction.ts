@@ -6,7 +6,7 @@ import { completeAt } from "../cleanup/entries.js";
 import { fieldOf } from "../values/place.js";
 import { fieldStorage } from "../types/struct.js";
 import { fieldAt } from "../../layout/class.js";
-import { unionRead } from "../values/union.js";
+import { unionRead, deliverValue } from "../values/union.js";
 import { writeInto, writeStoredLoan } from "./expression.js";
 import { kindList } from "@types/domains/domains";
 import type { BindingRef } from "@core/bodies/structure";
@@ -116,6 +116,11 @@ export function installGroup(
             }
             expression = observe(frame, source, use, part);
             completeAt(frame, source, use.observe);
+            const owner = source.body.binding(receiver).type;
+            const field = fieldAt(source.program, owner, item.position);
+            if (field.content.owned()) {
+                expression = deliverValue(frame, source, source.body.binding(saved).type, field.type, expression);
+            }
             frame.type = outer;
         } else {
             expression = initialValue(frame, source, item, receiver);
@@ -140,5 +145,7 @@ export function initialValue(frame: mut<Frame>, source: Source, item: Initialize
         return writeStoredLoan(frame, source, item.value);
     }
     const value = writeUse(frame, source, item.value);
-    return storage.keyword === "global::Tsonic.Runtime.UnionLoan" ? unionRead(frame, source, item.value, value) : value;
+    return storage.keyword === "global::Tsonic.Runtime.UnionLoan"
+        ? unionRead(frame, source, item.value, value)
+        : deliverValue(frame, source, source.body.expression(item.value.expression).type, field.type, value);
 }

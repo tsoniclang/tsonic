@@ -16,7 +16,7 @@ import { LocalFunction, Label, Goto } from "../../tree/statement.js";
 import type { Fault } from "@types/domains/operators";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Ordered } from "@program/targets/control/cleanup";
-import { deliverValue, writeUnionLoan } from "../values/union.js";
+import { deliverValue, writeUnionLoan, unionRead } from "../values/union.js";
 import { signalFailed, type Invocation, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { Cursor, Elements, Scalars, Producer, type Protocol, type StatementKind } from "@core/bodies/statements";
 import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
@@ -191,10 +191,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
 
 export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRef, node: Evaluate<Use>): void {
     const result = writeUse(frame, source, node.value);
-    if (
-        source.program.types.kind(source.body.expression(node.value.expression).type).same(kindNever) ||
-        !eventAt(source.body, node.value.handoff).reachable
-    ) {
+    if (!eventAt(source.body, node.value.observe).reachable || !eventAt(source.body, node.value.handoff).reachable) {
         finishNever(frame, result);
         return;
     }
@@ -203,10 +200,7 @@ export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRe
 
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     const initial: borrow<Use | null> = node.initial;
-    if (
-        initial !== null &&
-        source.program.types.kind(source.body.expression(initial.expression).type).same(kindNever)
-    ) {
+    if (initial !== null && !eventAt(source.body, initial.observe).reachable) {
         const operation = writeUse(frame, source, initial);
         finishNever(frame, operation);
         return;
@@ -371,7 +365,9 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     const previous = node.previous;
     if (previous !== null) {
         const slot = frame.homes.local(previous.saved);
-        frame.emit(new NativeDeclare(slot, target, false));
+        const view = frame.routine.variables[slot].type.keyword === "global::Tsonic.Runtime.UnionLoan";
+        const saved = view ? unionRead(frame, source, node.place, target) : target;
+        frame.emit(new NativeDeclare(slot, saved, false));
         completeAt(frame, source, previous.old);
     }
     const condition = node.condition;
@@ -772,6 +768,7 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
     const value = writeInto(frame, source, node.value, target);
     completeAt(frame, source, node.transfer);
     emitOffer(frame, source, node.waiting, value);
+    completeAt(frame, source, node.waiting.point);
     completeAt(frame, source, node.waiting.resume);
 }
 
@@ -924,6 +921,10 @@ function writeCursor(
     const empty = frame.add(new Syntax(["", ".Tag == 0U"], [result]));
     const stop = frame.routine.child();
     frame.routine.enter(stop);
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    if (is<Cursor<Use>>(protocol) && protocol.advance.decision !== null) {
+        completeAt(frame, source, protocol.advance.decision);
+    }
     exhaust(frame, source, loop);
     frame.emit(new Break(""));
     frame.routine.leave();

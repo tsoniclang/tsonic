@@ -393,8 +393,8 @@ export function writeConditional(
         discard(frame, condition);
         return armResult(frame, source, node.no, node.installs.no, target);
     }
-    const yesNever = source.program.types.kind(source.body.expression(node.yes.expression).type).same(kindNever);
-    const noNever = source.program.types.kind(source.body.expression(node.no.expression).type).same(kindNever);
+    const yesNever = !eventAt(source.body, node.yes.observe).reachable;
+    const noNever = !eventAt(source.body, node.no.observe).reachable;
     if (yesNever || noNever) {
         const test = yesNever ? condition : frame.add(new Syntax(["!(", ")"], [condition]));
         const stopped = frame.routine.child();
@@ -403,6 +403,9 @@ export function writeConditional(
         finishNever(frame, op);
         frame.routine.leave();
         frame.emit(new If(test, stopped, null));
+        if (yesNever && noNever) {
+            return writeUse(frame, source, node.no);
+        }
         return yesNever
             ? armResult(frame, source, node.no, node.installs.no, target)
             : armResult(frame, source, node.yes, node.installs.yes, target);
@@ -487,6 +490,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
         } else {
             const at = eventAt(source.body, part.install);
             if (
+                !at.reachable ||
                 at.check !== null ||
                 completedAt(source, part.install) ||
                 (is<AppendRange<Use>>(part) && frame.type.listForm.isEmpty())
@@ -598,14 +602,39 @@ export function writeCall(
     let values: uint32[] = [];
     const callee: borrow<Use | null> = node.callee;
     const receiver: borrow<Use | null> = node.receiver;
+    const interrupted = !eventAt(source.body, node.invoke).reachable;
     if (callee !== null) {
-        values.push(writeUse(frame, source, callee));
+        const value = writeUse(frame, source, callee);
+        if (!eventAt(source.body, callee.observe).reachable) {
+            return value;
+        }
+        if (interrupted) {
+            discard(frame, value);
+        } else {
+            values.push(value);
+        }
     }
     if (receiver !== null) {
-        values.push(callReceiver(frame, source, node, receiver));
+        const value = callReceiver(frame, source, node, receiver);
+        if (!eventAt(source.body, receiver.observe).reachable) {
+            return value;
+        }
+        if (interrupted) {
+            discard(frame, value);
+        } else {
+            values.push(value);
+        }
     }
     for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
-        values.push(writeArgument(frame, source, node, i));
+        const value = writeArgument(frame, source, node, i);
+        if (!eventAt(source.body, rowAt(node.inputs, i).observe).reachable) {
+            return value;
+        }
+        if (interrupted) {
+            discard(frame, value);
+        } else {
+            values.push(value);
+        }
     }
     handoff(frame, source, node, values);
     return invoke(frame, source, node, values, kernel);

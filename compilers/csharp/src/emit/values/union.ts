@@ -43,7 +43,7 @@ export function test(frame: mut<Frame>, source: Source, node: TypeTest<Use>, val
 export function widenValue(frame: mut<Frame>, source: Source, node: Cast<Use>, value: uint32, target: TypeId): uint32 {
     const original = source.body.expression(node.value.expression).type;
     if (original.position !== target.position && tagged(source.program, original) && tagged(source.program, target)) {
-        return deliverArms(frame, source, target, target, value);
+        return deliverArms(frame, source, original, target, value);
     }
     return deliverValue(frame, source, original, target, value);
 }
@@ -139,7 +139,7 @@ export function coalesce(frame: mut<Frame>, source: Source, node: Coalesce<Use>,
     }
     const extracted =
         original.position === result.position
-            ? held
+            ? deliverValue(frame, source, original, result, held)
             : tagged(source.program, result)
               ? deliverArms(frame, source, original, result, held)
               : armOf(frame, source, held, result);
@@ -231,7 +231,13 @@ function deliverArms(frame: mut<Frame>, source: Source, selected: TypeId, target
     }
     let arms = new Widening(new Child(input), type);
     for (let i: uint32 = 0; i < source.program.types.memberCount(selected); i += 1) {
-        arms.tags.push(armTag(source.program, source.program.types.member(selected, i)));
+        const member = source.program.types.member(selected, i);
+        for (let j: uint32 = 0; j < source.program.types.memberCount(target); j += 1) {
+            if (member.position === source.program.types.member(target, j).position) {
+                arms.tags.push(armTag(source.program, member));
+                break;
+            }
+        }
     }
     const result = frame.add(move(arms));
     frame.type = outer;
