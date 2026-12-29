@@ -42,7 +42,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         box.ts                boxes for cycles in inline storage
         class.ts              the struct of a class or a record: fields, traits
         constant.ts           where a constant is
-        executor.ts           closed executor types for selected signatures
         environment.ts        owned capture storage and its native field layout
         layout.ts             the answers of all files
         loan.ts               the native form of a checked loan
@@ -84,7 +83,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           mixed.ts              typed parked frames and results by producer
           driver.ts             selected application and executor inputs
           entry.ts              receiver callback invocation
-          fault.ts                typed errors and native conversion
           local.ts                raw address instructions
           runtime.ts              checked runtime roles
           subscription.ts         subscription tickets and delivery
@@ -360,7 +358,7 @@ The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selectio
 | `src/emit/slots` | `access.ts`, `field.ts`, `incoming.ts`, `literal.ts`, `moved.ts`, `operand.ts`, `plan.ts`, `point.ts`, `store.ts`, `variable.ts` |
 | `src/emit/types` | `activation.ts`, `arrow.ts`, `callbacks.ts`, `device.ts`, `dispatch.ts`, `environment.ts`, `fixed.ts`, `frames.ts`, `sequence.ts`, `struct.ts`, `traversal.ts`, `typing.ts`, `variant.ts` |
 | `src/emit/values` | `arm.ts`, `array.ts`, `choice.ts`, `constant.ts`, `guard.ts`, `number.ts`, `packed.ts`, `place.ts`, `position.ts`, `text.ts`, `union.ts`, `view.ts` |
-| `src/layout` | `class.ts`, `constant.ts`, `executor.ts`, `layout.ts`, `loan.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
+| `src/layout` | `class.ts`, `constant.ts`, `layout.ts`, `loan.ts`, `raising.ts`, `release.ts`, `shape.ts`, `step.ts`, `union.ts`, `view.ts` |
 | `src/printer` | `module.ts` |
 | `src/project` | `emission.ts`, `manifest.ts` |
 | `src/runtime` | `catalog.ts` |

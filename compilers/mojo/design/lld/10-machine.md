@@ -144,7 +144,12 @@ reentry or caller executor facts from a condition.
 ## 4. Closed selection and instruction dispatch
 
 Use one selection for entry, ordinary calls, callback signatures and
-cleanup. Read needsExecutor on a body number, needsExecutorValue on the
+cleanup. Resolve each call through the demand index with its body and
+operation number. Use that answer for projection, placement and emission.
+Read the operands from the original body in order. A fresh job changes
+the called instance without changing the operands or the verified rows.
+
+Read needsExecutor on a body number, needsExecutorValue on the
 closed callable type, needsExecutorRequirement on the requirement id and
 needsExecutorRelease on the owner type. Use the same release answer to
 choose stepped cleanup and its signature. The selected driver executor
