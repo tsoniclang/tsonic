@@ -1,3 +1,5 @@
+import type { DriverSource } from "../../source/project.js";
+import { wrapper } from "../applications/entries.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Requests } from "./requests.js";
 import { Sources } from "./sources.js";
@@ -285,11 +287,13 @@ export class Proof {
 }
 
 export class Templates {
+    private readonly driver: DriverSource | null;
     private groups: Arena<Proof>;
     private owners: PairIndex;
     sources: Sources;
 
-    constructor() {
+    constructor(driver: DriverSource | null) {
+        this.driver = driver;
         this.groups = new Arena<Proof>();
         this.owners = new PairIndex();
         this.sources = new Sources();
@@ -313,6 +317,16 @@ export class Templates {
     private verify(this: mut<Templates>, headers: mut<Headers>, group: mut<Demand>, reports: mut<Reports>): boolean {
         if (group.count() === 0) {
             return true;
+        }
+        // Instance numbers belong to one demand. Specialization relocates
+        // this ordinary call along with the other calls in the template.
+        const driver = this.driver;
+        if (driver !== null) {
+            const plain = wrapper(driver.key, "plain", headers, group, reports);
+            if (plain === null) {
+                return false;
+            }
+            group.plainJob = plain;
         }
         let proof = new Proof();
         let representatives = new ProofWork();

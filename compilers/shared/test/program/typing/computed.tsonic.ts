@@ -151,7 +151,7 @@ function run(bindings: mut<Bindings>, texts: List<string>, reports: mut<Reports>
     }
     let tasks: HeaderTasks = move(resolved);
     preparePrimitives(tasks.editTypes());
-    let bodies = new Bodies();
+    let bodies = new Bodies(null);
     let constants = new Constants(new Evaluations(reports.evaluation()));
     if (!prepare(bindings, tasks, bodies, constants, reports)) {
         return null;

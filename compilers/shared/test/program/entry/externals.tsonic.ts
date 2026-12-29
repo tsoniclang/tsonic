@@ -684,6 +684,24 @@ export function jobIssueStart(program: Program): uint32 | null {
     return site.start;
 }
 
+// The submitting call can be in a specialized constructor rather than the entry.
+export function specializedJob(program: Program): string {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) {
+        return selected.reason;
+    }
+    const plain = program.rows.plainJob;
+    const fresh = program.rows.freshJob;
+    if (plain === null || fresh === null) {
+        return "Missing launch wrappers";
+    }
+    const direct = selected.index.body(selected.bodies.instance(plain));
+    const wrapped = selected.index.body(selected.bodies.instance(fresh));
+    return direct === wrapped ? "Expected one launch" : wrapped ? "F" : "P";
+}
+
 export function jobs(program: Program, later: boolean): string {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
