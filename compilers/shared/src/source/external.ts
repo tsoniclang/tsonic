@@ -207,15 +207,23 @@ export class ForeignLink implements ImplicitlyCopyable {
 }
 
 export class OperationSupport implements ImplicitlyCopyable {
+    readonly statedRequires: boolean;
     readonly condition: string | null;
     readonly unsupported: string | null;
 
     readonly foreign: ForeignLink | null;
     readonly fixed: boolean;
 
-    constructor(condition: string | null, unsupported: string | null, foreign: ForeignLink | null, fixed: boolean) {
+    constructor(
+        statedRequires: boolean,
+        condition: string | null,
+        unsupported: string | null,
+        foreign: ForeignLink | null,
+        fixed: boolean,
+    ) {
         this.fixed = fixed;
         this.foreign = foreign;
+        this.statedRequires = statedRequires;
         this.condition = condition;
         this.unsupported = unsupported;
     }
@@ -263,6 +271,7 @@ export class OperationRule implements ImplicitlyCopyable {
     // Every thread can call it.
     readonly independent: boolean;
     // What the author of the program has to acknowledge for the whole operation.
+    readonly statedRequires: boolean;
     readonly condition: string | null;
     // Why no program can use the operation yet, or null.
     readonly unsupported: string | null;
@@ -293,13 +302,14 @@ export class OperationRule implements ImplicitlyCopyable {
         this.statedWork = failures.execution !== null || failures.close !== null;
         this.ends = ends;
         this.independent = independent;
+        this.statedRequires = support.statedRequires;
         this.condition = support.condition;
         this.unsupported = support.unsupported;
     }
 
     applied(ends: boolean | null, reason: string | null, work: boolean): OperationRule {
         const failure = new Failures(this.mayFail, work && this.executionMayFail, work && this.closeMayFail);
-        const support = new OperationSupport(this.condition, reason, this.foreign, this.fixed);
+        const support = new OperationSupport(this.statedRequires, this.condition, reason, this.foreign, this.fixed);
         const platform = new OperationPlatform(this.device, this.runtime, this.noResultCalls, this.needsExecutor);
         return new OperationRule(failure, ends, this.independent, support, platform);
     }

@@ -71,7 +71,7 @@ function handles(types: Types, rows: mut<ProgramRows>, site: Origin, result: Typ
         new Failures(false, false, false),
         true,
         false,
-        new OperationSupport(null, null, null, false),
+        new OperationSupport(false, null, null, null, false),
         new OperationPlatform(null, null, false, false),
     );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());

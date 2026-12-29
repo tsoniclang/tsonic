@@ -127,7 +127,13 @@ function effects(a: OperationRule, b: OperationRule): OperationRule | null {
         a.executionMayFail || b.executionMayFail,
         a.closeMayFail || b.closeMayFail,
     );
-    const support = new OperationSupport(a.condition, a.unsupported, null, a.fixed && b.fixed);
+    const support = new OperationSupport(
+        a.statedRequires && b.statedRequires,
+        a.condition,
+        a.unsupported,
+        null,
+        a.fixed && b.fixed,
+    );
     const platform = new OperationPlatform(
         x,
         null,

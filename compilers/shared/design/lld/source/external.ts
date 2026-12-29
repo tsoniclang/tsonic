@@ -1,7 +1,9 @@
 /** [lld]
  * Data and work: The contract of an external operation, with its conditions and reasons for refusal in
  *   `OperationSupport`, and the device facts of an external class in `DeviceClass`
- * Excludes: who stated it
+ * Keep an explicit requires fact distinct from the residual text. An explicit
+ * "nothing" is stated without a residual. Preserve both on application.
+ * Excludes: Author identity
  */
 
 import { design } from "../design.js";
@@ -142,13 +144,20 @@ export class ForeignLink implements ImplicitlyCopyable {
 }
 
 export class OperationSupport implements ImplicitlyCopyable {
+    readonly statedRequires: boolean;
     readonly condition: string | null;
     readonly unsupported: string | null;
 
     readonly foreign: ForeignLink | null;
     readonly fixed: boolean;
 
-    constructor(condition: string | null, unsupported: string | null, foreign: ForeignLink | null, fixed: boolean) {
+    constructor(
+        statedRequires: boolean,
+        condition: string | null,
+        unsupported: string | null,
+        foreign: ForeignLink | null,
+        fixed: boolean,
+    ) {
         design();
     }
 }
@@ -186,6 +195,7 @@ export class OperationRule implements ImplicitlyCopyable {
     readonly statedWork: boolean;
     readonly ends: boolean | null;
     readonly independent: boolean;
+    readonly statedRequires: boolean;
     readonly condition: string | null;
     readonly unsupported: string | null;
 

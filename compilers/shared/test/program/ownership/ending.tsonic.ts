@@ -116,7 +116,7 @@ function external(types: mut<Types>, rows: mut<ProgramRows>): TypeId {
         new Failures(false, false, true),
         true,
         false,
-        new OperationSupport(null, null, null, false),
+        new OperationSupport(false, null, null, null, false),
         new OperationPlatform(null, null, false, false),
     );
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());

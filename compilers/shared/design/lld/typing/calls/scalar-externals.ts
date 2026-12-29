@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: One careful contract from the native contracts of all winners
+ * A requires fact is stated for the combined operation only if every winner states it.
  * Excludes: The contract of the winner that an instance calls
  */
 

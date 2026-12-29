@@ -46,6 +46,7 @@ export class Question {
     // The package of the command. A library has neither main nor platform entries.
     readonly folder: string;
     readonly library: boolean;
+    readonly build: boolean;
     readonly uses: Use[];
     // Every name that stands behind a point in the sources.
     readonly members: string[];
@@ -54,6 +55,7 @@ export class Question {
 
     constructor(
         root: Package,
+        build: boolean,
         types: Map<string, SourceType>,
         uses: owned<Use[]>,
         members: owned<string[]>,
@@ -61,6 +63,7 @@ export class Question {
     ) {
         this.folder = root.folder;
         this.library = root.library;
+        this.build = build;
         this.types = types;
         this.uses = move(uses);
         this.members = move(members);
