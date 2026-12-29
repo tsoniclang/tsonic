@@ -1,10 +1,29 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { write } from "./bodies.mjs";
-import { compiler, execute } from "./evaluation.mjs";
+import { compareWith, compiler } from "./evaluation.mjs";
 
 const start = Number(process.env.EVALUATE_SEED ?? 1),
     programs = Number(process.env.EVALUATE_PROGRAMS ?? 60);
+
+function executed(action) {
+    try {
+        const { stop, counted, items, longCount, longs, floatCount, floats } = action();
+        return [
+            stop,
+            ...items.slice(0, counted),
+            "longs",
+            ...longs.slice(0, longCount),
+            "floats",
+            ...floats.slice(0, floatCount),
+        ];
+    } catch (error) {
+        if (error.category === undefined && error.message !== "raised") {
+            throw error;
+        }
+        return "escaped: " + (error.category ?? "Throw");
+    }
+}
 
 test("random bodies give the same events, values and faults in the compiler and in Node", async t => {
     const kinds = new Map(),
@@ -18,20 +37,21 @@ test("random bodies give the same events, values and faults in the compiler and 
     const client = await compiler();
     for (let seed = start; seed <= last; seed++) {
         const source = write(seed, kinds);
-        const { path, expected, time, values, elapsed } = await execute(client, source).catch(error => {
+        const { api, path, expected, time } = await compareWith(client, source).catch(error => {
             throw Error("seed " + seed + ": " + error.message, { cause: error });
         });
         inside += time;
         assert.equal(expected.length, 6 * 16 * 2);
-        for (const [index, item] of expected.entries()) {
+        const began = performance.now();
+        for (const item of expected) {
             const { name, value } = item;
-            assert.deepEqual(values[index], value, "seed " + seed + " " + name + " in " + path);
+            assert.deepEqual(executed(api[name]), value, "seed " + seed + " " + name + " in " + path);
             const outcome = typeof value === "string" ? value : value[0] ? "caught" : "produced";
             outcomes.set(outcome, (outcomes.get(outcome) ?? 0) + 1);
             requests++;
             steps += item.steps;
         }
-        outside += elapsed;
+        outside += performance.now() - began;
     }
     t.diagnostic(requests + " evaluations with " + steps + " steps");
     t.diagnostic(
