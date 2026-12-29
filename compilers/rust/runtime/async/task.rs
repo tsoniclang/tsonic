@@ -156,10 +156,23 @@ impl<T> Task<T> {
     }
 
     pub fn retain(
-        mut self, independent: bool, admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights, Failure>,
+        mut self, admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights, Failure>,
+    ) -> Self {
+        let task = self.state.as_mut().expect("one task owner");
+        if let Err(reason) = task.admit(false, admit) {
+            // A refused retained task is already complete. The next wait owns
+            // its failure, including any error raised while closing the child.
+            let failure = task.finish().err().unwrap_or(reason);
+            task.slot.outcome.replace(Some(Outcome::Ready(Failed(failure))));
+        }
+        self
+    }
+
+    pub fn independent(
+        mut self, admit: impl FnOnce(PollRoot, EndRoot, bool) -> Result<Rights, Failure>,
     ) -> Result<Self, Failure> {
         let task = self.state.as_mut().expect("one task owner");
-        if let Err(reason) = task.admit(independent, admit) {
+        if let Err(reason) = task.admit(true, admit) {
             return Err(self.finish().err().unwrap_or(reason));
         }
         Ok(self)
@@ -822,12 +835,36 @@ mod installed {
         let queue = Queue::default();
         let value = count.clone();
         let task = started(async move { Delivered(value) }, release).unwrap();
-        let task = task.retain(false, |_, _, _| panic!("ready")).unwrap();
+        let task = task.retain(|_, _, _| panic!("ready"));
         task.detach(|p, e, i| queue.admit(p, e, i)).unwrap()(false).unwrap();
         assert_eq!(count.get(), 0);
         assert!(queue.turn().unwrap());
         assert_eq!(count.get(), 1);
         assert_eq!(queue.ends.load(SeqCst), 1);
+    }
+
+    #[test]
+    fn refused_retention_delivers_the_final_failure_once_without_readmission() {
+        for close_fails in [false, true] {
+            let closes = Rc::new(Cell::new(0));
+            let count = closes.clone();
+            let task = subscription(|_| Ok(Box::new(move |cancel| {
+                assert!(cancel);
+                count.set(count.get() + 1);
+                if close_fails { Err(crate::fault::bounds("close")) } else { Ok(()) }
+            }))).unwrap();
+            let task = task.retain(|_, _, independent| {
+                assert!(!independent);
+                Err(crate::fault::bounds("admit"))
+            });
+            assert_eq!(closes.get(), 1);
+            let task = task.retain(|_, _, _| panic!("readmitted a failed task"));
+            let mut waiting = std::pin::pin!(task.wait());
+            let Poll::Ready(Failed(error)) = waiting.as_mut().poll(&mut Context::from_waker(Waker::noop()))
+                else { panic!("expected a ready failure") };
+            assert_eq!(error.place(), if close_fails { "close" } else { "admit" });
+            assert_eq!(closes.get(), 1);
+        }
     }
 
     #[test]
@@ -850,8 +887,8 @@ mod installed {
             }
         });
         let task = started(future, |_| Ok(())).unwrap();
-        let task = task.retain(false, |p, e, i| queue.admit(p, e, i)).unwrap();
-        let task = task.retain(false, |_, _, _| panic!("duplicate admission")).unwrap();
+        let task = task.retain(|p, e, i| queue.admit(p, e, i));
+        let task = task.retain(|_, _, _| panic!("duplicate admission"));
         assert!(!queue.turn().unwrap());
         let mut waiting = std::pin::pin!(task.wait());
         assert!(matches!(waiting.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(Delivered(41))));
@@ -869,7 +906,7 @@ mod installed {
             deliver.call(None)?;
             Err(Failure::new(crate::Text::literal("cancel"), "test"))
         }))).unwrap();
-        let task = task.retain(false, |p, e, i| queue.admit(p, e, i)).unwrap();
+        let task = task.retain(|p, e, i| queue.admit(p, e, i));
         assert!(!queue.turn().unwrap());
         assert!(task.close().is_err());
         assert_eq!(queue.stops.get(), 1);
@@ -891,7 +928,7 @@ mod installed {
                 Ok(())
             }))
         }).unwrap();
-        let task = task.retain(false, |p, e, i| queue.admit(p, e, i)).unwrap();
+        let task = task.retain(|p, e, i| queue.admit(p, e, i));
         assert!(!queue.turn().unwrap());
         let stop = task.detach(|p, e, i| queue.admit(p, e, i)).unwrap();
         assert_eq!(queue.stops.get(), 1);

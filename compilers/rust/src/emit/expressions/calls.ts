@@ -257,11 +257,11 @@ export function rawCall(
     if (producer !== null) {
         const selected = page.layout.selection.body(producer, call.target.domain);
         const payload = page.program.types.argument(selected.signature.result.type, 0);
-        result = frame.expression(new Launch(value, page.layout.releasePolicy(payload), "start", null));
+        result = frame.expression(new Launch(value, page.layout.releasePolicy(payload), "start", null, false));
     }
     if (call.target.retainsTask) {
         frame.tree.usage.invoke("crate::tsonic_driver::retain");
-        return frame.expression(new Launch(result, 0, "retain", null));
+        return frame.expression(new Launch(result, 0, "retain", null, producer === null && call.target.fails));
     }
     return result;
 }

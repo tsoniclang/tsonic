@@ -271,8 +271,16 @@ export class Launch implements ImplicitlyCopyable {
     readonly release: uint32;
     readonly action: string;
     readonly completion: Completion | null;
+    readonly fallibleProducer: boolean;
 
-    constructor(value: Id<Expression>, release: uint32, action: string, completion: Completion | null) {
+    constructor(
+        value: Id<Expression>,
+        release: uint32,
+        action: string,
+        completion: Completion | null,
+        fallibleProducer: boolean,
+    ) {
+        this.fallibleProducer = fallibleProducer;
         this.completion = completion;
         this.value = value;
         this.release = release;

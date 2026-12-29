@@ -785,10 +785,9 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
 }
 function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): void {
     if (row.action === "retain") {
-        const producer = tree.expressions.at(row.value);
-        if (!propagate && !is<Launch>(producer)) {
+        if (!propagate && row.fallibleProducer) {
             printExpression(out, tree, row.value, false);
-            out.text(".and_then(|task| crate::tsonic_driver::retain(task, ");
+            out.text(".map(|task| crate::tsonic_driver::retain(task, ");
             out.executor();
             return out.text("))");
         }
@@ -796,7 +795,7 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
         expression(out, tree, row.value);
         out.text(", ");
         out.executor();
-        return out.text(propagate ? ")?" : ")");
+        return out.text(")");
     }
     if (row.action === "detach") {
         out.text("crate::tsonic_driver::detach(");

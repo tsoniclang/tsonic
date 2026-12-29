@@ -529,7 +529,7 @@ function writeCall(
 
 function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Start<Use>): ExpressionId | null {
     const task = operand(frame, page, node.task);
-    return node.background ? frame.expression(new Launch(task, 0, "detach", null)) : task;
+    return node.background ? frame.expression(new Launch(task, 0, "detach", null, false)) : task;
 }
 
 export function directFuture(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {

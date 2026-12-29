@@ -23,13 +23,13 @@ fn main() {
     assert_eq!(library::plain(), 2);
     let executor = &library::case_driver::Executor;
     let ready = library::tsonic_driver::independent(library::work().unwrap(), executor).unwrap();
-    let ready = ready.retain(true, |_, _, _| panic!("ready registration")).unwrap();
+    let ready = ready.independent(|_, _, _| panic!("ready registration")).unwrap();
     ready.close().unwrap();
     let declined = tsonic_runtime::task::subscription(|_| Ok(Box::new(|live| {
         assert!(live);
         Err(tsonic_runtime::fault::bounds("close after refusal"))
     }))).unwrap();
-    let failure = declined.retain(true, |_, _, independent| {
+    let failure = declined.independent(|_, _, independent| {
         assert!(independent);
         Err(tsonic_runtime::fault::bounds("refuse"))
     });
