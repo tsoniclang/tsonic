@@ -1,7 +1,8 @@
 import {
     BindingRef,
     BodyStamp,
-    type Enter,
+    Enter,
+    ExpressionRef,
     Point,
     ScopeRef,
     StatementRef,
@@ -47,10 +48,20 @@ import {
     Pending,
     Raise,
     Transfer,
-    type Waiting,
+    Waiting,
+    Alternatives,
+    BreakTo,
+    CatchAt,
+    Completion,
+    ContinueAt,
+    Event,
+    EventSite,
+    FinalizeAt,
+    Outcomes,
+    type Reason,
 } from "../../../src/program/targets/control/events.js";
 import { CleanupPlan } from "../../../src/program/targets/control/projection.js";
-import { ownedPassing } from "../../../src/types/rows/type-rows.js";
+import { ownedPassing, readPassing } from "../../../src/types/rows/type-rows.js";
 
 function acquisitions(): List<Enter | Point | null> {
     let result = createList<Enter | Point | null>();
@@ -402,4 +413,49 @@ export function chain(serial: uint32, index: uint32, cycle: boolean): boolean {
         failure.entry.position === 2 &&
         rowAt(result.entries, key.position).install !== null
     );
+}
+
+function active(variant: uint32): Context {
+    const home = new BodyStamp(1);
+    const other = new BodyStamp(2);
+    const statement = new StatementRef(home, 0);
+    const point = new Point(statement, 1);
+    const protect = new Point(variant === 1 ? new ExpressionRef(home, 0) : statement, variant === 2 ? 0 : 1);
+    const loop = new StatementRef(variant === 3 ? other : home, variant === 4 ? 1 : 0);
+    const reason: Reason = variant === 5 ? new ContinueAt(loop) : new BreakTo(loop);
+    const input = new BindingRef(variant === 6 ? other : home, 0);
+    const pending = new Pending(reason, input, variant === 7 ? readPassing : ownedPassing);
+    let resume = createList<Arrival>();
+    const catcher = new CatchAt(statement, variant === 8 ? null : input);
+    const next = new FinalizeAt(statement, variant === 9 ? 1 : 0);
+    appendRow<Arrival>(resume, variant === 10 ? next : catcher);
+    appendRow<Arrival>(resume, variant === 10 ? catcher : next);
+    let saved = createList<Point>();
+    appendRow(saved, new Point(statement, variant === 11 ? 1 : 0));
+    let waits = createList<Waiting>();
+    appendRow(waits, new Waiting(protect, pending, move(resume), move(saved)));
+    if (variant === 12) {
+        appendRow(waits, new Waiting(point, pending, createList<Arrival>(), createList<Point>()));
+    }
+    let closing = createList<Point>();
+    appendRow(closing, new Point(new StatementRef(variant === 13 ? other : home, 0), 0));
+    return new Context(move(waits), move(closing));
+}
+
+function answer(variant: uint32): Outcomes {
+    const completion = new Completion(null, null, null, false);
+    const alternatives = new Alternatives(null, null, null, null);
+    return new Outcomes(move(completion), move(alternatives), active(variant), null, null);
+}
+
+export function selectContext(second: uint32, wanted: uint32, single: boolean, explicit: boolean): uint32 {
+    const at = new Point(new StatementRef(new BodyStamp(1), 0), 0);
+    const siteOf = new EventSite(at, new Enter(), site(0), true, false);
+    let rows = createList<Outcomes>();
+    appendRow(rows, answer(0));
+    appendRow(rows, answer(second));
+    const event = new Event(siteOf, null, single ? answer(0) : move(rows), null);
+    const index = explicit ? wanted : event.index(active(wanted));
+    const selected = event.at(index);
+    return explicit ? rowCount(selected.context.waiting) : index;
 }

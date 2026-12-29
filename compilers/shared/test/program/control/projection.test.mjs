@@ -55,3 +55,20 @@ test("cleanup resolution rejects a foreign body, missing entry or empty cycle", 
     assert.throws(() => client.chain(8, 3, false), /Cleanup entry/);
     assert.throws(() => client.chain(8, 0, true), /Cycle of empty/);
 });
+
+test("event selection compares all stamped wait, continuation and closing fields", () => {
+    for (let variant = 1; variant <= 13; ++variant) {
+        assert.equal(client.selectContext(variant, variant, false, false), 1, String(variant));
+        assert.equal(client.selectContext(variant, 0, false, false), 0, String(variant));
+    }
+    assert.equal(client.selectContext(0, 12, true, false), 0);
+    assert.equal(client.selectContext(12, 1, false, true), 2);
+    assert.equal(client.selectContext(0, 1, false, true), 1);
+    assert.equal(client.selectContext(0, 0, true, true), 1);
+});
+test("only a checked index can select equal waits and only within that event", () => {
+    assert.throws(() => client.selectContext(0, 0, false, false), /Ambiguous event context/);
+    assert.throws(() => client.selectContext(1, 2, false, false), /Missing event context/);
+    assert.throws(() => client.selectContext(1, 2, false, true), /index out of range/);
+    assert.throws(() => client.selectContext(1, 1, true, true), /index out of range/);
+});
