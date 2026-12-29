@@ -30,7 +30,7 @@ export function resume(frame: mut<Frame>, source: Source, waiting: Suspension, a
     const point = eventAt(source.body, waiting.resume);
     if (point.reachable) {
         applyChanges(frame, point.changes);
-        const outcomes = outcomesAt(point, frame.context);
+        const outcomes = outcomesAt(point, frame.context, source.cleanup);
         onExit(frame, source, outcomes.completed);
     }
 }

@@ -1,3 +1,6 @@
+import type { StatementRef } from "@core/bodies/structure";
+import type { Label } from "../../tree/binding.js";
+import type { Id } from "@base/identity/id";
 /** [lld] Match the supplied destination and surviving pending transfer with a native transfer. */
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -12,5 +15,10 @@ export function depart(frame: mut<Frame>, source: Source, transfer: Departure): 
 
 /** [lld] Enter the indicated continuation, catch or finally, or complete a return, throw, labelled jump or producer close. */
 export function arrive(frame: mut<Frame>, source: Source, target: Arrival, pending: Pending): void {
+    design();
+}
+
+/** [lld] Read a label already referenced by a jump. A loop never requests one just for its header. */
+export function usedLabel(frame: Frame, id: StatementRef): Id<Label> | null {
     design();
 }

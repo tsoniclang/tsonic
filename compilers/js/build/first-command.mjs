@@ -178,7 +178,7 @@ const calls = {
 };
 const fixed = { string: "linkText", number: "linkNumber", boolean: "linkTruth" };
 
-function step(api, options, [name, ...values]) {
+export function step(api, options, [name, ...values]) {
     if (name === "refuse") {
         throw new Error(values[0]);
     }

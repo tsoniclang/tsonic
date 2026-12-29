@@ -20,5 +20,5 @@ export function direct(program: Program, body: SelectedBody, position: uint32): 
 }
 
 export function cell(binding: Binding): boolean {
-    return binding.mode.owned() && (binding.storage.addressRequired || binding.storage.sharedCell || binding.storage.requiresBacking);
+    return binding.mode.owned() && (binding.storage.addressRequired || binding.storage.sharedCell);
 }

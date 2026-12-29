@@ -1,3 +1,5 @@
+import { type Cleanup, NoWork } from "@program/targets/control/cleanup";
+import { EntryKey, type Outcome, Path } from "@program/targets/control/events";
 import { Point, StatementRef } from "@core/bodies/structure";
 import { Error, type borrow, is, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -112,7 +114,57 @@ export function matches(left: Context, right: Context): boolean {
     return true;
 }
 
-export function outcomesAt(event: Event, active: Context): borrow<Outcomes, event> {
+// A native finally can keep the pending payload and successor on the JS stack.
+// All of its incoming edges must be silent in the projected cleanup.
+function silent(cleanup: Cleanup, signal: Outcome | null): boolean {
+    if (!is<Path>(signal)) {
+        return true;
+    }
+    if (rowCount(signal.transfer.changes) !== 0) {
+        return false;
+    }
+    let id = signal.transfer.entry;
+    while (true) {
+        const entry = rowAt(cleanup.entries, id.position);
+        if (!is<NoWork>(entry.start) || rowCount(entry.changes) !== 0 || rowCount(entry.sample) !== 0) {
+            return false;
+        }
+        const next = entry.success;
+        if (!is<EntryKey>(next)) {
+            return true;
+        }
+        id = next;
+    }
+}
+
+function nativeTransfer(cleanup: Cleanup, rows: List<Outcomes>): boolean {
+    if (rowCount(rows) === 0) {
+        return false;
+    }
+    const type = rowAt(rows, 0).delivered;
+    for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
+        const row = rowAt(rows, i);
+        const delivered = row.delivered;
+        if (type === null ? delivered !== null : delivered === null || !type.same(delivered)) {
+            return false;
+        }
+        if (
+            row.replacement !== null ||
+            !silent(cleanup, row.completed) ||
+            !silent(cleanup, row.failed) ||
+            !silent(cleanup, row.left) ||
+            !silent(cleanup, row.yes) ||
+            !silent(cleanup, row.no) ||
+            !silent(cleanup, row.exhausted) ||
+            !silent(cleanup, row.closed)
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+export function outcomesAt(event: Event, active: Context, cleanup: Cleanup): borrow<Outcomes, event> {
     const variants: borrow<Outcomes | List<Outcomes>> = event.outcomes;
     if (is<Outcomes>(variants)) {
         return variants;
@@ -122,6 +174,9 @@ export function outcomesAt(event: Event, active: Context): borrow<Outcomes, even
         if (matches(row.context, active)) {
             return row;
         }
+    }
+    if (nativeTransfer(cleanup, variants)) {
+        return rowAt(variants, 0);
     }
     throw new Error("Missing selected departure for this waiting and closing context");
 }

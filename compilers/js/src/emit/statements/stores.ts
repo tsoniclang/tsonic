@@ -22,7 +22,7 @@ export function replace(
     const before = is<Store<Use>>(node) ? node.replace : node.replace;
     const after = is<Store<Use>>(node) ? node.install : node.install;
     const event = eventAt(source.body, before);
-    const entry = outcomesAt(event, frame.context).replacement;
+    const entry = outcomesAt(event, frame.context, source.cleanup).replacement;
     // The right operand is observed even if ending the old owner subsequently fails.
     const prepared = entry === null ? value : new Stored(frame.keep(value.value, "next"), value.key);
     applyChanges(frame, event.changes);

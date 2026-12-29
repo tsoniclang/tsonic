@@ -1,8 +1,17 @@
+import type { Invocation, Target } from "@program/targets/control/bodies";
 import { IdList } from "@base/identity/list";
-import type { AppendRange, FieldGroup, Initializer } from "@core/bodies/expressions";
+import {
+    type AppendRange,
+    Call,
+    type ExpressionKind,
+    type FieldGroup,
+    type Initializer,
+} from "@core/bodies/expressions";
 import { ExpressionRef, type Point } from "@core/bodies/structure";
-import { Error, is, type mut } from "@platform/core";
-import { MoveValue, type Use } from "@program/targets/control/events";
+import { rowAt, rowCount } from "@platform/list";
+import { MachineTarget, SliceAction, slicePart } from "@core/operations/machine";
+import { type borrow, Error, is, type mut } from "@platform/core";
+import { type Suspension, MoveValue, type Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
 import { ArrayShape, ListShape } from "../../layout/model/shape.js";
 import { runtimeAddByte, runtimeAppendAll, runtimeAppendBytes } from "../../runtime/catalog.js";
@@ -106,4 +115,41 @@ export function installGroup(frame: mut<Frame>, source: Source, group: FieldGrou
         const keyName = named(frame.link, key);
         frame.statement(new Constant(keyName, value.key));
     }
+}
+
+export function denseRange(source: Source, part: AppendRange<Use>): borrow<Use | null, source> {
+    const row = source.body.expression(part.source.expression);
+    const call: borrow<ExpressionKind<Use, Invocation, Suspension>> = row.kind;
+    if (
+        !is<Call<Use, Invocation>>(call) ||
+        part.source.save !== null ||
+        rowCount(call.inputs) !== 1 ||
+        call.receiver !== null ||
+        call.callee !== null ||
+        call.target.fails ||
+        row.kernel !== null
+    ) {
+        return null;
+    }
+    const target: borrow<Target> = call.target.target;
+    if (!is<MachineTarget>(target)) {
+        return null;
+    }
+    const op = target.operation;
+    if (!is<SliceAction>(op) || !op.action.same(slicePart)) {
+        return null;
+    }
+    const input = rowAt(call.inputs, 0);
+    const shape = source.layout.shapes.at(source.body.expression(input.expression).type);
+    if (!(is<ListShape>(shape) && !shape.packed) && !is<ArrayShape>(shape)) {
+        return null;
+    }
+    if (
+        rowCount(eventAt(source.body, call.handoff).changes) !== 0 ||
+        rowCount(eventAt(source.body, call.invoke).changes) !== 0 ||
+        rowCount(eventAt(source.body, part.source.observe).changes) !== 0
+    ) {
+        return null;
+    }
+    return input;
 }

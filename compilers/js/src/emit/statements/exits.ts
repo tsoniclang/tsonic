@@ -61,3 +61,8 @@ export function arrive(frame: mut<Frame>, source: Source, target: Arrival, pendi
         frame.statement(new Throw(error));
     }
 }
+
+export function usedLabel(frame: Frame, id: StatementRef): Id<Label> | null {
+    const known = frame.labels.lookup(id.position, 0);
+    return known === null ? null : new Id<Label>(known);
+}

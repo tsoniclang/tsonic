@@ -31,6 +31,8 @@ import { IdList } from "@base/identity/list";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Literal } from "@core/bodies/expressions";
 
+import { checkDelivery } from "../../selection/async.js";
+import { ArrayShape, ListShape } from "../../layout/model/shape.js";
 import { cell } from "../../layout/loans/forms.js";
 import { Binding, Label } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -67,7 +69,7 @@ import { arithmetic } from "../values/number.js";
 import { type Address, content, fieldRow, Stored } from "../values/place.js";
 import { Whole } from "../values/slice.js";
 import { present } from "../values/union.js";
-import { jump, label } from "./exits.js";
+import { jump, label, usedLabel } from "./exits.js";
 import { request } from "./iteration.js";
 import { replace } from "./stores.js";
 
@@ -86,18 +88,12 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     changes(frame, source, node.enter);
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const child = rowAt(node.children, i);
-        const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = source.body.statement(child).kind;
-        if (is<Sequence>(kind)) {
-            const nested = block(frame, source, child);
-            frame.statement(new Group(null, nested));
-        } else {
-            writeStatement(frame, source, child);
-        }
+        writeStatement(frame, source, child);
     }
     const end = eventAt(source.body, node.fallthrough);
     if (end.reachable) {
         applyChanges(frame, end.changes);
-        const exits = outcomesAt(end, frame.context);
+        const exits = outcomesAt(end, frame.context, source.cleanup);
         onExit(frame, source, exits.completed);
     }
 }
@@ -117,14 +113,16 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
 export function writeDestructure(frame: mut<Frame>, source: Source, id: StatementRef, node: Destructure<Use>): void {
     const input = writeUse(frame, source, node.source);
     const type = source.body.expression(node.source.expression).type;
-    let native = true;
+    const shape = source.layout.shapes.at(type);
+    const dense = is<ArrayShape>(shape) ? !shape.packed : is<ListShape>(shape) && !shape.packed;
+    let native = dense;
     let rest = false;
     let names = new IdList<Binding>();
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         const slot = part.binding;
         if (
-            part.field !== null ||
+            (part.field !== null && part.field !== i) ||
             part.selector !== null ||
             slot === null ||
             frame.homes.key(slot) !== null ||
@@ -150,7 +148,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
             const slot = part.binding;
             if (slot !== null) {
                 let value: ExpressionId;
-                if (field !== null) {
+                if (field !== null && !dense) {
                     value = member(frame.link.tree, from, fieldRow(source, type, field).name);
                 } else if (part.rest) {
                     const whole = new Whole(frame, source, type, from);
@@ -262,7 +260,6 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     if (initial !== null) {
         writeStatement(frame, source, initial);
     }
-    const loop = label(frame, id, false);
     const step = node.step;
     const test: borrow<Use | null> = node.test;
     const again = step !== null || node.testAfterBody ? label(frame, id, true) : null;
@@ -285,6 +282,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     }
     const items = frame.leave();
     const code = frame.link.tree.block(items);
+    const loop = usedLabel(frame, id);
     frame.statement(new Repeat(loop, null, null, code, null));
     changes(frame, source, node.onBreak);
 }
@@ -296,8 +294,7 @@ export function writeTraversal(
     node: Traversal<Use, Suspension, ItemDelivery>,
 ): void {
     const input = writeUse(frame, source, node.source);
-    const collection = frame.keep(input.value, "items");
-    request(frame, source, node, new Stored(collection, input.key));
+    request(frame, source, node, input);
 }
 
 export function writeProtected(frame: mut<Frame>, source: Source, id: StatementRef, node: Protected): void {
@@ -372,6 +369,9 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
     const waiting: borrow<Suspension> = node.waiting;
     const index = activeCase(frame, source, waiting);
     const active = rowAt(waiting.cases, index);
+    const event = eventAt(source.body, waiting.point);
+    const answer = outcomesAt(event, frame.context, source.cleanup);
+    frame.link.report(checkDelivery(source.program, source.layout, answer, event.site));
     changes(frame, source, node.transfer);
     suspend(frame, source, waiting);
     const offer = frame.link.tree.expressions.add(new YieldValue(value.value, node.delegated));
@@ -486,7 +486,8 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): void {
         const event = rowAt(events, i);
         if (is<Leave>(event.phase) && event.reachable) {
             applyChanges(frame, event.changes);
-            const outcomes = outcomesAt(event, frame.context);
+            const outcomes = outcomesAt(event, frame.context, source.cleanup);
+            frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
             onExit(frame, source, outcomes.left);
         }
     }

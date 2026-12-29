@@ -118,6 +118,7 @@ export class Link {
     private sites: IdList<Binding>;
     private closures: List<ClosureSite>;
     private writing: ClosureSite | null;
+    private delivery: Refusal | null;
     private problemSite: SourceSite | null;
     private instances: Known;
     private constants: Known;
@@ -158,6 +159,7 @@ export class Link {
         this.sites = new IdList<Binding>();
         this.closures = createList<ClosureSite>();
         this.writing = null;
+        this.delivery = null;
         this.problemSite = null;
         this.instances = new Known();
         this.constants = new Known();
@@ -239,7 +241,7 @@ export class Link {
 
     // Remembers that the module cannot be written.
     refuse(this: mut<Link>, message: string): void {
-        if (this.problem !== null) {
+        if (this.problem !== null || this.delivery !== null) {
             return;
         }
         this.problem = message;
@@ -253,7 +255,19 @@ export class Link {
         }
     }
 
+    report(this: mut<Link>, issue: Refusal | null): void {
+        if (issue !== null && this.problem === null && this.delivery === null) {
+            this.delivery = issue;
+            this.problemAt = this.current;
+        }
+    }
+
     refusal(program: Program): Refusal | null {
+        const problem = this.delivery;
+        if (problem !== null) {
+            const owner = this.problemAt;
+            return is<Id<InstanceKey>>(owner) ? inInstance(program, owner, problem) : problem;
+        }
         const message = this.problem;
         const item = this.problemAt;
         if (message === null) {

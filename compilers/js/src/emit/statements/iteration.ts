@@ -4,12 +4,13 @@ import { type Protocol, Cursor, Elements, Scalars, type Traversal } from "@core/
 import { StatementRef } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut } from "@platform/core";
 import { CopyValue, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
-import { ListShape, SliceShape } from "../../layout/model/shape.js";
+import { ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { Binding } from "../../tree/binding.js";
 import { Element, type Expression } from "../../tree/expression.js";
 import { operatorAdd, operatorLess, operatorNot } from "../../tree/operator.js";
 import { Break, Finalized, ForOf, If, Protect, Repeat } from "../../tree/statement.js";
-import { copied } from "../adapters/helper.js";
+import { cell } from "../../layout/loans/forms.js";
+import { copied, same } from "../adapters/helper.js";
 import { applyChanges } from "../cleanup/ends.js";
 import { onExit } from "../cleanup/entries.js";
 import { writeUse } from "../expressions/expression.js";
@@ -20,7 +21,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Stored } from "../values/place.js";
 import { countOf } from "../values/slice.js";
-import { label } from "./exits.js";
+import { usedLabel } from "./exits.js";
 import { declare, writeStatement } from "./statement.js";
 
 export type Walk = Traversal<Use, Suspension, ItemDelivery>;
@@ -30,10 +31,21 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     if (!is<StatementRef>(target)) {
         throw new Error("Traversal request outside its statement");
     }
-    const name = label(frame, target, false);
     const protocol: borrow<Protocol<Use>> = loop.protocol;
     const type = source.body.expression(loop.source.expression).type;
     const shape = source.layout.shapes.at(type);
+    const dense = is<ArrayShape>(shape) ? !shape.packed : is<ListShape>(shape) && !shape.packed;
+    const local = source.body.binding(loop.item);
+    const direct =
+        dense &&
+        loop.deliver.sourceUnchanged &&
+        is<Elements>(protocol) &&
+        protocol.index === null &&
+        frame.homes.key(loop.item) === null &&
+        !local.mutable &&
+        !cell(local) &&
+        (!is<CopyValue>(loop.deliver.access) || same(source.layout, local.type));
+    const sequence = direct ? collection.value : frame.keep(collection.value, "items");
     const explicit = loop.close !== null && is<Cursor<Use>>(protocol);
     if (explicit) {
         frame.enter();
@@ -43,8 +55,10 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     let index: Id<Binding> | null = null;
     let iterator: Id<Binding> | null = null;
     let test: ExpressionId | null = null;
-    const sequence = collection.value;
-    if (is<Elements>(protocol)) {
+    if (direct) {
+        iterator = named(frame.link, frame.homes.base(loop.item));
+        applyChanges(frame, eventAt(source.body, loop.deliver.point).changes);
+    } else if (is<Elements>(protocol)) {
         const native = protocol.index;
         const binding =
             native === null
@@ -93,6 +107,7 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     applyChanges(frame, eventAt(source.body, loop.onContinue).changes);
     const body = frame.leave();
     const block = frame.link.tree.block(body);
+    const name = usedLabel(frame, target);
     if (iterator !== null) {
         frame.statement(new ForOf(name, iterator, sequence, block, loop.waiting !== null));
     } else {
@@ -124,7 +139,7 @@ export function exhaust(frame: mut<Frame>, source: Source, loop: Walk): void {
     const event = eventAt(source.body, loop.exhausted);
     if (event.reachable) {
         applyChanges(frame, event.changes);
-        const outcomes = outcomesAt(event, frame.context);
+        const outcomes = outcomesAt(event, frame.context, source.cleanup);
         onExit(frame, source, outcomes.exhausted);
     }
 }

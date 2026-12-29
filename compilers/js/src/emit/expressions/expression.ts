@@ -1,3 +1,4 @@
+import { checkDelivery } from "../../selection/async.js";
 import type { Fault } from "@types/domains/operators";
 import {
     type ExpressionKind,
@@ -43,7 +44,8 @@ import { BoundCheck, EntryKey, type Event, Path } from "@program/targets/control
 import { ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { runtimeBackground, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { Assign, Choice, Element as Index, type Expression, type FieldValue } from "../../tree/expression.js";
+import { same } from "../adapters/helper.js";
+import { Spread, Assign, Choice, Element as Index, type Expression, type FieldValue } from "../../tree/expression.js";
 import {
     operatorAdd,
     operatorAnd,
@@ -58,7 +60,7 @@ import { onExit, protectedWork } from "../cleanup/entries.js";
 import { releaser } from "../cleanup/release.js";
 import { named } from "../frame/bindings.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { binary, type ExpressionId, integer, member, object, reference, unary } from "../frame/expression.js";
+import { list, binary, type ExpressionId, integer, member, object, reference, unary } from "../frame/expression.js";
 import { FaultSite } from "../frame/frame.js";
 import { activeCase, resume, suspend } from "../suspension/resume.js";
 import { emptyArray, emptyList, zeroArray } from "../values/array.js";
@@ -70,7 +72,7 @@ import { buildView } from "../values/view.js";
 import { checkBound } from "./bounds.js";
 import { handoff, invoke } from "./calls.js";
 import { closure } from "./closures.js";
-import { appendRange, installField, installGroup } from "./construction.js";
+import { denseRange, appendRange, installField, installGroup } from "./construction.js";
 import { observe, save } from "./places.js";
 
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored {
@@ -286,6 +288,9 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): Stored {
     const type = source.body.expression(id).type;
     const shape = source.layout.shapes.at(type);
+    if (is<ListShape>(shape) && !shape.packed && same(source.layout, shape.element) && directList(source, node)) {
+        return literalList(frame, source, node);
+    }
     const receiver = frame.homes.base(node.receiver);
     let initial: ExpressionId;
     if (is<ArrayShape>(shape)) {
@@ -578,7 +583,8 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
     if (!event.reachable) {
         return value;
     }
-    const outcomes = outcomesAt(event, frame.context);
+    const outcomes = outcomesAt(event, frame.context, source.cleanup);
+    frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
     const failed: borrow<Outcome | null> = outcomes.failed;
     let result = value;
     if (is<Path>(failed)) {
@@ -602,4 +608,58 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
         onExit(frame, source, outcomes.completed);
     }
     return result;
+}
+
+// A JS literal evaluates these operands in order without any prefix statements.
+function directList(source: Source, node: Construct<Use>): boolean {
+    if (rowCount(eventAt(source.body, node.complete).changes) !== 0) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (is<FieldGroup<Use>>(part)) {
+            return false;
+        }
+        const point = is<AppendRange<Use>>(part) ? part.install : part.install;
+        const event = eventAt(source.body, point);
+        if (rowCount(event.changes) !== 0 || event.giveTo !== null) {
+            return false;
+        }
+        if (is<AppendRange<Use>>(part)) {
+            const input = denseRange(source, part);
+            if (input === null || !simpleItem(source, input)) {
+                return false;
+            }
+        } else if (!simpleItem(source, part.value)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function simpleItem(source: Source, use: Use): boolean {
+    const row = source.body.expression(use.expression);
+    return (
+        use.save === null &&
+        rowCount(eventAt(source.body, use.observe).changes) === 0 &&
+        (is<Read>(row.kind) || is<Literal>(row.kind))
+    );
+}
+
+function literalList(frame: mut<Frame>, source: Source, node: Construct<Use>): Stored {
+    let items = new IdList<Expression>();
+    for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
+        const part = rowAt(node.parts, i);
+        if (is<AppendRange<Use>>(part)) {
+            const input = denseRange(source, part);
+            if (input === null) {
+                throw new Error("Expected the selected dense range");
+            }
+            const value = writeUse(frame, source, input);
+            items.append(frame.link.tree.expressions.add(new Spread(value.value)));
+        } else if (!is<FieldGroup<Use>>(part)) {
+            items.append(writeUse(frame, source, part.value).value);
+        }
+    }
+    return new Stored(list(frame.link.tree, items), null);
 }

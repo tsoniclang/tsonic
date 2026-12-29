@@ -42,6 +42,11 @@ export class ClosureSite {
 }
 
 export class Link {
+    /** [lld] Preserve the first located promise delivery refusal together with the active instance. */
+    report(this: mut<Link>, issue: Refusal | null): void {
+        design();
+    }
+
     tree: Tree;
     readonly links: borrow<Links, links>;
     subject: TypeId | null;
