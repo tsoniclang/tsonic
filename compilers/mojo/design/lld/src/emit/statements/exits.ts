@@ -51,8 +51,14 @@ export function complete(reading: Reading, frame: mut<Frame>, point: Point): voi
     design();
 }
 
-/** [lld] Materialize a pending return value before changing guards or entering any cleanup that can observe or release its operands. A direct return without intervening work needs no temporary. Fill an allocated pending home before leaving the source suite. Never shadow it with an alias to a local in that suite. A pending owned return crossing cleanup needs the declared result type. In particular, None awaiting return as Optional must never become an inferred NoneType moved with a transfer operator. Commit the selected result Install before Leave, after materializing its payload. This can arm a pending end even when the installation has no release work. Record the supplied left or completed edge at the actual departure. */
-export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, value: ExpressionId | null): boolean {
+/** [lld] Materialize a pending return value before changing guards or entering any cleanup that can observe or release its operands. A direct return without intervening work needs no temporary. Fill an allocated pending home before leaving the source suite. Never shadow it with an alias to a local in that suite. A pending owned return crossing cleanup needs the declared result type. In particular, None awaiting return as Optional must never become an inferred NoneType moved with a transfer operator. Commit the selected result Install before Leave, after materializing its payload. This can arm a pending end even when the installation has no release work. Record the supplied left or completed edge at the actual departure. Read leave directly on the exiting statement. For ReturnValue use its install, if present, after preparing the pending result and before departure. Do not scan earlier phases. */
+export function leaving(
+    reading: Reading,
+    frame: mut<Frame>,
+    leave: Point,
+    installation: Point | null,
+    value: ExpressionId | null,
+): boolean {
     design();
 }
 
@@ -66,7 +72,7 @@ export function onFailure(
     design();
 }
 
-/** [lld] Retain the success value across the handler for this call only. Use CallSignature.content on direct and slot calls, the callable result binding on indirect calls and the shared projection for a machine operation. The latter carries its carrier type, which is not a callable signature. Leave successful completion to writeCall or its saved use, where the target binding is available. After evaluating the direct call, enter every supplied replacement once even when the call cannot fail. Hold a result across this work. Clear the detachment after the selected entry. A failed end uses its own handler. Record failed at native propagation or explicit protection, and replacement independently at entryBlock. Clearing with no direct failure still owes replacement. When the machine call embodies an earlier bounds check, its check event owns the corresponding failure. Use the checked point, never the existence of a replacement, for this branch. For a typed indirect result consume the selected result access via the shared read, mutable or owned passing witness. Construct no passing facts in the target. */
+/** [lld] Retain the success value across the handler for this call only. Use CallSignature.content on direct and slot calls, the callable result binding on indirect calls and the shared projection for a machine operation. The latter carries its carrier type, which is not a callable signature. Leave successful completion to writeCall or its saved use, where the target binding is available. After evaluating the direct call, enter every supplied replacement once even when the call cannot fail. Hold a result across this work. Clear the detachment after the selected entry. A failed end uses its own handler. Record failed at native propagation or explicit protection, and replacement independently at entryBlock. Clearing with no direct failure still owes replacement. When the machine call embodies an earlier bounds check, its check event owns the corresponding failure. Use the checked point, never the existence of a replacement, for this branch. For a typed indirect result consume the selected result access via the shared read, mutable or owned passing witness. Construct no passing facts in the target. Call.bounds names the check performed by the machine operation. Take that event directly for its failure and completion while retaining the distinct invocation event. Never search neighboring events. */
 export function callResult(
     reading: Reading,
     frame: mut<Frame>,

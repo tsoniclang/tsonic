@@ -3,10 +3,11 @@
  * Excludes: Inferring effect order, rights or backing. A function value never enters the referenced body.
  */
 
+import type { List } from "@platform/list";
+import type { uint32, mut } from "@platform/core";
 import type { Point, ExpressionRef } from "@core/bodies/structure";
 import type { Block } from "../../tree/block.js";
 import type { Suspension, Use } from "@program/targets/control/events";
-import type { mut } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
@@ -40,7 +41,7 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     design();
 }
 
-/** [lld] Evaluate and observe one operand. At a presence test leave the saved value in its selected home until the present arm takes it. For ordinary delivery transfer a consuming saved operand to its consumer. Never defer the observation itself. Use the stored type for the transfer after a save. Even a null or scalar arm may now be inside a noncopyable owner. */
+/** [lld] Evaluate and observe one operand. At a presence test leave the saved value in its selected home until the present arm takes it. For ordinary delivery transfer a consuming saved operand to its consumer. Never defer the observation itself. Use the stored type for the transfer after a save. Even a null or scalar arm may now be inside a noncopyable owner. Read Literal.install and FunctionValue.complete once the native value is available. Preserve the handoff of a cast, Scalar.compute, and the separate Use.convert before its consumer. A point shared with observation is completed once. */
 function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: boolean): ExpressionId | null {
     design();
 }
@@ -101,12 +102,12 @@ function writeTypeTest(
     design();
 }
 
-/** [lld] Read the native fault site only for an occurrence with a selected fault check. Wrapping integer casts and exact widening without a check use the native conversion. Use the given conversion or delivery. Preserve its width, fault, origin and actual interface object. */
+/** [lld] Read the native fault site only for an occurrence with a selected fault check. Wrapping integer casts and exact widening without a check use the native conversion. Use the given conversion or delivery. Preserve its width, fault, origin and actual interface object. Use the operand handoff as the conversion point. Attach the fault site only where that event has a check. */
 function writeCast(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Cast<Use>): ExpressionId | null {
     design();
 }
 
-/** [lld] Visit left before the optional right. Preserve Use.save for the left value before a conflicting right evaluation. Shared owns the conflict decision. Render the closed numeric operation with its policy and original failure site. */
+/** [lld] Visit left before the optional right. Preserve Use.save for the left value before a conflicting right evaluation. Shared owns the conflict decision. Render the closed numeric operation with its policy and original failure site. Read Scalar.compute directly for unary and binary operations. Complete it after the checked or plain operation. */
 function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
     design();
 }
@@ -224,11 +225,6 @@ export function required(reading: Reading, frame: mut<Frame>, use: Use): Express
     design();
 }
 
-/** [lld] A numeric operator or conversion gets its checked runtime signature only at a reachable Fault occurrence. An infallible occurrence has no site argument. Return the selected point by value so checkedOperation gets its own failure edge as well as its source site. */
-function numericEvent(reading: Reading, id: ExpressionRef): Point | null {
-    design();
-}
-
 /** [lld] Read a complete fixed array in source order when no partial receiver can be observed. Only direct initializers qualify. The result of the native literal is installed in the same receiver as other aggregate constructions. */
 function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>, type: TypeId): ExpressionId | null {
     design();
@@ -250,5 +246,10 @@ function joinPlace(reading: Reading, frame: mut<Frame>, id: ExpressionRef, arm: 
 
 /** [lld] Store the chosen value, complete its supplied handoff and then commit the matching optional installation. A stopped arm performs none of these. */
 function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, installation: Point | null): Block {
+    design();
+}
+
+/** [lld] A run of alternative keys is one short-circuit search. Evaluate the next key only on a miss and complete the reached tests in reverse order before the joint decision. */
+export function writeKeys(reading: Reading, frame: mut<Frame>, keys: List<Use>, at: uint32, found: ExpressionId): void {
     design();
 }

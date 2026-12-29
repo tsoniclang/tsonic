@@ -170,3 +170,8 @@ function testLoop(reading: Reading, frame: mut<Frame>, test: Use, exhausted: Poi
 function labelChain(reading: Reading, frame: mut<Frame>, id: StatementRef, subject: ExpressionId, at: uint32): void {
     design();
 }
+
+/** [lld] Search the remaining runtime arms on a miss. A single key uses its own decision and a group uses Arm.decision after the reached keys have joined. Evaluate a guard only on a hit. Complete its decision only when reached, then the enclosing decision, after the chosen block or remaining search returns normally. */
+function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at: uint32): void {
+    design();
+}
