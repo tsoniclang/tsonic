@@ -195,7 +195,7 @@ A language fault has a fixed text, the same on every target:
 | division by zero, or its remainder | `Division by zero` |
 | a float that does not fit the destination integer type, including NaN | `The value does not fit the type` |
 | a shift by the width of the type or more | `The shift count is out of range` |
-| `checked` arithmetic or a `checked` conversion between integer types whose result does not fit | `The result does not fit the type` |
+| an explicit checked operation or conversion between integer types whose result does not fit | `The result does not fit the type` |
 | a lock that its owner takes again | `The lock is already held` |
 
 The text stays the same through `catch`, a new `throw`, `finally` and an
@@ -378,25 +378,11 @@ function f(w: owned<Tx | K | null>, b: boolean): void {
 
 ## Shared ownership and mutation
 
-- `new Shared<T>(owner)` takes ownership. `copy(handle)` creates another
-  strong owner of **the same** payload. `move(handle)` transfers a handle.
-  Reading `handle.value` borrows; it cannot transfer or mutate the payload.
-  The payload must be independently storable and automatically releasable.
-  No implicit conversion from a borrowed object. Identity, not an allocation
-  address, is the observable relation.
-- `handle.weak()` creates a `Weak<T>`. `weak.upgrade()` returns an owned
-  `Shared<T> | null` under the [last strong release rule](lld/program/checked-program.md#results).
-  A concurrent upgrade acquires first or fails. Weak
-
-  bookkeeping can outlive the payload. Strong cycles require design with weak links,
-  without an implicit collector or finalization promise.
-- Mutation through read access is restricted to contracted primitives.
-  For `Atomic` use [the base operations](lld/program/checked-program.md#results). Device storage has separate
-
-  [atomic operations](GPU.md#two-threads-at-one-place) supplied by a library. No unsynchronized view
-  of its cell. `Mutex<T>` owns its payload; it does not bestow authority
-  over some independently accessible variable. Neither mechanism permits
-  assignment to unrelated fields of a `const` object.
+Use [Rc or Arc](lld/details/library-surface.md#4-shared-ownership-and-interior-change).
+A clone produces another owner of the same allocation. A move transfers
+an existing claim. `downgrade` supplies a weak observer. Strong cycles
+need deliberate weak links. `.value` grants read access rooted in a live
+owner. Interior mutation requires its own access proof.
 
 ```ts
 function withdraw(account: mut<Account>, amount: int64): boolean {
@@ -406,43 +392,40 @@ function withdraw(account: mut<Account>, amount: int64): boolean {
 }
 
 function pay(account: Mutex<Account>, amount: int64): boolean {
-    using guard = account.lock();
+    let guard = account.lock();
     return withdraw(guard.value, amount);
 }
 ```
 
-`lock` requires the mutex to remain live. The result is a scoped, exclusive
-permission bound by `using`, not an ordinary copyable, storable or movable
-handle. The binding itself cannot be reassigned. `guard.value` grants
-exclusive access to the **protected payload** under this permission; it is
-not mutation of an immutable binding. Derived loans depend on both storage
-and guard. Release on every scope exit, including return and failure,
-even if the last field access occurred earlier. No unlock on failed entry,
-escaping loan, moved guard or second grant through an alias.
-
-Statically reject a nested acquisition of a definitely held identity.
-For dynamic reentry and synchronization apply [Lock](lld/program/checked-program.md#results).
-The owner is the current synchronous execution on its thread, including
-nested callbacks. It cannot migrate with a live guard. There is no
-guarantee against multi-lock deadlock. Detection applies only to a lock
-operation, never to an ordinary borrow.
+The library returns an ordinary `MutexGuard`. Its hook releases the
+lock on every exit after successful entry. Moving the guard transfers
+that obligation. The guard retains the lock, and a protected loan is
+rooted in the guard. A wait needs its exclusive reborrow. The guard
+implements `ThreadBound` and [`MustNotSuspend`](lld/26-public-contracts.md#8-mustnotsuspend).
+The library detects same-thread reentry even through another handle before
+blocking. There is no static second-acquisition diagnostic and no general
+guarantee against deadlock involving several locks.
 
 ## Transfer, sharing and suspension
 
-`Sendable` means exclusive ownership can safely change thread, including
-destruction on the recipient. `Shareable` means concurrent shared access is
-safe. Derive separately; a user `implements` clause cannot assert them.
-Check fields, capture modes, cleanup, accessed native state and component
+`Send` means exclusive ownership can safely change thread, including
+destruction on the recipient. `Sync` means concurrent shared access is
+safe. Derive them separately. A [class claim](lld/09-concurrency.md#class-claims)
+requests the same check at the class. With `Unsafe` the author takes
+responsibility for that capability of the whole class. For derivation
+check fields, capture modes, cleanup, accessed native state and component
 operations, not just scalar layout. If one callback owns another, each
 known callback must meet the transfer requirements through its own captures
-and operations. Unknown native guarantees do not qualify.
+and operations. Unknown native guarantees do not establish a derived capability.
 
 | Type | Transfer | Concurrent read access |
 | --- | --- | --- |
 | Pure immutable scalar | Yes | Yes |
 | Ordinary owner | All stored components transferable; no thread-affine operation or cleanup | Shared operations safe, read-accessible state shareable |
-| `Shared<T>` or `Weak<T>` crossing threads | Both properties for T, thread-safe ownership operations | Same: another thread can become the last owner |
+| `Arc<T>` or its `Weak<T>` crossing threads | Both properties for T, thread-safe ownership operations | Same: another thread can become the last owner |
 | `Mutex<T>` | T transferable and the primitive supports transfer | T transferable, exclusion and owner checks hold; T need not independently allow concurrent reads |
+| Qualified interface or function | Only with the checked `Send` qualifier | Only with the checked `Sync` qualifier |
+| Class marked `ThreadBound` | No | No |
 | Scoped guard | No | No |
 | `Task<T>`, `Sequence<T>`, `AsyncSequence<T>` | No: they stay on the thread that started them | No |
 | Borrow/view | No detached escape. For a scoped transfer of read access require shareable referent, for exclusive access transferable referent, and a join within the loan. | Shared use requires a valid, shareable referent and a live grant. No duplicate exclusive access. |

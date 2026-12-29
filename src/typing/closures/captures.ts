@@ -25,7 +25,7 @@ import { emptied, startReader } from "./callables.js";
 import { BodyResult, type TypedBody, type TypedRows } from "../rows/body.js";
 import { type Bodies, Context, type Expectation, Unit } from "../context/context.js";
 import { openArrow, outerPath } from "./enclosing.js";
-import { CapturedPlace, Element, type ExpressionId, Payload, Projection, Read, Transfer, type TypedExpression, View } from "../rows/expressions.js";
+import { CapturedPlace, Element, type ExpressionId, Projection, Read, Transfer, type TypedExpression, View } from "../rows/expressions.js";
 import { FieldAt } from "../rows/field-rows.js";
 import { faulty } from "../places/findings.js";
 import type { Local } from "../rows/locals.js";
@@ -102,9 +102,6 @@ class Uses {
             } else if (is<Element>(part)) {
                 current = part.base;
                 if (part.known === null || part.bound !== null) place = current;
-            } else if (is<Payload>(part)) {
-                current = part.base;
-                place = current;
             } else if (is<Projection>(part)) current = part.base;
             else {
                 if (!is<Read>(part) || rows.locals.outside(part.local) === null) return;
@@ -138,7 +135,6 @@ class Uses {
             if (is<Projection>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<Element>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<View>(form)) this.bases.insert(form.base.position, 0, 0);
-            else if (is<Payload>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<Transfer>(form) && form.moving) this.taken.insert(form.operand.position, 0, 0);
         }
         for (let i: uint32 = 0; i < running.end; i += 1) {
@@ -410,8 +406,11 @@ export class ArrowSite implements ImplicitlyCopyable {
     check(context: mut<Context>, rows: mut<TypedRows>, expected: Expectation, reports: mut<Reports>): ExpressionId {
         const own = this.expect(context, rows, expected, reports);
         const body = own === null ? null : this.checked(context, rows, own, reports);
-        const type = own === null || body === null ? null : this.typeOf(context, own, body, reports);
-        if (body === null || type === null) return faulty(context, rows, this.node);
+        const actual = own === null || body === null ? null : this.typeOf(context, own, body, reports);
+        if (body === null || actual === null) return faulty(context, rows, this.node);
+        const type = expected !== null && context.headers.types().baseType(expected).same(actual) ? expected : actual;
+        const once = context.headers.types().callableOnce(type);
+        const source = once && !this.moving ? new ArrowSite(this.arrow, this.node, true) : this;
         let uses = new Uses();
         uses.collect(body.rows);
         const places = uses.merged(body.rows, this.arrow, context, reports);
@@ -420,13 +419,13 @@ export class ArrowSite implements ImplicitlyCopyable {
         for (let i: uint32 = 0; i < rowCount(places); i += 1) {
             const use = rowAt(places, i);
             if (rank(use.access) !== 0) changing = true;
-            const capture = this.capture(context, rows, body.rows, use, reports);
+            const capture = source.capture(context, rows, body.rows, use, reports);
             if (capture !== null) appendRow(captures, capture);
         }
         if (rowCount(captures) !== rowCount(places) || reports.stopped()) return faulty(context, rows, this.node);
-        const value = rows.arrow(move(body), captures, this.arrow, this.moving);
+        const value = rows.arrow(move(body), captures, this.arrow, source.moving);
         const id = rows.expression(this.node, type, value);
-        if (changing) rows.change(id);
+        if (changing && !once) rows.change(id);
         return id;
     }
 }

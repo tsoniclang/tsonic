@@ -11,6 +11,8 @@ Most programs never need `code`. Try a [generic function](../generics/functions.
 The type between angle brackets says what the generated function takes and returns. Supply a record with the source text and a list of type references. An empty list works when the text needs no extra type names.
 
 ```ts {file="double.ts" call='cost(12)' gives='24'}
+import { code } from "lang:comptime";
+
 export function cost(cents: int32): int32 {
     const twice = code<(n: int32) => int32>({
         text: "n => n * 2",
@@ -27,6 +29,8 @@ Here a hand-written arrow would suffice. The reason to generate text is to chang
 The generated arrow can call a helper in the same file. A block can contain declarations, conditions and returns.
 
 ```ts {file="fee.ts" call='fee(50)' gives='75'}
+import { code } from "lang:comptime";
+
 function minimum(cents: int32): int32 {
     return cents < 75 ? 75 : cents;
 }
@@ -47,6 +51,8 @@ The text can use its parameters, its locals, types supplied by the surrounding g
 The generated arrow cannot capture an ordinary local, a parameter of its surrounding function or the surrounding `this`. Here the text has no variable named `fee`.
 
 ```ts {file="capture.ts" refused="BIND04"}
+import { code } from "lang:comptime";
+
 export function quote(fee: int32): int32 {
     const add = code<(n: int32) => int32>({
         text: "n => n + fee",
@@ -64,6 +70,8 @@ const add = code<(n: int32) => int32>({
 Include the fee in the function type and supply it when calling the generated function.
 
 ```ts {file="extra.ts" call='quote(25)' gives='125'}
+import { code } from "lang:comptime";
+
 export function quote(fee: int32): int32 {
     const add = code<(n: int32, extra: int32) => int32>({
         text: "(n, extra) => n + extra",
@@ -78,6 +86,8 @@ export function quote(fee: int32): int32 {
 Leaving out the function type gives `CODE01`. The text has to supply one plain arrow of that signature. A second arrow, a bound, a default, `async`, `await`, `yield` or another statement after the arrow is refused. Spaces and comments may follow.
 
 ```ts {file="second.ts" refused="CODE02"}
+import { code } from "lang:comptime";
+
 export function price(): int32 {
     const read = code<() => int32>({
         text: "() => { const amount = () => 5; return amount(); }",
@@ -95,6 +105,8 @@ const read = code<() => int32>({
 Move a helper to the file as in `minimum`. If the text is valid but its inputs differ from the requested type, the compiler reports the signature mismatch.
 
 ```ts {file="arity.ts" refused="CODE07"}
+import { code } from "lang:comptime";
+
 export function price(): int32 {
     const read = code<(n: int32) => int32>({
         text: "(a, b) => a + b",
@@ -114,6 +126,8 @@ const read = code<(n: int32) => int32>({
 A module initializer or a [comptime request](comptime.md) cannot depend on a generated function. The text is still being prepared when that work runs.
 
 ```ts {file="early.ts" refused="CODE03"}
+import { code } from "lang:comptime";
+
 const price = code<() => int32>({ text: "() => 50", types: [] });
 ```
 
@@ -125,6 +139,8 @@ const price = code<() => int32>({ text: "() => 50", types: [] });
 Nor can the text ask for another `code`, `comptime` or `ast` operation. Do that calculation when building the text.
 
 ```ts {file="inside.ts" refused="CODE04"}
+import { code } from "lang:comptime";
+
 export function quote(): int32 {
     const read = code<() => int32>({
         text: "() => comptime(50)",
@@ -144,6 +160,9 @@ const read = code<() => int32>({
 A helper can produce the description required by `code`. The limit is fixed when the compiler constructs the function. The quantity is an ordinary input to the resulting program.
 
 ```ts {file="limit.ts" call='[limit(2),limit(8)]' gives='[2,5]'}
+import { code } from "lang:comptime";
+import { TypeReference } from "common:ast";
+
 type Source = { text: string, types: TypeReference[] };
 
 function cap(limit: int32): Source {

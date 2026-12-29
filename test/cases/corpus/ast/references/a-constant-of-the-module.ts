@@ -1,1 +1,0 @@
-function ref(t: TypeAst): TypeReference { if (is<ListType>(t)) return t.element; throw new Error("no list"); } const x = ref(ast<int32[]>()); export function run(): int32 { return 0; }

@@ -1,0 +1,68 @@
+{
+  "rule": "JS 4 §3. Bind each selected instance with its own actuals",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "\n\n        class Count {\n            static [operators.add](x: Count, n: uint32): uint32 { return n; }\n        }\n        function four(): uint32 { return 4; }\n        function bits(): uint32 { return 32; }\n        export function shift(user: boolean): int32 {\n            if (user) return 1 << (new Count() + uint32(32));\n            let count: uint32 = 32;\n            return 1 << count;\n        }\n        export function index(user: boolean): int32 {\n            const a = new int32[4]()            ;\n            if (user) return a[new Count() + uint32(4)];\n            return a[four()];\n        }\n        export function skip(run: boolean): int32 {\n            if (run) return 1 << bits();\n            if (false) return 1 / 0;\n            return 42;\n        }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        for (const flag of [true, false]) {\n            assert.throws(() => api.index(flag), {category:\"Bounds\", operation:\"Index\"});\n            assert.throws(() => api.shift(flag), {category:\"ShiftRange\", operation:\"ShiftLeft\"});\n        }\n        assert.equal(api.skip(false), 42);\n        assert.throws(() => api.skip(true), {category:\"ShiftRange\"});\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"shift\",\"index\",\"skip\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "shift",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "index",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "skip",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

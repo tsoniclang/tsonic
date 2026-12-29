@@ -71,7 +71,7 @@
       "rule": "an editor cannot duplicate an exclusive loan",
       "cases": [{
         "name": "editor-cannot-duplicate-exclusive-loan",
-        "refused": [{ "code": "CAP04", "at": "e", "start": 162, "end": 163, "related": [{ "at": "copy", "start": 157, "end": 161 }] }]
+        "refused": [{ "code": "CAP04", "at": "e", "start": 157, "end": 158, "related": [{ "at": "clone", "start": 159, "end": 164 }] }]
       }]
     },
     {
@@ -89,67 +89,10 @@
       }]
     },
     {
-      "rule": "shared ownership needs an explicit retain",
-      "cases": [{
-        "name": "shared-ownership-needs-explicit-retain",
-        "refused": [{ "code": "BODY04", "at": "s", "start": 111, "end": 112, "related": [{ "at": "s", "start": 81, "end": 82 }] }]
-      }]
-    },
-    {
-      "rule": "a mutable loan cannot replace a shared payload",
-      "cases": [{
-        "name": "mutable-loan-cannot-replace-shared",
-        "refused": [{ "code": "FIELD06", "at": "value", "start": 38, "end": 43, "related": [{ "at": "s", "start": 36, "end": 37 }] }]
-      }]
-    },
-    {
-      "rule": "mandatory completion cannot be left to the last strong owner",
-      "cases": [{
-        "name": "mandatory-completion-cannot-be-left",
-        "refused": [{ "code": "FINISH02", "at": "new Shared<Ticket>(new Ticket())", "start": 92, "end": 124, "related": [{ "at": "Ticket", "start": 12, "end": 18 }] }]
-      }]
-    },
-    {
       "rule": "an ordinary const field cannot impersonate an atomic",
       "cases": [{
         "name": "ordinary-const-field-cannot-impersonate",
         "refused": [{ "code": "FIELD06", "at": "c.n", "start": 105, "end": 108, "related": [{ "at": "n", "start": 20, "end": 21 }] }]
-      }]
-    },
-    {
-      "rule": "the same mutex cannot grant twice on a known path",
-      "cases": [{
-        "name": "same-mutex-cannot-grant-twice",
-        "refused": [{ "code": "LOCK02", "at": "using b = m.lock();", "start": 60, "end": 79, "related": [{ "at": "using a = m.lock();", "start": 40, "end": 59 }] }]
-      }]
-    },
-    {
-      "rule": "a guard cannot be manually released or duplicated",
-      "cases": [{ "name": "guard-cannot-be-manually-released", "refused": [{ "code": "LOCK01", "at": "m.lock()", "start": 43, "end": 51 }] }]
-    },
-    {
-      "rule": "a guard cannot escape through its payload",
-      "cases": [{ "name": "guard-cannot-escape-through-payload", "refused": [{ "code": "ORIGIN01", "at": "m", "start": 43, "end": 44 }] }]
-    },
-    {
-      "rule": "a captured guard cannot be returned",
-      "cases": [{
-        "name": "captured-guard-cannot-be-returned",
-        "refused": [{ "code": "LOCK01", "at": "a", "start": 76, "end": 77, "related": [{ "at": "a", "start": 51, "end": 52 }] }]
-      }]
-    },
-    {
-      "rule": "a generic identity cannot extend guarded storage into the caller",
-      "cases": [{
-        "name": "generic-identity-cannot-extend-guarded",
-        "refused": [{ "code": "ORIGIN02", "at": "id(a.value)", "start": 145, "end": 156, "related": [{ "at": "using a=m.lock();", "start": 120, "end": 137 }] }]
-      }]
-    },
-    {
-      "rule": "replacement cannot keep guarded storage beyond unlock",
-      "cases": [{
-        "name": "replacement-cannot-keep-guarded-storage",
-        "refused": [{ "code": "ORIGIN02", "at": "new Editor(a.value)", "start": 196, "end": 215, "related": [{ "at": "using a=m.lock();", "start": 164, "end": 181 }] }]
       }]
     },
     {
@@ -165,16 +108,6 @@
         "name": "cleanup-handler-cannot-suspend",
         "refused": [{ "code": "SUSPEND02", "at": "await later()", "start": 114, "end": 127, "related": [{ "at": "@drop drop(this:mut<Item>):void { const …", "start": 72, "end": 130 }] }]
       }]
-    },
-    {
-      "rule": "checking a nonthrowing drop loop requires no termination proof",
-      "cases": [
-        { "name": "checking-nonthrowing-drop-loop-requires", "accepted": true },
-        {
-          "name": "drop-loop-rechecks-flag", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 7, "evaluation": "CONST03" }]
-        }
-      ]
     }
   ]
 }

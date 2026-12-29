@@ -1,11 +1,11 @@
+import type { OperationId } from "../../core/operations/operation.js";
 import { Id } from "../../base/identity/id.js";
 import type { Call } from "../../core/operations/call.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { AggregateConstant, type ConstantId, FilledConstant, type Constant } from "../../core/storage/constant.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, type Operand, type Place, type PlaceId, SharedStep, type Step, type Taken,
-    TargetStep } from "../../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, type Operand, type Place, type PlaceId, SharedStep, type Step, type Taken, TargetStep } from "../../core/storage/place.js";
 import { CaptureSlot, type Slot, type SlotId } from "../../core/storage/slot.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
@@ -14,7 +14,7 @@ import { armOf, type Copied, copyOf, flat, isUnion, valueOf, zeroOf } from "./co
 import type { Machine } from "./machine.js";
 import { Prohibited } from "./outcome.js";
 import type { Source } from "./source.js";
-import { Cell, CellPlace, ConstantPlace, emptyCell, EntryValue, type Location, type ObjectId, ObjectMark, plainCell, ShownValue, type Value,
+import { Cell, CellPlace, ConstantPlace, emptyCell, type Location, type ObjectId, ObjectMark, plainCell, ShownValue, type Value,
     ZeroPlace, placeOf, SlicePlace } from "./value.js";
 
 // Where a place is. `arm` is set if a loan on the way shows a value as this arm of a union.
@@ -54,6 +54,21 @@ export function resultOf(call: Call): SlotId {
     const slot = call.result;
     if (slot === null) throw new Error("The operation has no result");
     return slot;
+}
+
+// Keep the issuing operation and the checked operands together through a suspended action.
+export class Instruction {
+    readonly code: borrow<Verified, code>;
+    readonly id: OperationId;
+    readonly call: Call;
+    readonly type: TypeId;
+
+    constructor(code: Verified, id: OperationId, call: Call, type: TypeId) {
+        this.code = code;
+        this.id = id;
+        this.call = call;
+        this.type = type;
+    }
 }
 
 export function inputOf(code: Verified, call: Call, position: uint32): Taken {
@@ -151,14 +166,6 @@ export function elementAt(machine: Machine, source: Source, location: Location, 
     return new Spot(element(source, source.value(place.constant), position, type), null);
 }
 
-// An entry step belongs to an iteration with a current entry of a live map.
-function entryAt(machine: Machine, code: Verified, location: Location, step: EntryStep): CellPlace {
-    const entry = slotCell(machine, code, step.entry).value;
-    if (!is<CellPlace>(location) || !is<EntryValue>(entry) || entry.position === null) throw new Error("Expected an entry");
-    const map = objectAt(machine, location);
-    return new CellPlace(step.key ? machine.memory.keysOf(map) : map, entry.position);
-}
-
 function fieldAt(machine: Machine, source: Source, location: Location, position: uint32): Spot {
     if (is<CellPlace>(location)) return new Spot(new CellPlace(objectAt(machine, location), position), null);
     if (!is<ConstantPlace>(location)) throw new Error("A zero has no fields");
@@ -184,11 +191,10 @@ function follow(machine: Machine, source: Source, code: Verified, spot: Spot, st
     const location = spot.location;
     if (is<FieldStep>(step)) return fieldAt(machine, source, location, step.position);
     if (is<SharedStep>(step)) return common(machine, source, code, spot, step);
-    if (is<EntryStep>(step)) return new Spot(entryAt(machine, code, location, step), null);
     // The only other step is through a shared value or a guard, both prohibited in the machine.
     if (!is<ElementStep>(step)) throw new Error("No shared value exists in the compiler");
     const at = step.index;
-    const index = scalar(is<Id<Slot>>(at) ? slotCell(machine, code, at).value : flat(source.value(at))).bits.low;
+    const index = scalar(is<Id<Slot>>(at) ? slotCell(machine, code, at).value : flat(source.value(at))).bits.word3;
     return elementAt(machine, source, location, index, step.type);
 }
 

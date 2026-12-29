@@ -1,0 +1,28 @@
+| Rust, tests only | test/support/heap.rs, allocator that finds memory errors | one file, never in a product or package, layout proof and negative tests; Ada A-2227, Claude, Jeswin by the standing yes for what Rust itself requires |
+test/support/heap.rs	allocate	unsafe fn allocate(layout: Layout) -> *mut u8 {
+test/support/heap.rs	allocate	let base = unsafe { System.alloc(full) };
+test/support/heap.rs	allocate	let value = unsafe { base.add(offset) };
+test/support/heap.rs	allocate	unsafe { value.cast::<Header>().sub(1).write(header); }
+test/support/heap.rs	release	unsafe fn release(value: *mut u8, layout: Layout) {
+test/support/heap.rs	release	let header = unsafe { value.cast::<Header>().sub(1).read() };
+test/support/heap.rs	release	unsafe { System.dealloc(value.sub(offset), full); }
+test/support/heap.rs	GlobalAlloc	unsafe impl GlobalAlloc for Checked {
+test/support/heap.rs	alloc	unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+test/support/heap.rs	alloc	let value = unsafe { System.alloc(layout) };
+test/support/heap.rs	alloc	let value = unsafe { allocate(layout) };
+test/support/heap.rs	dealloc	unsafe fn dealloc(&self, value: *mut u8, layout: Layout) {
+test/support/heap.rs	dealloc	unsafe { System.dealloc(value, layout); }
+test/support/heap.rs	dealloc	unsafe { release(value, layout); }
+| Rust | row 25: unsafe(() => xs[i]) | exactly this index, ordinary build only |
+src/printer/code.ts	place	out.text(row.mutable ? "unsafe { xs.get_unchecked_mut(at) } })" : "unsafe { xs.get_unchecked(at) } })");
+| Rust | row 24: fixed C name, attr(cname("score")) | one attribute on an isolated entry, only scalars, cannot fail |
+src/printer/attributes.ts	exportName	out.text("#[unsafe(export_name = ");
+| Rust | row 24: unsafe(() => host()) for a native unsafe fn | the user writes unsafe around exactly this call, the linked declaration carries its safety premise, only the invocation stands inside; Ada A-2221, Claude, Jeswin by the standing yes for deliberate unsafe |
+src/printer/foreign.ts	acknowledgedCall	out.text("unsafe { ");
+| Rust | row 24: device, given address, declared C call | asked for by the program or an exact required boundary, small part of its own, proof beside it |
+src/printer/runtime.ts	allocation	out.text("unsafe { std::alloc::dealloc(");
+src/printer/runtime.ts	allocation	out.text("core::ptr::NonNull::new(unsafe { std::alloc::alloc(layout) }.cast())");
+src/printer/runtime.ts	transfer	out.text("unsafe { core::ptr::copy_nonoverlapping(");
+src/printer/runtime.ts	transfer	out.text(concat("unsafe { ", concat(first, ".read() }")));
+src/printer/runtime.ts	transfer	out.text("unsafe { ");
+src/printer/runtime.ts	address	out.text("unsafe { ");

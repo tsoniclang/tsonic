@@ -1,0 +1,18 @@
+{
+  "rules": [
+    {
+      "rule": "a task or a sequence as a value",
+      "cases": [
+        {
+          "name": "task-sequence-as-value-2",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "function f(): void { const t = pau(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

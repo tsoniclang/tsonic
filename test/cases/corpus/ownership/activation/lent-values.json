@@ -1,27 +1,6 @@
 {
   "rules": [
     {
-      "rule": "A value that a call has stored behind such a test is released like every other one.",
-      "cases": [
-        {
-          "name": "at-the-end-of-the-scope", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 2, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "where-it-is-overwritten", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 2, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "after-the-call-failed", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 2, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "replaced-by-the-call", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 2, "evaluation": "CONST03" }]
-        }
-      ]
-    },
-    {
       "rule": "Nothing was stored when an input of the call has failed, so nobody has to finish anything there.",
       "cases": [
         { "name": "never", "library": true, "accepted": ["run"] },

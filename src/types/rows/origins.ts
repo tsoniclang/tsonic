@@ -42,8 +42,10 @@ export class Provider implements ImplicitlyCopyable {
     readonly parameter: uint32 | null;
     readonly carried: boolean;
     readonly inputDepth: uint32 | null;
+    readonly stored: StepId | null;
 
-    constructor(parameter: uint32 | null, carried: boolean, inputDepth: uint32 | null) {
+    constructor(parameter: uint32 | null, carried: boolean, inputDepth: uint32 | null, stored: StepId | null) {
+        this.stored = stored;
         this.parameter = parameter;
         this.carried = carried;
         this.inputDepth = inputDepth;
@@ -63,8 +65,10 @@ class Origin implements ImplicitlyCopyable {
     readonly carried: boolean;
     readonly shape: OriginExtent;
     readonly inputDepth: uint32 | null;
+    readonly stored: StepId | null;
 
     constructor(offset: uint32, width: uint32, source: Provider, access: ResultMode, shape: OriginExtent) {
+        this.stored = source.stored;
         this.inputDepth = source.inputDepth;
         this.shape = shape;
         this.access = access;
@@ -78,10 +82,10 @@ class Origin implements ImplicitlyCopyable {
 
     // Everything except for the fields, of which each side has its own.
     agrees(other: Origin): boolean {
-        return samePlace(this.parameter, other.parameter) && this.samePath(other);
-    }
-
-    samePath(other: Origin): boolean {
+        if (!samePlace(this.parameter, other.parameter)) return false;
+        const stored = this.stored;
+        const field = other.stored;
+        if (stored === null ? field !== null : field === null || !stored.same(field)) return false;
         return samePlace(this.inputDepth, other.inputDepth)
             && this.carried === other.carried && this.shape.same(other.shape) && this.access.same(other.access)
             && this.width === other.width;
@@ -126,21 +130,6 @@ export class ResultBinding {
         return this.fields.at(origin.offset + depth);
     }
 
-    // A language function spells an interface receiver as parameter zero.
-    withExplicitReceiver(given: ResultBinding): boolean {
-        if (!this.access.same(given.access) || this.count() !== given.count()) return false;
-        for (let i: uint32 = 0; i < this.count(); i += 1) {
-            const wanted = this.at(i);
-            const found = given.at(i);
-            const position: uint32 = wanted.parameter === null ? 0 : wanted.parameter + 1;
-            if (found.parameter === null || found.parameter !== position || !wanted.samePath(found)) return false;
-            for (let j: uint32 = 0; j < wanted.fieldCount(); j += 1) {
-                if (!this.field(i, j).same(given.field(i, j))) return false;
-            }
-        }
-        return true;
-    }
-
     count(): uint32 { return rowCount(this.origins); }
     at(position: owned<uint32>): borrow<Origin> { return rowAt(this.origins, position); }
 }
@@ -183,6 +172,8 @@ export class ResultBindings {
             prefix = this.extend(prefix, origin.shape.subtree() ? 1 : 0);
             prefix = this.extend(prefix, origin.access.read() ? 1 : 0);
             prefix = this.extend(prefix, origin.access.mutable() ? 1 : 0);
+            const stored = origin.stored;
+            prefix = this.extend(prefix, stored === null ? 0 : stored.position + 1);
             prefix = this.extend(prefix, origin.inputDepth === null ? 0 : origin.inputDepth + 1);
             prefix = this.extend(prefix, origin.fieldCount());
             for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {

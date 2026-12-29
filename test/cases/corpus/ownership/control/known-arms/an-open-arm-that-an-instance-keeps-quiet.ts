@@ -3,5 +3,5 @@ async function start(): Task<void> { try { await none(); } finally { throw new E
 class Tx { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Tx>): void { } }
 class Bad { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Bad>): void { const t = start(); } }
 type U = Tx | Bad | null;
-function h<T extends Copyable>(x: owned<T | null>): void { }
+function h<T extends Clone>(x: owned<T | null>): void { }
 export function run(): int32 { const tx = new Tx(); h<int32>(3); move(tx).end(); return 1; }

@@ -1,1 +1,0 @@
-export const names = new Map<string, int32>();

@@ -31,8 +31,7 @@
         {
           "name": "library-operation-that-reads-through-a-loan", "library": true,
           "refused": [{ "code": "ACCESS03", "at": "list[0]", "start": 77, "end": 84, "related": [{ "at": "list", "start": 62, "end": 66 }] }]
-        },
-        { "name": "library-operations", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 19 }] }
+        }
       ]
     },
     {

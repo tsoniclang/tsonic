@@ -9,7 +9,10 @@ import { compileClient } from "../build.mjs";
 let api;
 before(async () => { api = await compileClient("test/program/entry/queries.tsonic.ts", { roots: ["src/index.ts"] }); });
 
-const shapes = `type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };
+const shapes = `import { Copy, Clone, Send } from "lang:capabilities";
+import { Sequence } from "lang:sequences";
+import { comptime, has } from "lang:comptime";
+type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };
 function yes<N extends comptime<uint32>>(): void {}
 function no<N extends comptime<uint32>>(): void {}
 `;
@@ -61,8 +64,8 @@ function written(body, type) {
 const byValue = type => `export function run(x: ${type}, y: ${type}, n: int32): void { f<${type}>(x, y, n); }`;
 const groups = [];
 const same = (name, body, answers, use = byValue) => groups.push({ name, body, answers, use });
-const head = "function f<T extends ImplicitlyCopyable>(x: T, y: T, n: int32): void {";
-const changing = "function f<T extends ImplicitlyCopyable>(x: mut<T>, y: T, n: int32): void {";
+const head = "function f<T extends Copy>(x: T, y: T, n: int32): void {";
+const changing = "function f<T extends Copy>(x: mut<T>, y: T, n: int32): void {";
 const byChange = type => `export function run(x: mut<${type}>, y: ${type}, n: int32): void { f<${type}>(x, y, n); }`;
 const three = "A | B | C", four = "A | B | C | D";
 
@@ -100,51 +103,51 @@ ${changing} if (!has<A>(x)) { return; } try { risk(n); if (has<A>(x)) { Y0; } el
     { [three]: "yes open" }, byChange);
 same("a finalizer that tests the place", `function risk(n: int32): void { if (n > 3) { throw new Error("n"); } }
 ${head} try { risk(n); if (!has<A>(x)) { return; } } finally { if (has<A>(x)) { Y0; } else { N0; } } if (has<A>(x)) { Y1; } else { N1; } }`, { [three]: "open yes" });
-same("a wait", `async function f<T extends ImplicitlyCopyable & Sendable>(x: owned<T>, y: owned<T>, n: owned<int32>, w: owned<Task<void>>): Task<void> { const z = x; if (has<A>(z)) { await move(w); if (has<A>(z)) { Y0; } else { N0; } } }`,
+same("a wait", `async function f<T extends Copy & Send>(x: owned<T>, y: owned<T>, n: owned<int32>, w: owned<Task<void>>): Task<void> { const z = x; if (has<A>(z)) { await move(w); if (has<A>(z)) { Y0; } else { N0; } } }`,
     { [three]: "yes" }, type => `export async function run(x: owned<${type}>, y: owned<${type}>, n: owned<int32>, w: owned<Task<void>>): Task<void> { await f<${type}>(x, y, n, move(w)); }`);
-same("a value that a sequence gives and one that it takes", `function* all<T extends ImplicitlyCopyable>(x: owned<T>, y: owned<T>): Sequence<T> { yield x; yield y; }
+same("a value that a sequence gives and one that it takes", `function* all<T extends Copy>(x: owned<T>, y: owned<T>): Sequence<T> { yield x; yield y; }
 ${head} for (const z of all<T>(x, y)) { if (has<A>(z)) { Y0; if (has<B>(z)) { Y1; } else { N1; } } else { N0; } if (has<A>(x)) { Y2; if (has<A>(x)) { Y3; } else { N3; } } else { N2; } } }`,
     { [three]: "open no open yes" });
-same("a wait of a generator", `function* f<T extends ImplicitlyCopyable>(x: owned<T>, y: owned<T>, n: owned<int32>): Sequence<int32> { const z = x; if (has<A>(z)) { yield 1; if (has<A>(z)) { Y0; } else { N0; } } }`,
+same("a wait of a generator", `function* f<T extends Copy>(x: owned<T>, y: owned<T>, n: owned<int32>): Sequence<int32> { const z = x; if (has<A>(z)) { yield 1; if (has<A>(z)) { Y0; } else { N0; } } }`,
     { [three]: "yes" }, type => `export function run(x: ${type}, y: ${type}, n: int32): void { for (const i of f<${type}>(x, y, n)) {} }`);
 same("a name for the answer", `${head} const p = has<A>(x); if (p) { if (has<A>(x)) { Y0; } else { N0; } } }`, { [three]: "open" });
-same("a field and its record", `function f<T extends ImplicitlyCopyable>(x: mut<{ v: T, w: T }>, y: T, n: int32): void {
+same("a field and its record", `function f<T extends Copy>(x: mut<{ v: T, w: T }>, y: T, n: int32): void {
 if (has<A>(x.v)) { if (has<A>(x.w)) { Y0; } else { N0; } x.w = y; if (has<A>(x.v)) { Y1; } else { N1; } x = { v: y, w: y }; if (has<A>(x.v)) { Y2; } else { N2; } } }`,
     { [three]: "open yes open" }, type => `export function run(x: mut<{ v: ${type}, w: ${type} }>, y: ${type}, n: int32): void { f<${type}>(x, y, n); }`);
-same("elements with a known and an unknown index", `function f<T extends ImplicitlyCopyable>(x: mut<T[3]>, y: T, i: uint32): void {
+same("elements with a known and an unknown index", `function f<T extends Copy>(x: mut<T[3]>, y: T, i: uint32): void {
 if (has<A>(x[0]) && has<A>(x[1])) { x[1] = y; if (has<A>(x[0])) { Y0; } else { N0; } if (has<A>(x[1])) { Y1; } else { N1; } x[i] = y; if (has<A>(x[0])) { Y2; } else { N2; } }
 if (has<A>(x[i])) { if (has<A>(x[i])) { Y3; } else { N3; } } }`,
     { [three]: "yes open open open" }, type => `export function run(x: mut<${type.includes("|") ? `(${type})` : type}[3]>, y: ${type}, i: uint32): void { f<${type}>(x, y, i); }`);
 same("a loan with a name of its own", `${changing} if (has<A>(x)) { const p: borrow<T> = x; if (has<A>(p)) { Y0; if (has<A>(p)) { Y1; } else { N1; } if (has<A>(x)) { Y2; } else { N2; } } else { N0; } } }`,
     { [three]: "open yes yes" }, byChange);
-same("the null of the declared type", `function f<T extends ImplicitlyCopyable>(x: T | null, y: T, n: int32): void { if (x === null) { return; } if (has<A>(x)) { Y0; } else { N0; } if (has<B>(x) || has<A>(x)) { if (has<C>(x)) { Y1; } else { N1; } } }`,
+same("the null of the declared type", `function f<T extends Copy>(x: T | null, y: T, n: int32): void { if (x === null) { return; } if (has<A>(x)) { Y0; } else { N0; } if (has<B>(x) || has<A>(x)) { if (has<C>(x)) { Y1; } else { N1; } } }`,
     { [three]: "open no", A: "yes no" });
 
-same("a value that is moved away and a new one", `function f<T extends Copyable>(x: owned<T>, y: owned<T>, n: int32): void { let z = move(x); if (has<A>(z)) { const gone = move(z); z = move(y); if (has<A>(z)) { Y0; } else { N0; } } }`,
+same("a value that is moved away and a new one", `function f<T extends Clone>(x: owned<T>, y: owned<T>, n: int32): void { let z = move(x); if (has<A>(z)) { const gone = move(z); z = move(y); if (has<A>(z)) { Y0; } else { N0; } } }`,
     { [three]: "open" }, type => `export function run(x: owned<${type}>, y: owned<${type}>, n: int32): void { f<${type}>(move(x), move(y), n); }`);
 same("a switch and a test behind it", `${head} switch (x) { case has<A>: if (has<C>(x)) { Y0; } else { N0; } case has<B>: return; default: if (has<A>(x)) { Y1; } else { N1; } } if (has<B>(x)) { Y2; } else { N2; } }`,
     { [three]: "no no no", [four]: "open no no" });
-same("a change through another name of an object", `/** @reference */ class Cell<U extends ImplicitlyCopyable> { v: U; constructor(v: U) { this.v = v; } set(this: mut<this>, v: U): void { this.v = v; } }
-function f<T extends ImplicitlyCopyable>(x: mut<Cell<T>>, y: T, n: int32): void { if (has<A>(x.v)) { if (has<A>(x.v)) { Y0; } else { N0; } x.set(y); if (has<A>(x.v)) { Y1; } else { N1; } } }`,
+same("a change through another name of an object", `/** @reference */ class Cell<U extends Copy> { v: U; constructor(v: U) { this.v = v; } set(this: mut<this>, v: U): void { this.v = v; } }
+function f<T extends Copy>(x: mut<Cell<T>>, y: T, n: int32): void { if (has<A>(x.v)) { if (has<A>(x.v)) { Y0; } else { N0; } x.set(y); if (has<A>(x.v)) { Y1; } else { N1; } } }`,
     { [three]: "yes open" }, type => `export function run(x: mut<Cell<${type}>>, y: ${type}, n: int32): void { f<${type}>(x, y, n); }`);
 
 same("the value of another place", `${changing} if (has<A>(y)) { x = y; if (has<A>(x)) { Y0; } else { N0; } } else { x = y; if (has<A>(x)) { Y1; } else { N1; } if (has<B>(x)) { Y2; } else { N2; } } }`,
     { [three]: "yes no open", [four]: "yes no open" }, byChange);
 same("a new name for a value", `${head} if (!has<A>(y)) { return; } const z = y; if (has<B>(z)) { Y0; } else { N0; } const w = z; if (has<A>(w)) { Y1; } else { N1; } }`,
     { [three]: "no yes", [four]: "no yes" });
-same("a value that is moved into a place", `function f<T extends Copyable>(x: owned<T>, y: owned<T>, n: int32): void { let z = move(x); if (has<A>(y)) { z = move(y); if (has<C>(z)) { Y0; } else { N0; } } }`,
+same("a value that is moved into a place", `function f<T extends Clone>(x: owned<T>, y: owned<T>, n: int32): void { let z = move(x); if (has<A>(y)) { z = move(y); if (has<C>(z)) { Y0; } else { N0; } } }`,
     { [three]: "no", [four]: "open" }, type => `export function run(x: owned<${type}>, y: owned<${type}>, n: int32): void { f<${type}>(move(x), move(y), n); }`);
 same("a choice between two values", `${changing} if (!has<A>(y)) { return; } if (has<C>(x)) { return; } const z = x; x = n > 0 ? y : z; if (has<C>(x)) { Y0; } else { N0; } if (has<B>(x)) { Y1; } else { N1; } x = n > 1 ? y : y; if (has<B>(x)) { Y2; } else { N2; } }`,
     { [three]: "no open no", [four]: "open open no" }, byChange);
-same("a value for a field and for an element", `function f<T extends ImplicitlyCopyable>(x: mut<{ v: T, w: T[2] }>, y: T, n: int32): void { if (!has<A>(y)) { return; } x.v = y; if (has<B>(x.v)) { Y0; } else { N0; } x.w[1] = y; if (has<B>(x.w[1])) { Y1; } else { N1; } if (has<B>(x.w[0])) { Y2; } else { N2; } const u = x.v; if (has<A>(u)) { Y3; } else { N3; } }`,
+same("a value for a field and for an element", `function f<T extends Copy>(x: mut<{ v: T, w: T[2] }>, y: T, n: int32): void { if (!has<A>(y)) { return; } x.v = y; if (has<B>(x.v)) { Y0; } else { N0; } x.w[1] = y; if (has<B>(x.w[1])) { Y1; } else { N1; } if (has<B>(x.w[0])) { Y2; } else { N2; } const u = x.v; if (has<A>(u)) { Y3; } else { N3; } }`,
     { [three]: "no no open yes" }, type => `export function run(x: mut<{ v: ${type}, w: (${type})[2] }>, y: ${type}, n: int32): void { f<${type}>(x, y, n); }`);
-same("a value for a larger union", `function f<T extends ImplicitlyCopyable>(x: mut<T | null>, y: T, n: int32): void { if (!has<A>(y)) { return; } x = y; if (x === null) { return; } if (has<B>(x)) { Y0; } else { N0; } }`,
+same("a value for a larger union", `function f<T extends Copy>(x: mut<T | null>, y: T, n: int32): void { if (!has<A>(y)) { return; } x = y; if (x === null) { return; } if (has<B>(x)) { Y0; } else { N0; } }`,
     { [three]: "no" }, type => `export function run(x: mut<${type} | null>, y: ${type}, n: int32): void { f<${type}>(x, y, n); }`);
 same("a value that a loop passes on", `${head} let z = x; let w = y; if (!has<A>(x)) { return; } for (let i: int32 = 0; i < n; i += 1) { if (has<A>(z)) { Y0; } else { N0; } z = w; w = x; } if (has<A>(w)) { Y1; } else { N1; } }`,
     { [three]: "open open" });
 
 const byElement = type => `export function run(x: mut<${type.includes("|") ? `(${type})` : type}[]>, y: ${type}, i: uint32): void { f<${type}>(x, y, i); }`;
-same("an element and its neighbours", `function f<T extends ImplicitlyCopyable>(x: mut<T[]>, y: T, i: uint32): void {
+same("an element and its neighbours", `function f<T extends Copy>(x: mut<T[]>, y: T, i: uint32): void {
 if (has<A>(x[0])) { if (has<C>(x[0])) { Y0; } else { N0; } if (has<C>(x[1])) { Y1; } else { N1; } if (has<C>(x[i])) { Y2; } else { N2; } x[0] = y; if (has<C>(x[0])) { Y3; } else { N3; } }
 const p: borrow<T> = x[1]; if (has<A>(x[1])) { if (has<C>(p)) { Y4; } else { N4; } } }`, { [three]: "no open open open open" }, byElement);
 same("a name that gets its value later", `${head} if (!has<A>(y)) { return; } let p: T; p = y; if (has<C>(p)) { Y0; } else { N0; } }`, { [three]: "no", [four]: "open" });

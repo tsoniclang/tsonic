@@ -7,8 +7,7 @@ import type { ScopeId, ScopeMark } from "../../core/storage/marks.js";
 import { type Slot, type SlotId } from "../../core/storage/slot.js";
 import { move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
-import { dutyFinish, dutyNothing } from "../state/evidence.js";
-import { needOf, stateOf } from "../obligations/holdings.js";
+import { stateOf } from "../obligations/holdings.js";
 import { type ListId, type ListRow, noReleases } from "../places/lists.js";
 import type { Holdings, Records } from "../places/records.js";
 import { admitted, contribution, given, type Request, terminal } from "./release.js";
@@ -130,16 +129,12 @@ export class Standing {
         }
         if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
         this.status.replace(slot.position, wasPresent);
-        // A failed inner end displaces only the pending return. Other
-        // owners of this outer scope still contribute their ordinary ends.
+        // A displaced result has its own loss after the ordinary list.
         const exit = call.failedEnd ? returnOf(records.body, call.edge.operation) : null;
         const lost = exit !== null && exit.value !== null && exit.value.same(slot);
-        const need = needOf(records.subjects, held, subject);
-        const guarded = lost && records.returns.loses(call.edge.operation) && !need.same(dutyNothing) && !need.same(dutyFinish);
-        const own = given(records, subject, call.edge) ? noReleases()
-            : guarded ? records.lists.owner(subject, true) : contribution(records, held, subject, call);
+        const own = lost || given(records, subject, call.edge) ? noReleases() : contribution(records, held, subject, call);
         if (own === null) return null;
-        const varies = lost || own.same(noReleases()) || incomplete(state) || terminal(records, subject);
+        const varies = own.same(noReleases()) || incomplete(state) || terminal(records, subject);
         if (varies) this.ask(slot, call.scope);
         return own;
     }

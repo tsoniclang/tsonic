@@ -1,0 +1,62 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "integer and floating operators select one numeric domain and a separate result, never an implicit promotion",
+      "cases": [
+        {
+          "name": "checked-division-and-product-at-the-limits",
+          "library": true,
+          "accepted": [
+            "quotient",
+            "product"
+          ],
+          "calls": [
+            {
+              "call": "quotient",
+              "with": [
+                -2147483648,
+                -1
+              ],
+              "gives": 19
+            },
+            {
+              "call": "quotient",
+              "with": [
+                -5,
+                2
+              ],
+              "gives": -2
+            },
+            {
+              "call": "quotient",
+              "with": [
+                12,
+                0
+              ],
+              "gives": 19
+            },
+            {
+              "call": "product",
+              "with": [
+                -2147483648,
+                1
+              ],
+              "gives": -2147483648
+            },
+            {
+              "call": "product",
+              "with": [
+                -2147483648,
+                -1
+              ],
+              "gives": 19
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

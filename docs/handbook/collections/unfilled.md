@@ -19,11 +19,12 @@ Use unfilled storage when you will write every element and have no use
 for an initial value.
 
 ```ts {file="bytes.ts" call="last()" gives="255"}
+import { unsafe } from "lang:unsafe";
 import { unfilled } from "@tsonic/memory";
 
 export function last(): uint8 {
     let page = unsafe(() => unfilled<uint8>(256));
-    for (let i: uint32 = 0; i < page.count; i += 1) {
+    for (let i: uint32 = 0; i < page.len(); i += 1) {
         page[i] = uint8(i);
     }
     return page[255];
@@ -38,6 +39,7 @@ another operation or growing it in a way that might copy the old block.
 ## Choose a fixed length
 
 ```ts {file="pair.ts" call="answer()" gives="42"}
+import { unsafe } from "lang:unsafe";
 import { unfilledArray } from "@tsonic/memory";
 
 export function answer(): int32 {

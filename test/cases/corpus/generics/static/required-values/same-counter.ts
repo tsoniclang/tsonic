@@ -9,5 +9,5 @@ export function read(start: int32): int32 {
     const row = new uint8[size]();
     const a = next(new Meter(start));
     const b = next(move(a));
-    return int32(row.slice(0).count) * 100 + b.ticks;
+    return int32(row.slice(0).len()) * 100 + b.ticks;
 }

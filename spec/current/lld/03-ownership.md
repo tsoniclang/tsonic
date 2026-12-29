@@ -31,7 +31,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/places/journal | What the rounds record: findings, exits, previous values, fills and clears. Cut back at the start of a round | Its meaning |
 | verify/releases/changes | Publish occupancy and field order changes at each start or action | Establishing order and deciding ownership |
 | verify/releases/routes | Project the matched flow points to starts, pending transfers and destinations | Ownership and action order |
-| verify/releases/sections | Index journal entries by point and scope. Share action suffixes by the remaining list, ordinary continuation and failure continuation within a scope. Keep the intervals crossed by each transfer. | Choosing owners or destinations |
+| verify/releases/sections | Index journal entries by point and scope. Share list suffixes within a section by both continuations. Across departures in a body, index release actions by [the checked step and its continuations](program/checked-program.md#5-control-releases-and-failure). Keep the intervals crossed by each transfer. | Choosing owners or destinations |
 | verify/releases/publish | `Facts` from the journal, with a flag for each subject that a list asks for. | Decisions |
 | verify/state/storage | The regions and cells of one body: types, shared cells below arrays and unions, where a path stops | Loans |
 | verify/state/inside | The places that a loan from a call can refer to, and the cells in them | Which types fit |
@@ -241,6 +241,10 @@ A result is held for delivery until cleanup permits the caller to receive it. Ex
 
 A value that must be finished has no release. If a slot of such a type is `Full` or `Maybe` on an edge out of its scope, or before a write, this is FINISH02 at the operation of the edge, with the declaration of the slot.
 
+**An end that depends on a type argument.** Keep the owner, its state, the edge and the source site in the open body. A known duty still gives the finding above, even in an unused definition. When only the choice of a type argument can make the value require explicit completion, check that duty in [each closed instance](05-generics.md#open-ownership). Keep the possible effects of release in the open proof. Check initialization, moves, holes, loans and the order of cleanup there as usual.
+
+On each reachable edge of the closed body, apply the rule above to the actual type and the possible live arms. Include replacement, fallthrough, return, failure, cancellation and close at any suspension. A live owner that now requires explicit completion gives FINISH02 at the application requesting that instance, related to the operation or closing brace where ownership ends. Never generate an implicit release for it. Otherwise use the ordinary release plan, including its flag, order and failure destination. An owner already transferred on that path owes nothing.
+
 **Lists by scope.** At each departure account for exactly the parts still owned. Preserve the prescribed order and each failure destination, including on an empty list. For `const a=open(); const b=open();` a failure of the second call ends only a. The [checker method](details/03-checker.md#2-scope-ends-and-field-order) describes how to share work.
 
 **Before a write.** Use Replacement from part 0. An occupied place can have an empty list of language ends. A failure of the old end leaves the new value installed.
@@ -282,6 +286,29 @@ At every loop header accept the initial state and each reachable back edge, incl
 
 ## [5. Loans](details/03-loans.md#5-loans)
 
+### Bounded loans
+
+At [a scoped launch](09-concurrency.md#scoped-threads), carry the actual
+loan paths of the job into the live grants of its group. Require each
+support on every path up to and including the join, even after the last
+ordinary use. End the grants at that join on success and failure. Preserve
+the existing disjoint halves of a successful `split` through reborrows and
+closure captures. A shared origin alone does not prove overlap or separation.
+
+For a [bounded native input](14-descriptions.md#bounded-native-inputs)
+identify the region by its particular callback invocation. At a call on
+the matching receiver, transfer the callable environment into the region
+and keep the loans that it contains. A body local ends before join even
+when the body returns normally. Reject a grant into that local. A failed
+launch before handoff ends the environment without adding a worker.
+Join a nested group only to its own boundary. On a merge retain all
+possibly outstanding grants and check conflicts to a fixed point.
+
+An exclusive guard input reserves the whole payload for change. Include
+deferred and closing uses when checking earlier loans. Refuse any still
+live at the call, then discard payload refinements on success and failure.
+Preserve the mutex loan, the initialized guard and its unique unlock.
+
 ## 6. Tests
 
 - Each row above and each expected code, position and related position in the [comparison inventory](12-cases.md#6-whole-projects).
@@ -302,9 +329,12 @@ At every loop header accept the initial state and each reachable back edge, incl
 | typing/collections/members | Field and method selection from a class and its published header | Instance numbering |
 | typing/places/missing | FIELD04: the name, the type of the value, and what to write if a list, a present value or one member of the union has it | Looking for the member |
 | typing/places/transfers | Selection of a move, a copy or a loan for a given use | Conflicts between two uses |
+| typing/resources/resources | Types and capabilities at the storage calls and the choice of the clone | Whether a slot is occupied |
+| lowering/expressions/resources | The transfers of the storage calls, each at its one checked point | Rules |
 | typing/inputs/construction | Constructor selection, receiver and result context | Field initialization on a path |
 | typing/places/installation | First stores to direct readonly fields and loan fields across branches and loops | Values of other fields, conflicts |
 | lowering/places/places | One evaluation of a root, field positions and steps through a loan | Access checks |
+| lowering/places/clones | The ordinary body of a copy that is made for a type: a loan of each live component, the call that was chosen for it, and the construction of the result | Choosing how a component is copied |
 | lowering/places/transfers | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
 | lowering/frame/construction | Start and completion of the result object | Whether completion is legal |
 | program/loans/positions | Whether a closed type holds a loan, its numbered loan positions, field positions and hooks that can reach a loan | Active loans at a point |
@@ -324,21 +354,21 @@ For a loan, distinguish the cell holding the loan from the place it denotes. Ins
 
 ### Selecting the action
 
-Resolve the callee before deciding the input modes. Each argument, including an instance receiver, carries its selected use. `supportsCopy` checks implicit and explicit copies separately. The core declarations for `move` and `copy` determine their meaning, including through imports. Neither a method name nor a spelling in the backend makes that choice.
+Resolve the callee before deciding the input modes. Each argument, including an instance receiver, carries its selected use. `supportsCopy` checks implicit and explicit copies separately. The core declarations for `move` and `clone` determine their meaning, including through imports. Neither a method name nor a spelling in the backend makes that choice.
 
-An `@reference` object has one owner. A claim of `Copyable` or `ImplicitlyCopyable` gives CAP02 at the claim, related to `@reference`. The object cannot be copied implicitly. An explicit `copy` gives CAP04 at the operand, related to the callee.
+An `@reference` object has one owner. A claim of `Clone` or `Copy` gives CAP02 at the claim, related to `@reference`. The object cannot be copied implicitly. An explicit `clone` gives CAP04 at the operand, related to the callee.
 
 ```ts
 @reference class File {}
 function duplicate(x: File): File {
-    return copy(x);  // CAP04 at x, related to copy
+    return x.clone();  // CAP04 at x, related to copy
 }
 ```
 
 | Use | Action |
 | --- | --- |
 | Value of a named place in arithmetic, a return by value, an owned argument or an ordinary initializer | Copy when implicitly copyable. Require an explicit transfer otherwise |
-| Written `copy(p)` | Check explicit copy permission and emit `Copy` with the explicit transfer origin, distinct from an implicit copy |
+| Written `p.clone()` | Use the [selected copy](26-public-contracts.md#3-explicit-copy) and its actual effects. Only representation duplication is a simple `Copy` |
 | Written `move(p)` | Check that this place can be taken and use `Move` with the explicit transfer origin, even for a scalar |
 | Written `replace(p, v)` | Check `p` as for an input `mut<T>` and `v` as for `owned<T>`, and call `replace value` |
 | Fresh owned value | Hand over its temporary once |
@@ -396,6 +426,7 @@ Use the public project entry and real emitted modules for construction, reads an
 - If one call has two independent access conflicts, each gets its own finding.
 - A part of a condition that never returns is a way out of its own: with `if (a || fail()) { return; }` an owner that nobody finishes is FINISH02 at `fail()` and at `return;`.
 - FINISH02 for a value in shared storage relates to the class that has to be finished.
+- An open `put<T>(value: owned<T>)` can fail before transferring `value`. A closed use with an ordinary owner releases it on failure. The same use with a finish owner gives FINISH02 at the application, related to the failing operation. Transfer before failure leaves no duty for that owner.
 - FINISH02 for a value that is overwritten is at the assignment, without its semicolon, and relates to the declaration of the destination. If the final step names a declared field, relate the finding to that field, also after a loan or an index. Otherwise use the declaration of the root.
 - DROP03 for a hook that hands its receiver on is at the argument or the arrow that carries it, for example at `other` in `let other = reborrow(this); reset(other);`. If the hook can also fail, that is a finding of its own.
 - A hole in the receiver of a method call is at the receiver, without the name of the method. The place of an argument does not include the parentheses around it.

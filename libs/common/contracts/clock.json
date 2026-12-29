@@ -1,0 +1,13 @@
+{
+    "now": {
+        "inputs": [{"name": "real", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "int64",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Only the target can observe the realtime or monotonic clock.",
+        "behavior": "Return signed nanoseconds since the Unix epoch for real time or since a stable monotonic origin otherwise. Reject overflow.",
+        "demand": "common/src/date/zone.ts#now"
+    }
+}

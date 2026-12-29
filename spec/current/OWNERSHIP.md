@@ -9,7 +9,7 @@ garbage collector.
 ## Values and identity
 
 ```ts
-class Point implements ImplicitlyCopyable {
+class Point implements Copy {
     x: int32;
     constructor(x: int32) { this.x = x; }
 }
@@ -34,16 +34,15 @@ cannot use `camera` afterward. Identity survives transfer. `@reference` means
 single ownership of a distinct object, **not** implicit aliasing, shared
 mutation, address pinning or a copy capability. Construction uses `new` in
 either case. A reference owner cannot be implicitly duplicated or copied;
-place the owner in `Shared<T>` when several owners of one object are intended.
+place the owner in `Rc<T>` or `Arc<T>` when several owners of one object are intended.
 A movable owner cannot store a loan whose backing is within that owner, even in a different field. A loan obtained through a field may refer to independent storage outside the owner. Check actual backing, including indirect stores. External address stability requires an explicit binding guarantee.
 
 ### Capabilities
 
 | Capability | Meaning | Admission |
 | --- | --- | --- |
-| `Movable` | Transfer the sole responsibility. | Default for ordinary owned values. Not authority to move a referent out of a loan or a scoped guard. |
-| `Copyable` | `copy(x)` can construct an independent value; implies movable. | Opt-in for a value class, verified recursively. A standard shared handle explicitly copies ownership of the same payload. |
-| `ImplicitlyCopyable` | Ordinary value binding can copy. Implies both above. | Explicit opt-in for value classes with only implicitly copyable components, no exclusive loan, observable copy or cleanup, or outstanding obligation. Scalars qualify. |
+| `Clone` | `x.clone()` produces another owner. | Structural proof or a verified [explicit hook](lld/26-public-contracts.md#3-explicit-copy). |
+| `Copy` | Binding may duplicate without a call. Implies Clone. | Explicit opt-in with only Copy components, no exclusive loan, observable copy or cleanup, or outstanding obligation. Scalars qualify. |
 | `Plain` | Every bit pattern represents a valid value, including in device or unfilled storage. | Numbers, records and fixed arrays of plain components. A value class also needs an explicit claim and no identity, loans or cleanup. |
 
 `Plain` is independent of the transfer capabilities. It grants no copy operation.
@@ -85,7 +84,7 @@ have their actual inventoried operations, never a guessed capability.
 | --- | --- | --- |
 | `p: T` | Shared read access; no transfer. | [A copy](#inputs-that-are-copied) if `T` is copied implicitly, otherwise a readable place or temporary valid for the call. |
 | `p: mut<T>` | Exclusive access, may modify, must leave initialized even on error. | Ordinary expression naming a writable place. No extra marker or implicit copy. |
-| `p: owned<T>` | A new mutable owner. | Fresh owned value, implicit copy when allowed, `move(place)` or `copy(place)`. |
+| `p: owned<T>` | A new mutable owner. | Fresh owned value, implicit copy when allowed, `move(place)` or `place.clone()`. |
 | Result `T` | Caller owns the result. | Callee must produce it by the same ownership rules. |
 | Result `borrow<T>` / `mut<T>` | Caller borrows declared storage. | Callee returns a compatible place, not an owned copy. |
 
@@ -102,7 +101,7 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   an owner regardless of spelling. A mutable parameter can replace the
   whole initialized referent but cannot leave an empty slot. A receiver
   already undergoing [destruction](RESOURCES.md) has restricted access.
-- `move` consumes a live owned place, even for a scalar. `copy` requires a
+- `move` consumes a live owned place, even for a scalar. `clone` requires a
   readable source and the capability. Passing a bare named nonimplicit
   owner to an owned position is an error; returning it also requires
   `move`. A fresh temporary taken directly incurs no extra copy. Reassignment
@@ -115,7 +114,7 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   part, and what has no name is released at the end of the declaration.
   A `const` binding to an exclusive result permits only read use through
   that name; it does not duplicate or downgrade the underlying exclusivity.
-  Use `let` for mutable access. Explicit `copy(...)` makes an owned value if
+  Use `let` for mutable access. Explicit `....clone()` makes an owned value if
   allowed. In a value destination, a readable ordinary place may supply
   an implicit copy; an exclusive result is never silently copied to end a
   conflict. A named local declared `borrow<T>` or `mut<T>` binds a place;
@@ -161,7 +160,7 @@ let c = new Counter();
 c.add(c.n);      // k is a copy of c.n
 ```
 
-An input `x: T` gets a copy if `T` is `ImplicitlyCopyable`: a number, a
+An input `x: T` gets a copy if `T` is `Copy`: a number, a
 `boolean`, a text, a record or a union of such types, a class that declares it.
 Every other input is lent.
 
@@ -441,6 +440,28 @@ class Pair<A, B> {
 
 With one input there is only one answer, and no name is needed.
 
+### No source
+
+`origins<T, never>` says that a value holds no loan at all. It stands at a
+result or at a field, for one input or several:
+
+```ts
+function log(name: string): origins<() => string, never> { return () => "ready"; }
+
+class Reader {
+    readonly state: origins<State, never>;
+    constructor(path: string, mode: string) { this.state = new State(); }
+}
+```
+
+- Nothing is inferred. Without `never` the rules above apply, also if a body
+  uses none of its inputs.
+- Every returned value, and every value that is stored in the field, at the
+  start or later, may hold no loan. Otherwise it is `ORIGIN02` at that value.
+  This includes what a closure captures and what a type argument brings.
+- `never` stands alone. `origins<T, a | never>` is `ORIGIN01`.
+- `borrow<T, never>` and `mut<T, never>` are `ORIGIN01`: a loan has a source.
+
 Forwarding an owned `StereoView` as a `StereoView` preserves each
 corresponding field. Both may name the same input. Rebuilding its left
 field from the input's right field violates that promise, including after
@@ -514,7 +535,20 @@ remain live through their last use in the outer scope. A moved snapshot
 can survive the block that created it. Its own borrowed parts still obey
 their individual lifetimes, including any use by cleanup.
 
-Function values are repeatable. Every invocation must leave captured state
+A `once<F>` value owns one right to invoke a function of type `F`.
+Consuming it to call or forward it uses ordinary move rules. A second call
+is a use after move, even when the first call failed. A loan grants no
+right to consume it. Dropping an uncalled value releases every owned
+capture once. This makes zero calls legal. An explicitly finishable
+capture is still forbidden because the owner may never invoke the function.
+
+For a literal checked against an owned `once` callable, take the captures at
+creation as for `move(arrow)`. On invocation they belong to the body. It
+can leave them consumed and releases the remainder on each exit. Converting
+an existing repeatable function to `once` consumes the function value and
+preserves its environment and loans. It cannot extend a lifetime.
+
+Ordinary function values are repeatable. Every invocation must leave captured state
 initialized on success and on escaping failure. For example, after
 moving a field out of an owned capture, restore it even if a later call
 throws. A restoring `finally` can do this before the error escapes.
@@ -526,8 +560,7 @@ supplier under its own requirement. A reader in one arm does not
 weaken the writer in the other arm or itself require mutable storage.
 A shared function input or ordinary exported arrow type promises read-call
 access; do not erase a stronger invocation requirement into it. Do not
-transfer a capture out on invocation and leave it consumed. No untracked
-once-only callbacks or explicit-completion payloads in a discardable closure.
+transfer a capture out on invocation and leave it consumed. No explicit-completion payloads are allowed in a discardable closure.
 An explicitly moved capture cannot avoid the loan checks by becoming a
 member of an environment. A move *inside* the arrow body is an invocation
 effect, never an instruction to run it early.

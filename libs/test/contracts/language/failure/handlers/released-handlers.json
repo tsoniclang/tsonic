@@ -1,0 +1,26 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a cleanup method that cannot fail makes nothing fail",
+      "cases": [
+        {
+          "name": "the-nonfailing-hook-leaves-the-ticket-for-its-owner",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

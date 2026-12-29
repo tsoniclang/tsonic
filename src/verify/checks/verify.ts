@@ -1,4 +1,3 @@
-import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -30,7 +29,6 @@ import { solveComparisons } from "../places/overlap.js";
 import { checkComparisons, requestComparisons } from "./scan.js";
 import { Facts as FlowFacts } from "../../flow/facts.js";
 import { planPublication, Publication } from "../releases/publish.js";
-import { Routes } from "../releases/routes.js";
 import { fillPrefixes } from "../places/prefixes.js";
 import { lends } from "../obligations/quiet.js";
 import { crossed } from "../releases/retention.js";
@@ -39,7 +37,7 @@ import type { Subject } from "../state/subjects.js";
 import { Suppliers } from "../effects/suppliers.js";
 import type { Support } from "../state/supports.js";
 import { type Mark, Survivors, Suspension, waits } from "../releases/suspension.js";
-import { Reading, relate } from "../obligations/threads.js";
+import { relate } from "../obligations/threads.js";
 
 function sameSpan(left: Span | null, right: Span | null): boolean {
     if (left === null || right === null) return left === null && right === null;
@@ -145,7 +143,7 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     if (conditions === null) return null;
     const suppliers = new Suppliers(course.body.rows, fillers);
     let fallible = new Fallible(course, suppliers);
-    let rule = new Ownership(course, fallible, conditions, fillers);
+    let rule = new Ownership(course, fallible, conditions, fillers, handover.request);
     let walk = new Forward<Subject, State>(course.body, conditions, true);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
@@ -156,6 +154,7 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     let held = move(walk.facts);
     walk.facts = move(spent);
     rule.records.points = move(walk).takePoints();
+    if (facts.fails && !course.effects.contained(bodyOf(handover.owner))) facts.paths = rule.escapes.paths(rule.records.points, rule.fallible.reasons);
     requestComparisons(course, rule.records);
     solveComparisons(course, rule.records);
     checkComparisons(course, rule.records);
@@ -164,20 +163,17 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     const survivors = checkSuspensions(course, rule, suppliers, reports);
     if (survivors === null) return null;
     crossed(handover, rule.records);
-    relate(handover.threads, handover.owner, rule.records, outcomes, new Reading(course, suppliers));
-    const error = new Id<Slot>(course.body.slotCount());
+    relate(handover.threads, handover.owner, rule.records, outcomes, course);
     const work = planPublication(rule.records, held, reports);
     if (work === null) return null;
-    let routes = new Routes(rule.records, error, facts);
-    routes.build(facts, outcomes);
-    let publisher = new Publication(rule.records, routes, move(work), facts, rule.fallible);
-    publisher.run(survivors, handover.uses, outcomes);
+    let publisher = new Publication(rule.records, move(work), facts, rule.fallible, handover.uses);
+    const needsError = publisher.run(survivors, outcomes);
     const none = createList<Slot>();
     const homes = move(publisher.homes);
     publisher.homes = move(none);
     const places = move(publisher).finish();
     facts.ends = move(fallible).takeEnds();
-    return new Published(routes.needsError, move(places), move(homes));
+    return new Published(needsError, move(places), move(homes));
 }
 
 function addPlaces(body: mut<Body>, places: List<NewPlace>): void {

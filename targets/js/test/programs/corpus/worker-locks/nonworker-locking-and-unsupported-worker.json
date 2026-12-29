@@ -1,0 +1,96 @@
+{
+  "rule": "JS 2 §9 and 5. Use a shared lock only for an exposed transferable payload",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "\n\n    export function create(n: int32): Mutex<int32> { return new Mutex<int32>(n); }\n    export function flag(): Atomic<int32> { return new Atomic<int32>(0); }\n    export function mark(a: Atomic<int32>, n: int32): void { a.store(n); }\n    export function observe(a: Atomic<int32>): int32 { return a.load(); }\n    export function hold(m: Mutex<int32>, gate: Atomic<int32>): int32 {\n        using guard = m.lock();\n        guard.value += 1;\n        while (gate.load() === 0) {}\n        return guard.value;\n    }\n    export function update(m: Mutex<int32>, d: int32): int32 {\n        using guard = m.lock();\n        guard.value += 1;\n        return guard.value / d;\n    }\n    export function pair(a: Mutex<int32>, b: Mutex<int32>): int32 {\n        using first = a.lock();\n        using second = b.lock();\n        return first.value + second.value;\n    }\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"create\",\"flag\",\"mark\",\"observe\",\"hold\",\"update\",\"pair\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [],
+  "expected": {
+    "result": "accepted",
+    "runs": [],
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "types": "module0.d.ts",
+          "name": "create",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "types": "module0.d.ts",
+          "name": "flag",
+          "parameters": [],
+          "result": "Direct",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "types": "module0.d.ts",
+          "name": "mark",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "types": "module0.d.ts",
+          "name": "observe",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "types": "module0.d.ts",
+          "name": "hold",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "types": "module0.d.ts",
+          "name": "update",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "types": "module0.d.ts",
+          "name": "pair",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    }
+  }
+}

@@ -8,16 +8,24 @@ export function outcome(project) {
     return answer.accepted ? "accepted" : answer.refused ? answer.refused.map(row => row.code) : JSON.stringify(answer);
 }
 
-// `right` is null if the language refuses the program with every value. The result is the number of pairs.
+// A pair of two valid programs names the extra control explicitly. Otherwise
+// `right` can be null when no value makes the first program valid.
 export function check(programs, project) {
     const failed = [];
     let count = 0;
-    for (const { name, code, more = false, wrong, right } of programs) {
+    for (const { name, code, more = false, wrong, right, control } of programs) {
         count += 1;
-        const first = outcome(project(wrong));
-        // With `more` other findings can follow from the first one.
-        const refused = Array.isArray(first) && first[0] === code && (more || first.length === 1);
-        if (!refused) failed.push(`${name}: the wrong program is ${first}`);
+        if (control !== undefined) {
+            assert.equal(wrong, undefined);
+            assert.equal(code, undefined);
+            const first = outcome(project(control));
+            if (first !== "accepted") failed.push(`${name}: the control is ${first}`);
+        } else {
+            const first = outcome(project(wrong));
+            // With `more` other findings can follow from the first one.
+            const refused = Array.isArray(first) && first[0] === code && (more || first.length === 1);
+            if (!refused) failed.push(`${name}: the wrong program is ${first}`);
+        }
         const second = right === null ? "accepted" : outcome(project(right));
         if (second !== "accepted") failed.push(`${name}: the right program is ${second}`);
     }
@@ -69,10 +77,14 @@ export function compare(programs, project) {
 export function cover(programs, project) {
     const failed = [];
     let count = 0, refused = 0;
-    for (const { name, exact, slot, named } of programs) {
+    for (const { name, exact, slot, named, refused: expected } of programs) {
         count += 1;
         const first = outcome(project(slot)), second = outcome(project(named));
-        if (typeof first === "string" && first !== "accepted" || typeof second === "string" && second !== "accepted") failed.push(`${name}: ${first} / ${second}`);
+        if (typeof first === "string" && first !== "accepted" || typeof second === "string" && second !== "accepted") {
+            failed.push(`${name}: ${first} / ${second}`);
+            continue;
+        }
+        if ((second !== "accepted") !== expected) failed.push(`${name}: names give ${second}, expected refusal ${expected}`);
         if (second !== "accepted") refused += 1;
         const right = exact ? String(first) === String(second) : second === "accepted" || second.every(code => first.includes(code));
         if (!right) failed.push(`${name}: with a slot it is ${first}, with names it is ${second}`);

@@ -47,12 +47,14 @@ export function total(): int32 {
 A TypeScript price and count may both use `number`. In Tsonic, choose the size of each whole number and decide which quantities need fractions. A count and a price in cents can use `uint32` when both are nonnegative and fit in 32 bits.
 
 ```ts {file="ticket.ts" call="total(3, 125)" gives="375"}
+import { multiply } from "common:checked";
+
 export function total(count: uint32, price: uint32): uint32 {
-    return checked(count * price);
+    return multiply(count, price);
 }
 ```
 
-The `checked` expression raises an error on overflow. Without it whole-number arithmetic wraps at the type's width. Integer division drops the fractional part. To keep a fraction, [convert](../basics/conversions.md) the numbers before dividing.
+The `multiply` function reports overflow. Ordinary multiplication wraps at the type’s width. Integer division drops the fractional part. To keep a fraction, [convert](../basics/conversions.md) the numbers before dividing.
 
 ```ts {file="ticket.ts" call="mean(375, 2)" gives="187.5"}
 export function mean(total: uint32, count: uint32): float64 {
@@ -69,17 +71,17 @@ These ten common forms show where Tsonic expects a different choice. The [comple
 | `a == b` | `a === b` | [Booleans and comparisons](../basics/comparisons.md) |
 | `a!` | `a ?? 0` supplies a number | [Missing values](../basics/absence.md) |
 | `a?.b` | `a === null ? null : a.b` | [Missing values](../basics/absence.md) |
-| `text[0]` | Read `text.start.code` and use `string.fromCode` for the first character as text. | [Characters and positions](../basics/characters.md#step-through-the-text) |
+| `text[0]` | Read `text.start().code()` and use `fromCode` for the first character as text. | [Characters and positions](../basics/characters.md#step-through-the-text) |
 | `if (count)` | `if (count > 0)` for a positive count | [Booleans and comparisons](../basics/comparisons.md) |
 | `any` | Use a union of the permitted types. | [Unions and narrowing](../types/unions.md) |
 | `fee(price?: number)` | Accept `int32` or `null` and pass `null` explicitly. | [Missing values](../basics/absence.md) |
-| `Promise<number>` | `Task<int32>`. The compiler accepts `Promise<T>` as the same type. | [Async functions and tasks](../concurrency/async.md) |
-| `a.push(5)` | `a.add(5)` | [Lists](../collections/lists.md) |
+| `Promise<number>` | `Task<int32>`. Use `Task` for asynchronous results. | [Async functions and tasks](../concurrency/async.md) |
+| `a.push(5)` | `a.push(5)` | [Lists](../collections/lists.md) |
 | `a.map(convert)` | Build a new list in a loop. | [Map, filter, reduce and sort](../collections/algorithms.md) |
 
 To count characters use [characterCount](../basics/characters.md). In an expression such as `-(x ** 2)`, the parentheses make it clear that the sign applies to the whole power.
 
-The two spellings `null` and `undefined` represent the same missing value. A test for absence leaves zero, false and the empty string alone. Decide explicitly what the program should do if there is no value.
+Write `null` for a missing value. The JavaScript declaration reader translates foreign `undefined` to `null`. A test for absence leaves zero, false and the empty string alone. Decide explicitly what the program should do if there is no value.
 
 ```ts {file="delivery.ts" refused="SYN03"}
 type Address = { street: string };
@@ -120,8 +122,8 @@ A `const` protects the elements too. Use `let` if the program will add to a list
 export function orders(): string {
     const first: int32[] = [5, 7];
     let current = [...first];
-    current.add(9);
-    return `${first.count} original, ${current.count} now`;
+    current.push(9);
+    return `${first.len()} original, ${current.len()} now`;
 }
 ```
 
@@ -133,14 +135,14 @@ This queue receives a list from its caller. Each use of `serve` borrows the queu
 
 ```ts {file="waiting.ts" call="queue()" gives='"Served Ana, waiting Lee and Kim"'}
 function serve(names: mut<string[]>): string | null {
-    if (names.count === 0) {
+    if (names.len() === 0) {
         return null;
     }
     return names.remove(0);
 }
 
 function collect(names: owned<string[]>): string {
-    if (names.count === 0) {
+    if (names.len() === 0) {
         return "nobody";
     }
     return names.join(" and ");

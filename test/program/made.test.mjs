@@ -1,3 +1,4 @@
+import { addSchema, graphFiles, graphImports } from "../project/graph-schema.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient } from "./build.mjs";
@@ -7,11 +8,12 @@ before(async () => { api = await compileClient("test/program/ownership/loans.tso
 
 function check(source, depth = 128, definitions = null) {
     const project = api.createProject(false);
+    addSchema(api, project);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, depth, 100000000, 1000);
     api.limitEvaluation(project, 100000, 128, 1000000);
-    if (definitions !== null) api.addModule(project, "app", "types.ts", Buffer.from(definitions));
-    api.addModule(project, "app", "entry.ts", Buffer.from(source));
+    if (definitions !== null) api.addModule(project, "app", "types.ts", Buffer.from(definitions + graphImports));
+    api.addModule(project, "app", "entry.ts", Buffer.from(source + graphImports + 'import { drop } from "lang:classes";'));
     api.addRoot(project, "app", "entry.ts");
     return api.checkSource(project);
 }
@@ -73,7 +75,7 @@ test("the program has the made functions, and nothing that worked them out", () 
         function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }
         type User = { name: string }; `;
     assert.deepEqual(contents(printer + "export function run(): string { return print<User>({ name: 'a' }) + print<{ title: string }>({ title: 'b' }) + print<User>({ name: 'c' }); }"),
-        { functions: ["code", "code", "print<{ name: string }>", "print<{ title: string }>", "run"], classes: [], modules: 1 });
+        { functions: ["code", "code", "print<{ name: string }>", "print<{ title: string }>", "run"], classes: [], modules: 1 + graphFiles.length });
     // Nobody calls `print`, so it has no text. A made function that nothing runs is checked and left out.
     assert.deepEqual(contents(printer + "export function run(): int32 { return 1; }").functions, ["run"]);
     assert.deepEqual(contents(printer + "function idle(): string { return print<User>({ name: 'a' }); } export function run(): int32 { return 1; }").functions, ["run"]);
@@ -110,6 +112,7 @@ test("aliases leading to syntax stay available to Tsonic imports only", () => {
     for (const type of ["TypeReference", "{ f: FunctionAst }", "TypeAst"]) {
         const { program, diagnostics } = check(`
             import type { T } from "./types.js";
+            function inspect<T>(): TypeAst { return ast<T>(); }
             export type Local = ${type};
             export { T as Public } from "./types.js";
             export type Plain = int32;

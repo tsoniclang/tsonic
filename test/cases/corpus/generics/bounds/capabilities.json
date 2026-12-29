@@ -10,7 +10,7 @@
         },
         {
           "name": "opt-authorizes-real-value-copy-3",
-          "refused": [{ "code": "BODY04", "at": "original", "start": 136, "end": 144, "related": [{ "at": "original", "start": 104, "end": 112 }] }]
+          "refused": [{ "code": "BODY04", "at": "original", "start": 133, "end": 141, "related": [{ "at": "original", "start": 101, "end": 109 }] }]
         },
         { "name": "change-of-a-copy", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] }
       ]
@@ -19,19 +19,15 @@
       "rule": "explicit copy retains its core operation, signature, single read and exact result",
       "cases": [
         { "name": "explicit-copy-retains-core-operation-1", "accepted": true },
-        {
+          {
           "name": "explicit-copy-retains-core-operation-2",
-          "refused": [{ "code": "BODY04", "at": "item", "start": 112, "end": 116, "related": [{ "at": "item:Point", "start": 87, "end": 97 }] }]
+          "refused": [{ "code": "BODY04", "at": "item", "start": 109, "end": 113, "related": [{ "at": "item:Point", "start": 84, "end": 94 }] }]
         },
-        {
+          {
           "name": "explicit-copy-retains-core-operation-3",
-          "refused": [{ "code": "CAP04", "at": "item", "start": 99, "end": 103, "related": [{ "at": "(copy)", "start": 92, "end": 98 }] }]
+          "refused": [{ "code": "CAP04", "at": "item", "start": 96, "end": 100, "related": [{ "at": "clone", "start": 101, "end": 106 }] }]
         },
-        {
-          "name": "explicit-copy-retains-core-operation-4",
-          "refused": [{ "code": "CALL02", "at": "copy()", "start": 112, "end": 118, "related": [{ "at": "copy", "start": 112, "end": 116 }] }]
-        },
-        { "name": "change-of-an-explicit-copy", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] }
+          { "name": "change-of-an-explicit-copy", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] }
       ]
     },
     {
@@ -44,11 +40,11 @@
         },
         {
           "name": "only-actual-type-value-bindings-2",
-          "refused": [{ "code": "CAP01", "at": "ImplicitlyCopyable", "start": 48, "end": 66, "related": [{ "at": "class ImplicitlyCopyable{}", "start": 0, "end": 26 }] }]
+          "refused": [{ "code": "CAP01", "at": "Copy", "start": 34, "end": 38, "related": [{ "at": "class Copy{}", "start": 0, "end": 12 }] }]
         },
         {
           "name": "only-actual-type-value-bindings-3",
-          "refused": [{ "code": "CAP01", "at": "Copyable", "start": 43, "end": 51, "related": [{ "at": "type Copyable=string;", "start": 0, "end": 21 }] }]
+          "refused": [{ "code": "CAP01", "at": "Clone", "start": 40, "end": 45, "related": [{ "at": "type Clone=string;", "start": 0, "end": 18 }] }]
         },
         { "name": "only-actual-type-value-bindings-4", "accepted": true },
         { "name": "own-function-with-the-name-copy", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] }
@@ -58,27 +54,27 @@
       "rule": "claims require every actual field, but not phantom arguments, and work across declaration order",
       "cases": [
         { "name": "claims-require-actual-field-but-1", "accepted": true },
-        { "name": "claims-require-actual-field-but-2", "accepted": true },
-        {
+          { "name": "claims-require-actual-field-but-2", "accepted": true },
+          {
           "name": "claims-require-actual-field-but-3",
-          "refused": [{ "code": "CAP03", "at": "Part|null", "start": 64, "end": 73, "related": [{ "at": "ImplicitlyCopyable", "start": 23, "end": 41 }] }]
+          "refused": [{ "code": "CAP03", "at": "Part|null", "start": 50, "end": 59, "related": [{ "at": "Copy", "start": 23, "end": 27 }] }]
         },
-        { "name": "claims-require-actual-field-but-4", "accepted": true },
-        { "name": "claims-require-actual-field-but-5", "accepted": true },
-        {
+          { "name": "claims-require-actual-field-but-4", "accepted": true },
+          { "name": "claims-require-actual-field-but-5", "accepted": true },
+          {
           "name": "claims-require-actual-field-but-6",
-          "refused": [{ "code": "CAP03", "at": "T|null", "start": 41, "end": 47, "related": [{ "at": "Copyable", "start": 27, "end": 35 }] }]
+          "refused": [{ "code": "CAP03", "at": "T|null", "start": 38, "end": 44, "related": [{ "at": "Clone", "start": 27, "end": 32 }] }]
         },
-        {
+          {
           "name": "claims-require-actual-field-but-7",
-          "refused": [{ "code": "CAP02", "at": "Copyable", "start": 33, "end": 41, "related": [{ "at": "@reference", "start": 0, "end": 10 }] }]
+          "refused": [{ "code": "CAP02", "at": "Clone", "start": 33, "end": 38, "related": [{ "at": "@reference", "start": 0, "end": 10 }] }]
         },
-        {
+          {
           "name": "claims-require-actual-field-but-8",
-          "refused": [{ "code": "CAP04", "at": "x", "start": 69, "end": 70, "related": [{ "at": "copy", "start": 64, "end": 68 }] }]
+          "refused": [{ "code": "CAP04", "at": "x", "start": 45, "end": 46, "related": [{ "at": "clone", "start": 47, "end": 52 }] }]
         },
-        { "name": "claims-require-actual-field-but-9", "refused": [{ "code": "CAP01", "at": "Copyable", "start": 23, "end": 31 }] },
-        {
+          { "name": "claims-require-actual-field-but-9", "refused": [{ "code": "CAP01", "at": "Clone", "start": 23, "end": 28 }] },
+          {
           "name": "claims-actual-field-phantom-output", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [3], "gives": 6 }, { "call": "run", "with": [0], "gives": 20 }]
         }
@@ -88,18 +84,18 @@
       "rule": "opt-in is canonical, order-independent and never authorizes copying a noncopyable alternative",
       "cases": [
         { "name": "opt-canonical-order-independent-never-1", "accepted": true },
-        { "name": "opt-canonical-order-independent-never-2", "accepted": true },
-        {
+          { "name": "opt-canonical-order-independent-never-2", "accepted": true },
+          {
           "name": "opt-canonical-order-independent-never-3",
-          "refused": [{ "code": "BIND01", "at": "Copyable", "start": 32, "end": 40, "related": [{ "at": "Copyable", "start": 23, "end": 31 }] }]
+          "refused": [{ "code": "BIND01", "at": "Clone", "start": 29, "end": 34, "related": [{ "at": "Clone", "start": 23, "end": 28 }] }]
         },
-        {
+          {
           "name": "opt-canonical-order-independent-never-4",
-          "refused": [{ "code": "CAP04", "at": "x", "start": 141, "end": 142, "related": [{ "at": "copy", "start": 136, "end": 140 }] }]
+          "refused": [{ "code": "CAP04", "at": "x", "start": 122, "end": 123, "related": [{ "at": "clone", "start": 124, "end": 129 }] }]
         },
-        { "name": "opt-canonical-order-independent-never-5", "refused": [{ "code": "SYN03", "at": "{", "start": 23, "end": 24 }] },
-        { "name": "opt-canonical-order-independent-never-6", "refused": [{ "code": "SYN03", "at": "implements", "start": 26, "end": 36 }] },
-        {
+          { "name": "opt-canonical-order-independent-never-5", "refused": [{ "code": "SYN03", "at": "{", "start": 23, "end": 24 }] },
+          { "name": "opt-canonical-order-independent-never-6", "refused": [{ "code": "SYN03", "at": "implements", "start": 26, "end": 36 }] },
+          {
           "name": "opt-in-canonical-order-output", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [3], "gives": 34 }, { "call": "run", "with": [-4], "gives": 45 }]
         }
@@ -110,7 +106,7 @@
       "cases": [
         {
           "name": "scalar-copy-keeps-constant-bits-1",
-          "refused": [{ "code": "NUM04", "at": "copy(width)", "start": 67, "end": 78, "related": [{ "at": "n", "start": 63, "end": 64 }] }]
+          "refused": [{ "code": "NUM04", "at": "width.clone()", "start": 67, "end": 80, "related": [{ "at": "n", "start": 63, "end": 64 }] }]
         },
         { "name": "scalar-copy-keeps-constant-bits-2", "accepted": true },
         {
@@ -129,7 +125,7 @@
         { "name": "read-uses-implicit-receiver-field-1", "accepted": true },
         {
           "name": "read-uses-implicit-receiver-field-2",
-          "refused": [{ "code": "BODY04", "at": "this", "start": 113, "end": 117, "related": [{ "at": "Picture", "start": 6, "end": 13 }] }]
+          "refused": [{ "code": "BODY04", "at": "this", "start": 110, "end": 114, "related": [{ "at": "Picture", "start": 6, "end": 13 }] }]
         },
         {
           "name": "read-implicit-copy-distinct-output", "library": true, "accepted": ["run"],
@@ -142,17 +138,17 @@
       "cases": [
         {
           "name": "recursive-stored-claims-cannot-justify-1",
-          "refused": [{ "code": "SIG06", "at": "Link|null", "start": 36, "end": 45, "related": [{ "at": "Link", "start": 6, "end": 10 }] }]
+          "refused": [{ "code": "SIG06", "at": "Link|null", "start": 33, "end": 42, "related": [{ "at": "Link", "start": 6, "end": 10 }] }]
         },
         {
           "name": "recursive-stored-claims-cannot-justify-2",
           "source": {
             "parts": [
               {
-                "repeat": "class Wrap{399-i} implements ImplicitlyCopyable{left:Wrap{398-i}|null;right:Wrap{398-i}|null;constructor(){this.left=null;this.right=null;}}",
+                "repeat": "class Wrap{399-i} implements Copy{left:Wrap{398-i}|null;right:Wrap{398-i}|null;constructor(){this.left=null;this.right=null;}}",
                 "times": 399
               },
-              "class Wrap0 implements ImplicitlyCopyable{left:Leaf|null;right:Leaf|null;constructor(){this.left=null;this.right=null;}}class Leaf implements ImplicitlyCopyable{}export function main(): void {}"
+              "class Wrap0 implements Copy{left:Leaf|null;right:Leaf|null;constructor(){this.left=null;this.right=null;}}class Leaf implements Copy{}export function main(): void {}"
             ]
           },
           "accepted": true
@@ -162,21 +158,21 @@
           "source": {
             "parts": [
               {
-                "repeat": "class Wrap{399-i} implements ImplicitlyCopyable{left:Wrap{398-i}|null;right:Wrap{398-i}|null;constructor(){this.left=null;this.right=null;}}",
+                "repeat": "class Wrap{399-i} implements Copy{left:Wrap{398-i}|null;right:Wrap{398-i}|null;constructor(){this.left=null;this.right=null;}}",
                 "times": 399
               },
-              "class Wrap0 implements ImplicitlyCopyable{left:Leaf|null;right:Leaf|null;constructor(){this.left=null;this.right=null;}}class Leaf implements Copyable{}export function main(): void {}"
+              "class Wrap0 implements Copy{left:Leaf|null;right:Leaf|null;constructor(){this.left=null;this.right=null;}}class Leaf implements Clone{}export function main(): void {}"
             ]
           },
-          "refused": [{ "code": "CAP03", "at": "Leaf|null", "start": 50791, "end": 50800, "related": [{ "at": "ImplicitlyCopyable", "start": 50767, "end": 50785 }] }, { "code": "CAP03", "at": "Leaf|null", "start": 50807, "end": 50816, "related": [{ "at": "ImplicitlyCopyable", "start": 50767, "end": 50785 }] }]
+          "refused": [{ "code": "CAP03", "at": "Leaf|null", "start": 45191, "end": 45200, "related": [{ "at": "Copy", "start": 45181, "end": 45185 }] }, { "code": "CAP03", "at": "Leaf|null", "start": 45207, "end": 45216, "related": [{ "at": "Copy", "start": 45181, "end": 45185 }] }]
         },
         {
           "name": "recursive-stored-claims-cannot-justify-4",
           "source": {
             "parts": [
-              "class Leaf implements ImplicitlyCopyable{}class Wrap0 implements ImplicitlyCopyable{left:Leaf|null;right:Leaf",
+              "class Leaf implements Copy{}class Wrap0 implements Copy{left:Leaf|null;right:Leaf",
               {
-                "repeat": "|null;constructor(){this.left=null;this.right=null;}}class Wrap{i+1} implements ImplicitlyCopyable{left:Wrap{i}|null;right:Wrap{i}",
+                "repeat": "|null;constructor(){this.left=null;this.right=null;}}class Wrap{i+1} implements Copy{left:Wrap{i}|null;right:Wrap{i}",
                 "times": 399
               },
               "|null;constructor(){this.left=null;this.right=null;}}export function main(): void {}"
@@ -191,10 +187,10 @@
       ]
     },
     {
-      "rule": "A class with a drop hook cannot claim Copyable",
+      "rule": "A class with a drop hook cannot claim Clone",
       "cases": [{
         "name": "copyable-class-with-drop-receiver",
-        "refused": [{ "code": "CAP02", "at": "Copyable", "start": 19, "end": 27, "related": [{ "at": "@drop", "start": 30, "end": 35 }] }]
+        "refused": [{ "code": "CAP02", "at": "Clone", "start": 19, "end": 24, "related": [{ "at": "@drop", "start": 27, "end": 32 }] }]
       }]
     }
   ]

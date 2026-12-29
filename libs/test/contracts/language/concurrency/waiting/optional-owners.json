@@ -1,0 +1,208 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An optional kept over a wait ends once on close or after its last read on resumption",
+      "cases": [
+        {
+          "name": "optional-text-across-yield",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false,
+                true,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 71,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false,
+                false,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                true,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 11,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                false,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 11,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "optional-position-across-yield",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false,
+                true,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 71,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false,
+                false,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                true,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 11,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                false,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 11,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "optional-shared-across-yield",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false,
+                true,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 72,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false,
+                false,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                true,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 12,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                false,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 11,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "optional-list-across-yield",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false,
+                true,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 73,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false,
+                false,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                true,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 13,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                false,
+                "abcccccccccccccccccccccccccccccccccccccc"
+              ],
+              "gives": 11,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

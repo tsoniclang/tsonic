@@ -11,7 +11,7 @@
         },
         {
           "name": "no-overload-for-one-type", "library": true,
-          "refused": [{ "code": "CALL03", "at": "x", "start": 155, "end": 156, "related": [{ "at": "x: int32", "start": 11, "end": 19 }] }]
+          "accepted": ["run"], "calls": [{ "call": "run", "gives": "f" }]
         }
       ]
     },

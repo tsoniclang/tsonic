@@ -1,2 +1,2 @@
 interface typefn<T> { }
-type A<F extends typefn<[Copyable]>> = int32;
+type A<F extends typefn<[Clone]>> = int32;

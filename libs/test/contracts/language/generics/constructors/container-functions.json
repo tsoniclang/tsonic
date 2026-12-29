@@ -1,0 +1,606 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the same class holds the loans of a function",
+      "cases": [
+        {
+          "name": "list-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 237,
+              "end": 244,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 140,
+                  "end": 168
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "list-through",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "through<() => int32>(move(a))",
+              "start": 303,
+              "end": 332,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 206,
+                  "end": 234
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "list-stored",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 359,
+              "end": 366,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 258,
+                  "end": 286
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "array-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 245,
+              "end": 252,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 150,
+                  "end": 178
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "array-through",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "through<() => int32>(move(a))",
+              "start": 311,
+              "end": 340,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 216,
+                  "end": 244
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "array-stored",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 367,
+              "end": 374,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 268,
+                  "end": 296
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "optional-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 240,
+              "end": 247,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 147,
+                  "end": 175
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "optional-through",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "through<() => int32>(move(a))",
+              "start": 306,
+              "end": 335,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 213,
+                  "end": 241
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "optional-stored",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 362,
+              "end": 369,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 265,
+                  "end": 293
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "union-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 240,
+              "end": 247,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 147,
+                  "end": 175
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "union-through",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "through<() => int32>(move(a))",
+              "start": 306,
+              "end": 335,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 213,
+                  "end": 241
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "union-stored",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 362,
+              "end": 369,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 265,
+                  "end": 293
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "record-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 259,
+              "end": 266,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 158,
+                  "end": 186
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "record-through",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "through<() => int32>(move(a))",
+              "start": 325,
+              "end": 354,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 224,
+                  "end": 252
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "record-stored",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 381,
+              "end": 388,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 276,
+                  "end": 304
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "map-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 308,
+              "end": 315,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 209,
+                  "end": 237
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "map-through",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "through<() => int32>(move(a))",
+              "start": 374,
+              "end": 403,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 275,
+                  "end": 303
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "map-stored",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 430,
+              "end": 437,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 327,
+                  "end": 355
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "map-two-inputs",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "Box<() => int32>",
+              "start": 226,
+              "end": 242
+            }
+          ]
+        },
+        {
+          "name": "list-of-maps-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 315,
+              "end": 322,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 213,
+                  "end": 241
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "list-of-maps-through",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "through<() => int32>(move(a))",
+              "start": 381,
+              "end": 410,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 279,
+                  "end": 307
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "list-of-maps-stored",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 437,
+              "end": 444,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 331,
+                  "end": 359
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "list-of-maps-two-inputs",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "Box<() => int32>",
+              "start": 230,
+              "end": 246
+            }
+          ]
+        },
+        {
+          "name": "class-in-a-list-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 342,
+              "end": 349,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 223,
+                  "end": 251
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "class-in-a-list-through",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "through<() => int32>(move(a))",
+              "start": 408,
+              "end": 437,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 289,
+                  "end": 317
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "class-in-a-list-stored",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 464,
+              "end": 471,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 341,
+                  "end": 369
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "alias-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 261,
+              "end": 268,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 164,
+                  "end": 192
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "alias-through",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "through<() => int32>(move(a))",
+              "start": 327,
+              "end": 356,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 230,
+                  "end": 258
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "alias-stored",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 383,
+              "end": 390,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 282,
+                  "end": 310
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "tree-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 323,
+              "end": 330,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 170,
+                  "end": 198
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "tree-through",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "through<() => int32>(move(a))",
+              "start": 389,
+              "end": 418,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 236,
+                  "end": 264
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "tree-stored",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 445,
+              "end": 452,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 288,
+                  "end": 316
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

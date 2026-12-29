@@ -1,0 +1,5 @@
+set-cookie=c=1
+set-cookie=c=2
+x-one=b
+x-two=2
+records-entities ok

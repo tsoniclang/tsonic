@@ -7,39 +7,48 @@
           "name": "enum", "library": true,
           "refused": [{ "code": "SYN06", "at": "enum", "start": 0, "end": 4, "actual": "Word", "actualSource": "enum", "production": "Declaration", "reason": "There is no enum. Use a union of classes, or constants." }]
         },
-        {
+          {
           "name": "var", "library": true,
           "refused": [{ "code": "SYN06", "at": "var", "start": 0, "end": 3, "actual": "Word", "actualSource": "var", "production": "Declaration", "reason": "Write const, or let for a place that changes." }]
         },
-        {
+          {
           "name": "default", "library": true,
           "refused": [{ "code": "SYN06", "at": "default", "start": 7, "end": 14, "actual": "Word", "actualSource": "default", "production": "Declaration", "reason": "There is no export or import without a name. Write the name in braces, as in export { name } and import { name } from." }]
         },
-        {
+          {
           "name": "namespace", "library": true,
           "refused": [{ "code": "SYN06", "at": "namespace", "start": 0, "end": 9, "actual": "Word", "actualSource": "namespace", "production": "Declaration", "reason": "There are no namespaces. Each file is a module, and import * as name gives all its names." }]
         },
-        {
+          {
           "name": "abstract", "library": true,
           "refused": [{ "code": "SYN06", "at": "abstract", "start": 0, "end": 8, "actual": "Word", "actualSource": "abstract", "production": "Declaration", "reason": "There is no inheritance. Use an interface, or a field that holds the other object." }]
         },
-        {
+          {
           "name": "let", "library": true,
           "refused": [{ "code": "SYN06", "at": "let", "start": 0, "end": 3, "actual": "Word", "actualSource": "let", "production": "Declaration", "reason": "A module has only imports, functions, classes, interfaces, types and constants. Statements belong inside a function." }]
         },
-        {
-          "name": "statement", "library": true,
-          "refused": [{ "code": "SYN06", "at": "run", "start": 0, "end": 3, "actual": "Word", "actualSource": "run", "production": "Declaration", "reason": "A module has only imports, functions, classes, interfaces, types and constants. Statements belong inside a function." }]
-        },
-        {
+          {
+            "name": "statement",
+            "library": true,
+            "refused": [
+              {
+                "code": "ATTR01",
+                "at": "run()",
+                "start": 0,
+                "end": 5,
+                "related": []
+              }
+            ]
+          },
+          {
           "name": "import-default", "library": true,
           "refused": [{ "code": "SYN06", "at": "x", "start": 7, "end": 8, "actual": "Word", "actualSource": "x", "production": "ModuleList", "reason": "There is no export or import without a name. Write the name in braces, as in export { name } and import { name } from." }]
         },
-        {
+          {
           "name": "base-class", "library": true,
           "refused": [{ "code": "SYN03", "at": "extends", "start": 8, "end": 15, "expected": "LBrace", "actual": "Word", "actualSource": "extends", "reason": "There is no inheritance. Use an interface, or a field that holds the other object." }]
         },
-        {
+          {
           "name": "base-interface", "library": true,
           "refused": [{ "code": "SYN03", "at": "extends", "start": 12, "end": 19, "expected": "LBrace", "actual": "Word", "actualSource": "extends", "reason": "An interface has no other one inside. A class names all its interfaces after implements." }]
         }

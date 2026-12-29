@@ -2,6 +2,8 @@ import { Id } from "../../base/identity/id.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
 import { ModuleConstant, Parameter } from "../../syntax/nodes/declaration.js";
 import { arrowParameterRole, catchParameterRole, loopItemRole } from "../../syntax/tokens/declaration-roles.js";
+import type { Child } from "../../syntax/nodes/children.js";
+import type { Production } from "../../syntax/nodes/production.js";
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { Part, Parts, RestPart } from "../../syntax/nodes/parts.js";
 import { patternNames } from "../../syntax/grammar/pattern-names.js";
@@ -16,26 +18,31 @@ export function partNames(syntax: Syntax, root: NodeId, names: mut<NodeList>): v
     for (let index: uint32 = 0; index < found.count(); index += 1) names.append(new Id<Node>(file.start + found.at(index)));
 }
 
-function declared(syntax: Syntax, item: NodeId, name: NodeId, single: boolean, names: mut<NodeList>): void {
-    if (hasParts(syntax, name)) partNames(syntax, name, names);
-    else if (single) names.append(item);
+// Before and after file placement a local or parameter binds its name in its parent region.
+export function localName(data: Production): Child | null {
+    if (is<Local>(data)) return data.name;
+    if (is<Uninitialized>(data)) return data.name;
+    return is<Parameter>(data) ? data.name : null;
 }
 
 // The names that this node declares in its block. The first child of each is the name itself. The table of the inputs has the
 // single names of a function.
 export function declaredNames(syntax: Syntax, item: NodeId, names: mut<NodeList>): void {
     const data = syntax.production(item);
-    if (is<Uninitialized>(data)) {
-        names.append(item);
-        return;
-    }
     // Directly in a pattern of a module.
     if (is<Part>(data) || is<RestPart>(data)) partNames(syntax, item, names);
-    if (is<Local>(data)) declared(syntax, item, data.name.of(item), true, names);
-    if (!is<Parameter>(data)) return;
-    const role = data.role;
-    const single = role.same(arrowParameterRole) || role.same(catchParameterRole) || role.same(loopItemRole);
-    declared(syntax, item, data.name.of(item), single, names);
+    const child = localName(data);
+    if (child === null) return;
+    const name = child.of(item);
+    if (hasParts(syntax, name)) {
+        partNames(syntax, name, names);
+        return;
+    }
+    if (is<Parameter>(data)) {
+        const role = data.role;
+        if (!role.same(arrowParameterRole) && !role.same(catchParameterRole) && !role.same(loopItemRole)) return;
+    }
+    names.append(item);
 }
 
 // Whether a node of a constant of a module is a part of what is evaluated: its value, or a default in its pattern.

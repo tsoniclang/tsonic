@@ -74,7 +74,7 @@ class Notices {
     all: (() => string)[];
     constructor() { this.all = []; }
     add(this: mut<this>, message: owned<() => string>): void {
-        this.all.add(move(message));
+        this.all.push(move(message));
     }
 }
 
@@ -96,7 +96,7 @@ class Notices {
     all: (() => string)[];
     constructor() { this.all = []; }
     add(this: mut<this>, message: owned<() => string>): void {
-        this.all.add(move(message));
+        this.all.push(move(message));
     }
     first(): string { return this.all[0](); }
 }

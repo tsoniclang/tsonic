@@ -1,1 +1,1 @@
-function absent():null {return undefined}export function main(): void {}
+function absent():null {return null}export function main(): void {}

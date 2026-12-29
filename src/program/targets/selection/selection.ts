@@ -1,4 +1,10 @@
-import type { Id } from "../../../base/identity/id.js";
+import type { Requirement } from "../../../core/storage/layout.js";
+import { CallScope, Invocations, type Reached } from "./invocations.js";
+import type { ExternalId } from "../../../core/storage/key.js";
+import { Driver } from "../../rows/driver.js";
+import { Graph } from "../../../base/order/graph.js";
+import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Id } from "../../../base/identity/id.js";
 import { type ImplicitlyCopyable, is, move, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
@@ -6,10 +12,18 @@ import { LoanFlow, LoanScope } from "../../loans/flow.js";
 import { BodyList } from "../../rows/body-list.js";
 import { Entry } from "../../rows/boundary.js";
 import type { Program } from "../../rows/program.js";
-import { TypeContents } from "../../types/type-contents.js";
+import { kindCallable, kindInterface } from "../../../types/domains/domains.js";
+import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import { Outside } from "../../types/outside.js";
+import { CapturePart, DeliveryPart, ImplementationPart, TypeContents } from "../../types/type-contents.js";
 import { TypeNames } from "../../types/public-names.js";
-import { type Demand, DemandIndex } from "../../rows/demand.js";
-import { collectDemand, Context, SelectedKernels } from "./demand.js";
+import type { Demand, DemandIndex } from "../../rows/demand.js";
+import { Dispatch } from "./dispatch.js";
+import { SelectedEnds } from "./ends.js";
+import { Failures } from "./failures.js";
+import { Context } from "./cycles.js";
+import { Discovery, SelectedKernels } from "./demand.js";
+
 
 export type { Entry } from "../../rows/boundary.js";
 export type { Demand, Subject, Source } from "../../rows/demand.js";
@@ -41,6 +55,42 @@ export class SelectionIssue implements ImplicitlyCopyable {
     }
 }
 
+// A hidden payload contributes only at a selected construction. A value that
+// can also arrive from outside has no such closed list of constructions.
+function duties(program: Program, bodies: BodyList, contents: TypeContents, index: DemandIndex, outside: Outside): Uint32Vector {
+    const count = program.types.count();
+    let marks = zeros(count);
+    let owners = new Graph(count);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (program.types.open(type)) continue;
+        const kind = program.types.kind(type);
+        const hidden = kind.same(kindCallable) || kind.same(kindInterface);
+        if (hidden ? outside.gives(type) : contents.directDuty(type)) marks.replace(i, 1);
+        for (let cursor = contents.first(type); cursor !== 0; cursor = contents.next(cursor)) {
+            const edge = contents.edge(cursor);
+            const path = edge.path;
+            if (!edge.owned && !is<DeliveryPart>(path)) continue;
+            if (is<CapturePart>(path) && !index.body(bodies.closure(path.closure))) continue;
+            if (is<ImplementationPart>(path) && !index.ownsDelivery(path.delivery)) continue;
+            owners.connect(edge.type.position, i);
+        }
+    }
+    owners.spread(marks);
+    return move(marks);
+}
+
+function selectedExternal(index: DemandIndex, id: ExternalId | null): ExternalId | null {
+    return id !== null && index.external(id) ? id : null;
+}
+
+function selectedDriver(roots: Driver, index: DemandIndex, bodies: BodyList, executor: Reached): Driver {
+    const start = roots.start;
+    return new Driver(start !== null && index.body(bodies.instance(start)) ? start : null,
+        executor.any() ? roots.executor : null, selectedExternal(index, roots.uncaught),
+        selectedExternal(index, roots.host), selectedExternal(index, roots.claim));
+}
+
 export class Selection {
     readonly entries: List<Entry>;
     readonly demand: List<Demand>;
@@ -48,27 +98,77 @@ export class Selection {
     readonly contents: TypeContents;
     readonly bodies: BodyList;
     readonly loans: LoanFlow;
+    readonly outside: Outside;
+    readonly dispatch: Dispatch;
+    readonly failures: Failures;
+    readonly ends: SelectedEnds;
     readonly names: TypeNames;
     readonly kernels: SelectedKernels;
     readonly attributes: List<uint32>;
+    private readonly obligations: Uint32Vector;
+
+    readonly issue: SelectionIssue | null;
+    readonly driver: Driver;
+    private readonly executor: Reached;
 
     constructor(program: Program, entries: owned<List<Entry>>) {
         const bodies = new BodyList(program);
         const contents = new TypeContents(program);
         let kernels = new SelectedKernels();
         let attributes = createList<uint32>();
-        const demand = collectDemand(new Context(program, bodies, contents), entries, kernels, attributes);
+        const context = new Context(program, bodies, contents);
+        let demand = createList<Demand>();
+        let discovery = new Discovery(demand, context);
+        discovery.roots(context, entries);
+        discovery.kernels(context, kernels);
+        let index: DemandIndex;
+        let outside: Outside;
+        let dispatch: Dispatch;
+        let executor: Reached;
+        // Keep the graph from the final round. Each additional round closes new job or launch requests.
+        while (true) {
+            index = discovery.selected(context, entries);
+            outside = new Outside(program, bodies, contents, index);
+            dispatch = new Dispatch(program, bodies, index);
+            const scope = new CallScope(bodies, contents, dispatch, outside, true);
+            const calls = new Invocations(program, scope, index, null);
+            executor = calls.executorDemand();
+            const first = discovery.jobs.count();
+            discovery.jobs.close(context, index, dispatch, executor);
+            if (discovery.admit(context, first)) continue;
+            if (!discovery.driver(context, entries, executor)) break;
+        }
+        discovery.attributes(program, attributes);
+        const reason = discovery.jobs.issue ?? discovery.requests.reason;
+        const source = discovery.requests.site;
+        this.issue = reason === null ? null : new SelectionIssue(source === null ? null : source.body, reason);
         this.attributes = move(attributes);
-        const index = new DemandIndex(program, bodies, entries, demand);
         this.demand = move(demand);
         this.names = new TypeNames(program, entries);
-        this.loans = new LoanFlow(program, new LoanScope(bodies, contents, index));
+        this.executor = move(executor);
+        this.driver = selectedDriver(program.driverRoots, index, bodies, this.executor);
+        const ends = new SelectedEnds(program, bodies, contents, dispatch, outside);
+        this.failures = new Failures(program, index, dispatch, outside, ends);
+        this.ends = move(ends);
+        this.dispatch = move(dispatch);
+        this.obligations = duties(program, bodies, contents, index, outside);
+        this.loans = new LoanFlow(program, new LoanScope(bodies, outside, index));
+        this.outside = move(outside);
         this.index = move(index);
         this.kernels = move(kernels);
         this.contents = move(contents);
         this.bodies = move(bodies);
         this.entries = move(entries);
     }
+
+    needsExecutor(body: uint32): boolean { return this.executor.body(body); }
+    needsExecutorValue(type: TypeId): boolean { return this.executor.value(type); }
+    needsExecutorRequirement(id: Id<Requirement>): boolean { return this.executor.requirement(id); }
+    needsExecutorRelease(type: TypeId): boolean { return this.executor.release(type); }
+    indirectCaller(body: uint32): boolean { return this.dispatch.indirectCaller(body); }
+    endWork(type: TypeId): boolean { return this.ends.visible(type); }
+    environmentFree(type: TypeId): boolean { return this.ends.environmentFree(type); }
+    hasDuty(type: TypeId): boolean { return this.obligations.at(type.position) !== 0; }
 }
 
 function resolve(program: Program, choice: Choice, position: uint32): Entry | SelectionIssue {
@@ -89,13 +189,13 @@ function resolve(program: Program, choice: Choice, position: uint32): Entry | Se
     return new SelectionIssue(position, "Missing");
 }
 
-export function select(program: Program, choices: List<Choice>): Selection | SelectionIssue {
+function entriesOf(program: Program, choices: List<Choice>): List<Entry> | SelectionIssue {
     let entries = createList<Entry>();
     const main = program.main;
     if (main !== null) {
         if (rowCount(choices) !== 0) return new SelectionIssue(null, "ApplicationChoices");
         const instance = program.instance(main);
-        appendRow(entries, new Entry(instance.module, instance.name, main));
+        appendRow(entries, new Entry(instance.module, instance.name, main, instance.origin));
     } else {
         if (rowCount(choices) === 0) return new SelectionIssue(null, "NoLibraryEntry");
         for (let i: uint32 = 0; i < rowCount(choices); i += 1) {
@@ -108,5 +208,13 @@ export function select(program: Program, choices: List<Choice>): Selection | Sel
             appendRow(entries, entry);
         }
     }
-    return new Selection(program, move(entries));
+    return move(entries);
+}
+
+export function select(program: Program, choices: List<Choice>): Selection | SelectionIssue {
+    const entries = entriesOf(program, choices);
+    if (is<SelectionIssue>(entries)) return entries;
+    const result = new Selection(program, move(entries));
+    const issue = result.issue;
+    return issue === null ? move(result) : issue;
 }

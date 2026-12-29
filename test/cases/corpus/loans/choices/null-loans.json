@@ -3,21 +3,7 @@
     {
       "rule": "A read loan may refer to null itself or to a real place. Its written origin applies on every return path.",
       "cases": [
-        { "name": "branch-present", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
-        { "name": "inferred-present", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
-        { "name": "conditional-present", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
-        { "name": "alias-present", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
-        { "name": "builtin-present", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
-        { "name": "branch-missing", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
-        { "name": "inferred-missing", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
-        { "name": "conditional-missing", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
-        { "name": "alias-missing", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
-        { "name": "builtin-missing", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
         { "name": "a-local-loan-of-null", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-        {
-          "name": "nothing-lent-but-its-declared-origin", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "p", "start": 233, "end": 234, "related": [{ "at": "const p=none(m);", "start": 200, "end": 216 }] }]
-        },
         {
           "name": "null-does-not-grant-write-access", "library": true,
           "refused": [{ "code": "LOAN01", "at": "null", "start": 105, "end": 109, "related": [] }]
@@ -37,10 +23,6 @@
         {
           "name": "mut-cannot-be-a-member", "library": true,
           "refused": [{ "code": "SIG08", "at": "mut<Item>", "start": 76, "end": 85, "related": [] }]
-        },
-        {
-          "name": "loan-from-a-temporary-map", "library": true,
-          "refused": [{ "code": "LOAN01", "at": "new Map<string,Item>()", "start": 88, "end": 110, "related": [] }]
         }
       ]
     },

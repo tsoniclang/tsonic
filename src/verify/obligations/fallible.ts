@@ -12,6 +12,7 @@ import { FunctionEnd, FunctionEnds } from "../../core/bodies/verified.js";
 import { Write } from "../../core/operations/transfer.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import { EndReasons } from "../effects/escapes.js";
 import type { Course } from "../effects/course.js";
 import type { Evidence } from "../state/evidence.js";
 import { ForkStep, type ListId, type ListRow, type ListStep, OwnerStep } from "../places/lists.js";
@@ -58,7 +59,7 @@ export function changing(body: Body, evidence: Evidence): IdList<TypeRow> {
         const row = body.rows.operations.at(new Id<OperationRow>(position)).operation;
         const target = is<Call>(row) ? elementUse(row.target) : null;
         let type: TypeId | null = is<Write>(row) ? body.rows.places.at(row.place).type : null;
-        if (target !== null && target.operation.effect.elements.releases) type = evidence.element(target.type);
+        if (target !== null && target.use.releases) type = evidence.element(target.type);
         if (type !== null && seen.insert(type.position, 0, 0) === null) types.append(type);
     }
     return move(types);
@@ -81,7 +82,8 @@ export class Fallible {
     private types: PairIndex;
     // One for a slot whose release cannot fail, two for one whose release can. Zero if nobody has asked.
     private slots: Uint32Vector;
-    // The same for a list.
+    // Zero for an infallible list, otherwise its shared failure premise.
+    reasons: EndReasons;
     private lists: Uint32Vector;
     // One more than the scope that is left, or zero for what a write releases, and the operation.
     private places: PairIndex;
@@ -94,6 +96,7 @@ export class Fallible {
     constructor(course: Course, suppliers: Suppliers) {
         this.course = course;
         this.ends = new FunctionEnds();
+        this.reasons = new EndReasons(course.judges());
         this.suppliers = suppliers;
         this.types = new PairIndex();
         this.places = new PairIndex();
@@ -126,17 +129,25 @@ export class Fallible {
         return result;
     }
 
+    // Close either interrupts the producer or ends an unread task result.
+    // An execution error stored instead of a value is delivered only by await.
+    private close(this: mut<Fallible>, slot: SlotId, type: TypeId): boolean {
+        if (this.course.closeMayFail(slot)) return true;
+        const result = this.course.evidence.taskResult(type);
+        return result !== null && this.type(result);
+    }
+
     // A function that is known fails if something that it owns does.
     private examine(this: mut<Fallible>, slot: SlotId): boolean {
         const row: Slot = this.course.body.rows.slots.at(slot);
         if (!row.content.owned()) return false;
-        if (this.course.evidence.delayed(row.type)) return this.course.closeMayFail(slot);
+        if (this.course.evidence.delayed(row.type)) return this.close(slot, row.type);
         if (!this.type(row.type)) return false;
         const source = this.suppliers.of(slot);
         if (source === null) return true;
         if (is<ClosureBuild>(source)) {
             if (source.captures.count !== 0 && this.capturesFail(slot, source)) return true;
-            this.ends.note(slot, new FunctionEnd(source.body));
+            this.ends.note(slot, new FunctionEnd(source.captures.count === 0 ? null : source.body));
         } else if (is<EvaluationTarget>(source) ? source.made : this.course.evidence.supplied(source) !== null) {
             this.ends.note(slot, new FunctionEnd(null));
         }
@@ -154,7 +165,7 @@ export class Fallible {
             const row: Slot = this.course.body.rows.slots.at(id);
             if (!row.content.owned() || !this.type(row.type)) continue;
             if (this.course.evidence.delayed(row.type)) {
-                if (this.course.closeMayFail(id)) return true;
+                if (this.close(id, row.type)) return true;
                 continue;
             }
             const source = this.suppliers.of(id);
@@ -178,21 +189,22 @@ export class Fallible {
 
     // Every list references earlier lists. Process each row once, including
     // shared rounds, without recursing through the comparison graph.
-    list(this: mut<Fallible>, records: Records, list: ListId): boolean {
+    list(this: mut<Fallible>, records: Records, list: ListId): uint32 {
         while (this.lists.count() <= list.position) {
             const id = new Id<ListRow>(this.lists.count());
             const row: ListRow = records.lists.at(id);
-            const after = row.rest !== null && this.lists.at(row.rest.position) === 2;
-            const fails = after || (row.step !== null && this.step(records, records.lists.step(row.step)));
-            this.lists.append(fails ? 2 : 1);
+            const after: uint32 = row.rest === null ? 0 : this.lists.at(row.rest.position);
+            const here: uint32 = row.step === null ? 0 : this.step(records, records.lists.step(row.step));
+            this.lists.append(this.reasons.either(here, after));
         }
-        return this.lists.at(list.position) === 2;
+        return this.lists.at(list.position);
     }
 
-    private step(this: mut<Fallible>, records: Records, step: ListStep): boolean {
-        if (is<ForkStep>(step)) return this.lists.at(step.first.position) === 2 || this.lists.at(step.second.position) === 2;
-        if (is<OwnerStep>(step)) return this.owner(records, step);
-        return this.type(records.body.rows.places.at(step.place).type);
+    private step(this: mut<Fallible>, records: Records, step: ListStep): uint32 {
+        if (is<ForkStep>(step)) return this.reasons.either(this.lists.at(step.first.position), this.lists.at(step.second.position));
+        if (is<OwnerStep>(step)) return this.owner(records, step) ? this.reasons.type(records.subjects.type(step.subject)) : 0;
+        const type = records.body.rows.places.at(step.place).type;
+        return this.type(type) ? this.reasons.type(type) : 0;
     }
 
     atPoint(scope: ScopeId | null, operation: OperationId, point: uint32 | null): boolean {
@@ -201,11 +213,12 @@ export class Fallible {
         return place !== null && this.points.lookup(place, point) !== null;
     }
 
-    note(this: mut<Fallible>, scope: ScopeId | null, operation: OperationId, point: uint32 | null): void {
+    note(this: mut<Fallible>, scope: ScopeId | null, operation: OperationId, point: uint32 | null, reason: uint32): void {
         if (point === null) throw new Error("Missing departure point");
         const index = this.places.count();
         const knownPlace = this.places.insert(scope === null ? 0 : scope.position + 1, operation.position, index);
         this.points.insert(knownPlace === null ? index : knownPlace, point, 0);
+        this.reasons.note(point, scope === null ? 0 : scope.position + 1, reason);
     }
 
     // The template includes cleanup during failure even though that path already carries an error.
@@ -224,7 +237,7 @@ export class Fallible {
 }
 
 // Adds the slots that a closure takes over.
-export function captured(course: Course, closure: ClosureBuild, slots: mut<IdList<Slot>>): void {
+function captured(course: Course, closure: ClosureBuild, slots: mut<IdList<Slot>>): void {
     const rows: borrow<BodyRows> = course.body.rows;
     for (let position: uint32 = 0; position < closure.captures.count; position += 1) {
         slots.append(rows.captures.at(rows.pool.at(closure.captures, position)).value);

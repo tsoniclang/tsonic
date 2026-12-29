@@ -1,0 +1,72 @@
+{
+  "rule": "JS 3 §2. Mutations reach caller storage through a base and key",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "export class Pixel {\n    red: int32;\n\n    constructor(red: int32) {\n        this.red = red;\n    }\n}\n\nfunction advance(target: mut<int32>): void {\n    target += 1;\n}\n\nexport function tick(pixel: mut<Pixel>): int32 {\n    advance(pixel.red);\n    return pixel.red;\n}\n",
+    "run1.mjs": "import \"./out/module0.mjs\";",
+    "run2.mjs": "await import(\"./out/module0.mjs\");",
+    "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const pixel = {red: 41};\n        assert.equal(api.tick([pixel], 0), 42);\n        assert.equal(pixel.red, 42);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"tick\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    },
+    {
+      "arguments": [
+        "run2.mjs"
+      ],
+      "environment": {}
+    },
+    {
+      "arguments": [
+        "run3.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "tick",
+          "parameters": [
+            "Location"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      },
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      },
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

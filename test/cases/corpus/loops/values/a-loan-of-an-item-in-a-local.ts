@@ -1,2 +1,2 @@
 class Name { text: string; constructor(text: string) { this.text = text; } }
-export function run(names: Name[], other: Name): string { for (const name of names) { const same: borrow<Name> = name; if (same.text === "a") return copy(same.text); } return copy(other.text); }
+export function run(names: Name[], other: Name): string { for (const name of names) { const same: borrow<Name> = name; if (same.text === "a") return same.text.clone(); } return other.text.clone(); }

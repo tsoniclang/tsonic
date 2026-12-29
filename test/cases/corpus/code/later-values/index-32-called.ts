@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 function size(): uint32 { return 32; }
 function pick(x: int32[32]): int32 { return x[comptime(size())]; }
 export function run(): int32 {

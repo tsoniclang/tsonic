@@ -1,0 +1,110 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Replacing a collection gives back the old collection with its entries and leaves the new collection in the variable.",
+      "cases": [
+        {
+          "name": "replace-a-whole-map",
+          "library": true,
+          "accepted": [
+            "run",
+            "direct"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 427
+            },
+            {
+              "call": "direct",
+              "gives": 427
+            }
+          ]
+        },
+        {
+          "name": "replace-a-whole-set",
+          "library": true,
+          "accepted": [
+            "run",
+            "direct"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            },
+            {
+              "call": "direct",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An absent key gives no old value. Reading a present entry preserves its union member.",
+      "cases": [
+        {
+          "name": "get-a-number-from-a-union",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "replace-an-absent-key",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "remove-from-an-empty-set",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An absent key has no old value. After removal the same key can be inserted again, and only one entry is counted.",
+      "cases": [
+        {
+          "name": "remove-and-reinsert",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

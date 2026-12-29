@@ -1,0 +1,207 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a generic class without a loan in it goes through calls, into fields and into lists",
+      "cases": [
+        {
+          "name": "map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 34
+            },
+            {
+              "call": "run",
+              "with": [
+                6
+              ],
+              "gives": 66
+            }
+          ]
+        },
+        {
+          "name": "list-of-maps",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 34
+            },
+            {
+              "call": "run",
+              "with": [
+                6
+              ],
+              "gives": 66
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a map has the loans of its values",
+      "cases": [
+        {
+          "name": "in-a-field",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 281,
+              "end": 288,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 201,
+                  "end": 229
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "in-a-list-in-a-field",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 288,
+              "end": 295,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 205,
+                  "end": 233
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-result-is-an-input",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "the-result-is-an-input-with-a-loan",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "same(move(m))",
+              "start": 319,
+              "end": 332,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 219,
+                  "end": 247
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "two-inputs-need-a-written-origin",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "Map<int32, () => int32>",
+              "start": 149,
+              "end": 172
+            }
+          ]
+        },
+        {
+          "name": "two-inputs-without-a-loan",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the applied type of a field of type F<T> says whether it holds a loan",
+      "cases": [
+        {
+          "name": "in-a-class-without-parameters-with-a-loan",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(w)",
+              "start": 374,
+              "end": 381,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 294,
+                  "end": 322
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "in-a-list-with-a-loan",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(w)",
+              "start": 365,
+              "end": 372,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 262,
+                  "end": 290
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

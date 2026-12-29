@@ -1,0 +1,74 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a function that comes back can hold what an input lends, and the statement says so",
+      "cases": [
+        {
+          "name": "text-of-a-local",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "g",
+              [
+                "lib",
+                "g"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(name: string): () => string;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      {
+                        "escapes": "result"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "later(b)",
+              "start": 135,
+              "end": 143,
+              "related": [
+                {
+                  "at": "const b = a.trim();",
+                  "start": 108,
+                  "end": 127
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

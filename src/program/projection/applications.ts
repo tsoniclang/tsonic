@@ -11,17 +11,28 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { Application, Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import { kindInterface } from "../../types/domains/domains.js";
-import { noArguments, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../../types/rows/type-rows.js";
+import type { ResultBindingId } from "../../types/rows/origins.js";
+import { ParameterList, readPassing, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
-import { slotOf, supplier } from "./deliveries.js";
+import { slotOf } from "./deliveries.js";
 import { Id } from "../../base/identity/id.js";
 import { ClosedTypes, type Quotation, type Quotes } from "../../types/formation/quotations.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 
-// Static members have no applied owner. Only constructors have an
-// applied owner and no receiver among their caller-supplied inputs.
+// A private calculation has no inputs. A structural copy reads a single value of the type it returns.
+export function generatedHeader(headers: mut<Headers>, result: TypeId, copy: ResultBindingId | null): CallableHeader {
+    let types = headers.editTypes();
+    let inputs = new ParameterList();
+    if (copy !== null) inputs.append(result, readPassing);
+    const binding = copy ?? types.ownedBinding();
+    const signature = types.callable(inputs, result, binding);
+    return new CallableHeader(signature, null, result, null, null);
+}
+
+// Static members have no applied owner. An open scalar requirement has
+// a subject but no receiver. It never constructs its subject.
 export function constructedType(target: Selected): TypeId | null {
-    return target.header.receiver === null ? target.owner : null;
+    return target.bound === null && target.header.receiver === null ? target.owner : null;
 }
 
 // `quotes` is the first arrow that the call gives to an `ast` parameter.
@@ -33,11 +44,11 @@ export function selectedKey(target: Selected, quotes: NodeId | null): InstanceKe
 export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): Specialization | null {
     let inputs = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < key.actuals.count; i += 1) inputs.append(headers.types().argument(key.actuals, i));
-    const bound = new Application(key.declaration, key.owner).bind(headers, inputs, site, reports);
-    if (bound === null || headers.types().calculation(key.declaration, 0) === null) return bound;
+    const bound = new Application(key.declaration(), key.owner).bind(headers, inputs, site, reports);
+    if (bound === null || headers.types().calculation(key.declaration(), 0) === null) return bound;
     inputs.clear();
     for (let i: uint32 = 0; ; i += 1) {
-        const term = headers.types().calculation(key.declaration, i);
+        const term = headers.types().calculation(key.declaration(), i);
         if (term === null) break;
         const value = headers.calculated(term.site, key.owner, key.actuals.domain);
         if (value === null) break;
@@ -46,13 +57,13 @@ export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, report
         inputs.append(fitted);
     }
     if (inputs.count() === 0) return bound;
-    const locals = headers.editTypes().bodyEnvironment(key.declaration, inputs);
+    const locals = headers.editTypes().bodyEnvironment(key.declaration(), inputs);
     return new Specialization(bound.enclosing, bound.callable, locals);
 }
 
 // An interface slot needs the substituted types to complete their layouts before it can finish the result.
 export function appliedHeader(bindings: Bindings, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
-    const header = headers.at(key.declaration);
+    const header = headers.at(key.declaration());
     if (!is<CallableHeader>(header)) throw new Error("Missing callable of a selected key");
     if (key.actuals.count === 0 && (key.owner === null || headers.types().argumentCount(key.owner) === 0)) return header;
     const application = bind(headers, key, site, reports);
@@ -94,7 +105,7 @@ export function project(headers: mut<Headers>, context: Specialization, key: Ins
         if (type === null) return null;
         inputs.append(type);
     }
-    const application = new Application(key.declaration, owner).bind(headers, inputs, site, reports);
+    const application = new Application(key.declaration(), owner).bind(headers, inputs, site, reports);
     if (application === null) return null;
     const place = key.quotes;
     const actuals = application.actuals();
@@ -105,7 +116,7 @@ export function project(headers: mut<Headers>, context: Specialization, key: Ins
         let types = headers.editTypes();
         types.quoted.close(owner, actuals, quotes, map);
     }
-    return new InstanceKey(key.declaration, owner, actuals, place);
+    return new InstanceKey(key.declaration(), owner, actuals, place);
 }
 
 export class Methods implements Projection {
@@ -121,15 +132,37 @@ export class Methods implements Projection {
         this.site = site;
     }
 
-    bound(target: RequirementTarget): TypeRange { return this.headers.bound(target.head).environment.actuals; }
+    bound(target: RequirementTarget): TypeRange {
+        const parameters = this.headers.scalarCalls().parameters(target.head, target.signature);
+        return parameters ?? this.headers.bound(target.head).environment.actuals;
+    }
     term(range: TypeRange, index: uint32): TypeId { return this.headers.types().argument(range, index); }
 
     apply(this: mut<Methods>, term: TypeId, reports: mut<Reports>): TypeId | null {
         return this.context.project(this.headers, term, this.site, reports);
     }
 
+    // The ordinary witness walk has already projected the parameters in
+    // declaration order. Never look up a name or rank another candidate.
+    private scalar(this: mut<Methods>, target: RequirementTarget, wanted: TypeList, reports: mut<Reports>): InstanceKey | null {
+        const domain = this.headers.editTypes().internSequence(wanted);
+        const chosen = this.headers.scalarCalls().selected(target.head, target.signature, domain);
+        const application = new InstanceKey(chosen.declaration, chosen.owner, chosen.actuals, null);
+        const key = project(this.headers, this.context, application, this.site, reports);
+        if (key === null) return null;
+        const actual = appliedHeader(this.bindings, this.headers, key, this.site, reports);
+        if (actual === null) return null;
+        const expected = this.apply(target.signature, reports);
+        if (expected === null) return null;
+        if (!actual.signature.same(expected)) throw new Error("Closed scalar signature differs from its proof");
+        return key;
+    }
+
     method(this: mut<Methods>, target: RequirementTarget, receiver: TypeId, wanted: TypeList,
         actuals: TypeList, reports: mut<Reports>): InstanceKey | SlotTarget | null {
+        if (this.headers.scalarCalls().parameters(target.head, target.signature) !== null) {
+            return this.scalar(target, wanted, reports);
+        }
         if (this.headers.types().kind(receiver).same(kindInterface)) return new SlotTarget(slotOf(this.bindings, target.requirement));
         const bound = this.headers.bound(target.head);
         const claim = this.headers.witness(receiver, bound.environment.owner, wanted, this.site, reports);
@@ -139,7 +172,6 @@ export class Methods implements Projection {
         }
         const method = this.headers.implementation(claim, target.requirement);
         if (method === null) throw new Error("Unproved interface member");
-        if (this.bindings.parent(method) === null) return supplier(this.bindings, this.headers, method, receiver, noArguments);
         const applied = new Application(method, receiver).bind(this.headers, actuals, this.site, reports);
         return applied === null ? null : new InstanceKey(method, receiver, applied.actuals(), null);
     }

@@ -1,0 +1,11 @@
+out:log value 42 % extra
+info 7 1.5
+debug 'one' 'two'
+raw
+err:warn w
+error e tail
+Trace: trace t
+Assertion failed: assert a
+Trace
+Assertion failed:
+writers ok

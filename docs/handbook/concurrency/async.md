@@ -36,10 +36,10 @@ the future on the library’s thread loop.
 
 ## Read a TypeScript task type
 
-`Task` is the name of the type. For code from TypeScript, the compiler accepts `Promise<T>` and treats it as `Task<T>` on every target. Write `Task` in new code. The alias is a type only. Using the alias as a value in `new Promise(...)` or `Promise.all(...)` gives [BIND04](../start/diagnostics.md). Use an async function and `await`. A task has no `then` method. A type argument is required. The wrong number gives SIG03.
+Write `Task<T>` for an asynchronous result. When porting TypeScript, replace `Promise<T>` in your source with `Task<T>`. The JavaScript target handles that translation in JavaScript declaration files. You can still declare your own type named `Promise`. To create a task call an async function. Use `await` to get its result.
 
 ```ts {file="typescript.ts" call="await price()" gives="80"}
-export async function price(): Promise<int32> {
+export async function price(): Task<int32> {
     return 80;
 }
 ```
@@ -59,7 +59,7 @@ export async function remaining(): Task<int32> {
 
 ```errors
 return await pending;
-             ^ BODY04 expected ImplicitlyCopyable found Task<int32> This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+             ^ BODY04 expected Copy found Task<int32> This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 ```ts {file="stock.ts" call="await remaining()" gives="17"}
@@ -116,6 +116,8 @@ export async function parcel(): Task<string> {
 A wait in the right half of an expression can keep the left half alive. An integer read before the wait is independent. Comparing [identities](../ownership/reference.md) needs the original object, so keeping a borrowed object for the comparison fails.
 
 ```ts {file="identity.ts" refused="SUSPEND03"}
+import { reference } from "lang:classes";
+
 @reference
 class Package {
     id: int32;
@@ -131,12 +133,14 @@ export async function same(item: Package): Task<boolean> {
 
 ```errors
 return item === await next();
-       ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Write owned<T> for this input. Then the function has the value itself while it waits.
+                ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Await it in a statement before, and put the result into a const.
 ```
 
 If the question is whether the label matches, read its number first. Two different objects can have the same label. For object identity, [give ownership](../ownership/ownership.md) of the input to the task instead.
 
 ```ts {file="label.ts" call="await agrees()" gives="true"}
+import { reference } from "lang:classes";
+
 @reference
 class Package {
     id: int32;

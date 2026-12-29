@@ -1,4 +1,6 @@
-import type { BuiltIn } from "../../types/builtins/operations.js";
+import { End, Transfer, Put, Slide, Storage, Take, Append, AppendOwned, Clear, Insert, ListAction, MachineTarget, Pop, Push, Remove, Resize, Swap } from "./machine.js";
+import { addElements, clearElements, type ElementUse, popElement, removeElement,
+    resizeElements, swapElements } from "../../types/builtins/operations.js";
 import type { TypeRange, TypeId } from "../../types/rows/type-rows.js";
 import type { Id } from "../../base/identity/id.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
@@ -31,18 +33,11 @@ export class ValueTarget implements ImplicitlyCopyable {
     }
 }
 
-// `type` is the type that it works on, for example `Shared<Item>`, `int32[]` or `string`. `view` is what is known of the value
-// that is replaced, or null. Only verify reads it.
-export class BuiltInTarget implements ImplicitlyCopyable {
-    readonly operation: BuiltIn;
+// Only a template asks for an explicit copy by type. The closed operation is a Copy or an ordinary Call.
+export class CopyTarget implements ImplicitlyCopyable {
     readonly type: TypeId;
-    readonly view: TypeId | null;
 
-    constructor(operation: BuiltIn, type: TypeId, view: TypeId | null) {
-        this.operation = operation;
-        this.type = type;
-        this.view = view;
-    }
+    constructor(type: TypeId) { this.type = type; }
 }
 
 // A member that a constraint promises for an open type.
@@ -76,8 +71,8 @@ export class EvaluationTarget implements ImplicitlyCopyable {
 
 // Only templates contain an open target. `instances` replaces it. That of `code` also stands in a body that runs while the
 // compiler runs, because no function is made there.
-export type OpenTarget = RequirementTarget | EvaluationTarget;
-export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | BuiltInTarget | OpenTarget;
+export type OpenTarget = RequirementTarget | EvaluationTarget | CopyTarget;
+export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | MachineTarget | OpenTarget;
 
 // What an instance or an answer still has to decide about the call: its target, or the function that its value is known to be.
 export function openTarget(target: Target): OpenTarget | null {
@@ -116,9 +111,42 @@ export class Call implements ImplicitlyCopyable {
     }
 }
 
-// The operation, if it does something with the elements of a list, or of an array or a slice. Its first input is their loan.
-export function elementUse(target: Target): BuiltInTarget | null {
-    if (!is<BuiltInTarget>(target)) return null;
-    const use = target.operation.effect.elements;
-    return use.adds || use.takes || use.releases || use.mixes ? target : null;
+// The element effects and the source or destination affected as a whole.
+export class ElementAccess implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly use: ElementUse;
+    readonly clears: boolean;
+    readonly spreads: boolean;
+
+    constructor(type: TypeId, use: ElementUse, clears: boolean, spreads: boolean) {
+        this.type = type;
+        this.use = use;
+        this.clears = clears;
+        this.spreads = spreads;
+    }
+}
+
+export function elementUse(target: Target): ElementAccess | null {
+    if (!is<MachineTarget>(target)) return null;
+    const op = target.operation;
+    if (is<Storage>(op)) {
+        const action = op.action;
+        if (is<Put>(action)) return new ElementAccess(target.type, addElements, false, false);
+        if (is<Transfer>(action)) return new ElementAccess(target.type, addElements, false, true);
+        if (is<Take>(action)) return new ElementAccess(target.type, removeElement, false, false);
+        if (is<End>(action)) return new ElementAccess(target.type, clearElements, false, false);
+        if (is<Slide>(action)) return new ElementAccess(target.type, swapElements, false, false);
+        return null;
+    }
+    if (!is<ListAction>(op)) return null;
+    const action = op.action;
+    const type = target.type;
+    if (is<Push | Insert>(action)) return new ElementAccess(type, addElements, false, false);
+    if (is<Append | AppendOwned>(action)) return new ElementAccess(type, addElements, false, true);
+    if (is<Pop>(action)) return new ElementAccess(type, popElement, false, false);
+    if (is<Remove>(action)) return new ElementAccess(type, removeElement, false, false);
+    if (is<Swap>(action)) return new ElementAccess(type, swapElements, false, false);
+    if (is<Clear>(action)) return new ElementAccess(type, clearElements, true, false);
+    if (is<Resize>(action)) return new ElementAccess(type, resizeElements, false, false);
+    return null;
 }

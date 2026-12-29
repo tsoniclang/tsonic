@@ -4,8 +4,8 @@
       "rule": "An async function has its own copy of an input whose declared type is copied implicitly, and can use it after an `await`.",
       "cases": [
         {
-          "name": "number-and-text", "turn": true, "library": true, "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [7, "é"], "gives": 10, "evaluation": "CONST03" }]
+          "name": "independent-inputs", "library": true, "turn": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": 12, "evaluation": "CONST03"}]
         },
         { "name": "in-a-loop", "library": true, "accepted": ["f"] },
         { "name": "method", "library": true, "accepted": [] },
@@ -28,11 +28,11 @@
         },
         {
           "name": "receiver", "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "this.k", "start": 198, "end": 204, "related": [{ "at": "C", "start": 63, "end": 64 }] }]
+          "refused": [{ "code": "SUSPEND03", "at": "this.k", "start": 184, "end": 190, "related": [{ "at": "C", "start": 63, "end": 64 }] }]
         },
         {
           "name": "loan-in-a-copy", "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "v.n", "start": 232, "end": 235, "related": [{ "at": "v: V", "start": 175, "end": 179 }] }]
+          "refused": [{ "code": "SUSPEND03", "at": "v.n", "start": 218, "end": 221, "related": [{ "at": "v: V", "start": 161, "end": 165 }] }]
         }
       ]
     }

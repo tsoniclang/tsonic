@@ -14,7 +14,7 @@ spec: ["lld/16-our-libraries.md", "lld/09-concurrency.md", "lld/15-iteration-and
 For Rust enable the [HTTP feature](../rust/libraries.md#enable-the-features-you-use).
 
 ```sh
-cargo add --path node_modules/@tsonic/node-rust --features http
+cargo add --path node_modules/@tsonic/node-native --features http
 cargo fetch
 ```
 

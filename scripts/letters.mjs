@@ -1,26 +1,9 @@
-// Writes src/evaluate/operations/letter-rows.ts from the data of Unicode, and src/patterns/name-rows.ts from the pinned TypeScript.
+// Writes src/syntax/tokens/name-rows.ts from the pinned TypeScript.
 import { writeFile } from "node:fs/promises";
 import ts from "typescript";
-import { rangesOf, unicode, version } from "./unicode.mjs";
+import { rangesOf } from "./unicode.mjs";
 
 const digits = (value, width) => value.toString(36).padStart(width, "0");
-
-// Neighbours whose distance is 1 or 2 and that change by the same amount: first, count, distance, sign and amount.
-function single(changes) {
-    const rows = [], changed = changes.filter(([, to]) => to.length === 1).map(([first, [to]]) => [first, to - first]);
-    for (let index = 0; index < changed.length;) {
-        const [first, amount] = changed[index], distance = changed[index + 1]?.[0] - first;
-        let end = index + 1;
-        if (distance === 1 || distance === 2) {
-            while (end < changed.length && changed[end][1] === amount && changed[end][0] - changed[end - 1][0] === distance) end += 1;
-        }
-        rows.push(digits(first, 4) + digits(end - index, 2) + (end === index + 1 ? 1 : distance) + (amount < 0 ? "-" : "+") + digits(Math.abs(amount), 4));
-        index = end;
-    }
-    return rows;
-}
-
-const several = changes => changes.filter(([, to]) => to.length > 1).map(([first, to]) => [first, ...to, 0, 0].slice(0, 4).map(value => digits(value, 4)).join(""));
 
 // First character and count. A count has two digits, so a long range has several rows.
 function counted(ranges) {
@@ -35,19 +18,6 @@ const table = (comment, name, rows) => `// ${comment}\nexport const ${name}: str
 
 const head = (what, unicode) => `// ${what} of Unicode ${unicode}, written by scripts/letters.mjs. Every row has the same width, and the numbers have the base 36.\n`;
 
-export function letterRows() {
-    const { upper, lower, cased, ignorable } = unicode();
-    return [
-        head("The letters", version),
-        table("First letter, count, distance, sign and amount of what becomes one upper case letter.", "upperRows", single(upper)),
-        table("The same for lower case.", "lowerRows", single(lower)),
-        table("A letter and up to three that it becomes in upper case.", "upperGroups", several(upper)),
-        table("The same for lower case.", "lowerGroups", several(lower)),
-        table("First character and count of those with the property Cased.", "casedRows", counted(cased)),
-        table("The same for Case_Ignorable.", "ignoredRows", counted(ignorable)),
-    ].join("\n");
-}
-
 // The characters behind ASCII that TypeScript accepts in a name.
 export function nameRows() {
     const accepted = asks => counted(rangesOf(code => code > 0x7f && asks(code, ts.ScriptTarget.ESNext)));
@@ -59,6 +29,5 @@ export function nameRows() {
 }
 
 if (import.meta.main) {
-    await writeFile(new URL("../src/evaluate/operations/letter-rows.ts", import.meta.url), letterRows());
-    await writeFile(new URL("../src/patterns/name-rows.ts", import.meta.url), nameRows());
+    await writeFile(new URL("../src/syntax/tokens/name-rows.ts", import.meta.url), nameRows());
 }

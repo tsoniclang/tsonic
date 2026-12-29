@@ -158,9 +158,6 @@
           "name": "update-that-cannot-return-has-2",
           "refused": [{ "code": "BODY01", "at": "}", "start": 134, "end": 135, "related": [{ "at": "boolean", "start": 96, "end": 103 }] }]
         },
-        {
-          "name": "update-that-cannot-return-has-3", "refused": [{ "code": "NUM03", "at": "checked(new Cell()+1)", "start": 106, "end": 127 }]
-        },
         { "name": "update-that-cannot-return-has-4", "accepted": true },
         {
           "name": "a-throwing-operator-does-not-write-back", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }]

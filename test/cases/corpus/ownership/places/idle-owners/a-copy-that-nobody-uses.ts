@@ -1,1 +1,1 @@
-export function run<T extends Copyable>(a: T): void { const b = copy(a); }
+export function run<T extends Clone>(a: T): void { const b = a.clone(); }

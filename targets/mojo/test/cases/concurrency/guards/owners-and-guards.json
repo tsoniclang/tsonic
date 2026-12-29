@@ -1,0 +1,39 @@
+{
+  "rules": [
+    {
+      "rule": "A mutex field releases the value it holds when its owner ends, including captures and failures",
+      "cases": [
+        {
+          "name": "mutex-releases-the-task-of-an-optional-owner",
+          "boundary": true,
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record as note, notes } from \"./boundary\";",
+            "async function work(): Task<void> { try { await later(); } finally { note(2); throw new Error(\"closed\"); } }",
+            "class Work {",
+            "    call: () => void;",
+            "    task: Task<void>;",
+            "    constructor() { this.call = (): void => { note(9); }; this.task = work(); }",
+            "}",
+            "class Owner {",
+            "    held: Mutex<Work | null>;",
+            "    constructor(active: boolean) { this.held = new Mutex<Work | null>(active ? new Work() : null); }",
+            "}",
+            "export function run(active: boolean): int32[] {",
+            "    try { const owner = new Owner(active); note(1); }",
+            "    catch (e) { if (e.message === \"closed\") note(3); }",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": [1, 2, 3] },
+            { "call": "run", "with": [false], "gives": [1] }
+          ]
+        }
+      ]
+    }
+  ]
+}

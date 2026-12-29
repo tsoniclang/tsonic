@@ -1,8 +1,8 @@
 // Part 24 section 1. This is the shared import boundary for the four writers.
 // Names here permit reading. Only the smaller set below permits construction.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, relative, resolve, sep } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
@@ -33,52 +33,50 @@ allow("base/text/scalar-rows", `numberAt rowOf has`);
 allow("base/text/text-index", `TextIndex`);
 allow("platform/bits", `NumericBits`);
 allow("platform/text", `unitWidth width16 usesUtf16 length16 width8 hasScalar SourceText`);
-allow("patterns/characters", `decimal identifierStart identifierPart`);
-allow("patterns/pattern", `PatternFlags PatternText PatternMistake`);
-allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domainInt32 domainInt64 domainUInt8 domainUInt16 domainUInt32 domainUInt64
+allow("syntax/tokens/characters", `decimal identifierStart identifierPart`);
+allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domainInt32 domainInt64 domainInt128 domainUInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt128
     domainFloat16 domainBFloat16 domainFloat32 domainFloat64 numericTypes domainAt Library libraryArray libraryList
-    librarySlice libraryIndex libraryShared libraryWeak libraryAtomic libraryMutex libraryGuard libraryTask
-    librarySequence libraryAsyncSequence libraryError libraryMap librarySet libraryPosition libraryRegExp
-    libraryMatch libraryUnknown standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
-    shareable TransferCapability movable copyable implicitlyCopyable`);
-allow("types/domains/domains", `Kind kindInt8 kindInt16 kindInt32 kindInt64 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindFloat16 kindBFloat16
-    kindFloat32 kindFloat64 kindArray kindList kindSlice kindIndex kindShared kindWeak kindAtomic kindMutex
-    kindGuard kindTask kindSequence kindAsyncSequence kindError kindMap kindSet kindPosition kindRegExp kindMatch
-    kindUnknown kindBoolean kindString kindNever kindAbsence kindVoid kindEntry kindStaticValue kindCallable
-    kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements hasEntries grows steps
+    librarySlice libraryTask
+    librarySequence libraryAsyncSequence libraryError
+    standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
+    shareable TransferCapability copyable implicitlyCopyable`);
+allow("types/domains/domains", `Kind kindChar kindInt8 kindInt16 kindInt32 kindInt64 kindInt128 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindUInt128 kindFloat16 kindBFloat16
+    kindFloat32 kindFloat64 kindArray kindList kindSlice
+    kindTask kindSequence kindAsyncSequence kindError
+    kindBoolean kindString kindNever kindAbsence kindVoid kindStaticValue kindCallable
+    kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements grows steps
     produces insideAt scalarDomain libraryKind atomicDomain convertPreserve convertIntegerModulo convertRoundInteger
     convertTruncateOrFault convertRoundFloat floating conversionRule ConversionRule`);
-allow("types/domains/numbers", `widthOf signedInteger within fractionOf biasOf widen16 narrow16 floatBits encodeLiteral numberIn`);
-allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultKey faultForeign faultOrder
-    faultSeparator faultThrow faultReentry faultGroup modeExact modeWrapping modeChecked modeIEEE policy
+allow("types/domains/integers", "whole");
+allow("types/domains/numbers", `widthOf signedInteger fractionOf biasOf widen16 narrow16 floatBits encodeLiteral numberIn`);
+allow("types/domains/operators", `faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultOrder
+    faultThrow modeExact modeWrapping modeIEEE policy
     NumericOperation platformPower NumericConversion convertingTo relationEqual relationNotEqual relationLess
-    relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity comparePosition
-    CompareSubject positions orderOf Fault ArithmeticPolicy PlainSubject Relation`);
+    relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity compareExternal
+    CompareSubject orderOf Fault ArithmeticPolicy PlainSubject Relation`);
 allow("types/domains/value", `Scalar zeroBits truth`);
-allow("types/builtins/operations", `Family Inputs familyList familyText familyMap familyPlace builtShared builtAtomic builtMutex builtError builtErrorText
-    builtWeaken builtUpgrade builtLoad builtStore builtLock builtCount builtAdd builtInsert builtAppend
-    builtAppendOwned builtPop builtRemove builtExchange builtClear builtReserve builtResize appends builtPart
-    builtPartToChange builtHalves builtHalvesToChange builtMap builtSet builtHas builtGet builtLook builtPut
-    builtReplace builtTake builtInclude builtExclude builtFound builtJoin builtIsEmpty builtByteCount
-    builtCharacterCount builtCompare builtContains builtStartsWith builtEndsWith builtSplit builtReplaceAll
-    builtTrim builtUpper builtLower builtToBytes builtStart builtEnd builtFind builtFindLast builtSlice
-    builtOffset16 builtAt16 builtAfter builtNext builtPrevious builtCode builtParse builtFromCode builtFromBytes
-    builtRegExp builtTest builtMatch builtMatches builtSwap builtSwapAll builtRewrite builtRewriteAll builtDivide
-    builtMatchText builtMatchStart builtMatchEnd builtGroup builtGroupStart builtGroupEnd builtNamed builtNamedStart
-    builtNamedEnd builtUnknown builtAsText builtAsTruth builtAsNumber builtIsAbsent builtReplaceValue ElementUse
+allow("types/builtins/orders", "OrderArgument MemoryOrder Order relaxed acquire release acquireRelease sequential");
+allow("types/builtins/operations", `Family Inputs familyList familyText familyPlace builtErrorText
+    builtLoad builtStore builtAtomicExchange builtFetchAdd builtCompareExchange builtCount builtAdd builtInsert
+    builtPop builtRemove builtExchange builtClear builtReserve builtResize builtPart
+    builtPartToChange builtHalves builtHalvesToChange
+    builtCharacter builtCharCode builtCode8 builtCode16
+
+    builtReplaceValue ElementUse
     BuiltIn`);
 allow("core/storage/block", `Block`);
-allow("core/storage/constant", `StaticConstant ScalarConstant TextConstant PatternConstant AbsentConstant AggregateConstant ChangedElement FilledConstant
+allow("core/storage/constant", `StaticConstant ScalarConstant TextConstant AbsentConstant AggregateConstant ChangedElement FilledConstant
     CallableConstant Constant ConstantId`);
 allow("core/storage/delivery", `Delivery`);
 allow("core/storage/key", `InstanceKey ClosureKey DeliveryKey ExternalKey ModuleConstantKey InstanceId ClosureId BodyId DeliveryId
     ExternalId ModuleConstantId`);
+allow("core/storage/packed", `PackedPlacement PackedField PackedProjection arrayBytes`);
 allow("core/storage/layout", `hidden resource laidOut FieldDeclaration Field ClassForm ClassLayout RecordLayout InterfaceLayout Requirement
-    FieldPart ArmPart ElementsPart PayloadPart CleanupPart partType Cleanup`);
+    FieldPart ArmPart ElementsPart PayloadPart CleanupPart partType EndKind NoEnd Storage Cleanup`);
 allow("core/storage/marks", `ScopeMark LoopMark ScopeId LoopId rootScope`);
 allow("core/storage/origin", `roleAcknowledged roleWritten roleTransfer roleImplicitCopy roleTemporary roleArgument roleReceiver roleResult
     roleClosing roleCondition roleOmitted roleSuspension Origin OriginRole`);
-allow("core/storage/place", `FieldStep ElementStep EntryStep ArmStep TargetStep PayloadStep MemberField SharedStep Step stepType selector
+allow("core/storage/place", `FieldStep ElementStep ArmStep TargetStep MemberField SharedStep Step stepType selector
     PlaceRoot Place PlaceId Operand Taken`);
 allow("core/storage/run", `Run`);
 allow("core/storage/signature", `Definition Input CallSignature`);
@@ -91,11 +89,23 @@ allow("core/operations/operation", `Operation OperationRow OperationId`);
 allow("core/operations/parts", `Unpack NamedElement OtherElements UnpackList Parts partsOf`);
 allow("core/operations/split", `Split`);
 allow("core/operations/transfer", `Move Copy Borrow Write Pin Unpin Transfer`);
-allow("core/operations/compute", `Arithmetic Unary Compare Not Convert Bound Test Find Compute`);
-allow("core/operations/call", `SlotTarget ValueTarget BuiltInTarget Target bodyOfTarget externalOfTarget Call elementUse`);
+allow("core/operations/compute", `Arithmetic Unary Compare Not Convert Bound Test Compute`);
+allow("core/operations/machine", `MachineTarget MachineOp ReplaceValue
+    Storage StorageKind Allocate Capacity Put Read Edit Take End Transfer Slide Free
+    Interior InteriorKind Enclose Open Exclusive Access Inspect
+    Atomic AtomicKind Init Load Store Exchange CompareExchange FetchAdd
+    ListAction ListActionKind Len Push Insert Append AppendOwned Pop Remove Swap Clear Reserve Resize
+    SliceAction SliceActionKind Part PartToChange
+    ScalarUnit ScalarUnitKind CharCode Code8 Code16 FromCode
+    ErrorAction ErrorActionKind Error NativeError Message`);
+allow("types/rows/carrier", "Carrier CarrierKind Block UnsafeCell Word");
+allow("program/rows/driver", "Driver");
+allow("source/conditions", "ConditionEvidence Unknown None Required Stated AboveMinimum Residual Condition");
+allow("core/operations/call", `SlotTarget ValueTarget Target bodyOfTarget externalOfTarget Call elementUse`);
 allow("core/bodies/function", `ordinaryForm taskForm sequenceForm asyncSequenceForm Application Instance Closure BodyForm`);
 allow("program/rows/boundary", `Overload External ModuleConstant ExportedAlias Entry Module Site`);
-allow("program/rows/attributes", `AttributeMember AttributeSubject AttributeArgument Attribute Inputs Attributes attrInline attrAlign attrCname
+allow("program/rows/packed", `AddressDemand`);
+allow("program/rows/attributes", `AttributeMember AttributeSubject AttributeArgument Attribute Inputs Attributes attrInline attrAlign attrPacked attrCname
     attrDeprecated CoreMarker attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter
     AttributePlace`);
 allow("program/rows/kernels", `FixedFunction KernelBinding KernelInstance KernelCapture KernelLaunch Kernels`);
@@ -119,6 +129,7 @@ allow("names/declarations/core", "CoreMarker");
 allow("types/rows/origins", "Origin ResultBinding ResultBindingId ResultMode Provider ResultOrigin OriginExtent valueMode readMode mutableMode");
 allow("types/rows/type-names", "TypeKind typeName");
 allow("types/formation/formation", "Types");
+allow("types/formation/bounds", "ThreadPromise");
 allow("syntax/tokens/operators", `NumericOperator opAdd opSubtract opMultiply opDivide opRemainder opPower opBitAnd opBitOr opBitXor
     opShiftLeft opShiftRight opShiftRightUnsigned opLess opLessEqual opGreater opGreaterEqual opPositive opNegate opComplement shift`);
 allow("command/output/json", "listed quoted texts");
@@ -139,13 +150,13 @@ allow("program/types/type-text", "textOfType textOfInstance");
 allow("source/project", "ModuleId ModuleKey");
 allow("source/position", "Position");
 allow("source/span", "Span");
-allow("source/external", "ExternalUse ParameterRule Effects Passing CallRule DeviceClass DeviceOperation OperationSupport OperationRule PlaceRule InputRules RulesId ExternalRules");
+allow("source/external", "BoundedInput boundFresh boundReceiver ExternalUse ParameterRule Effects Passing CallRule DeviceClass DeviceOperation ForeignLink OperationSupport OperationRule PlaceRule InputRules RulesId ExternalRules");
 allow("source/facts", `Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
     subjectResult Fails Ends Reenters Keeps Escapes Accepts Writes CallTime calledNever calledDuring calledLater calledRepeated
-    calledForeign calledOverlapping AboveMinimum Residual Condition Requires AnyThread ProgramThread InputThread ThreadFact Category
-    categoryValue categoryOwner categoryHandle Identity Crossing Released Takes ClassFact AllowedText AllowedNumber AllowedTruth
+    calledForeign calledOverlapping Requires AnyThread ProgramThread InputThread ThreadFact Category
+    categoryValue categoryOwner categoryHandle Identity Equality Crossing Released Takes ClassFact AllowedText AllowedNumber AllowedTruth
     AllowedValue DeviceFact AttributePlace attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter MarkerFact Fact`);
-allow("core/operations/control", "Item Element Entry Scalar Produce");
+allow("core/operations/control", "Item Element Scalar Produce");
 allow("core/operations/compute", "Comparison below through");
 allow("core/bodies/function", "Constructor constructorForm");
 allow("core/bodies/body", "Body Result");
@@ -167,6 +178,8 @@ allow("core/bodies/ways", `BlockId Proof ProofId Reason Result Normal Returning 
     Void Value Unreachable ExcludedArm ResolvedEffect ProvedCheck NoSuchOutcome`);
 allow("program/rows/program", "Program");
 allow("program/rows/body-list", "BodyList SlotSpace");
+allow("program/rows/function-source", "argument buildAt functionSource FunctionSource");
+allow("program/targets/suppliers", "Supplier Suppliers");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
 allow("program/rows/order", "written allOperations");
 allow("program/rows/outline", "Outline Spot");
@@ -174,34 +187,60 @@ allow("program/rows/operands", "Operands");
 allow("program/reads/slot-access", "SlotAccess SlotNumbers lentSlots base whole");
 allow("program/reads/read-rule", "Placement Original Moment");
 allow("program/reads/construction", "construction Construction Store");
+allow("program/reads/chain", "chain Chain Branch");
+allow("program/reads/guard", "guard LoopGuard");
 allow("program/reads/pattern", "pattern Pattern Interval");
 allow("program/reads/nesting", "late ordered Site At Original Nesting Reads nesting");
 allow("program/types/type-contents", `TypeContents TypeEdge PartPath activeType optionalPayload bindingType releasedElement
-    FieldPart ArmPart ArgumentPart WeakPart DeliveryPart InputPart ResultPart ImplementationPart CapturePart`);
+    FieldPart ArmPart ArgumentPart DeliveryPart InputPart ResultPart ImplementationPart CapturePart`);
 allow("program/loans/flow", "LoanFlow");
 allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");
 allow("program/loans/table", "LentPlace LoanEdge");
+allow("program/targets/selection/failures", "Failures");
 allow("program/targets/selection/selection", "select Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
+allow("program/targets/selection/storage", "storage StorageUses StorageNeeds");
 allow("program/rows/demand", "DemandIndex");
 allow("program/targets/callers", "startsTask uses Reached Callers");
 allow("program/types/outside", "Outside");
 allow("program/targets/control/frames", "Frames makerOf frameBody");
+allow("program/targets/control/ready", "ready ReadyTasks Immediate");
 allow("program/targets/control/stays", "Stays");
+allow("program/targets/control/storage", "wholeBacking stableArm jointActivation");
 allow("program/targets/control/regions", "Region");
 allow("program/targets/control/cases", "Case");
-allow("program/targets/control/releases", "Projection project Retained");
+allow("program/targets/control/releases", "Projection project Retained wholeEnd");
 allow("program/types/public-names", "TypeNames");
 allow("program/targets/supply", "Supply");
 allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
-allow("program/targets/shared-owners", "SharedOwners");
 allow("program/targets/releasing", "Releasing");
 
-const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Releasing SharedOwners Outside LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
+// The command has its own roots. The platform declarations come from the host.
+export function targetSources() {
+    return [...modules.keys()].map(path => path + ".ts").filter(path => existsSync(resolve(shared, path)));
+}
+
+const constructible = words("Suppliers PackedProjection ById ByName BodyList Supply Refusal SourceSite SlotAccess Releasing LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
+// Part 24 also grants read-only field types. Use the declaring path here.
+// This gives no additional imports from the modules behind a selection.
+const fieldTypes = new Map([
+    ["source/facts.BoundedInput", words("same")],
+    ["program/rows/demand.UseSite", words("origin home source body operation")],
+    ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
+    ["program/loans/nodes.LoanNodes", words("slots outside count slot constant field functionInput functionResult member view released")],
+]);
+
 const fields = new Map([
-    ["Program", words(`main at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
-        constant constants component value values delivery deliveries externals external input field fieldsOf classLayout recordLayout
-        interfaceLayout requirement requirementAt part cleanup copies sendable shareable`)],
+    ["Failures", words("body value requirement operation")],
+    ["Chain", words("count at otherwise")],
+    ["Nesting", words("at via spares")],
+    ["Stays", words("body inside holders outline")],
+    ["TypeContents", words(`first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`)],
+    ["DemandIndex", words("body entry external constant delivery release target")],
+    ["ThreadPromise", words("count parameter capability")],
+    ["Program", words(`main driverRoots packed addressCount address at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
+        constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
+        interfaceLayout requirement requirementAt part cleanup copies threadPromise sendable shareable callableOnce threadQualified threadBound`)],
     ["Verified", words(`body at block start route action release remaining replacement flag change exit proof closing waiting support
         livePlace frameRow delivery use prefixRow source starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached
         live frame uses conversion request prefix blockCount startCount routeCount actionCount releaseCount remainingCount
@@ -211,7 +250,9 @@ const fields = new Map([
         slotCount operationCount scopeCount loopCount placeCount`)],
     ["Outline", words("count size spot operation inside owner scope last scopeOf inBlock contains within")],
     ["Supply", words("at repeated")],
-    ["Types", words(`binding staticValue at count argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
+    ["Suppliers", words("carriesJob resolve")],
+    ["PackedPlacement", words("type cap count at field alignment size stride")],
+    ["Types", words(`binding staticValue at count open carrier applied argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount fieldName member memberCount size`)]
 ]);
 
@@ -312,19 +353,48 @@ function specifierOf(node) {
         (ts.isIdentifier(node.expression) && node.expression.text === "require"))) return node.arguments[0];
 }
 
-function checkImport(node, checker, fail) {
+// Command inputs are used to read native declarations and to name output files.
+// They do not grant a writer any additional access to the checked program.
+const commandInputs = new Map([
+    ["command/project/answer", words("Constant")],
+    ["command/package/metadata", words("ListValue TextValue WordValue")],
+    ["command/package/sources", words("realFolder")],
+]);
+
+// TypeScript cannot bind the files that part 14 reads through native compilers.
+function nativeSource(node, specifier, root) {
+    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return false;
+    const name = specifier.text;
+    if (!name.startsWith("./") && !name.startsWith("../")) return false;
+    const suffix = extname(name);
+    if (![".cs", ".rs", ".mojo"].includes(suffix)) return false;
+    const path = resolve(dirname(specifier.getSourceFile().fileName), name);
+    if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return false;
+    const file = realpathSync(path);
+    const rel = relative(root, file);
+    return extname(file) === suffix && !isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep);
+}
+
+function checkImport(node, checker, fail, file, root) {
     const specifier = specifierOf(node);
     if (!specifier) return;
     if (!ts.isStringLiteralLike(specifier)) return fail(node, "nonliteral dependency");
     const path = moduleName(checker, specifier);
     if (path === undefined) {
-        if (specifier.text.startsWith(".") && !checker.getSymbolAtLocation(specifier)) fail(node, "unresolved dependency " + specifier.text);
+        if (specifier.text.startsWith(".") && !checker.getSymbolAtLocation(specifier) && !nativeSource(node, specifier, root)) {
+            fail(node, "unresolved dependency " + specifier.text);
+        }
         return;
     }
     const names = namesOf(node);
     if (names.length === 0) return fail(node, "named imports required for @" + path);
     for (const name of names) {
-        if (!modules.get(path)?.has(name)) fail(node, "unlisted @" + path + "." + name);
+        if (modules.get(path)?.has(name)) continue;
+        if (ts.isImportDeclaration(node) && file.startsWith("command/")) {
+            if (commandInputs.get(path)?.has(name)) continue;
+            if (file === "command/reader.mojo.ts" && path === "mojo/bytes" && name === "input") continue;
+        }
+        fail(node, "unlisted @" + path + "." + name);
     }
 }
 
@@ -357,9 +427,8 @@ function assignment(node) {
 
 // A constructed output belongs to the target. A binding that can be
 // redirected to an input cannot be used as evidence of fresh storage.
-function constructedHere(checker, expr, name, declaration) {
-    if (!constructible.has(name) || !ts.isIdentifier(expr) || !declaration || !ts.isPropertyDeclaration(declaration)) return false;
-    if (ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Readonly) return false;
+function freshLocal(checker, expr, name) {
+    if (!constructible.has(name) || !ts.isIdentifier(expr)) return false;
     const symbol = checker.getSymbolAtLocation(expr);
     const row = symbol?.valueDeclaration;
     if (!row || !ts.isVariableDeclaration(row) || !row.initializer || !ts.isNewExpression(row.initializer)) return false;
@@ -371,6 +440,21 @@ function constructedHere(checker, expr, name, declaration) {
     return !rebound(row.parent.parent.parent);
 }
 
+function constructedHere(checker, expr, name, declaration) {
+    return declaration && ts.isPropertyDeclaration(declaration) &&
+        !(ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Readonly) && freshLocal(checker, expr, name);
+}
+
+// Part 9 passes Body.rows directly to the two published operand readers.
+// Resolve the actual declaration so a writer cannot substitute a same-named function.
+function operandRows(checker, node) {
+    const call = node.parent;
+    if (!ts.isCallExpression(call) || call.arguments[0] !== node) return false;
+    const reader = checker.getResolvedSignature(call)?.declaration;
+    if (!reader || sharedPath(reader.getSourceFile().fileName) !== "program/rows/function-source") return false;
+    return reader.name?.text === "argument" || reader.name?.text === "buildAt";
+}
+
 function checkMember(checker, node, expr, key, fail) {
     for (const {path, name, type} of owners(checker, expr)) {
         const label = name + "." + key;
@@ -378,13 +462,17 @@ function checkMember(checker, node, expr, key, fail) {
         if (assignment(node) && !constructedHere(checker, expr, name, declared)) fail(node, "write to " + label);
         if (path.startsWith("base/") || path.startsWith("platform/")) continue;
         const permitted = fields.get(name);
-        if (!modules.get(path)?.has(name) || !key || (permitted && !permitted.has(key))) {
+        if (name === "Body" && key === "rows" && operandRows(checker, node)) continue;
+        const readable = modules.get(path)?.has(name) ? !permitted || permitted.has(key) : fieldTypes.get(path + "." + name)?.has(key);
+        if (!key || !readable) {
             fail(node, "unlisted member " + label);
         } else if (declared && ts.getCombinedModifierFlags(declared) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) {
             fail(node, "private member " + label);
         } else if (!permitted && !declared) fail(node, "unknown member " + label);
         else if (declared && ts.isMethodDeclaration(declared) && declared.parameters.some(p =>
-            p.name.getText() === "this" && p.type?.getText().startsWith("mut<"))) fail(node, "write through " + label);
+            p.name.getText() === "this" && p.type?.getText().startsWith("mut<"))) {
+            fail(node, "write through " + label);
+        }
     }
 }
 
@@ -401,8 +489,8 @@ function required(checker, expr, seen = new Set()) {
     return owners(checker, expr.expression).some(owner => /^(core|program)\//.test(owner.path)) || required(checker, expr.expression, seen);
 }
 
-function use(checker, node, fail) {
-    checkImport(node, checker, fail);
+function use(checker, node, fail, file, root) {
+    checkImport(node, checker, fail, file, root);
     if (ts.isNewExpression(node) || ts.isExpressionWithTypeArguments(node)) {
         for (const {path, name} of owners(checker, node.expression)) {
             if (!path.startsWith("base/") && !path.startsWith("platform/") && !constructible.has(name)
@@ -425,6 +513,7 @@ function use(checker, node, fail) {
 }
 
 export function checkTargetReads(files, root = process.cwd()) {
+    root = canonical(root);
     const {program, sources} = load(files, root);
     const checker = program.getTypeChecker();
     const problems = [];
@@ -434,8 +523,9 @@ export function checkTargetReads(files, root = process.cwd()) {
             const position = source.getLineAndCharacterOfPosition(node.getStart(source));
             problems.push(relative(root, source.fileName) + ":" + (position.line + 1) + " " + message);
         }
+        const file = relative(root, source.fileName).replaceAll(sep, "/");
         function visit(node) {
-            use(checker, node, fail);
+            use(checker, node, fail, file, root);
             ts.forEachChild(node, visit);
         }
         visit(source);

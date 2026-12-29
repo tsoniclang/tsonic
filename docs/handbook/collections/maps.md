@@ -14,7 +14,7 @@ export function prices(): string {
     prices.set("Tea", 125);
     prices.set("Coffee", 180);
     prices.set("Tea", 150);
-    return `${prices.count} drinks, tea ${prices["Tea"]}`;
+    return `${prices.len()} drinks, tea ${prices["Tea"]}`;
 }
 ```
 
@@ -23,7 +23,7 @@ A key can be a string, a whole number or a boolean. Floating-point numbers and u
 ```ts {file="weight.ts" refused="MAP01"}
 export function sizes(): uint32 {
     const prices = new Map<float64, int32>();
-    return prices.count;
+    return prices.len();
 }
 ```
 
@@ -34,7 +34,7 @@ const prices = new Map<float64, int32>();
 
 ## Look for a key that might be absent
 
-Use `get` to search once. It gives the value for the key, or [null](../basics/absence.md) if the key is missing. A price of zero is present. Use `has` when you need only the answer to that question.
+Use `get` to search once. It gives the value for the key, or [null](../basics/absence.md) if the key is missing. A price of zero is present. Use `containsKey` when you need only the answer to that question.
 
 ```ts {file="price.ts" call='[price("Water"), price("Juice")]' gives="[0, null]"}
 export function price(drink: string): int32 | null {
@@ -55,7 +55,7 @@ export function price(drink: string): int32 {
 
 ## Change the stored value
 
-A bracket expression can be the destination of an assignment. Here it also gives a helper access to change the price. Looking up a key after calling `has` searches twice.
+A bracket expression can be the destination of an assignment. Here it also gives a helper access to change the price. Looking up a key after calling `containsKey` searches twice.
 
 ```ts {file="offer.ts" call='offer("Tea")' gives="100"}
 function reduce(price: mut<int32>): void {
@@ -65,7 +65,7 @@ function reduce(price: mut<int32>): void {
 export function offer(drink: string): int32 | null {
     let prices = new Map<string, int32>();
     prices.set("Tea", 125);
-    if (!prices.has(drink)) { return null; }
+    if (!prices.containsKey(drink)) { return null; }
     reduce(prices[drink]);
     return prices[drink];
 }
@@ -87,13 +87,13 @@ export function changes(): string {
 
 ## Keep a missing value under a present key
 
-When the value type can itself contain `null`, `get`, `replace` and `remove` are unavailable. They could not distinguish a missing key from a present key holding `null`. Use `has` and brackets. This rule applies to [generic code](../generics/functions.md) once the compiler knows the value type.
+When the value type can itself contain `null`, `get`, `replace` and `remove` are unavailable. They could not distinguish a missing key from a present key holding `null`. Use `containsKey` and brackets. This rule applies to [generic code](../generics/functions.md) once the compiler knows the value type.
 
 ```ts {file="board.ts" call='[status("Tea"), status("Water")]' gives='["Set price", "Unknown drink"]'}
 export function status(drink: string): string {
     let prices = new Map<string, int32 | null>();
     prices.set("Tea", null);
-    if (!prices.has(drink)) {
+    if (!prices.containsKey(drink)) {
         return "Unknown drink";
     }
     const price = prices[drink];
@@ -122,12 +122,12 @@ A map itself cannot be copied or compared with `===`. Use `move` to hand it over
 
 A loop visits the keys in the order they were first added. A replacement keeps the position. Removing a key and adding it again puts it last. Access each key and value through `entry.key` and `entry.value`. The pair itself cannot be stored or passed to another function. Leave the map unchanged until the loop has finished.
 
-The call to `reserve` requests room for that many entries in total. Use `clear` when all entries should go.
+The call to `reserve` requests room for that many additional entries. Use `clear` when all entries should go.
 
 ```ts {file="orders.ts" call="order()" gives='"Tea 2, Water 1, Coffee 1"'}
 function count(orders: Slice<string>): Map<string, uint32> {
     let totals = new Map<string, uint32>();
-    totals.reserve(orders.count);
+    totals.reserve(orders.len());
     for (const drink of orders) {
         const previous = totals.get(drink) ?? 0;
         totals.set(drink, previous + 1);
@@ -138,7 +138,7 @@ function count(orders: Slice<string>): Map<string, uint32> {
 function display(totals: Map<string, uint32>): string {
     let lines: string[] = [];
     for (const entry of totals) {
-        lines.add(`${entry.key} ${entry.value}`);
+        lines.push(`${entry.key} ${entry.value}`);
     }
     return lines.join(", ");
 }

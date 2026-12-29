@@ -5,7 +5,7 @@
       "cases": [
         {
           "name": "every-operation", "library": true,
-          "refused": [{ "code": "CALL02", "at": "[]", "start": 373, "end": 375, "expected": 1920, "actual": 0 }]
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 374, "end": 376, "expected": 1920, "actual": 0 }]
         },
         {
           "name": "the-last-element-is-released-first", "library": true,
@@ -13,7 +13,7 @@
         },
         {
           "name": "a-constant-list", "library": true,
-          "refused": [{ "code": "CALL02", "at": "[]", "start": 225, "end": 227, "expected": 8, "actual": 0 }]
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 226, "end": 228, "expected": 8, "actual": 0 }]
         },
         {
           "name": "pop-of-an-empty-list", "library": true,
@@ -21,7 +21,7 @@
         },
         {
           "name": "a-list-of-lists", "library": true,
-          "refused": [{ "code": "CALL02", "at": "[]", "start": 251, "end": 253, "expected": 124, "actual": 0 }]
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 253, "end": 255, "expected": 124, "actual": 0 }]
         },
         {
           "name": "an-index-out-of-range", "library": true,

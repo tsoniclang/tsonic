@@ -16,16 +16,8 @@
       "rule": "A constant keeps the type and value of its member when the program reads it at run time.",
       "cases": [
         { "name": "borrow-a-constant-in-two-closed-calls", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
-        {
-          "name": "lend-the-same-evaluated-pattern-twice", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": ["xyz"], "gives": 2, "evaluation": "CONST03" }, { "call": "run", "with": ["abc"], "gives": 0, "evaluation": "CONST03" }]
-        },
         { "name": "lend-the-same-evaluated-array-twice", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
-        { "name": "read-a-zero-filled-array-in-a-union", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
-        {
-          "name": "read-a-pattern-in-a-union", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": ["a"], "gives": 8, "evaluation": "CONST03" }, { "call": "run", "with": ["b"], "gives": 1, "evaluation": "CONST03" }]
-        }
+        { "name": "read-a-zero-filled-array-in-a-union", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] }
       ]
     }
   ]

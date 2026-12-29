@@ -5,9 +5,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { addedTo } from "./added.mjs";
 import { compare } from "./comparison/compare.mjs";
-import { formOf } from "./comparison/forms.mjs";
-import { projectOf, readCases, readFileOfCases } from "./read.mjs";
-import { comparable, comparableFields } from "./released.mjs";
+import { corpusRules, projectOf, readCases, readFileOfCases } from "./read.mjs";
 import { textOf } from "./text.mjs";
 import { called } from "./values.mjs";
 
@@ -19,6 +17,25 @@ async function readRules(...groups) {
     await writeFile(path, JSON.stringify({ rules }));
     return readFileOfCases(pathToFileURL(folder + "/"), "probe");
 }
+
+test("only the exact program files read by the corpus count as referenced", async () => {
+    await mkdir(".temp", { recursive: true });
+    for (const extra of ["p/name/app/spare.ts", "p/name.ts", "unused.tsonic.ts", "p/extra.ts"]) {
+        const folder = await mkdtemp(".temp/case-inventory-");
+        const base = pathToFileURL(folder + "/");
+        await mkdir(join(folder, "p/name/app"), { recursive: true });
+        const modules = [{ instance: "app", module: "entry" }, { instance: "app", module: "lib",
+            text: { parts: [{ repeat: { file: "shared.tsonic.ts" }, times: 1 }] } }];
+        const cases = [{ name: "name", modules, accepted: true }];
+        await writeFile(join(folder, "p.json"), JSON.stringify({ rules: [{ rule: "files", cases }] }));
+        await writeFile(join(folder, "shared.tsonic.ts"), "export function read(): void {}");
+        await assert.rejects(corpusRules(base), { code: "ENOENT" });
+        await writeFile(join(folder, "p/name/app/entry.ts"), "export function main(): void {}");
+        assert.equal((await corpusRules(base)).length, 1);
+        await writeFile(join(folder, extra), "not in the case");
+        await assert.rejects(corpusRules(base), { message: extra + ": no case has this program" });
+    }
+});
 
 test("a case name is unique across rules of one file", async () => {
     const first = { name: "one", source: "", accepted: [] };
@@ -104,6 +121,7 @@ test("the case reader rejects unknown fields and requires one input and one expe
         [{ source: undefined }, /no such file.*probe\/one\.ts/],
         [{ modules: [] }, /needs a source or modules/],
         [{ calls: [] }, /calls need an accepted library/],
+        [{ library: true, calls: [] }, /calls must be a nonempty list/],
         [{ library: true, calls: [{ call: "absent" }] }, /calls absent/],
         [{ accepted: ["f"], library: true, calls: [{ call: "f", evaluation: "other" }] }, /unknown evaluation code other/],
     ]) await assert.rejects(readRules([{ ...base, ...fields }]), reason);
@@ -139,18 +157,15 @@ test("a repeated part accepts source lines and substitutes the position in each"
 
 test("repeating a module preserves forms, source lines and declaration facts", () => {
     const repeat = {
-        instance: "app", module: "m{i}", form: true, text: ["export declare function f{i}(): int32;", ""],
-        named: [{ name: "f{i}", id: "m{i}#f{i}", facts: { fails: false, inputs: [] } }],
+        instance: "app", module: "m{i}", form: true, text: ['import { attr, native } from "lang:attributes";', "attr(native({ fails: false }));", "export declare function f{i}(): int32;", ""],
     };
     const { modules } = projectOf({ modules: [{ repeat, times: 2 }] });
     assert.equal(modules.length, 2);
     for (const [i, row] of modules.entries()) {
         assert.equal(row.module, "m" + i);
         assert.equal(row.form, true);
-        assert.equal(row.text, "export declare function f" + i + "(): int32;\n");
+        assert.equal(row.text, repeat.text.join("\n").replace("{i}", String(i)));
         assert.equal(row.bytes.toString(), row.text);
-        assert.equal(row.said, row.text);
-        assert.deepEqual(row.named, [{ name: "f" + i, id: "m" + i + "#f" + i, facts: { fails: false, inputs: [] } }]);
     }
 });
 
@@ -161,11 +176,10 @@ test("a comma in a module key cannot change the source of a finding", () => {
         { instance: b[0], module: b[1], text: "export function f(): int32 { return missing; }" }];
     const start = text.indexOf("switch");
     const row = { code: "SYN06", module: b, start, end: start + 6, related: [] };
-    assert.equal(formOf(modules, { refused: [row] }, { accepted: [] }), null);
-    assert.match(formOf(modules, { refused: [{ ...row, module: a }] }, { refused: [row] }), /section 5/);
     const project = projectOf({ modules: [{ ...modules[0], text: "export function g(): void {}" }, modules[1]], roots: [a, b] });
     const outcome = { refused: [row] };
     assert.deepEqual(addedTo({ check: () => outcome }).check(project), outcome);
+    assert.equal(compare(project, outcome, { refused: [{ ...row, module: a }] }).length, 1);
 });
 
 test("a current result must give every requested diagnostic detail", () => {
@@ -173,9 +187,10 @@ test("a current result must give every requested diagnostic detail", () => {
     const rejected = { code: "BODY04", start: 0, end: 1, related: [] };
     const expected = { refused: [{ ...rejected, actualSource: "X<-1>", reason: "no copy", spelling: "x" }] };
     assert.equal(compare(project, expected, { refused: [rejected] }).length, 3);
-    const old = comparableFields(expected);
-    assert.deepEqual(compare(project, old, { refused: [{ ...rejected, spelling: "x" }] }), []);
-    assert.equal(compare(project, old, { refused: [rejected] }).length, 1);
+    for (const field of ["actualSource", "reason", "spelling"]) {
+        const changed = { ...expected.refused[0], [field]: "different" };
+        assert.equal(compare(project, expected, { refused: [changed] }).length, 1);
+    }
     assert.equal(expected.refused[0].actualSource, "X<-1>");
     assert.deepEqual(compare(project, expected, expected), []);
 });
@@ -193,14 +208,12 @@ test("only a missing module defaults to the first root, also for related places"
     assert.equal(view(first, other).length, 1);
 });
 
-test("a second module with a new contract or form and a project-wide description have no old reference", () => {
+test("a second module keeps its form and declarations alongside project-wide descriptions", () => {
     const entry = { instance: "app", module: "entry", text: "export function main(): void {}" };
-    const extra = { instance: "app", module: "extra", text: "" };
-    const project = projectOf({ modules: [entry, extra] });
-    assert.equal(comparable(project), true);
-    for (const addition of [{ named: [] }, { form: true }]) {
-        assert.equal(comparable(projectOf({ modules: [entry, { ...extra, ...addition }] })), false);
-    }
-    assert.equal(comparable({ ...project, libraries: [{}] }), false);
-    assert.equal(comparable({ ...project, ambients: [{}] }), false);
+    const extra = { instance: "app", module: "extra", text: 'import { attr, native } from "lang:attributes"; attr(native({ fails: false })); export declare function read(): void;', form: true };
+    const project = projectOf({ modules: [entry, extra], ambient: { app: ["meter"] }, libraries: [{ instance: "lib", module: "meter" }] });
+    assert.equal(project.modules[1].form, true);
+    assert.equal(project.modules[1].text, extra.text);
+    assert.equal(project.ambients[0].specifier, "meter");
+    assert.equal(project.libraries[0].module, "meter");
 });

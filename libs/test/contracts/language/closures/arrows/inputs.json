@@ -1,0 +1,56 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An arrow may leave out the last inputs of its place",
+      "cases": [
+        {
+          "name": "released-in-order",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 3540354,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "released-with-an-error",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 35493549,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "released-after-a-pause",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "released-after-a-pause-with-an-error",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    }
+  ]
+}

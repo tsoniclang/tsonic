@@ -2,10 +2,14 @@ import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
-import { Action, EndRemaining, type Frame, Lose, Possible, Range, RemainingParts, RunEnd, type Start } from "../../../src/core/bodies/release.js";
+import { Action, AfterLoop, Caller, CallerError, Closer, EndRemaining, LoopStep, type Frame, Lose, Possible, Range, RemainingParts, RunEnd, type Start } from "../../../src/core/bodies/release.js";
 import { neverFails, type Verified } from "../../../src/core/bodies/verified.js";
+import { Fillers } from "../../../src/core/bodies/fillers.js";
+import { BlockWalk } from "../../../src/core/bodies/walk.js";
+import { Call } from "../../../src/core/operations/call.js";
+import { jointActivation, stableArm, wholeBacking } from "../../../src/program/targets/control/storage.js";
 import { Bound } from "../../../src/core/operations/compute.js";
-import { Advance, Element, Entry, Produce } from "../../../src/core/operations/control.js";
+import { Advance, Element, Produce } from "../../../src/core/operations/control.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
@@ -24,6 +28,38 @@ import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { TypeRow } from "../../../src/types/rows/type-rows.js";
 
 export function bodyCount(program: Program): uint32 { return new BodyList(program).count; }
+
+export function storageProofs(program: Program): List<string> {
+    let result = createList<string>();
+    const bodies = new BodyList(program);
+    for (let position: uint32 = 0; position < bodies.count; position += 1) {
+        const code = bodies.code(program, position);
+        const fillers = new Fillers(code.body);
+        let walk = new BlockWalk(code.body);
+        while (walk.more()) {
+            const block = walk.next(code.body).block;
+            for (let n: uint32 = 0; n < block.count; n += 1) {
+                const id = code.body.operation(block, n);
+                if (!code.reached(id)) continue;
+                for (let i: uint32 = 0; i < n; i += 1) {
+                    if (stableArm(code, block, i, n)) appendRow(result, "stable");
+                }
+                const op = code.body.row(id).operation;
+                if (!is<Call>(op)) continue;
+                if (jointActivation(code, fillers, id, 0, 0) || jointActivation(code, fillers, id, 0, op.inputs.count)) {
+                    throw new Error("An absent or repeated input cannot have a second grant");
+                }
+                if (jointActivation(code, fillers, id, 0, 1)) appendRow(result, "joint");
+                const uses = code.uses(id);
+                for (let i: uint32 = 0; i < uses.count; i += 1) {
+                    const use = code.use(code.at(uses, i));
+                    if (wholeBacking(code, use) !== null) appendRow(result, "whole");
+                }
+            }
+        }
+    }
+    return move(result);
+}
 
 function kept(code: Verified, all: boolean): List<Retained> {
     let result = createList<Retained>();
@@ -267,7 +303,7 @@ export function traversals(program: Program): List<Traversal> {
             const op = body.row(order.at(j)).operation;
             if (!is<Advance>(op)) continue;
             const item = op.item;
-            const name = is<Element>(item) ? "Element" : is<Entry>(item) ? "Entry" : is<Produce>(item) ? "Produce" : "Scalar";
+            const name = is<Element>(item) ? "Element" : is<Produce>(item) ? "Produce" : "Scalar";
             appendRow(result, new Traversal(row.name, name));
         }
     }
@@ -371,6 +407,45 @@ export function pauseOwner(program: Program): List<string> {
         appendRow(result, end.plain ? "storage" : "cleanup");
         if (ordinary.work(id)) appendRow(result, "required");
         if (physical.work(id)) appendRow(result, "retained");
+    }
+    return move(result);
+}
+
+// Keep both the invoking start and the release identity. A shared end can
+// return to different destinations but has just one failure continuation.
+class Departure {
+    readonly start: uint32;
+    readonly destination: string;
+    readonly action: uint32;
+    readonly failure: uint32 | null;
+
+    constructor(start: uint32, destination: string, action: uint32, failure: uint32 | null) {
+        this.start = start;
+        this.destination = destination;
+        this.action = action;
+        this.failure = failure;
+    }
+}
+
+export function ownerEnds(program: Program): List<Departure> {
+    const bodies = new BodyList(program);
+    const code: borrow<Verified> = bodies.code(program, bodies.instance(program.entry(0).instance));
+    let result = createList<Departure>();
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const answer = code.answer(new Id<Start>(i));
+        if (!is<Possible>(answer)) continue;
+        const route = code.route(answer.route);
+        const to = route.to;
+        const destination = is<Caller>(to) ? "return" : is<CallerError>(to) ? "error" : is<Closer>(to) ? "close"
+            : is<AfterLoop>(to) ? "break" : is<LoopStep>(to) ? "step" : "other";
+        for (let id = route.first; id !== null; id = code.action(id).then) {
+            const action = code.action(id);
+            const work = action.work;
+            if (!is<RunEnd>(work) || !isOwner(code, code.release(work.step).place)) continue;
+            const failure = action.failure;
+            const where = is<Possible>(failure) ? failure.route.position : null;
+            appendRow(result, new Departure(i, destination, id.position, where));
+        }
     }
     return move(result);
 }

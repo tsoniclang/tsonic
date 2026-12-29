@@ -25,6 +25,8 @@ export function single(): boolean {
 A `has` test asks for public fields of the exact types written. A `readonly` field counts. A private field, a method and a static constant do not.
 
 ```ts {file="weight.ts" call='weight()' gives='3'}
+import { has } from "lang:comptime";
+
 type Load = { kg: int32, name: string } | { kg: int32 } | string;
 
 function weigh(load: Load): int32 {
@@ -46,6 +48,8 @@ The compiler determines which members fit. It never searches an arbitrary object
 If all remaining types have the field, read it directly. A `has` test with only one possible answer is an error, whether it always succeeds or always fails.
 
 ```ts {file="always.ts" refused="SHAPE01"}
+import { has } from "lang:comptime";
+
 type Order = { id: int32 } | { id: int32, paid: boolean };
 
 function number(order: Order): int32 {

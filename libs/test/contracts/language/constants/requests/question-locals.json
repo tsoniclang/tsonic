@@ -1,0 +1,56 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a static argument can come from a request that reads a constant whose value is no static argument",
+      "cases": [
+        {
+          "name": "text",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "without-a-written-type",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the test at the end of a body knows the value of such a request",
+      "cases": [
+        {
+          "name": "test-with-a-text",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

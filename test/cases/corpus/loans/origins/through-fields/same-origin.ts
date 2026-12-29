@@ -1,4 +1,4 @@
-class View implements ImplicitlyCopyable {
+class View implements Copy {
     n: borrow<int32, value>;
     constructor(value: int32) { this.n = value; }
 }

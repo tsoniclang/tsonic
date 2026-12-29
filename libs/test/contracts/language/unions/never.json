@@ -1,0 +1,56 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A type with never inside it still has values. Looking for a value can fail or return null, and an empty iteration ends normally.",
+      "cases": [
+        {
+          "name": "missing-map-value",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "no-shared-payload",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "The index is out of range"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An abrupt operand stops the operation before its next operand, the bounds check and the store. The effects of earlier calls remain.",
+      "cases": [
+        {
+          "name": "index-from-with-never-call",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

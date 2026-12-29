@@ -1,5 +1,5 @@
-import { insideAt, type Kind, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord, kindShared, kindUnion,
-    kindWeak, produces } from "../../types/domains/domains.js";
+import { kindBlock, kindUnsafeCell, insideAt, type Kind, kindWord, kindCallable, kindInterface, kindNominal, kindRecord, kindUnion,
+    produces } from "../../types/domains/domains.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "./key.js";
 import type { DeviceClass } from "../../source/external.js";
@@ -14,8 +14,7 @@ export function hidden(kind: Kind): boolean { return kind.same(kindCallable) || 
 
 // Its release does something, whatever it contains.
 export function resource(kind: Kind): boolean {
-    return kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard)
-        || produces(kind);
+    return kind.same(kindWord) || kind.same(kindBlock) || kind.same(kindUnsafeCell) || produces(kind);
 }
 
 // A closed type of another kind, such as a number or `Error`, is one value without parts and has no layout.
@@ -57,6 +56,18 @@ export class Field implements ImplicitlyCopyable {
     }
 }
 
+export class PlatformClass implements ImplicitlyCopyable {
+    readonly category: Category;
+    readonly device: DeviceClass | null;
+    readonly runtime: string | null;
+
+    constructor(category: Category, device: DeviceClass | null, runtime: string | null) {
+        this.category = category;
+        this.device = device;
+        this.runtime = runtime;
+    }
+}
+
 export class ClassForm implements ImplicitlyCopyable {
     // It is one object with several names, and the program made it.
     readonly reference: boolean;
@@ -70,13 +81,16 @@ export class ClassForm implements ImplicitlyCopyable {
     readonly device: boolean;
     readonly encoded: boolean;
     readonly deviceFeature: string | null;
+    readonly runtime: string | null;
 
-    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null, device: DeviceClass | null) {
+    constructor(reference: boolean, platform: PlatformClass | null, compares: boolean, external: string | null) {
+        const device = platform === null ? null : platform.device;
+        this.runtime = platform === null ? null : platform.runtime;
         this.deviceFeature = device === null ? null : device.feature;
         this.device = device !== null;
         this.encoded = device !== null && device.encoded;
         this.reference = reference;
-        this.category = category;
+        this.category = platform === null ? null : platform.category;
         this.compares = compares;
         this.external = external;
     }

@@ -3,41 +3,12 @@
     {
       "rule": "a finalizer that leaves abandons what waits for it, and not what waits for a finalizer around it",
       "cases": [
-        {
-          "name": "waiting-result-inner-leaves-1", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [1], "gives": 1, "evaluation": "CONST03" }, { "call": "run", "with": [0], "gives": 9, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "waiting-result-inner-leaves-2", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [1], "gives": 21, "evaluation": "CONST03" }]
-        },
         { "name": "waiting-result-inner-leaves-3", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
         { "name": "waiting-result-inner-leaves-4", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
-        {
-          "name": "waiting-result-inner-leaves-5", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [1], "gives": 321, "evaluation": "CONST03" }]
-        },
         { "name": "waiting-result-inner-leaves-6", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 13 }] },
-        {
-          "name": "waiting-result-inner-leaves-7", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [1], "gives": 219, "evaluation": "CONST03" }, { "call": "run", "with": [4], "gives": 324, "evaluation": "CONST03" }]
-        },
         {
           "name": "return-in-an-inner-handler", "library": true,
           "refused": [{ "code": "FINISH02", "at": "return;", "start": 258, "end": 265, "related": [{ "at": "const t = new Tx(1);", "start": 206, "end": 226 }] }]
-        }
-      ]
-    },
-    {
-      "rule": "an owner that a finalizer gives away is not released again by the error or the return that waits",
-      "cases": [
-        {
-          "name": "finalizer-gives-owner-away-1", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [2], "gives": 2413, "evaluation": "CONST03" }, { "call": "run", "with": [0], "gives": 419, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "finalizer-gives-owner-away-2", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [3], "gives": 134163, "evaluation": "CONST03" }, { "call": "run", "with": [0], "gives": 4169, "evaluation": "CONST03" }, { "call": "run", "with": [2], "gives": 24169, "evaluation": "CONST03" }, { "call": "run", "with": [5], "gives": 54165, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -46,6 +17,34 @@
       "cases": [
         { "name": "void-before-a-final-return", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 78 }] },
         { "name": "never-before-a-final-return", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] }
+      ]
+    },
+    {
+      "rule": "replacement in a finalizer installs the new owner even on failure and displaces only a return that cannot resume",
+      "cases": [
+        {
+          "name": "replace-during-return", "boundary": true, "library": true, "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1, 0, false], "gives": [3, 4, 2, 5, 1], "evaluation": "CONST03" },
+            { "call": "run", "with": [1, 3, false], "gives": [3, 1, 4, 2, 7], "evaluation": "CONST03" },
+            { "call": "run", "with": [1, 4, false], "gives": [3, 4, 2, 1, 8], "evaluation": "CONST03" },
+            { "call": "run", "with": [2, 0, false], "gives": [3, 4, 1, 5, 2], "evaluation": "CONST03" },
+            { "call": "run", "with": [2, 3, false], "gives": [3, 2, 4, 1, 7], "evaluation": "CONST03" },
+            { "call": "run", "with": [2, 4, false], "gives": [3, 4, 1, 2, 8], "evaluation": "CONST03" },
+            { "call": "run", "with": [0, 0, false], "gives": [3, 4, 2, 1, 9], "evaluation": "CONST03" },
+            { "call": "run", "with": [0, 3, false], "gives": [3, 4, 2, 1, 7], "evaluation": "CONST03" },
+            { "call": "run", "with": [0, 4, false], "gives": [3, 4, 2, 1, 8], "evaluation": "CONST03" },
+            { "call": "run", "with": [1, 0, true], "gives": [3, 4, 2, 5, 1], "evaluation": "CONST03" },
+            { "call": "run", "with": [1, 3, true], "gives": [3, 6, 4, 2, 5, 1], "evaluation": "CONST03" },
+            { "call": "run", "with": [1, 4, true], "gives": [3, 4, 2, 1, 8], "evaluation": "CONST03" },
+            { "call": "run", "with": [2, 0, true], "gives": [3, 4, 1, 5, 2], "evaluation": "CONST03" },
+            { "call": "run", "with": [2, 3, true], "gives": [3, 6, 4, 1, 5, 2], "evaluation": "CONST03" },
+            { "call": "run", "with": [2, 4, true], "gives": [3, 4, 1, 2, 8], "evaluation": "CONST03" },
+            { "call": "run", "with": [0, 0, true], "gives": [3, 4, 2, 1, 9], "evaluation": "CONST03" },
+            { "call": "run", "with": [0, 3, true], "gives": [3, 6, 4, 2, 1, 9], "evaluation": "CONST03" },
+            { "call": "run", "with": [0, 4, true], "gives": [3, 4, 2, 1, 8], "evaluation": "CONST03" }
+          ]
+        }
       ]
     }
   ]

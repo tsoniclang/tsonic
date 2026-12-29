@@ -1,0 +1,49 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a request cannot read a constant whose value has been moved",
+      "cases": [
+        {
+          "name": "text",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOCAL01",
+              "at": "s",
+              "start": 233,
+              "end": 234,
+              "related": [
+                {
+                  "at": "s",
+                  "start": 179,
+                  "end": 180
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a move ends only the value of its own constant, and only after it",
+      "cases": [
+        {
+          "name": "text-that-stays",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

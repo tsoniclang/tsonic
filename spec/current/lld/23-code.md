@@ -68,7 +68,7 @@ The function made from it is an ordinary function, and calls two other instances
 2. the names of the list,
 3. the type parameters of the function and of the class around, with their closed types,
 4. the names of the home, with its imports,
-5. the names of the language.
+5. the [automatic imports](16-our-libraries.md#3-ambient-modules) of the home package.
 
 Equal names in the list, a number of names that differs from the list, and a name of the list that is also one of 3, 4 or 5, are CODE05. **Reason:** the library chooses these names, and hiding `T` or a class of the module by accident would give another meaning without a word. A parameter or a local of the text can hide a name, as in every function.
 
@@ -76,7 +76,7 @@ A private function or class of the home can be named, because the text belongs t
 
 **Nothing is asked again from a package.** The modules, and the names that a target describes, are complete before the check begins ([part 13](13-modules.md)). A text can use every name that its home imports, and those members of `import * as n` and those ambient names that some source of the program names. Another one is CODE06 at the name. It says that the source has to name it, for example in a function of the library.
 
-- A name behind `n.` and an ambient name are decided when the name is looked up. A member such as `x.format()` is decided when the type of `x` is known, in `typing/collections/members`, with the list of the members that the sources have asked for. So a method `format` of a class of the program is no finding.
+- A name behind `n.` and an automatically imported name are decided when the name is looked up. A member such as `x.format()` is decided when the type of `x` is known, in `typing/collections/members`, with the list of the members that the sources have asked for. So a method `format` of a class of the program is no finding.
 - A name that does not exist keeps its present finding, and so does one that the target has left out with a reason. CODE06 comes only if the package could have the name and no source has asked for it.
 
 ## 4. The function in a definition and in an instance
@@ -193,7 +193,7 @@ There are two rules:
 
 **Nodes.** `Syntax.append` adds one unit behind the last node. A node keeps its number for the whole compilation. The key of the unit is that of the home with the number of the text, which counts from 1, so a place in a text leads to its unit without a search. The unit has the home, so that the lookup goes on there. The number of modules does not grow: a text is no module of the program. The outlines of other targets, the exports, the names of the output and the modules of the result do not have it.
 
-**Names.** The words of a text get the numbers that they have in the home; a new word gets a new number. So imports, private names and names of the language need no lookup of their own. The resolver runs over the new nodes. After it, `names/resolution/computed` looks at each resolved name and reports what section 3 refuses. All that comes before any type.
+**Names.** The words of a text get the numbers that they have in the home; a new word gets a new number. So names, including private declarations and explicit and automatic imports, resolve in the home without a second catalog search. The resolver runs over the new nodes. After it, `names/resolution/computed` looks at each resolved name and reports what section 3 refuses. All that comes before any type.
 
 **The header.** `signatures/types/computed` gives each name of the list its closed type, and each type parameter around its closed type of the application. Then:
 
@@ -208,7 +208,7 @@ What does not fit is CODE07 at that part of the text, before the body is checked
 
 **Constants.** Before the body is checked, the driver gives it the values of the module constants that it names, as for every other body. `new uint8[size]()` with a constant `size` of the home works in the body and in a written type of the header.
 
-**The inner sources.** The source of the language has two parts, that of `Indexed` and that of the AST. If a name of the program leads to `code`, both belong to the program. What nothing uses is not in the output. So a text can be the first one that names `Indexed`, and no round has to load a source.
+**Declarations in made code.** Resolve names against the already collected package graph, including the graph library. A later round cannot read another source file.
 
 ## 10. Checks that run once
 
@@ -250,7 +250,6 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 
 | Function | What |
 | --- | --- |
-| `checkedAttributes` | module directives after the last round, with the values of their constant arguments. A generated function has no module directive of its own. |
 | `subjectLinks` | [written attribute uses](target-access/27-attributes.md#publication) after the last round, including signatures and uses inside generated functions. Skip this pass for a program without requests. |
 | `Bodies.collect` | the bodies of the program. A body that was checked before a constant had its value is checked again here: `x => x << k` with `k` from a function is NUM04 at 32 and right at 31 |
 | `Execution.again`, `Execution.note`, `Execution.distribute`, `Execution.answers`, `Execution.requested` | the constants of the program |
@@ -262,11 +261,13 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 | Function | Reason |
 | --- | --- |
 | `typeOrder`, `declareContents`, `declareLayouts`, `PathRequest.descend`, `SignatureFormation.declareAggregate`, `Storage.declare`, `Storage.components`, `Frame.take`, `collect`, `HeaderTasks.inferParts`, `checkConstructors`, `Contracts.add` | only classes, interfaces, their members and aliases |
-| `declareCapabilities`, `preventsClaim`, `checkCapabilities`, `Witnesses.check`, `provide`, `requirements`, `headersOf`, `reliedMethods`, `Derivation.project` | only what belongs to a class or an interface, or implements one |
+| `declareCapabilities`, `preventsClaim`, `checkCapabilities`, `Witnesses.check`, `requirements`, `headersOf`, `reliedMethods`, `Derivation.project`, `Schema.node` | only what belongs to a class or an interface, or implements one |
+| `checkPublicForms`, `Surface.declaration` | a generated function adds no public export or member to the common module signatures |
+| `publishClassForms` | a generated function declares no class whose form must be published |
 | `checkOverloads` | a made function has no name, so it is in no family |
 | `declareNumbers`, `expectDefaults` | only the bound and the default of a written type parameter: the names of a text have neither, and the parameters around it are closed |
-| `checkContents`, `checkCallbacks` | only external declarations, and a text can name only those that are there |
-| `Components.constructor`, `constructors`, `compareForms`, `Forms.members`, `Forms.fields`, `Counterparts.constructor`, `compareValues`, `FixedValues.members`, `exportedConstants`, `lines` | only files and modules, and a text is neither |
+| `checkContents`, `checkCallbacks`, `bindProviders`, `bindDeviceBodies`, `executorType` | only external declarations, and a text can name only those that are there |
+| `Components.constructor`, `constructors`, `compareForms`, `Forms.members`, `Forms.fields`, `Bindings.constructor`, `driverFile`, `compareValues`, `FixedValues.members`, `exportedConstants`, `lines` | only files and modules, and a text is neither |
 | `Initializers.number`, `Order.types`, `Order.initializers`, `PrivateGroup.constructor`, `PrivateGroup.count` | only constants of a module |
 
 A loop over all declarations is not the only way to miss a late function. An old declaration can get a new request, as a method behind a claim about threads, and a step can use up what the next one needs. `rounds.json` and `bounds.json` in section 14 have a program for each of these.
@@ -275,13 +276,15 @@ A loop over all declarations is not the only way to miss a late function. An old
 
 | Function | What |
 | --- | --- |
+| `Discovery.activeUses` | choose dependencies of the supplied modules and automatic imports before checking bodies. A generated function cannot add an import |
+| `Discovery.closeSlashes` | the module that the project names for a regular expression literal is found with the other modules |
+| `requestsOf` | the module directives `attr(...)` of the files. A generated function has no module directive of its own. Their constant arguments are read after the last round |
 | `asked` | whether some source has a name behind a point. A target was asked for these names, and never for one that only a text has |
 
 **Not needed**, because it is over before the first text comes:
 
 | Function | What |
 | --- | --- |
-| `Heads.languageNames` | the names that an ambient module may not have |
 | `stateLanguage` | the facts about the functions of the AST |
 
 **Only the size of a table**, which grows:
@@ -296,7 +299,7 @@ Tables with a row for each type are not in the list. Types are made at all times
 
 | Function | What |
 | --- | --- |
-| `Bindings.associate` | The uses of the original class constants determine which declarations need a class application. |
+| `Associations.collect` | The uses of the original class constants determine which declarations need a class application. |
 
 A generated function adds no class constants. Check its new references when appending it. It has no implicit class application, even when a method provided the text. Pass a size as a static argument instead.
 
@@ -416,8 +419,8 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 | --- | --- |
 | `test/architecture/once.test.ts` | section 10 |
 | `test/program/typing/computed.test.mjs` | texts without `code`: a client gives the text, the types and `F`. The grammar, with each refused form and its place, also behind characters beyond ASCII; the order of names, CODE04 to CODE07; the comparison of the header; bounds and shapes of the types that a text writes |
-| `test/cases/corpus/code/texts.json` | one text: `F` with each way of passing, origins, `void`, a block, `new A(…)` and `is<A>(x)`, no type, one, two equal ones, two in both orders, a record without a name, `Vec<3>`, `uint8[size]` in the header and the body, `Indexed` only in a text, a record type only in a text |
-| `test/cases/corpus/code/rounds.json` | types beside each other, nested types, a type that contains itself, two that contain each other, one that is reached after one text and after two, a method that only a claim about threads asks for (`send<Box<int32>>` with `T extends Sendable`, and the same with a type that gives SEND01), a generic function between two texts, two places with equal texts, one place reached on two ways |
+| `test/cases/corpus/code/texts.json` | one text: `F` with each way of passing, origins, `void`, a block, `new A(…)` and `is<A>(x)`, no type, one, two equal ones, two in both orders, a record without a name, `Vec<3>`, `uint8[size]` in the header and the body, a cursor class only in a text, a record type only in a text |
+| `test/cases/corpus/code/rounds.json` | types beside each other, nested types, a type that contains itself, two that contain each other, one that is reached after one text and after two, a method that only a claim about threads asks for (`send<Box<int32>>` with `T extends Send`, and the same with a type that gives SEND01), a generic function between two texts, two places with equal texts, one place reached on two ways |
 | `test/cases/corpus/code/wrong-texts.json` | CODE02, CODE04, CODE05 and CODE07, each with its place in the text |
 | `test/cases/corpus/code/text-positions.json` | names and references in the header, a local around the call, private members, `await` and `yield`, owned inputs, one text through two wrappers and two types |
 | `test/cases/corpus/code/text-values.json` | a text that is known only at run time, own functions named `code` and `ast` |

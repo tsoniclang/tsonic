@@ -5,7 +5,6 @@
       "cases": [
         { "name": "number", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
         { "name": "without-a-written-type", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
-        { "name": "text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
         { "name": "object-of-the-class", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "in-any-order", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },

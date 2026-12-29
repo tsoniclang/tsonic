@@ -1,1 +1,1 @@
-function pair<T extends ImplicitlyCopyable>(x: T) { return { a: x, b: x }; } export function run(n: int32): int32 { return pair(n).a + pair(n).b; }
+function pair<T extends Copy>(x: T) { return { a: x, b: x }; } export function run(n: int32): int32 { return pair(n).a + pair(n).b; }

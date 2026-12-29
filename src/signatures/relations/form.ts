@@ -1,8 +1,9 @@
+import { kindUInt32 } from "../../types/domains/domains.js";
 // A module with a file for this target offers exactly what its file for all targets says. The left side is always the latter.
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { issueLINK08 } from "../../diagnostics/codes.js";
+import { issueEXTERNAL02, issueLINK08 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
@@ -24,7 +25,7 @@ import type { TypeBounds } from "../../types/formation/bounds.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, Variable } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
-import { Comparison, type Counterparts, Sides } from "./counterpart.js";
+import { Comparison, Sides } from "./counterpart.js";
 import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, FieldHeader, InterfaceHeader } from "../types/publication.js";
 
 function inputName(syntax: Syntax, parameter: NodeId): NodeId {
@@ -33,7 +34,15 @@ function inputName(syntax: Syntax, parameter: NodeId): NodeId {
     return data.name.of(parameter);
 }
 
-class Forms {
+export function publicMember(bindings: Bindings, id: DeclarationId): boolean {
+    const data = bindings.syntax().production(bindings.definition(id));
+    if (is<Field>(data)) return !data.restricted;
+    if (is<Constructor>(data)) return !data.restricted;
+    if (is<ModuleConstant>(data)) return !data.restricted;
+    return is<Routine>(data) && !data.modifiers.restricted;
+}
+
+export class Forms {
     private comparison: Comparison;
     private reports: mut<Reports, reports>;
     private finished: PairIndex;
@@ -43,6 +52,8 @@ class Forms {
         this.reports = reports;
         this.finished = new PairIndex();
     }
+
+    native(this: mut<Forms>): void { this.comparison.native = true; }
 
     private differs(this: mut<Forms>, sides: Sides, site: NodeId, related: NodeId | null): void {
         const other = related === null ? null : sides.bindings.syntax().span(related);
@@ -107,6 +118,7 @@ class Forms {
         if (domain === null || domains === null) {
             if (domain !== null || domains !== null) return false;
         } else if (!this.same(sides, domain, domains, site)) return false;
+        if (bounds.nonNullBound(owner, slot) !== bounds.nonNullBound(other, slot)) return false;
         if (bounds.plainBound(owner, slot) !== bounds.plainBound(other, slot)) return false;
         const transfer = bounds.transferBound(owner, slot);
         const transfers = bounds.transferBound(other, slot);
@@ -132,7 +144,7 @@ class Forms {
             && (headers.valueRequirement(owner, slot) === null) === (headers.valueRequirement(other, slot) === null);
     }
 
-    private parameters(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
+    parameters(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
         const bindings: borrow<Bindings> = sides.bindings;
         const headers: borrow<Headers> = sides.headers;
         const syntax: borrow<Syntax> = sides.bindings.syntax();
@@ -145,6 +157,7 @@ class Forms {
         if (list === null || others === null) return true;
         const site = bindings.nameNode(right);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
+            if (!headers.types().bounds.sameStorage(left, right, slot)) return false;
             const own = headers.typeAt(syntax.child(list, slot));
             const other = headers.typeAt(syntax.child(others, slot));
             if (own === null || other === null) throw new Error("Missing type parameter");
@@ -154,7 +167,40 @@ class Forms {
         return true;
     }
 
-    private callable(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
+    // A device implementation has the receiver as its first ordinary input.
+    // Compare open types under the two binders, before requesting any instance.
+    device(this: mut<Forms>, sides: Sides, method: DeclarationId, body: DeclarationId, place: boolean): boolean {
+        const bindings: borrow<Bindings> = sides.bindings;
+        const headers: borrow<Headers> = sides.headers;
+        const owner = bindings.parent(method);
+        if (owner === null || bindings.parent(body) !== null) return false;
+        const parent = headers.at(owner);
+        if (!is<ClassHeader>(parent) || parent.rule === null || parent.rule.device === null
+            || !parent.rule.copied() || parent.rule.handle()) return false;
+        const first = headers.at(method);
+        const second = headers.at(body);
+        if (!is<CallableHeader>(first) || !is<CallableHeader>(second) || first.receiver === null
+            || second.external !== null || second.suspension !== null || second.receiver !== null) return false;
+        const types: borrow<Types> = headers.types();
+        const left = first.signature;
+        const right = second.signature;
+        const count = types.parameterCount(left);
+        const extra: uint32 = place ? 2 : 1;
+        if (types.parameterCount(right) !== count + extra || !types.resultBinding(right).access.value()
+            || !first.receiver.same(types.parameterAccess(right, 0)) || !types.parameterType(right, 0).same(parent.type)) return false;
+        if (place && (!types.kind(types.parameterType(right, count + 1)).same(kindUInt32)
+            || !types.parameterAccess(right, count + 1).read())) return false;
+        const site = bindings.nameNode(body);
+        this.comparison.within(method, body);
+        if (!this.parameters(sides, method, body) || !this.same(sides, types.resultType(left), types.resultType(right), site)) return false;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (!types.parameterAccess(left, i).same(types.parameterAccess(right, i + 1))
+                || !this.same(sides, types.parameterType(left, i), types.parameterType(right, i + 1), site)) return false;
+        }
+        return true;
+    }
+
+    callable(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
         const bindings: borrow<Bindings> = sides.bindings;
         const headers: borrow<Headers> = sides.headers;
         const first = headers.at(left);
@@ -238,26 +284,18 @@ class Forms {
             if (spelling(syntax, site) === spelling(syntax, related)) continue;
             const known = this.member(sides, right, own.at(position));
             const given = this.member(sides, left, others.at(position));
-            const both = known !== null && given !== null && this.open(sides, known.first) && this.open(sides, given.first);
+            const both = known !== null && given !== null && publicMember(sides.bindings, known.first) && publicMember(sides.bindings, given.first);
             if (both) this.differs(sides, site, related);
             return;
         }
     }
 
-    // The file of the target declares the class itself, under its name.
-    private declared(sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
+    // Public class exports may resolve through a link. Hidden types still belong to the selected file.
+    private declared(sides: Sides, left: DeclarationId, right: DeclarationId, visible: boolean): boolean {
         const syntax: borrow<Syntax> = sides.bindings.syntax();
         const bindings: borrow<Bindings> = sides.bindings;
-        return syntax.homeOf(bindings.definition(right)) === syntax.inForce(syntax.homeOf(bindings.definition(left)))
+        return (visible || syntax.homeOf(bindings.definition(right)) === syntax.inForce(syntax.homeOf(bindings.definition(left))))
             && spelling(syntax, bindings.nameNode(left)) === spelling(syntax, bindings.nameNode(right));
-    }
-
-    private open(sides: Sides, id: DeclarationId): boolean {
-        const data = sides.bindings.syntax().production(sides.bindings.definition(id));
-        if (is<Field>(data)) return !data.restricted;
-        if (is<Constructor>(data)) return !data.restricted;
-        if (is<ModuleConstant>(data)) return !data.restricted;
-        return is<Routine>(data) && !data.modifiers.restricted;
     }
 
     // Those that a user of the class can call.
@@ -265,13 +303,13 @@ class Forms {
         let result = new IdList<Declaration>();
         for (let slot: uint32 = 0; slot < value.count(); slot += 1) {
             const id = sides.bindings.overload(value, slot);
-            if (this.open(sides, id)) result.append(id);
+            if (publicMember(sides.bindings, id)) result.append(id);
         }
         return move(result);
     }
 
     // The member with the same name, also if it is private. Operators and constructors have no name of their own.
-    private member(sides: Sides, owner: DeclarationId, id: DeclarationId): Family | null {
+    member(sides: Sides, owner: DeclarationId, id: DeclarationId): Family | null {
         const node = sides.bindings.definition(id);
         const data = sides.bindings.syntax().production(node);
         if (is<Constructor>(data)) {
@@ -314,13 +352,13 @@ class Forms {
         const bindings: borrow<Bindings> = sides.bindings;
         for (let position = left.position + 1; position < bindings.count() && syntax.belongsTo(position, left.position); position += 1) {
             const id = bindings.declarationAt(position);
-            if (!this.open(sides, id)) continue;
+            if (!publicMember(sides.bindings, id)) continue;
             const own = this.member(sides, left, id);
             if (own === null) throw new Error("Member without a class");
             const group = this.family(sides, own);
             if (!group.at(0).same(id)) continue;
             const found = this.member(sides, right, id);
-            const site = found === null || !this.open(sides, found.first) ? bindings.nameNode(right) : bindings.nameNode(found.first);
+            const site = found === null || !publicMember(sides.bindings, found.first) ? bindings.nameNode(right) : bindings.nameNode(found.first);
             const others = found === null ? new IdList<Declaration>() : this.family(sides, found);
             if (others.count() === 0) this.differs(sides, bindings.nameNode(right), bindings.nameNode(id));
             else if (is<Routine | Constructor>(syntax.production(bindings.definition(id)))) this.functions(sides, group, others, site, bindings.nameNode(id));
@@ -331,7 +369,7 @@ class Forms {
         // What only the file of the target has.
         for (let position = right.position + 1; position < bindings.count() && syntax.belongsTo(position, right.position); position += 1) {
             const id = bindings.declarationAt(position);
-            if (!this.open(sides, id)) continue;
+            if (!publicMember(sides.bindings, id)) continue;
             const found = this.member(sides, left, id);
             if (found === null || this.family(sides, found).count() === 0) this.differs(sides, bindings.nameNode(id), bindings.nameNode(left));
             if (this.reports.stopped()) return;
@@ -362,7 +400,9 @@ class Forms {
         const second = headers.at(right);
         if (!is<ClassHeader>(first) || !is<ClassHeader>(second)) return false;
         const types = headers.types();
-        if (!this.parameters(sides, left, right) || !types.nominalCapability(first.type).same(types.nominalCapability(second.type))
+        const a = types.nominalCapability(first.type);
+        const b = types.nominalCapability(second.type);
+        if (!this.parameters(sides, left, right) || (a === null ? b !== null : b === null || !a.same(b))
             || !this.claims(sides, first.type, second.type, bindings.nameNode(right)) || !this.comparison.loans(sides, left, right)
             || this.made(sides, left) !== this.made(sides, right)
             || (headers.dropHook(left) === null) !== (headers.dropHook(right) === null)
@@ -381,8 +421,9 @@ class Forms {
             && this.claims(sides, first.self, second.self, bindings.nameNode(right));
     }
 
-    private type(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId, site: NodeId, related: NodeId): void {
+    private type(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId, site: NodeId, exportedAt: NodeId | null): void {
         if (this.finished.insert(left.position, 0, 0) !== null) return;
+        const related = exportedAt ?? sides.bindings.nameNode(left);
         const first = sides.headers.at(left);
         const second = sides.headers.at(right);
         if (is<AliasHeader>(first)) {
@@ -390,7 +431,7 @@ class Forms {
             if (!fits && !this.reports.stopped()) this.differs(sides, site, related);
             return;
         }
-        if (is<ClassHeader>(first) && is<ClassHeader>(second) && !this.declared(sides, left, right)) {
+        if (is<ClassHeader>(first) && is<ClassHeader>(second) && !this.declared(sides, left, right, exportedAt !== null)) {
             this.differs(sides, site, sides.bindings.nameNode(left));
             return;
         }
@@ -408,7 +449,7 @@ class Forms {
         if (is<CoreDeclaration>(left)) return is<CoreDeclaration>(right) && left.id.same(right.id);
         if (!is<DeclaredType>(left) || !is<DeclaredType>(right)) return false;
         if (!sides.bindings.syntax().outlined(left.site)) return left.owner.same(right.owner);
-        const target = sides.counterparts.of(left.owner);
+        const target = sides.bindings.counterpart(left.owner);
         if (target === null || !target.same(right.owner)) return false;
         this.type(sides, left.owner, right.owner, site, related);
         return true;
@@ -426,7 +467,10 @@ class Forms {
             return first.same(second) && (!is<Family>(left) || (is<Family>(right) && left.count() === right.count()));
         }
         // A class is compared as a type.
-        if (is<ClassValue>(left)) return is<ClassValue>(right);
+        if (is<ClassValue>(left)) {
+            const paired = bindings.counterpart(left.owner);
+            return is<ClassValue>(right) && paired !== null && paired.same(right.owner);
+        }
         if (is<Family>(left)) {
             if (!is<Family>(right)) return false;
             const own = this.family(sides, left);
@@ -493,21 +537,44 @@ class Forms {
 
     // Types that are not exported and that something exported mentions. Comparing them can name others.
     mentioned(this: mut<Forms>, sides: Sides): void {
-        const bindings: borrow<Bindings> = sides.bindings;
         while (this.comparison.named.count() !== 0 && !this.reports.stopped()) {
             const left = this.comparison.named.pop();
-            const right = sides.counterparts.of(left);
+            const right = sides.bindings.counterpart(left);
             if (right === null) continue;
             const site = this.place(sides, left, right);
-            this.type(sides, left, right, site, bindings.nameNode(left));
+            this.type(sides, left, right, site, null);
         }
     }
 }
 
+function implementation(sides: Sides, method: DeclarationId, name: string, place: boolean, reports: mut<Reports>): DeclarationId | null {
+    const bindings: borrow<Bindings> = sides.bindings;
+    const key = bindings.syntax().fileOf(bindings.definition(method)).findName(name);
+    const family = key === null ? null : bindings.family(key);
+    if (family === null || family.count() !== 1) return null;
+    const body = bindings.overload(family, 0);
+    let forms = new Forms(reports);
+    return forms.device(sides, method, body, place) ? body : null;
+}
+
+export function bindDeviceBodies(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+    for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+        const method = bindings.declarationAt(i);
+        const header = headers.at(method);
+        if (!is<CallableHeader>(header) || header.external === null) continue;
+        const device = headers.rules(header.external).effects.device;
+        if (device === null || device.body === null) continue;
+        const body = implementation(new Sides(bindings, headers), method, device.body, device.place, reports);
+        if (body !== null) headers.bindDevice(method, body);
+        else if (!reports.report(Finding.plain(issueEXTERNAL02, bindings.syntax().span(bindings.nameNode(method)), null))) return false;
+    }
+    return !reports.stopped();
+}
+
 // False if the project is stopped. The headers of all files are without a finding.
-export function compareForms(bindings: Bindings, headers: Headers, counterparts: Counterparts, reports: mut<Reports>): boolean {
+export function compareForms(bindings: Bindings, headers: Headers, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
-    const sides = new Sides(bindings, headers, counterparts);
+    const sides = new Sides(bindings, headers);
     let forms = new Forms(reports);
     for (let form = syntax.modules; form < syntax.formEnd(); form += 1) forms.file(sides, form);
     forms.mentioned(sides);

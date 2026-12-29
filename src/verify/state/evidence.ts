@@ -3,7 +3,7 @@ import type { IdList } from "../../base/identity/list.js";
 import type { Target } from "../../core/operations/call.js";
 import type { ConstantId } from "../../core/storage/constant.js";
 import type { BodyForm } from "../../core/bodies/function.js";
-import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../../core/storage/key.js";
+import type { BodyId, DeliveryId, ExternalId, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { Field } from "../../core/storage/layout.js";
 import type { Origin } from "../../core/storage/origin.js";
 import { Error, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
@@ -118,17 +118,23 @@ export interface Evidence {
     form(): BodyForm;
     isNever(type: TypeId): boolean;
     isAbsence(type: TypeId): boolean;
-    // Whether a task of this type can end with a value.
-    settles(type: TypeId): boolean;
+    // The value delivered by a task. A sequence has no stored task result.
+    taskResult(type: TypeId): TypeId | null;
     // Whether an external function or an operation of the language can replace the whole of what the input refers to, and
     // whether it keeps the input.
     replaces(target: Target, input: uint32): boolean;
+    // A launch hands its job to the enclosing group until the body returns.
+    launches(target: Target): boolean;
     keeps(target: Target, input: uint32): boolean;
     // Whether an external operation can fail, and whether any thread can run it.
     mayFail(external: ExternalId): boolean;
     executionMayFail(external: ExternalId): boolean;
     closeMayFail(external: ExternalId): boolean;
     independent(external: ExternalId): boolean;
+    // A function or interface without Send can enter from this operation.
+    supplies(external: ExternalId): boolean;
+    // The methods behind a class given as an interface.
+    methods(delivery: DeliveryId): IdList<InstanceKey>;
     // The function that a constant is. Null for any other constant.
     supplied(constant: ConstantId): InstanceId | ExternalId | null;
     duty(type: TypeId): Duty;
@@ -147,8 +153,9 @@ export interface Evidence {
     conceals(type: TypeId): boolean;
     // The cleanup methods that the release runs.
     hooks(type: TypeId): IdList<InstanceKey>;
-    guard(type: TypeId): boolean;
+    excludesSuspension(type: TypeId): boolean;
     // The fields of a class. Other types have none.
+    noSource(type: TypeId, position: uint32): boolean;
     fieldCount(type: TypeId): uint32;
     field(type: TypeId, position: uint32): Field;
     // The type of what is inside of a list, a map or a set. Null for any other type.
@@ -166,7 +173,7 @@ export interface Evidence {
     loanField(type: TypeId, position: uint32, depth: uint32): uint32;
     // Whether only an instance knows which loans a caller has put into a value of the type.
     openLoans(type: TypeId): boolean;
-    // Whether what is in a value of the type can be there after every loan: an object with identity, shared storage, a guard.
+    // Whether what is in a value of the type can be there after every loan: an object with identity, shared storage.
     lasting(type: TypeId): boolean;
     // Whether a loan of the type `seen` can refer to a place of the type `place`, and where such places are in a value of
     // the type `outer`. The type of the loan is null if it is not known.

@@ -1,11 +1,10 @@
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import { Edge, wayCompleted } from "../../../src/core/bodies/edge.js";
-import { Action, type ActionId, ByFlag, Empty, EndRemaining, FailedEnd, Flag, FlagChange, Install, Lose, Possible,
-    Range, RemainingParts, Replace, RunEnd, Select, Shorten, Start, type StartId, Suspend } from "../../../src/core/bodies/release.js";
+import { Action, type ActionId, ByFlag, Empty, EndRemaining, FailedEnd, Flag, FlagChange, Install, Lose, Possible, RemainingParts,
+    Replace, RunEnd, Select, Shorten, Start, type StartId, Suspend } from "../../../src/core/bodies/release.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Value } from "../../../src/core/bodies/ways.js";
-import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { Cleanup } from "../../../src/core/storage/layout.js";
 import { type ScopeId, ScopeMark } from "../../../src/core/storage/marks.js";
@@ -16,7 +15,6 @@ import type { Outline } from "../../../src/program/rows/outline.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import type { Region } from "../../../src/program/targets/control/regions.js";
 import type { Projection, Retained } from "../../../src/program/targets/control/releases.js";
-import { builtPut } from "../../../src/types/builtins/operations.js";
 import { TypeRow } from "../../../src/types/rows/type-rows.js";
 
 // Compare requests in their original domains. A place and a step at the same
@@ -53,14 +51,7 @@ function visible(program: Program, code: Verified, list: List<Retained>, id: Act
     if (!is<EndRemaining>(work)) return false;
     const parts = code.remaining(work.parts);
     const type = code.body.slot(parts.source).type;
-    if (asked(list, work.parts) || asked(list, type) || is<Cleanup>(program.cleanup(type))) return true;
-    // In a map update the replacement still has to be installed.
-    const live = parts.live;
-    if (!is<Range>(live)) return false;
-    const op = code.body.row(live.bounds).operation;
-    if (!is<Call>(op)) return false;
-    const target = op.target;
-    return is<BuiltInTarget>(target) && target.operation.same(builtPut);
+    return asked(list, work.parts) || asked(list, type) || is<Cleanup>(program.cleanup(type));
 }
 
 function mark(rows: mut<Uint32Vector>, pos: uint32): boolean {

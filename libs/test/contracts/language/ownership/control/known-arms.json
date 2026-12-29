@@ -1,0 +1,128 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "after a test only the arms count that are left",
+      "cases": [
+        {
+          "name": "an-arm-with-a-release",
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1,
+              "evaluation": "CONST03"
+            }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "after-a-return",
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1,
+              "evaluation": "CONST03"
+            }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "one-value-on-some-paths",
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "written-anew-after-the-test",
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 2,
+              "evaluation": "CONST03"
+            }
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a release runs only what the arms do that nobody has to finish",
+      "cases": [
+        {
+          "name": "finish-one-arm-and-release-the-other",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 2,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what is known about a union counts on the way of a failed release, and for the caller",
+      "cases": [
+        {
+          "name": "an-open-arm-that-an-instance-lets-fail",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "h<Arc<Bad>>(new Arc<Bad>(new Bad()))",
+              "start": 503,
+              "end": 539,
+              "related": [
+                {
+                  "at": "const tx = new Tx();",
+                  "start": 482,
+                  "end": 502
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

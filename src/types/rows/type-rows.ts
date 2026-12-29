@@ -1,7 +1,9 @@
-import { type Id } from "../../base/identity/id.js";
+import type { Arena } from "../../base/identity/arena.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import type { Library } from "../../names/declarations/standard.js";
+import type { Library, ThreadCapability } from "../../names/declarations/standard.js";
 import type { NumericBits } from "../../platform/bits.js";
 import { is, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, type List } from "../../platform/list.js";
@@ -248,17 +250,68 @@ export class RecordType implements ImplicitlyCopyable {
 export type Type = Primitive | Wildcard | SelfType | Variable | ConstructorType | StaticValue | StaticCalculation
     | ClassType | InterfaceType | LibraryType | Application | Signature | UnionType | RecordType;
 
-// The union owns its payload. No position in another table determines which
-// fields exist. Open variables and wildcard patterns are independent facts.
+// The same callable or interface with an explicit set of guarantees.
+export class ValueContract implements ImplicitlyCopyable {
+    readonly base: TypeId;
+    readonly sends: boolean;
+    readonly shares: boolean;
+    readonly once: boolean;
+
+    constructor(base: TypeId, sends: boolean, shares: boolean, once: boolean) {
+        this.base = base;
+        this.sends = sends;
+        this.shares = shares;
+        this.once = once;
+    }
+
+    key(): uint32 {
+        const send: uint32 = this.sends ? 1 : 0;
+        const share: uint32 = this.shares ? 2 : 0;
+        const consuming: uint32 = this.once ? 4 : 0;
+        return send + share + consuming;
+    }
+}
+
+export class Contracts {
+    private entries: PairIndex;
+
+    constructor() { this.entries = new PairIndex(); }
+
+    any(): boolean { return this.entries.count() !== 0; }
+
+    qualify(this: mut<Contracts>, rows: mut<Arena<TypeRow>>, type: TypeId, sends: boolean, shares: boolean, once: boolean): TypeId {
+        const previous = rows.at(type).contract;
+        const base = previous === null ? type : previous.base;
+        const contract = new ValueContract(base, sends || (previous !== null && previous.sends),
+            shares || (previous !== null && previous.shares), once || (previous !== null && previous.once));
+        if (contract.key() === 0) return base;
+        const known = this.entries.insert(base.position, contract.key(), rows.count());
+        if (known !== null) return new Id<TypeRow>(known);
+        const row: TypeRow = rows.at(base);
+        return rows.add(new TypeRow(row.shape, row.open, row.patterned, contract));
+    }
+}
+
+// The union owns its payload. Open variables and wildcard patterns are independent facts.
 export class TypeRow implements ImplicitlyCopyable {
     readonly shape: Type;
     readonly open: boolean;
     readonly patterned: boolean;
 
-    constructor(shape: Type, open: boolean, patterned: boolean) {
+    readonly contract: ValueContract | null;
+
+    constructor(shape: Type, open: boolean, patterned: boolean, contract: ValueContract | null) {
+        this.contract = contract;
         this.shape = shape;
         this.open = open;
         this.patterned = patterned;
+    }
+
+    once(): boolean { return this.contract !== null && this.contract.once; }
+
+    qualified(capability: ThreadCapability): boolean {
+        const contract = this.contract;
+        return contract !== null && (capability.send ? contract.sends : contract.shares);
     }
 
     kind(): Kind {

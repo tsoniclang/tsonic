@@ -1,0 +1,81 @@
+{
+  "rule": "JS 6 §8. A native file supplies the requested binding and uses the declared rights",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "foreign.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { x: native({ escapes: \"no\", requires: \"minimum\" }) });\nexport declare function abs(x:int32):int32;\n",
+    "main.ts": "\n        import { abs } from \"./foreign.js\";\n        export function magnitude(x:int32):int32|null {\n            if (x === -2147483648) return null;\n            return unsafe(() => abs(x));\n        }\n",
+    "provider.mjs": "\n        export let calls=0;\n        export function abs(x) {\n            calls++;\n            if (x === -2147483648) throw new Error(\"no such magnitude\");\n            return x < 0 ? -x : x;\n        }\n    ",
+    "run1.mjs": "import \"./out/module0.mjs\";",
+    "run2.mjs": "await import(\"./out/module0.mjs\");",
+    "run3.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        import { calls } from \"./provider.mjs\";\n        assert.equal(api.magnitude(-2147483648),null);\n        assert.equal(calls,0);\n        assert.equal(api.magnitude(-42),42);\n        assert.equal(calls,1);\n        assert.equal(api.magnitude(2147483647),2147483647);\n        assert.equal(calls,2);\n    ",
+    "foreign.mjs": "export { abs } from \"./provider.mjs\";\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"magnitude\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    },
+    {
+      "arguments": [
+        "run2.mjs"
+      ],
+      "environment": {}
+    },
+    {
+      "arguments": [
+        "run3.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "magnitude",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": [
+        {
+          "id": "project/foreign.ts#abs",
+          "name": "abs",
+          "specifier": "../foreign.mjs"
+        }
+      ]
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      },
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      },
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

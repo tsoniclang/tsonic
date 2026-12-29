@@ -134,7 +134,7 @@ async function quote(n: int32): Task<int32> { return n; }
 
 export async function total(): Task<int32> {
     let tasks: Task<int32>[] = [];
-    tasks.add(quote(95));
+    tasks.push(quote(95));
     let sum = 0;
     for (const task of move(tasks)) {
         const cents = await move(task);
@@ -162,10 +162,10 @@ async function quote(n: int32): Task<int32> {
 export async function total(): Task<int32> {
     let tasks: Task<int32>[] = [];
     for (const n of [95, 80, 75]) {
-        tasks.add(quote(n));
+        tasks.push(quote(n));
     }
     let sum = 0;
-    while (tasks.count > 0) {
+    while (tasks.len() > 0) {
         const task = tasks.remove(0);
         const cents = await move(task);
         sum += cents;

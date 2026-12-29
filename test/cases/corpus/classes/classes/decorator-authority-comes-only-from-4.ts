@@ -1,1 +1,1 @@
-@checked class Box {}export function main(): void {}
+@move class Box {}export function main(): void {}

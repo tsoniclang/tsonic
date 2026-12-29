@@ -1,177 +1,112 @@
 ---
-title: "Protecting a value with a mutex"
-description: "Let one part of the program inspect and change a value at a time. A scoped guard releases the lock when the block ends."
-spec: ["lld/09-concurrency.md", "RESOURCES.md"]
+title: "Mutex guards and condition variables"
+description: "Use a guard to change a protected value. Use a condition variable to wait for a change."
+spec: ["lld/09-concurrency.md", "lld/26-public-contracts.md"]
 ---
 
 ## Hold a lock for a calculation
 
-A mutex owns the value it protects. Write `using guard = balance.lock()` to wait for exclusive access. The guard is permission to work with that value. A [host with workers](threads.md) can use the same lock on more than one thread. Read and change it through `guard.value`.
+Use `Mutex<T>` when a check and an update must happen together. `lock()`
+waits for exclusive access. Its result is a `MutexGuard<T>`. Read the
+protected value through `guard.value`. Bind the guard with `let` to change
+the value.
 
-```ts {file="balance.ts" call="deposit()" gives="45"}
-export function deposit(): int32 {
-    const balance = new Mutex<int32>(25);
-    using guard = balance.lock();
-    guard.value += 20;
-    return guard.value;
+```ts {file="seats.ts" call="remaining()" gives="2"}
+import { Mutex } from "common:mutex";
+
+function reserve(seats: Mutex<int32>, count: int32): void {
+    let guard = seats.lock();
+    if (count > 0 && count <= guard.value) {
+        guard.value -= count;
+    }
+}
+
+export function remaining(): int32 {
+    const seats = new Mutex<int32>(5);
+    reserve(seats, 3);
+    reserve(seats, 4);
+    const reader = seats.lock();
+    return reader.value;
 }
 ```
 
-The read, addition and write all happen while the guard holds the lock. After it releases the lock, the next holder sees these changes. With an [atomic cell](atomic.md) only the separate read and write would be indivisible.
+The first request takes three seats. The second sees only two. An
+[atomic](atomic.md) load followed by a store would allow another caller
+to reserve seats between the two steps.
 
 ## Give the guard a scope
 
-Only a `using` declaration can take a lock. The guard has no type name you can write. An ordinary local variable cannot hold a guard.
+The guard releases the lock when its owner ends, including on a return
+or an error. A loan of the protected value cannot outlive the guard.
+Copy out the data you need before another operation that takes this lock.
+Keep guards on their thread and end them before `await` or `yield`.
 
-```ts {file="balance.ts" refused="LOCK01"}
-export function deposit(): void {
-    const balance = new Mutex<int32>(25);
-    const guard = balance.lock();
-}
-```
-
-```errors
-const guard = balance.lock();
-              ^ LOCK01 Acquire and release this guard through its scoped using binding.
-```
-
-The guard lasts until its block ends, even if the last access happened earlier. A `return` or an error also releases the lock. Changes already made stay made.
-
-```ts {file="ledger.ts" call="balance()" gives="45"}
-function update(account: Mutex<int32>): void {
-    using guard = account.lock();
-    guard.value += 20;
-    throw new Error("Receipt failed");
-}
+```ts {file="balance.ts" call="balance()" gives="45"}
+import { Mutex } from "common:mutex";
 
 export function balance(): int32 {
-    const account = new Mutex<int32>(25);
-    try {
-        update(account);
-    } catch {
-        using guard = account.lock();
-        return guard.value;
-    }
-    return 0;
-}
-```
-
-A guard cannot be moved, passed to a function, captured by an arrow or held [across a wait](borrows.md). A borrow of the protected data cannot leave the block. Return a number by value as in `balance`.
-
-```ts {file="escape.ts" refused="ORIGIN02"}
-export function read(account: Mutex<int32>): borrow<int32> {
-    using guard = account.lock();
-    return guard.value;
-}
-```
-
-```errors
-return guard.value;
-       ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
-```
-
-## Keep the same guard
-
-The `using` binding identifies the lock to release on exit. A second assignment would make that choice ambiguous.
-
-```ts {file="second.ts" refused="LOCK01"}
-export function change(): void {
-    const tea = new Mutex<int32>(3);
-    const rice = new Mutex<int32>(5);
-    using guard = tea.lock();
-    guard = rice.lock();
-}
-```
-
-```errors
-guard = rice.lock();
-^ LOCK01 Acquire and release this guard through its scoped using binding.
-```
-
-Use separate blocks. Each block releases its own lock.
-
-```ts {file="stocks.ts" call="count()" gives="8"}
-export function count(): int32 {
-    const tea = new Mutex<int32>(3);
-    const rice = new Mutex<int32>(5);
-    let total = 0;
+    const account = new Mutex<int32>(40);
     {
-        using guard = tea.lock();
-        total += guard.value;
+        let entry = account.lock();
+        entry.value += 5;
     }
-    {
-        using guard = rice.lock();
-        total += guard.value;
-    }
-    return total;
+    const reader = account.lock();
+    return reader.value;
 }
 ```
 
 ## Avoid taking a lock twice
 
-The compiler rejects a second lock when it can see the first one still in use.
-
-```ts {file="ledger.ts" refused="LOCK02"}
-export function ledger(): void {
-    const balance = new Mutex<int32>(25);
-    using first = balance.lock();
-    using second = balance.lock();
-}
-```
-
-```errors
-using second = balance.lock();
-^ LOCK02 The same mutex is already held in this scope.
-```
-
-When a helper or a callback hides the second attempt, the same thread gets an error immediately. Waiting for itself could never succeed. A different thread would wait. If a program needs more than one lock, take them in a consistent order to avoid two threads waiting for each other.
+A second attempt by the thread holding the lock throws. The first
+guard still owns the lock. Pass a borrow of the protected data to a
+helper that only needs the data. If two threads need several locks,
+have them take the locks in the same order.
 
 ```ts {file="read.ts" call="nested()" throws="The lock is already held"}
-function read(balance: Mutex<int32>): int32 {
-    using guard = balance.lock();
-    return guard.value;
-}
+import { Mutex } from "common:mutex";
 
 export function nested(): int32 {
-    const balance = new Mutex<int32>(25);
-    using guard = balance.lock();
-    const check = (): int32 => read(balance);
-    return check();
+    const counter = new Mutex<int32>(4);
+    const first = counter.lock();
+    const second = counter.lock();
+    return first.value + second.value;
 }
 ```
 
-## Keep the check and change together
+## Wait for a change
 
-The mutex below owns a box office. The helper reads the seat count, decides and deducts seats while holding one lock. Both a successful booking and a refusal release the guard before the caller returns to the queue.
+On a target with shared threads, use a `Condvar` when work can continue
+only after another thread changes the protected data. Test the condition
+under the lock. While it is false, pass the guard to `wait`. This registers
+the waiter and releases the lock in one operation. The call reacquires
+that lock before it returns or throws.
 
-```ts {file="box-office.ts" call="remaining()" gives="2"}
-class Office {
-    seats: int32;
-    constructor(seats: int32) { this.seats = seats; }
-}
+```ts sketch
+import { Mutex, Condvar } from "common:mutex";
+import { scope } from "common:threads";
 
-function book(office: Mutex<Office>, count: int32): boolean {
-    using ticket = office.lock();
-    if (count <= 0 || count > ticket.value.seats) {
-        return false;
-    }
-    ticket.value.seats -= count;
-    return true;
-}
-
-function available(office: Mutex<Office>): int32 {
-    using ticket = office.lock();
-    return ticket.value.seats;
-}
-
-export function remaining(): int32 {
-    const office = new Mutex<Office>(new Office(8));
-    const requests = [5, 4, 1];
-    for (const count of requests) {
-        book(office, count);
-    }
-    return available(office);
+export function check(): void {
+    const total = new Mutex<int32>(0);
+    const changed = new Condvar();
+    scope(group => {
+        group.spawn(() => {
+            let writer = total.lock();
+            writer.value = 42;
+            changed.notifyOne();
+        });
+        let reader = total.lock();
+        while (reader.value === 0) {
+            changed.wait(reader);
+        }
+        if (reader.value !== 42) { throw new Error("Wrong total"); }
+    });
 }
 ```
 
-The mutex requires a value it can keep and release on its own. A borrow from a caller or a value that [must be finished](../errors/finish.md) would break that promise. To give several owners access, share the mutex with [`Shared`](shared.md).
+If the worker finishes first, the reader sees 42 and skips the wait.
+`notifyOne()` wakes one current waiter. `notifyAll()` wakes all of them.
+A notification has no stored value. Always test again after waking.
+
+The first wait binds a condition variable to one mutex. A wait with a
+different mutex throws. End every borrow of `reader.value` before the
+wait because another thread can change that value while the lock is free.

@@ -1,13 +1,9 @@
-// Providers as the files of 0.2.0 have them, in the form of a project.
-export function providerOf({ source, start, revision, specifier, symbol, convention, evidence }) {
-    return { source, start, revision, specifier, symbol, locations: convention === "Locations", evidence };
-}
-
-// The providers of a module whose functions have the names of their declarations. `specifier` names the file with them.
-export function providersFor({ source, revision, text, operations }, specifier, evidence) {
-    return operations.map(({ start }) => {
-        const declaration = text.slice(start, text.indexOf("\n", start));
-        const symbol = /function (\w+)/.exec(declaration)[1];
-        return { source, start, revision, specifier, symbol, locations: declaration.includes("mut<"), evidence };
-    });
+// The checked native name and source identify a function of the project.
+export function link(api, options, sites, providers) {
+    for (const { id, source, name } of sites) {
+        const found = providers.filter(row => row.source === source && row.symbol === name);
+        if (found.length !== 1) throw new Error("Expected one project link for " + id + ", found " + found.length);
+        const { specifier, symbol } = found[0];
+        api.linkFunction(options, id, "native", specifier, "named", symbol);
+    }
 }

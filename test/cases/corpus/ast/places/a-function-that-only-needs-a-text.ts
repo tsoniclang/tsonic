@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 class User { age: int32; constructor(age: int32) { this.age = age; } }
 function columns(type: TypeAst, before: string): string { return before; }
 function header<T>(): string { return columns(ast<T>(), ""); }

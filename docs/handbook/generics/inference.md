@@ -58,7 +58,7 @@ function empty<T>(): T[] { return []; }
 
 export function count(): uint32 {
     const names = empty<string>();
-    return names.count;
+    return names.len();
 }
 ```
 
@@ -74,7 +74,7 @@ class Count<Unit> {
 }
 
 function measure<Unit, Item>(items: Item[]): Count<Unit> {
-    return new Count<Unit>(items.count);
+    return new Count<Unit>(items.len());
 }
 
 export function count(): uint32 {
@@ -103,6 +103,8 @@ Defaults use names visible at the declaration. They must satisfy their bounds fo
 The default on the interface fixes its result type. The alias supplies both the kind of reading and the number of positions. A caller can replace the first argument and keep the default size.
 
 ```ts {file="readings.ts" call='sum()' gives='42'}
+import { comptime } from "lang:comptime";
+
 interface Sensor<T = int32> { read(): T; }
 type Pair<T = int32, N extends comptime<uint32> = 2> = T[N];
 
@@ -190,7 +192,7 @@ function select<T, R>(
 ): origins<R[], items | keep | read> {
     let results: R[] = [];
     for (const item of items) {
-        if (keep(item)) { results.add(read(item)); }
+        if (keep(item)) { results.push(read(item)); }
     }
     return move(results);
 }

@@ -10,7 +10,7 @@ import { rowAt, rowCount } from "../../platform/list.js";
 import { by, Entry, Reached, Touch } from "../state/entries.js";
 import type { Crossings } from "../effects/crossings.js";
 import { liveUses } from "./uses.js";
-import { cuts, dependents, follows, joint, lockIdentity, viaFailedLoop } from "./overlap.js";
+import { cuts, dependents, follows, joint, viaFailedLoop } from "./overlap.js";
 import { type Lending } from "../state/supports.js";
 import type { Ledger } from "./access.js";
 
@@ -65,7 +65,7 @@ function strikeCell(ledger: mut<Ledger>, held: mut<Lending>, cell: RegionId, at:
         const entry = ledger.supports.entryAt(support, position);
         if (!cuts(ledger, cell, entry, at.region, touch) || !joint(ledger, held, at, cell, entry)) continue;
         if (follows(ledger, held, cell, support)) return;
-        if (ledger.guards.at(root.position) !== 0) {
+        if (ledger.loopSources.at(root.position) !== 0 || ledger.storage.untilJoin(cell)) {
             ledger.unlocked.append(root);
             return;
         }
@@ -153,8 +153,7 @@ function crossing(ledger: mut<Ledger>, held: mut<Lending>, slot: SlotId, cell: R
     const support = ledger.supportOf(held, cell);
     const count = ledger.supports.entryCount(support);
     ledger.work += 1 + count;
-    const certain = ledger.guards.at(slot.position) !== 0;
-    const guard = certain && ledger.body.rows.slots.at(slot).content.owned();
+    const certain = ledger.loopSources.at(slot.position) !== 0;
     let lost = new IdList<Entry>();
     let marked = support;
     for (let i: uint32 = 0; i < count; i += 1) {
@@ -164,7 +163,7 @@ function crossing(ledger: mut<Ledger>, held: mut<Lending>, slot: SlotId, cell: R
         const root = ledger.rootOf(entry.region);
         const owner: Slot = ledger.body.rows.slots.at(root);
         const role = owner.role;
-        if (!guard && owner.content.owned() && !is<CaptureSlot>(role) && !ledger.evidence.guard(owner.type)) {
+        if (owner.content.owned() && !is<CaptureSlot>(role)) {
             if (!ledger.storage.behind(entry.region)) continue;
             if (is<InputSlot>(role)) {
                 const wait = crossings.note(id, ledger.operation(), role.position);
@@ -176,10 +175,8 @@ function crossing(ledger: mut<Ledger>, held: mut<Lending>, slot: SlotId, cell: R
         if (!certain && viaFailedLoop(ledger, entry)) continue;
         lost.append(id);
     }
-    // A loop source has one finding at the suspension. A synchronous
-    // guard also loses its right to a later, independent payload use.
     if (certain && lost.count() !== 0) ledger.unlocked.append(slot);
-    if (lost.count() === 0 || (certain && !guard)) {
+    if (lost.count() === 0 || certain) {
         if (!support.same(marked)) ledger.store(held, cell, marked);
         return;
     }
@@ -206,28 +203,3 @@ export function suspend(ledger: mut<Ledger>, held: mut<Lending>, crossings: mut<
         }
     }
 }
-
-// The guard that surely holds the lock already which this one takes. Null if there is none, or if it is not sure.
-export function locked(ledger: mut<Ledger>, held: Lending, taken: SlotId): SlotId | null {
-    const region = mutex(ledger, held, taken);
-    if (region === null || ledger.guards.at(taken.position) === 0) return null;
-    for (let position: uint32 = 0; position < ledger.holders.count(); position += 1) {
-        const other = ledger.holders.at(position);
-        ledger.work += 1;
-        if (other.same(taken)) continue;
-        const same = mutex(ledger, held, other);
-        if (same !== null && same.same(region)) return other;
-    }
-    return null;
-}
-
-// The one mutex that a guard has locked.
-function mutex(ledger: mut<Ledger>, held: Lending, guard: SlotId): RegionId | null {
-    const cells = ledger.storage.ofSlot(guard);
-    if (cells.count() !== 1) return null;
-    const support = ledger.supportOf(held, cells.at(0));
-    if (ledger.supports.entryCount(support) !== 1) return null;
-    const entry = ledger.supports.entryAt(support, 0);
-    return ledger.storage.exact(entry.region) ? lockIdentity(ledger, held, entry) : null;
-}
-

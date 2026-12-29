@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 class Point { readonly x: int32; constructor(x: int32) { this.x = x; } }
 function pick(a: Point, b: Point, first: boolean): borrow<Point, a | b> {
     const f = code<(a: Point, b: Point, first: boolean) => borrow<Point, a | b>>({ text: "(a, b, first) => first ? a : b", types: [] });

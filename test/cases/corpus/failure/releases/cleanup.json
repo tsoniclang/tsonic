@@ -4,44 +4,32 @@
       "rule": "an operation that cannot fail needs no cleanup",
       "cases": [
         { "name": "operation-cannot-fail-needs-no-1", "accepted": true },
-        { "name": "operation-cannot-fail-needs-no-2", "accepted": true },
-        {
+          { "name": "operation-cannot-fail-needs-no-2", "accepted": true },
+          {
           "name": "operation-cannot-fail-needs-no-3",
           "refused": [{ "code": "FINISH02", "at": "n / 0", "start": 179, "end": 184, "related": [{ "at": "const t = new T(1);", "start": 149, "end": 168 }] }]
         },
-        { "name": "operation-cannot-fail-needs-no-4", "accepted": true },
-        { "name": "operation-cannot-fail-needs-no-5", "accepted": true },
-        { "name": "operation-cannot-fail-needs-no-6", "accepted": true },
-        {
+          { "name": "operation-cannot-fail-needs-no-4", "accepted": true },
+          { "name": "operation-cannot-fail-needs-no-5", "accepted": true },
+          { "name": "operation-cannot-fail-needs-no-6", "accepted": true },
+          {
           "name": "operation-cannot-fail-needs-no-7",
           "refused": [{ "code": "NUM04", "at": "40", "start": 184, "end": 186, "related": [{ "at": "n", "start": 179, "end": 180 }] }]
         },
-        {
+          {
           "name": "operation-cannot-fail-needs-no-8",
           "refused": [{ "code": "BODY03", "at": "n", "start": 184, "end": 185, "related": [{ "at": "n", "start": 179, "end": 180 }] }]
         },
-        { "name": "operation-cannot-fail-needs-no-9", "accepted": true },
-        { "name": "operation-cannot-fail-needs-no-10", "accepted": true },
-        {
-          "name": "operation-cannot-fail-needs-no-11",
-          "refused": [{ "code": "FINISH02", "at": "n + 1", "start": 187, "end": 192, "related": [{ "at": "const t = new T(1);", "start": 149, "end": 168 }] }]
-        },
-        { "name": "operation-cannot-fail-needs-no-12", "accepted": true },
-        {
+          { "name": "operation-cannot-fail-needs-no-9", "accepted": true },
+          { "name": "operation-cannot-fail-needs-no-10", "accepted": true },
+          { "name": "operation-cannot-fail-needs-no-12", "accepted": true },
+          {
           "name": "operation-cannot-fail-needs-no-13",
           "refused": [{ "code": "FINISH02", "at": "int32(x)", "start": 179, "end": 187, "related": [{ "at": "const t = new T(1);", "start": 149, "end": 168 }] }]
         },
-        { "name": "operation-cannot-fail-needs-no-14", "accepted": true },
-        {
-          "name": "operation-cannot-fail-needs-no-15",
-          "refused": [{ "code": "FINISH02", "at": "-n", "start": 187, "end": 189, "related": [{ "at": "const t = new T(1);", "start": 149, "end": 168 }] }]
-        },
-        { "name": "operation-cannot-fail-needs-no-16", "accepted": true },
-        {
-          "name": "operation-cannot-fail-needs-no-17",
-          "refused": [{ "code": "SIG03", "at": "<int64>", "start": 186, "end": 193, "related": [{ "at": "checked", "start": 179, "end": 186 }] }]
-        },
-        {
+          { "name": "operation-cannot-fail-needs-no-14", "accepted": true },
+          { "name": "operation-cannot-fail-needs-no-16", "accepted": true },
+          {
           "name": "infallible-operation-no-cleanup", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [6], "gives": 4 }]
         }
@@ -50,6 +38,10 @@
     {
       "rule": "a hook handles every error of its body",
       "cases": [
+        {
+          "name": "handled-hook-paths", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [0], "gives": [8, 9], "evaluation": "CONST03"}, {"call": "run", "with": [2], "gives": [3, 9], "evaluation": "CONST03"}]
+        },
         {
           "name": "hook-handles-every-error-body-1",
           "refused": [{ "code": "DROP03", "at": "{ try { note(); } catch (e) { throw move…", "start": 113, "end": 161, "related": [{ "at": "@drop end(this: mut<Q>): void { try { no…", "start": 83, "end": 161 }] }]
@@ -64,10 +56,6 @@
         {
           "name": "hook-handles-every-error-body-6",
           "refused": [{ "code": "DROP03", "at": "{ bad(); }", "start": 135, "end": 145, "related": [{ "at": "@drop end(this: mut<Q>): void { bad(); }", "start": 105, "end": 145 }] }]
-        },
-        {
-          "name": "record-each-path-in-the-hook", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [0], "gives": 9, "evaluation": "CONST03" }, { "call": "run", "with": [2], "gives": 4, "evaluation": "CONST03" }]
         }
       ]
     }

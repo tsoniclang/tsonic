@@ -14,7 +14,7 @@ import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
 import { Contract as Aggregate, Field, TypeAlias } from "../../syntax/nodes/declaration.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { ArrayType, FunctionType, GroupedType, TypeApplication, TypeSequence, UnionType } from "../../syntax/nodes/type-syntax.js";
+import { ArrayType, FunctionType, GroupedType, TypeApplication, TypeSequence, QualifiedType, UnionType } from "../../syntax/nodes/type-syntax.js";
 import { insideAt, libraryKind } from "../../types/domains/domains.js";
 import { mutableMode, type OriginLayouts, readMode, type ResultMode, valueMode } from "../../types/rows/origins.js";
 
@@ -55,7 +55,7 @@ export function meet(bindings: Bindings, layouts: OriginLayouts, node: NodeId, p
     const syntax = bindings.syntax();
     const data = syntax.production(node);
     if (is<FunctionType>(data)) return new CertainLoan(valueMode);
-    if (is<GroupedType>(data)) parts.append(syntax.child(node, 0));
+    if (is<GroupedType | QualifiedType>(data)) parts.append(syntax.child(node, 0));
     else if (is<ArrayType>(data)) parts.append(data.element.of(node));
     else if (is<UnionType>(data)) {
         for (let position: uint32 = 0; position < syntax.childCount(node); position += 1) parts.append(syntax.child(node, position));
@@ -67,6 +67,17 @@ export function meet(bindings: Bindings, layouts: OriginLayouts, node: NodeId, p
         }
     } else return named(bindings, layouts, node, parts);
     return null;
+}
+
+export function fieldMode(bindings: Bindings, annotation: NodeId): ResultMode {
+    const syntax = bindings.syntax();
+    let site = annotation;
+    while (is<GroupedType>(syntax.production(site))) site = syntax.child(site, 0);
+    const form = syntax.production(site);
+    if (!is<TypeApplication>(form)) return valueMode;
+    const role = bindings.coreType(form.head.of(site));
+    if (role === null) return valueMode;
+    return role.isMutableAccess() ? mutableMode : role.isBorrowAccess() ? readMode : valueMode;
 }
 
 function named(bindings: Bindings, layouts: OriginLayouts, node: NodeId, parts: mut<IdList<Node>>): Meeting | null {
@@ -90,7 +101,7 @@ function named(bindings: Bindings, layouts: OriginLayouts, node: NodeId, parts: 
     if (role.isMutableAccess()) return new CertainLoan(mutableMode);
     const inside = insideOf(bindings, node);
     if (inside !== null) parts.append(inside);
-    else if ((role.isOriginContract() || role.isOwnedAccess()) && syntax.childCount(node) > 1) parts.append(syntax.child(node, 1));
+    else if ((role.isOriginContract() || role.isOwnedAccess() || role.isOnce()) && syntax.childCount(node) > 1) parts.append(syntax.child(node, 1));
     return null;
 }
 

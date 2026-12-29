@@ -7,13 +7,18 @@ import {
     numericTerm, typeName,
 } from "../owners/client.mjs";
 
-const dim = "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}";
+const dim = "class Dim<N extends comptime<uint32>> implements Copy{}";
 const chainFor = (value: string) => "type Outer=Inner;type Inner=Dim<size>;const size:" + value + ";" + dim;
 const chain = chainFor("uint32=4");
 const negative = chainFor("int32=-1");
 
+const imports = `
+    import { Copy, Clone } from "lang:capabilities";
+    import { comptime } from "lang:comptime";
+    import { drop } from "lang:classes";`;
+
 function prepare(text = chain) {
-    const state = resolved(text);
+    const state = resolved(text + imports);
     const { bindings, headers, reports } = state;
     assert.equal(reports.errorCount(), 0, text);
     const key = (position: number) => {
@@ -27,7 +32,7 @@ function prepare(text = chain) {
         return pending;
     };
     const answer = (id: HeaderId, reply: PrerequisiteAnswer) => headers.complete(bindings, id, reply, reports);
-    const term = (n: number, domain = domainUInt32) => numericTerm(headers.editTypes(), domain, new NumericBits(0, n));
+    const term = (n: number, domain = domainUInt32) => numericTerm(headers.editTypes(), domain, new NumericBits(0, 0, 0, n));
     const publish = () => {
         if (headers.taskCount()) assert.ok(headers.validate(bindings, reports));
         assert.ok(headers.finishDomains(bindings, reports));
@@ -38,7 +43,7 @@ function prepare(text = chain) {
 }
 
 test("only delayed body inputs keep annotation work after publication", () => {
-    const box = "class Box<T extends Copyable> { x: T; }";
+    const box = "class Box<T extends Clone> { x: T; }";
     for (const delayed of [false, true]) {
         const length = delayed ? "n" : "4";
         const uses = "type B = Box<int32>; type D = Dim<4>;";
@@ -189,12 +194,12 @@ test("a delayed binder domain finishes independently of its declaration", () => 
 });
 
 test("failed admission while answering a request cannot produce an empty success", () => {
-    const { bindings, headers, reports } = resolved(negative, 0);
+    const { bindings, headers, reports } = resolved(negative + imports, 0);
     const key = headers.dependency(bindings.declarationAt(1));
     assert.ok(key);
     const pending = headers.state(key).pending();
     assert.ok(pending);
-    const term = numericTerm(headers.editTypes(), domainInt32, new NumericBits(0, 0xffff_ffff));
+    const term = numericTerm(headers.editTypes(), domainInt32, new NumericBits(0, 0, 0, 0xffff_ffff));
     const reply = PrerequisiteAnswer.constant(pending, bindings.declarationAt(2), term);
     const state = headers.complete(bindings, key, reply, reports);
     assert.equal(state.failure()?.position, pending.site().position);

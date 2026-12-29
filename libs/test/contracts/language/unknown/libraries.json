@@ -1,0 +1,408 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a function of a library takes and gives an Unknown",
+      "cases": [
+        {
+          "name": "input",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "files",
+              "logical": "files.ts",
+              "path": "src/files.ts"
+            }
+          ],
+          "library": true,
+          "accepted": [
+            "f"
+          ]
+        },
+        {
+          "name": "write-and-read-a-text-through-unknown",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "files",
+              "logical": "files.ts",
+              "path": "src/files.ts"
+            }
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "text",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "result",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "files",
+              "logical": "files.ts",
+              "path": "src/files.ts"
+            }
+          ],
+          "library": true,
+          "accepted": [
+            "f"
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a handle goes in only if its class is Sync",
+      "cases": [
+        {
+          "name": "shareable",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "library": true,
+          "maps": [
+            [
+              "app",
+              "files",
+              [
+                "sys",
+                "files"
+              ]
+            ]
+          ],
+          "accepted": [
+            "f"
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "get",
+                  "name": "get",
+                  "text": "export declare function get(key: string): Unknown;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      {}
+                    ]
+                  }
+                },
+                {
+                  "id": "put",
+                  "name": "put",
+                  "text": "export declare function put(key: string, value: Unknown): void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                {
+                  "id": "Stats",
+                  "name": "Stats",
+                  "text": "export declare class Stats implements ImplicitlyCopyable",
+                  "members": [],
+                  "facts": {
+                    "category": "handle",
+                    "sendable": true,
+                    "shareable": true
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "only-sendable",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "library": true,
+          "maps": [
+            [
+              "app",
+              "files",
+              [
+                "sys",
+                "files"
+              ]
+            ]
+          ],
+          "refused": [
+            {
+              "at": "s",
+              "start": 136,
+              "end": 137,
+              "formerCode": "UNKNOWN01"
+            }
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "get",
+                  "name": "get",
+                  "text": "export declare function get(key: string): Unknown;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      {}
+                    ]
+                  }
+                },
+                {
+                  "id": "put",
+                  "name": "put",
+                  "text": "export declare function put(key: string, value: Unknown): void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                {
+                  "id": "Stats",
+                  "name": "Stats",
+                  "text": "export declare class Stats implements ImplicitlyCopyable",
+                  "members": [],
+                  "facts": {
+                    "category": "handle",
+                    "sendable": true
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "nothing-stated",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "library": true,
+          "maps": [
+            [
+              "app",
+              "files",
+              [
+                "sys",
+                "files"
+              ]
+            ]
+          ],
+          "refused": [
+            {
+              "at": "s",
+              "start": 136,
+              "end": 137,
+              "formerCode": "UNKNOWN01"
+            }
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "get",
+                  "name": "get",
+                  "text": "export declare function get(key: string): Unknown;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      {}
+                    ]
+                  }
+                },
+                {
+                  "id": "put",
+                  "name": "put",
+                  "text": "export declare function put(key: string, value: Unknown): void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                {
+                  "id": "Stats",
+                  "name": "Stats",
+                  "text": "export declare class Stats implements ImplicitlyCopyable",
+                  "members": [],
+                  "facts": {
+                    "category": "handle"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-shareable-handle-remains-an-object",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "library": true,
+          "maps": [
+            [
+              "app",
+              "files",
+              [
+                "sys",
+                "files"
+              ]
+            ]
+          ],
+          "accepted": [
+            "run"
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "boundary#readUnknown",
+                  "name": "get",
+                  "text": "export declare function get(key: string): Unknown;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      {}
+                    ]
+                  }
+                },
+                {
+                  "id": "boundary#writeUnknown",
+                  "name": "put",
+                  "text": "export declare function put(key: string, value: Unknown): void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                {
+                  "id": "Stats",
+                  "name": "Stats",
+                  "text": "export declare class Stats implements ImplicitlyCopyable",
+                  "members": [
+                    {
+                      "id": "boundary#Stats.constructor",
+                      "text": "constructor(path: string);",
+                      "facts": {
+                        "fails": false,
+                        "thread": "any",
+                        "requires": "nothing",
+                        "inputs": [
+                          {
+                            "escapes": "no"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "facts": {
+                    "category": "handle",
+                    "sendable": true,
+                    "shareable": true
+                  }
+                }
+              ]
+            }
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

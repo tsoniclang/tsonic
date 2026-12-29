@@ -1,0 +1,67 @@
+{
+  "rules": [
+    {
+      "rule": "the caller has put a function into an input before the body stores another one",
+      "cases": [
+        {"name": "call-of-the-function-of-the-caller", "library": true, "accepted": true},
+        {
+          "name": "call-of-the-function-of-the-caller-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "x", "start": 279, "end": 280, "related": [{"at": "tied()", "start": 113, "end": 119}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
+        },
+        {"name": "release-of-the-function-of-the-caller", "library": true, "accepted": true},
+        {
+          "name": "release-of-the-function-of-the-caller-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "x", "start": 255, "end": 256, "related": [{"at": "tied()", "start": 98, "end": 104}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
+        },
+        {"name": "variable-that-gets-one-function", "library": true, "accepted": true},
+        {"name": "only-the-local-function-runs", "library": true, "accepted": ["run"], "calls": [{"call": "run", "gives": 7}]}
+      ]
+    },
+    {
+      "rule": "of several reasons with equally many calls between, the first one in the source",
+      "cases": [
+        {
+          "name": "two-method-arguments", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [3, 2, 1], "evaluation": "CONST03"}]
+        },
+        {
+          "name": "first-reason-in-the-source",
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "refused": [{"code": "SEND01", "at": "x", "start": 357, "end": 358, "related": [{"at": "tied()", "start": 241, "end": 247}]}]
+        },
+        {
+          "name": "a-caller-that-has-nothing-to-do-with-it",
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "refused": [{"code": "SEND01", "at": "x", "start": 357, "end": 358, "related": [{"at": "tied()", "start": 241, "end": 247}]}]
+        },
+        {
+          "name": "nearest-of-two-required-methods",
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "refused": [{"code": "SEND01", "at": "x", "start": 379, "end": 380, "related": [{"at": "tied()", "start": 329, "end": 335}]}]
+        },
+        {
+          "name": "earliest-of-two-required-methods",
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "refused": [{"code": "SEND01", "at": "x", "start": 376, "end": 377, "related": [{"at": "tied()", "start": 241, "end": 247}]}]
+        },
+        {"name": "release-of-an-input-that-is-declared-before-a-call", "library": true, "accepted": true},
+        {
+          "name": "release-of-an-input-that-is-declared-before-a-call-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "x", "start": 257, "end": 258, "related": [{"at": "tied()", "start": 98, "end": 104}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
+        }
+      ]
+    }
+  ]
+}

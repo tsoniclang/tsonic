@@ -1,0 +1,150 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the same class holds the loans of a class",
+      "cases": [
+        {
+          "name": "map-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 331,
+              "end": 338,
+              "related": [
+                {
+                  "at": "const n: int32 = 1;",
+                  "start": 250,
+                  "end": 269
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "map-through",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "through<View>(move(a))",
+              "start": 397,
+              "end": 419,
+              "related": [
+                {
+                  "at": "const n: int32 = 1;",
+                  "start": 316,
+                  "end": 335
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "map-stored",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 288,
+              "end": 295,
+              "related": [
+                {
+                  "at": "a: owned<Box<View>>",
+                  "start": 250,
+                  "end": 269
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "map-two-inputs",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "Box<View>",
+              "start": 286,
+              "end": 295
+            }
+          ]
+        },
+        {
+          "name": "list-of-maps-result",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 338,
+              "end": 345,
+              "related": [
+                {
+                  "at": "const n: int32 = 1;",
+                  "start": 254,
+                  "end": 273
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "list-of-maps-through",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "through<View>(move(a))",
+              "start": 404,
+              "end": 426,
+              "related": [
+                {
+                  "at": "const n: int32 = 1;",
+                  "start": 320,
+                  "end": 339
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "list-of-maps-stored",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(a)",
+              "start": 292,
+              "end": 299,
+              "related": [
+                {
+                  "at": "a: owned<Box<View>>",
+                  "start": 254,
+                  "end": 273
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "list-of-maps-two-inputs",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "Box<View>",
+              "start": 290,
+              "end": 299
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

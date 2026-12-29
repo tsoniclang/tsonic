@@ -1,3 +1,11 @@
+import { ClassForm, ClassLayout, PlatformClass, Cleanup, type Field, type CleanupPart } from "../../../src/core/storage/layout.js";
+import type { Origin } from "../../../src/core/storage/origin.js";
+import type { Declaration } from "../../../src/names/declarations/declaration.js";
+import { Driver } from "../../../src/program/rows/driver.js";
+import type { ProgramRows } from "../../../src/program/rows/program.js";
+import { categoryOwner } from "../../../src/source/facts.js";
+import { kindNominal } from "../../../src/types/domains/domains.js";
+import type { Types } from "../../../src/types/formation/formation.js";
 import { Edge, wayClosed } from "../../../src/core/bodies/edge.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
@@ -11,7 +19,20 @@ import type { Place, Step } from "../../../src/core/storage/place.js";
 import { Run } from "../../../src/core/storage/run.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { is, type mut, type uint32 } from "../../../src/platform/core.js";
-import { ownedPassing, readPassing, type TypeId } from "../../../src/types/rows/type-rows.js";
+import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
+
+// The ticket body awaits tick. Its selected executor is external and independent of Ticket.
+export function ticketDriver(types: mut<Types>, rows: mut<ProgramRows>, site: Origin): Driver {
+    const name = new Id<Declaration>(2);
+    const type = types.nominal(name, new IdList<TypeRow>(), kindNominal);
+    rows.addName(name, "Executor", site);
+    const form = new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "Executor");
+    rows.addForm(name, form);
+    rows.addClass(new ClassLayout(site, type, "Executor", form, new Run<Field>(0, 0)));
+    rows.addEvidence(type, false, false);
+    rows.addCleanup(new Cleanup(type, null, new Run<CleanupPart>(0, 0)));
+    return new Driver(null, type, null, null, null);
+}
 
 function oneUse(f: mut<Facts>, at: Id<OperationRow> | Id<Action>, action: UseAction, source: Subject): Run<Use> {
     const access = action.same(useRead) ? readPassing : ownedPassing;
@@ -54,10 +75,10 @@ export function saved(f: mut<Facts>, change: string): Run<LivePlace> {
         const self = new Id<Support>(f.supports.count());
         const next = change === "cycle" ? new Id<Support>(self.position + 1) : self;
         const parent = new SupportDetails(next, new Run<Step>(0, 0), true);
-        rights.append(f.supports.add(new Support(place, place, readPassing, parent)));
+        rights.append(f.supports.add(new Support(place, place, readPassing, parent, null)));
         if (change === "cycle") {
             const back = new SupportDetails(self, new Run<Step>(0, 0), true);
-            rights.append(f.supports.add(new Support(place, place, readPassing, back)));
+            rights.append(f.supports.add(new Support(place, place, readPassing, back, null)));
         }
     }
     const path = new LivePath(f.pool.run(rights), new Run<Slot>(0, 0), new Run<Start>(0, 0), false);

@@ -28,7 +28,6 @@ function operations() {
     const add = (name, body, fits, code, gives = "T") => rows.push({ name, body, fits, code, gives });
     for (const op of ["+", "-", "*", "/", "%"]) {
         add(`x ${op} y`, `return x ${op} y;`, always);
-        add(`checked(x ${op} y)`, `return checked(x ${op} y);`, whole, "NUM03");
         add(`x ${op}= y`, `let z = x; z ${op}= y; return z;`, always);
         for (const text of numbers) {
             add(`x ${op} ${text}`, `return x ${op} ${text};`, type => has(type, text), "NUM01");
@@ -49,10 +48,8 @@ function operations() {
             add(`x ${op}= ${count}`, `let z = x; z ${op}= ${count}; return z;`, fits, code);
         }
     }
-    add("checked(x << n)", "return checked(x << n);", whole, type => float(type) ? "BODY03" : "NUM03");
     add("-x", "return -x;", always);
     add("+x", "return +x;", always);
-    add("checked(-x)", "return checked(-x);", whole, "NUM03");
     add("~x", "return ~x;", whole, "BODY03");
     for (const op of ["<", "<=", ">", ">=", "===", "!=="]) {
         add(`x ${op} y`, `return x ${op} y;`, always, null, "boolean");
@@ -63,7 +60,6 @@ function operations() {
     }
     for (const to of types) {
         add(`${to}(x)`, `return ${to}(x);`, always, null, to);
-        add(`checked(${to}(x))`, `return checked(${to}(x));`, type => whole(type) && whole(to) && type !== to, "NUM03", to);
     }
     for (const text of numbers) {
         const fits = type => has(type, text);
@@ -76,7 +72,8 @@ function operations() {
 }
 const table = operations();
 
-const helper = "function second<S extends " + types.join(" | ") + ">(x: S, y: S): S { return y; }\n";
+const numbersImport = 'import { bfloat16 } from "lang:numbers";\n';
+const helper = numbersImport + "function second<S extends " + types.join(" | ") + ">(x: S, y: S): S { return y; }\n";
 const written = (text, type) => text.replace(/\bT\b/g, type);
 const generic = (row, name, members) => `function ${name}<T extends ${members.join(" | ")}>(x: T, y: T, n: uint32): ${row.gives} { ${row.body} }`;
 const closed = (row, name, type) => written(`function ${name}(x: T, y: T, n: uint32): ${row.gives} { ${row.body} }`, type);
@@ -127,7 +124,7 @@ function chooser(seed) {
 }
 
 function randomFunctions(members, bodies) {
-    const lines = [show];
+    const lines = [numbersImport + show];
     const inner = (text, suffix) => text.replace(/\bf([01])\(/g, `f$1${suffix}(`);
     bodies.forEach((body, i) => {
         lines.push(`function f${i}<T extends ${members.join(" | ")}>(x: T, y: T, n: uint32): T { ${body} }`);
@@ -155,7 +152,7 @@ export function random(seed) {
     const place = () => pick(["x", "y", "z", "sum"]);
     const bare = text => /^-?[\d.e]+$/.test(text) ? place() : text;
     const number = depth => {
-        const kind = depth === 0 ? next(3) : next(12);
+        const kind = depth === 0 ? next(3) : next(11);
         if (kind < 2) return place();
         if (kind === 2) return pick(small.length === 0 ? ["x"] : small);
         if (kind < 7) return `(${place()} ${pick(["+", "-", "*", "/", "%"])} ${number(depth - 1)})`;
@@ -163,7 +160,6 @@ export function random(seed) {
         if (kind === 8) return integers ? `(${place()} ${pick(["<<", ">>"])} ${next(3) === 0 ? "n" : next(least)})` : place();
         // A bare number in a condition has the type that it has without a place.
         if (kind === 9) return `(${test(depth - 1)} ? ${place()} : ${bare(number(depth - 1))})`;
-        if (kind === 10) return integers ? `checked(${place()} ${pick(["+", "-", "*"])} ${number(depth - 1)})` : place();
         return `f${next(2)}(${place()}, ${place()}, n / 2)`;
     };
     const test = depth => {

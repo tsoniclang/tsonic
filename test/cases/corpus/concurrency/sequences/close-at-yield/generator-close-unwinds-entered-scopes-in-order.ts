@@ -24,7 +24,7 @@ export function rowsRun(n: int32, stop: int32): int32[] {
     if (n > 0 && stop === 0) return move(out);
     let count: int32 = 0;
     for (const value of move(sequence)) {
-        out.add(value);
+        out.push(value);
         count += 1;
         if (stop < n && count === stop) break;
     }

@@ -22,6 +22,6 @@ function* cases(count) {
 
 export async function knownArms(compiler, count, options) {
     const { counts } = await runSet(compiler, cases(count), options);
-    assert.ok(counts.calls > count);
+    if (!options?.prepareOnly) assert.ok(counts.calls > count);
     return counts;
 }

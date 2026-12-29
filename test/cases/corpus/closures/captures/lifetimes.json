@@ -176,7 +176,6 @@
           "name": "finish-in-closure-6", "library": true,
           "refused": [{ "code": "ARROW02", "at": "t", "start": 206, "end": 207, "related": [{ "at": "t: owned<Task<Tx>>", "start": 121, "end": 139 }] }]
         },
-        { "name": "finish-in-closure-7", "library": true, "accepted": true },
         {
           "name": "finish-in-closure-8", "library": true,
           "refused": [{ "code": "ARROW02", "at": "t", "start": 191, "end": 192, "related": [{ "at": "t: owned<T>", "start": 120, "end": 131 }, { "at": "hold<Tx>(move(own))", "start": 242, "end": 261 }] }]

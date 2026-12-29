@@ -53,7 +53,7 @@ TypeScript checks the shape of the arguments. The caller still has to respect nu
 
 This table describes calls into a native file. For a call in the other direction,
 use the declarations of the exported module. For example, an exported function
-that accepts a byte list takes an object with `data` and `count`.
+that accepts a byte list takes an object with `data` and `count`. For a writable byte list, supply a `Uint8Array` of at most 4,294,967,295 bytes as `data` and an integer `count` from zero through `data.length`. The same capacity limit applies to a `Uint8Array` returned by a native provider.
 
 | At the declaration | In the JavaScript implementation |
 | --- | --- |
@@ -121,9 +121,9 @@ A program can pass the language checks and still have an interface that JavaScri
 
 For errors in the program itself, see [compiler errors](../reference/errors.md). For the settings file or the output folder, see [command errors](../reference/limits.md#check-the-project-settings).
 
-`JS_EXPORT` can say "No selected export takes back an owned FileHandle". A package that offers JavaScript callers a function with an owned `FileHandle` as its result, such as `openSync`, must also offer a function that takes ownership:
+`JS_EXPORT` can say "No selected export takes back an owned FileHandle". A package that offers JavaScript callers a function with an owned `FileHandle` as its result, such as `openSync`, must also offer a function that takes ownership. This excerpt assumes the package has already declared or imported `FileHandle`.
 
-```ts
+```ts sketch
 export function close(file: owned<FileHandle>): void {}
 ```
 

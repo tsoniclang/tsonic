@@ -1,0 +1,215 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { readFile, realpath, readdir } from "node:fs/promises";
+import { isBuiltin } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import test from "node:test";
+import { packagePaths, packageRoot } from "./packages.mjs";
+import { projectsOf } from "../support/emission.mjs";
+
+const own = new Set(["host", "mojo", "javascript", "node-js", "node-mojo", "globals-mojo",
+    "gpu", "json", "memory", "pointers", "simd"].map(name => "@tsonic/" + name));
+const sections = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
+const read = path => readFile(path, "utf8");
+const manifest = async path => JSON.parse(await read(path));
+
+function inventory() {
+    const listed = new Set(), rejected = new Set();
+    function add(parent, target, ok) {
+        const row = parent + " -> " + target;
+        listed.add(row);
+        if (!ok) rejected.add(row);
+    }
+    return { add, listed, rejected };
+}
+
+function report(context, rows) {
+    for (const edge of [...rows.listed].sort()) context.diagnostic(edge);
+    assert.deepEqual([...rows.rejected].sort(), [], "dependency outside lowering section 9");
+}
+
+function dependencies(row, add) {
+    const edges = new Set();
+    for (const section of sections) {
+        // An installed dependency does not bring the tools used in its own development.
+        if (section === "devDependencies" && !own.has(row.name)) continue;
+        for (const [name, version] of Object.entries(row[section] ?? {})) {
+            const source = row.name + " " + section;
+            add(source, name + "@" + version, own.has(name) && !/^(?:npm:|https?:|git)/.test(version));
+            edges.add(name);
+        }
+    }
+    for (const name of row.bundleDependencies ?? row.bundledDependencies ?? []) {
+        add(row.name + " bundled", name, own.has(name));
+        edges.add(name);
+    }
+    return edges;
+}
+
+function locked(lock, add) {
+    assert.ok(lock.packages, "an npm lock must identify every installed package");
+    for (const [path, row] of Object.entries(lock.packages)) {
+        const target = row.link ? lock.packages[row.resolved] : row;
+        const name = path.includes("node_modules/") ? path.split("node_modules/").at(-1) : row.name;
+        add("lock " + (path || "."), target?.name ?? name, own.has(name) && target?.name === name);
+        if (!row.link) dependencies({ ...row, name }, add);
+        else if (!target || !row.resolved.startsWith("../")) add(path, "unverified package link", false);
+    }
+}
+
+function locate(root, name) {
+    for (let dir = root; ; dir = dirname(dir)) {
+        const candidate = join(dir, "node_modules", name, "package.json");
+        if (existsSync(candidate)) return candidate;
+        if (dir === dirname(dir)) return null;
+    }
+}
+
+async function installed(root, seen, add) {
+    const path = await realpath(join(root, "package.json"));
+    if (seen.has(path)) return;
+    seen.add(path);
+    const pkg = await manifest(path);
+    const lock = join(dirname(path), "package-lock.json");
+    if (own.has(pkg.name) && existsSync(lock)) locked(await manifest(lock), add);
+    for (const name of dependencies(pkg, add)) {
+        const found = locate(dirname(path), name);
+        if (!found) {
+            // A dev-only link may live in a different checkout. Its declared edge is still checked.
+            if (pkg.dependencies?.[name] && !pkg.optionalDependencies?.[name]) add(pkg.name, "missing " + name, false);
+            continue;
+        }
+        const dep = await manifest(found);
+        add(pkg.name, name + "@" + dep.version, name === dep.name && own.has(name));
+        await installed(dirname(found), seen, add);
+    }
+}
+
+function imports(source, area, add) {
+    const statement = /^\s*(?:from\s+([\w.]+)\s+import\s+.+|import\s+([^#\n]+))/gm;
+    for (const [, from, modules] of source.matchAll(statement)) {
+        for (const module of from ? [from] : modules.split(",")) {
+            const name = module.trim().split(/\s+/)[0];
+            if (name.startsWith(".")) continue;
+            const root = name.split(".")[0];
+            add(area, name, ["std", "tsonic_runtime", "tsonic_program", "tsonic_frames", "tsonic_types"].includes(root));
+        }
+    }
+}
+
+// Parse import and re-export entries with the Node module parser. Do not
+// execute any of these modules, including untrusted fixture text.
+function javascript(files, area, add) {
+    if (!files.length) return;
+    const reader = `
+        import { SourceTextModule } from "node:vm";
+        import { readFileSync } from "node:fs";
+        const names = new Set();
+        for (const { path, source } of JSON.parse(readFileSync(0, "utf8"))) {
+            const code = source ?? readFileSync(path, "utf8");
+            for (const entry of new SourceTextModule(code).moduleRequests) names.add(entry.specifier);
+            for (const [, name] of code.matchAll(/\\b(?:import|require)\\s*\\(\\s*["']([^"'\\n]+)["']/g)) names.add(name);
+        }
+        process.stdout.write(JSON.stringify([...names]));
+    `;
+    const args = ["--experimental-vm-modules", "--no-warnings", "--input-type=module", "-e", reader];
+    const listed = execFileSync(process.execPath, args, { input: JSON.stringify(files), encoding: "utf8" });
+    for (const name of JSON.parse(listed)) {
+        if (name.startsWith("./") || name.startsWith("../")) continue;
+        add(area, name, isBuiltin(name) || own.has(name.split("/").slice(0, 2).join("/")));
+    }
+}
+
+function pixi(source, area, add) {
+    let section;
+    for (const line of source.split("\n").map(s => s.trim())) {
+        if (!line || line.startsWith("#")) continue;
+        if (line.startsWith("[")) {
+            section = line;
+            add(area, section, section === "[dependencies]");
+            continue;
+        }
+        const entry = /^([\w-]+)\s*=\s*"([^"]+)"\s*(?:#.*)?$/.exec(line);
+        add(area, line, section === "[dependencies]" && entry?.[1] === "mojo-compiler" && entry[2] === "==1.3.0");
+    }
+}
+
+async function sources(path, area, add) {
+    const files = [];
+    for (const name of await readdir(path, { recursive: true })) {
+        if (name.endsWith(".mojo")) imports(await read(join(path, name)), area, add);
+        if (/\.m?js$/.test(name)) files.push({ path: join(path, name) });
+    }
+    javascript(files, area, add);
+}
+
+test("every source runtime file has one reason in the design", async () => {
+    const design = await read("docs/design/lowering.md");
+    const table = design.split("| Runtime file under ")[1];
+    const rows = [...table.matchAll(/^\| \x60([^\x60]+\.mojo)\x60 \| [^|]+\|$/gm)].map(row => row[1]);
+    const disk = (await readdir("src/runtime", { recursive: true })).filter(path => path.endsWith(".mojo"));
+    assert.deepEqual(rows.sort(), disk.sort());
+});
+
+test("reject indirect packages, misleading scopes, alias targets and nonstandard native imports", () => {
+    const rows = inventory();
+    locked({ packages: { "": { name: "@tsonic/mojo" },
+        "../shared": { name: "@tsonic/host", dependencies: { other: "1" } },
+        "node_modules/@tsonic/unknown": { name: "@tsonic/unknown" } } }, rows.add);
+    dependencies({ name: "app", dependencies: { "@tsonic/mojo": "npm:alien" } }, rows.add);
+    imports("from std.sys import exit\nimport std.time, other.native as alias", "runtime", rows.add);
+    javascript([{ source: 'const x = "from"; import { join } from "node:path"; import "outside";' }], "compiler", rows.add);
+    pixi('[dependencies]\nmojo-compiler = "==1.3.0"\nthird = "1"', "package", rows.add);
+    assert.equal(rows.rejected.size, 6);
+});
+
+test("compiler dependencies including linked and indirect packages", async context => {
+    const rows = inventory();
+    await installed(resolve("."), new Set(), rows.add);
+    for (const path of ["dist", "scripts", "platform", "command", "libraries", "compiler", "src/runtime"]) {
+        await sources(path, path, rows.add);
+    }
+    report(context, rows);
+});
+
+test("a generated project depends only on our modules and standard modules", context => {
+    const rows = inventory();
+    const source = "export async function run(x: int32): Task<int32> { return x; }";
+    for (const project of projectsOf({ source, library: true }).projects) {
+        for (const file of project.files) if (file.path.endsWith(".mojo")) imports(file.text, "output", rows.add);
+    }
+    report(context, rows);
+});
+
+test("library dependencies and native module imports", async context => {
+    const base = process.env.TSONIC_MOJO_PACKAGES;
+    if (process.env.TSONIC_MOJO_RELEASE) assert.ok(base, "supply the library trees");
+    if (!base) return context.skip("no separate library tree supplied");
+    const rows = inventory();
+    for (const { name, manifest: packaged } of await packagePaths(base)) {
+        const path = join(base, name);
+        let area = name;
+        if (packaged) {
+            const pkg = await manifest(join(path, "package.json"));
+            area = pkg.name;
+            rows.add("library", area, own.has(area));
+            dependencies(pkg, rows.add);
+        }
+        if (existsSync(join(path, "package-lock.json"))) locked(await manifest(join(path, "package-lock.json")), rows.add);
+        const native = join(path, "pixi.toml");
+        if (existsSync(native)) pixi(await read(native), area, rows.add);
+        await sources(join(path, "src"), area, rows.add);
+    }
+    report(context, rows);
+});
+
+test("package discovery includes new libraries and reports half a package", () => {
+    assert.equal(packageRoot("libs/test", ["architecture"]), null);
+    assert.deepEqual(packageRoot("libs/new", ["src", "package.json"]), { name: "libs/new", manifest: true });
+    assert.deepEqual(packageRoot("libs/common", ["src"]), { name: "libs/common", manifest: false });
+    assert.deepEqual(packageRoot("libs/common", ["src", "package.json"]), { name: "libs/common", manifest: true });
+    assert.throws(() => packageRoot("libs/common", ["package.json"]), /missing src/);
+    assert.throws(() => packageRoot("libs/new", ["src"]), /missing package.json/);
+    assert.throws(() => packageRoot("libs/new", ["package.json"]), /missing src/);
+});

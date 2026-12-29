@@ -1,0 +1,225 @@
+import { inlineDeclarations } from "../build.mjs";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+export function suspensionTests(compile, client, whole) {
+    test("a pool job is one owned transferable consuming call with the task result", () => {
+        const native = "export declare function start<T extends Send>(job: owned<once<() => T> & Send>): Task<T>;";
+        const entry = 'import { start } from "./native.ts"; export function run(): void { start<int32>(() => 4); }';
+        const facts = { ...whole, fails: true, failslater: true, failsclose: true, reenters: false,
+            types: [{ takes: "any" }],
+            inputs: [{ keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }] };
+        const named = [{ name: "start", id: "worker", facts }];
+        const program = compile(entry, { native, named });
+        assert.equal(client().runtimeRole(program, 0), null);
+        assert.equal(client().entryFailure(program), true);
+        assert.equal(client().executionFailure(program), true);
+        assert.equal(client().closeFailure(program), true);
+        for (const extra of ["repeated", "overlapping"]) {
+            const input = facts.inputs[0];
+            const inputs = [{ ...input, calls: [...input.calls, extra] }];
+            compile(entry, { native, named: [{ ...named[0], facts: { ...facts, inputs } }], refused: ["EXTERNAL02"] });
+        }
+    });
+
+    test("the thread handle stores one result and join consumes it", () => {
+        const native = `export declare class Thread<T extends Send> implements Unsafe<Send> {
+            join(this: owned<Thread<T>>): T;
+        }
+        export declare function spawn<T extends Send>(job: owned<once<() => T> & Send>): Thread<T>;`;
+        const named = [
+            { name: "Thread", id: "thread", facts: { category: "owner",
+                release: "platform", types: [{ takes: "any", storage: "pending" }] } },
+            { name: "Thread.join", id: "join", facts: { ...whole, fails: true, reenters: false, receiver: {}, inputs: [] } },
+            { name: "spawn", id: "spawn", facts: { ...whole, fails: true, reenters: false,
+                types: [{ takes: "any" }], inputs: [{ keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }] } }
+        ];
+        const prefix = 'import { spawn } from "./native.ts"; ';
+        const program = compile(prefix + "export function run():int32 {const t=spawn<int32>(()=>42);return move(t).join();}", { native, named });
+        const id = "source:app/native.ts#" + inlineDeclarations(native, named).indexOf("export declare class Thread");
+        assert.equal(client().hiddenContent(program, id), "pending");
+        compile(prefix + "export function run():void {const t=spawn<void>(()=>{});move(t).join();}", { native, named });
+        compile(prefix + "export function run():void {const t=spawn<void>(()=>{});move(t).join();move(t).join();}",
+            { native, named, refused: ["LOCAL01"] });
+    });
+
+    test("package types and operations are unknown as runtime roles", () => {
+        for (const runtime of ["thread.handle", "io.endpoint", "io.lease"]) {
+            const native = "export declare class Resource {}";
+            const entry = 'import { Resource } from "./native.ts"; export function run(x: Resource): void {}';
+            const facts = { category: "owner", release: "platform", runtime };
+            compile(entry, { native, named: [{ name: "Resource", id: "resource", facts }], refused: ["ATTR03"] });
+        }
+        const native = "export declare function wait(): void;";
+        const entry = 'import { wait } from "./native.ts"; export function run(): void { wait(); }';
+        for (const runtime of [
+            "thread.spawn", "thread.join", "io.adopt", "io.acquire", "io.file", "io.descriptor", "io.standard", "io.close",
+            "task.spawn", "task.background", "task.microtask", "loop.idle", "timer.start", "diagnostics.stack",
+            "pointer.view", "pointer.edit", "pointer.heapAllocate", "pointer.freeBlock", "failure.damaged", "failure.detail",
+            "io.ready", "io.reference", "unlisted"
+        ]) {
+            compile(entry, { native, named: [{ name: "wait", id: "poll", facts: { ...whole, runtime, inputs: [] } }], refused: ["ATTR03"] });
+        }
+    });
+
+    test("suspend checks both overloads and retains a repeated owner-only Boolean question", () => {
+        const register = "register: owned<(resume: owned<(error: owned<Error | null>) => void>) => void>";
+        const detach = "detach: owned<() => void>";
+        const query = "referenced: owned<() => boolean>";
+        const entry = 'import { pause } from "./native.ts"; export function run(): void {}';
+        const first = { keeps: false, calls: ["during"], accepts: "native" };
+        const second = { keeps: true, calls: ["later"], accepts: "native" };
+        const third = { keeps: true, calls: ["later", "repeated"], accepts: "native" };
+        function check(parameters, inputs, refused = []) {
+            const native = `export declare function pause(${parameters.join(", ")}): Task<void>;`;
+            const facts = { ...whole, runtime: "task.suspend", thread: "program", reenters: true,
+                fails: true, failslater: true, failsclose: true, inputs };
+            compile(entry, { native, named: [{ name: "pause", id: "local", facts }], refused });
+        }
+        check([register, detach], [first, second]);
+        check([register, detach, query], [first, second, third]);
+        for (const type of ["owned<() => int32>", "owned<(x: int32) => boolean>", "owned<boolean>"]) {
+            check([register, detach, "referenced: " + type], [first, second, third], ["EXTERNAL02"]);
+        }
+        for (const calls of [["later"], ["during", "repeated"], ["later", "repeated", "overlapping"]]) {
+            check([register, detach, query], [first, second, { ...third, calls }], ["EXTERNAL02"]);
+        }
+        check([register, detach, query, query.replace("referenced", "another")],
+            [first, second, third, third], ["EXTERNAL02"]);
+    });
+}
+
+export function jobTests(compile, client, whole) {
+    test("native rest arguments share the one declared parameter rule", () => {
+        const native = "export declare function under(root: string, ...paths: Slice<string>): string;";
+        const named = [{ name: "under", id: "under", facts: { ...whole, inputs: [{}, { escapes: "no", keeps: false }] } }];
+        compile('import { under } from "./native.ts"; export function run(): string { return under("a", "b", "c"); }', { native, named });
+    });
+
+    test("described storage has exactly one proof for each type parameter", () => {
+        const source = 'import { Box } from "./native.ts"; export function run(b: owned<Box<int32>>): void {}';
+        function box(types, refused = [], field = "", category = "owner") {
+            const copy = category === "handle" ? " implements Copy" : "";
+            const native = `export declare class Box<T>${copy} { ${field} }`;
+            const facts = category === "owner" ? { category, release: "platform", types } : { category, types };
+            const named = [{ name: "Box", facts }];
+            const program = compile(source, { native, named, refused });
+            const id = "source:app/native.ts#" + inlineDeclarations(native, named).indexOf("export declare class Box");
+            return { program, id };
+        }
+        for (const storage of ["stored", "pending", "absent"]) {
+            const { program, id } = box([{ takes: "any", storage }]);
+            assert.equal(client().hiddenContent(program, id), storage);
+        }
+        box([{ takes: "any" }], ["EXTERNAL02"]);
+        box([{ takes: "any" }], ["EXTERNAL02"], "", "handle");
+        box([{ storage: "stored" }], ["EXTERNAL02"], "private item: T;");
+        box([{ storage: "absent" }], ["EXTERNAL02"], "private items: T[];");
+        box([{ storage: "pending" }, { storage: "absent" }], ["EXTERNAL02"]);
+        box([{ storage: "unknown" }], ["ATTR03"]);
+        box([{ takes: "any" }], [], "private items: T[];");
+    });
+
+    test("a fresh job or receiver supplies the callback executor without requiring one for submission", () => {
+        const native = `export declare function wait():void;
+            export declare function submit(job:owned<once<()=>void> & Send>):void;
+            export declare class Runner { enter(this:Runner, job:owned<once<()=>void>>):void; }`;
+        const fresh = { executor:"fresh", accepts:"native", calls:["later","foreign"], keeps:true };
+        const receiver = { executor:"receiver", accepts:"passes", calls:["during"], keeps:false };
+        const named = [
+            { name:"wait", id:"wait", facts:{ ...whole, executor:"caller" } },
+            { name:"submit", id:"submit", facts:{ ...whole, inputs:[fresh] } },
+            { name:"Runner", id:"runner", facts:{ category:"owner", release:"platform" } },
+            { name:"Runner.enter", id:"enter", facts:{ ...whole, fails:true, reenters:true, receiver:{escapes:"no"}, inputs:[receiver] } }
+        ];
+        const prefix = 'import { Runner, submit, wait } from "./native.ts"; ';
+        for (const [name, body] of [["submit", "submit(()=>wait());"], ["enter","r.enter(()=>wait());"]]) {
+            const program = compile(prefix + `export function run(r:Runner):void { ${body} }`, { native, named, executor: true, launch: name === "submit" });
+            assert.equal(client().callbackContext(program, name), name === "submit" ? "fresh" : "receiver");
+            assert.equal(client().needsExecutor(program), false);
+        }
+        for (const invalid of [{...fresh, keeps:false}, {...fresh, calls:["later"]}, receiver]) {
+            const changed = named.map(x => x.name === "submit" ? {...x, facts:{ ...whole, fails:true, inputs:[invalid] }} : x);
+            compile(prefix + "export function run():void {}", { native, named:changed, refused:["EXTERNAL02"] });
+        }
+    });
+
+    test("the caller executor follows reached calls independently of task starts", () => {
+        const native = "export declare function wait(): void;";
+        const entry = 'import { wait } from "./native.ts"; function inner():void { wait(); } '
+            + 'export function run():void { inner(); }';
+        function read(source, facts) {
+            return compile(source, {native, executor:true, named:[{name:"wait", id:"wait", facts}]});
+        }
+        const caller = {...whole, executor:"caller"};
+        const required = read(entry, caller);
+        assert.equal(client().needsExecutor(required), true);
+        assert.equal(client().startsTask(required), false);
+        assert.equal(client().needsExecutor(read(entry, whole)), false);
+        assert.equal(client().needsExecutor(read(entry.replace("inner();", ""), caller)), false);
+        const indirect = entry.replace("inner();", "const f: () => void = inner; f();");
+        const forwarded = read(indirect, caller);
+        assert.equal(client().needsExecutor(forwarded), true);
+        assert.equal(client().needsExecutorValue(forwarded), true);
+        assert.equal(client().needsExecutorValue(read(indirect, whole)), false);
+        compile(entry, {native, named:[{name:"wait", id:"wait", facts:{...whole, executor:"other"}}], refused:["ATTR03"]});
+    });
+
+    test("the executor of an interface method is separate from its owned release", () => {
+        const native = "export declare function wait(): void;";
+        for (const method of [true, false]) {
+            const source = `import { wait } from "./native.ts";
+                interface Shown { show(): int32; }
+                class Ticket implements Shown {
+                    constructor() {}
+                    show(): int32 { ${method ? "wait();" : ""} return 1; }
+                    @drop close(this: mut<Ticket>): void { ${method ? "" : "wait();"} }
+                }
+                export function make(): Shown { return new Ticket(); }`;
+            const named = [{name:"wait", id:"wait", facts:{...whole, executor:"caller"}}];
+            const program = compile(source, {native, named, executor:true});
+            assert.equal(client().interfaceExecutor(program, false), method);
+            assert.equal(client().interfaceExecutor(program, true), !method);
+        }
+    });
+
+    test("selected end work counts a source hook and excludes ordinary storage", () => {
+        for (const hook of ["", "@drop close(this: mut<Ticket>): void {}"]) {
+            const entry = `class Ticket { constructor() {} ${hook} }
+                export function make():Ticket { return new Ticket(); }`;
+            assert.equal(client().selectedResultEnd(compile(entry, {native:"", named:[]})), hook !== "");
+        }
+    });
+
+    test("a forwarded bounded job has its own convention and every reached supplier", () => {
+        const native = `attr(native({category:"owner", release:"platform"}), {
+            spawn:[native({thread:"any", requires:"nothing", receiver:{escapes:"no"}}),{job:native({region:"receiver"})}]
+        });
+        export declare class Group {spawn(job:owned<()=>void>):void;}
+        attr(native({thread:"any", requires:"nothing"}), {body:native({region:"fresh"})});
+        export declare function scope(body:(s:Group)=>void):void;`;
+        const helper = `import {Group,scope} from "./native.ts";
+            function named():void {}
+            function run(s:Group,job:owned<()=>void>, other:owned<()=>void>):void {
+                other();
+                s.spawn(move(job));
+            }
+            export function start():void {scope(s=>{run(s,() => {},named); run(s,named,named);});}`;
+        compile(helper, {native, named:[], refused:["ORIGIN02"]});
+        const entry = `import {scope} from "./native.ts";
+            function named():void {}
+            function run(n:int32,job:()=>void, other:()=>void):void {
+                other();
+                job();
+            }
+            export function start():void {
+                scope(s=>{
+                    const job:()=>void=()=>{};
+                    run(1,job,named);
+                    run(2,named,named);
+                    s.spawn(move(job));
+                });
+            }`;
+        assert.equal(client().forwarded(compile(entry, {native, named:[]})), 11);
+    });
+}

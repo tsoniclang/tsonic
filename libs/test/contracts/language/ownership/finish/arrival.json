@@ -1,0 +1,95 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An unfinished object releases the initialized pair in reverse order on each path",
+      "cases": [
+        {
+          "name": "different-missing-fields",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 21,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 32,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 13,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Replacing an initialized field keeps its position in the release order",
+      "cases": [
+        {
+          "name": "initialize-or-replace",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true,
+                true
+              ],
+              "gives": 123,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false,
+                true
+              ],
+              "gives": 32,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                false
+              ],
+              "gives": 1523,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false,
+                false
+              ],
+              "gives": 523,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

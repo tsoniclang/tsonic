@@ -1,10 +1,10 @@
 import type { Id } from "../../base/identity/id.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import type { Field } from "../../core/storage/layout.js";
-import { ArmStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, stepType, TargetStep } from "../../core/storage/place.js";
+import { ArmStep, FieldStep, type Place, type PlaceId, SharedStep, stepType, TargetStep } from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
-import { grows, kindGuard } from "../../types/domains/domains.js";
+import { hasSeparateElements } from "../../types/domains/domains.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { LoanNodes } from "./nodes.js";
 import type { Program } from "../rows/program.js";
@@ -84,12 +84,8 @@ export class LoanPlaces {
             const kind = this.program.types.kind(type);
             const rest = place.steps.count - position - 1;
             if (is<TargetStep>(step)) start = new PlaceStart(holder, true, rest, false, true);
-            else if (is<PayloadStep>(step)) {
-                const guard = kind.same(kindGuard) ? this.nodes.guard(type) : null;
-                start = guard === null ? new PlaceStart(start.node, start.lent, start.rest, true, false)
-                    : new PlaceStart(guard, true, rest + 1, true, false);
-            } else if (!is<ArmStep>(step)) {
-                const other = grows(kind) || this.shared(type) || (is<SharedStep>(step) && this.common(step));
+            else if (!is<ArmStep>(step)) {
+                const other = hasSeparateElements(kind) || this.shared(type) || (is<SharedStep>(step) && this.common(step));
                 start = new PlaceStart(start.node, start.lent, start.rest, start.crosses || other, false);
                 if (is<FieldStep>(step)) holder = this.nodes.field(this.field(type, step.position));
             }

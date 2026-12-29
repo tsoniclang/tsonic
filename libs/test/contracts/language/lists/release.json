@@ -1,0 +1,104 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "The release of the elements",
+      "cases": [
+        {
+          "name": "extend-and-shrink-shared-owners",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "resize-a-copyable-owner-of-a-shared-item",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 3,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "the-last-one-comes-first",
+          "library": true,
+          "accepted": [
+            "end",
+            "clear",
+            "assign",
+            "take",
+            "replace"
+          ],
+          "calls": [
+            {
+              "call": "end",
+              "gives": 321,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "clear",
+              "gives": 3210,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "assign",
+              "gives": 2341,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "take",
+              "gives": 321,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "replace",
+              "gives": 321,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "every operation that removes several elements releases the last one first",
+      "cases": [
+        {
+          "name": "each-operation-that-removes",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": [
+                32109,
+                3219,
+                32109,
+                9
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

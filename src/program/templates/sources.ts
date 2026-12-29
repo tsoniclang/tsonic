@@ -50,8 +50,9 @@ export class Sources {
         }
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (!this.applied && !bindings.hasRequests(id)) continue;
-            if (headers.hasBody(bindings, id) && !generic(bindings, headers, id)) this.marked.append(id);
+            const literal = bindings.hasSlash(id);
+            if (!literal && !this.applied && !bindings.hasRequests(id)) continue;
+            if (headers.hasBody(bindings, id) && (literal || !generic(bindings, headers, id))) this.marked.append(id);
         }
     }
 

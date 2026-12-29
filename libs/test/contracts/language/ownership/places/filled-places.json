@@ -1,0 +1,69 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "??= writes only where there is null",
+      "cases": [
+        {
+          "name": "entry-with-null",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an owner is moved into it",
+      "cases": [
+        {
+          "name": "releases",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "it needs a place that can be null",
+      "cases": [
+        {
+          "name": "entry-of-a-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "ASSIGN01",
+              "at": "m[\"a\"]",
+              "start": 107,
+              "end": 113,
+              "related": [
+                {
+                  "at": "m",
+                  "start": 107,
+                  "end": 108
+                }
+              ],
+              "reason": "m[k] fails if the map has no entry. Write if (!m.has(k)) m.set(k, v);"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

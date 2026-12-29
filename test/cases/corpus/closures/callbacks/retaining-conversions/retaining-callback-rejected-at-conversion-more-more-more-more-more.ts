@@ -1,5 +1,5 @@
 
-class View implements Copyable {
+class View implements Clone {
     value: borrow<int8, x>;
     constructor(x: int8) { this.value = x; }
 }
@@ -11,7 +11,7 @@ function pass(v: owned<View>): View { return move(v); }
     constructor(item: owned<View>) { this.item = move(item); }
 }
 function store(v: owned<View>): View {
-    new Box(copy(v));
+    new Box(v.clone());
     return move(v);
 }
 function f(flag:owned<boolean>):Forward { return flag ? pass : store; }export function main(): void {}

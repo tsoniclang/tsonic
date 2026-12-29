@@ -1,4 +1,4 @@
-import { Advance, Element, Entry, Produce } from "../../core/operations/control.js";
+import { Advance, Element, Produce } from "../../core/operations/control.js";
 import { scalarAt as characterAt, unitLength } from "../../platform/strings.js";
 import { unitWidth } from "../../platform/text.js";
 import { Id } from "../../base/identity/id.js";
@@ -17,11 +17,11 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
 import { isUnion, zeroOf } from "../state/constants.js";
-import { countAt, location, objectAt } from "./lists.js";
+import { countAt, location } from "./lists.js";
 import { give, present, scalarAt, slotCell, Spot, takeSlot } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
-import { Cell, EntryValue, TextValue, type ObjectId, ObjectMark, plainCell, SlicePlace } from "../state/value.js";
+import { Cell, TextValue, type ObjectId, ObjectMark, plainCell, SlicePlace } from "../state/value.js";
 
 function unpack(machine: mut<Machine>, code: Verified, object: ObjectId, operation: Unpack): void {
     if (machine.memory.count(object) !== operation.parts.count) throw new Error("A value is taken apart with other fields");
@@ -107,13 +107,13 @@ class Elements {
         this.name(machine, source.types(), element, count);
         this.keep(machine, count, skipped, tail);
         const counter = this.row.count;
-        if (counter !== null) give(machine, counter, plainCell(Scalar.number(domainUInt32, new NumericBits(0, count))));
+        if (counter !== null) give(machine, counter, plainCell(Scalar.number(domainUInt32, new NumericBits(0, 0, 0, count))));
     }
 }
 
 // Two views of the same elements.
 function split(machine: mut<Machine>, source: Source, code: Verified, operation: Split): Fault | null {
-    const at = scalarAt(machine, source, code, operation.at).bits.low;
+    const at = scalarAt(machine, source, code, operation.at).bits.word3;
     const place = location(takeSlot(machine, code, operation.source));
     const count = countAt(machine, source, place);
     if (at > count) {
@@ -151,22 +151,10 @@ export function advance(machine: mut<Machine>, source: Source, account: mut<Acco
     const receiver = slotCell(machine, code, request.source);
     const place = location(receiver);
     const position = machine.traversal(false);
-    if (is<Entry>(item)) {
-        const map = objectAt(machine, place);
-        const count = machine.memory.count(map);
-        let at = position;
-        while (at < count && machine.memory.gap(map, at)) {
-            if (!account.takeSteps(1)) return false;
-            machine.traversal(true);
-            at += 1;
-        }
-        if (at >= count) return false;
-        machine.traversal(true);
-        give(machine, item.at, plainCell(new EntryValue(at)));
-    } else if (is<Element>(item)) {
+    if (is<Element>(item)) {
         if (position >= countAt(machine, source, place)) return false;
         machine.traversal(true);
-        give(machine, item.at, plainCell(Scalar.number(domainUInt32, new NumericBits(0, position))));
+        give(machine, item.at, plainCell(Scalar.number(domainUInt32, new NumericBits(0, 0, 0, position))));
     } else {
         const type = code.body.rows.slots.at(request.source).type;
         const cell = present(machine, source, new Spot(place, receiver.arm), type);
@@ -178,7 +166,7 @@ export function advance(machine: mut<Machine>, source: Source, account: mut<Acco
         const width = unitWidth(scalar);
         if (!account.takeRead(width)) return false;
         for (let i: uint32 = 0; i < width; i += 1) machine.traversal(true);
-        give(machine, item.value, plainCell(Scalar.number(domainUInt32, new NumericBits(0, scalar))));
+        give(machine, item.value, plainCell(Scalar.character(scalar)));
     }
     return true;
 }

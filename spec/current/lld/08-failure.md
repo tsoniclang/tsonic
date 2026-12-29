@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Core and Program](program/checked-program.md) · [Functions](02-functions.md) · [Ownership](03-ownership.md) · [Evaluation](07-evaluation.md)
 
-This part adds `throw`, `try`, `catch` and `finally`, and completes the checks of `@drop` and `@finish` on paths with an error. `using` needs a lock and is in part 9. Part 9 also covers `closed`. Failure of an end is always keyed by the action in its context.
+This part adds `throw`, `try`, `catch` and `finally`, and completes the checks of `@drop` and `@finish` on paths with an error. Part 9 also covers `closed`. Failure of an end is always keyed by the action in its context.
 
 ## 1. Files
 
@@ -31,29 +31,28 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Leave` with `ThrowExit` | always |
 | `Call` of an instance | If an ordinary call or construction can let an error out at entry. Task and producer execution deliver errors later. |
 | `Call` of a known function value | Apply the entry contract of the selected body or external. |
-| `Call` of another function value, an interface or an open target | always |
-| `Call` of a built-in operation | if its constant in `types/builtins/operations` says so, which is the only place that decides it. It can depend on the number of inputs: `find` of a text fails only with a start, and a `slice` of a whole array never. |
+| `Call` of another function value, an interface or an open target | Assume failure during checking. For emission see the [closed selection](#failure-in-a-closed-selection). |
+| `Call` of a built-in operation | if its constant in `types/builtins/operations` says so, which is the only place that decides it. It can depend on the number of inputs: a `slice` of a whole array never fails. |
 | `Call` of a library operation | Its external mayFail at entry. Later execution and close have their own may answers. |
-| `Find` of a map, `Split` | if the field `fails` is true: `m[key]` of a map, and `split` with a place that is not known to be inside |
+| `Split` | if the field `fails` is true: `split` with a place that is not known to be inside |
 | `Advance` | Only Produce can fail directly, on a failed request. An end of its work can fail separately. |
-| `Compare` of two positions | always, because their texts can be different |
 | `Await` | A possible failure of the task execution. Keep this way unless the actual contract excludes it. |
 | `Bound` | if the field `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
-| `Arithmetic`, `Unary`, `Convert` | what `types/builtins/faults` says |
+| `Arithmetic`, `Convert` | what `types/builtins/faults` says |
 | `OpenCompute` | if the operation can fail for one member of the bound ([part 5](05-generics.md)) |
 | a release: of a value whose scope ends, of a temporary at the end of its statement, of a value that is replaced, of the elements that a list, a map or a set loses | if the release of its type can fail, see below |
 
-`Arithmetic`, `Unary` and `Convert` in core get a field `fails`. Typing decides it, because only typing knows the constant locals, and lowering copies it. Verify reads it. A target can leave out the test of a divisor if `fails` is false. The interpreter treats a fault of such an operation as a fault of the compiler.
+`Arithmetic` and `Convert` in core have a field `fails`. `Unary` has none, because no sign or complement can fail. Typing decides it, because only typing knows the constant locals, and lowering copies it. Verify reads it. A target can leave out the test of a divisor if `fails` is false. The interpreter treats a fault of such an operation as a fault of the compiler.
 
 | Operation | Cannot fail if |
 | --- | --- |
 | any with a known result | the calculation has a result |
 | `/` and `%` on integers | the divisor is known and not 0. A checked signed `/` also needs a divisor other than -1. |
 | `<<` and `>>` | the count is known and less than the width. A checked `<<` also needs the count 0. |
-| `x ** n` on integers | the exponent is known to be 0 or 1, even under `checked` |
-| other arithmetic | it is not `checked` |
+| `x ** n` on integers | wrapping arithmetic |
+| other arithmetic | no independent arithmetic fault |
 | float to integer | the operand is known and in range |
-| integer to integer | it is not `checked`, or the target has every value of the source |
+| integer to integer | a wrapping conversion |
 
     const two = 2; const tx = new Tx(); share = n / two; move(tx).commit();    // accepted
     const tx = new Tx(); share = n / m; move(tx).commit();                     // FINISH02 at n / m
@@ -63,10 +62,10 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | Type | Answer |
 | --- | --- |
 | a task, a sequence, a function type, an interface | can fail. For the last two nobody knows what they own. |
-| a type parameter `T` | can fail, unless `T extends ImplicitlyCopyable`: a type with this bound has no release. Verify asks again for each instance, and only that answer counts for the instance. In the template it makes no finding out of it, and [an instance](05-generics.md#what-an-instance-takes-from-its-template) counts it as possible. |
-| `F<T>` with an open `F` | can fail, also if `T extends ImplicitlyCopyable`. The bound says nothing about what `F` puts around `T`. Verify asks again for each instance. |
+| a type parameter `T` | can fail, unless `T extends Copy`: a type with this bound has no release. Verify asks again for each instance, and only that answer counts for the instance. In the template it makes no finding out of it, and [an instance](05-generics.md#what-an-instance-takes-from-its-template) counts it as possible. |
+| `F<T>` with an open `F` | can fail, also if `T extends Copy`. The bound says nothing about what `F` puts around `T`. Verify asks again for each instance. |
 | a class with `@drop` | as far as its method can. Typing takes the method like every call: it can fail. Verify knows its body. |
-| a class, a union, a list, a map, a set, an array that is not empty, `Shared`, `Mutex`, `Atomic` | what its owned parts answer. A type argument counts only if the class owns something of this type. |
+| a class, a union, a list, a nonempty array or a typed cell | what its owned parts answer. A type argument counts only if the class owns something of this type. |
 | everything else, also a loan, `Weak`, a guard and `Error` | cannot fail |
 | `Slice<T>` | cannot fail. A slice owns nothing, whatever its elements are. Writing `s[i] = value` through it releases the old element, and then the type of the element answers. |
 
@@ -80,7 +79,8 @@ So `clear` of an `int32[]` cannot fail and does not make a handler reachable, an
 
 `Throw { value }`, and `Protect { body, handler or null, finalizer or null }` with `Handler { error, body }`. `error` is a `Local` that is owned and can be assigned, or null for `catch { … }`.
 
-- The operand of `throw` has the type `Error` and is owned. Another type is BODY02 at the operand, related to the statement. An `Error` in a place needs `move`, as in every other owned position (BODY04). A `throw` has no next statement.
+- Take the operand of `throw` as an owned value. Accept `Error` or a single [native error](14-descriptions.md) identified by the target reader. Any other type is BODY02 at the operand, related to the statement. The ordinary rule for moving from a place applies (BODY04). A `throw` has no next statement.
+- At the throw site only, convert a native error to the one owned `Error` of the program. Evaluate the operand once. Complete conversion before leaving the expression scope or starting cleanup. Keep the same `ThrowExit`, handler type, failure edge, pending completion and finalization rules for both forms. Rethrowing the handler value does not convert it again.
 - `new Error(text)` takes one string. It is a call of the built-in operation `create Error` and cannot fail.
 - `error.message` is a call of the built-in operation `error text` with the error as its receiver. Its result is a new owned `string`, so the error is only read, and no loan remains. It cannot fail. It is no place: an assignment to it is refused like one to the result of another call. Another name after the point is FIELD04.
 - The text of a language fault belongs to its `Fault` in `types/domains/operators`. A backend takes it from there, or a test compares each of its texts with this file. `faultReentry` and `faultGroup` are for a lock and for a match, which no evaluation has.
@@ -146,7 +146,7 @@ A round of a loop that is repeated can have sent paths to a handler or a finaliz
 
 - The body, the handler and the finalizer are one `Scope` each.
 - The slot of the error belongs to the scope of the handler. It is full when that scope opens.
-- An Error owns its immutable message. Move the current error from the root error home into pending before entering a finalizer. Initialize the handler scope before moving the error into the catch slot. A transfer clears its old home. No release of the message can raise an error.
+- An Error owns its immutable message. A transfer preserves the entire [failure report](16-our-libraries.md#5-common-source), including its origin and any host detail. Replacement takes the new report and ends the displaced one once. Move the current error from the root error home into pending before entering a finalizer. Initialize the handler scope before moving the error into the catch slot. A transfer clears its old home. Releasing the report cannot raise an error.
 - `pending` belongs to a scope that contains nothing but the `Protect`. So whatever leaves the finalizer also leaves this scope. Without a finalizer there is no `w`.
 - `throw` prepares its operand in the scope of the expression, like the argument of a call.
 - `return` stores its value in a result slot and leaves. The value waits there while finalizers run.
@@ -215,6 +215,14 @@ Keep three effects apart. The caller sees only failure at entry. `solve` walks t
 
 **Tests.** In `tsonic-mojo/test/cases`, `failure/releases/tasks` and `failure/releases/hooks` have values whose release fails two levels below them, by a task or by a cleanup method that closes one: in a class, an optional value, a union, a record, a list, an array and a map, released by `clear`, `remove`, `set`, an assignment to an element, a field and a whole value, and the end of a scope, in a called function and one further. The caller has an owner in its `try`, which is released. The next two groups occur in both `test/cases/corpus` of the compiler and `test/cases` of the Mojo target. `failure/releases/failed-releases` has an owner that must be finished in its place, which is refused, a cleanup method that fails before other releases, and handlers that read the new value after the release of the old one has failed. `failure/handlers/released-handlers` and the programs of `test/escapes/led.mjs` ([part 12](details/12-case-format.md#programs-that-are-made)) have every kind of operation in a handler or a finalizer that only a release leads to.
 
+### Failure in a closed selection
+
+Checking a library admits every legal caller. A particular selection can close a private function type or interface requirement. For example, in `invoke(f, n) { return f(n) }` with only the infallible function `read` delivered, both the call and the ordinary body have infallible entry. Selecting a second root which supplies a throwing function changes both answers. A function from an entry argument or a runtime callback keeps its full contract. Never use a selection to change acceptance, source reachability, ownership, delayed execution or close.
+
+Use the settled verification walk. Preserve the dependence of each escaping failure on the calls that must fail for control to reach it. Trace backwards from the same error exits to their predecessors. Only the failed departure of an invocation depends on that invocation's entry effect. A failed end needs its own reachable source and at least one possible failure among the releases at that point and scope. Keep the types of the releases that can fail, including each alternative of a conditional list, a replacement or a shortened release. Share common list tails. At the root keep the failed end separate from the departure it can replace, even when the two have the same source point. An unknown cause stays possible. A resumed finalizer needs both its return and its matching arrival. Keep alternative predecessors as alternatives. Preserve the ordinary effect when there is no applicable proof.
+
+[Part 24](24-native-targets.md#failure-of-selected-calls) settles the dependencies with the selected deliveries. For `try { f() } catch { throw e }`, the handler's throw depends on failure of the protected work, including its ends. For `try { f() } finally { throw e }`, normal completion can also reach the throw. A call caught and consumed inside a body need not make that body fail. An infallible invocation never cancels another possible departure.
+
 ## 6. A protected region
 
 For each arrival use the start, current waiting row and closing point of part 0. Leave only the scopes crossed before the first destination. A handler in the body catches an ordinary escaping error before the surrounding finalizer. An error of the handler bypasses that handler. An error while closing bypasses handlers enclosing the suspension. A handler local to the cleanup still protects its own body.
@@ -270,7 +278,7 @@ The return ends the scopes around it before the finalizer runs. That does not br
 - A finalizer in a finalizer where the inner one is left by a return that replaces the result, and one where the evaluation of the new result fails. Unequal groups in both, while the outer walk records no facts.
 - Random bodies with nested `Protect`, loops, returns, jumps and throws in every phase. The interpreter runs them with the facts of verify and checks that each owner is released exactly once. A second implementation of the rules, by enumeration of paths, gives the same findings.
 - Exact exits, flags and continuations of small bodies: a result that is replaced, one that is abandoned by `break` and by an error and then returned again, an error that waits, a finalizer in a finalizer with two groups each, a loop in a finalizer, a handler that throws, a handler that nothing reaches.
-- Keep every failure program of the [reference release](12-cases.md#6-whole-projects). Compare codes, positions and related positions. Check the emitted JavaScript of accepted programs with an error at each operation that can fail.
+- Keep all failure programs in the shared corpus, including every failure program retained from `@tsonic/javascript` 0.2.0. Use the [current expectations of part 12 section 6](12-cases.md#6-whole-projects). Compare codes, positions and related positions. Check the emitted JavaScript of accepted programs with an error at each operation that can fail.
 - A finalizer after 1,000 operations that can fail, and finalizers in finalizers up to the depth limit, with the work that they are charged.
 
 ## Required results

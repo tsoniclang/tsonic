@@ -91,6 +91,8 @@ export function size(): int32 {
 An inventory can contain items sold by weight and items sold by count. When no field is required of every caller, use `has`. Each application gives its own answer.
 
 ```ts {file="weight.ts" call='units()' gives='"g and pieces"'}
+import { has } from "lang:comptime";
+
 function unit<T>(item: T): string {
     return has<{ grams: int32 }>(item) ? "g" : "pieces";
 }

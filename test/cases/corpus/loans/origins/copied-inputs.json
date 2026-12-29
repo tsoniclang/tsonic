@@ -48,11 +48,11 @@
         },
         {
           "name": "only-copyable", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "c", "start": 159, "end": 160, "related": [{ "at": "c", "start": 156, "end": 157 }] }]
+          "refused": [{ "code": "ACCESS03", "at": "c", "start": 156, "end": 157, "related": [{ "at": "c", "start": 153, "end": 154 }] }]
         },
         {
           "name": "receiver", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "c", "start": 196, "end": 197, "related": [{ "at": "c", "start": 192, "end": 193 }] }]
+          "refused": [{ "code": "ACCESS03", "at": "c", "start": 182, "end": 183, "related": [{ "at": "c", "start": 178, "end": 179 }] }]
         }
       ]
     },

@@ -1,4 +1,4 @@
-class Stereo implements ImplicitlyCopyable {
+class Stereo implements Copy {
     left: borrow<int32, first>;
     right: borrow<int32, second>;
     constructor(first: int32, second: int32) { this.left = first; this.right = second; }

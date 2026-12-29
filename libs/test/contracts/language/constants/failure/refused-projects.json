@@ -1,0 +1,36 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a finding somewhere else leaves the values of the constants alone",
+      "cases": [
+        {
+          "name": "requests-of-a-cleanup-method-and-a-wrong-header",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND02",
+              "at": "Nope",
+              "start": 701,
+              "end": 705
+            }
+          ]
+        },
+        {
+          "name": "requests-of-a-cleanup-method-and-a-wrong-body",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "nope",
+              "start": 716,
+              "end": 720
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

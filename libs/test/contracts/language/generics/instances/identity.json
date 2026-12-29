@@ -1,0 +1,52 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "an instance knows the type of the old value of a write, also if nothing else has this type",
+      "cases": [
+        {
+          "name": "value-with-a-release",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an instance knows the members that a test leaves",
+      "cases": [
+        {
+          "name": "a-member-with-the-type-parameter-is-released",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 11,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

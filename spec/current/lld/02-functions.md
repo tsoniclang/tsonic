@@ -27,7 +27,6 @@ The two helpers `core/bodies/builder` and `core/bodies/walk` already have rows i
 | typing/statements/assignment | Destination, compound operation and result check | Write order |
 | typing/branches/exits | The ways out of a statement with the narrowed types of places | Which destination takes a way out |
 | typing/places/findings | Body diagnostic details and related sites, and the written form of a type in them | Sorting |
-| typing/collections/indexed | The one `Indexed<T>` of a source, and the calls of its two functions | Rounds of a loop |
 | typing/statements/iteration | The source and the item of a loop over values, and the operand of `yield*` | Rounds of a loop |
 | typing/branches/joining | The parts of a text that is joined, by `+`, `+=` or a template | Opening one inside another |
 | lowering/calls/joining | One `Join` from all parts of nested ones | Which values are parts |
@@ -165,7 +164,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 
 **Outcome.** [Part 8, section 2](08-failure.md#2-which-operations-can-fail) has the table of the operations that can fail. `Leave` with `ThrowExit` always fails, but its edge is `left`, as for every `Leave`; it has no `failed` edge. All operations that the table does not have never fail.
 
-`verify/effects/outcome` identifies the place read by a `Copy`, `Move`, `Borrow`, `Test` or `Find`. Ownership uses the same answer. A walk may skip the work of a rule on an operation only if the operation can complete. Even a walk without facts must stop at a read that cannot return. Floating point arithmetic never fails. An operation completes unless it is a `Leave`, a read of a place of type `never`, a call of a target that does not complete, an `Await` of a `Task<never>`, or a control operation whose blocks do not reach its end. An operation that is not reached neither fails nor completes, and it adds nothing to the summary.
+`verify/effects/outcome` identifies the place read by a `Copy`, `Move`, `Borrow` or `Test`. Ownership uses the same answer. A walk may skip the work of a rule on an operation only if the operation can complete. Even a walk without facts must stop at a read that cannot return. Floating point arithmetic never fails. An operation completes unless it is a `Leave`, a read of a place of type `never`, a call of a target that does not complete, an `Await` of a `Task<never>`, or a control operation whose blocks do not reach its end. An operation that is not reached neither fails nor completes, and it adds nothing to the summary.
 
 An operation whose result has type `never` has no normal successor. A container of such a type is a value in its own right. For a call without a body, the evidence of the target decides whether it can return. A built-in that takes an element and cannot report a miss has to give that element back. If its type is `never`, the call has no normal successor. Removing by index from `never[]` can still fail at the index. A `pop` of the same list can return null. The absence of a result slot alone does not distinguish a call of type `never` from a call of type `void`.
 
@@ -182,7 +181,7 @@ The table has the rules for scalar values. The following parts extend some of th
 | Flow and LOOP01 | Zero iterations, one-sided return, nested continue, step and break, infinite loop, invalid jump |
 | BODY01–03 | Missing value, wrong return, both conditional arms, void equality, invalid Boolean context, unreachable arm |
 | LOCAL01–03, BODY02 | Read during initialization, uninitialized declaration, immutable write, assignment on one or both branches |
-| NUM01–04, BODY02–03, CALL03 | Signed minima, one past each boundary, fractional defaults, grouped literals, policy placement, checked overflow, conversion, shift width |
+| NUM01, NUM02, NUM04, BODY02–03, CALL03 | Signed minima, one past each boundary, fractional defaults, grouped literals, conversion, shift width |
 | CALL01–03 and SIG03 | Noncallable, extra type or value input, wrong argument, parameter site, renamed direct target |
 | Evaluation order and observations | Single evaluation of each operand, skipped divide by zero, read before a later write, selected parameter and callee |
 | ENTRY01–05 and publication | Missing, private, duplicate, generic, wrong signature, recursive pair, multiple roots, bad unused function, all four outcomes |
@@ -199,19 +198,19 @@ At an exclusive argument, first check whether the value fits the written paramet
     const area = side ** 2;
     const top = bits >>> 24;
     cache.entry ??= compute(key);
-    do { line = next(); } while (line.isEmpty);
+    do { line = next(); } while (line.isEmpty());
     rows: for (const row of table) {
         for (const cell of row) if (cell === 0) continue rows;
         full += 1;
     }
 
-**`++` and `--`.** The parser makes the compound assignment `n += 1` or `n -= 1` from them, with a literal `1` whose place is the operator. So everything that holds for `n += 1` holds here: the types, the place that is evaluated once, `checked`, an `operators.add` of a class, and the findings. Behind its operand the operator stands on the same line, as in TypeScript: `a`, a new line and `++b` are two statements. As a value, as in `x = n++`, it is SYN03. **Reason:** an assignment has no value anywhere, and the order of `a[i++] = i` is a question that no reader should have to answer.
+**`++` and `--`.** The parser makes the compound assignment `n += 1` or `n -= 1` from them, with a literal `1` whose place is the operator. So everything that holds for `n += 1` holds here: the types, the place that is evaluated once, explicit checked arithmetic, an `operators.add` of a class, and the findings. Behind its operand the operator stands on the same line, as in TypeScript: `a`, a new line and `++b` are two statements. As a value, as in `x = n++`, it is SYN03. **Reason:** an assignment has no value anywhere, and the order of `a[i++] = i` is a question that no reader should have to answer.
 
 **`**`.** `NumericOperator` gets `Power`. The left side decides:
 
 | Left side | Right side | |
 | --- | --- | --- |
-| an integer type | `uint32`, as the count of a shift | wraps as `*` does. `checked(a ** n)` fails if the result does not fit. The exponent 0 gives 1. |
+| an integer type | `uint32`, as the count of a shift | wraps as `*` does. `power(a, n)` from `common:checked` fails if the result does not fit. The exponent 0 gives 1. |
 | a float type | the same type | `Math.pow` of JavaScript, `Math.Pow` of .NET, `**` of Mojo. It never fails. |
 
 - A bare number on the right is a `uint32` for an integer on the left, and has the type of the left side for a float. A bare number on the left takes the type that the place expects, or that of a float on the right, and is otherwise an `int32`: `const r: float64 = 2 ** 0.5` is right, and `const r = 2 ** 0.5` is NUM01 at `0.5`, whose text proposes `2.0`. `2 ** -1` for an integer is NUM01 at `-1`. A variable of another type on the right is BODY03, as for a shift.
@@ -260,7 +259,7 @@ In a compound assignment a target index can fail or have type `never`. Once a pl
 | `typing/bodies/check`, `typing/branches/exits`, `flow/routes`, `instances/active`, `typing/places/installation` | the late test, and jumps over several loops |
 | `lowering/statements/assignment`, `lowering/statements/loops`, `lowering/statements/lower` | as above |
 
-**Proof.** For each operator every width, both signs, the counts and exponents 0, 1, the width and one less, `checked`, and constants against the running program. `2 ** 3 ** 2`, a sign on the left, `Map<string, Map<string, Map<string, int32>>>`. For `??=`: a call, an index and a getter-like method in the place that count how often they run, and what is known afterwards about each of these places; a value that throws, a place that the value changes, an owner, a union with three members, a type parameter, a field of a constructor. For loops: `continue` in a `do`, a body that always leaves, a label over a `for…of` of a sequence with a release that is seen, over `try … finally`, over a `switch`, inside of an arrow, and each LOOP04.
+**Proof.** For each operator every width, both signs, the counts and exponents 0, 1, the width and one less, explicit checked arithmetic, and constants against the running program. `2 ** 3 ** 2`, a sign on the left, `Map<string, Map<string, Map<string, int32>>>`. For `??=`: a call, an index and a getter-like method in the place that count how often they run, and what is known afterwards about each of these places; a value that throws, a place that the value changes, an owner, a union with three members, a type parameter, a field of a constructor. For loops: `continue` in a `do`, a body that always leaves, a label over a `for…of` of a sequence with a release that is seen, over `try … finally`, over a `switch`, inside of an arrow, and each LOOP04.
 
 ## Required results
 

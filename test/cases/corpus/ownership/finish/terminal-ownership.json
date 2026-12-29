@@ -39,6 +39,10 @@
       "rule": "a terminal receiver must discharge nested obligations before an error or normal exit",
       "cases": [
         {
+          "name": "finish-inner-before-error", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": [2, 3], "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": [1], "evaluation": "CONST03"}]
+        },
+        {
           "name": "terminal-receiver-must-discharge-nested-1",
           "refused": [{ "code": "FINISH02", "at": "}", "start": 352, "end": 353, "related": [{ "at": "tx", "start": 239, "end": 241 }] }]
         },
@@ -46,11 +50,7 @@
           "name": "terminal-receiver-must-discharge-nested-2",
           "refused": [{ "code": "FINISH02", "at": "1 / 0", "start": 361, "end": 366, "related": [{ "at": "tx", "start": 239, "end": 241 }] }]
         },
-        { "name": "terminal-receiver-must-discharge-nested-3", "accepted": true },
-        {
-          "name": "close-the-nested-transaction-on-both-exits", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true], "gives": 23, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 1, "evaluation": "CONST03" }]
-        }
+        { "name": "terminal-receiver-must-discharge-nested-3", "accepted": true }
       ]
     },
     {

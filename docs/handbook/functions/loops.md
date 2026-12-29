@@ -58,12 +58,12 @@ Use `continue` to go to the step. Use `break` to leave without taking the step. 
 
 ## Update an element by index
 
-When changing a list, use an index so that the loop need not borrow the whole list. List positions and `count` are `uint32`.
+When changing a list, use an index so that the loop need not borrow the whole list. List positions and the result of `len()` are `uint32`.
 
 ```ts {file="raise.ts" call='second()' gives='140'}
 export function second(): int32 {
     let prices: int32[] = [100, 120];
-    for (let i: uint32 = 0; i < prices.count; ++i) {
+    for (let i: uint32 = 0; i < prices.len(); ++i) {
         prices[i] += 20;
     }
     return prices[1];

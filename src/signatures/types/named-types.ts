@@ -1,3 +1,4 @@
+import { wordPayload } from "../inputs/atomic.js";
 import { definitionName } from "../../names/declarations/declaration.js";
 import { TypeParameter, TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
@@ -7,11 +8,10 @@ import { typeParameterCount } from "../../names/bindings/inputs.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import { is, Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { type TypeBinding, type TypeBinder, typeSource } from "../../names/declarations/symbol.js";
-import { Kind, libraryKind, scalarDomain, atomicDomain, kindCallable, kindVoid, kindWildcard, hasEntries } from "../../types/domains/domains.js";
-import { libraryAtomic, libraryTask } from "../../names/declarations/standard.js";
+import { kindChar, Kind, libraryKind, scalarDomain, kindCallable, kindVoid, kindWildcard } from "../../types/domains/domains.js";
+import { libraryWord, libraryTask } from "../../names/declarations/standard.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
-import { issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08,
-    issueAST05, issueMAP01 } from "../../diagnostics/codes.js";
+import { issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08, issueAST05 } from "../../diagnostics/codes.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
@@ -19,7 +19,6 @@ import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Kinds } from "../inputs/kinds.js";
-import { isKey } from "../../types/relations/keys.js";
 import { inputPosition, lentPosition, sized } from "../../types/relations/requirements.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { closeOrigins } from "../inputs/origin-paths.js";
@@ -74,13 +73,22 @@ export class NamedTypes {
         return null;
     }
 
+    private consuming(node: NodeId, head: NodeId, types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const syntax = this.bindings.syntax();
+        const item = !node.same(head) && syntax.childCount(node) === 2 ? this.annotations.get(syntax.child(node, 1)) : null;
+        if (item !== null && types.kind(item).same(kindCallable)) return types.qualify(item, false, false, true);
+        reports.report(Finding.hinted(issueCAP01, syntax.span(head), null, "Use once with one function type."));
+        return null;
+    }
+
     private standard(this: mut<NamedTypes>, node: NodeId, target: CoreDeclaration,
         types: mut<Types>, reports: mut<Reports>): TypeId | null {
         const syntax = this.bindings.syntax();
         const data = syntax.production(node);
         const application = is<TypeApplication>(data);
         const head = is<TypeApplication>(data) ? data.head.of(node) : node;
-        if (target.isComptimeOperation() || target.isConstructorBound() || target.isCapability()) {
+        if (target.isOnce()) return this.consuming(node, head, types, reports);
+        if (target.isComptimeOperation() || target.isConstructorBound() || target.isUnsafeClaim() || target.isThreadBound() || target.isMustNotSuspend() || target.isCapability()) {
             reports.report(Finding.plain(issueCAP01, syntax.span(head), null));
             return null;
         }
@@ -100,37 +108,41 @@ export class NamedTypes {
             }
             return this.annotations.get(syntax.child(node, 1));
         }
-        if (target.isScalar()) {
-            if (!application) return types.primitive(new Kind(scalarDomain(target)));
+        if (target.isScalar() || target.isCharacter()) {
+            if (!application) return types.primitive(target.isCharacter() ? kindChar : new Kind(scalarDomain(target)));
             reports.report(Finding.difference(issueSIG04, syntax.span(head), null, "TypeConstructor", "Type"));
             return null;
         }
-        if (target.isLibrary()) {
-            const count: uint32 = application ? syntax.childCount(node) - 1 : 0;
-            if (count !== target.arity()) {
-                reports.report(Finding.difference(issueSIG03, syntax.span(node), null, target.arity(), count));
+        if (target.isLibrary()) return this.library(node, target, types, reports);
+        throw new Error("Unknown standard type");
+    }
+
+    private library(this: mut<NamedTypes>, node: NodeId, target: CoreDeclaration,
+        types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const syntax = this.bindings.syntax();
+        const data = syntax.production(node);
+        const head = is<TypeApplication>(data) ? data.head.of(node) : node;
+        const count: uint32 = is<TypeApplication>(data) ? syntax.childCount(node) - 1 : 0;
+        if (count !== target.arity()) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(node), null, target.arity(), count));
+            return null;
+        }
+        this.items.clear();
+        for (let index: uint32 = 1; index <= count; index += 1) {
+            const argument = syntax.child(node, index);
+            const actual = this.annotations.get(argument);
+            if (actual === null) return null;
+            if (target.denotes(libraryWord) && !types.kind(actual).same(kindWildcard)
+                && !wordPayload(this.bindings, types, actual, false)) {
+                reports.report(Finding.hinted(issueRESOURCE01, syntax.span(argument), syntax.span(head),
+                    "A word requires an integer, boolean or native pointer."));
                 return null;
             }
-            this.items.clear();
-            for (let index: uint32 = 1; index <= count; index += 1) {
-                const argument = syntax.child(node, index);
-                const actual = this.annotations.get(argument);
-                if (actual === null) return null;
-                if (target.denotes(libraryAtomic) && !types.kind(actual).same(kindWildcard) && !atomicDomain(types.kind(actual))) {
-                    reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(head)));
-                    return null;
-                }
-                if (index === 1 && hasEntries(libraryKind(target)) && !isKey(types.kind(actual))) {
-                    reports.report(Finding.plain(issueMAP01, syntax.span(argument), syntax.span(head)));
-                    return null;
-                }
-                if (target.denotes(libraryTask) && !sized(types, actual, reports, syntax.span(argument))) return null;
-                if (!target.isIndex() && !target.denotes(libraryTask) && !this.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
-                this.items.append(actual);
-            }
-            return types.library(libraryKind(target), this.items);
+            if (target.denotes(libraryTask) && !sized(types, actual, reports, syntax.span(argument))) return null;
+            if (!target.denotes(libraryTask) && !this.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
+            this.items.append(actual);
         }
-        throw new Error("Unknown standard type");
+        return types.library(libraryKind(target), this.items);
     }
 
     // `ast<F>` at a parameter. The type of the parameter is `F`.
@@ -160,7 +172,7 @@ export class NamedTypes {
         const target = bindings.sourceType(head);
         if (target === null) {
             const role = bindings.coreType(head);
-            if (role === null || (hasValue && !role.isScalar())) return null;
+            if (role === null || (hasValue && !role.isScalar() && !role.isCharacter())) return null;
             return this.standard(node, role, types, reports);
         }
         const declaration = syntax.production(typeSource(target).site);

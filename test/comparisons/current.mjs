@@ -1,48 +1,48 @@
 // Compiles projects with a compiler that has the interface of this repository and a backend.
+import { readFile } from "node:fs/promises";
+import { link } from "./providers.mjs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, outcomeOf } from "../cases/current.mjs";
 
-function select(api, program, options, { roots, exports }) {
+function select(api, program, choices, { roots, exports }) {
     const modules = api.programModules(program);
     const position = ([instance, module]) => modules.findIndex(row => row.instance === instance && row.module === module);
     if (Array.isArray(exports)) {
-        for (const name of exports) api.selectName(options, position(roots[0]), name);
+        for (const name of exports) api.selectName(choices, position(roots[0]), name);
         return;
     }
     const chosen = new Set(exports.roots.map(position));
-    for (const [i, entry] of api.programEntries(program).entries()) if (chosen.has(entry.root)) api.selectEntry(options, i);
+    for (const [i, entry] of api.programEntries(program).entries()) if (chosen.has(entry.root)) api.selectEntry(choices, i);
 }
 
-function link(api, program, options, providers) {
-    const place = ({ source, start }) => source + "@" + start;
-    const ids = new Map(api.externals(program).map(site => [place(site), site.id]));
-    for (const row of providers) {
-        const id = ids.get(place(row));
-        if (id !== undefined) api.linkFunction(options, id, "native", row.specifier, "named", row.symbol);
-    }
-}
-
-// `api` has the functions of the compiler, and `publish` writes an output into a new folder. A backend has it in `scripts/project.mjs`.
-export function adapted(api, publish) {
+// Selection belongs to the backend. Native links for shared cases come
+// from its ordinary case adapter, also for overloads and the test clock.
+export function adapted(api, publish, { prepared, providers, emitted }, links) {
     return {
         prepare: project => build(api, project),
         check: input => api.checkSource(input),
         outcome: result => outcomeOf(api, result),
         accepted: result => result.program !== null,
         emit({ program }, project) {
-            const options = api.createOptions(project.worker);
-            select(api, program, options, project);
-            link(api, program, options, project.providers);
-            const { project: output, diagnostic } = api.emitJavaScript(program, options);
-            if (output === null) return { refused: diagnostic.code, message: diagnostic.message };
-            return { exports: output.exports, publish: path => publish(path, output) };
+            const choices = api.createChoices(), options = api.createOptions(project.worker);
+            select(api, program, choices, project);
+            const request = prepared(api, program, choices);
+            let native = false;
+            if (project.providers.length) link(api, options, providers(api, request), project.providers);
+            else if (links) native = links(request, options);
+            const output = emitted(api, request, options);
+            return { exports: output.exports, publish: path => publish(path, output, native) };
         },
     };
 }
 
 export async function current(folder) {
     const at = name => join(resolve(folder), name), load = name => import(pathToFileURL(at(name)));
-    const [api, { write }] = await Promise.all([load("dist/index.js"), load("scripts/project.mjs")]);
-    return adapted(api, (path, output) => write(path, output, { runtime: at("dist/runtime") }));
+    const [api, project, adapter] = await Promise.all([load("dist/index.js"), load("scripts/project.mjs"), load("test/support/adapter.mjs")]);
+    return adapted(api, async (path, output, native) => {
+        const extra = new Map();
+        if (native) extra.set("boundary.mjs", await readFile(at("test/support/boundary.mjs")));
+        await project.write(path, output, { runtime: at("dist/runtime"), extra });
+    }, project, adapter.links);
 }

@@ -21,7 +21,7 @@ import { lends } from "../places/pattern-sources.js";
 import { Grant } from "../places/transfers.js";
 
 const noElements = "Only the elements of an array, a list or a slice can stand after ... here. Add the others in a loop, with add.";
-const moveSource = "Write ...move(…) to give the elements away, or add a copy(…) of each one in a loop.";
+const moveSource = "Write ...move(…) to give the elements away, or add each element with element.clone() in a loop.";
 
 // Whether this element of a literal is `...list`.
 export function spreadAt(syntax: Syntax, element: NodeId): boolean { return is<Spread>(syntax.production(element)); }
@@ -101,7 +101,7 @@ export class SpreadList implements ImplicitlyCopyable {
         const site = context.bindings.syntax().span(value.node);
         const element = this.input.type;
         if (!supportsCopy(context.headers.types(), element, implicitCopy, reports, site)) {
-            const detail = new Advice(issueBODY04.diagnostic, "ImplicitlyCopyable", term(context, element), moveSource);
+            const detail = new Advice(issueBODY04.diagnostic, "Copy", term(context, element), moveSource);
             if (!reports.stopped()) reports.report(Finding.advised(detail, site, null));
             return null;
         }

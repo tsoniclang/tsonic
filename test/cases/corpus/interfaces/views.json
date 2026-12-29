@@ -1,0 +1,291 @@
+{
+  "rules": [
+    {
+      "rule": "A slice reads arrays, lists and slices. A class interface needs an explicit implementation.",
+      "cases": [
+        {
+          "name": "as-a-bound",
+          "library": true,
+          "accepted": ["list", "array"]
+        },
+        {
+          "name": "as-a-value",
+          "library": true,
+          "accepted": ["list", "array", "slice"]
+        },
+        {
+          "name": "the-element-is-the-same-one",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 53}
+          ]
+        },
+        {
+          "name": "an-extent-stays-constant",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 3322}
+          ]
+        },
+        {
+          "name": "another-element-type",
+          "library": true,
+          "refused": [
+            {"code": "BODY02", "at": "items", "start": 163, "end": 168, "related": [{"at": "borrow<Reading<string>>", "start": 137, "end": 160}], "expected": "Interface", "actual": "List"},
+            {"code": "BOUND01", "at": "items", "start": 291, "end": 296, "related": [{"at": "Reading", "start": 204, "end": 211}]}
+          ]
+        },
+        {
+          "name": "a-slice-has-no-size",
+          "library": true,
+          "refused": [
+            {"code": "SIG11", "at": "items", "start": 230, "end": 235}
+          ]
+        },
+        {
+          "name": "nested-lists",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": 3}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The position is checked",
+      "cases": [
+        {
+          "name": "a-position-behind-the-end",
+          "library": true,
+          "accepted": ["list", "array", "slice"],
+          "calls": [
+            {"call": "list", "with": [1], "gives": 2},
+            {"call": "list", "with": [2], "throws": "The index is out of range"},
+            {"call": "array", "with": [1], "gives": 2},
+            {"call": "array", "with": [2], "throws": "The index is out of range"},
+            {"call": "slice", "with": [0], "gives": 2},
+            {"call": "slice", "with": [1], "throws": "The index is out of range"}
+          ]
+        },
+        {
+          "name": "in-a-constant",
+          "library": true,
+          "refused": [
+            {"code": "CONST04", "at": "comptime(made())", "start": 207, "end": 223, "related": [{"at": "made()", "start": 216, "end": 222}, {"at": "take(items, 2)", "start": 151, "end": 165}, {"at": "items[position]", "start": 69, "end": 84}], "actual": "Bounds"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An element is lent from the source",
+      "cases": [
+        {
+          "name": "a-change-while-an-element-of-a-value-lives",
+          "library": true,
+          "refused": [
+            {"code": "LOAN02", "at": "one", "start": 159, "end": 162, "related": [{"at": "const one: borrow<int32> = seen[0];", "start": 101, "end": 136}]}
+          ]
+        },
+        {
+          "name": "a-change-while-an-element-of-a-bound-lives",
+          "library": true,
+          "refused": [
+            {"code": "LOAN02", "at": "one", "start": 187, "end": 190, "related": [{"at": "const one: borrow<int32> = first(items);", "start": 124, "end": 164}]}
+          ]
+        },
+        {
+          "name": "a-change-while-an-element-of-a-slice-lives",
+          "library": true,
+          "refused": [
+            {"code": "LOAN02", "at": "one", "start": 159, "end": 162, "related": [{"at": "const one: borrow<int32> = seen[0];", "start": 101, "end": 136}]}
+          ]
+        },
+        {
+          "name": "the-source-ends-first",
+          "library": true,
+          "refused": [
+            {"code": "LOAN01", "at": "let one: borrow<int32>;", "start": 31, "end": 54}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The functions of a list do not change",
+      "cases": [
+        {
+          "name": "the-count-stays-a-property",
+          "library": true,
+          "refused": [
+            {"code": "CALL01", "at": "items.len()", "start": 123, "end": 134, "expected": "Callable", "actual": "UInt32"},
+            {"code": "FIELD04", "at": "at", "start": 197, "end": 199},
+            {"code": "BODY05", "at": "count", "start": 273, "end": 278, "expected": "Callable", "related": [{"at": "count", "start": 305, "end": 310}]}
+          ]
+        },
+        {
+          "name": "the-inner-functions-have-no-name",
+          "library": true,
+          "refused": [
+            {"code": "BIND04", "at": "lengthOfBag", "start": 51, "end": 62, "spelling": "lengthOfBag"},
+            {"code": "BIND04", "at": "viewItem", "start": 123, "end": 131, "spelling": "viewItem"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A user declaration keeps its own identity",
+      "cases": [
+        {
+          "name": "a-class-of-the-program",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-interface-of-the-program-is-not-implemented-by-a-list",
+          "library": true,
+          "refused": [
+            {"code": "BODY02", "at": "items", "start": 125, "end": 130, "related": [{"at": "borrow<Reading<int32>>", "start": 100, "end": 122}], "expected": "Interface", "actual": "List"}
+          ]
+        },
+        {
+          "name": "a-type-parameter",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "a-word-that-is-no-type",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [4], "gives": 4},
+            {"call": "run", "with": [9], "gives": 9}
+          ]
+        },
+        {
+          "name": "not-a-value",
+          "library": true,
+          "refused": [
+            {"code": "BIND04", "at": "Reading", "start": 128, "end": 135, "spelling": "Reading"},
+            {"code": "BIND04", "at": "Reading", "start": 179, "end": 186, "spelling": "Reading"}
+          ]
+        },
+        {
+          "name": "a-loop-does-not-need-it",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "passed-on-with-another-name",
+          "modules": [
+            {"instance": "app", "module": "names", "logical": "names.ts", "path": "src/names.ts"},
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "passed-on-and-hidden",
+          "modules": [
+            {"instance": "app", "module": "names", "logical": "names.ts", "path": "src/names.ts"},
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}
+          ],
+          "refused": [
+            {"code": "BODY02", "at": "items", "start": 134, "end": 139, "related": [{"at": "borrow<Reading<int32>>", "start": 109, "end": 131}], "expected": "Interface", "actual": "List"}
+          ]
+        },
+        {
+          "name": "a-module-with-an-odd-name",
+          "modules": [
+            {"instance": "app", "module": "language", "logical": "language.ts", "path": "src/language.ts"},
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "A class implements it by its claim",
+      "cases": [
+        {
+          "name": "a-function-is-missing",
+          "library": true,
+          "refused": [
+            {"code": "IMPL01", "at": "Reading<int32>", "start": 102, "end": 116, "related": [{"at": "by", "start": 40, "end": 42}]}
+          ]
+        },
+        {
+          "name": "a-function-with-another-type",
+          "library": true,
+          "refused": [
+            {"code": "IMPL02", "at": "width", "start": 169, "end": 174, "related": [{"at": "width", "start": 23, "end": 28}]},
+            {"code": "IMPL02", "at": "by", "start": 198, "end": 200, "related": [{"at": "by", "start": 40, "end": 42}]}
+          ]
+        },
+        {
+          "name": "an-element-that-is-owned",
+          "library": true,
+          "refused": [
+            {"code": "IMPL02", "at": "by", "start": 149, "end": 151, "related": [{"at": "by", "start": 40, "end": 42}]}
+          ]
+        },
+        {
+          "name": "the-same-one-twice",
+          "library": true,
+          "refused": [
+            {"code": "BIND01", "at": "Reading<int32>", "start": 118, "end": 132, "related": [{"at": "Reading<int32>", "start": 102, "end": 116}]}
+          ]
+        },
+        {
+          "name": "without-an-argument",
+          "library": true,
+          "refused": [
+            {"code": "SIG03", "at": "Reading", "start": 108, "end": 115, "expected": 1, "actual": 0, "related": [{"at": "Reading", "start": 10, "end": 17}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The target and the file for all targets have the same view type",
+      "cases": [
+        {
+          "name": "in-both-files",
+          "modules": [
+            {"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts"},
+            {"instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts"}
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "accepted": ["sum", "run"],
+          "calls": [
+            {"call": "run", "gives": 3417}
+          ]
+        },
+        {
+          "name": "another-element",
+          "modules": [
+            {"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts"},
+            {"instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts"}
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK08", "at": "sum", "start": 16, "end": 19, "related": [{"module": ["app", "p.ts"], "at": "sum", "start": 16, "end": 19}], "spelling": "sum"}
+          ]
+        },
+        {
+          "name": "only-in-the-file-for-all-targets",
+          "modules": [
+            {"instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts"},
+            {"instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts"}
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK08", "at": "sum", "start": 16, "end": 19, "related": [{"module": ["app", "p.ts"], "at": "sum", "start": 16, "end": 19}], "spelling": "sum"}
+          ]
+        }
+      ]
+    }
+  ]
+}

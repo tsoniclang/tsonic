@@ -80,8 +80,8 @@ Empty brackets mean a [list](lists.md). In a list of rows each row is still thre
 ```ts {file="hall.ts" call="added()" gives="2"}
 export function added(): uint32 {
     let hall: int32[][3] = [[11, 12, 13]];
-    hall.add([21, 22, 23]);
-    return hall.count;
+    hall.push([21, 22, 23]);
+    return hall.len();
 }
 ```
 
@@ -90,10 +90,10 @@ In an array of lists, each row can grow independently. There are always two rows
 ```ts {file="queues.ts" call="waiting()" gives='"2 and 1"'}
 export function waiting(): string {
     let queues: string[2][] = [[], []];
-    queues[0].add("Nia");
-    queues[0].add("Alex");
-    queues[1].add("Sam");
-    return `${queues[0].count} and ${queues[1].count}`;
+    queues[0].push("Nia");
+    queues[0].push("Alex");
+    queues[1].push("Sam");
+    return `${queues[0].len()} and ${queues[1].len()}`;
 }
 ```
 
@@ -102,6 +102,8 @@ export function waiting(): string {
 A [loop over the hall](../functions/for-of.md) reads one row at a time. Each inner loop reads the seats of that row. The function can take different numbers of rows and seats because both counts are [known at compile time](../generics/values.md).
 
 ```ts {file="hall.ts" call="freeSeats()" gives="3"}
+import { comptime } from "lang:comptime";
+
 function free<R extends comptime<uint32>, C extends comptime<uint32>>(
     taken: boolean[R][C]
 ): uint32 {

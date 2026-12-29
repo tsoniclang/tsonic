@@ -1,0 +1,167 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a finalizer that leaves abandons what waits for it, and not what waits for a finalizer around it",
+      "cases": [
+        {
+          "name": "waiting-result-inner-leaves-1",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 9,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "waiting-result-inner-leaves-2",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 21,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "waiting-result-inner-leaves-5",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 321,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "waiting-result-inner-leaves-7",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 219,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 324,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an owner that a finalizer gives away is not released again by the error or the return that waits",
+      "cases": [
+        {
+          "name": "finalizer-gives-owner-away-1",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 2413,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 419,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "finalizer-gives-owner-away-2",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 134163,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 4169,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 24169,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                5
+              ],
+              "gives": 54165,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

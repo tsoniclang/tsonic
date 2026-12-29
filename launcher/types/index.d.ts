@@ -79,6 +79,8 @@ declare function reference(value: Function, context: unknown): void
 declare function drop(value: Function, context: unknown): void
 declare function finish(value: Function, context: unknown): void
 declare namespace operators {
+    const iterate: unique symbol
+    const next: unique symbol
     function add<T>(a: T, b: T): T
     function subtract<T>(a: T, b: T): T
     function multiply<T>(a: T, b: T): T
@@ -137,7 +139,6 @@ interface Array<T> extends Slice<T> {
 }
 type Index<N extends number = number> = uint32
 declare const Index: { from<N extends number>(position: uint32): Index<N> | null }
-interface Indexed<T> { count(): uint32; at(position: uint32): T }
 type Map<K,V> = { [key in K & (string | number)]: V } & {
     readonly count: uint32
     readonly isEmpty: boolean
@@ -223,8 +224,7 @@ declare class Atomic<T> {
     constructor(value: T)
     load(): T
     store(value: T): void
-    exchange(value: T): T
-    add(value: T): T
+    compareExchange(expected: T, desired: T): T
 }
 declare function ast<T>(): TypeAst;
 declare function ast(reference: TypeReference): TypeAst;

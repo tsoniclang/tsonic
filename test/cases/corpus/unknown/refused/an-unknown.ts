@@ -1,1 +1,0 @@
-export function f(a: Unknown): Unknown { return Unknown.from(a); }

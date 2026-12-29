@@ -1,4 +1,4 @@
-// Names that a file neither declares nor imports and that the language does not have.
+// Resolve names left after the declarations and explicit imports of a file.
 import { issueBIND02, issueBIND04, issueCODE06, issueLINK06 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -6,7 +6,6 @@ import { is, move, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { ambientFinding, type AmbientMatch } from "../bindings/ambient.js";
-import { taskAlias } from "../declarations/core.js";
 import { nameId, spelling } from "../declarations/declaration.js";
 import type { Heads } from "../bindings/heads.js";
 import type { Links } from "./links.js";
@@ -21,6 +20,19 @@ export function ambientType(syntax: Syntax, links: Links, heads: Heads, site: No
     return is<Targets>(match) ? match.type : null;
 }
 
+export function internalName(syntax: Syntax, site: NodeId): boolean {
+    const source = syntax.language();
+    return (source !== null && syntax.homeOf(site) === source) || syntax.fileOf(site).parsed.unit().described();
+}
+
+export function implicitValue(syntax: Syntax, links: Links, heads: Heads, site: NodeId): ValueBinding | null {
+    const label = spelling(syntax, site);
+    if (label === "string" || internalName(syntax, site)) {
+        const own = heads.language(label);
+        return own === null ? null : own.value;
+    }
+    return ambientValue(syntax, links, heads, site);
+}
 export function ambientValue(syntax: Syntax, links: Links, heads: Heads, site: NodeId): ValueBinding | null {
     const match = matched(syntax, links, heads, site, false);
     return is<Targets>(match) ? match.value : null;
@@ -33,10 +45,8 @@ export function unknownName(syntax: Syntax, links: Links, heads: Heads, site: No
     const name = spelling(syntax, site);
     if (match !== null && !is<Targets>(match)) return ambientFinding(match, span, name);
     const later = syntax.computed(site) && links.describes(syntax, syntax.homeOf(site));
-    if (!later && name === taskAlias && !typeOnly && links.type(heads, nameId(syntax, site)) === null) {
-        return Finding.explainedName(issueBIND04, span, name, "Promise means the type Task here. Use an async function to create a task and await to read its result.");
-    }
-    return Finding.named(later ? issueCODE06 : typeOnly ? issueBIND02 : issueBIND04, span, name, null);
+    const code = later ? issueCODE06 : typeOnly ? issueBIND02 : issueBIND04;
+    return Finding.named(code, span, name, null);
 }
 
 export function missingValue(syntax: Syntax, links: Links, heads: Heads, site: NodeId, reports: mut<Reports>): null {

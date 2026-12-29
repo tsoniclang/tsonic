@@ -47,7 +47,7 @@
         },
         {
           "name": "a-capability", "library": true,
-          "refused": [{ "code": "KIND02", "at": "C", "start": 143, "end": 144, "related": [{ "at": "T extends ImplicitlyCopyable", "start": 8, "end": 36 }] }, { "code": "KIND02", "at": "D", "start": 152, "end": 153, "related": [{ "at": "T extends Sendable", "start": 50, "end": 68 }] }]
+          "refused": [{ "code": "KIND02", "at": "C", "start": 122, "end": 123, "related": [{ "at": "T extends Copy", "start": 8, "end": 22 }] }, { "code": "KIND02", "at": "D", "start": 131, "end": 132, "related": [{ "at": "T extends Send", "start": 36, "end": 50 }] }]
         },
         {
           "name": "a-parameter-that-depends-on-another-one", "library": true,
@@ -55,7 +55,7 @@
         },
         {
           "name": "a-parameter-that-is-given-on", "library": true,
-          "refused": [{ "code": "KIND02", "at": "F", "start": 121, "end": 122, "related": [{ "at": "Ordered", "start": 104, "end": 111 }] }, { "code": "KIND02", "at": "F", "start": 230, "end": 231, "related": [{ "at": "F extends typefn<[Ordered & Copyable]>", "start": 183, "end": 221 }] }]
+          "refused": [{ "code": "KIND02", "at": "F", "start": 121, "end": 122, "related": [{ "at": "Ordered", "start": 104, "end": 111 }] }, { "code": "KIND02", "at": "F", "start": 227, "end": 228, "related": [{ "at": "F extends typefn<[Ordered & Clone]>", "start": 183, "end": 218 }] }]
         },
         {
           "name": "an-argument-of-a-call", "library": true,
@@ -63,7 +63,7 @@
         },
         {
           "name": "a-value-and-a-constructor-as-parameters", "library": true,
-          "refused": [{ "code": "KIND02", "at": "D", "start": 146, "end": 147, "related": [{ "at": "F extends typefn<[Copyable]>", "start": 82, "end": 110 }] }, { "code": "KIND02", "at": "H", "start": 157, "end": 158, "related": [{ "at": "F extends typefn<[Copyable]>", "start": 82, "end": 110 }] }]
+          "refused": [{ "code": "KIND02", "at": "D", "start": 143, "end": 144, "related": [{ "at": "F extends typefn<[Clone]>", "start": 82, "end": 107 }] }, { "code": "KIND02", "at": "H", "start": 154, "end": 155, "related": [{ "at": "F extends typefn<[Clone]>", "start": 82, "end": 107 }] }]
         },
         {
           "name": "two-arguments", "library": true,
@@ -78,36 +78,79 @@
           "name": "a-closed-type", "library": true,
           "refused": [{ "code": "BOUND01", "at": "int32", "start": 79, "end": 84, "related": [{ "at": "Ordered", "start": 64, "end": 71 }] }]
         },
-        {
+          {
           "name": "a-parameter-without-the-bound", "library": true,
           "refused": [{ "code": "BOUND01", "at": "T", "start": 88, "end": 89, "related": [{ "at": "Ordered", "start": 66, "end": 73 }] }]
         },
-        { "name": "a-parameter-with-the-bound", "library": true, "accepted": [] },
-        {
+          { "name": "a-parameter-with-the-bound", "library": true, "accepted": [] },
+          {
           "name": "in-a-body", "library": true,
-          "refused": [{ "code": "BOUND01", "at": "T", "start": 106, "end": 107, "related": [{ "at": "Copyable", "start": 66, "end": 74 }] }]
+          "refused": [{ "code": "BOUND01", "at": "T", "start": 103, "end": 104, "related": [{ "at": "Clone", "start": 66, "end": 71 }] }]
         },
-        {
+          {
           "name": "another-number", "library": true,
           "refused": [{ "code": "BOUND01", "at": "uint32", "start": 50, "end": 56, "related": [{ "at": "int32 | float64", "start": 27, "end": 42 }] }]
         },
-        {
+          {
           "name": "another-shape", "library": true,
           "refused": [{ "code": "BOUND01", "at": "{ y: int32 }", "start": 47, "end": 59, "related": [{ "at": "{ x: int32 }", "start": 27, "end": 39 }] }]
         },
-        {
+          {
           "name": "nothing-about-the-result", "library": true,
           "refused": [{ "code": "FIELD04", "at": "rank", "start": 123, "end": 127, "related": [] }]
         },
-        {
+          {
           "name": "a-result-is-no-argument", "library": true,
           "refused": [{ "code": "BOUND01", "at": "F<T>", "start": 100, "end": 104, "related": [{ "at": "Ordered", "start": 66, "end": 73 }] }]
         },
-        { "name": "in-a-text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 42, "evaluation": "CODE03" }] },
-        {
-          "name": "another-type-in-a-text", "library": true,
-          "refused": [{ "code": "BOUND01", "at": "code", "start": 424, "end": 428, "text": { "at": "string", "start": 19, "end": 25 }, "related": [{ "at": "Ordered", "start": 246, "end": 253 }], "applications": [{ "name": "f<Sorted>", "at": "f<Sorted>()", "start": 576, "end": 587 }] }]
-        }
+          {
+            "name": "in-a-text",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 42,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "another-type-in-a-text",
+            "library": true,
+            "refused": [
+              {
+                "code": "BOUND01",
+                "at": "code",
+                "start": 487,
+                "end": 491,
+                "text": {
+                  "at": "string",
+                  "start": 19,
+                  "end": 25
+                },
+                "related": [
+                  {
+                    "at": "Ordered",
+                    "start": 309,
+                    "end": 316
+                  }
+                ],
+                "applications": [
+                  {
+                    "name": "f<Sorted>",
+                    "at": "f<Sorted>()",
+                    "start": 639,
+                    "end": 650
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
@@ -117,7 +160,7 @@
         { "name": "an-entry-that-permits-less", "library": true, "accepted": [] },
         {
           "name": "an-entry-that-permits-more", "library": true,
-          "refused": [{ "code": "IMPL02", "at": "m", "start": 135, "end": 136, "related": [{ "at": "m", "start": 51, "end": 52 }] }]
+          "refused": [{ "code": "IMPL02", "at": "m", "start": 132, "end": 133, "related": [{ "at": "m", "start": 51, "end": 52 }] }]
         },
         {
           "name": "no-entries-in-the-method", "library": true,
@@ -139,39 +182,39 @@
       ]
     },
     {
-      "rule": "An entry is an interface, a shape, a capability or a union of numeric types, and names nothing that is chosen elsewhere.",
+      "rule": "An entry is an interface, a shape, a capability or a union of scalar types, and names nothing that is chosen elsewhere.",
       "cases": [
         {
           "name": "no-entry-with-a-bound", "library": true,
           "refused": [{ "code": "KIND01", "at": "[_]", "start": 24, "end": 27, "related": [] }, { "code": "KIND01", "at": "[_, _]", "start": 63, "end": 69, "related": [] }, { "code": "KIND01", "at": "[]", "start": 105, "end": 107, "related": [] }]
         },
-        {
+          {
           "name": "comptime-and-typefn", "library": true,
           "refused": [{ "code": "KIND01", "at": "comptime<uint32>", "start": 25, "end": 41, "related": [] }, { "code": "KIND01", "at": "typefn<1>", "start": 79, "end": 88, "related": [] }]
         },
-        {
+          {
           "name": "a-type-parameter", "library": true,
           "refused": [{ "code": "KIND01", "at": "T", "start": 72, "end": 73, "related": [] }, { "code": "KIND01", "at": "T", "start": 123, "end": 124, "related": [] }, { "code": "KIND01", "at": "this", "start": 164, "end": 168, "related": [] }]
         },
-        {
+          {
           "name": "a-class-and-one-number", "library": true,
-          "refused": [{ "code": "KIND01", "at": "C", "start": 37, "end": 38, "related": [] }, { "code": "KIND01", "at": "int32", "start": 76, "end": 81, "related": [] }, { "code": "KIND01", "at": "int32 | string", "start": 119, "end": 133, "related": [] }]
+          "refused": [{ "code": "KIND01", "at": "C", "start": 37, "end": 38, "related": [] }, { "code": "KIND01", "at": "int32", "start": 76, "end": 81, "related": [] }, { "code": "KIND01", "at": "int32 | C", "start": 119, "end": 128, "related": [] }]
         },
-        {
+          {
           "name": "twice-the-same", "library": true,
-          "refused": [{ "code": "BIND01", "at": "Copyable", "start": 73, "end": 81, "related": [{ "at": "Copyable", "start": 62, "end": 70 }] }, { "code": "BIND01", "at": "Ordered", "start": 129, "end": 136, "related": [{ "at": "Ordered", "start": 119, "end": 126 }] }]
+          "refused": [{ "code": "BIND01", "at": "Clone", "start": 70, "end": 75, "related": [{ "at": "Clone", "start": 62, "end": 67 }] }, { "code": "BIND01", "at": "Ordered", "start": 123, "end": 130, "related": [{ "at": "Ordered", "start": 113, "end": 120 }] }]
         },
-        {
+          {
           "name": "together-with-another-bound", "library": true,
-          "refused": [{ "code": "KIND01", "at": "typefn<[Copyable]>", "start": 17, "end": 35, "related": [] }]
+          "refused": [{ "code": "KIND01", "at": "typefn<[Clone]>", "start": 17, "end": 32, "related": [] }]
         },
-        {
+          {
           "name": "a-name-that-does-not-exist", "library": true,
           "refused": [{ "code": "BIND02", "at": "Missing", "start": 25, "end": 32, "related": [] }]
         },
-        {
+          {
           "name": "a-type-of-the-program-named-typefn", "library": true,
-          "refused": [{ "code": "KIND01", "at": "[Copyable]", "start": 48, "end": 58, "related": [] }]
+          "refused": [{ "code": "KIND01", "at": "[Clone]", "start": 48, "end": 55, "related": [] }]
         }
       ]
     }

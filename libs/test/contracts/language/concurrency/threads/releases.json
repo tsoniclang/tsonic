@@ -1,0 +1,84 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Operations of a list and a map that release elements run the hooks of these",
+      "cases": [
+        {
+          "name": "set-of-a-map",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {
+                  "id": "tied",
+                  "name": "tied",
+                  "text": "export declare function tied(): void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "program",
+                    "requires": "nothing",
+                    "inputs": []
+                  }
+                }
+              ]
+            }
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "new A()",
+              "start": 333,
+              "end": 340,
+              "related": [
+                {
+                  "at": "tied()",
+                  "start": 196,
+                  "end": 202
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "release-hooks-in-a-transferable-method",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 12,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

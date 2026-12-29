@@ -1,1 +1,1 @@
-export function f(): uint32 { const u: uint32 = copy(1) + 1; return u; }
+export function f(): uint32 { const u: uint32 = (1).clone() + 1; return u; }

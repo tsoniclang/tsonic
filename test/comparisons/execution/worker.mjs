@@ -5,12 +5,9 @@ import { catalog, read } from "../catalog.mjs";
 import { current } from "../current.mjs";
 import { measured, runAll } from "./output.mjs";
 import { sampled } from "./profile.mjs";
-import { released } from "../released.mjs";
 
-const { kind, folder, work, options, names, repeat, stages, runs } = JSON.parse(await readFile(process.argv[2], "utf8"));
-// Standard output belongs to the results. The command of 0.2.0 prints what it writes.
-console.log = () => {};
-const compiler = kind === "released" ? await released(folder) : await current(folder);
+const { folder, work, options, names, repeat, stages, runs } = JSON.parse(await readFile(process.argv[2], "utf8"));
+const compiler = await current(folder);
 const projects = await catalog(options);
 
 function timed(times, phase, run) {
@@ -24,14 +21,13 @@ const failure = error => ({ failed: error instanceof Error ? error.stack.split("
 async function compile(project, times) {
     const input = compiler.prepare(project);
     const result = timed(times, "check", () => compiler.check(input));
-    if (!compiler.accepted(result)) return { outcome: compiler.outcome(result, project) };
-    const outcome = project.observe === undefined ? { accepted: true } : compiler.outcome(result, project);
+    const outcome = compiler.outcome(result);
+    if (!compiler.accepted(result) || runs && project.runs.length === 0) return { outcome };
     return { outcome, output: timed(times, "emit", () => compiler.emit(result, project)) };
 }
 
 async function handle(name) {
-    const project = await read(projects, name, kind), times = {};
-    if (project === null) return { name, unknown: true };
+    const project = await read(projects, name), times = {};
     const row = { name, size: project.modules.reduce((sum, module) => sum + module.bytes.length, 0), times };
     let made;
     try {
@@ -47,14 +43,12 @@ async function handle(name) {
     }
     row.outcome = made.outcome;
     if (made.output === undefined) return row;
-    const { refused, message, exports, publish } = made.output;
-    if (refused !== undefined) return { ...row, refused, message };
+    const { publish } = made.output;
     const place = join(work, name.replaceAll(":", "/"));
     await mkdir(place, { recursive: true });
     await publish(join(place, "out"));
     row.output = await measured(join(place, "out"));
-    row.exports = exports.map(({ name: exported, parameters, result }) => ({ name: exported, parameters, result }));
-    if (runs) row.runs = await runAll(place, project, kind);
+    if (runs) row.runs = await runAll(place, project);
     return row;
 }
 

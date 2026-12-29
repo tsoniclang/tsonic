@@ -1,5 +1,5 @@
-export class Fixed implements ImplicitlyCopyable { readonly x: int32; readonly y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
-export class Point implements ImplicitlyCopyable { readonly x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
+export class Fixed implements Copy { readonly x: int32; readonly y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
+export class Point implements Copy { readonly x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }
 class Forward {
     fixed(p: Fixed): Fixed { return p; }
     open(p: Point): Point { return p; }

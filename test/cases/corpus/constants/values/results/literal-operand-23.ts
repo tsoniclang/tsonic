@@ -1,1 +1,1 @@
-export function f(x: uint32): uint32 { return x + copy(2); }
+export function f(x: uint32): uint32 { return x + (2).clone(); }

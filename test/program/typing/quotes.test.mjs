@@ -1,3 +1,4 @@
+import { addSchema, graphImports } from "../../project/graph-schema.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient } from "../build.mjs";
@@ -7,10 +8,11 @@ before(async () => { api = await compileClient("test/program/ownership/loans.tso
 
 function checked(modules) {
     const project = api.createProject(false);
+    addSchema(api, project);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 100000, 128, 1000000);
-    for (const [name, source] of Object.entries(modules)) api.addModule(project, "app", name + ".ts", Buffer.from(source));
+    for (const [name, source] of Object.entries(modules)) api.addModule(project, "app", name + ".ts", Buffer.from(source + graphImports));
     api.addRoot(project, "app", "entry.ts");
     const { program, diagnostics } = api.checkSource(project);
     assert.ok(program, JSON.stringify([...diagnostics].map(row => [row.code, row.site.start, row.site.end])));
@@ -56,7 +58,7 @@ test("a function with an ast parameter and a function of the compiler are no ent
     // Each has an AST or the reference of a type somewhere in its inputs or its result.
     for (const form of ["give(): TypeAst { return ast<int32>(); }", "take(x: TypeAst): int32 { return 1; }", "refer(x: TypeReference): int32 { return 1; }",
         "list(x: { types: TypeReference[] }): int32 { return 1; }", "call(x: (type: TypeAst) => int32): int32 { return 1; }", "either(x: FunctionAst | null): int32 { return 1; }"])
-        assert.deepEqual(entries({ entry: `export function ${form} export function run(): int32 { return 1; }` }), ["run"], form);
+        assert.deepEqual(entries({ entry: `function inspect<T>(): TypeAst { return ast<T>(); } export function ${form} export function run(): int32 { return 1; }` }), ["run"], form);
     assert.deepEqual(entries({ entry: 'export { holds, shown, plain } from "./other.js"; export function run(): int32 { return 1; }',
         other: library + "export function plain(): int32 { return 2; }" }), ["plain", "run"]);
 });

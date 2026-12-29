@@ -1,0 +1,160 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the kinds of types that an AST shows",
+      "cases": [
+        {
+          "name": "every-basic-type",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{ a: boolean, b: int8, c: uint8, d: int16, e: uint16, f: int32, g: uint32, h: int64, i: uint64, j: float32, k: float64, l: string, }"
+            }
+          ]
+        },
+        {
+          "name": "null-alone",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "null"
+            }
+          ]
+        },
+        {
+          "name": "lists-and-arrays",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{ a: [int32], b: [int32 * 0], c: [int32 * 3], d: [[[string * 1]] * 2], }"
+            }
+          ]
+        },
+        {
+          "name": "maps",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{ a: map string to int32, b: map boolean to [string], c: map uint64 to map int8 to null, }"
+            }
+          ]
+        },
+        {
+          "name": "unions-with-and-without-null",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{ a: (string | null), b: (int32 | string | ), c: (boolean | int32 | null), }"
+            }
+          ]
+        },
+        {
+          "name": "class-of-the-program-with-static-arguments",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "class { items: [float64 * 3], }"
+            }
+          ]
+        },
+        {
+          "name": "argument-that-no-public-field-uses",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "class { n: int32, }"
+            }
+          ]
+        },
+        {
+          "name": "equal-members-are-joined",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{ n: int32, }"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what a class says about its fields and its constructor",
+      "cases": [
+        {
+          "name": "constructions",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "a,;b,-a;no;no;no;owned a,;no;b,a,;;;no;no;"
+            }
+          ]
+        },
+        {
+          "name": "construction-of-an-instance",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "true false true"
+            }
+          ]
+        },
+        {
+          "name": "hidden-drop-and-finish",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "1 hidden;1 drop;1 finish;"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

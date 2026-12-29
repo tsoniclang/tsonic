@@ -35,14 +35,14 @@
       "cases": [
         {
           "name": "part-of-union-lent-for-change-1",
-          "refused": [{ "code": "ACCESS02", "at": "v", "start": 345, "end": 346, "related": [{ "at": "v: mut<A | string>", "start": 211, "end": 229 }] }]
+          "refused": [{ "code": "ACCESS02", "at": "v", "start": 317, "end": 318, "related": [{ "at": "v: mut<A | string>", "start": 183, "end": 201 }] }]
         },
         {
-          "name": "part-of-union-lent-for-change-2", "refused": [{ "code": "ACCESS02", "at": "v", "start": 315, "end": 316, "related": [] }]
+          "name": "part-of-union-lent-for-change-2", "refused": [{ "code": "ACCESS02", "at": "v", "start": 287, "end": 288, "related": [] }]
         },
         {
           "name": "part-of-union-lent-for-change-3",
-          "refused": [{ "code": "ACCESS02", "at": "v", "start": 356, "end": 357, "related": [{ "at": "v: mut<T>", "start": 241, "end": 250 }] }]
+          "refused": [{ "code": "ACCESS02", "at": "v", "start": 300, "end": 301, "related": [{ "at": "v: mut<T>", "start": 199, "end": 208 }] }]
         },
         { "name": "part-of-union-lent-for-change-4", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 4 }] }
       ]

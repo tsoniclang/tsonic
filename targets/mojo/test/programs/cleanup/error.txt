@@ -1,0 +1,2 @@
+Error: the cleanup failed
+    at main.ts:18:15

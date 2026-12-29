@@ -20,12 +20,12 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { uniformField } from "../../signatures/types/categories.js";
+import { uniformField } from "../../signatures/inputs/categories.js";
 import { compareSpans, type Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { kindNominal, kindSlice } from "../../types/domains/domains.js";
-import { argument } from "./functions.js";
+import { argument } from "../rows/function-source.js";
 import type { Visits } from "./storage.js";
 
 // Each visit has an entry, a result and one node per slot. Each operation has
@@ -168,7 +168,8 @@ class Dependencies {
         this.graph.connect(gate, other.entry);
         const result = op.result;
         if (result !== null) this.graph.connect(other.result, nodes.slot(result));
-        for (let i: uint32 = 0; i < callee.inputs.count; i += 1) {
+        // An added device site is uniform, with no argument in the source call.
+        for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
             const value = argument(rows, op, i);
             if (!is<Id<Slot>>(value)) continue;
             const slot = callee.rows.pool.at(callee.inputs, i);
@@ -187,13 +188,10 @@ class Dependencies {
     private call(this: mut<Dependencies>, rows: BodyRows, nodes: Nodes, id: OperationId, op: Call): void {
         const child = this.visits.child(nodes.visit, id);
         const gate = nodes.gate(id);
-        if (child !== null) {
-            this.invoke(rows, nodes, op, gate, child);
-            return;
-        }
+        if (child !== null) this.invoke(rows, nodes, op, gate, child);
         const external = externalOfTarget(op.target);
         if (external === null) {
-            this.value(rows, nodes, op, gate);
+            if (child === null) this.value(rows, nodes, op, gate);
             return;
         }
         const device = this.visits.program.rows.externals.at(external).rules.effects.device;
@@ -203,6 +201,7 @@ class Dependencies {
         if (role !== null && role === "barrier" && !origin.role.same(roleAcknowledged)) {
             appendRow(this.checks, new Barrier(nodes.visit, gate, origin));
         }
+        if (child !== null) return;
         const result = op.result;
         if (result !== null) {
             if (role !== null && role === "uniform") this.read(rows, nodes, op, nodes.slot(result));

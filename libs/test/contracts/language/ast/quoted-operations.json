@@ -1,0 +1,51 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Only the resolved built-in operation is available. A use with a legal type can still be outside the expression language.",
+      "cases": [
+        {
+          "name": "map-entry",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "x[\"k\"]",
+              "start": 232,
+              "end": 238,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "text-to-upper",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "x.toUppercase()",
+              "start": 222,
+              "end": 237,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "text-to-lower",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "x.toLowercase()",
+              "start": 222,
+              "end": 237,
+              "related": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

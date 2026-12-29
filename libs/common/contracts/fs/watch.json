@@ -1,0 +1,83 @@
+{
+    "watchOpen": {
+        "targets": ["csharp", "mojo"],
+        "via": "./source",
+        "inputs": [
+            {
+                "name": "path",
+                "type": "string",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "name",
+                "type": "string",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "recursive",
+                "type": "boolean",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Watch",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Subscribe to the live filesystem change source as a nonblocking endpoint.",
+        "demand": "common/src/fs/watch.ts#watchOpen",
+        "behavior": "Use the supplied basename when no name is available. Keep the port readable while notifications remain. Closing retires registration and wakes a pending wait.",
+        "shape": "Watch owns the native registration and exposes readonly port: Endpoint."
+    },
+    "watchNext": {
+        "targets": ["csharp", "mojo"],
+        "via": "./source",
+        "inputs": [
+            {
+                "name": "source",
+                "type": "Watch",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "WatchRecord | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Poll one complete filesystem event from the registered source without waiting.",
+        "demand": "common/src/fs/watch.ts#watchNext",
+        "shape": "WatchRecord = { kind: string, name: string }",
+        "behavior": "Return null only when the source needs read readiness. Report invalidation and overflow as failures."
+    },
+    "observe": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "path", "type": "string", "mode": "read", "escapes": false}
+        ],
+        "result": "Info",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the identity and kind of the root before registering a watch.",
+        "demand": "common/src/fs/source.rust.ts#observe"
+    },
+    "directory": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "path", "type": "string", "mode": "owned", "escapes": false}
+        ],
+        "result": "Sequence<Entry>",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Enumerate names and metadata from the same directory stream.",
+        "behavior": "Creation retains the owned path. Opening, reading, decoding and metadata lookup can fail during iteration. End the stream on early exit.",
+        "demand": "common/src/fs/source.rust.ts#scanDirectory"
+    }
+}

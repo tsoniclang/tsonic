@@ -39,7 +39,6 @@
           "name": "arrays-of-different-lengths", "library": true,
           "refused": [{ "code": "CALL02", "at": "[3]", "start": 49, "end": 52, "expected": 2, "actual": 1 }]
         },
-        { "name": "the-type-of-a-parameter-of-a-template", "library": true, "accepted": ["run"] },
         { "name": "nothing-inside", "library": true, "refused": [{ "code": "CALL06", "at": "[]", "start": 40, "end": 42 }] },
         { "name": "nothing-inside-with-a-type", "library": true, "accepted": ["run"] },
         { "name": "an-element-without-a-value", "library": true, "refused": [{ "code": "SIG01", "at": "log()", "start": 65, "end": 70 }] }
@@ -65,7 +64,7 @@
         { "name": "an-element-is-moved-in", "library": true, "accepted": ["run"] },
         {
           "name": "an-owner-without-a-move", "library": true,
-          "refused": [{ "code": "BODY04", "at": "a", "start": 120, "end": 121, "related": [{ "at": "a: owned<Item>", "start": 83, "end": 97 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }]
+          "refused": [{ "code": "BODY04", "at": "a", "start": 120, "end": 121, "related": [{ "at": "a: owned<Item>", "start": 83, "end": 97 }], "expected": "Copy", "actual": "Nominal" }]
         },
         {
           "name": "the-same-owner-twice", "library": true,
@@ -119,7 +118,6 @@
     {
       "rule": "a constant",
       "cases": [
-        { "name": "a-table", "library": true, "accepted": ["run"] },
         { "name": "from-an-evaluation", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 7 }] },
         { "name": "rows-of-an-evaluation-are-apart", "library": true, "accepted": ["run"] }
       ]

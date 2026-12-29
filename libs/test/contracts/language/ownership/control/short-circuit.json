@@ -1,0 +1,56 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "conditional and short-circuit consumption follows only the selected path",
+      "cases": [
+        {
+          "name": "a-skipped-arm-does-not-consume-the-token",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 321,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "both conditional arms move and overwriting the moved place reinitializes it",
+      "cases": [
+        {
+          "name": "either-move-precedes-the-next-owner",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 334,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 634,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

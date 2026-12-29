@@ -1,4 +1,4 @@
-class Box<T extends ImplicitlyCopyable> {
+class Box<T extends Copy> {
     value: T;
     constructor(value: T) { this.value = value; }
     get(): T { return this.value; }

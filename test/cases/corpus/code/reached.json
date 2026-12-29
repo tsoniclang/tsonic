@@ -4,68 +4,444 @@
       "rule": "A text in an arrow belongs to the generic definition that contains it.",
       "cases": [
         {
-          "name": "collected-codeOk", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "collected-codeNested", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 4, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "collected-second4", "library": true,
-          "refused": [{ "code": "CODE03", "at": "code", "start": 51, "end": 55, "related": [{ "at": "text<Hidden>()", "start": 74, "end": 88 }, { "at": "(()=>code<()=>string>({text:text<Hidden>…", "start": 46, "end": 102 }, { "at": "code<()=>string>({text:text<Hidden>(),ty…", "start": 51, "end": 99 }, { "at": "text<Hidden>()", "start": 120, "end": 134 }] }]
-        }
+            "name": "collected-codeOk",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 4,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "collected-codeNested",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 4,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "collected-second4",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE03",
+                "at": "code",
+                "start": 114,
+                "end": 118,
+                "related": [
+                  {
+                    "at": "text<Hidden>()",
+                    "start": 137,
+                    "end": 151
+                  },
+                  {
+                    "at": "(()=>code<()=>string>({text:text<Hidden>…",
+                    "start": 109,
+                    "end": 165
+                  },
+                  {
+                    "at": "code<()=>string>({text:text<Hidden>(),ty…",
+                    "start": 114,
+                    "end": 162
+                  },
+                  {
+                    "at": "text<Hidden>()",
+                    "start": 183,
+                    "end": 197
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          }
       ]
     },
     {
       "rule": "A call during compilation may skip a code application. Reaching it stops even if the made function is never invoked.",
       "cases": [
-        { "name": "skip-in-a-constant", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-        { "name": "skip-in-an-explicit-evaluation", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         {
-          "name": "skip-in-a-builder", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "reach-an-unused-function-from-a-constant", "library": true,
-          "refused": [{ "code": "CODE03", "at": "n", "start": 174, "end": 175, "related": [{ "at": "last()", "start": 183, "end": 189 }, { "at": "middle()", "start": 157, "end": 165 }, { "at": "first()", "start": 117, "end": 124 }, { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }] }]
-        },
-        {
-          "name": "reach-an-unused-function-from-comptime", "library": true,
-          "refused": [{ "code": "CODE03", "at": "comptime(last())", "start": 204, "end": 220, "related": [{ "at": "last()", "start": 213, "end": 219 }, { "at": "middle()", "start": 157, "end": 165 }, { "at": "first()", "start": 117, "end": 124 }, { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }] }]
-        },
-        {
-          "name": "reach-an-unused-function-from-a-builder", "library": true,
-          "refused": [{ "code": "CODE03", "at": "code", "start": 203, "end": 207, "related": [{ "at": "last()", "start": 225, "end": 231 }, { "at": "middle()", "start": 157, "end": 165 }, { "at": "first()", "start": 117, "end": 124 }, { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }] }]
-        },
-        {
-          "name": "literal-false-does-not-license-the-syntax", "library": true,
-          "refused": [{ "code": "CODE03", "at": "code", "start": 20, "end": 24, "related": [] }]
-        },
-        {
-          "name": "unreferenced-function-still-has-a-bad-operand", "library": true,
-          "refused": [{ "code": "CODE03", "at": "code", "start": 48, "end": 52, "related": [] }]
-        },
-        {
-          "name": "first-code-site-ends-the-evaluation", "library": true,
-          "refused": [{ "code": "CODE03", "at": "n", "start": 169, "end": 170, "related": [{ "at": "first()", "start": 178, "end": 185 }, { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }] }]
-        },
-        { "name": "local-size-untaken", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-        {
-          "name": "local-size-reached", "library": true,
-          "refused": [{ "code": "CODE03", "at": "comptime(last())", "start": 275, "end": 291, "related": [{ "at": "last()", "start": 284, "end": 290 }, { "at": "middle()", "start": 157, "end": 165 }, { "at": "first()", "start": 117, "end": 124 }, { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }] }]
-        },
-        {
-          "name": "module-size-reached", "library": true,
-          "refused": [{ "code": "CODE03", "at": "n", "start": 237, "end": 238, "related": [{ "at": "last()", "start": 246, "end": 252 }, { "at": "middle()", "start": 157, "end": 165 }, { "at": "first()", "start": 117, "end": 124 }, { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }] }]
-        },
-        { "name": "local-static-untaken", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-        {
-          "name": "local-static-reached", "library": true,
-          "refused": [{ "code": "CODE03", "at": "comptime(last())", "start": 275, "end": 291, "related": [{ "at": "last()", "start": 284, "end": 290 }, { "at": "middle()", "start": 157, "end": 165 }, { "at": "first()", "start": 117, "end": 124 }, { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }] }]
-        },
-        {
-          "name": "module-static-reached", "library": true,
-          "refused": [{ "code": "CODE03", "at": "n", "start": 237, "end": 238, "related": [{ "at": "last()", "start": 246, "end": 252 }, { "at": "middle()", "start": 157, "end": 165 }, { "at": "first()", "start": 117, "end": 124 }, { "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…", "start": 32, "end": 73 }] }]
-        }
+            "name": "skip-in-a-constant",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 3
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "skip-in-an-explicit-evaluation",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 4
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "skip-in-a-builder",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 5,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "reach-an-unused-function-from-a-constant",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE03",
+                "at": "n",
+                "start": 237,
+                "end": 238,
+                "related": [
+                  {
+                    "at": "last()",
+                    "start": 246,
+                    "end": 252
+                  },
+                  {
+                    "at": "middle()",
+                    "start": 220,
+                    "end": 228
+                  },
+                  {
+                    "at": "first()",
+                    "start": 180,
+                    "end": 187
+                  },
+                  {
+                    "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…",
+                    "start": 95,
+                    "end": 136
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "reach-an-unused-function-from-comptime",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE03",
+                "at": "comptime(last())",
+                "start": 267,
+                "end": 283,
+                "related": [
+                  {
+                    "at": "last()",
+                    "start": 276,
+                    "end": 282
+                  },
+                  {
+                    "at": "middle()",
+                    "start": 220,
+                    "end": 228
+                  },
+                  {
+                    "at": "first()",
+                    "start": 180,
+                    "end": 187
+                  },
+                  {
+                    "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…",
+                    "start": 95,
+                    "end": 136
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "reach-an-unused-function-from-a-builder",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE03",
+                "at": "code",
+                "start": 266,
+                "end": 270,
+                "related": [
+                  {
+                    "at": "last()",
+                    "start": 288,
+                    "end": 294
+                  },
+                  {
+                    "at": "middle()",
+                    "start": 220,
+                    "end": 228
+                  },
+                  {
+                    "at": "first()",
+                    "start": 180,
+                    "end": 187
+                  },
+                  {
+                    "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…",
+                    "start": 95,
+                    "end": 136
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "literal-false-does-not-license-the-syntax",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE03",
+                "at": "code",
+                "start": 83,
+                "end": 87,
+                "related": []
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "unreferenced-function-still-has-a-bad-operand",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE03",
+                "at": "code",
+                "start": 111,
+                "end": 115,
+                "related": []
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "first-code-site-ends-the-evaluation",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE03",
+                "at": "n",
+                "start": 232,
+                "end": 233,
+                "related": [
+                  {
+                    "at": "first()",
+                    "start": 241,
+                    "end": 248
+                  },
+                  {
+                    "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…",
+                    "start": 95,
+                    "end": 136
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "local-size-untaken",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 3
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "local-size-reached",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE03",
+                "at": "comptime(last())",
+                "start": 338,
+                "end": 354,
+                "related": [
+                  {
+                    "at": "last()",
+                    "start": 347,
+                    "end": 353
+                  },
+                  {
+                    "at": "middle()",
+                    "start": 220,
+                    "end": 228
+                  },
+                  {
+                    "at": "first()",
+                    "start": 180,
+                    "end": 187
+                  },
+                  {
+                    "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…",
+                    "start": 95,
+                    "end": 136
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "module-size-reached",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE03",
+                "at": "n",
+                "start": 300,
+                "end": 301,
+                "related": [
+                  {
+                    "at": "last()",
+                    "start": 309,
+                    "end": 315
+                  },
+                  {
+                    "at": "middle()",
+                    "start": 220,
+                    "end": 228
+                  },
+                  {
+                    "at": "first()",
+                    "start": 180,
+                    "end": 187
+                  },
+                  {
+                    "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…",
+                    "start": 95,
+                    "end": 136
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "local-static-untaken",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 3
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "local-static-reached",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE03",
+                "at": "comptime(last())",
+                "start": 338,
+                "end": 354,
+                "related": [
+                  {
+                    "at": "last()",
+                    "start": 347,
+                    "end": 353
+                  },
+                  {
+                    "at": "middle()",
+                    "start": 220,
+                    "end": 228
+                  },
+                  {
+                    "at": "first()",
+                    "start": 180,
+                    "end": 187
+                  },
+                  {
+                    "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…",
+                    "start": 95,
+                    "end": 136
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "module-static-reached",
+            "library": true,
+            "refused": [
+              {
+                "code": "CODE03",
+                "at": "n",
+                "start": 300,
+                "end": 301,
+                "related": [
+                  {
+                    "at": "last()",
+                    "start": 309,
+                    "end": 315
+                  },
+                  {
+                    "at": "middle()",
+                    "start": 220,
+                    "end": 228
+                  },
+                  {
+                    "at": "first()",
+                    "start": 180,
+                    "end": 187
+                  },
+                  {
+                    "at": "code<()=>uint32>({text:\"()=>9\",types:[]}…",
+                    "start": 95,
+                    "end": 136
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          }
       ]
     }
   ]

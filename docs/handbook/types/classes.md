@@ -100,7 +100,7 @@ class Manifest {
 
 export function passengers(): uint32 {
     const trip = new Manifest(["Ida", "Raj"]);
-    return trip.names.count;
+    return trip.names.len();
 }
 ```
 

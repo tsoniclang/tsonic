@@ -11,7 +11,7 @@
             { "id": "join", "name": "join", "text": "export declare function join(...paths: Slice<string>): string;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "keeps": false }] } },
             { "id": "under", "name": "under", "text": "export declare function under(root: string, ...paths: Slice<string>): string;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
             {
-              "id": "Log", "name": "Log", "text": "export declare class Log implements ImplicitlyCopyable", "facts": { "category": "handle" },
+              "id": "Log", "name": "Log", "text": "export declare class Log implements Copy", "facts": { "category": "handle" },
               "members": [
                 { "id": "Log.new", "text": "constructor(name: string, ...tags: Slice<string>);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
                 { "id": "Log.add", "text": "add(level: int32, ...parts: Slice<string>): void;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
@@ -22,7 +22,7 @@
         }],
         "accepted": ["f"]
       },
-      {
+          {
         "name": "a-class", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "native", ["sys", "native"]]], "library": true,
         "libraries": [{
@@ -31,7 +31,7 @@
             { "id": "join", "name": "join", "text": "export declare function join(...paths: Slice<string>): string;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "keeps": false }] } },
             { "id": "under", "name": "under", "text": "export declare function under(root: string, ...paths: Slice<string>): string;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
             {
-              "id": "Log", "name": "Log", "text": "export declare class Log implements ImplicitlyCopyable", "facts": { "category": "handle" },
+              "id": "Log", "name": "Log", "text": "export declare class Log implements Copy", "facts": { "category": "handle" },
               "members": [
                 { "id": "Log.new", "text": "constructor(name: string, ...tags: Slice<string>);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
                 { "id": "Log.add", "text": "add(level: int32, ...parts: Slice<string>): void;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
@@ -42,7 +42,7 @@
         }],
         "accepted": ["f"]
       },
-      {
+          {
         "name": "as-a-value", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "native", ["sys", "native"]]], "library": true,
         "libraries": [{
@@ -51,7 +51,7 @@
             { "id": "join", "name": "join", "text": "export declare function join(...paths: Slice<string>): string;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "keeps": false }] } },
             { "id": "under", "name": "under", "text": "export declare function under(root: string, ...paths: Slice<string>): string;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
             {
-              "id": "Log", "name": "Log", "text": "export declare class Log implements ImplicitlyCopyable", "facts": { "category": "handle" },
+              "id": "Log", "name": "Log", "text": "export declare class Log implements Copy", "facts": { "category": "handle" },
               "members": [
                 { "id": "Log.new", "text": "constructor(name: string, ...tags: Slice<string>);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
                 { "id": "Log.add", "text": "add(level: int32, ...parts: Slice<string>): void;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
@@ -62,7 +62,7 @@
         }],
         "accepted": ["f"]
       },
-      {
+          {
         "name": "the-input-before-it-is-missing",
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "native", ["sys", "native"]]], "library": true,
@@ -72,7 +72,7 @@
             { "id": "join", "name": "join", "text": "export declare function join(...paths: Slice<string>): string;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "keeps": false }] } },
             { "id": "under", "name": "under", "text": "export declare function under(root: string, ...paths: Slice<string>): string;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
             {
-              "id": "Log", "name": "Log", "text": "export declare class Log implements ImplicitlyCopyable", "facts": { "category": "handle" },
+              "id": "Log", "name": "Log", "text": "export declare class Log implements Copy", "facts": { "category": "handle" },
               "members": [
                 { "id": "Log.new", "text": "constructor(name: string, ...tags: Slice<string>);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
                 { "id": "Log.add", "text": "add(level: int32, ...parts: Slice<string>): void;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
@@ -81,9 +81,9 @@
             }
           ]
         }],
-        "refused": [{ "code": "CALL02", "at": "under()", "start": 71, "end": 78, "related": [{ "module": ["sys", "native"], "at": "under", "start": 87, "end": 92 }] }, { "code": "CALL02", "at": "new Log()", "start": 80, "end": 89, "related": [{ "module": ["sys", "native"], "at": "constructor", "start": 198, "end": 209 }] }]
+        "refused": [{ "code": "CALL02", "at": "under()", "start": 71, "end": 78, "related": [{ "module": ["sys", "native"], "at": "under", "start": 87, "end": 92 }] }, { "code": "CALL02", "at": "new Log()", "start": 80, "end": 89, "related": [{ "module": ["sys", "native"], "at": "constructor", "start": 184, "end": 195 }] }]
       },
-      {
+          {
         "name": "an-array-is-only-a-part",
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "native", ["sys", "native"]]], "library": true,
@@ -93,7 +93,7 @@
             { "id": "join", "name": "join", "text": "export declare function join(...paths: Slice<string>): string;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "keeps": false }] } },
             { "id": "under", "name": "under", "text": "export declare function under(root: string, ...paths: Slice<string>): string;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
             {
-              "id": "Log", "name": "Log", "text": "export declare class Log implements ImplicitlyCopyable", "facts": { "category": "handle" },
+              "id": "Log", "name": "Log", "text": "export declare class Log implements Copy", "facts": { "category": "handle" },
               "members": [
                 { "id": "Log.new", "text": "constructor(name: string, ...tags: Slice<string>);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
                 { "id": "Log.add", "text": "add(level: int32, ...parts: Slice<string>): void;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
@@ -104,7 +104,7 @@
         }],
         "refused": [{ "code": "CALL03", "at": "...l", "start": 92, "end": 96, "reason": "An array with ... gives the whole input, so no other value can stand before it there. Put all of them into one array.", "related": [{ "module": ["sys", "native"], "at": "join", "start": 24, "end": 28 }] }]
       },
-      {
+          {
         "name": "another-type", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "native", ["sys", "native"]]], "library": true,
         "libraries": [{
@@ -113,7 +113,7 @@
             { "id": "join", "name": "join", "text": "export declare function join(...paths: Slice<string>): string;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "keeps": false }] } },
             { "id": "under", "name": "under", "text": "export declare function under(root: string, ...paths: Slice<string>): string;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
             {
-              "id": "Log", "name": "Log", "text": "export declare class Log implements ImplicitlyCopyable", "facts": { "category": "handle" },
+              "id": "Log", "name": "Log", "text": "export declare class Log implements Copy", "facts": { "category": "handle" },
               "members": [
                 { "id": "Log.new", "text": "constructor(name: string, ...tags: Slice<string>);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
                 { "id": "Log.add", "text": "add(level: int32, ...parts: Slice<string>): void;", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}, { "escapes": "no", "keeps": false }] } },
@@ -124,7 +124,7 @@
         }],
         "refused": [{ "code": "CALL03", "at": "1", "start": 91, "end": 92, "related": [{ "module": ["sys", "native"], "at": "...paths: Slice<string>", "start": 29, "end": 52 }] }, { "code": "CALL03", "at": "l", "start": 103, "end": 104, "related": [{ "module": ["sys", "native"], "at": "...paths: Slice<string>", "start": 29, "end": 52 }] }]
       },
-      {
+          {
         "name": "empty-explicit-and-spread-rest-inputs",
         "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
         "maps": [["app", "native", ["sys", "native"]]], "library": true,

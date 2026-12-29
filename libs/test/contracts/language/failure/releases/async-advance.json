@@ -1,0 +1,69 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A failed async request or iterator close releases the current owners outside the round",
+      "cases": [
+        {
+          "name": "request-after-transfer-and-close",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 219,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 2319,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 2319,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 2319,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 2319,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                5
+              ],
+              "gives": 2341,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

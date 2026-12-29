@@ -1,1 +1,1 @@
-class Link implements Copyable{item:Link|null;constructor(){this.item=null;}}export function main(): void {}
+class Link implements Clone{item:Link|null;constructor(){this.item=null;}}export function main(): void {}

@@ -80,7 +80,7 @@ npx tsonic check
 
 Include `src` and `tsonic.json` in the npm package for every supported target.
 
-The package needs no generated output. If a source library supports several targets, all share the same Tsonic files. A library that needs [native files](native-files.md) belongs to a single target.
+The package needs no generated output. Share source across targets and put a different implementation in a [target file](targets.md) when needed. Include the [native files](native-files.md) required by each supported target.
 
 ## Call the package from an application
 

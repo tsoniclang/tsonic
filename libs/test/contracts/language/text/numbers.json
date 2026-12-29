@@ -1,0 +1,186 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A text is read as a number",
+      "cases": [
+        {
+          "name": "whole-numbers",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "42"
+              ],
+              "gives": "42 42 42"
+            },
+            {
+              "call": "run",
+              "with": [
+                "-2147483648"
+              ],
+              "gives": "-2147483648 0 -2147483648"
+            },
+            {
+              "call": "run",
+              "with": [
+                "2147483648"
+              ],
+              "gives": "0 0 2147483648"
+            },
+            {
+              "call": "run",
+              "with": [
+                "+0010"
+              ],
+              "gives": "10 10 10"
+            }
+          ]
+        },
+        {
+          "name": "texts-that-are-no-whole-number",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                ""
+              ],
+              "gives": true
+            },
+            {
+              "call": "run",
+              "with": [
+                "-"
+              ],
+              "gives": true
+            },
+            {
+              "call": "run",
+              "with": [
+                " 1"
+              ],
+              "gives": true
+            },
+            {
+              "call": "run",
+              "with": [
+                "1.0"
+              ],
+              "gives": true
+            },
+            {
+              "call": "run",
+              "with": [
+                "0x10"
+              ],
+              "gives": true
+            },
+            {
+              "call": "run",
+              "with": [
+                "1_000"
+              ],
+              "gives": true
+            },
+            {
+              "call": "run",
+              "with": [
+                "1e3"
+              ],
+              "gives": true
+            },
+            {
+              "call": "run",
+              "with": [
+                "-0"
+              ],
+              "gives": false
+            }
+          ]
+        },
+        {
+          "name": "real-numbers",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "0.1"
+              ],
+              "gives": "0.1 0.1"
+            },
+            {
+              "call": "run",
+              "with": [
+                "-1.5e-3"
+              ],
+              "gives": "-0.0015 -0.0015"
+            },
+            {
+              "call": "run",
+              "with": [
+                "1e400"
+              ],
+              "gives": "-1 -1"
+            },
+            {
+              "call": "run",
+              "with": [
+                "1e39"
+              ],
+              "gives": "1e+39 -1"
+            },
+            {
+              "call": "run",
+              "with": [
+                "12"
+              ],
+              "gives": "12 12"
+            },
+            {
+              "call": "run",
+              "with": [
+                "-0"
+              ],
+              "gives": "-0 -0"
+            },
+            {
+              "call": "run",
+              "with": [
+                "1."
+              ],
+              "gives": "-1 -1"
+            },
+            {
+              "call": "run",
+              "with": [
+                ".5"
+              ],
+              "gives": "-1 -1"
+            },
+            {
+              "call": "run",
+              "with": [
+                "NaN"
+              ],
+              "gives": "-1 -1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

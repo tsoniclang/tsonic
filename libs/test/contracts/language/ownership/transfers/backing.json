@@ -1,0 +1,149 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Loan, transfer and lifetime decisions for storage, rights and competing uses",
+      "cases": [
+        {
+          "name": "rule-35a",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "rule-35b",
+          "library": true,
+          "refused": [
+            {
+              "code": "MOVE01",
+              "at": "x",
+              "start": 234,
+              "end": 235,
+              "related": [
+                {
+                  "at": "move",
+                  "start": 229,
+                  "end": 233
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "rule-36a",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "rule-36b",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN01",
+              "at": "m.get(k)",
+              "start": 130,
+              "end": 138
+            }
+          ]
+        },
+        {
+          "name": "rule-47a",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "rule-47b",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "new View(a)",
+              "start": 264,
+              "end": 275,
+              "related": [
+                {
+                  "at": "let a = `a${1}`;",
+                  "start": 206,
+                  "end": 222
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "rule-65a",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "rule-65b",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "v",
+              "start": 203,
+              "end": 204,
+              "related": [
+                {
+                  "at": "const v = m.get(k);",
+                  "start": 149,
+                  "end": 168
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "rule-68a",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "rule-68b",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "value",
+              "start": 101,
+              "end": 106,
+              "related": [
+                {
+                  "at": "h",
+                  "start": 99,
+                  "end": 100
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "rule-78a",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "rule-78b",
+          "library": true,
+          "refused": [
+            {
+              "code": "SUSPEND03",
+              "at": "await tick()",
+              "start": 157,
+              "end": 169,
+              "related": [
+                {
+                  "at": "let g = m.lock();",
+                  "start": 139,
+                  "end": 156
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

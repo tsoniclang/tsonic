@@ -1,0 +1,162 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a constructor with a condition is acknowledged like a function",
+      "cases": [
+        {
+          "name": "shared-of-the-language",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "files",
+              [
+                "sys",
+                "files"
+              ]
+            ]
+          ],
+          "library": true,
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "Port",
+                  "name": "Port",
+                  "text": "export declare class Port implements ImplicitlyCopyable",
+                  "members": [
+                    {
+                      "id": "P.new",
+                      "text": "constructor();",
+                      "facts": {
+                        "fails": false,
+                        "thread": "any",
+                        "requires": "nothing",
+                        "inputs": []
+                      }
+                    },
+                    {
+                      "id": "P.at",
+                      "text": "constructor(address: int64);",
+                      "facts": {
+                        "fails": true,
+                        "thread": "any",
+                        "requires": {
+                          "text": "the address is valid"
+                        },
+                        "inputs": [
+                          {}
+                        ]
+                      }
+                    },
+                    {
+                      "id": "P.raw",
+                      "text": "raw(offset: int32): int64;",
+                      "facts": {
+                        "fails": false,
+                        "thread": "any",
+                        "requires": {
+                          "text": "the address is valid"
+                        },
+                        "inputs": [
+                          {}
+                        ]
+                      }
+                    },
+                    {
+                      "id": "P.of",
+                      "text": "static of(name: string): Port;",
+                      "facts": {
+                        "fails": false,
+                        "thread": "any",
+                        "requires": {
+                          "text": "the address is valid"
+                        },
+                        "inputs": [
+                          {}
+                        ]
+                      }
+                    }
+                  ],
+                  "facts": {
+                    "category": "handle"
+                  }
+                },
+                {
+                  "id": "open",
+                  "name": "open",
+                  "text": "export declare function open(): int64;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": {
+                      "text": "the address is valid"
+                    },
+                    "inputs": []
+                  }
+                },
+                {
+                  "id": "cast",
+                  "name": "cast",
+                  "text": "export declare function cast<T extends ImplicitlyCopyable>(value: T): int32;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": {
+                      "text": "the address is valid"
+                    },
+                    "inputs": [
+                      {}
+                    ]
+                  }
+                }
+              ],
+              "omitted": [
+                {
+                  "id": "P.two",
+                  "owner": "Port",
+                  "name": "constructor",
+                  "count": 2,
+                  "reason": "no form",
+                  "inputs": [
+                    "other",
+                    "other"
+                  ]
+                }
+              ]
+            }
+          ],
+          "refused": [
+            {
+              "code": "UNSAFE02",
+              "at": "new Arc<int64>(n)",
+              "start": 135,
+              "end": 152,
+              "related": [
+                {
+                  "at": "unsafe(() => new Arc<int64>(n))",
+                  "start": 122,
+                  "end": 153
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

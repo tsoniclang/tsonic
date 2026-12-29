@@ -15,142 +15,142 @@
       "cases": [
         {
           "name": "one-input-in-both-fields",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "pair", "name": "pair", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "read-the-second-of-two-fields",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "pair", "name": "pair", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "both-fields-with-an-explicit-provider",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "pair", "name": "pair", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "the-other-fields-of-nested-pairs",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "pair", "name": "pair", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "shared-loans-of-an-array-of-pairs",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "pair", "name": "pair", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "a-write-invalidates-the-second-field",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "pair", "name": "pair", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
-          "refused": [{ "code": "LOAN02", "at": "p.second.text", "start": 241, "end": 254, "related": [{ "at": "const p = pair<View>(new View(a));", "start": 181, "end": 215 }] }]
+          "refused": [{ "code": "LOAN02", "at": "p.second.text.clone()", "start": 236, "end": 257, "related": [{ "at": "const p = pair<View>(new View(a));", "start": 181, "end": 215 }] }]
         },
-        {
+          {
           "name": "a-write-invalidates-the-first-field",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "pair", "name": "pair", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
-          "refused": [{ "code": "LOAN02", "at": "p.first.text", "start": 241, "end": 253, "related": [{ "at": "const p = pair<View>(new View(a));", "start": 181, "end": 215 }] }]
+          "refused": [{ "code": "LOAN02", "at": "p.first.text.clone()", "start": 236, "end": 256, "related": [{ "at": "const p = pair<View>(new View(a));", "start": 181, "end": 215 }] }]
         },
-        {
+          {
           "name": "two-applications",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "make", "name": "make", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "an-inferred-application",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "same", "name": "same", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "a-program-class",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "same", "name": "same", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "a-list",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "a-class-that-is-not-taken",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "make", "name": "make", "facts": { "fails": false, "thread": "any", "requires": "nothing", "types": [{ "takes": "plain" }], "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": { "category": "owner", "release": "platform" } }] }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "make<Owner>()", "start": 107, "end": 120 }]
         },
-        {
+          {
           "name": "a-class-that-is-not-taken-inside",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "make", "name": "make", "facts": { "fails": false, "thread": "any", "requires": "nothing", "types": [{ "takes": "plain" }], "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": { "category": "owner", "release": "platform" } }] }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "LINK10", "at": "make<Owner[]>()", "start": 107, "end": 122 }]
         },
-        {
+          {
           "name": "a-class-that-is-not-taken-that-the-signature-does-not-show",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "size", "name": "size", "facts": { "fails": false, "thread": "any", "requires": "nothing", "types": [{ "takes": "plain" }], "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": { "category": "owner", "release": "platform" } }] }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "size<Owner>()", "start": 105, "end": 118 }]
         },
-        {
+          {
           "name": "the-other-application-is-fine",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "size", "name": "size", "facts": { "fails": false, "thread": "any", "requires": "nothing", "types": [{ "takes": "plain" }], "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": { "category": "owner", "release": "platform" } }] }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "size<Owner>()", "start": 121, "end": 134 }]
         },
-        {
+          {
           "name": "a-result-that-never-comes",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "make", "name": "make", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "never-although-it-is-stated-to-end",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "make", "name": "make", "facts": { "fails": false, "thread": "any", "requires": "nothing", "ends": true, "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "make<never>()", "start": 66, "end": 79 }]
         },
-        {
+          {
           "name": "stated-to-end-and-it-does",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "make", "name": "make", "facts": { "fails": false, "thread": "any", "requires": "nothing", "ends": true, "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "stated-never-to-end-and-it-does-not",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "make", "name": "make", "facts": { "fails": false, "thread": "any", "requires": "nothing", "ends": false, "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "a-result-although-it-is-stated-never-to-end",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "make", "name": "make", "facts": { "fails": false, "thread": "any", "requires": "nothing", "ends": false, "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "make<int32>()", "start": 74, "end": 87 }]
         },
-        {
+          {
           "name": "a-result-that-can-come",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "make", "name": "make", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "BODY01", "at": "}", "start": 82, "end": 83, "related": [{ "at": "int32", "start": 59, "end": 64 }] }]
         },
-        {
+          {
           "name": "no-value-without-type-arguments",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "same", "name": "same", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
-          "refused": [{ "code": "BODY05", "at": "same", "start": 139, "end": 143, "related": [{ "module": ["app", "native.ts"], "at": "same", "start": 24, "end": 28 }] }]
+          "refused": [{ "code": "BODY05", "at": "same", "start": 139, "end": 143, "related": [{ "module": ["app", "native.ts"], "at": "same", "start": 192, "end": 196 }] }]
         },
-        {
+          {
           "name": "a-value-through-an-arrow",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "same", "name": "same", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
-        {
+          {
           "name": "refused-inside-an-arrow",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "make", "name": "make", "facts": { "fails": false, "thread": "any", "requires": "nothing", "types": [{ "takes": "plain" }], "inputs": [] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": { "category": "owner", "release": "platform" } }] }],
           "roots": [["app", "entry.ts"]], "library": true, "refused": [{ "code": "LINK10", "at": "make<Owner>()", "start": 179, "end": 192 }]
         },
-        {
+          {
           "name": "apply-at-a-number-and-text", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "boundary#same", "name": "same", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "escapes": "result" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "accepted": ["run"], "calls": [{ "call": "run", "gives": "count=17", "evaluation": "CONST03" }]
         }
       ]
@@ -160,62 +160,62 @@
       "cases": [
         {
           "name": "nothing-about-calls",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "LINK10", "at": "take<() => void>(() => { })", "start": 66, "end": 93 }]
         },
         {
           "name": "never-called",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": [] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
         {
           "name": "called-during-the-call",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during"], "accepts": "native" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
         {
           "name": "called-and-must-not-fail",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during"] }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "LINK10", "at": "take<() => void>(() => { })", "start": 66, "end": 93 }]
         },
         {
           "name": "another-type-needs-no-statement",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
         {
           "name": "a-function-or-null",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "LINK10", "at": "take<(() => void) | null>(null)", "start": 66, "end": 97 }]
         },
         {
           "name": "a-called-function-or-null",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "types": [{ "takes": "plain" }], "inputs": [{ "keeps": true, "calls": ["during"], "accepts": "native" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
         {
           "name": "a-called-function-or-a-text",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "types": [{ "takes": "plain" }], "inputs": [{ "keeps": true, "calls": ["during"], "accepts": "native" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true, "accepted": true
         },
         {
           "name": "a-called-function-or-an-object",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "types": [{ "takes": "plain" }], "inputs": [{ "keeps": true, "calls": ["during"], "accepts": "native" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
           "refused": [{ "code": "LINK10", "at": "take<(() => void) | A>(new A())", "start": 118, "end": 149 }]
         },
         {
           "name": "later-and-not-kept",
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "take", "name": "take", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": false, "calls": ["later"], "accepts": "native" }] } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "library": true,
-          "refused": [{ "code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "x: owned<T>", "start": 32, "end": 43, "related": [{ "module": ["app", "native.ts"], "at": "export declare function take<T>(x: owned…", "start": 0, "end": 51 }] }]
+          "refused": [{ "code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "x: owned<T>", "start": 218, "end": 229, "related": [{ "module": ["app", "native.ts"], "at": "export declare function take<T>(x: owned…", "start": 186, "end": 237 }] }]
         },
         {
           "name": "invoke-the-function-given-for-T", "library": true,
-          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts", "named": [{ "id": "boundary#invoke", "name": "invoke", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["during"], "accepts": "native" }], "reenters": true } }] }],
+          "modules": [{ "instance": "app", "module": "entry.ts" }, { "instance": "app", "module": "native.ts" }],
           "roots": [["app", "entry.ts"]], "accepted": ["run"], "calls": [{ "call": "run", "gives": 23, "evaluation": "CONST03" }]
         }
       ]

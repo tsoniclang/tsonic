@@ -26,7 +26,9 @@ the linked instructions for the project file before running `new`. Run `npm init
 
 ### 1. Platform
 
-Use Linux x64 with glibc 2.38 or later, or an Apple silicon Mac. On the Mac use macOS 13.5 or later for the command because it runs under Node 26.13.1. Install the arm64 build of Node and run npm in a native terminal. Check `node -p process.arch` if npm selects the wrong binary. It should print `arm64`.
+On Linux x64 the Rust compiler needs glibc 2.39 or later. The other compilers need glibc 2.38 or later. On Apple silicon the Node 26.13.1 launcher needs macOS 13.5 or later and the C# compiler needs macOS 14.0 or later. Install the arm64 build of Node and run npm in a native terminal. Check `node -p process.arch` if npm selects the wrong binary. It should print `arm64`.
+
+For deployment, check the application, its runtime and its libraries. The C# providers copy c-ares and nghttp2 into the application. Their Linux builds require glibc 2.25 and 2.17 respectively. Both macOS libraries and the bundled libcrypto target macOS 11.0. Rust and Mojo applications use the libraries selected by Cargo and Pixi.
 
 A compiled [Mojo program](../mojo/build.md) can run on macOS 11 or later if its linked libraries support that version. A JavaScript program running under Node still needs the system required by Node. See the [Mac differences for Node modules](../libraries/modules.md#apple-silicon). GPU execution is unavailable on macOS.
 
@@ -39,8 +41,7 @@ For [Rust libraries](../rust/libraries.md#native-dependencies), install
 a C compiler and OpenSSL 3 if your selected features require them.
 On Ubuntu 24.04, use `build-essential`, `libssl-dev` and `pkg-config`. On
 macOS, use the Xcode Command Line Tools and Homebrew’s `openssl@3`.
-Add `cmake` for DNS. Only `js:intl` needs ICU at run time. On Ubuntu
-24.04 install `libicu74`. macOS 27.3.1 supplies the required symbols.
+Add `cmake` for DNS.
 
 If macOS is newer than the installed SDK, the linker may warn that a Mojo object “was built for newer 'macOS' version”. The program can still run on the Mac that built it. To target macOS 11, set `MACOSX_DEPLOYMENT_TARGET=11.0` for the linker and pass `--target-triple arm64-apple-macosx11.0` to Mojo.
 
@@ -72,10 +73,10 @@ npm install @tsonic/globals-js
 For a different target follow the instructions for [Mojo](../mojo/build.md), [C#](../csharp/build.md) or [Rust](../rust/build.md). The compiler package supplies a backend. It does not install your platform's tools or your program's libraries.
 
 The program below uses `js:globals` on every target. On Mojo install
-`@tsonic/globals-mojo`. On [C#](../csharp/libraries.md#install-dependencies)
-install `@tsonic/globals-csharp` and add its SDK project reference.
+`@tsonic/globals-native`. On [C#](../csharp/libraries.md#install-dependencies)
+install `@tsonic/globals-native` and add its SDK project reference.
 On [Rust](../rust/libraries.md#install-dependencies) install
-`@tsonic/globals-rust` and add its crate to Cargo.
+`@tsonic/globals-native` and add its crate to Cargo.
 
 ## Check the installation
 

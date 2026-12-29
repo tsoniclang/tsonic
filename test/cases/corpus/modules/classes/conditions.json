@@ -8,17 +8,17 @@
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
-            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle", "identity": true } }]
+            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle", "identity": true } }]
           }],
           "accepted": true
         },
-        {
+          {
           "name": "without-identity", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [{
-              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable",
+              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy",
               "members": [
                 { "id": "S.new", "text": "constructor(path: string);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}] } },
                 { "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
@@ -29,14 +29,14 @@
           }],
           "refused": [{ "code": "BODY03", "at": "a", "start": 87, "end": 88, "expected": "Scalar", "actual": "Nominal" }]
         },
-        {
+          {
           "name": "one-handle-and-another",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [{
-              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable",
+              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy",
               "members": [{ "id": "boundary#Stats.constructor", "text": "constructor(path: string);", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }, { "id": "boundary#Stats.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }],
               "facts": { "category": "handle", "identity": true }
             }]
@@ -53,17 +53,17 @@
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
-            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle", "sendable": true, "shareable": true } }]
+            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle", "sendable": true, "shareable": true } }]
           }],
           "accepted": true
         },
-        {
+          {
           "name": "not-stated", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [{
-              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable",
+              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy",
               "members": [
                 { "id": "S.new", "text": "constructor(path: string);", "facts": { "fails": true, "thread": "any", "requires": "nothing", "inputs": [{}] } },
                 { "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } },
@@ -72,16 +72,16 @@
               "facts": { "category": "handle" }
             }]
           }],
-          "refused": [{ "code": "BOUND01", "at": "s", "start": 121, "end": 122, "related": [{ "at": "T extends Sendable", "start": 45, "end": 63 }] }]
+          "refused": [{ "code": "SEND01", "at": "s", "start": 117, "end": 118, "related": [{ "at": "T extends Send", "start": 45, "end": 59 }] }]
         },
-        {
+          {
           "name": "sendable-handles-keep-their-methods",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [{
-              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable",
+              "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy",
               "members": [{ "id": "boundary#Stats.constructor", "text": "constructor(path: string);", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }, { "id": "boundary#Stats.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }],
               "facts": { "category": "handle", "sendable": true, "shareable": true }
             }]

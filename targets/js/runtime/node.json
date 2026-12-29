@@ -1,0 +1,16 @@
+{
+  "contracts": "42993fd13b086dd0c95aefb79a4a5540839d11f0204d4b1dc33cfed84bd74623",
+  "files": {
+    "platform/bits.js": "b97e20c99f46c3e8ea70a0172b66fd0f4d53ab38ae5d07de9b54e2c232bdb7f9",
+    "platform/choice.js": "3165a87d82dd76db5f4872e68a71494ed41b9aaae376115618397c616dab5fc4",
+    "platform/core.js": "9bbbe5a053bfa2cd4bd45a4eb9c241b5337726fc5a3f1c46b0ad17bddb85e7fc",
+    "platform/ieee.js": "7a9410934fede00a0fda8a960b78d7c20904248a9249b3cb09f070d24be2a4bf",
+    "platform/names.js": "d7d14c8e77597f518ada2c55df12affd6f2c6e2abcf21d1955b9f9d847370aaa",
+    "platform/package.json": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
+    "platform/strings.js": "8f6a3aba6383709abf2251bba493658c5cc10bc4bbea42bf1b48771ce1549d0f",
+    "platform/unicode.js": "5ae7f588b726feddd68103bc32b206c709d25342091495f876a729404da0b89d",
+    "platform/wide.js": "295162f50e0e0f8ed9de50e6125158e4ac414930b62d35ae4e54a87855c838ef",
+    "platform.mjs": "508782241a5396223d0e4e89c148afa5c3b05e12fad988ca3d610dd9bf6eab23",
+    "platform/format.js": "ab3857a5598d1c05088cd32faaf3b069936b447d5607469ff19bdcd179002f5d"
+  }
+}

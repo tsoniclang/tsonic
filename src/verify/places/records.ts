@@ -26,6 +26,8 @@ export class Records {
     readonly scopes: Scopes;
     // Whether the findings count.
     readonly judges: boolean;
+    // The first application when checking a closed generic body.
+    readonly request: Span | null;
     points: Points;
     comparisons: Comparisons;
     lists: Lists;
@@ -38,9 +40,10 @@ export class Records {
     // What stored the results that wait for a finalizer.
     returns: Returns;
 
-    constructor(body: Body, evidence: Evidence, judges: boolean) {
+    constructor(body: Body, evidence: Evidence, judges: boolean, request: Span | null) {
+        this.request = request;
         const subjects = new Subjects(body, evidence, judges);
-        this.scopes = new Scopes(body, subjects);
+        this.scopes = new Scopes(body, subjects, evidence.singleUseRoot());
         this.body = body;
         this.evidence = evidence;
         this.judges = judges;
@@ -57,7 +60,7 @@ export class Records {
 
     needsFrame(id: SlotId): boolean {
         const row = this.body.rows.slots.at(id);
-        if (is<CaptureSlot>(row.role)) return false;
+        if (is<CaptureSlot>(row.role) && !this.evidence.singleUseRoot()) return false;
         const implicit = row.name === null && (!isTemporary(row) || !row.content.owned());
         return implicit || this.subjects.lenient(this.subjects.slot(id)).same(dutyRelease);
     }

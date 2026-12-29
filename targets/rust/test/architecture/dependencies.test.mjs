@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import test from "node:test";
+import { commandSources, nativeSources, placed } from "../../scripts/command-package.mjs";
+import { nativeCommand } from "../../scripts/native-command.mjs";
+import { emit } from "../output/source.mjs";
+import { application, runtime } from "../support/build.mjs";
+
+const text = file => readFileSync(file, "utf8");
+const json = file => JSON.parse(text(file));
+const registry = "registry+https://github.com/rust-lang/crates.io-index";
+const crates = new Map([["libc", "https://github.com/rust-lang/libc"]]);
+const tools = new Map([["@tsonic/host", "../tsonic"], ["@tsonic/javascript", "../tsonic-js"], ["@tsonic/node-js", "../node-js"]]);
+
+test("the runtime inventory covers every handwritten and generated module", () => {
+    const doc = text("docs/design/lld/01-output.md").split("| Runtime file |")[1].split("\n\n")[0];
+    const files = [...doc.matchAll(/^\| `([^`]+\.rs)` \| \S.+ \|$/gm)].map(match => match[1]).sort();
+    const sources = folder => readdirSync(folder, { recursive: true }).filter(file => file.endsWith(".rs")).sort();
+    assert.deepEqual(files, [...sources("runtime"), "pattern_reader.rs"].sort());
+    assert.deepEqual(sources(runtime), files);
+});
+
+function denied(packages, local) {
+    return packages.filter(pkg => {
+        if (pkg.source === null) return local.get(pkg.name) !== pkg.manifest_path;
+        return pkg.source !== registry || !crates.has(pkg.name) || crates.get(pkg.name) !== pkg.repository;
+    });
+}
+
+function label(pkg) {
+    return pkg.name + "@" + pkg.version;
+}
+
+function cargo(folder, ...args) {
+    return execFileSync("cargo", [...args, "--offline"], {
+        cwd: folder, encoding: "utf8", timeout: 30000, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"]
+    });
+}
+
+function verify(context, folder, paths, locked = false) {
+    const local = new Map(Object.entries(paths).map(([name, path]) => [name, realpathSync(join(path, "Cargo.toml"))]));
+    const root = JSON.parse(cargo(folder, "metadata", "--format-version=1", "--all-features", "--no-deps"));
+    for (const pkg of root.packages) {
+        context.diagnostic(pkg.name + " declares " + pkg.dependencies.map(dep => dep.name + "@" + dep.req).sort().join(", "));
+    }
+    if (!locked) cargo(folder, "generate-lockfile");
+    const graph = JSON.parse(cargo(folder, "metadata", "--format-version=1", "--all-features", "--locked"));
+    assert.ok(graph.resolve?.root && graph.packages.length);
+    context.diagnostic(graph.packages.map(label).sort().join(", "));
+    assert.deepEqual(denied(graph.packages, local).map(label).sort(), []);
+}
+
+test("locked Rust runtime dependencies", context => {
+    verify(context, "runtime", { tsonic_runtime: "runtime" }, true);
+});
+
+test("emitted Rust application dependencies", context => {
+    const { project, diagnostic } = emit("export function main(): void {}", true);
+    assert.equal(diagnostic, null);
+    const folder = application(project);
+    verify(context, folder, { application: folder, tsonic_runtime: runtime });
+});
+
+const libs = process.env.TSONIC_LIBS ?? resolve("../libs");
+
+test("native compiler dependencies", async context => {
+    const folder = join(mkdtempSync(join(tmpdir(), "rust-dependencies-")), "command");
+    await nativeCommand(folder, runtime, libs);
+    const { selfBuildSources } = await import("@tsonic/host/build");
+    const shared = await selfBuildSources("utf8");
+    assert.equal(shared.size, 5);
+    const sources = await nativeSources();
+    for (const [path, body] of shared) {
+        const file = join(folder, "src", path);
+        assert.equal(text(file), placed(path, body));
+        assert.equal(sources.get(path).native, null);
+        assert.equal(existsSync(file.replace(/\.ts$/, ".rs")), false);
+    }
+    const bitcast = "frontend/platform/bitcast.ts";
+    assert.equal(text(join(folder, "src", bitcast)), text("platform/bitcast.ts"));
+    const seed = await commandSources();
+    assert.equal(seed.has(bitcast), false);
+    assert.ok(seed.get("frontend/platform/ieee.ts").native);
+    const scope = join(folder, "node_modules/@tsonic");
+    for (const name of ["common", "globals-native", "node-native", "platform-rust"]) {
+        const path = join(scope, name);
+        assert.deepEqual(json(join(path, "package.json")), json(join(libs, name, "package.json")));
+        assert.deepEqual(json(join(path, "tsonic.json")), json(join(libs, name, "tsonic.json")));
+        assert.equal(existsSync(join(path, "Cargo.toml")), name === "platform-rust");
+    }
+    verify(context, folder, { "tsonic-rust": folder, platform_rust: join(scope, "platform-rust"), tsonic_runtime: join(scope, "rust/runtime") });
+});
+
+test("platform provider dependencies with all features", context => {
+    const folder = join(mkdtempSync(join(tmpdir(), "rust-provider-")), "platform-rust");
+    for (const file of ["Cargo.toml", "src", "Cargo.lock"]) {
+        cpSync(join(libs, "platform-rust", file), join(folder, file), { recursive: true });
+    }
+    verify(context, folder, { platform_rust: folder }, true);
+});
+
+function npmEdges(manifest) {
+    return ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
+        .flatMap(kind => Object.entries(manifest[kind] ?? {}));
+}
+
+function npmProblems(lock, manifests, inventory) {
+    const failures = new Set();
+    const allowed = new Map([...tools].map(([name, path]) => [path, name]));
+    for (const [path, entry] of Object.entries(lock.packages)) {
+        if (path === "") continue;
+        if (entry.link && allowed.has(entry.resolved) && path === "node_modules/" + allowed.get(entry.resolved) &&
+            lock.packages[entry.resolved]?.name === allowed.get(entry.resolved)) continue;
+        inventory.add(path + "@" + entry.version);
+        if (!entry.name || allowed.get(path) !== entry.name) failures.add(path);
+    }
+    for (const manifest of [...Object.values(lock.packages), ...manifests]) {
+        for (const [name, version] of npmEdges(manifest)) {
+            const row = manifest.name + " -> " + name + "@" + version;
+            inventory.add(row);
+            const target = tools.get(name);
+            if (!target || lock.packages[target]?.name !== name || !lock.packages["node_modules/" + name]?.link ||
+                lock.packages["node_modules/" + name].resolved !== target ||
+                !["file:" + target, lock.packages[target].version].includes(version)) failures.add(row);
+        }
+    }
+    return [...failures].sort();
+}
+
+test("bootstrap, tooling and linked npm dependencies", context => {
+    const lock = json("package-lock.json");
+    const manifests = [json("package.json")];
+    const inventory = new Set();
+    const problems = npmProblems(lock, manifests, inventory);
+    for (const name of tools.keys()) {
+        const folder = join("node_modules", name);
+        const linked = json(join(folder, "package.json"));
+        assert.equal(linked.name, name);
+        const graph = json(join(folder, "package-lock.json"));
+        problems.push(...npmProblems(graph, [linked], inventory).map(problem => name + " includes " + problem));
+    }
+    context.diagnostic([...inventory].sort().join(", "));
+    assert.deepEqual(problems, []);
+});
+
+test("indirect, renamed and substituted dependencies fail the same checks", () => {
+    const libc = { name: "libc", source: registry, repository: crates.get("libc") };
+    const indirect = { name: "indirect", source: registry, repository: crates.get("libc") };
+    const fake = { name: "platform_rust", source: null, manifest_path: "/other/Cargo.toml" };
+    const renamed = { ...libc, source: "git+https://example.invalid/libc" };
+    const local = new Map([["platform_rust", "/expected/Cargo.toml"]]);
+    assert.deepEqual(denied([libc, indirect, fake, renamed], local), [indirect, fake, renamed]);
+    const packages = { "../tsonic": { name: "@tsonic/host", optionalDependencies: { "@tsonic/host": "npm:alien@1" } },
+        "node_modules/@tsonic/host": { link: true, resolved: "../tsonic" } };
+    assert.deepEqual(npmProblems({ packages }, [], new Set()), ["@tsonic/host -> @tsonic/host@npm:alien@1"]);
+});

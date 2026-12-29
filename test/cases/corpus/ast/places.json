@@ -4,56 +4,39 @@
       "rule": "where an AST can be",
       "cases": [
         {
-          "name": "an-ast-parameter-in-a-function-that-runs", "library": true,
+          "name": "an-ast-parameter-in-a-function-that-runs", "graph": true, "library": true,
           "refused": [
-            { "code": "AST01", "at": "names(test)", "start": 130, "end": 141, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "test", "start": 136, "end": 140, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "test", "start": 359, "end": 363, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "test", "start": 471, "end": 475, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." }
+            { "code": "AST01", "at": "names(test)", "start": 193, "end": 204, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
+            { "code": "AST01", "at": "test", "start": 199, "end": 203, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
+            { "code": "AST01", "at": "test", "start": 422, "end": 426, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
+            { "code": "AST01", "at": "test", "start": 534, "end": 538, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." }
           ]
         },
         {
-          "name": "a-function-that-only-needs-a-text", "library": true,
+          "name": "a-function-that-only-needs-a-text", "graph": true, "library": true,
           "refused": [
-            { "code": "AST01", "at": "columns(ast<T>(), \"\")", "start": 184, "end": 205, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "ast<T>()", "start": 192, "end": 200, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "columns(ast<User>(), \"a\")", "start": 415, "end": 440, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "ast<User>()", "start": 423, "end": 434, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." }
+            { "code": "AST01", "at": "columns(ast<T>(), \"\")", "start": 247, "end": 268, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
+            { "code": "AST01", "at": "ast<T>()", "start": 255, "end": 263, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
+            { "code": "AST01", "at": "columns(ast<User>(), \"a\")", "start": 478, "end": 503, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
+            { "code": "AST01", "at": "ast<User>()", "start": 486, "end": 497, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." }
           ]
         },
         {
-          "name": "types-that-lead-to-an-ast", "library": true,
-          "refused": [
-            { "code": "AST01", "at": "Row[]", "start": 329, "end": 334, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "TypeAst", "start": 359, "end": 366, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "new Pair()", "start": 396, "end": 406, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "p.size()", "start": 422, "end": 430, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "make()", "start": 473, "end": 479, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "rows()", "start": 485, "end": 491, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "Map<string, Row>", "start": 506, "end": 522, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." },
-            { "code": "AST01", "at": "Row", "start": 541, "end": 544, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." }
-          ]
+          "name": "a-class-that-holds-itself-and-no-ast", "graph": true, "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "x1" }]
         },
-        {
-          "name": "a-class-that-holds-itself-and-no-ast", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "x1" }]
-        },
-        { "name": "callbacks-in-a-place-of-the-compiler", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }] },
         {
           "name": "a-callback-as-the-result-of-comptime", "library": true,
           "refused": [{ "code": "CONST03", "at": "comptime(make(1))", "start": 182, "end": 199, "related": [] }, { "code": "CONST03", "at": "comptime(held(1))", "start": 215, "end": 232, "related": [] }]
         },
         {
-          "name": "a-made-function-with-a-type-of-an-ast", "library": true,
-          "refused": [{ "code": "AST01", "at": "code<(type: TypeAst) => string>({ text: …", "start": 40, "end": 108, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." }]
-        },
-        {
-          "name": "functions-of-the-compiler-are-no-entries", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }]
+          "name": "a-made-function-with-a-type-of-an-ast", "graph": true, "library": true,
+          "refused": [{ "code": "AST01", "at": "code<(type: TypeAst) => string>({ text: …", "start": 103, "end": 171, "related": [], "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function." }]
         }
       ]
     },
     {
       "rule": "a call with an arrow for an ast parameter evaluates only the other arguments",
-      "cases": [{ "name": "arguments-in-their-order", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "123 6" }] }]
+      "cases": [{ "name": "arguments-in-their-order", "graph": true, "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "123 6" }] }]
     }
   ]
 }

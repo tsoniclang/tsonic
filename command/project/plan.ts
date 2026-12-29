@@ -1,6 +1,5 @@
 // What is built, and where its parts are.
-import { dirname } from "node:path";
-import { cleaned, holds, replaced, staysInside, within } from "../settings/paths";
+import { cleaned, holds, staysInside, within } from "../settings/paths";
 import { Entries } from "../settings/exports";
 import { Span, TextValue } from "../settings/value";
 
@@ -18,6 +17,31 @@ export class Entry {
     }
 }
 
+// Each private import is resolved from the installed wrapper.
+export class DriverInput {
+    readonly wrapper: string;
+    readonly slot: string;
+    readonly specifier: string;
+    readonly exported: string;
+
+    constructor(wrapper: string, slot: string, specifier: string, exported: string) {
+        this.wrapper = wrapper;
+        this.slot = slot;
+        this.specifier = specifier;
+        this.exported = exported;
+    }
+}
+
+class PackagePaths {
+    readonly folder: string;
+    readonly source: string;
+
+    constructor(folder: string, source: string) {
+        this.folder = folder;
+        this.source = source;
+    }
+}
+
 export class Plan implements Entries {
     readonly folder: string;
     // The folder of the sources, from the package.
@@ -26,9 +50,11 @@ export class Plan implements Entries {
     readonly output: string;
     readonly test: boolean;
     entries: Entry[];
+    drivers: DriverInput[];
+    linux: boolean | null;
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
-    private natives: Map<string, string>;
+    private packages: Map<string, PackagePaths>;
 
     constructor(folder: string, source: string, output: string, test: boolean) {
         this.test = test;
@@ -36,8 +62,10 @@ export class Plan implements Entries {
         this.source = source;
         this.output = output;
         this.entries = [];
+        this.drivers = [];
+        this.linux = null;
         this.strays = [];
-        this.natives = new Map<string, string>();
+        this.packages = new Map<string, PackagePaths>();
     }
 
     // `path` is that of the file for all targets, from the package.
@@ -47,22 +75,29 @@ export class Plan implements Entries {
         else this.entries.add(new Entry(module, path.at, name));
     }
 
-    // `pattern` has `{path}` for the path of a module without its ending.
-    natively(this: mut<Plan>, instance: string, pattern: string): void { this.natives.set(instance, pattern); }
-
-    // The folder that contains all native files of a package.
-    nativeFolder(instance: string): string {
-        if (!this.natives.has(instance)) throw new Error(`The package ${instance} has no native files`);
-        const before = this.natives[instance].split("{path}")[0];
-        return dirname(`${before}x`);
+    // The selected output system. Portable targets leave this open.
+    system(this: mut<Plan>, name: string): void {
+        if (name !== "linux" && name !== "macos") throw new Error("Expected linux or macos");
+        const linux = name === "linux";
+        if (this.linux !== null && this.linux !== linux) throw new Error("Multiple target systems");
+        this.linux = linux;
     }
 
-    // The native file of a module, or `null` for a package without Tsonic sources.
-    native(instance: string, module: string): string | null {
-        if (!this.natives.has(instance)) return null;
-        const end = module.findLast(".ts") ?? module.end;
-        return replaced(this.natives[instance], "{path}", module.slice(module.start, end));
+    driver(this: mut<Plan>, wrapper: string, slot: string, specifier: string, exported: string): void {
+        this.drivers.add(new DriverInput(wrapper, slot, specifier, exported));
     }
+
+    packagePaths(this: mut<Plan>, instance: string, folder: string, source: string): void {
+        this.packages.set(instance, new PackagePaths(folder, source));
+    }
+
+    private paths(instance: string): borrow<PackagePaths, this> {
+        if (!this.packages.has(instance)) throw new Error(`Unknown package instance ${instance}`);
+        return this.packages[instance];
+    }
+
+    packageFolder(instance: string): string { return this.paths(instance).folder; }
+    sourceFolder(instance: string): string { return this.paths(instance).source; }
 }
 
 function moduleIn(source: string, path: string): string | null {

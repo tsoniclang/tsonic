@@ -1,0 +1,27 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a closed guard can precede a yield and the next advance can reacquire",
+      "cases": [
+        {
+          "name": "closed-guard-precedes-yield-and-reacquires",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "sequenceCollect",
+              "gives": [
+                1,
+                42
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,1 +1,1 @@
-interface Reader{use<T extends Copyable>(value:T):void;}class Read implements Reader{use<U extends Copyable>(value:U):void{copy(value);}}export function main(): void {}
+interface Reader{use<T extends Clone>(value:T):void;}class Read implements Reader{use<U extends Clone>(value:U):void{value.clone();}}export function main(): void {}

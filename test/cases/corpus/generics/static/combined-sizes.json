@@ -16,11 +16,6 @@
     {
       "rule": "A class evaluates the constants it needs and checks access before requiring an application.",
       "cases": [
-        { "name": "unused-fault-and-needed-alias", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
-        {
-          "name": "needed-fault-through-alias", "library": true,
-          "refused": [{ "code": "CONST04", "at": "new M<0>().row()", "start": 219, "end": 235, "related": [{ "at": "static readonly bad = checked(N - 1);", "start": 42, "end": 79 }, { "at": "N - 1", "start": 72, "end": 77 }], "actual": "Overflow", "reason": "The result does not fit the type" }]
-        },
         {
           "name": "private-before-unbound", "library": true,
           "refused": [{ "code": "FIELD02", "at": "size", "start": 131, "end": 135, "related": [{ "at": "size", "start": 66, "end": 70 }] }]

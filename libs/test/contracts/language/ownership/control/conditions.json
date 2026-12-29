@@ -1,0 +1,320 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a test in one part of a condition says nothing about the ways that do not come through it",
+      "cases": [
+        {
+          "name": "flag-or-null",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "return;",
+              "start": 618,
+              "end": 625,
+              "related": [
+                {
+                  "at": "x: owned<Tx | K | null>",
+                  "start": 540,
+                  "end": 563
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "flag-or-the-other-arm",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "return;",
+              "start": 616,
+              "end": 623,
+              "related": [
+                {
+                  "at": "x: owned<Tx | K | null>",
+                  "start": 540,
+                  "end": 563
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "flag-and-the-arm",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "}",
+              "start": 636,
+              "end": 637,
+              "related": [
+                {
+                  "at": "x: owned<Tx | K | null>",
+                  "start": 540,
+                  "end": 563
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "flag-and-not-null",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "}",
+              "start": 652,
+              "end": 653,
+              "related": [
+                {
+                  "at": "x: owned<Tx | K | null>",
+                  "start": 540,
+                  "end": 563
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "null-or-flag",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "return;",
+              "start": 618,
+              "end": 625,
+              "related": [
+                {
+                  "at": "x: owned<Tx | K | null>",
+                  "start": 540,
+                  "end": 563
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-choice-whose-arm-is-a-test",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "return;",
+              "start": 621,
+              "end": 628,
+              "related": [
+                {
+                  "at": "x: owned<Tx | K | null>",
+                  "start": 540,
+                  "end": 563
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "not-both",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "return;",
+              "start": 621,
+              "end": 628,
+              "related": [
+                {
+                  "at": "x: owned<Tx | K | null>",
+                  "start": 540,
+                  "end": 563
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "another-value-or-null",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "return;",
+              "start": 653,
+              "end": 660,
+              "related": [
+                {
+                  "at": "x: owned<Tx | K | null>",
+                  "start": 540,
+                  "end": 563
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "each way of a condition knows what all of its tests say",
+      "cases": [
+        {
+          "name": "null-and-flag",
+          "library": true,
+          "accepted": [
+            "f",
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 404,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "flag-and-null",
+          "library": true,
+          "accepted": [
+            "f",
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 404,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "the-other-arms",
+          "library": true,
+          "accepted": [
+            "f",
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 404,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "the-other-arms-in-a-loop",
+          "library": true,
+          "accepted": [
+            "f",
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 404,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "not-the-arm-or-flag",
+          "library": true,
+          "accepted": [
+            "f",
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 404,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-choice-of-two-tests",
+          "library": true,
+          "accepted": [
+            "f",
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 404,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "three-tests",
+          "library": true,
+          "accepted": [
+            "f",
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 404,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a write through a loan knows what the test before it says",
+      "cases": [
+        {
+          "name": "an-arm-that-is-released-once",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 101,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "beside-a-flag",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "x = new Tx(log)",
+              "start": 622,
+              "end": 637,
+              "related": [
+                {
+                  "at": "x: mut<Tx | K | null>",
+                  "start": 543,
+                  "end": 564
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -3,6 +3,10 @@
     {
       "rule": "conditional and short-circuit consumption follows only the selected path",
       "cases": [
+        {
+          "name": "skipped-operands-keep-owners", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [3, 2, 1], "evaluation": "CONST03"}]
+        },
         { "name": "conditional-short-circuit-consumption-follows-1", "accepted": true },
         { "name": "conditional-short-circuit-consumption-follows-2", "accepted": true },
         { "name": "conditional-short-circuit-consumption-follows-3", "accepted": true },
@@ -34,10 +38,6 @@
         {
           "name": "conditional-short-circuit-consumption-follows-11",
           "refused": [{ "code": "LOCAL01", "at": "token", "start": 199, "end": 204, "related": [{ "at": "token", "start": 136, "end": 141 }] }]
-        },
-        {
-          "name": "a-skipped-arm-does-not-consume-the-token", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 321, "evaluation": "CONST03" }]
         }
       ]
     },
@@ -45,16 +45,16 @@
       "rule": "both conditional arms move and overwriting the moved place reinitializes it",
       "cases": [
         {
+          "name": "conditional-reinstall", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": [1, 3, 4], "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": [2, 3, 4], "evaluation": "CONST03"}]
+        },
+        {
           "name": "both-conditional-arms-move-overwriting-1",
           "refused": [{ "code": "LOCAL01", "at": "token", "start": 214, "end": 219, "related": [{ "at": "token", "start": 136, "end": 141 }] }]
         },
         { "name": "both-conditional-arms-move-overwriting-2", "accepted": true },
         { "name": "both-conditional-arms-move-overwriting-3", "accepted": true },
-        { "name": "both-conditional-arms-move-overwriting-4", "accepted": true },
-        {
-          "name": "either-move-precedes-the-next-owner", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true], "gives": 334, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 634, "evaluation": "CONST03" }]
-        }
+        { "name": "both-conditional-arms-move-overwriting-4", "accepted": true }
       ]
     }
   ]

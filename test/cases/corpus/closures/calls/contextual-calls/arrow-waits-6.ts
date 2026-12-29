@@ -1,2 +1,2 @@
-function back<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(next: (y: owned<U>) => int32, step: (x: T) => U, value: T): int32 { return next(step(value)); }
+function back<T extends Copy, U extends Copy>(next: (y: owned<U>) => int32, step: (x: T) => U, value: T): int32 { return next(step(value)); }
 export function f(): int32 { return back(y => y * 3, (x): int32 => x ? 1 : 2, false); }

@@ -3,6 +3,7 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import type { DemandIndex } from "../rows/demand.js";
+import { Outside } from "../types/outside.js";
 import { TypeContents } from "../types/type-contents.js";
 import { BodyList } from "../rows/body-list.js";
 import { LoanNodes } from "./nodes.js";
@@ -12,12 +13,12 @@ import type { Program } from "../rows/program.js";
 
 export class LoanScope {
     readonly bodies: borrow<BodyList, bodies>;
-    readonly contents: borrow<TypeContents, contents>;
+    readonly outside: borrow<Outside, outside>;
     readonly index: borrow<DemandIndex, index>;
 
-    constructor(bodies: BodyList, contents: TypeContents, index: DemandIndex) {
+    constructor(bodies: BodyList, outside: Outside, index: DemandIndex) {
         this.bodies = bodies;
-        this.contents = contents;
+        this.outside = outside;
         this.index = index;
     }
 }
@@ -32,8 +33,9 @@ export class LoanFlow {
 
     constructor(program: Program, scope: BodyList | LoanScope) {
         const nodes = new LoanNodes(program, is<BodyList>(scope) ? scope : scope.bodies);
-        const table = is<BodyList>(scope) ? scanLoans(program, scope, nodes, new TypeContents(program), null)
-            : scanLoans(program, scope.bodies, nodes, scope.contents, scope.index);
+        const table = is<BodyList>(scope)
+            ? scanLoans(program, scope, nodes, new Outside(program, scope, new TypeContents(program), null), null)
+            : scanLoans(program, scope.bodies, nodes, scope.outside, scope.index);
         let forward = new Graph(nodes.count());
         let backward = new Graph(nodes.count());
         for (let position: uint32 = 0; position < rowCount(table.edges); position += 1) {

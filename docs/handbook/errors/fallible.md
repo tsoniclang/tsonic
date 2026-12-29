@@ -38,19 +38,23 @@ export function share(boxes: int32, vans: int32): int32 {
 }
 ```
 
-Integer addition normally wraps when the result is too large. Enclose it in `checked` to ask for an error instead. On a signed 8-bit integer the largest result is 127.
+Integer addition normally wraps when the result is too large. Use `add` from `common:checked` to report overflow. On a signed 8-bit integer the largest result is 127.
 
 ```ts {file="counter.ts" call="advance(127)" throws="The result does not fit the type"}
+import { add } from "common:checked";
+
 export function advance(counter: int8): int8 {
-    return checked(counter + 1);
+    return add(counter, 1);
 }
 ```
 
 Check [integer conversions](../basics/conversions.md) if losing high bits would be a mistake. Both this conversion and the addition above report overflow.
 
 ```ts {file="channel.ts" call="channel(256)" throws="The result does not fit the type"}
+import { toUint8 } from "common:checked";
+
 export function channel(level: int32): uint8 {
-    return checked(uint8(level));
+    return toUint8(level);
 }
 ```
 
@@ -85,6 +89,8 @@ The operations of the language throw errors with a fixed text. A [handler](throw
 A calculation in the compiler can create an error and read its message. The error object itself cannot leave the calculation as a [constant](../compile-time/constants.md).
 
 ```ts {file="failure.ts" refused="CONST03"}
+import { comptime } from "lang:comptime";
+
 export function problem(): Error {
     return comptime(new Error("Missing name"));
 }
@@ -98,6 +104,8 @@ return comptime(new Error("Missing name"));
 Return the text instead when that is all the program needs at run time.
 
 ```ts {file="message.ts" call="problem()" gives='"Missing name"'}
+import { comptime } from "lang:comptime";
+
 export function problem(): string {
     return comptime(new Error("Missing name").message);
 }
@@ -114,6 +122,8 @@ A [task](../concurrency/async.md) delivers its failure when you wait for its res
 This program reads the weight per carton from a table. It counts in grams. A large order can exceed the range of a 32-bit integer even though each input fits. The handler reports the operation that stopped the calculation.
 
 ```ts {file="shipment.ts" call='[quote("books", 3), quote("tools", 200000), quote("toys", 1)]' gives='["7500 g", "tools. The result does not fit the type", "toys. The key is not in the map"]'}
+import { multiply } from "common:checked";
+
 function loadTable(): Map<string, int32> {
     let grams = new Map<string, int32>();
     grams.set("books", 2500);
@@ -127,7 +137,7 @@ function weight(
     count: int32
 ): int32 {
     const one = grams[item];
-    return checked(one * count);
+    return multiply(one, count);
 }
 
 export function quote(item: string, count: int32): string {

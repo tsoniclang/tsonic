@@ -1,7 +1,7 @@
 // Lists and maps.
 export function sieve(limit: uint32): uint32 {
     let marked: boolean[] = [];
-    for (let i: uint32 = 0; i < limit; i += 1) marked.add(false);
+    for (let i: uint32 = 0; i < limit; i += 1) marked.push(false);
     let found: uint32 = 0;
     for (let i: uint32 = 2; i < limit; i += 1) {
         if (marked[i]) continue;
@@ -15,8 +15,8 @@ function square(size: uint32, first: float64): float64[][] {
     let rows: float64[][] = [];
     for (let i: uint32 = 0; i < size; i += 1) {
         let row: float64[] = [];
-        for (let j: uint32 = 0; j < size; j += 1) row.add(first + float64(i * j % 7));
-        rows.add(move(row));
+        for (let j: uint32 = 0; j < size; j += 1) row.push(first + float64(i * j % 7));
+        rows.push(move(row));
     }
     return move(rows);
 }
@@ -40,17 +40,17 @@ function sift(rows: mut<uint32[]>, from: uint32, count: uint32): void {
         if (child >= count) return;
         if (child + 1 < count && rows[child + 1] > rows[child]) child += 1;
         if (rows[at] >= rows[child]) return;
-        rows.exchange(at, child);
+        rows.swap(at, child);
         at = child;
     }
 }
 
 export function sorted(count: uint32): uint32 {
     let rows: uint32[] = [];
-    for (let i: uint32 = 0; i < count; i += 1) rows.add(i * 7919 % 100_003);
+    for (let i: uint32 = 0; i < count; i += 1) rows.push(i * 7919 % 100_003);
     for (let at = count / 2; at > 0; at -= 1) sift(rows, at - 1, count);
     for (let last = count - 1; last > 0; last -= 1) {
-        rows.exchange(0, last);
+        rows.swap(0, last);
         sift(rows, 0, last);
     }
     return rows[count / 3];
@@ -66,8 +66,8 @@ class Point {
 
 export function points(count: int32): float64 {
     let rows: Point[] = [];
-    for (let i: int32 = 0; i < count; i += 1) rows.add(new Point(float64(i % 10), 0.5));
-    for (let i: uint32 = 0; i < rows.count; i += 1) rows[i].y += rows[i].x;
+    for (let i: int32 = 0; i < count; i += 1) rows.push(new Point(float64(i % 10), 0.5));
+    for (let i: uint32 = 0; i < rows.len(); i += 1) rows[i].y += rows[i].x;
     let sum = 0.0;
     for (const row of rows) sum += row.size();
     return sum;
@@ -75,7 +75,7 @@ export function points(count: int32): float64 {
 
 export function words(count: int32, name: string): int32 {
     let rows: string[] = [];
-    for (let i: int32 = 0; i < count; i += 1) rows.add(`${name} ${i}`);
+    for (let i: int32 = 0; i < count; i += 1) rows.push(`${name} ${i}`);
     let found: int32 = 0;
     for (const row of rows) if (row !== name) found += 1;
     return found;

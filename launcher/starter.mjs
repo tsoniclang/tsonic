@@ -1,21 +1,18 @@
-// node launcher/starter.mjs PACKAGES js|mojo|rust|csharp|all [NODE_TGZ UNDICI_TGZ [LOCK]]
+// node launcher/starter.mjs PACKAGES js|mojo|rust|csharp|all [LOCK]
 // "all" consumes the two-host inventory. Preserve its printed lock for the other host.
-// JavaScript requires local @types/node and undici-types archives in addition to Tsonic.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative } from "node:path";
-import { executable, hosts, installed, machine, suffix, targets } from "./program.mjs";
-import { archiveName, packageNames, readInventory } from "./release.mjs";
+import { join, relative } from "node:path";
+import { executable, hosts, installed, machine, runtimeDependency, runtimeFor, suffix, targets } from "./program.mjs";
+import { archiveName, commonPackage, packageNames, platformPackage, providerSuffix, readInventory, runtimePackages, servicePackage, serviceTargets } from "./release.mjs";
 
-const [directory, target, node, undici, lock] = process.argv.slice(2);
+const [directory, target, lock] = process.argv.slice(2);
 const all = target === "all";
 assert.ok(directory && (all || targets.has(target)), "Expected package directory and target or all");
 const keys = all ? [...targets.keys()] : [target];
-const js = keys.includes("js");
-assert.ok(js ? node && undici : !node, "Pass the two local declaration archives only for JavaScript or all");
-assert.ok(process.argv.length <= 7 && (all || !lock));
+assert.ok(process.argv.length <= 5 && (all || !lock));
 const archives = realpathSync(directory);
 const version = JSON.parse(readFileSync(new URL("package.json", import.meta.url))).version;
 const host = machine(), platforms = all ? hosts : [host];
@@ -23,23 +20,19 @@ const work = mkdtempSync(join(tmpdir(), "tsonic-install-"));
 console.log("Clean installation in", work);
 const inputs = join(work, "packages");
 mkdirSync(inputs);
-const common = js ? { "@types/node": node, "undici-types": undici } : {};
 const packages = packageNames(platforms, keys);
 const optional = new Set(keys.flatMap(key => platforms.map(row => targets.get(key) + "-" + suffix(row))));
-const dependencies = {}, optionalDependencies = {};
+const dependencies = {}, optionalDependencies = {}, overrides = {};
 
 function prepare() {
     if (all) readInventory(archives, version, packages);
     for (const name of packages) {
         const filename = archiveName(name, version);
         copyFileSync(join(archives, filename), join(inputs, filename));
-        const group = optional.has(name) ? optionalDependencies : dependencies;
+        // The offline fixture redirects transitive dependencies to local archives.
+        // The application must still resolve them through the actual package edges.
+        const group = runtimePackages.includes(name) ? overrides : optional.has(name) ? optionalDependencies : dependencies;
         group[name] = "file:../packages/" + filename;
-    }
-    for (const [name, path] of Object.entries(common)) {
-        const filename = basename(name) + ".tgz";
-        copyFileSync(path, join(inputs, filename));
-        dependencies[name] = "file:../packages/" + filename;
     }
 }
 
@@ -54,7 +47,7 @@ function run(folder, program, ...args) {
 function project(name) {
     const folder = join(work, name);
     mkdirSync(folder);
-    const data = { name: "app", private: true, dependencies, optionalDependencies };
+    const data = { name: "app", private: true, dependencies, optionalDependencies, overrides };
     writeFileSync(join(folder, "package.json"), JSON.stringify(data, null, 2) + "\n");
     return folder;
 }
@@ -66,17 +59,22 @@ function prepareLock() {
     const file = join(folder, "package-lock.json");
     if (lock) copyFileSync(lock, file);
     else run(folder, "npm", "install", "--package-lock-only", ...npmFlags);
+    verifyLock(file);
+    console.log("Shared lock", file);
+    return file;
+}
+
+function verifyLock(file) {
     const { packages: entries } = JSON.parse(readFileSync(file, "utf8"));
-    for (const [name, spec] of Object.entries({ ...dependencies, ...optionalDependencies })) {
+    for (const [name, spec] of Object.entries({ ...dependencies, ...optionalDependencies, ...overrides })) {
         const entry = entries["node_modules/" + name];
         assert.equal(entry?.resolved, spec, name);
-        if (!Object.hasOwn(common, name)) assert.equal(entry.version, version, name);
+        assert.equal(entry.version, version, name);
     }
+    assert.deepEqual(Object.keys(entries).sort(), ["", ...packages.map(name => "node_modules/" + name)].sort());
     for (const entry of Object.values(entries)) {
         if (entry.resolved) assert.ok(entry.resolved.startsWith("file:../packages/"), entry.resolved);
     }
-    console.log("Shared lock", file);
-    return file;
 }
 
 function files(folder) {
@@ -110,11 +108,21 @@ function verifyInstall(folder) {
             assert.ok(!existsSync(join(folder, "node_modules", name)), name);
         } else verifyPackage(folder, name);
     }
-    for (const name of Object.keys(common)) {
-        assert.equal(installed(folder, name)?.data.name, name);
+    const common = installed(folder, commonPackage);
+    const service = installed(folder, servicePackage);
+    for (const key of targets.keys()) {
+        const name = platformPackage(key);
+        const supplier = runtimeDependency(common, name, installed(folder, name));
+        if (serviceTargets.includes(key)) runtimeDependency(supplier, servicePackage, service);
+    }
+    for (const name of packages) {
+        if (optional.has(name)) continue;
+        const owner = installed(folder, name);
+        if (owner.data.dependencies?.[common.data.name] !== undefined) runtimeDependency(owner, common.data.name, common);
     }
     for (const key of keys) {
         const backend = installed(folder, targets.get(key));
+        runtimeFor(backend, key, common);
         const table = Object.fromEntries(hosts.map(row => [targets.get(key) + "-" + suffix(row), version]));
         assert.deepEqual(backend.data.optionalDependencies, table);
         const binary = executable(backend, host);
@@ -132,7 +140,8 @@ function starter(folder, key) {
     const options = JSON.parse(text("tsconfig.json")).compilerOptions;
     assert.deepEqual(options.moduleSuffixes, ["." + key, ""]);
     for (const [scheme, library] of [["js", "globals"], ["node", "node"]]) {
-        assert.deepEqual(options.paths[scheme + ":*"], ["./node_modules/@tsonic/" + library + "-" + key + "/types/*"]);
+        const root = "./node_modules/@tsonic/" + library + "-" + providerSuffix(key);
+        assert.deepEqual(options.paths[scheme + ":*"], [root + "/types/*", root + "/src/*"]);
     }
     if (key === "rust") assert.ok(first.includes("cargo build --release"));
     if (key === "csharp") assert.ok(first.includes("dotnet build -c Release"));
@@ -140,11 +149,18 @@ function starter(folder, key) {
 }
 
 prepare();
-const shared = prepareLock();
+const shared = all ? prepareLock() : null;
 for (const key of keys) {
     const folder = project(key);
-    copyFileSync(shared, join(folder, "package-lock.json"));
-    run(folder, "npm", "ci", ...npmFlags);
+    const file = join(folder, "package-lock.json");
+    if (shared) {
+        copyFileSync(shared, file);
+        run(folder, "npm", "ci", ...npmFlags);
+    } else {
+        // A partial inventory lacks the other host's optional binary.
+        run(folder, "npm", "install", ...npmFlags);
+        verifyLock(file);
+    }
     verifyInstall(folder);
     starter(folder, key);
 }

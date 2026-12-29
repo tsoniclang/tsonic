@@ -1,1 +1,1 @@
-export function run(): () => uint32 { let xs: string[] = ["one"]; return move(() => xs.count); }
+export function run(): () => uint32 { let xs: string[] = ["one"]; return move(() => xs.len()); }

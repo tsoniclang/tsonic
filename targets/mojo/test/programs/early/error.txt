@@ -1,0 +1,2 @@
+Error: at once
+    at main.ts:7:28

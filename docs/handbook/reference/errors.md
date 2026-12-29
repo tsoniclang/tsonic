@@ -55,6 +55,7 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `SYN10` | Complete the [escape](../basics/strings.md) and check the character number. |
 | `SYN11` | Remove the unexpected backslash or write two to keep one. |
 | `SYN12` | Start the result beside `return`. For an empty return, end it with a semicolon. |
+| `SYN14` | Use `null` for absence and choose a different identifier for a binding. |
 | `SYN13` | Finish the regular expression before the line break. |
 | `REG01` | Check the groups, ranges and repetitions of the [pattern](../basics/regular-expressions.md). |
 | `REG02` | Choose from `i`, `m` and `s`. Leave out repeats and any other flags. |
@@ -75,8 +76,8 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `LINK05` | Select a type for a type-only import. |
 | `LINK06` | Remove `type` on the import of a value the program uses. |
 | `LINK07` | Install the package and check its name and target. |
-| `LINK08` | Match the common exports of the [target file](../modules/targets.md), including constants. |
-| `LINK09` | Import a target-only module from a file for that target. |
+| `LINK08` | Match the common exports of the [target file](../modules/targets.md), including constants, in applications and libraries. |
+| `LINK09` | Import a target-only module from a file for that target, including in an installed library. |
 | `LINK10` | Choose a supported library operation and signature. |
 | `LINK11` | Re-export the selected names of the target module explicitly. |
 | `ENTRY01` | Export `main` from the file selected in the [program settings](../modules/programs.md). |
@@ -137,13 +138,10 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | --- | --- |
 | `NUM01` | Check the literal's range and whether it has a decimal point or exponent. |
 | `NUM02` | Give the number an explicit type to choose between candidates. |
-| `NUM03` | Put `checked` around an integer operation or conversion it can check. |
 | `NUM04` | Use a shift count from zero through one less than the operand width. |
 | `INDEX01` | Use a position below the number of elements. |
 | `INDEX02` | Use `uint32` or an [Index](../collections/indexes.md) matching this exact array size. |
-| `TEXT01` | Read `.code` on a single known character. For variable text use a position. |
-| `MAP01` | Choose keys of integer, boolean or string type. |
-| `MAP02` | Read `.key` or `.value` on the map entry. |
+| `TEXT01` | Use one Unicode scalar and make sure it fits in the requested unit. |
 | `RECORD01` | Add the missing field or remove the unexpected one. |
 | `RECORD02` | Match one record in the union. A type on a field can settle a tie. |
 | `PATTERN01` | Match the [parts](../functions/destructuring.md) by field name or element position. |
@@ -231,7 +229,6 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `UNSAFE01` | Mark the [unsafe call](../modules/unsafe.md) at its use. |
 | `UNSAFE02` | Wrap the eligible operation itself. |
 | `UNSAFE03` | Correct the argument that violates the operation's requirements. |
-| `UNKNOWN01` | Pass a scalar, null or a shareable library handle to [Unknown](../modules/unknown.md). |
 
 ## Kernels
 
@@ -251,8 +248,6 @@ The kernel checks apply to the [whole call path](../gpu/kernels.md), including o
 | Code | What to check |
 | --- | --- |
 | `RESOURCE01` | Match the resource's type, the value it holds and its constructor arguments. |
-| `LOCK01` | Bind the guard with [using](../concurrency/locks.md) so the scope releases it. |
-| `LOCK02` | Use the guard you hold or wait until its scope ends. |
 | `DROP01` | Check the signature and writable receiver of the [cleanup method](../errors/cleanup.md). |
 | `DROP02` | Let the compiler call the cleanup method when ownership ends. |
 | `DROP03` | Keep the receiver intact and handle every error within the cleanup method. |

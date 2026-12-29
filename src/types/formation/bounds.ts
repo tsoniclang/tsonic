@@ -1,16 +1,31 @@
+import type { HiddenStorage } from "../../source/facts.js";
 import { Id } from "../../base/identity/id.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
-import { implicitlyCopyable, movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
+import { implicitlyCopyable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
-import { NumberSet } from "../builtins/open-numbers.js";
+import { ScalarSet } from "../builtins/open-numbers.js";
 import { type TypeId, type TypeRow, Variable } from "../rows/type-rows.js";
-import { Error, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 
 // The position of the hidden parameter for every argument of `typefn<N>`. It has no bounds.
 const openEntry: uint32 = 0xffff_ffff;
 
+// The conditions of one trusted class claim. Positions refer to the declared type parameters.
+export class ThreadPromise {
+    private readonly conditions: PairIndex;
+
+    constructor(conditions: owned<PairIndex>) { this.conditions = move(conditions); }
+
+    count(): uint32 { return this.conditions.count(); }
+    parameter(index: uint32): uint32 { return this.conditions.leftAt(index); }
+    capability(index: uint32): ThreadCapability { return this.conditions.rightAt(index) === 1 ? sendable : shareable; }
+}
+
 export class TypeBounds {
+    private readonly absent: null;
+    private storageSlots: PairIndex;
+    private storageFacts: List<HiddenStorage>;
     private kinds: PairIndex;
     private nonTypes: PairIndex;
     // The position of the hidden parameter for the first entry of `typefn<[A, B]>`.
@@ -18,24 +33,37 @@ export class TypeBounds {
     private staticDomains: PairIndex;
     private sends: PairIndex | null;
     private shares: PairIndex | null;
+    private exclusions: PairIndex;
+    private nonNull: PairIndex;
+    private confined: PairIndex;
+    private trusted: PairIndex;
+    private promises: List<ThreadPromise>;
     private copyRights: PairIndex;
     private plain: PairIndex;
     private claims: List<TransferCapability>;
     // The record type of a bound by shape.
     private shapes: PairIndex;
-    // The numeric types of a bound.
+    // The scalar alternatives of a bound.
     private sets: PairIndex;
     // The parameters with a default, and the types of those that are formed.
     private defaulted: PairIndex;
     private defaults: PairIndex;
 
     constructor() {
+        this.absent = null;
+        this.storageSlots = new PairIndex();
+        this.storageFacts = createList<HiddenStorage>();
         this.kinds = new PairIndex();
         this.nonTypes = new PairIndex();
         this.entries = new PairIndex();
         this.staticDomains = new PairIndex();
         this.sends = null;
         this.shares = null;
+        this.exclusions = new PairIndex();
+        this.nonNull = new PairIndex();
+        this.confined = new PairIndex();
+        this.trusted = new PairIndex();
+        this.promises = createList<ThreadPromise>();
         this.copyRights = new PairIndex();
         this.plain = new PairIndex();
         this.claims = createList<TransferCapability>();
@@ -43,6 +71,23 @@ export class TypeBounds {
         this.sets = new PairIndex();
         this.defaulted = new PairIndex();
         this.defaults = new PairIndex();
+    }
+
+    declareStorage(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, storage: HiddenStorage): boolean {
+        if (this.storageSlots.insert(owner.position, slot, rowCount(this.storageFacts)) !== null) return false;
+        appendRow(this.storageFacts, storage);
+        return true;
+    }
+
+    storage(owner: DeclarationId, slot: uint32): HiddenStorage | null {
+        const index = this.storageSlots.lookup(owner.position, slot);
+        return index === null ? null : rowAt(this.storageFacts, index);
+    }
+
+    sameStorage(left: DeclarationId, right: DeclarationId, slot: uint32): boolean {
+        const a = this.storage(left, slot);
+        const b = this.storage(right, slot);
+        return a === null || b === null ? a === null && b === null : a.same(b);
     }
 
     // A static or constructor parameter prevents use as a constructor of ordinary types.
@@ -85,7 +130,8 @@ export class TypeBounds {
     }
 
     plainBound(owner: DeclarationId, slot: uint32 | null): boolean {
-        if (slot !== null && this.numbers(owner, slot) !== null) return true;
+        const set = slot === null ? null : this.numbers(owner, slot);
+        if (set !== null) return set.numeric();
         return this.plain.lookup(owner.position, slot === null ? 0 : slot + 1) !== null;
     }
 
@@ -93,7 +139,9 @@ export class TypeBounds {
     arbitrary(type: TypeRow): boolean {
         if (!type.kind().open()) return false;
         const shape = type.shape;
-        return !is<Variable>(shape) || shape.asked || !this.plainBound(shape.declaration, shape.position);
+        if (!is<Variable>(shape) || shape.asked) return true;
+        // A finite scalar set cannot contain a loan, even when it includes non-Plain text.
+        return this.numbers(shape.declaration, shape.position) === null && !this.plainBound(shape.declaration, shape.position);
     }
 
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
@@ -118,13 +166,13 @@ export class TypeBounds {
         return index === null ? null : new Id<TypeRow>(index);
     }
 
-    declareNumbers(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, set: NumberSet): void {
-        if (this.sets.insert(owner.position, slot, set.bits) !== null) throw new Error("Duplicate numeric bound");
+    declareNumbers(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, set: ScalarSet): void {
+        if (this.sets.insert(owner.position, slot, set.bits) !== null) throw new Error("Duplicate scalar bound");
     }
 
-    numbers(owner: DeclarationId, slot: uint32): NumberSet | null {
+    numbers(owner: DeclarationId, slot: uint32): ScalarSet | null {
         const bits = this.sets.lookup(owner.position, slot);
-        return bits === null ? null : new NumberSet(bits);
+        return bits === null ? null : new ScalarSet(bits);
     }
 
     // A default is written. Its type comes later, and never if it has a finding.
@@ -140,6 +188,34 @@ export class TypeBounds {
         return index === null ? null : new Id<TypeRow>(index);
     }
 
+    excludeSuspension(this: mut<TypeBounds>, owner: DeclarationId): void { this.exclusions.insert(owner.position, 0, 0); }
+
+    excludesSuspension(owner: DeclarationId): boolean { return this.exclusions.lookup(owner.position, 0) !== null; }
+
+    declareNonNull(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void { this.nonNull.insert(owner.position, slot, 0); }
+
+    nonNullBound(owner: DeclarationId, slot: uint32): boolean {
+        return this.numbers(owner, slot) !== null || this.nonNull.lookup(owner.position, slot) !== null;
+    }
+
+    confine(this: mut<TypeBounds>, owner: DeclarationId): void { this.confined.insert(owner.position, 0, 0); }
+
+    threadBoundClass(owner: DeclarationId): boolean { return this.confined.lookup(owner.position, 0) !== null; }
+
+    trust(this: mut<TypeBounds>, owner: DeclarationId, capability: ThreadCapability, conditions: owned<PairIndex>): void {
+        if (this.trusted.insert(owner.position, capability.send ? 1 : 0, rowCount(this.promises)) !== null) {
+            throw new Error("Duplicate thread promise");
+        }
+        appendRow(this.promises, new ThreadPromise(move(conditions)));
+    }
+
+    promise(owner: DeclarationId | null, capability: ThreadCapability): borrow<ThreadPromise | null, this> {
+        if (owner === null) return this.absent;
+        const index = this.trusted.lookup(owner.position, capability.send ? 1 : 0);
+        if (index === null) return this.absent;
+        return rowAt(this.promises, index);
+    }
+
     declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {
         if (requirement.send) {
             if (this.sends === null) this.sends = new PairIndex();
@@ -150,7 +226,7 @@ export class TypeBounds {
         }
     }
 
-    // A number can be sent, shared and copied.
+    // Each admitted scalar can be sent, shared and copied.
     threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
         return this.numbers(owner, slot) !== null || this.declaredThreadBound(owner, slot, requirement);
     }
@@ -168,5 +244,5 @@ export class TypeBounds {
         return this.numbers(owner, slot) !== null ? implicitlyCopyable : this.transfer(owner, slot + 1);
     }
 
-    nominal(owner: DeclarationId): TransferCapability { return this.transfer(owner, 0) ?? movable; }
+    nominal(owner: DeclarationId): TransferCapability | null { return this.transfer(owner, 0); }
 }

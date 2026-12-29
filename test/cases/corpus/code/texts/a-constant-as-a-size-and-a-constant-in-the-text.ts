@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 function size(): uint32 { return 3; }
 const k: uint32 = size();
 const name: string = "a" + "b";

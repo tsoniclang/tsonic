@@ -1,1 +1,1 @@
-const s = "a"; const r = copy(s ?? null); export function run(): string { return r ?? "b"; }
+const s = "a"; const r = (s ?? null).clone(); export function run(): string { return r ?? "b"; }

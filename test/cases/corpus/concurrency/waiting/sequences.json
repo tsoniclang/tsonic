@@ -88,28 +88,32 @@
       "rule": "open types and yielded values",
       "cases": [
         {
-          "name": "open-types-yielded-values-1",
-          "refused": [{ "code": "FINISH02", "at": "await pau()", "start": 92, "end": 103, "related": [{ "at": "t: owned<T>", "start": 68, "end": 79 }] }]
+            "name": "open-types-yielded-values-1",
+            "accepted": true
+          },
+          {
+            "name": "open-types-yielded-values-1-ordinary",
+            "accepted": true
+          },
+          {
+          "name": "open-types-yielded-values-1-must-finish",
+          "refused": [{ "code": "FINISH02", "at": "f<Ticket>(move(v))", "start": 291, "end": 309, "related": [{ "at": "await pau()", "start": 92, "end": 103 }] }]
         },
-        {
+          {
           "name": "open-types-yielded-values-2",
           "refused": [{ "code": "SUSPEND01", "at": "n: int32", "start": 12, "end": 20, "related": [{ "at": "*", "start": 8, "end": 9 }] }]
         },
-        { "name": "open-types-yielded-values-3", "refused": [{ "code": "NUM01", "at": "1.5", "start": 143, "end": 146, "related": [] }] },
-        {
-          "name": "open-types-yielded-values-4",
-          "refused": [{ "code": "CONST03", "at": "s", "start": 6, "end": 7, "related": [{ "at": "new Shared<int32>(1)", "start": 10, "end": 30 }] }]
-        },
-        { "name": "open-types-yielded-values-5", "accepted": true },
-        {
+          { "name": "open-types-yielded-values-3", "refused": [{ "code": "NUM01", "at": "1.5", "start": 143, "end": 146, "related": [] }] },
+          { "name": "open-types-yielded-values-5", "accepted": true },
+          {
           "name": "open-types-yielded-values-6",
           "refused": [{ "code": "SUSPEND02", "at": "await pau()", "start": 95, "end": 106, "related": [{ "at": "f(): int32 { return await pau(); }", "start": 75, "end": 109 }] }]
         },
-        {
+          {
           "name": "open-types-yielded-values-7",
           "refused": [{ "code": "SUSPEND02", "at": "await pau()", "start": 84, "end": 95, "related": [{ "at": "constructor() { const n = await pau(); }", "start": 58, "end": 98 }] }]
         },
-        {
+          {
           "name": "generic-sequence-owns-its-item", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 9, "evaluation": "CONST03" }], "turn": true
         }

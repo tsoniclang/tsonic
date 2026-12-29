@@ -1,0 +1,48 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A slice reads arrays, lists and slices. A class interface needs an explicit implementation.",
+      "cases": [
+        {
+          "name": "other-types-of-the-language",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "items",
+              "start": 216,
+              "end": 221,
+              "related": [
+                {
+                  "at": "borrow<Reading<string>>",
+                  "start": 190,
+                  "end": 213
+                }
+              ],
+              "expected": "Interface",
+              "actual": "Map"
+            },
+            {
+              "code": "BODY02",
+              "at": "items",
+              "start": 307,
+              "end": 312,
+              "related": [
+                {
+                  "at": "borrow<Reading<uint32>>",
+                  "start": 281,
+                  "end": 304
+                }
+              ],
+              "expected": "Interface",
+              "actual": "String"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,18 +1,18 @@
 import {
-    Calculation, NumericBits, type NumericDomain, type NumericOperator, comparison, createFloatCodec,
+    Calculation, NumericBits, type NumericDomain, type NumericOperator, comparison, createFloatCodec, fitInteger,
     domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainUInt8, faultConversionRange, faultOverflow, faultShiftRange, faultZeroDivisor,
-    modeChecked, modeIEEE, modeWrapping, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opGreater,
+    domainUInt64, domainUInt8, faultConversionRange, faultShiftRange, faultZeroDivisor,
+    opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opGreater,
     opGreaterEqual, opLess, opLessEqual, opMultiply, opNegate, opPower, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned,
     opSubtract,
-    packFloat, policy, shift, unpackFloat,
+    packFloat, shift, unpackFloat,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 function raw(input: bigint, width: number): NumericBits {
     const reduced = BigInt.asUintN(width, input);
-    return new NumericBits(Number(reduced >> 32n), Number(reduced & 0xffff_ffffn));
+    return new NumericBits(0, 0, Number(reduced >> 32n), Number(reduced & 0xffff_ffffn));
 }
 
 function value(calculation: Calculation, result: NumericBits | null) {
@@ -22,8 +22,17 @@ function value(calculation: Calculation, result: NumericBits | null) {
         return fault;
     }
     assert.equal(fault, null);
-    return (BigInt(result.high) << 32n) | BigInt(result.low);
+    return (BigInt(result.word2) << 32n) | BigInt(result.word3);
 }
+
+test("static integer arguments must fit even where a conversion would wrap", () => {
+    const negative = raw(-1n, 8);
+    assert.equal(fitInteger(negative, domainInt8, domainUInt64), null);
+    assert.deepEqual(fitInteger(negative, domainInt8, domainInt64), raw(-1n, 64));
+    assert.equal(fitInteger(raw(1n << 63n, 64), domainUInt64, domainInt64), null);
+    assert.deepEqual(fitInteger(raw(127n, 64), domainUInt64, domainInt8), raw(127n, 8));
+    assert.equal(fitInteger(raw(128n, 64), domainUInt64, domainInt8), null);
+});
 
 test("integer operations preserve fixed-width signedness and fault independently of host arithmetic", () => {
     const domains: [NumericDomain, number, boolean][] = [
@@ -37,12 +46,12 @@ test("integer operations preserve fixed-width signedness and fault independently
         const maximum = limit - 1n;
         const samples = [minimum, minimum + 1n, 0n, 1n, maximum - 1n, maximum];
         if (signed) samples.push(-1n, -17n, 5n);
-        const run = (operator: NumericOperator, first: bigint, second: bigint, checked = false) => {
+        const run = (operator: NumericOperator, first: bigint, second: bigint) => {
             const a = raw(first, width);
             const b = raw(second, shift(operator) || operator.same(opPower) ? 32 : width);
             if (comparison(operator)) return calculation.compare(operator, domain, a, b);
             const unary = operator.same(opNegate) || operator.same(opComplement);
-            return value(calculation, calculation.calculate(operator, domain, policy(operator, domain, checked), a, unary ? null : b));
+            return value(calculation, calculation.calculate(operator, domain, a, unary ? null : b));
         };
         for (const left of samples) {
             assert.equal(run(opNegate, left, 0n), BigInt.asUintN(width, -left));
@@ -50,8 +59,7 @@ test("integer operations preserve fixed-width signedness and fault independently
             assert.deepEqual(run(opShiftLeft, left, BigInt(width)), faultShiftRange);
             assert.deepEqual(run(opShiftRight, left, 0xffff_ffffn), faultShiftRange);
             assert.equal(run(opShiftRight, left, 1n), BigInt.asUintN(width, left >> 1n));
-            assert.deepEqual(run(opShiftLeft, left, 1n, true), left * 2n < minimum || left * 2n > maximum
-                ? faultOverflow : BigInt.asUintN(width, left * 2n));
+            assert.equal(run(opShiftLeft, left, 1n), BigInt.asUintN(width, left * 2n));
             for (const count of [0, 1, width - 1]) {
                 assert.equal(run(opShiftRightUnsigned, left, BigInt(count)), BigInt.asUintN(width, left) >> BigInt(count));
             }
@@ -59,7 +67,6 @@ test("integer operations preserve fixed-width signedness and fault independently
             for (const exponent of [0, 1, 2, 3, width - 1, width, 65]) {
                 const exact = left ** BigInt(exponent), wrapped = BigInt.asUintN(width, exact);
                 assert.equal(run(opPower, left, BigInt(exponent)), wrapped);
-                assert.deepEqual(run(opPower, left, BigInt(exponent), true), exact < minimum || exact > maximum ? faultOverflow : wrapped);
             }
             for (const right of samples) {
                 const operations: [NumericOperator, bigint][] = [
@@ -68,14 +75,13 @@ test("integer operations preserve fixed-width signedness and fault independently
                 ];
                 if (right === 0n) {
                     assert.deepEqual(run(opDivide, left, right), faultZeroDivisor);
-                    assert.deepEqual(run(opRemainder, left, right, true), faultZeroDivisor);
+                    assert.deepEqual(run(opRemainder, left, right), faultZeroDivisor);
                 } else {
                     operations.push([opDivide, left / right], [opRemainder, left % right]);
                 }
                 for (const [operator, exact] of operations) {
                     const wrapped = BigInt.asUintN(width, exact);
                     assert.equal(run(operator, left, right), wrapped);
-                    assert.deepEqual(run(operator, left, right, true), exact < minimum || exact > maximum ? faultOverflow : wrapped);
                 }
                 assert.equal(run(opLess, left, right), left < right);
                 assert.equal(run(opLessEqual, left, right), left <= right);
@@ -90,16 +96,15 @@ test("conversions round the exact source once, narrowing faults only where reque
     const codec = createFloatCodec();
     const calculation = new Calculation();
     const witness = raw(9223372586610589697n, 64);
-    const direct = calculation.convert(witness, domainUInt64, domainFloat32, modeIEEE);
-    const halfway = calculation.convert(witness, domainUInt64, domainFloat64, modeIEEE);
+    const direct = calculation.convert(witness, domainUInt64, domainFloat32);
+    const halfway = calculation.convert(witness, domainUInt64, domainFloat64);
     assert.equal(value(calculation, direct), 0x5f000001n);
     assert.ok(halfway);
-    assert.deepEqual(value(calculation, calculation.convert(halfway, domainFloat64, domainFloat32, modeIEEE)), 0x5f000000n);
-    assert.deepEqual(value(calculation, calculation.convert(witness, domainUInt64, domainInt64, modeChecked)), faultOverflow);
-    assert.deepEqual(value(calculation, calculation.convert(witness, domainUInt64, domainInt64, modeWrapping)), 9223372586610589697n);
-    assert.deepEqual(value(calculation, calculation.convert(raw(-1n, 8), domainInt8, domainInt64, modeChecked)), 0xffff_ffff_ffff_ffffn);
-    assert.deepEqual(value(calculation, calculation.convert(raw(-1n, 8), domainInt8, domainUInt64, modeChecked)), faultOverflow);
-    const narrow = (input: number) => value(calculation, calculation.convert(packFloat(codec, input, false), domainFloat64, domainInt8, modeIEEE));
+    assert.deepEqual(value(calculation, calculation.convert(halfway, domainFloat64, domainFloat32)), 0x5f000000n);
+    assert.deepEqual(value(calculation, calculation.convert(witness, domainUInt64, domainInt64)), 9223372586610589697n);
+    assert.deepEqual(value(calculation, calculation.convert(raw(-1n, 8), domainInt8, domainInt64)), 0xffff_ffff_ffff_ffffn);
+    assert.deepEqual(value(calculation, calculation.convert(raw(-1n, 8), domainInt8, domainUInt64)), 0xffff_ffff_ffff_ffffn);
+    const narrow = (input: number) => value(calculation, calculation.convert(packFloat(codec, input, false), domainFloat64, domainInt8));
     assert.equal(narrow(127.9), 127n);
     assert.equal(narrow(-128.9), 128n);
     for (const outside of [128, -129, Infinity, -Infinity, NaN]) assert.deepEqual(narrow(outside), faultConversionRange);
@@ -116,7 +121,7 @@ test("floating operations round at each source operation and preserve unordered 
             const a = pack(first);
             const b = pack(second);
             if (comparison(operator)) return calculation.compare(operator, domain, a, b);
-            const result = calculation.calculate(operator, domain, modeIEEE, a, operator.same(opNegate) ? null : b);
+            const result = calculation.calculate(operator, domain, a, operator.same(opNegate) ? null : b);
             assert.ok(result);
             assert.equal(calculation.takeFault(), null);
             return unpackFloat(codec, result, single);

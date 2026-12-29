@@ -1,8 +1,8 @@
-class Fixed implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }
-class Open implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }
-export class Box<T extends ImplicitlyCopyable> implements ImplicitlyCopyable { readonly v: T; constructor(v: T) { this.v = v; } }
-export class Cell<T extends ImplicitlyCopyable> implements ImplicitlyCopyable { v: T; constructor(v: T) { this.v = v; } }
-function two<T extends ImplicitlyCopyable>(v: T): T[2] { return [v, v]; }
+class Fixed implements Copy { readonly n: int32; constructor(n: int32) { this.n = n; } }
+class Open implements Copy { n: int32; constructor(n: int32) { this.n = n; } }
+export class Box<T extends Copy> implements Copy { readonly v: T; constructor(v: T) { this.v = v; } }
+export class Cell<T extends Copy> implements Copy { v: T; constructor(v: T) { this.v = v; } }
+function two<T extends Copy>(v: T): T[2] { return [v, v]; }
 export function fixed(v: Box<Fixed>): Box<Fixed>[2] { return two(v); }
 export function open(v: Box<Open>): Box<Open>[2] { return two(v); }
 export function cell(v: Cell<Fixed>): Cell<Fixed>[2] { return two(v); }

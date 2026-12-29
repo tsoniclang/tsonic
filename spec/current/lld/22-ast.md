@@ -12,9 +12,10 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 
 | File | Owns | Must not |
 | --- | --- | --- |
-| names/declarations/ast-source | the text of the classes below and of the two functions `ast`, as the second part of the source of the language ([part 15](15-iteration-and-async.md)), and the list of its names | be seen by a program as a module |
+| signatures/descriptions/graph | bind and validate the public graph schema at the ast request | provide a private source file |
 | types/rows/described | what an evaluation can ask about a type: rows for classes and unions, and for each call of `ast` whose AST it is | know a declaration |
 | signatures/descriptions/described | which types an AST can show, the path to the first one that it cannot, and the rows of the others | make nodes |
+| signatures/descriptions/slash | whether a registered slash function has the shape that part 26 gives under "Package profile and slash literals", and the payload of its answer | run it |
 | signatures/descriptions/described-order | the order of the members of a union | use the number of a type or of a file |
 | signatures/types/ast-types | which types lead to an AST (section 7) | look at the body of a function |
 | evaluate/operations/describe | the objects of a node, from a type or from rows | decide what is permitted |
@@ -26,7 +27,10 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 
 ## 2. The classes
 
-They are ordinary classes of the inner source. So `is`, `switch`, loops and lists work on them without a rule of their own. Each constructor is private, each field is `readonly`, and each class except `TypeReference` has `@reference`. So the ordinary rules say the rest:
+The classes and unions belong to `common:ast`. Constructors for graph
+nodes are private to the graph module. Expose fields read-only, including
+their lists. Their ordinary classes and records admit the same `is`,
+`switch` and loop checks as any other data.
 
 | Attempt | Finding |
 | --- | --- |
@@ -39,16 +43,15 @@ They are ordinary classes of the inner source. So `is`, `switch`, loops and list
 
 **A type**
 
-    class TypeReference implements ImplicitlyCopyable {
+    class TypeReference implements Copy {
         same(other: TypeReference): boolean;
     }
 
-    type TypeAst = BasicType | ListType | ArrayType | MapType | UnionType | RecordType | ClassType | LaterType;
+    type TypeAst = BasicType | ListType | ArrayType | UnionType | RecordType | ClassType | LaterType;
 
-    @reference class BasicType { readonly name: string; }   // "boolean", "int8" … "float64", "string", "null"
+    @reference class BasicType { readonly name: string; }   // "boolean", "int8" … "float64", "char", "string", "null"
     @reference class ListType { readonly element: TypeReference; }
     @reference class ArrayType { readonly element: TypeReference; readonly length: uint32; }
-    @reference class MapType { readonly key: TypeReference; readonly value: TypeReference; }
     @reference class UnionType { readonly members: TypeReference[]; readonly absent: boolean; }
     @reference class RecordType { readonly fields: FieldAst[]; }
     @reference class ClassType {
@@ -57,6 +60,8 @@ They are ordinary classes of the inner source. So `is`, `switch`, loops and list
         readonly hidden: boolean;                       // there are private fields
         readonly drop: boolean;                         // it has a method with @drop
         readonly finish: boolean;                       // it has a method with @finish
+        readonly arguments: (TypeReference | null)[];   // the ones of a generic class, in the order of the declaration
+        sameDeclaration(other: ClassType): boolean;     // both come from one class, whatever their arguments are
     }
 
     @reference class FieldAst { readonly name: string; readonly type: TypeReference; }
@@ -68,7 +73,15 @@ They are ordinary classes of the inner source. So `is`, `switch`, loops and list
 - `construction` is there if the constructor is public, and each of its inputs has the name and the type of a public field, each field at most once, and is not `mut`. If a class has [several constructors](../OVERLOADS.md#several-constructors), it is the one of them that gives the most fields, and null if two give equally many. So their order in the source has no meaning. `inputs` has the order of the constructor. `missing` has the public fields that no input gives. A library that reads a value back has to refuse a class with something in `missing`, with something `hidden`, or say what happens to it. The constructor is a function of the user and can store another value than it gets.
 - `rest` is true for an [input for the remaining arguments](17-arrays.md#10-an-input-for-the-remaining-arguments). Its type is that of the array, so a text for `code` has to write `new Bag(...items)` for it and `new Bag(items)` for an ordinary list.
 - A flag says that something is there and never what it is called. No node has a name of a class, of an alias, of a private field or of a hook, and none has a position in a source.
-- The type arguments of a class are not shown. `Wrapper<Secret>` leads to `Secret` only if a public field has this type.
+- `arguments` has one entry for each parameter of the class and is empty for a class without parameters. An entry is `null` if the argument is a number, as in `Vec<3>`, or a type that section 4 does not show, such as a function. Such an argument is no finding by itself. A shown argument belongs to the graph like the type of a field. **Reason:** a library recognises a container by its class and has to know what it contains, although the fields that hold it are private.
+- `sameDeclaration` compares the resolved class. An alias, a re-export and other arguments change nothing. Two classes with one name in two modules are different. Nothing gives a name or a number of the class. A library asks with a class of its own program:
+
+      const sample = ast<Map<string, boolean>>();      // the class to look for
+      if (is<ClassType>(type) && is<ClassType>(sample) && type.sameDeclaration(sample)) {
+          const value = type.arguments[1];              // the V of Map<K, V>
+      }
+
+  This holds for a class of any package in the same way. The compiler knows no table class.
 
 **An arrow**
 
@@ -101,7 +114,7 @@ They are ordinary classes of the inner source. So `is`, `switch`, loops and list
 | `join` | `+` | two texts |
 | `contains`, `startsWith`, `endsWith` | the members of `string` | two texts. The second one is plain text, so `%` and `_` in it are letters. |
 
-Everything else is a finding: a call of a function, an operator that a class defines, `is`, `has`, `? :`, bitwise operators, `checked`, an element of a list or a map, `new`, a nested arrow, `await`, a template text, and every other member of a basic type. `upper` and `lower` are left out because no database has the same rules for all letters.
+Everything else is a finding: a call of a function, an operator that a class defines, `is`, `has`, `? :`, bitwise operators, explicit checked arithmetic, an element of a list or a map, `new`, a nested arrow, `await`, a template text, and every other member of a basic type. `upper` and `lower` are left out because no database has the same rules for all letters.
 
 A field that all members of a union share, as in `x => x.a` for `{ a: int32, b: int32 } | { a: int32, c: int32 }`, is AST04 until a test has left one member. **Reason:** a `FieldRead` belongs to one class or record, and here it would be more than one.
 
@@ -115,14 +128,14 @@ The list is closed, and holds for everything that a reference can lead to. `ast<
 | --- | --- |
 | `boolean`, all number types, `string`, `null` | yes |
 | `T[]`, `T[N]` with every length, also 0 | yes |
-| `Map<K, V>` with every key that a map can have | yes |
+| ordinary table class | ordinary ClassType graph, including its closed arguments. |
 | unions, records | yes |
 | a class of the program or of a Tsonic package, also one that is not exported, and with static arguments such as `Vec<3>` | yes |
 | a class with `@reference` | no: it is an identity, and a copy of its data would be another one |
 | a class of the platform (`declare class`) | no: nothing says what it contains |
 | an interface, a function, `Slice`, and everything else that holds a loan | no |
-| `Task`, `Sequence`, `AsyncSequence`, `Shared`, `Weak`, `Mutex`, `Atomic`, `Unknown` | no |
-| `Set`, `Error`, `RegExp`, `Match`, `Position`, `Index` | no: none of the three programs needs them |
+| `Task`, `Sequence`, `AsyncSequence` | no |
+| `Error` and raw machine carriers | no |
 | `void`, `never` | no |
 
 - Private fields are not followed, with one exception: a loan is found in them too, at any depth. A function and an interface count as a loan there, as everywhere in the language: their type does not say whether they hold one. A class with `@reference` holds none. The finding names the public path up to the class and says that a loan is inside of it.
@@ -133,15 +146,15 @@ The list is closed, and holds for everything that a reference can lead to. `ast<
 
 ## 5. The order
 
-An order that a library sees is the same for every target, every order of files and every name of an alias. For a class with a file for a target, [part 13](13-modules.md#4-the-file-of-a-module) sees to it: the file declares the class itself, under its name, with the same order of the public fields and the same names of the inputs of a constructor. The one exception to "the same for every target" is `hidden`, because private fields can differ.
+An order that a library sees is the same for every target, every order of files and every name of an alias. For a class with a file for a target, [part 13](13-modules.md#4-the-file-of-a-module) preserves its declared name, public field order and constructor input names. The class may reach that file through a named re-export. Order the resolved class by the package and logical path of its common declaration through the same correspondence used for signature comparison. This applies also to direct uses of the implementation class. The one exception to "the same for every target" is `hidden`, because private fields can differ.
 
 - **Fields of a class:** as they are declared.
 - **Fields of a record:** by their names, in the order of the numbers of the characters. That is their order in the layout ([part 20](20-records-and-patterns.md)).
 - **Members of a union:** `types/rows/unions` puts them in the order of their numbers, which depends on what the compiler has met first. The AST never shows it. `signatures/descriptions/described-order` compares two types so:
 
-1. The kind: basic, array, list, map, record, class, union.
-2. Basic types: `boolean`, `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `bfloat16`, `float32`, `float64`, `string`, `null`.
-3. Arrays by element, then length. Lists by element. Maps by key, then value.
+1. The kind: basic, array, list, record, class, union.
+2. Basic types: `boolean`, `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `int128`, `uint128`, `float16`, `bfloat16`, `float32`, `float64`, `char`, `string`, `null`.
+3. Arrays by element, then length. Lists by element. Ordinary table classes use the class rule.
 4. Records by the names of their fields one after the other, a shorter list first, then by the types of the fields.
 5. Classes by the package, the logical path of the module, the name of the class, and then the arguments from left to right. The package is the text that the target gives to the installed copy ([part 21](21-command.md)): its name, its version, and its place if a program has two copies with one version. A static argument is compared by its value, `false` before `true`. The fields of a class are never opened, so the comparison ends also for a class that contains itself.
 6. Unions by their members in this order, one after the other, a shorter list first, and then the one without `null` before the one with it. `(int32 | null)[]` stands before `(int32 | string)[]`, because `int32` alone is the shorter list. `null` decides only between equal lists.
@@ -254,13 +267,51 @@ One call in the source is one place, and the place is a part of the identity of 
 
 ## 10. Names
 
-`ast` stands with `typefn` and `comptime` in the [list of names](../LANGUAGE.md#names-of-the-language). The classes and the two unions are names of the language too, without an import, with the same low rank: a class `FieldAst` or `ListType` of a file comes first. `LaterType` and `LaterExpression` are in no list.
+Import `ast` and `typeid` from `lang:ast`. Import graph classes and unions from
+`common:ast` or an equivalent module. LaterType and LaterExpression
+are private reserved alternatives for future graph versions.
 
 `ast` as a type is a mode of a parameter, and as a value a function. `ast<User>()` and `test: ast<(row: User) => boolean>` are both valid syntax of TypeScript.
 
+### Closed type identity
+
+`typeid<T>(): uint32` accepts every closed type in every body. Defer a
+request on an open parameter until substitution. Give the same canonical
+type one constant across the linked program, including aliases and
+calls in different modules. Give distinct types different constants even
+when their target representations coincide. Require no graph schema,
+graph walk, layout inspection, host type test or runtime table lookup.
+The number carries no order or stability across programs or builds.
+Never use it as a persistent identifier. A `TypeReference` still has
+no numerical projection.
+
 ## 11. How it is made
 
-**`ast` is a pair of functions.** The source of the language declares them without a body, before its classes:
+**Graph binding.** Bind the graph vocabulary of the selected automatic imports
+as a single typed result schema for `ast`. A unit with explicit imports
+can supply the same vocabulary. Require one coherent declaration family,
+including all node references, discriminants, modes, mutability and
+constructor restrictions. Follow aliases to their actual exports.
+Resolve the family before requesting the following typed operations.
+Reject missing, conflicting or incoherent graphs at the request.
+Only the two callable signatures belong to the language. Their open
+names and the result of a quoted arrow come from the requesting module.
+Look up `TypeAst`, `TypeReference` and `FunctionAst` through explicit
+bindings first and automatic imports second. Continue through re-exports
+and aliases. All requests in one program must agree on a single family.
+Report LINK07 at the request for missing, conflicting or malformed data.
+Keep the resolved identities for escape checks. A same-spelled unrelated
+class has no effect. No graph declaration comes from compiler source.
+
+Check both unions, including their private future alternatives. Follow
+the fields back to the very same family. Require the read-only fields,
+read and owned inputs, private constructors and reference modes of §2.
+The two private read-only uint32 fields are `TypeReference.type` and
+`ClassType.declaration`. The evaluator writes the closed type and nominal
+owner identities respectively. Only `same` and `sameDeclaration` compare
+them. Keep these methods ordinary checked code.
+
+The reserved function has these two applications.
 
     export declare function ast<T>(): TypeAst;
     export declare function ast(reference: TypeReference): TypeAst;
@@ -269,9 +320,9 @@ So overloads, type arguments, templates and instances treat a call of them like 
 
 - **Whose AST.** `Demand.external` closes the call of `ast<T>()` in an instance, like every other one. For a function of the language it asks `signatures/descriptions/described` for the rows of `T` and of everything that `T` leads to. In the definition of a generic function an open `T` waits for the instance, and a closed one, as in `ast<User>()`, is checked there.
 - **Rows.** `types/rows/described` has a row for each class (the public fields, `construction` and the flags) and for each union (the members in their order, and `absent`). For the other kinds the table of the types says everything. The rows go with the program that an evaluation gets. `ast(reference)` finds them there, because every type that a reference leads to was followed before.
-- **Nodes.** `evaluate/control/call` gives a call of `ast` to `evaluate/operations/describe`. It builds the objects from the layout of the classes of the source of the language, by the names of the classes and the fields. The nodes are made again for each call, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
-- A `TypeReference` holds the number of the type in a private field. No text, no order and no result can come from it.
-- Section 7 keeps both calls in evaluation. For the finished program, `program/assembly/validation` rejects any external declared in the source of the language. Only the two functions above have such declarations. The operand check in `verify/checks/coverage` rejects `Quoted` in every published body, including closures.
+- **Nodes.** `evaluate/control/call` gives a call of `ast` to `evaluate/operations/describe`. It builds objects in the checked public layouts. Follow mandatory edges first. Follow generic arguments with the same work budget and retain a reference only for a complete, showable graph. Unsupported arguments leave null at their own index. Do not suppress a limit or a refusal on a mandatory edge. The nodes are made again for each call, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
+- Evaluation gives each closed type one opaque local identity. A `TypeReference` holds it in a private field. No text, no order and no result can come from it.
+- Section 7 keeps both calls in evaluation. For the finished program, `program/assembly/validation` rejects any external declared in the source of the language. Only the two language functions above have such declarations. The operand check in `verify/checks/coverage` rejects `Quoted` in every published body, including closures.
 - **Quotations.** `types/formation/quotations` has a row for each arrow of an `ast` parameter: its node, which is its place, the types of its parameters, and its terms. Terms are in left-to-right postorder. A term stands behind those that it reads, so nothing that goes through them needs recursion. The rows of a call belong to the body of the caller, and `DirectCall.quotes` says which they are. They are no arguments of the call. The rows with closed types stand in one table for the whole compilation ([part 23](23-code.md#6-the-place-of-an-ast-argument)), for the instances of the functions with such a parameter.
 - `Quoted { result, type, quotation: QuotationId }` reads an `ast` parameter. In a template the number is its position among the `ast` parameters of the function, and in an instance a row of that table. `evaluate/operations/describe` makes its objects in the same way, all of the arrow at once.
 

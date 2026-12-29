@@ -1,3 +1,7 @@
+import { Rc } from "common:rc";
+import { Map } from "common:collections";
+import { byteCount, compare, find, join, slice } from "common:text";
+
 interface Change { next(n: int32): int32; }
 
 class Mix implements Change {
@@ -36,8 +40,8 @@ export function captures(count: int32, seed: int32): int32 {
 
 export function joined(count: int32, name: string): uint32 {
     let parts: string[] = [];
-    for (let i: int32 = 0; i < count; i += 1) parts.add(name);
-    return parts.join(", ").byteCount;
+    for (let i: int32 = 0; i < count; i += 1) parts.push(name);
+    return parts.join(", ").byteCount();
 }
 
 export function cuts(count: uint32, name: string): uint32 {
@@ -47,7 +51,7 @@ export function cuts(count: uint32, name: string): uint32 {
         const line: borrow<string> = lines[i & 3];
         const start = line.find("{");
         const end = line.find("}");
-        if (start !== null && end !== null) bytes += line.slice(start, end).byteCount;
+        if (start !== null && end !== null) bytes += line.slice(start, end).byteCount();
     }
     return bytes;
 }
@@ -57,7 +61,7 @@ export function largeCut(count: int32, text: string): uint32 {
     for (let i: int32 = 0; i < count; i += 1) {
         const start = text.find("{");
         const end = text.find("}");
-        if (start !== null && end !== null) bytes += text.slice(start, end).byteCount;
+        if (start !== null && end !== null) bytes += text.slice(start, end).byteCount();
     }
     return bytes;
 }
@@ -71,7 +75,7 @@ export function compared(count: uint32, name: string): int32 {
 
 export function spelling(count: int32): uint32 {
     let bytes: uint32 = 0;
-    for (let i: int32 = 0; i < count; i += 1) bytes += `${i}`.byteCount;
+    for (let i: int32 = 0; i < count; i += 1) bytes += `${i}`.byteCount();
     return bytes;
 }
 
@@ -79,7 +83,7 @@ type Row = { key: int32, amount: int32 };
 
 export function records(count: int32): int32 {
     let rows: Row[] = [];
-    for (let i: int32 = 0; i < count; i += 1) rows.add({ key: i & 31, amount: i & 127 });
+    for (let i: int32 = 0; i < count; i += 1) rows.push({ key: i & 31, amount: i & 127 });
     let total: int32 = 0;
     for (const row of rows) if (row.key < 10) total += row.amount;
     return total;
@@ -87,7 +91,7 @@ export function records(count: int32): int32 {
 
 export function countedWords(count: uint32, name: string): int32 {
     let keys: string[] = [];
-    for (let i: uint32 = 0; i < 1009; i += 1) keys.add(`${name} ${i}`);
+    for (let i: uint32 = 0; i < 1009; i += 1) keys.push(`${name} ${i}`);
     let seen = new Map<string, int32>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const key: borrow<string> = keys[i % 1009];
@@ -101,7 +105,7 @@ export function removals(count: int32): int32 {
     for (let i: int32 = 0; i < count; i += 1) rows.set(i, i & 127);
     let sum: int32 = 0;
     for (let i: int32 = 0; i < count; i += 2) sum += rows.remove(i) ?? 0;
-    return sum + int32(rows.count);
+    return sum + int32(rows.len());
 }
 
 function arm(i: int32): int32 | boolean {
@@ -136,27 +140,27 @@ export function caught(count: int32): int32 {
     let sum: int32 = 0;
     for (let i: int32 = 0; i < count; i += 1) {
         try { sum += checked(i); }
-        catch (error) { sum += int32(error.message.byteCount); }
+        catch (error) { sum += int32(error.message.byteCount()); }
     }
     return sum;
 }
 
-function read(item: owned<Shared<int32>>): int32 { return item.value; }
+function read(item: owned<Rc<int32>>): int32 { return item.value; }
 
 export function owners(count: int32, seed: int32): int32 {
-    const items = [new Shared<int32>(seed), new Shared<int32>(seed + 2)];
+    const items = [new Rc<int32>(seed), new Rc<int32>(seed + 2)];
     let sum: int32 = 0;
-    for (let i: int32 = 0; i < count; i += 1) sum += read(copy(items[uint32((sum >> 3) & 1)]));
+    for (let i: int32 = 0; i < count; i += 1) sum += read(items[uint32((sum >> 3) & 1)].clone());
     return sum;
 }
 
 export function labelledBreak(count: int32, seed: int32): int32 {
-    const items = [new Shared<int32>(seed), new Shared<int32>(seed + 2)];
+    const items = [new Rc<int32>(seed), new Rc<int32>(seed + 2)];
     let sum: int32 = 0;
     for (let i: int32 = 0; i < count; i += 1) {
         const stop = (i + seed) & 15;
         rows: for (let r: int32 = 0; r < 3; r += 1) {
-            const part = copy(items[uint32((sum >> 3) & 1)]);
+            const part = items[uint32((sum >> 3) & 1)].clone();
             for (let c: int32 = 0; c < 4; c += 1) {
                 sum += (part.value + c) & 15;
                 if (r * 4 + c === stop) break rows;

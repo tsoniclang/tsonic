@@ -1,0 +1,74 @@
+{
+  "rule": "JS 3 §§7–8. End owners once on the chosen exit",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "events.mjs": "\n        export const log = [];\n        export function note(code) { log.push(code); }\n    ",
+    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }), { code: native({ escapes: \"no\" }) });\nexport declare function note(code: int32): void;\n",
+    "main.ts": "import { note } from \"./events.js\";\n\n    class Token {\n        id: int32;\n        constructor(id: int32) { this.id = id; }\n        @drop release(this: mut<Token>): void { note(this.id); }\n    }\n    function fail(d: int32): int32 { return 1 / d; }\n\n        export function scopes(stop: boolean): void {\n            const outer = new Token(1);\n            {\n                const inner = new Token(2);\n                if (stop) return;\n            }\n            note(3);\n        }\n        export function loop(): void {\n            const outer = new Token(0);\n            for (let i: int32 = 1; i < 5; i += 1) {\n                const local = new Token(i);\n                if (i === 1) continue;\n                if (i === 3) break;\n                note(4);\n            }\n            note(5);\n        }\n        export function overwrite(transfer: boolean): void {\n            let first = new Token(1);\n            first = new Token(2);\n            if (transfer) take(move(first));\n            note(3);\n        }\n        function take(token: owned<Token>): void { note(4); }\n",
+    "run1.mjs": "\n        import assert from \"node:assert/strict\";\n        import { log } from \"./events.mjs\";\n        import * as api from \"./out/@entry\";\n        assert.deepEqual(log, []);\n        function events(...expected) { assert.deepEqual(log.splice(0), expected); }\n        \n        api.scopes(false); events(2, 3, 1);\n        api.scopes(true); events(2, 1);\n        api.loop(); events(1, 4, 2, 3, 5, 0);\n        api.overwrite(false); events(1, 3, 2);\n        api.overwrite(true); events(1, 4, 2, 3);\n    \n        assert.deepEqual(log, []);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"scopes\",\"loop\",\"overwrite\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "scopes",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "loop",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "overwrite",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": [
+        {
+          "id": "project/events.ts#note",
+          "name": "note",
+          "specifier": "../events.mjs"
+        }
+      ]
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

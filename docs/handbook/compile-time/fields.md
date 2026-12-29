@@ -9,6 +9,10 @@ spec: ["lld/22-ast.md", "lld/20-records-and-patterns.md", "lld/13-modules.md"]
 Each `FieldAst` has a `name` and a `type`. The fields of a record come in Unicode scalar order by name. Fields of a class keep their declaration order.
 
 ```ts {file="headings.ts" call='headings()' gives='"code, price / price, code"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeAst, RecordType, ClassType } from "common:ast";
+
 type Row = { price: int32, code: string };
 
 class Product {
@@ -26,7 +30,7 @@ function names(type: TypeAst): string {
     }
     let list: string[] = [];
     for (const field of type.fields) {
-        list.add(field.name);
+        list.push(field.name);
     }
     return list.join(", ");
 }
@@ -43,6 +47,10 @@ The field name is text. It cannot read a value by name at run time. For an opera
 A class description marks the presence of private fields with `hidden`. It never exposes their names. The flags `drop` and `finish` indicate cleanup and completion methods. Static functions and class constants are absent.
 
 ```ts {file="private.ts" call='visible()' gives='"1 public, hidden true"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeAst, ClassType } from "common:ast";
+
 class Badge {
     code: string;
     private pin: int32;
@@ -56,7 +64,7 @@ function summary(type: TypeAst): string {
     if (!is<ClassType>(type)) {
         throw new Error("Expected a class");
     }
-    return `${type.fields.count} public, hidden ${type.hidden}`;
+    return `${type.fields.len()} public, hidden ${type.hidden}`;
 }
 
 export function visible(): string {
@@ -69,6 +77,10 @@ export function visible(): string {
 The `construction` field can hold a `ConstructorAst`. A public constructor qualifies when each input matches one public field by name and type, uses that field once and needs no `mut` access.
 
 ```ts {file="constructor.ts" call='plan()' gives='"2 inputs, 1 missing"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeAst, ClassType, ConstructorAst } from "common:ast";
+
 class Booking {
     name: string;
     seat: int32;
@@ -88,7 +100,7 @@ function summary(type: TypeAst): string {
         throw new Error("No unique constructor");
     }
     const plan: borrow<ConstructorAst> = type.construction;
-    return `${plan.inputs.count} inputs, ${plan.missing.count} missing`;
+    return `${plan.inputs.len()} inputs, ${plan.missing.len()} missing`;
 }
 
 export function plan(): string {
@@ -103,6 +115,10 @@ The local `plan` borrows the constructor description. The missing field is `paid
 Each `InputAst` gives a name, a type reference and the flags `owned` and `rest`. A remaining input uses the collection type. Pass its value with a spread when building a call.
 
 ```ts {file="inputs.ts" call='details()' gives='"items true false"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeAst, ClassType, InputAst } from "common:ast";
+
 class Cart {
     items: string[];
     constructor(items: owned<string[]>) { this.items = move(items); }
@@ -131,6 +147,10 @@ With several eligible constructors, the one with the most matching fields wins. 
 Two references can lead to the same type. Compare them with `same`. When following a recursive class through a list, keep track of the references already visited to stop the walk.
 
 ```ts {file="same.ts" call='sameUnits()' gives='true'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeAst, RecordType } from "common:ast";
+
 type Minutes = int32;
 type Journey = { walk: Minutes, ride: int32 };
 
@@ -151,6 +171,10 @@ export function sameUnits(): boolean {
 A report needs one heading for each basic field. Pass a prefix down to the next record. This example deliberately stops with an error at a list or class because it has no rule for flattening those values.
 
 ```ts {file="report.ts" call='report()' gives='"buyer.city, buyer.name, cents"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeAst, BasicType, RecordType } from "common:ast";
+
 type Address = { name: string, city: string };
 type Sale = { cents: int32, buyer: Address };
 
@@ -165,11 +189,11 @@ function headings(type: TypeAst, prefix: string): string[] {
         if (is<RecordType>(child)) {
             const nested = headings(child, path + ".");
             for (const name of nested) {
-                names.add(name);
+                names.push(name);
             }
         } else {
             if (is<BasicType>(child)) {
-                names.add(path);
+                names.push(path);
             } else {
                 throw new Error("Use a basic field or a nested record");
             }

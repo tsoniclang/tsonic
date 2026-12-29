@@ -1,0 +1,122 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "mutexes guard transferable state, atomic fields share",
+      "cases": [
+        {
+          "name": "mutexes-guard-transferable",
+          "accepted": true
+        },
+        {
+          "name": "share-a-guard-and-an-atomic",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Shared<Task<int32>> fails the send bound",
+      "cases": [
+        {
+          "name": "shared-task-int32-fails-send",
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "Arc<Task<int32>>",
+              "start": 387,
+              "end": 403,
+              "related": [
+                {
+                  "at": "T extends Send",
+                  "start": 267,
+                  "end": 281
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Shared<Task<int32>> fails the share bound",
+      "cases": [
+        {
+          "name": "shared-task-int32-fails-share",
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "Arc<Task<int32>>",
+              "start": 388,
+              "end": 404,
+              "related": [
+                {
+                  "at": "T extends Sync",
+                  "start": 315,
+                  "end": 329
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Mutex<View> fails the send bound",
+      "cases": [
+        {
+          "name": "mutex-view-fails-send-bound",
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "Mutex<View>",
+              "start": 386,
+              "end": 397,
+              "related": [
+                {
+                  "at": "T extends Send",
+                  "start": 271,
+                  "end": 285
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Mutex<View> fails the share bound",
+      "cases": [
+        {
+          "name": "mutex-view-fails-share-bound",
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "Mutex<View>",
+              "start": 387,
+              "end": 398,
+              "related": [
+                {
+                  "at": "T extends Sync",
+                  "start": 319,
+                  "end": 333
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

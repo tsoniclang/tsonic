@@ -3,6 +3,7 @@
 // common. It knows the part of the language that the programs of this folder use, and throws for everything else. It does not
 // check anything: the program has to be a right one.
 import ts from "typescript";
+import { releaseOrder } from "../../support/owners.mjs";
 
 export const K = ts.SyntaxKind;
 
@@ -20,10 +21,8 @@ export class Loan {
 }
 
 export class Instance { constructor(type) { this.type = type; this.fields = new Map(); } }
-class Shared { constructor(cell) { this.cell = cell; } }
-class Atomic { constructor(number) { this.number = number; } }
+class Word { constructor(number) { this.number = number; } }
 export class List { constructor(items) { this.items = items; } }
-class Entries { constructor() { this.items = new Map(); } }
 class Parts { constructor(fields) { this.fields = fields; } }
 class Closure { constructor(node, scope, taken) { this.node = node; this.scope = scope; this.taken = taken; } }
 class Failure { constructor(text) { this.text = text; } }
@@ -53,11 +52,13 @@ export class Machine {
         this.file = ts.createSourceFile("program.ts", text, ts.ScriptTarget.Latest, true);
         this.root = new Scope(null);
         this.rounds = 0;
+        this.events = [];
         this.classes = new Map();
         for (const row of this.file.statements) {
             if (ts.isFunctionDeclaration(row)) this.root.lend(row.name.text, new Slot(new Closure(row, this.root, []), false));
             else if (ts.isClassDeclaration(row)) this.classes.set(row.name.text, row);
             else if (ts.isImportDeclaration(row) && row.getText() === 'import { started } from "./boundary";') this.started = true;
+            else if (ts.isImportDeclaration(row) && (row.moduleSpecifier.text.startsWith("lang:") || row.moduleSpecifier.text === "./boundary")) continue;
             else if (!ts.isTypeAliasDeclaration(row)) this.unknown(row);
         }
     }
@@ -77,7 +78,7 @@ export class Machine {
     }
 
     *empty(slot) { if (slot.owns && slot.full) yield* this.release(slot.take()); }
-    *drop(slots) { yield* this.all([...slots].reverse().map(slot => () => this.empty(slot))); }
+    *drop(slots) { yield* this.all(releaseOrder([...slots]).map(slot => () => this.empty(slot))); }
 
     *release(value) {
         if (value instanceof Instance && value.fields.size < value.type.members.filter(ts.isPropertyDeclaration).length) {
@@ -89,15 +90,8 @@ export class Machine {
                 () => hook === undefined ? this.nothing() : this.enter(hook, this.root, [], new Slot(value, false)),
                 () => this.drop(this.declared(value)),
             ]);
-        } else if (value instanceof Shared) {
-            value.cell.count -= 1;
-            if (value.cell.count === 0) yield* this.empty(value.cell.slot);
         } else if (value instanceof List) yield* this.drop(value.items.splice(0));
-        else if (value instanceof Entries) {
-            const items = [...value.items.values()];
-            value.items.clear();
-            yield* this.drop(items);
-        } else if (value instanceof Fields) yield* this.drop(this.declared(value.object));
+        else if (value instanceof Fields) yield* this.drop(this.declared(value.object));
         else if (value instanceof Parts) yield* this.drop(value.fields.values());
         else if (value instanceof Closure) yield* this.drop(value.taken);
         else if (value instanceof Running) yield* this.close(value);
@@ -322,6 +316,7 @@ export class Machine {
     }
 
     *advance(sequence) {
+        if (sequence instanceof List) return sequence.items.shift() ?? null;
         const item = this.step(sequence);
         if (sequence.state === "failed") throw new Thrown(sequence.error);
         return sequence.state === "ended" ? null : item;
@@ -377,8 +372,8 @@ export class Machine {
         if (ts.isElementAccessExpression(node)) {
             const { value } = yield* this.expression(node.expression, scope, held);
             const key = (yield* this.expression(node.argumentExpression, scope, held)).value;
-            const slot = value instanceof Entries ? value.items.get(key) : value.items[key];
-            if (slot === undefined) throw new Thrown(new Failure(value instanceof Entries ? "The key is not in the map" : "The index is out of range"));
+            const slot = value.items[key];
+            if (slot === undefined) throw new Thrown(new Failure("The index is out of range"));
             return slot;
         }
         if (ts.isBinaryExpression(node)) return yield* this.binary(node, scope, held);
@@ -410,7 +405,6 @@ export class Machine {
     member(value, name, held) {
         if (value instanceof Instance || value instanceof Parts) return value.fields.get(name) ?? null;
         if (value instanceof Fields) return value.object.fields.get(name) ?? null;
-        if (value instanceof Shared && name === "value") return value.cell.slot;
         if (value instanceof Failure && name === "message") return this.made(value.text, held);
         return null;
     }
@@ -479,9 +473,6 @@ export class Machine {
     *build(node, scope, held) {
         const name = node.expression.text, inputs = yield* this.inputs(node.arguments, scope, held);
         if (name === "Error") return new Failure(inputs[0].value);
-        if (name === "Shared") return new Shared({ count: 1, slot: inputs[0] });
-        if (name === "Atomic") return new Atomic(inputs[0].value);
-        if (name === "Map") return new Entries();
         const type = this.classes.get(name) ?? this.unknown(node), object = new Instance(type);
         const body = type.members.find(ts.isConstructorDeclaration);
         if (body === undefined) return object;
@@ -519,11 +510,18 @@ export class Machine {
                 return items;
             }
             if (callee.text === "comptime") return yield* this.expression(input, scope, held);
-            if (callee.text === "copy") {
-                const { value } = yield* this.expression(input, scope, held);
-                if (!(value instanceof Shared)) return this.made(value, held);
-                value.cell.count += 1;
-                return this.made(new Shared(value.cell), held);
+            if (callee.text === "record") {
+                this.events.push(new Slot((yield* this.expression(input, scope, held)).value, true));
+                return this.made(null, held);
+            }
+            if (callee.text === "notes") return this.made(new List(this.events.splice(0)), held);
+            if (callee.text === "init") return this.made(new Word((yield* this.expression(input, scope, held)).value), held);
+            if (callee.text === "load" || callee.text === "store") {
+                const word = (yield* this.expression(input, scope, held)).value;
+                if (!(word instanceof Word)) this.unknown(node);
+                if (callee.text === "load") return this.made(word.number, held);
+                word.number = (yield* this.expression(node.arguments[1], scope, held)).value;
+                return this.made(null, held);
             }
             if (callee.text !== "move") this.unknown(node);
             if (ts.isArrowFunction(input)) return this.made(this.capture(input, scope), held);
@@ -533,15 +531,27 @@ export class Machine {
         if (ts.isPropertyAccessExpression(callee)) {
             const receiver = yield* this.expression(callee.expression, scope, held), name = callee.name.text;
             const { value } = receiver;
+            // The generated views contain only read grants. A clone keeps those grants.
+            if (name === "clone") {
+                if (typeof value === "number") return this.made(value, held);
+                if (!(value instanceof Instance)) this.unknown(node);
+                const copy = new Instance(value.type);
+                for (const [key, field] of value.fields) {
+                    if (field.owns || !field.full) this.unknown(node);
+                    copy.fields.set(key, new Slot(field.value, false));
+                }
+                return this.made(copy, held);
+            }
             if (value instanceof Instance) {
                 const method = value.type.members.find(row => ts.isMethodDeclaration(row) && row.name.text === name) ?? this.unknown(node);
                 const self = method.parameters.find(row => row.name.text === "this"), ends = isOwned(self?.type);
                 const inputs = yield* this.inputs(node.arguments, scope, held);
                 const slot = ends ? this.consume(receiver, held) : new Slot(value, false);
-                return this.made((yield* this.enter(method, this.root, inputs, slot)).take(), held);
+                const returned = yield* this.enter(method, this.root, inputs, slot);
+                return lends(method.type) ? returned : this.made(returned.take(), held);
             }
             const inputs = yield* this.inputs(node.arguments, scope, held);
-            const result = yield* this.library(value, name, inputs) ?? this.unknown(node);
+            const result = yield* (this.library(value, name, inputs) ?? this.unknown(node));
             return this.made(result, held);
         }
         const { value } = yield* this.expression(callee, scope, held);
@@ -552,25 +562,14 @@ export class Machine {
 
     library(value, name, inputs) {
         const machine = this;
-        if (value instanceof Atomic && name === "load") return function* () { return value.number; }();
-        if (value instanceof Atomic && name === "store") return function* () { value.number = inputs[0].value; return null; }();
-        if (value instanceof List && name === "add") return function* () { value.items.push(inputs[0]); return null; }();
+        if (value instanceof List && name === "push") return function* () { value.items.push(inputs[0]); return null; }();
+        if (value instanceof List && name === "len") return function* () { return value.items.length; }();
+        if (value instanceof List && name === "remove") return function* () {
+            const [item] = value.items.splice(inputs[0].value, 1);
+            if (!item) throw new Thrown(new Failure("The index is out of range"));
+            return item.take();
+        }();
         if (value instanceof List && name === "clear") return function* () { yield* machine.release(value); return null; }();
-        if (value instanceof Entries && name === "remove") {
-            return function* () {
-                const slot = value.items.get(inputs[0].value);
-                value.items.delete(inputs[0].value);
-                return slot === undefined ? null : slot.take();
-            }();
-        }
-        if (value instanceof Entries && name === "set") {
-            return function* () {
-                const old = value.items.get(inputs[0].value);
-                value.items.set(inputs[0].value, inputs[1]);
-                if (old !== undefined) yield* machine.empty(old);
-                return null;
-            }();
-        }
         return null;
     }
 

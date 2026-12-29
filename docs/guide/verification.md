@@ -18,39 +18,36 @@ This page lists the checks and what each of them can show. The [design of the ca
 | `test/escapes` | generated programs and their controls for loans, transfers, failures and cleanup |
 | `test/evaluate` | the interpreter: numbers, places, releases, failures |
 | `test/project`, `test/public` | input of a project, the interface for JavaScript, the package without this repository |
-| `test/comparisons` | the parts of the comparison of whole projects |
+| `test/comparisons` | checks and measurements of whole projects |
 
-A case is a program and its outcome: accepted, refused with these codes at these places, or stopped by a limit. The corpus runs with any compiler that has one of the two interfaces:
+Each case specifies whether the compiler must accept the program, refuse it at particular locations or stop at a limit. Run the corpus with the compiler in `dist`.
 
 ```sh
-node test/cases/run.mjs current                 # the compiler in dist
-node test/cases/run.mjs released PACKAGE        # 0.2.0 in the folder PACKAGE
+node test/cases/run.mjs current
 ```
-
-`test/cases/comparison/intended.mjs` names the cases for which 0.2.0 has another outcome, each with its reason.
 
 ## Checks with a backend
 
 The tests of [`tsonic-js`](https://github.com/tsoniclang/tsonic-js) take the same corpus, emit every accepted case that has calls, and run the calls in Node. They also run programs with workers, locks, tasks and external functions.
 
-The comparison of whole projects checks, emits and runs each project with two compilers and compares outcome, findings, output and errors:
+The project runner checks each case against its own expectations. For an executable project it also runs the clients and checks their answers.
 
 ```sh
-node test/comparisons/run.mjs compare RELEASED CURRENT
+node test/comparisons/run.mjs check CURRENT
 node test/comparisons/run.mjs time CURRENT
 node test/comparisons/run.mjs scale CURRENT
 ```
 
-`RELEASED` is the folder of the package 0.2.0, `CURRENT` the folder of a backend after its build. The projects are the corpus, recorded programs, the samples of the handbook, and the compiler itself.
+`CURRENT` names the built JavaScript backend. The projects are the corpus, 1,000 generated closure programs, the example under `docs/examples` and the compilers themselves. The JavaScript target checks its own recorded programs. The handbook has a separate runner.
 
 ### Optional projects
 
 Select one or more of these groups by name. Running the command without names leaves them out, as does `npm test`.
 
 ```sh
-node test/comparisons/run.mjs compare RELEASED CURRENT variants budgets
-node test/comparisons/run.mjs compare RELEASED CURRENT interactions libraries
-node test/comparisons/run.mjs compare RELEASED CURRENT libraries/ms
+node test/comparisons/run.mjs check CURRENT variants budgets
+node test/comparisons/run.mjs check CURRENT interactions libraries
+node test/comparisons/run.mjs check CURRENT libraries/ms
 ```
 
 - `variants` adds Unicode text and a CRLF before the source or changes the order of the modules. Each diagnostic must still point to the same text. The client calls the emitted functions with the original arguments.
@@ -58,7 +55,7 @@ node test/comparisons/run.mjs compare RELEASED CURRENT libraries/ms
 - `interactions` compares equivalent callback types, compile-time and ordinary calls, ways of handling absence and generic re-exports. It also checks restoring a moved field across a branch.
 - `libraries` runs [nine bounded adaptations](../../test/comparisons/libraries/README.md). The results of the original packages were recorded once. Checking the examples and the larger domains works offline.
 
-The present compiler must also meet the written expectations. A wrong result shared by both compilers fails the comparison.
+A missing client result or a difference from the written expectation fails the check.
 
 ## The compiler as its own input
 

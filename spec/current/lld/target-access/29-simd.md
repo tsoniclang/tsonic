@@ -8,9 +8,9 @@ See [target coverage](../../../../docs/handbook/reference/targets.md#which-featu
 
 Import `Vector` and `Mask` from `@tsonic/simd`. The package is an ordinary
 Tsonic library. It uses no new language syntax. The package has no GPU
-or MAX dependency. The module `gpu:core` exports these same declarations.
+or MAX dependency. The kernel and host use the same declaration.
 A caller can pass a CPU vector to a GPU buffer without a conversion.
-Both types implement `Plain` and `ImplicitlyCopyable`.
+Both types implement `Plain` and `Copy`.
 
 `Vector<T, N>` has a numeric element type and a `comptime<uint32>` length.
 The ordinary rules for a fixed array of that length apply. Constructors
@@ -98,7 +98,7 @@ chooses it for the target when it builds the generated program.
 The package sources in `libs/simd` own the contract. The root exports
 the two types and the whole-number operations from `src/whole.ts`. The implementation in `src/vector.ts` owns the checks and
 the order of the reductions. The private `Packed` value and operations
-have one description in `src/vector.rules.json`. They receive a checked
+carry their `native` contracts in `src/vector.ts`. They receive a checked
 range, never replace a slice and never keep an input.
 
 The private operations `within`, `masked` and `Packed.ordered`

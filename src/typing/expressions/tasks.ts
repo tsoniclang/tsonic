@@ -1,3 +1,4 @@
+import type { Primitive } from "../../names/declarations/standard.js";
 import type { Apply } from "../calls/application.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
@@ -115,10 +116,26 @@ export class Method implements ImplicitlyCopyable {
     readonly callee: NodeId;
     readonly name: NodeId;
 
-    constructor(invocation: Invocation, callee: NodeId, name: NodeId) {
+    readonly preview: NodeId | null;
+
+    constructor(invocation: Invocation, callee: NodeId, name: NodeId, preview: NodeId | null) {
+        this.preview = preview;
         this.invocation = invocation;
         this.callee = callee;
         this.name = name;
+    }
+}
+
+// Overloads may have different receiver modes. Keep only the mode of the winner.
+export class ReceiverChoice implements ImplicitlyCopyable {
+    readonly method: Method;
+    readonly receiver: NodeId;
+    readonly extension: boolean;
+
+    constructor(method: Method, receiver: NodeId, extension: boolean) {
+        this.method = method;
+        this.receiver = receiver;
+        this.extension = extension;
     }
 }
 
@@ -133,14 +150,16 @@ export class Through implements ImplicitlyCopyable {
     }
 }
 
-// `replace(place, value)` whose place comes first. `type` is the written type argument, or null.
-export class Replacing implements ImplicitlyCopyable {
+// Infer the element from the first input. A null primitive denotes whole-place replacement.
+export class FirstInput implements ImplicitlyCopyable {
     readonly invocation: Invocation;
     readonly type: TypeId | null;
+    readonly primitive: Primitive | null;
 
-    constructor(invocation: Invocation, type: TypeId | null) {
+    constructor(invocation: Invocation, type: TypeId | null, primitive: Primitive | null) {
         this.invocation = invocation;
         this.type = type;
+        this.primitive = primitive;
     }
 }
 
@@ -261,7 +280,10 @@ export class Selector implements ImplicitlyCopyable {
     readonly request: Request;
     readonly index: NodeId;
 
-    constructor(request: Request, index: NodeId) {
+    readonly trusted: boolean;
+
+    constructor(request: Request, index: NodeId, trusted: boolean) {
+        this.trusted = trusted;
         this.request = request;
         this.index = index;
     }
@@ -298,4 +320,4 @@ export class Gathered implements ImplicitlyCopyable {
     }
 }
 
-export type Task = Ready | Contest | Sources | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | Replacing | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
+export type Task = Ready | Contest | Sources | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | FirstInput | ReceiverChoice | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;

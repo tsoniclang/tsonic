@@ -1,7 +1,0 @@
-export declare function tied(): void;
-function send<T extends Sendable>(x: T): void {}
-function a(): void { tied(); }
-function b(): void { tied(); }
-class A { go(): void { a(); } second(): void { tied(); } }
-export function go(x: A): void { send(x); }
-export function main(): void {}

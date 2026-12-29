@@ -1,0 +1,119 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A helper gives the same result before and during execution.",
+      "cases": [
+        {
+          "name": "clear-nonempty-map",
+          "library": true,
+          "accepted": [
+            "run",
+            "direct"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "ac:2:2 c4 a5"
+            },
+            {
+              "call": "direct",
+              "gives": "ac:2:2 c4 a5"
+            }
+          ]
+        },
+        {
+          "name": "count-of-empty-map-constant",
+          "library": true,
+          "accepted": [
+            "run",
+            "direct"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            },
+            {
+              "call": "direct",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "pattern-in-union",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "described-fields",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A description gives the written members. A stored value retains its selected member and its independent copies.",
+      "cases": [
+        {
+          "name": "described-constructor",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "2:a:b"
+            }
+          ]
+        },
+        {
+          "name": "described-union",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "described-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "string:int32"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "literal": "common:pattern"
+}

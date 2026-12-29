@@ -1,15 +1,15 @@
 import { type borrow, type ImplicitlyCopyable, is, move, Error, type mut, type uint32 } from "../../platform/core.js";
-import { ArrayType, TypeApplication, GroupedType, UnionType, FunctionType, TypeSequence } from "../../syntax/nodes/type-syntax.js";
+import { ArrayType, TypeApplication, GroupedType, QualifiedType, UnionType, FunctionType, TypeSequence } from "../../syntax/nodes/type-syntax.js";
 import { type Primitive, primitiveVoidType, primitiveBooleanType, primitiveStringType, primitiveNeverType,
-    primitiveNullType, primitiveUndefinedType, openExtent, StaticAtom } from "../../syntax/tokens/leaves.js";
+    primitiveNullType, openExtent, StaticAtom } from "../../syntax/tokens/leaves.js";
 import { routineMethod, routineRequirement, sequenceEntries, sequenceEntry, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
 import { Parameter, Routine } from "../../syntax/nodes/declaration.js";
 import { parameters as inputRange } from "../../names/bindings/inputs.js";
 import { type TypeId, type TypeRow, mutablePassing, ownedPassing, readPassing, type PassingMode,
     ParameterList, type TypeList } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
-import { issueAST05, issueKIND01, issueSUSPEND01 } from "../../diagnostics/codes.js";
-import { kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindList, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../../types/domains/domains.js";
+import { issueAST05, issueBOUND01, issueKIND01, issueSIG08, issueSUSPEND01 } from "../../diagnostics/codes.js";
+import { kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindSequence, kindSlice, kindString, kindTask, kindUInt32, kindVoid } from "../../types/domains/domains.js";
 import { conventionRoot, LoanPositions, CallableOrigins, resultBinding } from "./origins.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
@@ -228,6 +228,32 @@ export class TypeReader {
         this.requirements = requirements;
     }
 
+    private qualified(node: NodeId, types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const syntax = this.bindings.syntax();
+        const base = this.annotations.get(syntax.child(node, 0));
+        if (base === null) return null;
+        const kind = types.kind(base);
+        if (!kind.same(kindInterface) && !kind.same(kindCallable)) {
+            reports.report(Finding.hinted(issueBOUND01, syntax.span(node), null,
+                "Qualify an interface or function. Put parentheses around the function, as in (() => void) & Send."));
+            return null;
+        }
+        let sends = false;
+        let shares = false;
+        for (let i: uint32 = 1; i < syntax.childCount(node); i += 1) {
+            const part = syntax.child(node, i);
+            const role = this.bindings.coreType(part);
+            const capability = role === null ? null : role.threadRequirement();
+            if (capability === null) {
+                reports.report(Finding.plain(issueBOUND01, syntax.span(part), null));
+                return null;
+            }
+            if (capability.send) sends = true;
+            else shares = true;
+        }
+        return types.qualify(base, sends, shares, false);
+    }
+
     private union(this: mut<TypeReader>, node: NodeId, types: mut<Types>, reports: mut<Reports>): TypeId | null {
         const syntax = this.bindings.syntax();
         const annotations: borrow<Annotations> = this.annotations;
@@ -274,7 +300,12 @@ export class TypeReader {
         for (let position: uint32 = 0; position < names.count; position += 1) {
             const field = syntax.child(syntax.child(node, types.layouts.sites.written(node, position)), 1);
             const type = annotations.get(field);
-            if (type === null || !this.requirements.value(types, type, inputPosition, reports, syntax.span(field))) return null;
+            if (type === null) return null;
+            if (annotations.loans.access(field).mutable() || types.kind(type).same(kindSlice)) {
+                reports.report(Finding.plain(issueSIG08, syntax.span(field), null));
+                return null;
+            }
+            if (!this.requirements.value(types, type, inputPosition, reports, syntax.span(field))) return null;
             this.items.append(type);
         }
         return types.recordOf(names, this.items);
@@ -288,7 +319,7 @@ export class TypeReader {
             if (kind.same(primitiveBooleanType)) return types.primitive(kindBoolean);
             if (kind.same(primitiveStringType)) return types.primitive(kindString);
             if (kind.same(primitiveNeverType)) return types.primitive(kindNever);
-            if (kind.same(primitiveNullType) || kind.same(primitiveUndefinedType)) return types.primitive(kindAbsence);
+            if (kind.same(primitiveNullType)) return types.primitive(kindAbsence);
         }
         if (is<GroupedType>(kind)) return this.annotations.get(kind.inner.of(node));
         if (is<Parameter>(kind) && kind.annotation !== null) {
@@ -306,6 +337,7 @@ export class TypeReader {
             return type;
         }
         if (is<FunctionType>(kind)) return callable(this.bindings, new CallableSite(node, null), types, this.annotations, reports);
+        if (is<QualifiedType>(kind)) return this.qualified(node, types, reports);
         if (is<UnionType>(kind)) return this.union(node, types, reports);
         if (is<ArrayType>(kind)) return this.array(node, kind, types, reports);
         if (is<TypeSequence>(kind) && kind.role.same(sequenceRecord)) return this.record(node, types, reports);

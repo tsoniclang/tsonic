@@ -1,13 +1,13 @@
-class Leaf implements ImplicitlyCopyable {
+class Leaf implements Copy {
     v: int32;
     constructor(v: int32) { this.v = v; }
 }
-class Wrap0 implements ImplicitlyCopyable {
+class Wrap0 implements Copy {
     left: Leaf | null;
     right: Leaf | null;
     constructor(v: int32) { this.left = new Leaf(v); this.right = null; }
 }
-class Wrap1 implements ImplicitlyCopyable {
+class Wrap1 implements Copy {
     left: Wrap0 | null;
     right: Wrap0 | null;
     constructor(v: int32) { this.left = new Wrap0(v); this.right = null; }

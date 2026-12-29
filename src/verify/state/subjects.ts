@@ -5,7 +5,7 @@ import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Origin } from "../../core/storage/origin.js";
-import { FieldStep, type Place, type PlaceId, type Step } from "../../core/storage/place.js";
+import { ArmStep, FieldStep, type Place, type PlaceId, type Step } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
@@ -229,6 +229,18 @@ export class Subjects {
             if (is<SlotSubject>(row)) return row.slot;
             at = is<FieldSubject>(row) ? row.object : row.first;
         }
+    }
+
+    // Whether the place is a union with a state, seen as one of its arms.
+    payload(id: PlaceId): boolean {
+        const steps = this.body.rows.places.at(id).steps;
+        let arm = false;
+        for (let position: uint32 = 0; position < steps.count; position += 1) {
+            const step: Step = this.body.rows.steps.at(this.body.rows.pool.at(steps, position));
+            if (is<ArmStep>(step)) arm = true;
+            else if (arm || !is<FieldStep>(step)) return false;
+        }
+        return arm;
     }
 
     // Null for a constant of a module, which is always there.

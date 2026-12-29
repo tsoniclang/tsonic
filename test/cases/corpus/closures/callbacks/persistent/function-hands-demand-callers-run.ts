@@ -1,4 +1,4 @@
-class V implements Copyable {
+class V implements Clone {
   v: borrow<int32, x>;
   constructor(x: int32) {
     this.v = x;

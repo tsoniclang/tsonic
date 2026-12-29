@@ -1,12 +1,15 @@
 import { readFile } from "node:fs/promises";
-import { projectOfCommand } from "./command.mjs";
+import { projectOf } from "../cases/read.mjs";
 
 const root = new URL("../../", import.meta.url);
 const textOf = path => readFile(new URL(path, root), "utf8");
 
 async function example() {
-    const files = { "main.ts": await textOf("docs/examples/main.ts"), "tick.ts": await textOf("docs/examples/tick.ts") };
-    return { ...projectOfCommand(["--out", "out", "--app", "main.ts", "tick.ts"], files), files, runs: [{ arguments: ["out/start.mjs"] }] };
+    const modules = await Promise.all(["main.ts", "tick.ts"].map(async module => ({
+        instance: "app", module, text: await textOf("docs/examples/" + module),
+    })));
+    const project = projectOf({ modules, roots: [["app", "main.ts"]] });
+    return { ...project, exports: [], worker: false, providers: [], files: {}, runs: [{ arguments: ["out/start.mjs"] }] };
 }
 
 export function samples() {

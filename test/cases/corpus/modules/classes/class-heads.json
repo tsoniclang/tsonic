@@ -10,89 +10,89 @@
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle" } }] }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats" }
         },
-        {
+          {
           "name": "owner-that-is-copied", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
-            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "owner", "release": "platform" } }]
+            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "owner", "release": "platform" } }]
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats" }
         },
-        {
+          {
           "name": "handle-with-a-release",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
-            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle", "release": "platform" } }]
+            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle", "release": "platform" } }]
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats" }
         },
-        {
+          {
           "name": "no-category", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
-          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": {} }] }],
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": {} }] }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats" }
         },
-        {
+          {
           "name": "no-statement", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
-          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": {} }] }],
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": {} }] }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats" }
         },
-        {
+          {
           "name": "handle-with-a-field", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
-          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.x", "text": "x: int32;" }], "facts": { "category": "handle" } }] }],
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.x", "text": "x: int32;" }], "facts": { "category": "handle" } }] }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats" }
         },
-        {
+          {
           "name": "value-with-identity", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
-          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.x", "text": "x: int32;" }], "facts": { "category": "value", "identity": true } }] }],
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.x", "text": "x: int32;" }], "facts": { "category": "value", "identity": true } }] }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats" }
         },
-        {
+          {
           "name": "statement-of-a-function",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
-            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle", "fails": false } }]
+            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "facts": { "category": "handle", "fails": false } }]
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats" }
         },
-        {
+          {
           "name": "value-with-a-list", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
-          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.x", "text": "x: () => void;" }], "facts": { "category": "value" } }] }],
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.x", "text": "x: () => void;" }], "facts": { "category": "value" } }] }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "S.x" }
         },
-        {
+          {
           "name": "method-with-a-statement-of-a-class",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
-            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "identity": true } }], "facts": { "category": "handle" } }]
+            "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.size", "text": "size(): float64;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "identity": true } }], "facts": { "category": "handle" } }]
           }],
           "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "S.size" }
         },
-        {
+          {
           "name": "value", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
-          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.x", "text": "x: int32;" }, { "id": "S.y", "text": "y: string | null;" }], "facts": { "category": "value" } }] }],
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.x", "text": "x: int32;" }, { "id": "S.y", "text": "y: string | null;" }], "facts": { "category": "value" } }] }],
           "accepted": true
         },
-        {
+          {
           "name": "a-value-has-the-stated-fields",
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{
             "instance": "sys", "module": "files", "native": "Files", "content": "1",
             "items": [
-              { "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{ "id": "S.x", "text": "x: int32;" }, { "id": "S.y", "text": "y: string | null;" }], "facts": { "category": "value" } },
+              { "id": "Stats", "name": "Stats", "text": "export declare class Stats implements Copy", "members": [{ "id": "S.x", "text": "x: int32;" }, { "id": "S.y", "text": "y: string | null;" }], "facts": { "category": "value" } },
               { "name": "point", "id": "boundary#point", "text": "export declare function point(n: int32): Stats;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
             ]
           }],

@@ -6,9 +6,10 @@ const digits: string[16] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a
 // A text of JSON.
 export function quoted(text: string): string {
     let parts: string[] = [];
-    for (const code of text) {
-        if (code === "\"".code) parts.add("\\\"");
-        else if (code === "\\".code) parts.add("\\\\");
+    for (const character of text) {
+        const code = character.code;
+        if (code === char("\"").code) parts.add("\\\"");
+        else if (code === char("\\").code) parts.add("\\\\");
         else if (code >= 32) parts.add(string.fromCode(code) ?? "");
         else parts.add(`\\u00${code >= 16 ? "1" : "0"}${digits[code % 16]}`);
     }

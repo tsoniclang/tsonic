@@ -1,22 +1,23 @@
+import { kindNominal } from "../../types/domains/domains.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Call, EvaluationTarget, openTarget } from "../../core/operations/call.js";
-import { ClosureKey, type InstanceKey } from "../../core/storage/key.js";
+import { ClosureKey, type InstanceId, type InstanceKey } from "../../core/storage/key.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import { Begin } from "../../core/operations/build.js";
 import { isResult } from "../../core/storage/slot.js";
 import type { Body } from "../../core/bodies/body.js";
-import { Application, asyncSequenceForm, type BodyForm, Closure, constructorForm, Instance,
+import { Application, asyncSequenceForm, type BodyForm, Closure, ClosureSite, constructorForm, Instance,
     ordinaryForm, sequenceForm, taskForm, terminalForm } from "../../core/bodies/function.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { CallSignature, Definition, Input } from "../../core/storage/signature.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import { spelling, type DeclarationId } from "../../names/declarations/declaration.js";
+import { type Declaration, spelling, type DeclarationId } from "../../names/declarations/declaration.js";
 import { codeName } from "../../names/declarations/language.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import type { CallableHeader } from "../../signatures/types/publication.js";
+import { CallableHeader, ClassHeader } from "../../signatures/types/publication.js";
 import type { ModuleKey } from "../../source/project.js";
 import type { Arrows } from "../../lowering/expressions/closures.js";
 import { ComputedFunction } from "../../syntax/nodes/declaration.js";
@@ -25,6 +26,7 @@ import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-ro
 import type { Selected } from "../../typing/rows/targets.js";
 import { constructedType, selectedKey } from "../projection/applications.js";
 import { External, Overload } from "../rows/boundary.js";
+import { declarationForm, externalId } from "./layouts.js";
 import type { ProgramRows } from "../rows/program.js";
 
 
@@ -103,6 +105,23 @@ export function publish(bindings: Bindings, headers: Headers, target: Selected, 
     rows.instances.append(new Instance(source, application, form, contract, move(code)));
 }
 
+export function copyDefinition(bindings: Bindings, headers: Headers, key: InstanceKey, origin: Origin): Definition {
+    const owner = key.owner;
+    if (owner === null) throw new Error("Missing copy owner");
+    const types = headers.types();
+    const syntax = bindings.syntax();
+    const node = types.kind(owner).same(kindNominal) ? bindings.definition(types.nominalOwner(owner)) : origin.node;
+    const module = new Id<ModuleKey>(syntax.moduleOf(syntax.fileOf(node).position));
+    return new Definition(origin, module, "");
+}
+
+export function publishCopy(source: Definition, headers: Headers, header: CallableHeader,
+    code: owned<Verified>, rows: mut<ProgramRows>): void {
+    const contract = signature(headers, header.signature, code.body, ordinaryForm, rows);
+    const application = new Application(header.bodyResult, rows.pool.run(new IdList<TypeRow>()));
+    rows.instances.append(new Instance(source, application, ordinaryForm, contract, move(code)));
+}
+
 // The captures are not inputs of the signature. They belong to the value.
 export function publishClosure(headers: Headers, arrows: Arrows, code: owned<Verified>, rows: mut<ProgramRows>): void {
     const id = new Id<ClosureKey>(rows.closures.count());
@@ -111,7 +130,7 @@ export function publishClosure(headers: Headers, arrows: Arrows, code: owned<Ver
     const contract = signature(headers, row.type, code.body, form, rows);
     // The arrows follow their function.
     const owner = new Id<InstanceKey>(rows.instances.count() - 1);
-    rows.closures.append(new Closure(owner, new Origin(row.node, roleWritten), form, contract, move(code)));
+    rows.closures.append(new Closure(owner, new ClosureSite(new Origin(row.node, roleWritten), row.type), form, contract, move(code)));
 }
 
 // A declaration without a body, including an interface requirement.
@@ -128,14 +147,26 @@ export function declaredSignature(headers: Headers, type: TypeId, owner: TypeId 
     return new CallSignature(rows.pool.run(inputs), access !== null && owner !== null, result, mode, types.resultBindingId(type));
 }
 
-export function publishExternal(bindings: Bindings, headers: Headers, key: InstanceKey, header: CallableHeader,
-    rows: mut<ProgramRows>): void {
+// A nominal type has a declaration identity even when it needs no storage layout.
+export function publishClassForms(bindings: Bindings, headers: Headers, rows: mut<ProgramRows>): void {
+    for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+        const id = new Id<Declaration>(i);
+        const header = headers.at(id);
+        if (is<ClassHeader>(header)) declarationForm(bindings, id, header, rows);
+    }
+}
+
+export function publishExternal(bindings: Bindings, headers: Headers, target: Selected,
+    deviceBody: InstanceId | null, rows: mut<ProgramRows>): void {
+    const key = selectedKey(target, null);
+    const header = target.header;
     if (header.external === null) throw new Error("Missing contract of an external operation");
     const contract = declaredSignature(headers, header.signature, key.owner, header.receiver, rows);
-    const rules = headers.rules(header.external).copied();
+    const original = headers.rules(header.external);
+    const rules = original.linked(externalId(bindings, key.declaration()) ?? original.id);
     const application = applicationOf(headers, key, rows);
-    const declaringClass = bindings.parent(key.declaration);
-    rows.nativeArguments(headers.types(), key.declaration, key.actuals);
-    const overload = new Overload(declaringClass, bindings.overloadPosition(key.declaration));
-    rows.externals.append(new External(definition(bindings, key.declaration), overload, application, contract, move(rules)));
+    const declaringClass = bindings.parent(key.declaration());
+    rows.nativeArguments(headers.types(), key.declaration(), key.actuals);
+    const overload = new Overload(declaringClass, bindings.overloadPosition(key.declaration()), deviceBody);
+    rows.externals.append(new External(definition(bindings, key.declaration()), overload, application, contract, move(rules)));
 }

@@ -1,1 +1,1 @@
-function pair(left:int32,right:int32):void{}export function main():void{let value:int32=1;pair(copy(value),move(value));}
+function pair(left:int32,right:int32):void{}export function main():void{let value:int32=1;pair(value.clone(),move(value));}

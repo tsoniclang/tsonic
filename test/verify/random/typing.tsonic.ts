@@ -1,6 +1,6 @@
 import { Reports } from "../../../src/diagnostics/reports.js";
 import { Closure } from "../../../src/names/bindings/closure.js";
-import { type Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
+import { Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
 import type { InputBytes } from "../../../src/platform/input.js";
 import { resolveHeaders } from "../../../src/signatures/headers/headers.js";
@@ -66,7 +66,7 @@ function bindInput(progress: owned<Progress>): Input {
         progress.collection.admitted.paths, closure, move(items), reports);
     if (syntax === null) throw new Error("Discovery failed");
     const bindings = bindProject(move(syntax), closure, reports);
-    if (bindings === null) throw new Error("Binding failed");
+    if (!is<Bindings>(bindings)) throw new Error("Binding failed");
     return new Input(move(bindings), move(reports));
 }
 
@@ -190,20 +190,20 @@ import { Cleanup, FieldPart, Storage } from "../../../src/core/storage/layout.js
 
 import { matchesImplementation } from "../../../src/program/assembly/validation.js";
 
-// The project's countOfList has exactly the language routine's name and explicit first input.
+// A free function cannot replace a method of the same name and input type.
 export function explicitReceiver(program: Program): string {
     if (program.rows.deliveries.count() !== 1) return "delivery";
     const delivery = program.delivery(new Id<DeliveryKey>(0));
     const layout = program.interfaceLayout(delivery.seen);
-    if (layout === null || delivery.functions.count !== 2) return "indexed";
+    if (layout === null || delivery.functions.count !== 1) return "length";
     const count = program.rows.pool.at(delivery.functions, 0);
-    if (!matchesImplementation(program, layout, delivery.concrete, 0, count)) return "provided count";
+    if (!matchesImplementation(program, layout, delivery.concrete, 0, count)) return "method";
     for (let i: uint32 = 0; i < program.entries(); i += 1) {
         const entry = program.entry(i);
-        if (entry.name !== "countOfList") continue;
-        return matchesImplementation(program, layout, delivery.concrete, 0, entry.instance) ? "project count" : "ok";
+        if (entry.name !== "size") continue;
+        return matchesImplementation(program, layout, delivery.concrete, 0, entry.instance) ? "free function" : "ok";
     }
-    return "missing project count";
+    return "missing free function";
 }
 
 export function publishedDelivery(program: Program): string {

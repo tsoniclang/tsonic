@@ -49,37 +49,29 @@
           "libraries": [{ "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "g.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }] }],
           "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "left-out", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],
           "libraries": [{ "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "g.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }], "omitted": [{ "id": "g.other", "name": "other", "reason": "its result has no type" }] }],
-          "ambient": { "app": ["g"] }, "refused": [{ "code": "LINK10", "at": "other", "start": 36, "end": 41 }]
+          "ambient": { "app": ["g"] }, "refused": [{ "code": "LINK10", "at": "other", "start": 74, "end": 79 }]
         },
-        {
+          {
           "name": "left-out-and-not-used", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],
           "libraries": [{ "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "g.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }], "omitted": [{ "id": "g.other", "name": "other", "reason": "its result has no type" }] }],
           "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "left-out-in-one-of-two", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]],
           "libraries": [{ "instance": "lib", "module": "h", "native": "h", "content": "1", "items": [{ "id": "g.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }], "omitted": [{ "id": "h.now", "name": "now", "reason": "its result has no type" }] }],
           "ambient": { "app": ["g", "h"] },
-          "refused": [{ "code": "LINK02", "at": "now", "start": 36, "end": 39, "related": [{ "module": ["app", "tsonic.json"], "at": "\"h\"", "start": 5, "end": 8 }] }]
+          "refused": [{ "code": "LINK02", "at": "now", "start": 74, "end": 77, "related": [{ "module": ["app", "tsonic.json"], "at": "\"h\"", "start": 5, "end": 8 }] }]
         },
-        {
-          "name": "language-left-out", "library": true,
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
-          "maps": [["app", "g", ["lib", "g"]]],
-          "libraries": [{ "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "g.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }], "omitted": [{ "id": "g.Map", "name": "Map", "reason": "it is a type of the language" }] }],
-          "ambient": { "app": ["g"] },
-          "refused": [{ "code": "LINK02", "module": ["app", "tsonic.json"], "at": "\"g\"", "start": 1, "end": 4 }]
-        },
-        {
+          {
           "name": "call-ambient-size", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "g", ["lib", "g"]]],

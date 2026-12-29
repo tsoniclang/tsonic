@@ -104,6 +104,8 @@ Keep the same [ownership rules](../ownership/ownership.md) in the caller. After 
 Await the promise once to receive the result of a task or throw its error. An ordinary sequence already works with `for…of`. An async sequence works with `for await`.
 
 ```ts {file="items.ts" project="host" target="js"}
+import { Sequence, AsyncSequence } from "lang:sequences";
+
 export async function price(): Task<int32> { return 12; }
 
 export function* ids(): Sequence<int32> {
@@ -140,22 +142,24 @@ For a Node worker, enable `"worker": true` under `targets.js`. Load the same out
 
 A fixed-size value can contain numbers, booleans and null, including combinations in classes, unions and fixed arrays. A mutex holding text or a list stays local. Posting that mutex raises `DataCloneError`. Keep the handle to a posted mutex or atomic cell until every worker has ended.
 
-Posting a `Shared` handle transfers that owner if the post succeeds. Copy it first if the sender needs another owner. Each receiving worker must release its owner. Objects with identity, views, functions, interface values, tasks and sequences must remain local even when JavaScript appears to copy them.
+Keep `Rc` handles on their own thread. An `Arc` count alone cannot make a value portable through Node’s structured clone. Only post values supported by the worker binding. Objects with identity, views, functions, interface values, tasks and sequences must remain local even when JavaScript appears to copy them.
 
 ## Run one worker
 
 This program loads one module in the main thread and in a worker. The worker records a sale. After it exits, the main thread checks the same counter without relying on its JavaScript layout.
 
 ```ts {file="counter.ts" project="host" target="js"}
+import { Mutex } from "common:mutex";
+
 export function create(): Mutex<int32> { return new Mutex<int32>(0); }
 
 export function record(counter: Mutex<int32>): void {
-    using guard = counter.lock();
+    let guard = counter.lock();
     guard.value += 1;
 }
 
 export function read(counter: Mutex<int32>): int32 {
-    using guard = counter.lock();
+    let guard = counter.lock();
     return guard.value;
 }
 ```

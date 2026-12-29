@@ -1,1 +1,1 @@
-export function run(items: mut<int32[]>): void { for (const item of items) { if (item === 1) break; } items.add(1); }
+export function run(items: mut<int32[]>): void { for (const item of items) { if (item === 1) break; } items.push(1); }

@@ -77,7 +77,7 @@ export function address(): Delivery {
 
 ```errors
 return { street: "Market Road" };
-       ^ RECORD01 "gate" The fields of a literal are not those of the expected record. The finding names the field that is missing or too much.
+       ^ RECORD01 "gate" The record has a missing, extra or repeated field. To omit a field from an owned source, write const { extra, ...others } = move(a) and spread others.
 ```
 
 Write `null` when there is no gate number. An expected type also lets you start with an empty list and choose the type of a number. Here `2` fits in a `uint8`.
@@ -185,8 +185,8 @@ class Category {
 
 export function sections(): uint32 {
     let shop = new Category("Food");
-    shop.section.children.add(new Category("Fruit"));
-    return shop.section.children.count;
+    shop.section.children.push(new Category("Fruit"));
+    return shop.section.children.len();
 }
 ```
 
@@ -218,7 +218,7 @@ export function confirmation(): string {
         ]
     };
     const cents = amount(order);
-    const count = order.lines.count;
+    const count = order.lines.len();
     return `${order.customer}, ${count} lines, ${cents} cents`;
 }
 ```

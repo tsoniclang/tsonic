@@ -9,19 +9,19 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { Parameter } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { ForEach } from "../../syntax/nodes/statement.js";
-import { kindSequence, kindString, kindUInt32, insideAt, kindArray, kindMap, kindAsyncSequence, steps } from "../../types/domains/domains.js";
+import { kindSequence, kindString, kindChar, insideAt, kindArray, kindAsyncSequence, steps } from "../../types/domains/domains.js";
 import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { settled } from "../closures/callables.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "../rows/expressions.js";
 import { Destination, term } from "../places/findings.js";
-import { askedOf } from "../collections/indexed.js";
+import { cursorOf } from "../collections/cursor.js";
 import { Local, type LocalId } from "../rows/locals.js";
 import { Request } from "../choices/operands.js";
 import { leaves } from "../branches/releases.js";
 import { checkExpression } from "../expressions/spine.js";
-import { Asking, type Bound, Relaying } from "../rows/statements.js";
+import { CursorCalls, type Bound, Relaying } from "../rows/statements.js";
 import { refuse, suspension } from "../resources/suspension.js";
 import { Grant } from "../places/transfers.js";
 
@@ -55,7 +55,7 @@ export class Visited implements ImplicitlyCopyable {
             return null;
         }
         const start = rows.expressions.count();
-        const id = checkExpression(context, rows, new Request(data.source.of(node), null, false,false), reports);
+        const id = checkExpression(context, rows, new Request(data.source.of(node), null, false), reports);
         if (id === null) return null;
         const value: TypedExpression = rows.expressions.at(id);
         if (is<Faulty>(value.meaning)) return null;
@@ -79,13 +79,13 @@ export class Visited implements ImplicitlyCopyable {
         const grant = stepped ? Grant.binding(ownedPassing, value.type) : Grant.argument(readPassing, value.type, null);
         if (!grant.accepts(context, rows, value, reports)) return null;
         if (!stepped && !text && first === null) {
-            const asking = askedOf(context, rows, id, reports);
-            if (asking === null) return null;
+            const calls = cursorOf(context, rows, id, reports);
+            if (calls === null) return null;
             const holds = leaves(context, rows, start, null);
-            return new Visited(id, rows.expressions.at(asking.at).type, asking, data.item.of(node), holds);
+            return new Visited(id, calls.item, calls, data.item.of(node), holds);
         }
         const bound = stepped ? null : kind.same(kindArray) ? types.argument(value.type, 1) : value.type;
-        const element = text ? types.existingPrimitive(kindUInt32) : types.argument(value.type, 0);
+        const element = text ? types.existingPrimitive(kindChar) : types.argument(value.type, 0);
         const holds = leaves(context, rows, start, null);
         return new Visited(id, element, bound, data.item.of(node), holds);
     }
@@ -110,18 +110,12 @@ export class Visited implements ImplicitlyCopyable {
         const name = data.name.of(this.item);
         const bound = this.bound;
         // A character is a value of its own.
-        const lent = bound !== null && (is<Asking>(bound) || !context.headers.types().kind(bound).same(kindString));
+        const lent = is<CursorCalls>(bound) ? bound.lent : bound !== null && !context.headers.types().kind(bound).same(kindString);
         const content = lent ? readPassing : ownedPassing;
         const parts = hasParts(syntax, name);
         const text = parts ? null : spelling(syntax, name);
         const local = new Local(name, text, this.element, content, false);
-        const id = parts ? rows.locals.hide(local) : rows.locals.declare(this.item, local);
-        const types = context.headers.types();
-        // The item of a map is the key of an entry, and the value is a local next to it.
-        if (bound !== null && !is<Asking>(bound) && types.kind(bound).same(kindMap)) {
-            rows.locals.pair(id, new Local(name, text, types.argument(bound, 1), readPassing, false), null);
-        }
-        return id;
+        return parts ? rows.locals.hide(local) : rows.locals.declare(this.item, local);
     }
 }
 
@@ -133,7 +127,7 @@ export function relayed(context: mut<Context>, rows: mut<TypedRows>, source: Nod
     const header = context.headers.at(context.declaration);
     if (modifier === null || !modifier.yields() || !is<CallableHeader>(header)) throw new Error("Expected a generator");
     const own = context.headers.types().resultType(header.signature);
-    const id = checkExpression(context, rows, new Request(source, modifier.waits() ? null : own, false,false), reports);
+    const id = checkExpression(context, rows, new Request(source, modifier.waits() ? null : own, false), reports);
     if (id === null) return null;
     const value: TypedExpression = rows.expressions.at(id);
     const types = context.headers.types();

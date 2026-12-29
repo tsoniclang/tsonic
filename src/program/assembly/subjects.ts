@@ -1,3 +1,4 @@
+import { compact, written } from "../../names/bindings/selectors.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -6,6 +7,7 @@ import { issueATTR02 } from "../../diagnostics/codes.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
+import { parameters } from "../../names/bindings/inputs.js";
 import { bodyOf } from "../../names/bindings/locals.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import { DeclaredType } from "../../names/declarations/symbol.js";
@@ -17,7 +19,7 @@ import { attrClass, attrConstructor, attrField, attrFunction, attrMethod, attrPa
 import { Constructor, Contract, Field, ModuleConstant, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import { Arrow, Call, Construct } from "../../syntax/nodes/expression.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
-import { Identifier } from "../../syntax/nodes/production.js";
+import { externalClass, Identifier, TextLiteral } from "../../syntax/nodes/production.js";
 import { CaseTest, Local, Uninitialized } from "../../syntax/nodes/statement.js";
 import { TypeSequence } from "../../syntax/nodes/type-syntax.js";
 import { contractClass, contractInterface, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
@@ -32,8 +34,8 @@ export function subjectOf(bindings: Bindings, id: DeclarationId): AttributeSubje
     const origin = new Origin(site, roleWritten);
     if (!is<Identifier>(syntax.production(bindings.nameNode(id)))) return null;
     const label = spelling(syntax, bindings.nameNode(id));
-    if (is<Routine>(data) && data.body !== null) return new AttributeSubject(id, origin, attrFunction, label, null);
-    if (is<Contract>(data) && data.role.same(contractClass)) {
+    if (is<Routine>(data)) return new AttributeSubject(id, origin, attrFunction, label, null);
+    if (is<Contract>(data) && (data.role.same(contractClass) || data.role.same(contractInterface) || externalClass(data))) {
         return new AttributeSubject(id, new Origin(bindings.nameNode(id), roleWritten), attrClass, label, null);
     }
     if (is<TypeAlias>(data)) {
@@ -76,8 +78,9 @@ function classMember(bindings: Bindings, owner: string, id: DeclarationId): Name
 function entry(syntax: Syntax, subject: AttributeSubject, index: uint32): Named | null {
     const id = subject.origin.node;
     const data = syntax.production(id);
-    if (is<Routine>(data)) {
-        const param = syntax.child(id, data.parameters.inputs.first + index);
+    const inputs = parameters(syntax, id);
+    if (inputs !== null) {
+        const param = syntax.child(id, inputs.first + index);
         const item = syntax.production(param);
         if (!is<Parameter>(item) || !is<Identifier>(syntax.production(item.name.of(param)))) return null;
         const name = spelling(syntax, item.name.of(param));
@@ -118,7 +121,8 @@ function length(bindings: Bindings, subject: AttributeSubject): uint32 {
     const syntax = bindings.syntax();
     const data = syntax.production(site);
     if (is<Contract>(data)) return data.members.count;
-    if (is<Routine>(data)) return data.parameters.inputs.count;
+    const inputs = parameters(syntax, site);
+    if (inputs !== null) return inputs.count;
     return is<TypeAlias>(data) ? syntax.childCount(data.target.of(site)) : 0;
 }
 
@@ -150,7 +154,7 @@ function suggestion(bindings: Bindings, subject: AttributeSubject, site: NodeId,
             match = candidate.name;
         }
     }
-    const relation = subject.place.same(attrFunction) ? " is not a parameter of " : " is not a member of ";
+    const relation = parameters(syntax, subject.origin.node) !== null ? " is not a parameter of " : " is not a member of ";
     const message = phrase(wanted, relation, subject.label);
     if (match === null) return message;
     const lengthA = unitLength(match);
@@ -161,13 +165,19 @@ function suggestion(bindings: Bindings, subject: AttributeSubject, site: NodeId,
 
 export function namedSubject(bindings: Bindings, subject: AttributeSubject, site: NodeId, reports: mut<Reports>): AttributeSubject | null {
     const syntax = bindings.syntax();
-    const wanted = spelling(syntax, site);
+    const token = syntax.production(site);
+    const wanted = is<TextLiteral>(token) ? compact(token.text) : spelling(syntax, site);
     const count = length(bindings, subject);
     if (!reports.admitWork(chargePublication, count, syntax.span(site))) return null;
     let found: AttributeSubject | null = null;
     for (let i: uint32 = 0; i < count; i += 1) {
         const candidate = named(bindings, subject, i);
-        if (candidate === null || candidate.name !== wanted) continue;
+        if (candidate === null) continue;
+        if (is<TextLiteral>(token)) {
+            const member = bindings.definition(candidate.subject.declaration);
+            const form = syntax.production(member);
+            if (!subject.place.same(attrClass) || !is<Constructor | Routine>(form) || written(syntax, member) !== wanted) continue;
+        } else if (candidate.name !== wanted) continue;
         if (found !== null) {
             const problem = phrase(wanted, " is ambiguous in ", subject.label);
             reports.report(Finding.hinted(issueATTR02, syntax.span(site), syntax.span(found.origin.node), problem));
@@ -176,7 +186,7 @@ export function namedSubject(bindings: Bindings, subject: AttributeSubject, site
         found = candidate.subject;
     }
     if (found !== null) return found;
-    const reason = suggestion(bindings, subject, site, reports);
+    const reason = is<TextLiteral>(token) ? "No member has this signature" : suggestion(bindings, subject, site, reports);
     if (!reports.stopped()) reports.report(Finding.hinted(issueATTR02, syntax.span(site), null, reason));
     return null;
 }

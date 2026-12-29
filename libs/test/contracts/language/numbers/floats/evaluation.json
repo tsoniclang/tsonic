@@ -1,0 +1,67 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "float16 and bfloat16 round directly, preserve the selected type and print its shortest digits",
+      "cases": [
+        {
+          "name": "small-text-and-parse",
+          "calls": [
+            {
+              "call": "show",
+              "with": [
+                "1.000488281250000000001",
+                "1.003906250000000000001"
+              ],
+              "gives": "1.001 / 1.01"
+            },
+            {
+              "call": "show",
+              "with": [
+                "1.00048828125",
+                "1.00390625"
+              ],
+              "gives": "1 / 1"
+            },
+            {
+              "call": "show",
+              "with": [
+                "-0.0",
+                "0.1"
+              ],
+              "gives": "-0 / 0.1"
+            },
+            {
+              "call": "show",
+              "with": [
+                "6e-8",
+                "9e-41"
+              ],
+              "gives": "6e-8 / 9e-41"
+            },
+            {
+              "call": "show",
+              "with": [
+                "65520",
+                "1"
+              ],
+              "gives": "none"
+            },
+            {
+              "call": "show",
+              "with": [
+                "1",
+                "1e39"
+              ],
+              "gives": "none"
+            }
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

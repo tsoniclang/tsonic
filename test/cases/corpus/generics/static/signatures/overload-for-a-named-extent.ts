@@ -1,4 +1,4 @@
-class Dim<N extends comptime<uint32>>implements ImplicitlyCopyable{}
+class Dim<N extends comptime<uint32>>implements Copy{}
 const four:uint32=4;
 function pick(value:Dim<four>):int32{return 4;}
 function pick(value:Dim<5>):int32{return 5;}

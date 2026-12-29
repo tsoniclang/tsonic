@@ -84,7 +84,7 @@ Every operation is reachable. Every operation except 6 has a possible ordinary c
 
 Would two correct targets have to agree for the program to mean the same thing? Make that decision explicit here. Can they choose differently while keeping every language guarantee? Leave it to them. If a writer must recognize a sequence of smaller steps to recover the operation it needs, the split went too far. If it must decide the order of effects or what is still owned on failure, the operation says too little.
 
-For example, `m.has(k)` becomes one search and a presence test. A writer can use a boolean for the entry when only presence matters. It never has to discover a search in a loop. `xs.clear()` stays one operation with a checked order of ends and a destination on failure. A target may need several instructions or a helper to carry it out. An optional improvement such as counting bytes without building an intermediate slice must also have a correct path without the improvement.
+For example, a map implements its search in its ordinary checked body. A writer sees the calls, branches and places of that body.
 
 Every target must be able to express the following for the program it accepts. These are capabilities, independent of the names or instructions a platform provides.
 
@@ -125,12 +125,13 @@ A record lists its components. A bar separates alternatives. Brackets enclose a 
     Declarations = ([Module], [ClosedType], [Layout], [Cleanup], [TypeEvidence])
     Layout       = ClassLayout | RecordLayout | InterfaceLayout
     Values       = ([ModuleConstant], [Constant])
-    Constant     = Scalar | Text | Pattern | Absence | Aggregate | FilledArray | Callable
+    Constant     = Scalar | Text | Absence | Aggregate | FilledArray | Callable
     Callable     = (type: TypeId, target: Id<Instance> or Id<External>)
     Code         = ([Instance], [Closure], [Delivery], [External])
     Instance     = (origin, module, name, application, form, signature, code: Verified)
-    Closure      = (origin, owner, form, signature, code: Verified)
-    Interface    = ([Entry], main: Id<Instance>?, [ExportedAlias], [Attribute], Kernels)
+    Closure      = (origin, owner, type: TypeId, form, signature, code: Verified)
+    Interface    = ([Entry], main: Id<Instance>?, [ExportedAlias], [Attribute], Kernels, driverRoots)
+    driverRoots  = Driver as defined by the writer interface, before demand filtering
     Kernels      = (hosts: [KernelInstance], devices: [KernelInstance], inputs, exclusive,
                     [FixedFunction], [KernelBinding], [KernelLaunch])
     Sites        = (names, declaration origins, operation origins, source positions)
@@ -140,9 +141,9 @@ A record lists its components. A bar separates alternatives. Brackets enclose a 
     Block        = [OperationRow]
     OperationRow = (origin: Origin, operation: Operation)
     Operation    = one of the rows of section 3
-    CallTarget   = Id<Instance> | SlotTarget | ValueTarget | Id<External> | BuiltInTarget
+    CallTarget   = Id<Instance> | SlotTarget | ValueTarget | Id<External> | MachineTarget
     TypeId       = Id<ClosedType>
-    ExecutableBuiltin = one of the built-in rows of section 3
+    MachineTarget     = the closed action in the writer interface
     Evidence     = (ordered uses, conversions, control answers, effects,
                     reach and completion, live places, supports, frames, permissions)
 
@@ -157,32 +158,31 @@ Use these productions by reference, without a second inventory of their fields.
 - [Section 7](#7-declarations-values-and-entry-points) gives the fields of the program tables, including applications, signatures, layouts, fields and requirements, constants and their components, deliveries, external rules, entries, names and sites. A closed type is a concrete type with all type and static arguments supplied. Type evidence carries the declared copy and finish properties and the thread proofs obtained for that type. Exported aliases, checked attributes and kernel declarations retain their subjects. No output selection, provider binding, native layout or launch strategy is implied.
 - [Section 2](#2-slots-and-places) defines slots, paths, steps and operands. [Section 3](#3-operations) defines the discriminants and fields of operations and targets. Blocks occur only as the root and the named children of those operations. Scope and loop identities refer to the corresponding enclosing rows. A function value can have a known instance, closure or external, or no known target. A constant callable names only a declared function or external.
 - [Section 5](#5-control-releases-and-failure) defines the control rows including pending work and failure. [Section 6](#6-verified-bodies) defines the remaining evidence and the domain of each answer. `Body.result` describes a possible result type and mode. A control `Result` describes an actual waiting transfer, including its slot. A generator's `Start` operation and a control `Start` row belong to distinct tables.
-There are 36 operations and 84 possible built-in targets. Split has both destinations. Membership and an optional loan use a single Find. All callable references have a closed signature. No location requires the source text to execute.
+[The writer interface](writers.md) defines the machine actions. Split has both destinations. All callable references have a closed signature.
 
 ### Field vocabulary
 
 Each alternative below is a tag. Arguments follow in parentheses. An id identifies one row of the indicated kind. A name, diagnostic message, feature or external id is text, never an extra tag. The names of alternatives are local to their production.
 
 ```text
-NumericDomain   = Int8 | Int16 | Int32 | Int64 | UInt8 | UInt16 | UInt32 | UInt64
+NumericDomain   = Int8 | Int16 | Int32 | Int64 | Int128 | UInt8 | UInt16 | UInt32 | UInt64 | UInt128
                 | Float16 | BFloat16 | Float32 | Float64
 NumericOperator = Add | Subtract | Multiply | Divide | Remainder | Power
                 | BitAnd | BitOr | BitXor | ShiftLeft | ShiftRight | ShiftRightUnsigned
                 | Positive | Negate | Complement
-ArithmeticPolicy = Exact | Wrapping | Checked | IEEE
+ArithmeticPolicy = Exact | Wrapping | IEEE
 ConversionRule  = Preserve | IntegerModulo | RoundInteger | TruncateOrFault | RoundFloat
 Relation        = Equal | NotEqual | Less | LessEqual | Greater | GreaterEqual
-CompareSubject  = NumericDomain | Truth | Text | Position | Identity
+CompareSubject  = NumericDomain | Truth | Text | Identity | ExternalValue
 Comparison      = Below | Through
-PrimitiveKind   = NumericDomain | Boolean | String | Never | Absence | Void | Entry
-LibraryFamily   = Array | List | Slice | Index | Shared | Weak | Atomic | Mutex | Guard
-                | Task | Sequence | AsyncSequence | Error | Map | Set | Position
-                | RegExp | Match | Unknown
+PrimitiveKind   = NumericDomain | Boolean | String | Never | Absence | Void
+LibraryFamily   = Array | List | Slice | Task | Sequence | AsyncSequence | Error
+CarrierKind     = Block | UnsafeCell | Word
 Category        = Value | Owner | Handle
 OriginRole      = Acknowledged | Written | Transfer | ImplicitCopy | Temporary | Argument
                 | Receiver | Result | Closing | Condition | Omitted | Suspension
 AttributePlace  = Function | Class | Record | Method | Field | Constructor | Parameter
-CoreMarker      = inline | align | cname | deprecated
+CoreMarker      = inline | align | packed | cname | deprecated | native
 WriteEffect     = None | Contents | Replace
 Condition       = AboveMinimum | Residual(text)
 AllowedValue    = Text(text) | Number(decimalText) | Truth(boolean)
@@ -191,21 +191,21 @@ SlotName        = (text: string?, origin: Origin)
 FunctionEnd     = (closure: ClosureId?)
 ```
 
-A Primitive carries a PrimitiveKind. Entry is a search or traversal position tied to one collection. Library carries a LibraryFamily and its ordered arguments. Array takes the element and a static uint32 extent. Map takes key and value. Error, Position, RegExp, Match and Unknown take none. All other families take one argument. A class without a native category has an ordinary program layout. Value denotes a native value, Owner a native resource and Handle an object whose copies retain identity.
+A Primitive carries a PrimitiveKind. Library carries a LibraryFamily and its ordered arguments. Array takes the element and a static uint32 extent. Error takes no argument. All other families take one argument. A class without a native category has an ordinary program layout. Value denotes a native value, Owner a native resource and Handle an object whose copies retain identity.
 
-The slot name can be absent. A present name can lack text for an input taken apart by a pattern. The two levels of absence also matter for `FunctionEnd?`. An absent answer gives no nonthrowing proof. A present answer with no closure identifies a function without an environment. A closure id identifies the supplying environment whose end is known to be nonthrowing.
+The slot name can be absent. A present name can lack text for an input taken apart by a pattern. The two levels of absence also matter for `FunctionEnd?`. An absent answer gives no nonthrowing proof. A present answer with no closure identifies a function without an environment, including an arrow with zero captures. Its call still identifies the body. Its end needs no environment work unless the target retains storage. A closure id identifies the supplying environment whose end is known to be nonthrowing.
 
 ### Scalar operations
 
-Positive, Negate and Complement are unary. The other NumericOperator alternatives are binary. The four ordering operators Less, LessEqual, Greater and GreaterEqual occur as Relation in Compare. Compare selects numeric order, truth equality, text equality, position order in equal texts or identity equality. Truth, text and identity admit only Equal and NotEqual.
+Positive, Negate and Complement are unary. The other NumericOperator alternatives are binary. The four ordering operators Less, LessEqual, Greater and GreaterEqual occur as Relation in Compare. Compare selects numeric order, truth equality, text equality, identity equality or [external value equality](../14-descriptions.md#5-three-categories-of-a-class). Truth, text, identity and ExternalValue admit only Equal and NotEqual. ExternalValue uses two values of one checked closed external type. Its comparison subject is `compareExternal`. The identity flag of a class retains its original meaning.
 
-Exact preserves the mathematical result at the selected width. Wrapping reduces to the low W bits of a W-bit integer. Checked faults on an unrepresentable result. Integer division truncates toward zero. A zero divisor faults for both division and remainder. The signed minimum divided by minus one wraps to the minimum or faults under Checked. Its remainder is zero in both cases. Integer power uses a uint32 exponent, giving one at zero. Complement and the three binary bit operations act on W bits. Shift counts are uint32 and fault at or above W. Checked left shift checks the product by the power of two. Right shift extends the sign of signed inputs. ShiftRightUnsigned supplies zeros and retains the input width and type. On an unsigned input the selected row uses ShiftRight.
+Exact preserves the mathematical result at the selected width. Wrapping reduces to the low W bits of a W-bit integer. Integer division truncates toward zero. A zero divisor faults for both division and remainder. The signed minimum divided by minus one wraps to the minimum. Its remainder is zero. Integer power uses a uint32 exponent, giving one at zero. Complement and the three binary bit operations act on W bits. Shift counts are uint32 and fault at or above W. Right shift extends the sign of signed inputs. ShiftRightUnsigned supplies zeros and retains the input width and type. On an unsigned input the selected row uses ShiftRight.
 
 IEEE uses the named floating format with nearest rounding, ties to even. Preserve subnormals, signed zero, infinities and NaN. NaN payloads are unobservable. Text comparison by Unicode scalar order is a separate built-in operation.
 
 Floating remainder uses a truncated quotient and the sign of the dividend. A zero divisor or infinite dividend gives NaN for remainder. A finite dividend modulo infinity yields the dividend. Ordered comparisons on NaN are false, equality is false and inequality true.
 
-Preserve is an exact conversion within a domain. IntegerModulo converts between integer domains using Wrapping or Checked. RoundInteger rounds the exact integer once to the target float. TruncateOrFault converts a finite float toward zero and faults for a nonfinite input or a truncated value outside the integer range. RoundFloat rounds to the destination floating format. The three conversions involving a changed floating domain use IEEE.
+Preserve is an exact conversion within a domain. IntegerModulo converts between integer domains using Wrapping. RoundInteger rounds the exact integer once to the target float. TruncateOrFault converts a finite float toward zero and faults for a nonfinite input or a truncated value outside the integer range. RoundFloat rounds to the destination floating format. The three conversions involving a changed floating domain use IEEE.
 
 ### Well-formedness
 
@@ -234,12 +234,12 @@ The fields and mode of an input determine the right needed at its use. A read ha
 
 - **Transfer and copy.** For Move, a stored value and every handoff including the set of inputs of a call, follow all carried rights through fields, elements, captures, interfaces and active arms. No movable owner contains a loan into itself. Compare all rights available together to the recipient, including sibling paths and external backing. Overlap permits two reads or a reborrow whose parent stays unavailable to that recipient. It excludes independent rights if one can change the common storage. Reject installation into the same movable owner. In `o.v = new View(o.k)` report LOAN02 at `o.v` with `o.k`. For incompatible independent editors offered together report ACCESS03 at the offer, such as `o` or `move(o)`, with the place supplying the conflicting editor. Two fields lending the same outside list for independent iteration and change also preclude that transfer. An independent read from outside is allowed. A copy has the required permission for the active value and duplicates no unique right. Every published Copy denotes a full copy. Its origin records ImplicitCopy for an implicit source copy. Only that role can supply an implicit prefix.
 - **Borrow and hold.** The referent type in storage can be broader than the alternatives that remain possible. Prove any narrowing at the loan site before publication. A change loan keeps the stored type. A read loan can exclude only proved absent arms. Pin stabilizes the entire path until the matching Unpin or earlier departure. No intervening action, even through a pre-existing alias, can invalidate it. Reads and changes within the path remain possible when they preserve that identity and respect all live rights. Pin creates no right to the contents. Check the same stability for a waiting change loan until it is exercised.
-- **Checks.** A proved safe operation has the proof for the actual operands and current state. Acknowledgement of a Bound is local to that access and proves nothing. A strict comparison protects an element. An inclusive comparison admits an insertion point and cannot protect an element. Find admits exactly three combinations of (fails, misses), namely (false,false) for presence, (true,false) for required presence and (false,true) for an optional loan whose element excludes null. A failed required check cannot yield a usable entry. For a Test the arms are precisely the matching stored alternatives, possibly none. Split has two temporary destinations. Prove a skipped check even at equality with the count. The result of an optional lookup can be null only for absence.
+- **Checks.** A proved safe operation has the proof for the actual operands and current state. Acknowledgement of a Bound is local to that access and proves nothing. A strict comparison protects an element. An inclusive comparison admits an insertion point and cannot protect an element. For a Test the arms are precisely the matching stored alternatives, possibly none. Split has two temporary destinations. Prove a skipped check even at equality with the count.
 - **Construction.** A direct field store into the root of Begin fills or replaces that field. A longer path enters a completed subvalue. Complete requires all fields. The constructor result instead completes at delivery after all finalizers. The whole end including its hook is due on failure once the last field arrived. ArrayFill with positive extent requires a zero of its element type. An unpack destination accounts for each part with an end. Widen maps every reachable input alternative to a compatible output payload or absence. A loan for change never widens. A read keeps the original backing and active arm.
 - **Control.** Start occurs only at the beginning of a sequence body. Each Scope and Loop has a distinct mark. A branch producing a value fills the same result on each completing arm. Protect has at least one of handler and finalizer. Each of its present children contains a Scope. The return slot of every delivered result matches the signature. A result displaced on every path need only match its own cleanup. No path reached by a close can suspend again while closing, including after a loop back edge. A valid departure cannot discard an owner requiring explicit finish.
-- **Traversal (P1–P6).** Match `Loop(body=[Scope(round,[Advance, bindings…, body…])], step=[])` with end block `[Leave(BreakExit(this loop))]`. One request occupies that position. Its private loopSlot in the immediately enclosing scope is installed once and used only by the traversal, its projections and cleanup. Match the Item to the closed type, with waits true exactly for an asynchronous producer. Check origin, order, type, access and fresh empty round destinations, even in dead code. An Element or Entry position is immutable and valid only for the stated projections of that same source on success, including restoration. Require the same entry for the key and value. Protect borrowed sources against overlapping mutation, move or relocation for the entire loop, including an unused binding or immediate break. Disjoint split rights survive.
+- **Traversal (P1–P6).** For the built-in Advance forms match `Loop(body=[Scope(round,[Advance, bindings…, body…])], step=[])` with end block `[Leave(BreakExit(this loop))]`. One request occupies that position. Its private loopSlot in the immediately enclosing scope is installed once and used only by the traversal, its projections and cleanup. Match the Item to the closed type, with waits true exactly for an asynchronous producer. Check origin, order, type, access and fresh empty round destinations, even in dead code. An Element position is immutable and valid only for the stated projections of that same source on success, including restoration. Protect borrowed sources against overlapping mutation, move or relocation for the entire loop, including an unused binding or immediate break. Disjoint split rights survive.
 - **Suspension (P3, P4, P7, P8).** For each live grant verify [support, exclusion, identity after movement and every exit](../09-concurrency.md#5-what-lives-across-a-suspension). Retain all backing, required parent rights, indices, cursors and stability intervals used on resumption, failure or close. Prove exclusion through callbacks and reentry. Check every reaching grant even for named or repeatedly assigned holders. For each saved place require exactly the supports recorded by the loan analysis for this suspension and continuation. Check their identities against the operation’s live supports. Saving the backing alone cannot replace the grant. Reprojection must reproduce the place and authority without repeating source effects.
-- **Traversal (P7, P8).** Check occupancy on each outcome and back edge. Apply the same crossing proof to source, item and dependent loans. Preserve guard and thread exclusions. Produced items cannot carry loans. An asynchronous producer cannot deliver items requiring explicit finish. A synchronous sequence of such items requires finishing each one and complete traversal.
+- **Traversal (P7, P8).** Check occupancy on each outcome and back edge. Apply the same crossing proof to source, item and dependent loans. Preserve marked-owner and thread exclusions. Produced items cannot carry loans. An asynchronous producer cannot deliver items requiring explicit finish. A synchronous sequence of such items requires finishing each one and complete traversal.
 - **Occupancy replay (P1, P2, P6).** Independently read the checked rows of the program. Start inputs and captures occupied and local destinations vacant. Propagate presence over starts, routes and actions even for slots without cleanup. Check each read, lend and take in order, including the root of a projected path. A take empties its source slot, except that a returning Leave [keeps the result pending](#6-verified-bodies) until delivery or loss. A write fills its destination at Install on either outcome. At a join a plain value is present only if present on every incoming path. No flag is needed for this test. For a cleanup duty retain equal states, otherwise join Vacant and Occupied only at the slot’s own ByFlag. Revisit a start when its joined state changes. Set or clear the flag at the cut that changes presence. At each replayed start match the published presence changes exactly to the fills and consumptions there. Reject an extra assignment of either value. A field that stays present through replacement keeps its flag and arrival rank on both outcomes of the old end. At a flagged end inspect the same flag. Consume before a failure can occur. Account for the transfer of the result and of a frame holding separately from the emptied body slot. Reject an end, take or loss of a vacant owner, a fill of an occupied owner outside replacement, a mismatched flag and a scope exit that abandons a live duty. Use the published cleanup information and evidence alone. Share continuations by action and input state and inspect sparse changes, without enumerating paths or combinations of flags. Departure validation checks the selected part and the source, bounds and order of EndRemaining against their operation. An end of a part does not empty the containing slot.
 - **Routes.** For each possible local context match each successor to the block tree. Check the ordered intervals, actions, payloads and destination in each Select arm. Unreachable requires absence from the reachable set. ExcludedArm and ProvedCheck require facts at that site. ResolvedEffect requires a settled effect for this body or end. NoSuchOutcome requires that this operation or work has no such outcome. Flag changes at one cut cannot assign conflicting values. No waiting link can be unbound, resumed at a different entry or used after it is popped.
 
@@ -274,14 +274,12 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 | `FieldStep(position)` | object or record | the field at this position of its layout |
 | `SharedStep(name, type, fields)` | union | field of the active alternative. Each possible member has a MemberField(member, position) with a concrete field position. An excluded member is never selected. |
 | `ElementStep(index, bound)` | array, list or slice | Element at a constant or slot index. An optional Bound position identifies its check. A current Element from Advance proves its own projection on this source directly. |
-| `EntryStep(entry, key)` | map or set | The key if key is true, otherwise the value. The entry comes from a successful Find or the current Entry of Advance for this source. |
 | `ArmStep(arm)` | union whose active arm is known | its payload |
 | `TargetStep` | slot or field that holds a loan | the referent |
-| `PayloadStep` | `Shared` or guard | the value inside |
 
 At publication each `ElementStep` with a bound names a strict `Bound` in this body that precedes the use on every way to it. Match the index and the limit. For an array the limit is its extent. For a list or slice it is the count of the very place before the step. Without a bound, require one of these proofs.
 
-- An array index is a constant within the extent or has the matching `Index` type.
+- An array index is a constant within the extent.
 - The current `Element` comes from `Advance` on this source.
 - For a position with a default, the read is in the true arm of the test that the same position is less than the count of this list or slice.
 
@@ -300,7 +298,7 @@ The rows fix each scope boundary, the destination of each Borrow and the transfe
 
 Each operation row has an origin. A failure in the last column is direct unless the row explicitly names cleanup. The separate control rows also account for cleanup on every departure.
 
-`SlotId`, `PlaceId` and other suffixed ids name rows in their owning body or program. `Run<Slot>` is a run of slot identities. Inputs called Operand are read where the step says read. A Taken transfers at its take. A numeric domain fixes bit width, signedness or floating format. The operator, relation, conversion rule and arithmetic policy select the precise scalar operation including overflow and rounding. The right operand of a shift or integer power is uint32. A Compare subject selects a number domain, boolean, text, position or identity. A true fails allows the check to fail. For a check with a failure field this field is the same logical answer used by fails(operation) for that check. There is no separate choice of effect. Result types and modes come from the referenced slots. Marks identify the exact scope and loop. A Pin names the path whose stability begins here. Unpin pairs with its hold even on targets where neither emits an instruction. The two Bound comparisons distinguish equality without arithmetic on the length.
+`SlotId`, `PlaceId` and other suffixed ids name rows in their owning body or program. `Run<Slot>` is a run of slot identities. Inputs called Operand are read where the step says read. A Taken transfers at its take. A numeric domain fixes bit width, signedness or floating format. The operator, relation, conversion rule and arithmetic policy select the precise scalar operation including overflow and rounding. The right operand of a shift or integer power is uint32. A Compare subject selects a number domain, character, boolean, text, position or identity. A true fails allows the check to fail. For a check with a failure field this field is the same logical answer used by fails(operation) for that check. There is no separate choice of effect. Result types and modes come from the referenced slots. Marks identify the exact scope and loop. A Pin names the path whose stability begins here. Unpin pairs with its hold even on targets where neither emits an instruction. The two Bound comparisons distinguish equality without arithmetic on the length.
 
     KnownCallable = Id<Instance> | Id<Closure> | Id<External>
     Exit = ReturnExit | ThrowExit | BreakExit | ContinueExit
@@ -309,7 +307,6 @@ Each operation row has an origin. A failure in the last column is direct unless 
     OtherElements = (skipped: SlotId?, tail: SlotId?)
     SlotTarget = (position: uint32)
     ValueTarget = (callee: SlotId | ConstantId, known: KnownCallable?, exclusive: boolean)
-    BuiltInTarget = (operation: ExecutableBuiltin, type: TypeId, view: TypeId?)
     Handler = (error: SlotId, body: Block)
     Finalizer = (pending: SlotId, body: Block)
     ReturnExit = (value: SlotId?)
@@ -324,21 +321,11 @@ At the first failing check create an owned Error with the exact message below. T
 | Check that failed | Message |
 | --- | --- |
 | Index or collection bounds | `The index is out of range` |
-| Required key missing | `The key is not in the map` |
 | Integer division or remainder by zero | `Division by zero` |
 | Float cannot convert to integer | `The value does not fit the type` |
 | Shift count at least the width | `The shift count is out of range` |
-| Checked integer arithmetic or integer conversion | `The result does not fit the type` |
-| Lock reentry by its owner | `The lock is already held` |
-| Position from another text | `The position belongs to another text` |
-| End before start under the operation’s checks below | `The end is before the start` |
-| Empty split separator or empty search text for replace-all | `The separator is empty` |
-| Unknown group name or number | `The pattern has no such group` |
-| Invalid dynamic pattern or flags | Exact reason of the first mistake from the shared pattern reader, without a host prefix |
-
-Text is a sequence of Unicode scalars. A position keeps its text alive. Each position check compares those scalar sequences by value, including when the texts were built separately. Use full default Unicode 17.0 case mappings without locale or normalization. Trim U+0009–000D, 0020, 0085, 00A0, 1680, 2000–200A, 2028, 2029, 202F, 205F and 3000 at either end.
-
-Patterns use ECMA-262, 15th edition (2024), section 22.2 in Unicode mode, without `v` or annex B. Unicode properties and case matching use Unicode 17.0 on every target. Use the same reader for dynamic patterns and literals. A dynamic pattern may be empty or contain unescaped slashes and line breaks. Read the pattern first, then the flags i, m and s, each at most once. Compare repetition bounds exactly. Limit group depth to 256 and group count to 32767. A literal is already checked. A dynamic error uses the reader's reason even if a native engine would accept the input.
+[Library results](../details/library-results.md) belong to the selected
+packages. The instruction set supplies their ordinary failure routes.
 
 ### Steps of an operation
 
@@ -355,22 +342,20 @@ Patterns use ECMA-262, 15th edition (2024), section 22.2 in Unicode mode, withou
 | `check` | At that step only, branch on the named condition. On failure retain the changes already made, put no result and transfer the error to `failed`. A proved successful check has no such branch. |
 | `next` | Continue at `completed`, including a scope end there. No direct failure unless indicated. A failure of cleanup at any departure uses section 5 separately. For `yes`, `no`, `ended`, `left` and `closed` use the named way instead. |
 | `each` | In written order unless a row gives another order. Before a step, earlier producers still own unconsumed temporaries. After it, only the indicated recipients do. A failure before a handoff cannot cause the callee to release a caller temporary. |
-
 | Operation | Fields | Steps and ownership | Control and failure |
 | --- | --- | --- | --- |
 | `Move` | `result: SlotId, place: PlaceId` | Take place, empty the containing union too for an arm, give the taken value with its restrictions. | next |
-| `Copy` | `result: SlotId, place: PlaceId` | Read place. Give an independent copy, or acquire another claim to the same Shared payload. Preserve copied rights. | next |
+| `Copy` | `result: SlotId, place: PlaceId` | Read a representation-copyable value. Give its copy. A user clone hook uses Call. | next |
 | `Borrow` | `result: SlotId, place: PlaceId, access: PassingMode, view: TypeId` | For verification `view` is the type known at the loan site, always the stored type for change. Read the place identity and required active arm. Lend place at access with the checked supporting rights. Give that loan. | next |
 | `Write` | `place: PlaceId, value: Taken, view: TypeId?` | For verification `view` describes the old value if more is known than the type of the place. Resolve place. Take and hold the incoming value. At Replace use the previous duties supplied for this occurrence. Change place by Install after the required old ends, including on failure. Give up any right stored by the old value at its end. | next after success. After installation follow the failed disposal suffix if present. Failure while preparing the input precedes Write. |
 | `Pin` | `result: SlotId, place: PlaceId` | Read the path dependencies of place. Put a Read temporary of the type of place in result. It holds stability until Unpin or departure from its scope, which relinquishes the hold without ending its referent. No native pin is implied. | next |
 | `Unpin` | `pin: SlotId` | Take pin and end that hold. | next |
 | `Arithmetic` | `result: SlotId, operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy, left: Operand, right: Operand, fails: boolean` | Read left, read right, check operator in domain and policy if fails, give computed value. | next or failed at check |
-| `Unary` | `result: SlotId, operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy, operand: Operand, fails: boolean` | Read operand, check operator in domain and policy if fails, give value. | next or failed at check |
-| `Compare` | `result: SlotId, relation: Relation, subject: CompareSubject, left: Operand, right: Operand` | Read left then right at the given subject. For positions check that both belong to equal texts. Give comparison. Identity comparison reads identities. | next or failed at position check |
+| `Unary` | `result: SlotId, operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy, operand: Operand` | Read operand, give value. | next |
+| `Compare` | `result: SlotId, relation: Relation, subject: CompareSubject, left: Operand, right: Operand` | Read left then right at the given subject. Give comparison. Identity comparison reads identities. | next |
 | `Not` | `result: SlotId, operand: Operand` | Read operand, give its negation. | next |
 | `Convert` | `result: SlotId, from: NumericDomain, to: NumericDomain, rule: ConversionRule, policy: ArithmeticPolicy, operand: Operand, fails: boolean` | Read operand, check rule and policy if fails, give converted value. | next or failed at check |
 | `Bound` | `index: Operand, length: Operand, comparison: Comparison, fails: boolean, acknowledged: boolean` | Read index then length once. Below tests index < length and Through tests index ≤ length, both unsigned. Use the original count. If fails, test in evaluation and test builds, and in ordinary output unless acknowledged. Attribute failure to the operation origin. | next or failed at the executed check before handoff. Retain the failure route even if the check is omitted. |
-| `Find` | `result: SlotId, map: PlaceId, key: Operand, fails: boolean, misses: boolean` | Read map then key. Search once. On a miss fail if fails, otherwise give a missing entry. The misses mode supplies a null result on the absent branch of an optional loan. On a hit give an entry tied to the map. | next or failed before any change |
 | `Test` | `result: SlotId, place: PlaceId, arms: Run<TypeRow>, shape: TypeId?, view: TypeId` | Only a template can have a shape. The view gives the type known at this test for verification. Read the discriminant of place. Give true if the active type belongs to arms. A single stored type uses the same test. | next. A known result still evaluates the source. |
 | `Begin` | `result: SlotId, type: TypeId` | Put an incomplete owner in result. All fields start absent. A first store assigns the next arrival rank. Replacement preserves that rank even on failed disposal. | next. On failure during partial construction end present fields in reverse arrival order. |
 | `Complete` | `object: SlotId` | Change object from partial to complete with all its field owners and rights. | next |
@@ -379,9 +364,9 @@ Patterns use ECMA-262, 15th edition (2024), section 22.2 in Unicode mode, withou
 | `Unpack` | `value: SlotId, parts: Run<Slot>` | Take value. Parts are in layout order. Take each field and put it in its corresponding part slot. End empty storage. | next. A part without a source binding still has a destination for cleanup |
 | `UnpackList` | `value: SlotId, count: SlotId?, width: uint32, named: Run<NamedElement>, others: OtherElements` | Width counts pattern positions. The named run lists position and destination in increasing index order. There is no count destination for an array. Take value. Read and put count if requested. At each present index take once to its named slot, tail, skipped group or the unclaimed remainder, in that priority. Tail starts at width. Put null for absent named list elements. End the remainder in reverse position order and then the empty storage. If residual positions can own values that need an end, a hidden skipped slot takes those positions. Without that slot only the immediate disposal of storage remains. | next. A skipped owner carries any required end. Its possibly failing end belongs to that owner’s exit. |
 | `Split` | `first: SlotId, second: SlotId, source: SlotId, at: Operand, fails: boolean` | Take the source loan, read at and count, check at ≤ count if fails. Lend the two disjoint ranges, put first then second, retain the parent restriction while either requires it. | next or failed at check. On failure end the taken right and produce neither loan |
-| `ClosureBuild` | `result: SlotId, body: ClosureId, captures: Run<Capture>` | Each Capture names its prepared slot, original source and the origin of a use in the arrow. Take each capture value and put it into its environment field. Give the closure with those loans and duties. The source records provenance. Do not read the source again. | next. End fields in reverse capture order when the environment ends |
+| `ClosureBuild` | `result: SlotId, body: ClosureId, captures: Run<Capture>, exclusive: boolean` | Each Capture names its prepared slot, original source and the origin of a use in the arrow. Take each capture value and put it into its environment field. Give the closure with those loans and duties. The source records provenance. Do not read the source again. `exclusive` gives the checked invocation access of this arrow before it joins another value. Carry the typing decision through lowering and specialization. A write or take needs exclusive access. Moving a capture into an environment does not by itself require exclusive invocation. | next. End fields in reverse capture order when the environment ends |
 | `InterfaceBuild` | `result: SlotId, delivery: DeliveryId, value: SlotId, access: PassingMode` | Take value and put it in the selected delivery, retaining its access and origin. Give that view or owner. | next |
-| `Widen` | `result: SlotId, from: TypeId, to: TypeId, value: Taken` | Take value, read its actual alternative, give it with the closed conversion below. Keep the original backing of a read loan. | next. No new owner for a view |
+| `Widen` | `result: SlotId, from: TypeId, to: TypeId, value: Taken` | Take the value with its checked conversion. For a union read the actual alternative. For a weaker callable or interface contract keep the supplier and its cleanup. Keep the original backing of a read loan. | next. No new owner for a view |
 | `Join` | `result: SlotId, parts: Run<Taken>` | Take each prepared text, number or boolean part, read the values in order, give the joined text and end consumed parts. | next. No conversion repeats the source expressions |
 | `Call` | `result: SlotId?, target: CallTarget, inputs: Run<Taken>` | The receiver, if any, is input zero. Read the already evaluated callee. Hold it through the invocation with the required access. Invoking a function value does not take its owner. A computed callee stays a temporary until its checked end. Take each input including receiver. Transfer inputs to the selected body or built-in at entry. Give the returned value and instantiate its declared origins using those actuals. | next for normal return. On invocation failure the callee accounts for every accepted input, the caller has no result and uses failed. A Task body runs on the calling thread to its first actual suspension or terminal exit before Call returns the task. Sequence and AsyncSequence give a producer with inputs held. Execution of its statements begins only on first request. Later errors belong to the task or request, including an async error before the first pause. |
 | `Start` | – | Before any statement the producer owns its inputs. | wait. First request transfers the inputs into the body once and goes next. An earlier close takes closed and ends the inputs without entering the body. Detach each duty before its end. Follow FailedEnd on failure. Subsequent close has no work. |
@@ -398,7 +383,7 @@ Patterns use ECMA-262, 15th edition (2024), section 22.2 in Unicode mode, withou
 ### Traversal
 
 ```text
-Item = Element(at: SlotId) | Entry(at: SlotId) | Scalar(value: SlotId)
+Item = Element(at: SlotId) | Scalar(value: SlotId)
      | Produce(value: SlotId, waits: boolean)
 ```
 
@@ -409,17 +394,16 @@ A fresh activation starts before the first item. Each request selects one item o
 | Item | Source and order | Uses and output |
 | --- | --- | --- |
 | Element | Read an array, list or slice in increasing order from zero below its extent fixed at entry. | Read source. On success put the current relative uint32 position in at. Borrow `source.TargetStep.ElementStep(at, null)` for reading. Keep the exact offset and backing of the view. |
-| Entry | Read live entries of a map or set in insertion order, skipping gaps. Removal followed by reinsertion places the key last. | Read source. On success put the present entry in at as Own of Primitive(Entry). Borrow `source.TargetStep.EntryStep(at, true)` for the key and, for a map, then `EntryStep(at, false)` on the same base for the value. There is no program pair. A transient native pair preserves these accesses. |
-| Scalar | Read text in Unicode scalar order from left to right. | Read source. On success put the owned uint32 character number in value. A native storage offset or surrogate half is never an item. |
+| Scalar | Read text in Unicode scalar order from left to right. | Read source. On success put the owned `char` in value. A native storage offset or surrogate half is never an item. |
 | Produce | Take the owned sequence in delivery order. | Take source. On success put the producer back into source once and then put the owned item into value. On exhaustion or failure consume the producer without a result. Only a waiting request can suspend and receive close. |
 
 The Borrow and Write steps in the bindings are separate operations. The request itself never takes or copies a stored collection element. Transfer a produced item to its binding or, for delegation, to Yield. Progress belongs to this loop activation. **The current position stays valid through its last use in the round, including cleanup. It is distinct from progress toward the next item.** A nested traversal has its own progress and position.
 
-On fallthrough or a surviving local continue, finish the round, enter the empty step, then request again. On every outward departure apply section 5. End untransferred items before leaving the source. Close a still-owned producer once. A failed item end still owes the remaining work. A failed request has consumed the producer. There is no producer close for Element, Entry or Scalar.
+On fallthrough or a surviving local continue, finish the round, enter the empty step, then request again. On every outward departure apply section 5. End untransferred items before leaving the source. Close a still-owned producer once. A failed item end still owes the remaining work. A failed request has consumed the producer. There is no producer close for Element or Scalar.
 
 While Produce waits, its outstanding request alone owns the producer. The source slot is vacant. Closing consumes that request and accounts for any late answer once. After delivery, a pause in the body keeps the restored producer if needed for another request or cleanup. Save every still-present source needed on resumption or disposal in `Frame.live` with its progress. Independently save the live current positions in `LivePlace.indices` with their backing and loan paths, including finalizer uses. Restore outer before inner without repeating a request.
 
-An ordinary numeric loop remains explicit. So does a loop over a user implementation of `Indexed`. Call `count()` once and `at(i)` once for each reached index, even for an unused binding. Either call can have effects or fail. The count gives no proof that an item is present. Independent indexing and lookup retain their ordinary checks.
+An ordinary numeric loop remains explicit. A user traversal lowers to [ordinary cursor calls](writers.md#what-is-ordinary-code).
 
 **Union conversion.** In `Widen`, from describes incoming storage and to describes destination storage. Convert the active arm using the closed mapping. For example, after a test excludes A, storage of type A | B | C can supply B | C.
 
@@ -449,99 +433,91 @@ For a constructor, complete the object at delivery after finalizers. If construc
 | --- | --- |
 | `InstanceId` | a selected function, method, constructor or operator in the target table of the body |
 | `SlotTarget` | position in the interface of the first input |
-| `ValueTarget` | Read the prepared slot or constant without taking the callee. Hold the call access from callee evaluation through the inputs and invocation. Calling it leaves the function owner in place. `exclusive` records whether invocation can change captures. Preserve it through relocation. At a mixed choice a read of the selected function retains the changing arm’s exclusive support through invocation, as in [part 6](../06-closures.md#7-calls-through-a-value). It grants no right to replace a function or borrow a read-only position for change. `known` names its instance, closure or external, or is null for a dynamic call. |
+| `ValueTarget` | Read the prepared slot or constant without taking the callee. Hold the call access from callee evaluation through the inputs and invocation. For repeatable calls this leaves the function owner in place. For consuming calls the prepared owner was taken before argument evaluation and ends after the call, including all failure paths. `exclusive` records whether invocation can change captures. Preserve it through relocation. At a mixed choice a read of the selected function retains the changing arm’s exclusive support through invocation, as in [part 6](../06-closures.md#7-calls-through-a-value). It grants no right to replace a function or borrow a read-only position for change. `known` names its instance, closure or external, or is null for a dynamic call. |
 | `ExternalId` | the external operation |
-| `BuiltInTarget` | operation from the following table and the closed type it operates on. For replace value use the declared type of the place. The optional `view` gives verification the known type of the value being replaced. |
+| `MachineTarget` | [Closed action, type and optional view](writers.md#types-and-instructions) |
+
+### Bounded inputs
+
+[Bounded inputs](../14-descriptions.md#bounded-native-inputs) use a
+`Call` with an `ExternalId`. Each affected parameter carries exactly one
+checked access. `Fresh` identifies the callback introducing a region.
+`Receiver` requires that region on the actual receiver and hands off
+the owned job.
+Use the selected signature and arguments, including the receiver, to
+validate the link. Never branch on a declaration name. No additional
+operation number or special library family is required.
+
+Read `program.external(id).rules.input(i).bound` by call position,
+including the receiver. Read `rules.parameter(i).bound` by declaration
+position, excluding the receiver. The first method parameter is therefore
+`input(1)` and `parameter(0)`. The value is null or a `BoundedInput`. Compare
+by `same` with `boundFresh` and `boundReceiver`
+from `source/external`. A `Fresh` invocation binds the only callback
+parameter to a new region. The selected `Receiver` call uses that
+parameter as its receiver. The region is particular to the invocation,
+not the type, source site or thread. For each closure supplier use
+`ClosureBuild.body` to read `program.closure(id).signature` and `code`.
+Read `body.capture(program.at(build.captures, i))` for the prepared value,
+original place and use. Preserve borrowed referents in the worker ABI
+through join. Use `functionSource` in `program/rows/function-source`
+with the current body's `Fillers` and `argument(body.rows, call, i)`.
+For a build operation use `buildAt`. An instance is a named function,
+a slot refers to a forwarded input or capture, and null gives no unique
+whole-value supplier. Check all alternatives at forwarding edges.
+Do not assume a preceding instruction is the supplier or convert a
+borrowed callback to one with static lifetime.
+
+For cross-body forwarding construct `new Suppliers(program, selection)`
+from `program/targets/suppliers` once for that selection.
+`carriesJob(body, slot)` answers the [job convention](../09-concurrency.md#scoped-threads)
+for a BodyList number and SlotId. `resolve(program, selection, body, value)`
+takes the call's `Taken` and returns a list of `Supplier` rows, or null
+when a complete set cannot be proved. A row's `body` owns its `value`
+and `source`. A closure source is its build OperationId. A named source
+is the InstanceId and its actual constant remains in `value`.
+`operation` and `position` identify the supplying operation and operand
+in that body. For a direct constant query, `operation` is null and the
+caller already has the precise use. Never mark all uses of a named
+function because one of them supplies a job.
+
+At the worker call follow the checked captures, their support and slice
+ranges. Include owned and borrowed roots when propagating exposure
+through the selected type contents. Check worker effects, transfer and
+the ends of the loans against the same region, including on failure.
 
 ### Steps of built-in calls
 
 | Constant | Inputs taken at call entry | Work in order after entry | Failure or special control |
 | --- | --- | --- | --- |
 | All calls | Take actuals once in column order. `own` transfers the value. `read` or `edit` passes the right to read or change the indicated referent. A constant or scalar passed by value supplies the same read without borrowing its storage. A question mark permits an omitted argument. | The call owns the inputs until it transfers or ends them. End temporary rights on return or failure except those carried by the result. Keep any dependent backing. End unused owned inputs on both ways. A result is put only on success. | Ordinary success goes next. `none` excludes a direct error. `failed` is the error of the call. A failed end follows its own FailedEnd. Cleanup of the result or other temporaries has its own way. |
-| `builtShared` | own value | Put value in fresh shared storage. Give its first strong owner. | none |
-| `builtAtomic` | own value | Put the initial scalar into a fresh atomic. Give the atomic. | none |
-| `builtMutex` | own value | Put value in a fresh unlocked mutex. Give the mutex. | none |
-| `builtError` | own message | Put message in a new error. Give the error. | none |
-| `builtErrorText` | read error | Read message. Give text. | none |
-| `builtWeaken` | read strong | Acquire and give one weak claim. Do not extend payload lifetime. | none |
-| `builtUpgrade` | read weak | Acquire and give a strong claim atomically if alive, otherwise give null. | none |
-| `builtLoad` | read atomic | Read the synchronized value. Give that scalar. | none |
-| `builtStore` | read atomic, own scalar | Change only its synchronized contents. Put scalar. | none |
-| `builtLock` | read mutex | Exclude a repeated lock on the same known payload. Acquire the lock. Lend its protected access through the guard. Give guard with one unlock due. | failed on acquisition error, without guard or unlock |
-| `builtCount` | read collection | Read live count. Give the number. | none |
-| `builtAdd` | edit list, own item | Change length and any relocated storage. Put item at old length. | none |
-| `builtInsert` | edit list, own index, own item | The preceding Through Bound has admitted the position including the end. Change the suffix, shift it up, put the item and increase count. | the preceding check can fail before handoff. Exceeding the maximum representable count during growth is a platform limit. |
-| `builtAppend` | edit list, own extra, read source | Read source extent and extra room needed. Change list and put copies in source order. Preserve source. | none |
-| `builtAppendOwned` | edit list, own extra, own source | Change list. Take and put each source item in order. End emptied source storage. | none |
-| `builtPop` | edit list | If empty give null. Else change count, take last and give it. | none |
-| `builtRemove` | edit list, own index | Check bounds. Change suffix. Take element, shift later ones down, decrease count and give element. | failed before change on bad index |
-| `builtExchange` | edit collection, own i, own j | Check both indices. If distinct change those elements, take both and put them in opposite positions, keeping their duties. | failed before change on bad index |
-| `builtClear` | edit collection | Detach the live parts and leave the collection empty. End them from last to first as in section 5. Retain capacity where the target controls it. | FailedEnd after all ends if one fails. The collection stays empty. |
-| `builtReserve` | edit collection, own capacity | Change backing if needed. Keep every element and its duties. Invalidate dependent addresses if relocation is possible. | none |
-| `builtResize` | edit list, own size, read fill | Change length. On growth put copies of fill in order. On shrink detach suffix and end last first. | FailedEnd on failure after all ends. New length remains |
-| `builtPart` | read source, own start?, own limit? | With no bounds lend the whole source. With only start, require start ≤ count and use count as the limit. With both, require start ≤ limit first, then limit ≤ count. Lend the selected interval for reading. Give slice. | before lending, fail with Order for a reversed explicit interval or Bounds for a checked endpoint above count |
-| `builtPartToChange` | edit source, own start?, own limit? | Apply the same defaults and ordered checks as `builtPart`. Lend the selected interval for change. Give slice, restricting the parent. | failed as for builtPart before lend |
-| `builtMap` | none | Give new empty map. | none |
-| `builtSet` | none | Give new empty set. | none |
-| `builtGet` | read map, read key | Read matching entry. Give a permitted copy of its value or null. | none |
-| `builtPut` | edit map, own key, own value | Look up key once. On a miss append the new entry. On a hit keep its key and insertion rank, end the duplicate key claim, hold the new value and end the old value. Then install the new value once, also if the old end failed. | next after installation or FailedEnd with the saved error after installation |
-| `builtReplace` | edit map, own key, own value | Look up key. Append on a miss. On a hit keep the stored key and end the duplicate. Take old value if present, put new value and give old or null. | none |
-| `builtTake` | edit map, read key | If absent give null. Else change membership, detach entry, end key claim and give taken value. | none |
-| `builtInclude` | edit set, own key | If present end incoming duplicate and give false. Else change membership, put key and give true. | none |
-| `builtExclude` | edit set, read key | On miss give false. On hit change membership, detach and end stored key and give true. | none |
-| `builtFound` | own entry | Read presence. Give boolean. | none |
-| `builtJoin` | read parts, read separator | Read elements and separator in order. Give joined text. | none |
-| `builtIsEmpty` | read text | Read length. Give emptiness. | none |
-| `builtByteCount` | read text | Give count of UTF-8 bytes. | none |
-| `builtCharacterCount` | read text | Give character count. | none |
-| `builtCompare` | read left, read right | Read characters in order. Give comparison. | none |
-| `builtContains` | read text, read part | Search. Give presence. | none |
-| `builtStartsWith` | read text, read prefix | Compare prefix. Give boolean. | none |
-| `builtEndsWith` | read text, read suffix | Compare suffix. Give boolean. | none |
-| `builtSplit` | read text, read separator | Check separator. Give owned list of pieces in order. | failed on empty separator |
-| `builtReplaceAll` | read text, read old, read new | Check pattern. Read matches left to right. Give replaced text. | failed on empty search text |
-| `builtTrim` | read text | Give trimmed text. | none |
-| `builtUpper` | read text | Give uppercase text. | none |
-| `builtLower` | read text | Give lowercase text. | none |
-| `builtToBytes` | read text | Give new list of UTF-8 bytes. | none |
-| `builtStart` | read text | Give initial position tied to text. | none |
-| `builtEnd` | read text | Give final position tied to text. | none |
-| `builtFind` | read text, read part, read from? | Check supplied position. Give first matching position or null. | failed on foreign position with third input |
-| `builtFindLast` | read text, read part | Search backwards. Give last matching position or null. | none |
-| `builtSlice` | read text, read first, read last? | Check each position against the text value, then their order. Give the half-open interval, defaulting last to the end. | failed on foreign or reversed bounds |
-| `builtOffset16` | read text, read position | Check equality of the text values. Give UTF-16 offset. | failed on foreign position |
-| `builtAt16` | read text, own offset | Give position at a valid boundary or null. | none |
-| `builtAfter` | read position, read text | Read at position and test prefix. Give following position or null. | none |
-| `builtNext` | read position | Give next position or null. | none |
-| `builtPrevious` | read position | Give preceding position or null. | none |
-| `builtCode` | read position | Give character number or null. | none |
-| `builtParse` | read text | Parse in selected number type. Give number or null. | none |
-| `builtFromCode` | own number | Give one-character text or null. | none |
-| `builtFromBytes` | read bytes | Decode UTF-8. Give text or null. | none |
-| `builtRegExp` | read pattern, read flags? | Check pattern and supplied flags. Give compiled expression. | failed on invalid pattern or flags |
-| `builtTest` | read expression, read text | Search. Give presence. | none |
-| `builtMatch` | read expression, read text, read from? | Check optional position. Search. Give first match or null. | failed on foreign position with third input |
-| `builtMatches` | read expression, read text | Acquire owned expression and text for producer. Give sequence with those duties. | none |
-| `builtSwap` | read text, read expression, read replacement | Replace first match. Give text. | none |
-| `builtSwapAll` | read text, read expression, read replacement | Replace successive matches. Give text. | none |
-| `builtRewrite` | read text, read expression, read function | Invoke once on first match if any, on this thread. Take callback result into output. Give text. Retain no callback. | failed on callback failure. End partial output, keep callback effects |
-| `builtRewriteAll` | read text, read expression, read function | Invoke once per successive match on this thread. Take each answer into output. Give text. Retain no callback. | failed on first callback failure. End partial output, keep callback effects |
-| `builtDivide` | read text, read expression | Split in match order. Give list of texts. | none |
-| `builtMatchText` | read match | Give matched text. | none |
-| `builtMatchStart` | read match | Give initial position. | none |
-| `builtMatchEnd` | read match | Give final position. | none |
-| `builtGroup` | read match, own index | Check group number. Give text or null if unmatched. | failed on unknown group |
-| `builtGroupStart` | read match, own index | Check group number. Give initial position or null if unmatched. | failed on unknown group |
-| `builtGroupEnd` | read match, own index | Check group number. Give final position or null if unmatched. | failed on unknown group |
-| `builtNamed` | read match, read name | Check group name. Give text or null if unmatched. | failed on unknown group |
-| `builtNamedStart` | read match, read name | Check group name. Give initial position or null if unmatched. | failed on unknown group |
-| `builtNamedEnd` | read match, read name | Check group name. Give final position or null if unmatched. | failed on unknown group |
-| `builtUnknown` | own value | Put value with its closed type in Unknown. Give the wrapper. | none |
-| `builtAsText` | read unknown | Check tag. Give text or null. | none |
-| `builtAsTruth` | read unknown | Check tag. Give boolean or null. | none |
-| `builtAsNumber` | read unknown | Check tag. Give requested numeric projection or null. | none |
-| `builtIsAbsent` | read unknown | Read absence tag. Give boolean. | none |
-| `builtReplaceValue` | edit place, own value | Change whole referent. Take old value with all rights. Put new one. Give old without ending it. | none |
+| `Error` | own message | Put message in a new error. Give the error. | none |
+| `Len` | read indexed storage | Read live count. Give the number. | none |
+| `Push` | edit list, own item | Change length and any relocated storage. Put item at old length. | none |
+| `Insert` | edit list, own index, own item | The preceding Through Bound has admitted the position including the end. Change the suffix, shift it up, put the item and increase count. | the preceding check can fail before handoff. Exceeding the maximum representable count during growth is a platform limit. |
+| `Append` | edit list, own extra, read source | Read source extent and extra room needed. Change list and put copies in source order. Preserve source. | none |
+| `AppendOwned` | edit list, own extra, own source | Change list. Take and put each source item in order. End emptied source storage. | none |
+| `Pop` | edit list | If empty give null. Else change count, take last and give it. | none |
+| `Remove` | edit list, own index | Check bounds. Change suffix. Take element, shift later ones down, decrease count and give element. | failed before change on bad index |
+| `Swap` | edit indexed storage, own i, own j | Check both indices. If distinct change those elements, take both and put them in opposite positions, keeping their duties. | failed before change on bad index |
+| `Clear` | edit list | Detach the live parts and leave the collection empty. End them from last to first as in section 5. Retain capacity where the target controls it. | FailedEnd after all ends if one fails. The collection stays empty. |
+| `Reserve` | edit list, own additional count | Change backing if needed. Keep every element and its duties. Invalidate dependent addresses if relocation is possible. | none |
+| `Resize` | edit list, own size, read fill | Grow by the selected clone, one element at a time. Shrink by detaching the suffix, ending last first. | Failed on clone failure with the committed prefix. FailedEnd after all detached ends on release failure. |
+| `Part` | read source, own start?, own limit? | With no bounds lend the whole source. With only start, require start ≤ count and use count as the limit. With both, require start ≤ limit first, then limit ≤ count. Lend the selected interval for reading. Give slice. | before lending, fail with Order for a reversed explicit interval or Bounds for a checked endpoint above count |
+| `PartToChange` | edit source, own start?, own limit? | Apply the same defaults and ordered checks as `Part`. Lend the selected interval for change. Give slice, restricting the parent. | failed as for Part before lend |
+| `FromCode` | own uint32 | Construct the character of this scalar. | conversion range for U+D800 through U+DFFF or above U+10FFFF |
+| `CharCode` | read character | Give its scalar number as uint32. | none |
+| `Code8` | read character | Give its only UTF-8 unit as uint8. | conversion range above U+007F |
+| `Code16` | read character | Give its only UTF-16 unit as uint16. | conversion range above U+FFFF |
+| `ReplaceValue` | edit place, own value | Change whole referent. Take old value with all rights. Put new one. Give old without ending it. | none |
+| `NativeError` | own foreign value | Convert once and retain native identity. | none |
+
+For the remaining machine operations use [the writer interface](writers.md).
+
+### Atomic call facts
+
+Read the closed Atomic action of [MachineTarget](writers.md#types-and-instructions).
+No order is a runtime operand. The writer preserves the [ordering contract](../26-public-contracts.md#6-atomic-operations).
 
 ### Results
 
@@ -549,25 +525,13 @@ Read with [scalar operations](#scalar-operations), [text, patterns and faults](#
 
 | Operation or call | Observable result |
 | --- | --- |
-| Compare, Find, map and set keys | Signed zeros compare equal. Order positions by boundary in equal texts. Identity compares the same object or payload. Keys use exact integer, truth or scalar sequence equality. |
+| Compare | Signed zeros compare equal. Identity compares the same object. Text equality compares scalar sequences. |
 | ArrayFill | Zero extent needs no default. Otherwise initialize each element independently to numeric zero (positive for floats), false, null for nullable types or a filled array recursively. |
-| Part, PartToChange, Split, Exchange | Use source-relative half-open ranges. Split at i yields [0,i) then [i,count), including empty halves. Exchange checks i before j even when equal. |
-| Reserve | Request total capacity without changing count or order. Grow once if short and capacity is controlled. Otherwise only evaluate inputs. |
-| Shared, Atomic, Mutex, Weaken, Upgrade, Load, Store, Lock | Close upgrades atomically at the last strong release before ending the payload once. Atomic loads and stores are sequentially consistent. Unlock releases to the next acquisition. Other owners wait. Same-execution reentry including callbacks fails before waiting. No poisoning or rollback. |
+| Part, PartToChange, Split, Swap | Use source-relative half-open ranges. Split at i yields [0,i) then [i,count), including empty halves. Exchange checks i before j even when equal. |
+| Reserve | Request capacity for the current length plus the additional count without changing length or order. Use checked size arithmetic. Grow once if short and capacity is controlled. Otherwise only evaluate inputs. |
 | Background, entry | End the result once. Report task or result-end failure as uncaught on that thread, subject to its listener, even after main returns. Bypass the caller’s catch. Uncaught program failure exits with status 1 and a line `Error: <text>` on standard error. Library errors may retain the platform name. Location and trace may surround the line. In `function main(): void { failLater(); }`, a later unhandled failure of `failLater()`, or of `send()` in its place, is reported and exits 1. |
-| Join, builtJoin | Concatenate in order. No parts give `""`. Only builtJoin inserts separators, exactly between neighbors. Spell `true`, `false` and unpadded decimal integers without leading plus. |
+| Join | Concatenate in order. No parts give `""`. Spell `true`, `false` and unpadded decimal integers without leading plus. |
 | Join of a float | Spell `0`, `-0`, `NaN`, `Infinity` and `-Infinity` literally. Otherwise use the fewest significant decimal digits rounding back in the original format, then nearest, then last digit even. Prefix minus for negatives. Use fixed notation for chosen magnitudes in [10⁻⁶,10²¹). Else use one leading digit and `e` with signed unpadded exponent. Use a point only before fractional digits. For `x = -0.0`, interpolating `${x}` and `n=${x}` gives `-0` and `n=-0`. Interpolating `1.0e-6`, `1e-7` and `float64(0.00000015)` gives `0.000001`, `1e-7` and `1.5e-7`. |
-| Parse | Match the entire input. D means one or more ASCII digits. Integers take `[+-]?D` including leading zeros. Floats take `[+-]?D(\.D)?([eE][+-]?D)?`. Round once in the requested format, nearest with ties to even, preserving signed zero. Invalid syntax or overflow gives null. `int32.parse("+0010")` gives 10. `int32.parse(" 1")` and `int32.parse(" 1 ")` give null. |
-| Unknown, AsText, AsTruth, AsNumber, IsAbsent | Project only the requested kind. Numbers must fit exactly across numeric types, without rounding or coercion. Only floats admit −0, infinities and NaN. Failure gives null. IsAbsent tests the inner absence tag (foreign null or undefined), distinct from an absent wrapper. `Unknown.from(int32(1)).asNumber<float64>()` gives 1 and `Unknown.from(3).asNumber<float64>()` gives 3. For float64 a of 3, 3.5, 1.5 or −0, `Unknown.from(a).asNumber<int32>()` gives 3, null, null or null respectively. |
-| Text equality, builtCompare, Contains, StartsWith, EndsWith | Compare scalar sequences without normalization. Lexicographic comparison gives −1, 0 or 1, shorter equal prefix first. Empty text occurs at every boundary. |
-| builtFind, FindLast, After, Next, Previous, Code | Search inclusively from the given position or start. Last empty match is at end. After skips the matching prefix. Step one scalar forward or back. Code reads the following scalar. Give null when unavailable. |
-| ByteCount, CharacterCount, Offset16, At16, FromCode, ToBytes, FromBytes | Count UTF-8 bytes, scalars and preceding UTF-16 units respectively. At16 accepts only scalar boundaries including both ends. FromCode accepts 0–0x10FFFF excluding surrogates. Use strict UTF-8 without BOM processing. Invalid offsets, scalars or bytes give null. |
-| builtSplit, ReplaceAll on text | Use leftmost nonoverlapping matches. Keep all pieces including empty ends and gaps. Insert replacements literally without rescanning. No hit gives one unchanged piece or unchanged text. |
-| RegExp, Test, Match, Matches | Omitted flags mean none. Search afresh from zero or the given boundary with earlier context visible. Take the first match. Matches searches on request. Continue at the exclusive end, advancing one scalar after an empty match or stopping if already at end. |
-| Match and group accessors | Retain the input and half-open ranges, including captures outside the match. Group 0 is the whole match. Nonparticipation gives null for all three queries. An empty capture gives `""` and equal positions. |
-| Swap, SwapAll, Rewrite, RewriteAll | Use Match or Matches. Copy untouched spans and tail. Insert literal text or callback answer once per hit. `$` has no special meaning. After an empty hit advance only the search, keeping the skipped scalar for output. `"a".replace(/(a)/,"$1")` gives `"$1"`. Both `"a".replace(/a/,"$&")` and `"a".replaceAll(/a/,"$&")` give `"$&"`. Replacing all `/(?:)/` in `😀` with `-` gives `-😀-`. |
-| Divide | Omit captures. Empty input gives `[]` if matched and `[""]` otherwise. Else start piece and search at zero. Seek only starts before end. For an empty match at piece start advance search one scalar. Otherwise emit up to the match and set both starts to its end. Append the tail, including an empty tail. `"a,b".split(/(,)/)` gives `["a","b"]`. `"aba".split(/(b)/)` gives `["a","a"]`. Splitting `😀` on `/(?:)/` gives `["😀"]`. |
-
 ### Capacity and cost
 
 **List construction and capacity.** Build the leading elements once. Append each subsequent spread or individual element when its prepared input is available. The extra argument of an append counts the remaining individual elements. Where capacity is controlled, a fresh allocation for a literal beginning with its only spread has exactly the final size. This rule applies to new storage for that literal. A permitted reuse of an existing allocation can retain spare capacity or grow geometrically. The original prefix, the order of evaluating the remaining inputs and every failure duty must be preserved.
@@ -658,7 +622,7 @@ Enumerate the starts of each local site and phase for the possible current descr
 | Edge | The state after section 3 for that way. `left` carries its Leave reason. `failed` binds the current error. `closed` starts closing at the point before disposal of any work still held there. `yes`, `no` and `ended` name block entries. | Next operation, block, loop destination or the first outward transfer. A composite operation that falls through has a completed edge. |
 | Empty | Entry to a block with no operations, with its own scope initialized if it has one | The route for ordinary completion of this block. No such site exists for a nonempty block. |
 | Replace | At every Write, after computing its place and holding the incoming value | Read replaced for this start. Detach any occupied old parts. End them and Install exactly once even on failed disposal. On success enter Completed(write). |
-| Shorten | The built-in call has detached the parts it must end. For a hit of builtPut these are the old value alone. | Finish the detached range on both paths. For builtPut use the installation step of EndRemaining. On success enter Completed(call). |
+| Shorten | The call detached the parts it must end. | Finish the detached range on both paths. On success enter Completed(call). |
 | Suspend | The operation actually waits. The frame owns the recorded live places and outstanding request. | Paused with the frame for this start. Select one delivery or close from that frame. |
 | FailedEnd | Immediately after the failing action consumed its owner, with its error in the error slot | Use the action's failure answer. It includes the unrun suffix, any required installation and any lost result. Do not repeat completed work. |
 
@@ -698,7 +662,7 @@ Impossible names the checked reason and has no executable route. A route with nu
 | RunEnd | Test its guard. If present clear that duty before ending. | Only a performed end can fail. Replace the outstanding error and keep closing. |
 | Select | Read flag once. Run the selected arm up to its null end and then the common suffix. | A failure route in an arm includes the necessary common suffix. It does not return to the choice. |
 | Install | Put the held value into place. The input identifies the saved value. Do not take it a second time. | Impossible. This is the store after preparation. |
-| EndRemaining | Iterate the indicated live parts in order, advancing the cursor before each end. Range uses the detached interval saved by the named call. For builtPut this is one old value on a hit. Complete its installation once at the end of that interval on either path, before leaving EndRemaining. A miss has no detached value. A list pattern partitions its source at UnpackList as specified in section 3. | Continue at the saved cursor. Collect the last error before leaving the range. Never enumerate a runtime-sized range in the checked body. |
+| EndRemaining | Iterate the indicated live parts in order, advancing the cursor before each end. Range uses the detached interval saved by the named call. A list pattern partitions its source at UnpackList as specified in section 3. | Continue at the saved cursor. Collect the last error before leaving the range. Never enumerate a runtime-sized range in the checked body. |
 | Lose | End the named owned result or relinquish the result loan. Void has no work. Consume only if still waiting. | Continue with the new error. The lost result is already absent. |
 
 **Different field orders.** Use the arrival rank from Begin. Filling a vacant field again assigns a new rank. For example, with d still absent, storing a, b, a ends b before the new a on failure. Storing b, a instead ends a before b. If the replacement end fails, install the new a before unwinding. A partial construction can retain one presence flag per field and a newer-than comparison for each relevant pair. Set comparisons only on a new arrival. Keep prior comparisons available through detachment and the required Install, even on the failure route. Ignore comparisons for missing fields when selecting an end. If order is fixed, use the direct run. For variable order one valid Select graph for m fields uses m rounds. In each round test each candidate for presence and absence of any newer present field. Skip a losing candidate. Consume the winner before running its end and go to the next round. No candidate means no remaining work. At most m rounds of m candidates with m comparisons are needed. Both success and a new error continue from the next round with the corresponding reason. Share the remainder by phase and pending reason, without specializing it to the flags. This construction enumerates neither permutations nor subsets of owners.
@@ -725,11 +689,13 @@ In a function that acquires `n` owners and can leave after each one, the list of
     const b = open(2);      // a
     const c = open(3);      // b, then the list of the line above
 
+Build the list from its end. Within one body, publish one ActionId for the same release step in the same scope with the same successor, even on different departures. Use the checked step (place, type, guard and plain status), flag changes, waiting and closing context, and operand evidence. If the step can fail, also require the same failure transfer, remaining actions and scope intervals at that cut. A different loan trace or failure transfer is a different fact. Compare these identities before allocating the action or its FailedEnd. Keep the start, interval and destination of each departure. A point supplies the facts above. Its position alone does not distinguish releases. Writers use the published ids.
+
 An edge that goes out of several scopes has one exit for each, inside out. A finalizer between two of them runs between their releases. `closed` does not enter a handler. So the `closed` edge of an operation can leave scopes that its `failed` edge does not leave. A target with `finally` and a target with jumps read the same table.
 
 **Any length.** A chain of any length can be released: the release of a type that can contain itself uses no native stack that grows with the depth. Order, exactly once and errors are those of nested releases. Closing a task or a sequence is a call, so a chain of tasks in which each one waits for the next is as long as the stack allows.
 
-**Containers.** End an array or list from the last live position to the first. End live map entries in reverse insertion order, skipping holes. Reinsertion after removal is a new arrival. Detach one entry, advance the outer cursor, finish its value including all recursive descendants, then end the retained key claim. The pending key is work on both the success and failure paths of the value. Finish the key before selecting another entry. The latest error survives. For a set the entry is the key alone. The same order applies to ordinary cleanup, clear and replacement of the whole collection. A removed value transferred to a caller has no end here. A stepped implementation stores the pending key and continuation with its parent work. It cannot end a key while returning its value for later disposal. The evaluator alone may drop all keys together when clearing or ending a map because no permitted key has a hook and its end is unobservable, but it must finish the values in the same order even after an error.
+**Containers.** End an array or list from the last live position to the first. The [ordered table algorithms](../details/library-results.md) supply their own checked cleanup bodies.
 
 **Expression statements.** An owned task from a stand-alone call is a background transfer. `Background` takes one task slot. No release of that task remains in the expression scope. Ordinary temporary cleanup still applies if evaluation fails before transfer. In the examples below `const t = start();` binds a task and leaves the duty with its scope.
 
@@ -837,7 +803,7 @@ An answer marked **may** includes every possible case. An answer marked **must**
 
     Effect = NeverFails | ReleaseFailureOnly | WrittenFailurePossible
     Access = PassingMode
-    Support { at: PlaceId, backing: PlaceId, access: Access, parent: SupportId?,
+    Support { at: PlaceId, backing: PlaceId, access: Access, grant: OperationId?, parent: SupportId?,
               through: Run<Step>, needsParent: boolean }
     LivePlace { place: PlaceId, owner: boolean, parts: RemainingPartsId?,
                 supports: Run<SupportId>, indices: Run<SlotId>,
@@ -865,6 +831,7 @@ An answer marked **may** includes every possible case. An answer marked **must**
 | `end(slot): FunctionEnd?`, `end(place): FunctionEnd?` | must | A proved supplier with nonthrowing release or null without that proof. Null uses the full type effect. |
 | `flags(): Run<Flag>` | exact | Required presence bits and their changes. Empty if no condition is needed. |
 | `fails(operation): boolean` | may | A direct error at this operation, including a called function. Excludes later cleanup. |
+| Private dependencies of escaping failures | may | Project the settled predecessors of [part 8](../08-failure.md#failure-in-a-closed-selection) for [the selection](../24-native-targets.md#failure-of-selected-calls). Keep only local point numbers, call sites and matching arrival conditions needed by the exits. Absence leaves the checked answer in force. |
 | `effect(): Effect`, `fails: boolean` | may | The settled escaping effect and its test against NeverFails. Include a handler reached only by cleanup. A task or sequence keeps its own execution errors. |
 | `reached(operation): boolean` | may | An entry to the operation, including during cleanup. |
 | `completes(operation): boolean` | may | An ordinary way to what follows. A nonreturning call can be reached and not complete. |
@@ -872,11 +839,14 @@ An answer marked **may** includes every possible case. An answer marked **must**
 | `live(operation): Run<LivePlace>` | may | Union of places needed for resumption or disposal. Empty means none. A live loan supplies every possible supporting place. Retain the evaluated indices. |
 | `frame(start): Frame` | exact | For a possible Suspend start, the row named by its Paused destination. Give the saved live places, waiting transfer, outstanding work, unread delivery, one edge start per delivery kind of section 5 and the exact closed start. Null for any absent optional component. No frame on an ordinary start. |
 | `uses(site): Run<Use>` | exact | Ordered accesses of the named operation or action, including hidden accesses and each applicable origin. End belongs to the performing action, once even on a shared suffix. No duplicate use on the preceding operation. Empty means no access. |
+| A `Widen` between two contracts on one callable or interface | exact | Publish the source as its single possible payload. Keep the original owner, call and end including failure after a successful call. The destination controls the permitted uses. Apply at arguments, fields, elements, local stores, joins and returns. |
 | `conversion(widen): Conversion` | exact | Closed source and target, possible alternatives and required access. Absent says null is possible. Payload names the sole surviving non-null alternative, otherwise null. |
 | `request(loop): OperationId?` | exact | First Advance of the round, or null on an ordinary loop. Read the fixed child path given in the traversal checks. |
 | `prefix(write): Run<Prefix>` | exact links, must permission | The construction and prefix reads reaching this Write, as defined below. Empty if none. |
 
 A returning Leave with a value has one Take of the prepared result slot, in the slot's mode, with recipient None. This is the handoff to the pending return. Keep the slot occupied for delivery or for a separate Lose on a displaced return. A void return has no use.
+
+**Producer of a right.** Publish `Support.grant` from that very link of the verified chain. Null denotes a supplied right. Otherwise it identifies the reached Borrow, Pin or result-producing Call of this body that supplied this link. Check the id and operation kind on publication. A call keeps its own identity even when the ultimate backing is one of its inputs. Preserve all the chains of a use, including those of an operand being returned and the supports of a live place. Neither a selected caller nor a return origin alone identifies a position chosen within the callee. Follow [the actual projection](../24-native-targets.md#7-what-lives-across-a-suspension).
 
 An operation or action that names a place has first one Read for each index or key operand of its steps, in the order of the steps, and then the use of the place itself. In `xs[next()] = part()` the Write has Read of the saved index, Take of the part and Put of `xs[i]`. The root of the place is part of that last subject and has no use of its own. The support says which loan the path goes through. A target reads the root and the steps from the place row to write the path, and never to find an access.
 
@@ -938,20 +908,25 @@ A copied id, position or `Run` still refers to the same program.
 | `libraryRoot(module): boolean` | True exactly for a declared library root. A library root can expose only constants or open declarations. An imported dependency alone is never a root. |
 | `modules()` | `Module` key and path for display. A target can omit declarations of the language module, identified by an empty `packageInstance` with `name` and `displayPath` also empty. |
 | `types` | The interned type table. The types required by the program are closed. Their identities also name applied arguments and static values. [Unused rows](../02-functions.md#3-from-input-to-a-program) can include open types and classes without a layout. |
-| `classLayout(type)` | `ClassLayout { origin, type, name, form, fields, requiresFinish }`, also for a class that only a signature or type argument mentions. `requiresFinish` is true when the declaration itself requires explicit completion. For a closed value including its parts, `TypeContents.finish(type)` gives the `requiresFinish` answer of TypeEvidence. `form` records reference identity, the library category and whether objects can be compared. `form.external` is the id the target gave the class or null. |
+| `classForm(type)` | For a nominal class return its declaration's `ClassForm`, including the exact external item id or null and the checked runtime role or null. All applications, open and closed, use the same declaration. Other types give null. It grants no field, size, copy or cleanup evidence. |
+| `classLayout(type)` | `ClassLayout { origin, type, name, form, fields, requiresFinish }`, for closed classes requiring layout, including those reached through signatures and type arguments. Use `classForm` for declaration evidence independent of layout. `requiresFinish` is true when the declaration itself requires explicit completion. For a closed value including its parts, `TypeContents.finish(type)` gives the `requiresFinish` answer of TypeEvidence. `form` records reference identity, the library category and whether objects can be compared. `form.external` is the id the target gave the class or null. |
 | `recordLayout(type)` | `RecordLayout { type, fields }` in the field name order of the record type. |
 | `fieldsOf(type)` | The same `Run<Field>` as in the class or record layout, or null for other types. Each field has a name, type and content. `frozen` records `readonly` so a target knows what outside code may change. `restricted` records `private` from the field declaration, independently of `frozen`. At the declaration a target must report a missing or differently typed public field on its native type. Private fields describe internal state. Record fields have no declaration origin and both flags are false. |
 | `interfaceLayout(type)` | `InterfaceLayout { origin, type, name, external, requirements }`, also for a closed interface that only a signature mentions. Each slot has a `Requirement { external, signature }` in declaration order. Its `CallSignature` has the closed interface as receiver, the declared modes, substituted result and completed result origins. It exists even when the slot has no calls and no delivery. The interface and each requirement have their own `external` id or null. |
-| `cleanup(type): EndKind` | NoEnd, Storage or the ordered Cleanup for a language end. A hook takes the complete object as its sole Change receiver and gives void. Run it before ending the remaining owned fields in reverse declaration order, array elements last first, captures last acquired first or the active union payload. Use the parts as supplied. A contained function or interface has a cleanup even if its actual payload needs no work. |
+| `cleanup(type): EndKind` | NoEnd, Storage or the ordered Cleanup for a language end. A hook takes the complete object as its sole Change receiver and gives void. At publication reject a hook on an [external class](../14-descriptions.md#5-three-categories-of-a-class). Its platform end cannot itself fail. Failure from an owned part still counts. Run the hook before ending the remaining owned fields in reverse declaration order, array elements last first, captures last acquired first or the active union payload. Use the parts as supplied. A contained function or interface has a cleanup even if its actual payload needs no work. |
+| `callableOnce(type)` | Whether invocation consumes the callable. See [consuming invocation](../06-closures.md#consuming-invocation). |
+| `threadBound(type)` | Whether the class explicitly forbids transfer and concurrent access. |
+| `threadQualified(type, capability)` | Whether an interface or callable retains this capability at every delivery, independent of a particular native request. |
+| `threadPromise(type, capability)` | For a nominal type, the selected declaration's [trusted promise](../09-concurrency.md#class-claims) or null. Other types give null. Read the condition count with `count()`, and the zero-based class parameter position and required capability with `parameter(i)` and `capability(i)`. Empty means unconditional. The conditions are obligations, independent of native proof requests. Open and closed applications expose the same declaration. |
 | `sendable(type)`, `shareable(type)` | whether an explicit native bound required and obtained this proof for this closed type. An absent proof answers false. |
-| `copies(type)` | whether `copy(x)` is allowed for a value of a closed type. An implicit copy needs more, so a type with an implicit copy answers yes too. It is the rule of the check, recorded when the type gets its layout. A target never works it out from the fields: a class without `Copyable` has no copy, whatever stands in it. How a copy is made stays with the target. The table below has the answers |
+| `copies(type)` | whether `x.clone()` is allowed for a value of a closed type. An implicit copy needs more, so a type with an implicit copy answers yes too. It is the rule of the check, recorded when the type gets its layout. A target never works it out from the fields: a class without `Clone` has no copy, whatever stands in it. How a copy is made stays with the target. The table below has the answers |
 | `constants()`, `constant(id)` | module, `owner`, name, type and value of a module constant. `owner` is the declaration of the class in which it stands, as in the key of an instance, and null for one of the module itself. Two of one module can have the same name if their owners differ |
-| `value(id)` | scalar with domain and bits, text, pattern with its text and its flags, absence, aggregate with components, filled array, or the target of a function |
+| `value(id)` | scalar with domain and bits, text, absence, aggregate with components, filled array, or the target of a function |
 | `instances()`, `instance(id)` | `Instance { origin, module, name, application, form, signature, code: Verified }`. `application` has the closed type of the class that a method or a constructor belongs to, and the closed type arguments of the function itself. The form fixes entry, suspension and result delivery. Only Constructor carries the construction slot. |
 | `closure(id)` | origin, owner, signature, form and `code: Verified` of an arrow. The owner is the instance that the arrow is written in, also for an arrow inside of an arrow. A closure has neither Constructor nor Terminal form. |
 | `delivery(id)` | class type, interface type, and one instance for each slot of the interface |
 | `externals()`, `external(id)` | module, `declaringClass`, name, `overload`, `application`, signature and rules. One row per closed application. `overload` is the zero-based position in the complete source family in the declaring module or class, including unused declarations. A sole declaration has position zero. A free function has no declaring class. For a class member, `declaringClass` names its declaration even when no application of that class needs a layout. Read the name with `Program.name(declaringClass)`. Only instance methods and constructors have an applied owner. Only instance methods have a receiver. `constructs()` identifies a constructor. A static method has neither an applied owner nor a receiver and keeps its declared result. Several rows can have the same id in their rules, which is the one by which a target links the function. Whether it writes one body for them or several is its own choice. The receiver is the first input, and a constructor has its class as result. A call through a function value that is known names the row, too. An interface slot leads to an instance. A library supplier has a forwarding body with the same call contract. The rules have the id, the effects of the operation, and those of each input. |
-| `entries()` | exported name, module and instance, for each root |
+| `entries()` | `Entry { root, name, instance, origin }` for each function exported by a library root. The origin names the export in that root, including a re-export under a different name. The instance keeps its own declaration origin. |
 | `main` | instance id of the program, or null for a library |
 | `attributes` | Checked attributes indexed by subject origin and member or parameter position, with the marker site and constant arguments. Carry the authored subject origin on each selected declaration use before closing or erasing its type. A member or parameter adds its kind and position in that declaration. Keep these keys through sharing even if two bodies or types coincide. |
 | Exported aliases | Root, public name, closed type and origin, in the published order. |
@@ -964,11 +939,10 @@ A copied id, position or `Run` still refers to the same program.
 
 | Type | `copies(type)` |
 | --- | --- |
-| number, `boolean`, `string`, absence, `RegExp` | yes |
-| class | yes if it is `Copyable` or `ImplicitlyCopyable`. The check of the declaration has looked at the fields: a loan for reading can be in such a class, a loan for change cannot |
+| number, `boolean`, `string`, absence | yes |
+| class | yes if it is `Clone` or `Copy`. The check of the declaration has looked at the fields: a loan for reading can be in such a class, a loan for change cannot |
 | record, union | yes if each field or member has a copy. A program can still copy the active member of a union without one, after a test has excluded the others. The place then has the type that is left |
-| `Shared`, `Weak` | yes: a further owner or a further observer |
-| array, slice, view, list, map, set, function, interface value, `Mutex`, `Atomic`, `Guard`, task, sequence, `Error` | no |
+| array, slice, view, list, carrier, function, interface value, task, sequence, `Error` | no |
 
 EndKind is NoEnd for an implicitly copyable value such as string, Storage for a plain end that only returns storage, and Cleanup for a language end, including a possible effect through a payload. The cleanup query supplies this distinction. A Release has plain=true exactly for Storage. NoEnd has no Release. The permission to copy explicitly does not decide any of these cases.
 Layouts cover every class, interface and record reached through slots, places, signatures, declarations, other layouts and cleanup. For each closed application, ordinary or external, `program/types/layouts` includes the owner and each type argument in order before expanding components. This applies even when neither the signature nor the body mentions the argument. Type demand alone imposes no end. This includes types used only by an old end on a replacement path. The applicable duty supplies the type. A primitive needs no layout.
@@ -1011,20 +985,21 @@ Application  = (owner: TypeId?, arguments: [TypeId])
 Form         = Ordinary | Terminal | Constructor(receiver: SlotId) | Task | Sequence | AsyncSequence
 PassingMode  = Own | Read | Change
 ClosedType   = Primitive(kind: PrimitiveKind) | StaticValue(domain,bits)
+             | Carrier(kind: CarrierKind, element: TypeId)
              | Class(declaration,arguments,fixed) | InterfaceType(declaration,arguments)
              | Library(family: LibraryFamily,arguments) | Union(alternatives: [TypeId])
              | Record(fields: [(name,TypeId)]) | Function([Input],result,ResultBinding)
 ResultBinding = (access, [ResultOrigin])
 ResultOrigin = (resultPath, access, input, carried, extent: OriginExtent, inputDepth?)
-TypeEvidence = (type, copies, requiresFinish, sendable, shareable)
+TypeEvidence = (type, copies, requiresFinish, sendable, shareable, mustNotSuspend)
 EndKind      = NoEnd | Storage | Cleanup(type: TypeId, hook: InstanceId?, parts: Run<CleanupPart>)
-ClassForm    = (reference, category: Category?, compares, external?, device, encoded, deviceFeature?)
+ThreadPromise = [(parameter position, Send or Sync)]
+ClassForm    = (reference, category: Category?, compares, external?, device, encoded, deviceFeature?, runtime?)
 Field        = (name, type, content, declaration: (origin,frozen,restricted)?)
 CleanupPart  = FieldPart(position,type) | ArmPart(type) | ElementsPart(type) | PayloadPart(type)
 Scalar       = (type, domain: NumericDomain | Boolean, bits: Bits)
-Bits         = (high: uint32, low: uint32)
+Bits         = (word0: uint32, word1: uint32, word2: uint32, word3: uint32)
 Text         = (value)
-Pattern      = (type, expression, flags)
 Absence      = (type)
 Aggregate    = (type, components: [ConstantId])
 FilledArray  = (type, changes: [ChangedElement])
@@ -1033,17 +1008,19 @@ Attribute    = (subject, place: AttributePlace, label, member, parameter?, site,
                 arguments: [(name, text or scalar, site)], core: CoreMarker?)
 ```
 
-Result origins identify a path in the result, the right conveyed, receiver or numbered input and whether the right is carried inside that input. Extent distinguishes an individual leaf, a common origin and a subtree. An input depth identifies the corresponding prefix where supplied. The result of each call instantiates these paths against its actual arguments. The receiver is input zero in the call. A result origin names the receiver separately and numbers the remaining inputs from zero. Attributes name the checked subject, including a member or parameter when present. A core marker is the corresponding recognized language attribute.
+Result origins identify a path in the result, the right conveyed, receiver or numbered input and whether the right is carried inside that input. Extent distinguishes an individual leaf, a common origin and a subtree. An input depth identifies the corresponding prefix where supplied. The result of each call instantiates these paths against its actual arguments. The receiver is input zero in the call. A result origin names the receiver separately and numbers the remaining inputs from zero. Attributes name the checked subject, including a member or parameter when present. A core marker is the corresponding recognized language attribute. Query `program.packed(type)` for the single [packed layout](../details/01-wide-and-packed.md#writer-facts-and-ownership) of a closed nominal value class by TypeId. It gives the byte cap, written field order, offsets, sizes and alignments, or null for an unpacked type. No assignment changes the layout.
 
-Bits give the two halves of a 64-bit pattern, high first. Read the low bits of the domain width as a two’s complement integer, unsigned integer or the selected floating format. A Boolean encodes false as zero and true as one.
+Bits give a [128-bit scalar pattern](../details/01-wide-and-packed.md#2-publication-and-abi), with bits 127–96 in `word0`, bits 95–64 in `word1`, bits 63–32 in `word2` and bits 31–0 in `word3`. Unused upper bits are zero. Read the low bits of the domain width as a two’s complement integer, unsigned integer or the selected floating format. A Boolean encodes false as zero and true as one.
 
 ```text
 ExternalRules = (id, described, effects, receiver: ParameterRule?, inputs: [ParameterRule],
                  places: [(number, CallRule)])
-Effects       = (mayFail, executionMayFail, closeMayFail, returns, independent, condition: text?, unsupported: text?, device?)
+Effects       = (mayFail, executionMayFail, closeMayFail, statedWork, ends?, independent, needsExecutor, condition: text?, unsupported: text?,
+                 device?, runtime?, foreign: (symbol,archive)?, fixed, noResultCalls)
 ParameterRule = (normalWrite: WriteEffect, failureWrite: WriteEffect, retained, plain, condition: Condition?, allowedValues: [AllowedValue]?,
-                 calls: CallRule)
-CallRule      = (stated,later,overlapping,refusal?,kernel)
+                 calls: CallRule, byteCount?, bound: BoundedInput?)
+BoundedInput  = Fresh | Receiver
+CallRule      = (stated,later,overlapping,refusal?,kernel,foreign)
 KernelInstance = (body, bindings, calls, functions, values, checks)
 FixedFunction  = (body, bindings, owner, build?)
 KernelBinding  = (slot, fixedFunction, next?)
@@ -1051,12 +1028,32 @@ KernelLaunch   = (host, operation, input, kernel, entry, devices, captures, plan
 KernelCapture  = (fixedFunction, position, valueSlot, type, useSite)
 ```
 
+`archiveUses()` enumerates the declared foreign archive requests in
+source order, including unused declarations. Each row carries `instance`,
+`key` and the field origin. It supplies the command's package check only.
+Resolve files and symbols for reached operations only.
+
+The [authored contract](../14-descriptions.md#authored-contracts) and a
+reader declaration feed the same `external(id)` queries. Map named inputs
+to signature positions. Keep the receiver distinct. The declaration origin
+identifies the source, including the selected overload. A source condition
+on a checked body belongs to its call contract. A writer must not interpret
+a `native` marker or infer an unstated permission. JavaScript accepts
+ordinary native bindings and refuses a reached archive-only operation without
+a supported implementation. All targets validate the signature before use.
+
+For an [explicit source binding](../14-descriptions.md#binding-a-native-declaration)
+`rules.id` names the selected reader operation, including the member
+overload. The nominal layout has the corresponding reader type id.
+Use the ordinary provider tables for both. The authored contract has
+`described` false. Never mutate the reader's original rules.
+
 For an external the contract identifies the provider operation, its failure and return behavior and whether calls are independent across threads. A condition is a precondition on the named use. An unsupported use carries its reason. Read the write effect of a parameter on the selected exit. Retention, plain passing and the callback rule apply to each actual separately. A numbered place can also have a callback rule. A callback rule records whether it was supplied and whether invocation can be later, overlapping, refused or on a device. The device operation contributes its declared role, feature and place flag. An absent receiver has no receiver rule.
 
 The inputs relation identifies kernel parameters by call target and receiver-inclusive input position. The exclusive relation identifies device bodies without ordinary uses. A host instance and device instance have separate identities even with an empty environment. A body is an instance or closure. An environment is a finite chain of slot to fixed function bindings. An arrow's build operation identifies the capture site in its owner. Calls and fixed function choices are indexed by operation and, for callbacks, receiver-inclusive input position. Values index known functions by slot. Checks associate feature tests and polarity with operations. A launch names the site on its host, the kernel input, fixed function and device entry. List the entry first among its device instances. Order the captured inputs by the environment including nested functions. The plan records feature uses and accesses to paths within captures, with their roles, sites and enclosing feature guards. The target still chooses native device representation and launch mechanism.
 
 ## 8. How the vocabulary grows
 
-A wait, an item of a sequence, a closure and a map retain their language operations. Use a native form wherever it preserves those operations. A required adaptation for one platform belongs to that writer. If two need the same adaptation, offer it as a separate, optional step over the checked program. No transformed body, particular frame layout, dispatch strategy or runtime helper becomes part of the published grammar. Derived queries over the published evidence leave the input unchanged.
+A wait, an item of a sequence and a closure retain their language operations. Use a native form wherever it preserves those operations. A required adaptation for one platform belongs to that writer. If two need the same adaptation, offer it as a separate, optional step over the checked program. No transformed body, particular frame layout, dispatch strategy or runtime helper becomes part of the published grammar. Derived queries over the published evidence leave the input unchanged.
 
 Before admitting an operation, show a program whose meaning or native operation would otherwise have to be recovered. Show why the present forms or an optional projection do not suffice. Specify its fields, types, modes, ordered accesses and each success, error, suspension and cleanup path. State the affected promises and validation tests. Give the evaluator rule or exclusion and show the native forms or sourced refusal on every target. Require positive, negative and malformed-row cases, including a failing prefix when applicable. A platform optimization alone is no reason to enlarge the vocabulary.

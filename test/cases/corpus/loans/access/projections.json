@@ -1,0 +1,162 @@
+{
+  "rules": [
+    {
+      "rule": "the use selects a projection and a repeated projection has its own result",
+      "cases": [
+        {
+          "name": "receiver",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "receiver-read-only",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "g",
+              "start": 455,
+              "end": 456,
+              "related": [
+                {
+                  "at": "this: mut<G>",
+                  "start": 340,
+                  "end": 352
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "index",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "index-read-only",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "r",
+              "start": 469,
+              "end": 470,
+              "related": [
+                {
+                  "at": "this: mut<R>",
+                  "start": 348,
+                  "end": 360
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "local",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "local-read-only",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "g",
+              "start": 471,
+              "end": 472,
+              "related": [
+                {
+                  "at": "this: mut<G>",
+                  "start": 340,
+                  "end": 352
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "below-field",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "below-field-read-only",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "b.g",
+              "start": 513,
+              "end": 516,
+              "related": [
+                {
+                  "at": "this: mut<G>",
+                  "start": 340,
+                  "end": 352
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "saved-test",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "repeated-test",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "xs",
+              "start": 509,
+              "end": 511
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,199 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A copied reference survives the root. Independent descriptions show closed types, aliases and constructor inputs.",
+      "cases": [
+        {
+          "name": "reference-outlives-roots",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "stringstring"
+            }
+          ]
+        },
+        {
+          "name": "equal-and-distinct-closed-references",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "constructor-may-transform-the-input",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "true 3 items true n false extra true 5"
+            }
+          ]
+        },
+        {
+          "name": "cannot-construct-a-reference",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD02",
+              "at": "TypeReference",
+              "start": 107,
+              "end": 120,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "cannot-return-a-reference-from-comptime",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "comptime(ref(ast<int32[]>()))",
+              "start": 217,
+              "end": 246,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "cannot-return-a-record-of-references",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "comptime(hold(ref(ast<int32[]>())))",
+              "start": 281,
+              "end": 316,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "switch-with-fallback",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "int32other"
+            }
+          ]
+        },
+        {
+          "name": "a-node-is-not-needed-once-the-text-is-known",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A constant whose type leads to an AST does not leave the compiler, also not if its value has nothing of one.",
+      "cases": [
+        {
+          "name": "a-union-without-a-node",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "comptime(none())",
+              "start": 156,
+              "end": 172,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-list-without-a-reference",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "comptime(none())",
+              "start": 177,
+              "end": 193,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-constant-of-the-module",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "x",
+              "start": 193,
+              "end": 194,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-request-inside-of-a-request",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "comptime(ref(ast<int32[]>()))",
+              "start": 236,
+              "end": 265,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-request-in-a-function-of-the-compiler",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "comptime(ref(ast<int32[]>()))",
+              "start": 231,
+              "end": 260,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "what-is-worked-out-with-them-leaves",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

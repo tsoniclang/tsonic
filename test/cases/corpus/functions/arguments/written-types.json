@@ -43,33 +43,54 @@
       "cases": [
         {
           "name": "fixed-size", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "count", "start": 57, "end": 62, "actual": "Array", "actualSource": "string[1]", "spelling": "count", "reason": "The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];" }]
+          "refused": [{ "code": "FIELD04", "at": "resize", "start": 57, "end": 63, "actual": "Array", "actualSource": "string[1]", "spelling": "resize", "reason": "The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];" }]
         },
-        {
+          {
           "name": "fixed-add", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "add", "start": 43, "end": 46, "actual": "Array", "actualSource": "int32[1]", "spelling": "add", "reason": "The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];" }]
+          "refused": [{ "code": "FIELD04", "at": "push", "start": 43, "end": 47, "actual": "Array", "actualSource": "int32[1]", "spelling": "push", "reason": "The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];" }]
         },
-        {
+          {
           "name": "other-name", "library": true,
           "refused": [{ "code": "FIELD04", "at": "length", "start": 49, "end": 55, "actual": "String", "actualSource": "string", "spelling": "length", "reason": null }]
         },
-        {
+          {
           "name": "class", "library": true,
           "refused": [{ "code": "FIELD04", "at": "size", "start": 55, "end": 59, "related": [{ "start": 6, "end": 7, "at": "A" }], "actual": "Nominal", "actualSource": "A", "spelling": "size", "reason": null }]
         },
-        {
+          {
           "name": "may-be-null", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "count", "start": 58, "end": 63, "actual": "Union", "actualSource": "string[] | null", "spelling": "count", "reason": "The value can be null. Test it with === null first, or say with ?? what counts instead." }]
+          "refused": [{ "code": "FIELD04", "at": "len", "start": 58, "end": 61, "actual": "Union", "actualSource": "string[] | null", "spelling": "len", "reason": "The value can be null. Test it with === null first, or say with ?? what counts instead." }]
         },
-        {
-          "name": "union", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "byteCount", "start": 57, "end": 66, "actual": "Union", "actualSource": "string | int32", "spelling": "byteCount", "reason": "Find out with is<T>(value) or a switch which of the types it is. Then the value has the members of that one." }]
-        },
-        {
-          "name": "behind-a-name", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "make", "start": 41, "end": 45, "related": [{ "start": 6, "end": 7, "at": "A" }], "spelling": "make", "reason": null }, { "code": "FIELD04", "at": "from", "start": 55, "end": 59, "spelling": "from", "reason": null }]
-        },
-        {
+          {
+            "name": "behind-a-name",
+            "library": true,
+            "refused": [
+              {
+                "code": "FIELD04",
+                "at": "make",
+                "start": 41,
+                "end": 45,
+                "related": [
+                  {
+                    "start": 6,
+                    "end": 7,
+                    "at": "A"
+                  }
+                ],
+                "spelling": "make",
+                "reason": null
+              },
+              {
+                "code": "BODY05",
+                "at": "int32",
+                "start": 49,
+                "end": 54,
+                "related": [],
+                "expected": "Callable"
+              }
+            ]
+          },
+          {
           "name": "part", "library": true,
           "refused": [{ "code": "FIELD04", "at": "size", "start": 51, "end": 55, "related": [{ "start": 6, "end": 7, "at": "A" }], "actual": "Nominal", "actualSource": "A", "spelling": "size", "reason": null }]
         }
@@ -78,10 +99,6 @@
     {
       "rule": "a call says which type nothing gives",
       "cases": [
-        {
-          "name": "empty-list", "library": true,
-          "refused": [{ "code": "CALL06", "at": "[]", "start": 72, "end": 74, "reason": "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];" }]
-        },
         {
           "name": "type-parameter", "library": true,
           "refused": [{ "code": "CALL06", "at": "empty()", "start": 78, "end": 85, "related": [{ "start": 15, "end": 16, "at": "T" }], "reason": "Nothing here says what the type parameter is. Write it in the call, as in make<int32>() or new Box<int32>()." }]

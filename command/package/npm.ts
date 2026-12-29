@@ -6,7 +6,7 @@ import { cwd } from "node:process";
 import { Installed } from "../target";
 import { jsonOf, ObjectValue } from "./metadata";
 
-function installedAt(name: string, folder: string): string | null {
+export function installedAt(name: string, folder: string): string | null {
     let at = folder;
     while (true) {
         const path = join(at, "node_modules", name);

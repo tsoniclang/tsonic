@@ -1,0 +1,49 @@
+{
+  "rule": "JS 3 §2. Mutations reach caller storage through a base and key",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "export class Pixel {\n    red: int32;\n\n    constructor(red: int32) {\n        this.red = red;\n    }\n}\n\nfunction advance(target: mut<int32>): void {\n    target += 1;\n}\n\nexport function tick(pixel: mut<Pixel>): int32 {\n    advance(pixel.red);\n    return pixel.red;\n}\n\n        function select(count: mut<Pixel>, target: mut<Pixel>): mut<Pixel, target> {\n            count.red += 1;\n            return target;\n        }\n        function next(count: mut<Pixel>): int32 {\n            count.red += 1;\n            return count.red;\n        }\n        function pair(left: int32, right: int32): int32 { return left * 10 + right; }\n        export function run(counter: mut<Pixel>, pixel: mut<Pixel>): int32 {\n            advance(select(counter, pixel).red);\n            return pair(next(counter), next(counter));\n        }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const pixel = {red: 41}, counter = {red: 0};\n        assert.equal(api.run([counter], 0, [pixel], 0), 23);\n        assert.equal(counter.red, 3);\n        assert.equal(pixel.red, 42);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"run\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "run",
+          "parameters": [
+            "Location",
+            "Location"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

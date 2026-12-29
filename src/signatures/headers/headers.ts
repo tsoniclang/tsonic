@@ -1,3 +1,4 @@
+import { noSource } from "../inputs/origins.js";
 import { bodyOf } from "../../names/bindings/locals.js";
 import { fit } from "../../types/formation/static.js";
 import { routineRequirement, routineMethod, contractInterface } from "../../syntax/tokens/declaration-roles.js";
@@ -15,10 +16,11 @@ import { chargeDependency, chargeHeaders } from "../../diagnostics/dimensions.js
 import { issueSIG01 } from "../../diagnostics/codes.js";
 import { kindArray, kindList, kindSlice, kindVoid } from "../../types/domains/domains.js";
 import { parameters, takesRest } from "../../names/bindings/inputs.js";
-import { type ThreadClaim } from "../types/threads.js";
+import { ThreadBounds, type ThreadClaim } from "../types/threads.js";
 import { checkCallbacks } from "../descriptions/callbacks.js";
-import { checkClass, checkContents, ruleOf } from "../types/categories.js";
-import { contractOf, ExternalHead } from "../inputs/external.js";
+import { checkClass, checkContents, ruleOf } from "../inputs/categories.js";
+import { ExternalHead } from "../inputs/bounded.js";
+import { contractOf } from "../inputs/external.js";
 import { endingTypes } from "../relations/growth.js";
 import type { Application, ConstructorUse } from "../inputs/kinds.js";
 import { checkConstructors } from "../relations/constructor-bounds.js";
@@ -40,7 +42,6 @@ import { ConstantAnswer, defaultPart, domainPart, Failed, Finished, HeaderInputs
     type HeaderId, type HeaderState, type HeaderTask, type Pending, type PrerequisiteAnswer } from "../inputs/inputs.js";
 import { checkSuppliers, Witnesses } from "../contracts/interfaces.js";
 import { CallableOrigins } from "../inputs/origins.js";
-import { provide } from "../relations/provided.js";
 import { inferable, inferred, inferredSignature, outcome, ReturnSource } from "../types/results.js";
 import { expectDefaults, formDefaults } from "../contracts/defaults.js";
 import { Applications } from "../contracts/applications.js";
@@ -117,7 +118,9 @@ export class HeaderTasks {
             const definition = bindings.definition(id);
             const data = syntax.production(definition);
             if (is<Field>(data)) {
-                this.signatures.annotations.loans.authorize(bindings, data.annotation.of(definition), true);
+                const annotation = data.annotation.of(definition);
+                this.signatures.annotations.loans.authorize(bindings, annotation, true);
+                if (!this.signatures.annotations.loans.validSources(syntax, annotation, reports)) return false;
             }
             this.signatures.binders(syntax, definition, id, this.table);
             if (is<Aggregate>(data)) {
@@ -150,8 +153,7 @@ export class HeaderTasks {
             if (!this.inputs.declaration(bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
-        if (!this.collect(bindings, reports)
-            || !provide(bindings, this.table, this.signatures, this.members, reports)) return false;
+        if (!this.collect(bindings, reports)) return false;
         if (this.inputs.count() === 0 && !this.validate(bindings, reports)) return false;
         return true;
     }
@@ -227,8 +229,9 @@ export class HeaderTasks {
         if (is<Field>(data)) {
             const parent = bindings.parent(id);
             if (parent === null) throw new Error("Field without class");
-            const access = this.signatures.annotations.loans.access(data.annotation.of(definition));
-            this.rows.publish(id, new FieldHeader(parent, type, access, data.frozen, data.restricted));
+            const annotation = data.annotation.of(definition);
+            const access = this.signatures.annotations.loans.access(annotation);
+            this.rows.publish(id, new FieldHeader(parent, type, access, data, noSource(bindings, annotation)));
         } else if (is<ModuleConstant>(data)) this.rows.publish(id, new ConstantHeader(type));
         else if (is<TypeAlias>(data)) this.rows.publish(id, new AliasHeader(type));
         else return this.callable(bindings, id, type, reports);
@@ -427,7 +430,8 @@ export class HeaderTasks {
             && this.callbacks(bindings, reports);
         if (this.claims === null || this.members.storage.complete) throw new Error("Invalid header completion");
         const valid = verified && this.members.storage.declare(bindings, this.table, this.signatures.annotations, reports)
-            && checkCapabilities(bindings, this.table, this.signatures.annotations, this.claims, reports)
+            && checkCapabilities(bindings, new ThreadBounds(bindings.syntax(), this.table, this.signatures.annotations),
+                this.claims, this.claimed, reports)
             && this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
         this.claims = null;
         return valid;

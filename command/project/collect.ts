@@ -1,20 +1,23 @@
 // Makes a project from the roots and from everything that they import, in rounds of questions and answers.
-import { addForm, addModule, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
-    mapModule, nameModule, restrictModule, spelledMembers, useAmbient, wantedModules } from "@index";
+import { activeModules, addForm, addModule, addDriver, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
+    beginAutoImports, mapModule, nameModule, nativeEnding, restrictModule, shareModule, spelledMembers, useAmbient, wantedModules } from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
 import type { WantedRow } from "@public/wanted";
-import { join } from "node:path";
+import { realpathSync } from "node:fs";
+import { join, relative } from "node:path";
 import { Findings } from "../output/finding";
-import { Located, Package, locate, withoutEnding } from "../package/files";
+import { Located, Package, locate } from "../package/files";
 import { Libraries, Meaning, NoMeaning } from "../package/libraries";
+import { installedAt } from "../package/npm";
 import { Sources, isFile, mostBytes, shown } from "../package/sources";
+import { between, forward, staysInside } from "../settings/paths";
 import { Settings, settingsName } from "../settings/package";
 import { Span } from "../settings/value";
 import type { Target } from "../target";
 import { Answer, Reply } from "./answer";
-import { Question, Use } from "./question";
-import { Ruled, RulesFile, stateRules } from "./rules";
+import type { DriverInput } from "./plan";
+import { Library, Question, Use } from "./question";
 
 const mostModules: uint32 = 4096;
 
@@ -22,7 +25,6 @@ export class Collecting {
     project: SourceProject;
     libraries: Libraries;
     findings: Findings;
-    rulesFiles: RulesFile[];
     private sources: Sources;
     // The modules that the project has, and the packages with their ambient modules.
     private added: Set<string>;
@@ -32,7 +34,6 @@ export class Collecting {
         this.project = createProject(application);
         this.libraries = move(libraries);
         this.findings = new Findings();
-        this.rulesFiles = [];
         this.sources = new Sources();
         this.added = new Set<string>();
         this.opened = new Set<uint32>();
@@ -48,12 +49,37 @@ export class Collecting {
         return true;
     }
 
+    // This is an import by the wrapper. Never add it to the project package's mappings.
+    driver<T extends Target>(this: mut<Collecting>, request: DriverInput, target: T): void {
+        const wrapper = request.wrapper;
+        const path = installedAt(wrapper, this.libraries.packages[0].folder);
+        if (path === null) {
+            this.findings.add(settingsName, "FILE05", `Cannot find the installed backend ${wrapper}.`);
+            return;
+        }
+        const folder = realpathSync(path);
+        if (path !== folder) this.libraries.folders.add(path);
+        this.libraries.folders.add(folder);
+        const specifier = request.specifier;
+        const meaning = this.libraries.fromFolder(folder, false, specifier, target, this.findings);
+        if (!this.findings.none()) return;
+        if (meaning === null || is<NoMeaning>(meaning)) {
+            const reason = meaning === null ? "No installed library covers this name." : meaning.reason;
+            this.findings.add(settingsName, "FILE05", `Cannot resolve ${specifier} from ${wrapper}. ${reason}`);
+            return;
+        }
+        const instance = this.libraries.packages[meaning.owner].instance;
+        const module = meaning.module;
+        if (!this.added.has(`${instance} ${module}`)) this.add(meaning.owner, module, meaning.file, target);
+        if (this.findings.none()) addDriver(this.project, request.slot, instance, module, request.exported);
+    }
+
     // A mistake in the settings of the package of the command.
     refuse(this: mut<Collecting>, at: Span, sentence: string): void {
         this.findings.at(this.libraries.packages[0].settings.file, "SET03", at, sentence);
     }
 
-    // The files that were read: sources, rules, and the settings of each package.
+    // The files that were read: sources and the settings of each package.
     files(): string[] {
         let files: string[] = [];
         for (const path of this.sources.files) files.add(path);
@@ -65,7 +91,8 @@ export class Collecting {
     modules(): uint32 { return this.added.count; }
 
     // Answers until nothing is open.
-    run<T extends Target>(this: mut<Collecting>, target: mut<T>): void {
+    run<T extends Target>(this: mut<Collecting>, target: mut<T>, linux: boolean | null): void {
+        nativeEnding(this.project, target.sourceEnding());
         while (this.findings.none()) {
             const wanted = wantedModules(this.project);
             if (wanted.state === "stopped") return;
@@ -75,7 +102,12 @@ export class Collecting {
                 if (!this.answer(rowAt(wanted.rows, position), target)) left.add(position);
             }
             if (left.count < rowCount(wanted.rows)) continue;
-            if (this.findings.none()) this.describe(wanted.rows, target);
+            if (!this.findings.none()) return;
+            if (linux === null) this.describe(wanted.rows, target);
+            else {
+                const active = activeModules(this.project, linux);
+                if (active.state !== "stopped") this.describe(active.rows, target);
+            }
             return;
         }
     }
@@ -88,10 +120,47 @@ export class Collecting {
             if (!this.found(owner, path, target)) answerMissing(this.project, row.instance, path);
             return true;
         }
+        if (row.specifier.startsWith("./")) return this.sourceAlias(owner, row, target);
         const meaning = this.libraries.find(owner, row.specifier, target, this.findings);
         if (meaning === null) return false;
         this.mean(row, meaning, target);
         return true;
+    }
+
+    // An explicit .js with only a Tsonic source still denotes that source (part 13 N1).
+    // Defer a collision until the fixed system choice has retained the import.
+    private sourceAlias<T extends Target>(this: mut<Collecting>, owner: uint32, row: WantedRow, target: T): boolean {
+        const stem = between(row.specifier, "./", ".js");
+        if (stem === null || isFile(join(this.libraries.packages[owner].sources(), row.specifier))) return false;
+        const module = `${stem}.ts`;
+        if (!this.found(owner, module, target)) return false;
+        mapModule(this.project, row.instance, row.specifier, row.instance, module);
+        return true;
+    }
+
+    private source(this: mut<Collecting>, owner: uint32, row: WantedRow, target: string): string | null {
+        const pkg: borrow<Package> = this.libraries.packages[owner];
+        const root = pkg.sources();
+        const path = join(root, row.specifier);
+        if (!isFile(path)) {
+            answerUnknown(this.project, row.instance, row.specifier, `There is no native source file at ${shown(path)}.`);
+            return null;
+        }
+        const real = realpathSync(path);
+        if (!staysInside(forward(relative(realpathSync(root), real)))) {
+            answerUnknown(this.project, row.instance, row.specifier, "The native file leaves the source folder.");
+            return null;
+        }
+        const stem = between(row.specifier, "./", ".js");
+        if (stem !== null) {
+            const other = locate(pkg, `${stem}.ts`, target);
+            if (other !== null) {
+                answerSeveral(this.project, row.instance, row.specifier, `Both ${shown(path)} and ${shown(other.path)} exist.`);
+                return null;
+            }
+        }
+        this.sources.files.add(path);
+        return real;
     }
 
     private mean<T extends Target>(this: mut<Collecting>, row: WantedRow, meaning: Meaning, target: T): void {
@@ -106,7 +175,7 @@ export class Collecting {
     }
 
     private found<T extends Target>(this: mut<Collecting>, owner: uint32, module: string, target: T): boolean {
-        const file = locate(this.libraries.packages[owner], module, target.name(), this.findings);
+        const file = locate(this.libraries.packages[owner], module, target.name());
         if (file === null) return false;
         this.add(owner, module, file, target);
         return true;
@@ -118,13 +187,14 @@ export class Collecting {
         this.open(owner, instance);
         const content = this.sources.bytes(file.path, this.findings);
         if (content === null) return;
-        const text = string.fromBytes(content);
         addModule(this.project, instance, module, target.input(move(content)));
         nameModule(this.project, module, this.libraries.packages[owner].physical(file.path), shown(file.path));
-        if (text !== null) this.rules(new Ruled(instance, module, text), file.path);
+        const source: borrow<Package> = this.libraries.packages[owner];
+        const shared = source.library && source.settings.targets.names.count > 1 && !source.settings.uses.keeps(module);
         const form = file.form;
         if (form === null) {
             if (file.own) restrictModule(this.project, instance, module);
+            else if (shared) shareModule(this.project);
             return;
         }
         const common = this.sources.bytes(form, this.findings);
@@ -132,22 +202,17 @@ export class Collecting {
         // No module of a package has a path like this key.
         addForm(this.project, instance, `/${module}`, target.input(move(common)));
         nameModule(this.project, module, this.libraries.packages[owner].physical(form), shown(form));
+        if (shared) shareModule(this.project);
     }
 
     // The ambient modules of a package come with its first module.
     private open(this: mut<Collecting>, owner: uint32, instance: string): void {
         if (!this.opened.add(owner)) return;
         const settings: borrow<Settings> = this.libraries.packages[owner].settings;
-        for (const row of settings.uses.ambient) useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
-    }
-
-    private rules(this: mut<Collecting>, ruled: owned<Ruled>, path: string): void {
-        const beside = `${withoutEnding(path)}.rules.json`;
-        if (!isFile(beside)) return;
-        const file = this.sources.text(beside, this.findings);
-        if (file === null) return;
-        stateRules(this.project, ruled, file, this.findings);
-        this.rulesFiles.add(new RulesFile(move(ruled), move(file)));
+        const span = settings.uses.list;
+        if (span === null) return;
+        beginAutoImports(this.project, instance, settings.file.path, span.start, span.end);
+        for (const row of settings.uses.autoImport) useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
     }
 
     // Asks the target for all names that are left. It is asked once also if there are none, because it can have to read something for `emit`.
@@ -156,14 +221,20 @@ export class Collecting {
         for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
             const row: borrow<WantedRow> = rowAt(rows, position);
             const owner = this.libraries.position(row.instance) ?? 0;
-            uses.add(new Use(row.instance, this.libraries.packages[owner].folder, row.specifier, listOf(row.names)));
+            const file = row.specifier.startsWith("./");
+            const path = file ? this.source(owner, row, target.name()) : null;
+            if (file && path === null) continue;
+            uses.add(new Use(row.instance, this.libraries.packages[owner].folder, row.specifier, path, listOf(row.names)));
         }
         const members = listOf(spelledMembers(this.project));
-        let libraries: string[] = [];
+        let libraries: Library[] = [];
         for (let i: uint32 = 1; i < this.libraries.packages.count; i += 1) {
-            if (this.opened.has(i)) libraries.add(this.libraries.packages[i].folder);
+            if (!this.opened.has(i)) continue;
+            const source: borrow<Package> = this.libraries.packages[i];
+            libraries.add(new Library(source.folder, source.instance));
         }
-        const question = new Question(this.libraries.packages[0].folder, move(uses), move(members), move(libraries));
+        const root: borrow<Package> = this.libraries.packages[0];
+        const question = new Question(root.folder, root.library, move(uses), move(members), move(libraries));
         const replies = asked(this.project, question, target, this.findings);
         if (!this.findings.none()) return;
         for (let position: uint32 = 0; position < question.uses.count; position += 1) {

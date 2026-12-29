@@ -1,6 +1,6 @@
 import type { Block } from "../../core/storage/block.js";
 import type { Loop, Protect } from "../../core/operations/control.js";
-import type { ClosureId } from "../../core/storage/key.js";
+import type { ClosureId, InstanceId } from "../../core/storage/key.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { RouteId, StartId, WaitingId, ActionId, RemainingPartsId } from "../../core/bodies/release.js";
@@ -187,11 +187,30 @@ export class Captures implements ImplicitlyCopyable {
     }
 }
 
+export class Growth implements ImplicitlyCopyable {
+    readonly list: ObjectId;
+    readonly count: uint32;
+    readonly fill: Cell;
+    readonly clone: InstanceId;
+
+    constructor(list: ObjectId, count: uint32, fill: Cell, clone: InstanceId) {
+        this.list = list;
+        this.count = count;
+        this.fill = fill;
+        this.clone = clone;
+    }
+}
+
 // The result goes into a slot of the body that called.
 export class Calling implements ImplicitlyCopyable {
     readonly result: SlotId | null;
 
-    constructor(result: SlotId | null) { this.result = result; }
+    readonly growth: Growth | null;
+
+    constructor(result: SlotId | null, growth: Growth | null) {
+        this.result = result;
+        this.growth = growth;
+    }
 }
 
 export class Hooked implements ImplicitlyCopyable {

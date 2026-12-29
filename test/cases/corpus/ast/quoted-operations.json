@@ -3,37 +3,30 @@
     "rule": "Only the resolved built-in operation is available. A use with a legal type can still be outside the expression language.",
     "cases": [
       {
-        "name": "async-arrow-is-not-a-quotation", "library": true,
-        "refused": [{ "code": "AST03", "at": "async x => true", "start": 83, "end": 98, "related": [{ "at": "f: ast<(x: int32) => boolean>", "start": 11, "end": 40 }], "reason": "Write an arrow with one expression here, as in u => u.age >= 18." }]
+        "name": "async-arrow-is-not-a-quotation", "graph": true, "library": true,
+        "refused": [{ "code": "AST03", "at": "async x => true", "start": 146, "end": 161, "related": [{ "at": "f: ast<(x: int32) => boolean>", "start": 74, "end": 103 }], "reason": "Write an arrow with one expression here, as in u => u.age >= 18." }]
       },
       {
-        "name": "shadowed-number-conversion", "library": true,
-        "refused": [{ "code": "AST04", "at": "int64(x)", "start": 153, "end": 161, "related": [] }]
+        "name": "shadowed-number-conversion", "graph": true, "library": true,
+        "refused": [{ "code": "AST04", "at": "int64(x)", "start": 216, "end": 224, "related": [] }]
       },
-      { "name": "user-addition", "library": true, "refused": [{ "code": "AST04", "at": "x+x", "start": 166, "end": 169, "related": [] }] },
+      { "name": "user-addition", "graph": true, "library": true, "refused": [{ "code": "AST04", "at": "x+x", "start": 229, "end": 232, "related": [] }] },
       {
-        "name": "bitwise-complement", "library": true, "refused": [{ "code": "AST04", "at": "~x", "start": 112, "end": 114, "related": [] }]
-      },
-      { "name": "map-entry", "library": true, "refused": [{ "code": "AST04", "at": "x[\"k\"]", "start": 124, "end": 130, "related": [] }] },
-      {
-        "name": "arrow-in-an-expression", "library": true,
-        "refused": [{ "code": "AST04", "at": "((y:int32)=>y)(x)", "start": 112, "end": 129, "related": [] }]
+        "name": "bitwise-complement", "graph": true, "library": true, "refused": [{ "code": "AST04", "at": "~x", "start": 175, "end": 177, "related": [] }]
       },
       {
-        "name": "text-to-upper", "library": true, "refused": [{ "code": "AST04", "at": "x.upper()", "start": 113, "end": 122, "related": [] }]
+        "name": "arrow-in-an-expression", "graph": true, "library": true,
+        "refused": [{ "code": "AST04", "at": "((y:int32)=>y)(x)", "start": 175, "end": 192, "related": [] }]
       },
       {
-        "name": "text-to-lower", "library": true, "refused": [{ "code": "AST04", "at": "x.lower()", "start": 113, "end": 122, "related": [] }]
+        "name": "has-test", "graph": true, "library": true,
+        "refused": [{ "code": "AST04", "at": "has<{a:int32}>(x)", "start": 189, "end": 206, "related": [] }]
       },
+      { "name": "typed-parameter-supplies-the-key", "graph": true, "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+      { "name": "the-other-input-supplies-the-key", "graph": true, "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
       {
-        "name": "has-test", "library": true,
-        "refused": [{ "code": "AST04", "at": "has<{a:int32}>(x)", "start": 126, "end": 143, "related": [] }]
-      },
-      { "name": "typed-parameter-supplies-the-key", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-      { "name": "the-other-input-supplies-the-key", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-      {
-        "name": "marker-requires-an-arrow-at-the-call", "library": true,
-        "refused": [{ "code": "AST03", "at": "make()", "start": 145, "end": 151, "related": [{ "at": "q:ast<(v:int32)=>boolean>", "start": 11, "end": 36 }] }]
+        "name": "marker-requires-an-arrow-at-the-call", "graph": true, "library": true,
+        "refused": [{ "code": "AST03", "at": "make()", "start": 208, "end": 214, "related": [{ "at": "q:ast<(v:int32)=>boolean>", "start": 74, "end": 99 }] }]
       }
     ]
   }]

@@ -1,0 +1,25 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": ">>> fills with zeros in the width of the type",
+      "cases": [
+        {
+          "name": "closing-brackets",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { programs, types } from "../../cases/generated/inputs.mjs";
 import { compileClient } from "../../../bootstrap/client.mjs";
 
 test("Ticket places the test at Choose and keeps the request in its own frame", async () => {
@@ -20,6 +21,8 @@ async function runner() {
         api.limitSource(project, 10, 10000, 10000, 100);
         api.limitAnalysis(project, 512, 500000000, 100000);
         api.limitEvaluation(project, 10000000, 256, 33554432);
+        api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+        api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
         api.addModule(project, "app", "entry", Buffer.from(text));
         api.nameModule(project, "entry.ts", "entry.ts", "entry.ts");
         api.addRoot(project, "app", "entry");
@@ -71,7 +74,7 @@ test("only a supplying read of an unchanged destination can give storage at Repl
         ['export function f(v:string):string { let x=v; x=(false ? v : x)+"!"; return x; }',
             "[join:choose choose:no write:copy copy+ ]"],
         ['export function f():int32[] { let x:int32[] = []; x = [...x, 1]; return move(x); }',
-            "[add:append append+:build:part build part:borrow borrow ]"],
+            "[push:append append+:build:part build part:borrow borrow ]"],
         ['function value(b:boolean): string { if (b) throw new Error("end"); return "!"; } ' +
             'export function f(b:boolean):string { let x="start"; try { x=x+value(b); } catch { return x; } return x; }',
             "[join:copy copy+ ]"],
@@ -93,7 +96,7 @@ test("only a supplying read of an unchanged destination can give storage at Repl
         ['export function f(v:string,b:boolean):string { let x=v; while (b) { x=x+"!"; } return x; }',
             "[join:copy copy+ ]"],
         ['export function f():int32[] { let x:int32[] = []; let y:int32[] = []; x = [...y, 1]; return move(x); }',
-            "[add:append append:build:part build part:borrow borrow ]"],
+            "[push:append append:build:part build part:borrow borrow ]"],
     ];
     const failures = [];
     for (const [text, expected] of cases) {
@@ -134,12 +137,12 @@ test("a later spread can read the same list, including through a slice", async (
     const end = ":build:part build part:borrow borrow ]";
     assert.equal(list("xs=[...xs,...xs]"), "[append:append append" + end);
     assert.equal(list("xs=[...xs,...xs.slice(1)]"), "[append:append append" + end);
-    assert.equal(list("xs=[...xs,1,...xs,2]"), "[add:append append:add add:append append" + end);
+    assert.equal(list("xs=[...xs,1,...xs,2]"), "[push:append append:push push:append append" + end);
     assert.equal(list("let ys:int32[]=[2]; xs=[...xs,...ys]"), "[append:append append+" + end);
-    assert.equal(list("let a:int32[]|null=[1]; if(a!==null) a=[...a,2]"), "[widen:add add:append append+" + end);
+    assert.equal(list("let a:int32[]|null=[1]; if(a!==null) a=[...a,2]"), "[widen:push push:append append+" + end);
     const next = 'function next(v:int32[]):int32 { return v[0]; }';
     assert.equal(trace(next + 'export function f():void { let xs:int32[]=[1]; xs=[...xs,next(xs)]; }'),
-        "[add:append append+" + end);
+        "[push:append append+" + end);
 });
 
 test("a repeated indexed write needs the same saved index", async () => {
@@ -227,13 +230,111 @@ test("a moved producer retains its own delayed failure independently of the othe
     }
 });
 
-test("a read input supplies its own field through widening, but a writer or an explicit copy does not", async () => {
+test("an unchanged input supplies its field through widening while an explicit copy stays", async () => {
     const trace = await runner();
     const prefix = "type Field = { text: string }; " +
-        "function measure(text: string | null): uint32 { return text === null ? 0 : text.byteCount; } ";
-    for (const [type, field, expected] of [["Field", "field.text", true], ["mut<Field>", "field.text", false],
-        ["Field", "copy(field.text)", false]]) {
+        "function measure(text: string | null): uint32 { return text === null || text === \"\" ? 0 : 1; } ";
+    for (const [type, field, expected] of [["Field", "field.text", true], ["mut<Field>", "field.text", true],
+        ["Field", "field.text.clone()", false]]) {
         const source = prefix + "export function run(field: " + type + "): uint32 { return measure(" + field + "); }";
         assert.equal(trace(source, (await client).widenedField), expected, source);
+    }
+});
+
+test("closing an await ends the outstanding request even when its result requires finish", async () => {
+    const trace = await runner();
+    const source = `class K { @finish end(this: owned<K>): void {} }
+        export async function g(): Task<int32> { const k = await f(); move(k).end(); return 1; }
+        export async function f(): Task<K> { return new K(); }
+        export function main(): void {}`;
+    assert.equal(trace(source, (await client).closesRequest), true);
+});
+
+test("reading a sibling preserves an incoming field, while a later change requires the snapshot", async () => {
+    const trace = await runner();
+    const { readsOriginalArgument } = await client;
+    const observe = program => readsOriginalArgument(program, 0);
+    const measure = "function measure(s: string, n: uint32): uint32 { return s === \"\" ? 0 : n; } ";
+    for (const field of ["source: string", "readonly source: borrow<string, source>"]) {
+        const receiver = `class View { ` + field + `; at: uint32;
+            constructor(source: string) { this.source = source; this.at = 0; } } `;
+        for (const type of ["View", "mut<View>"]) {
+            const source = measure + receiver + `export function run(x: ` + type + `): uint32 {
+                return measure(x.source, x.at);
+            }`;
+            assert.equal(trace(source, observe), true, source);
+            assert.equal(trace(source.replace("x.source,", "x.source.clone(),"), observe), false, source);
+        }
+    }
+    const change = measure + `type View = { source: string, at: uint32 };
+        function grow(x: mut<View>): uint32 { x.source += "cd"; return x.source === "" ? 0 : 1; }
+        export function run(x: mut<View>): uint32 { return measure(x.source, grow(x)); }`;
+    assert.equal(trace(change, observe), false);
+});
+
+test("an incoming element uses the saved index and requires a stable list through the call", async () => {
+    const trace = await runner();
+    const { readsOriginalArgument } = await client;
+    const observe = program => readsOriginalArgument(program, 0);
+    const source = `function read(s: string, n: uint32): uint32 { return s === \"\" ? 0 : n; }
+        function shift(i: mut<uint32>): uint32 { i += 1; return i; }
+        function index(i: uint32): uint32 { return i; }
+        export function run(xs: string[], i: uint32): uint32 {
+            let j: uint32 = i;
+            return read(xs[index(j)], shift(j));
+        }`;
+    assert.equal(trace(source, observe), true);
+    assert.equal(trace(source.replace("xs[index(j)]", "xs[index(j)].clone()"), observe), false);
+    const changed = source.replace("xs: string[]", "xs: mut<string[]>").replace("shift(j)", "grow(xs)");
+    assert.equal(trace("function grow(xs: mut<string[]>): uint32 { xs.push(\"next\"); return xs.len(); } " + changed, observe), false);
+});
+
+test("a checked payload supplies a read until the union can change", async () => {
+    const trace = await runner();
+    const { readsOriginalArgument } = await client;
+    const types = `class A implements Copy { readonly name: string; constructor(s: string) { this.name = s; } }
+        class B implements Copy { readonly tag: int32; constructor(n: int32) { this.tag = n; } }
+        function equal(a: A, b: A): boolean { return a.name === b.name; } `;
+    for (const [arg, expected] of [["x", true], ["x.clone()", false]]) {
+        const source = types + `export function run(a: A, x: A | B): boolean {
+            if (is<A>(x)) return equal(a, ` + arg + `);
+            return false;
+        }`;
+        assert.equal(trace(source, program => readsOriginalArgument(program, 1)), expected, source);
+    }
+    const change = types + `function replace(x: mut<A | B>): A { x = new B(1); return new A("b"); }
+        export function run(x: mut<A | B>): boolean {
+            if (is<A>(x)) return equal(x, replace(x));
+            return false;
+        }`;
+    assert.equal(trace(change, program => readsOriginalArgument(program, 0)), false);
+});
+
+test("borrowing the receiver for a second argument leaves a read of its field intact", async () => {
+    const trace = await runner();
+    const { readsOriginalArgument } = await client;
+    const source = `function unit(text: string, offset: uint32): uint32 { return text === "" ? 0 : offset; }
+        class Reader {
+            source: string;
+            constructor(s: string) { this.source = s; }
+            index(): uint32 { return this.source === "" ? 0 : 1; }
+            reset(this: mut<Reader>): uint32 { this.source = ""; return 0; }
+        }
+        export function run(x: Reader): uint32 { return unit(x.source, x.index()); }`;
+    const observe = program => readsOriginalArgument(program, 0);
+    assert.equal(trace(source, observe), true);
+    assert.equal(trace(source.replace("x.source,", "x.source.clone(),"), observe), false);
+    assert.equal(trace(source.replace("x: Reader", "x: mut<Reader>").replace("x.index()", "x.reset()"), observe), false);
+});
+
+test("a call checks the simultaneous change loans at the read in this round", async () => {
+    const trace = await runner();
+    const { readsOriginalArgument } = await client;
+    for (const [name, order, expected] of [
+        ["loop", 0, true], ["earlier", 1, true], ["later", 0, false], ["other", 0, false],
+        ["receiver", 1, false], ["replaced", 0, false], ["moved", 0, false],
+    ]) {
+        const source = types + "export function run(): int32 { " + programs[name][0] + " }";
+        assert.equal(trace(source, program => readsOriginalArgument(program, order)), expected, name);
     }
 });

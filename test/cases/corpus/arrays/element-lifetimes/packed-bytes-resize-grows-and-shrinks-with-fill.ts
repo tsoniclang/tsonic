@@ -4,5 +4,5 @@ export function run(): string {
     const last = a[4];
     a.resize(2, 9);
     a.resize(4, 1);
-    return `${last}:${a.count}:${a[0]},${a[1]},${a[2]},${a[3]}`;
+    return `${last}:${a.len()}:${a[0]},${a[1]},${a[2]},${a[3]}`;
 }

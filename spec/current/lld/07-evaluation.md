@@ -11,7 +11,6 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/state/account | `Account`: steps, frames and bytes, used and allowed | diagnostics |
 | evaluate/state/value | the unions `Value` and `Location`, `Cell` | storage |
 | evaluate/state/source | the interface `Source`: what the interpreter reads about the program. The interface `ConstantRows`: where constants go. | making an instance |
-| evaluate/state/entries | the numbers of keys, and where the entry with a key is | the values of the entries |
 | evaluate/state/memory | objects, their cells, filled arrays, objects that grow | meaning of a type |
 | evaluate/state/outcome | the union `Outcome`, `Trail` | |
 | evaluate/state/frame | `Frame`: one running body with its slots and the ownership of captures | control |
@@ -22,13 +21,13 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/state/machine | `Machine`: what an evaluation keeps while it waits | running it |
 | evaluate/state/location | the step from a place to its location, and reading and writing there; the inputs and the result of a call | |
 | evaluate/operations/transfer | `Move`, `Copy`, `Borrow`, `Write`, `replace value` | releases |
-| evaluate/operations/compute | `Arithmetic` to `Test`, and `Find` | arithmetic itself, which is in `types` |
+| evaluate/operations/compute | `Arithmetic` to `Test` | arithmetic itself, which is in `types` |
+| evaluate/operations/storage | Block identity, slot transitions, overlapping moves and the handoff to element release | defining release order |
+| evaluate/operations/interior | Access to the element of an UnsafeCell, including transfer on opening | proving exclusion |
+| evaluate/operations/atomics | Execute an admitted Word action and preserve the previous value | choosing the order or width |
 | evaluate/operations/lists | the operations of a list, and the release of its elements one by one | releasing one element |
-| evaluate/operations/maps | the operations of a map, a set and an entry | releasing one value |
 | evaluate/operations/digits | a number as text, with the fewest digits at the selected precision, including the distinct 16-bit formats. Scale the value into its own decimal decade before testing the nearest shorter candidates, also when the rounding interval contains the next power of ten | texts of other values |
-| evaluate/operations/letter-rows | which letters change, and what decides about the last `Σ` of a word, for Unicode 17.0. `scripts/letters.mjs` writes this file. | |
-| evaluate/operations/letters | a text in upper or lower case | which letters change |
-| evaluate/operations/texts | the operations of a text and a position, and joining | how a number is written |
+| evaluate/operations/scalars | the code units of a text, a character or a code from its number, and joining the parts of a text | how a number is written |
 | evaluate/operations/build | `Begin` to `Widen` | |
 | evaluate/control/call | targets, entering and leaving a frame | |
 | evaluate/control/release | release steps, hooks and parts | deciding what is released |
@@ -118,11 +117,9 @@ A place is resolved step by step:
 | root slot | a cell of the frame, or of the environment for a capture |
 | root module constant | its constant |
 | `FieldStep`, `ElementStep` | the cell at the position in the object. In a constant take its component, changed element or implicit zero. Count from the start of a slice. |
-| `EntryStep` | the key or the value at the position of the current entry |
 | `SharedStep` | the object of the active arm: its cell at the position that `members` has for this arm |
 | `ArmStep` | the active arm must belong to the requested type. Keep the same cell. For a constant narrowed to one arm, use its payload component. |
 | `TargetStep` | the cell holds a location: that location. An interface value: the same cell. |
-| `PayloadStep` | cannot occur: `Shared` and guards cannot be built here |
 
 **Filled arrays.** An empty array needs no zero. For an array of arrays, allocate the outer cells and fill each inner array separately. For a nonempty array of scalar or nullable elements, `ArrayFill` makes an object with a length, one zero value and no cells. A cell is made when an element is written for the first time. Reading an element without a cell gives the zero value, also through a loan, because a location names the element and not its cell. The zero value is 0, `false`, or absence for a type that includes it. No other type has one. So an array of a million zeros costs as much as an empty one.
 
@@ -173,11 +170,11 @@ The only empty work is a Possible route with no first action or an empty interva
 
 **Order.** An operation reads its operands when it runs. Inputs of a call are taken from left to right. The callee of a `ValueTarget` is read and not taken: a function value can be called again.
 
-**Operations of the language.** The loop selects the family of the built-in target once and passes the target to the operation. Only the list family needs the collection type to select the implementation. On a map or set its `count`, `clear` and `reserve` belong to the map operations. A `replace` of a place belongs to transfer for every type, including a whole map or set. A list or map operation that starts releases takes the number of the operation from the loop.
+**Operations of the language.** The loop selects the family of the built-in target once and passes the target to the operation. Only the list family needs the collection type to select the implementation. A `replace` of a place belongs to transfer for every type. A list operation that starts releases takes the number of the operation from the loop.
 
-A map removes only a live entry found by its key or selected during a clear. A filled array lists each changed position once. Sorting these positions compares distinct indices, since the two runs of a merge do not overlap.
+A filled array lists each changed position once. Sorting these positions compares distinct indices, since the two runs of a merge do not overlap.
 
-**Inputs.** Taking a slot empties it once. A loan of a constant points into the constant rows. Taking an error for `throw`, a number, text, position, entry or key reads the value directly or through its loan. An error can need an allowance for the trail at its first throw. A split takes a loan of its source, including a constant, so only its position and bounds need checking. None of these inputs creates an object or needs an allocation allowance. Taking an owning input of a type with parts can require new objects for a constant. A copy from a place, including a copied element of a collection, reads the cell or makes the value of a constant and keeps the selected union member. A shortage while doing either stops the evaluation.
+**Inputs.** Taking a slot empties it once. A loan of a constant points into the constant rows. Taking an error for `throw`, a number or text reads the value directly or through its loan. An error can need an allowance for the trail at its first throw. A split takes a loan of its source, including a constant, so only its position and bounds need checking. None of these inputs creates an object or needs an allocation allowance. Taking an owning input of a type with parts can require new objects for a constant. A copy from a place, including a copied element of a collection, reads the cell or makes the value of a constant and keeps the selected union member. A shortage while doing either stops the evaluation.
 
 A callable constant denotes a declared function. A slot can also hold the loan of such a constant. A call reads either form without taking the function. Creating an error takes its text directly. The input of `ast(reference)` is in a slot, since the reference cannot leave its evaluation as a constant ([part 22](22-ast.md#7-where-an-ast-can-be)). Reading either input cannot fail for want of object storage. Making the nodes of the answer can still exhaust that allowance.
 
@@ -237,7 +234,7 @@ Install is the store already charged to Write. An inactive union arm is free. An
 
 Adding a list cell costs 32 bytes. A new map or set entry has two such cells. Insertion costs one step per shifted element. Removal counts the removed position and the shifted positions. Append and growth by resize cost a step per added element, besides any copy. Joining a list or decoding bytes costs one traversal step per element. Text replacement pays for each retained piece and each replacement separately.
 
-An operation on a text pays for the units that it looks at, in units of the platform that runs the compiler ([part 1](01-source-to-signatures.md#2-base-and-source)), so a walk through a text grows with its length. For the common beginning of two texts, the units of the whole characters that are equal are charged once, and one more if both texts go on. `offset16` and `at16` look at the units from the beginning of the text to the place, and at none on a platform with UTF-16. The amount is taken before the action; what is not known before is paid after it. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A call reserves its frame before it takes its arguments. If an argument runs out of steps or bytes, give this reservation back at once. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
+An operation on a text pays for the units that it looks at, in units of the platform that runs the compiler ([part 1](01-source-to-signatures.md#2-base-and-source)), so a walk through a text grows with its length. For the common beginning of two texts, the units of the whole characters that are equal are charged once, and one more if both texts go on. For `offset8` and `at8` count UTF-8 bytes. For `offset16` and `at16` count UTF-16 units. Charge no scan if the platform uses the requested encoding. Otherwise charge the platform units traversed to the requested place, through the containing character for an interior offset, or through the end for an offset past it. The amount is taken before the action; what is not known before is paid after it. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A call reserves its frame before it takes its arguments. If an argument runs out of steps or bytes, give this reservation back at once. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
 
 If a single byte charge would exceed the largest `uint32`, report that maximum as the amount requested. Never wrap a charge.
 
@@ -253,7 +250,7 @@ If a single byte charge would exceed the largest `uint32`, report that maximum a
 | --- | --- |
 | CONST02 | driver, on re-entry into an unfinished value or a prerequisite cycle that needs a value |
 | CONST03 | `Prohibited` |
-| CONST04 | `Escaped`, with every fault of `types/domains/operators` except `LockReentry` and `Group`: no evaluation takes a lock or asks a match |
+| CONST04 | `Escaped`, with every fault of `types/domains/operators` |
 | evaluationSteps, evaluationFrames, evaluationBytes | `Refused` |
 
 ## 11. Tests
@@ -309,7 +306,7 @@ The compiler owns the order of requests. A declaration may be needed before the 
 
 ### Values required by types
 
-**Constants of a class application.** Bind each dependent initializer in the class scope. It may read module constants, call functions and request other constants of the class. The header supplies its domain and open identity. The driver uses the ordinary required evaluator once per requested declaration and closed owner. Forming `Ring<0>` alone does not evaluate an unused `last = checked(N - 1)`. A field or signature that needs `last` requests it and reports CONST04 at the application, with the dependency path. Project the class arguments into the request. Keep the answer in the initializer's domain and apply the ordinary fitting rule at each use. A dependent constant has no shared module slot. A value that cannot be a type input, such as a whole array, uses an ordinary required operand. Its application key uses the class arguments and declaration, so reads in different methods of the same application share the answer.
+**Constants of a class application.** Bind each dependent initializer in the class scope. It may read module constants, call functions and request other constants of the class. The header supplies its domain and open identity. The driver uses the ordinary required evaluator once per requested declaration and closed owner. Forming `Ring<0>` alone does not evaluate an unused `last = subtract(N, 1)`. A field or signature that needs `last` requests it and reports CONST04 at the application, with the dependency path. Project the class arguments into the request. Keep the answer in the initializer's domain and apply the ordinary fitting rule at each use. A dependent constant has no shared module slot. A value that cannot be a type input, such as a whole array, uses an ordinary required operand. Its application key uses the class arguments and declaration, so reads in different methods of the same application share the answer.
 
 A field, a method signature or a layout that needs the answer waits for that request. Record the dependencies with the same active path as for other initializers. Re-entering an unfinished value, including through a layout or a field, reports CONST02 with the path. A dependency on an unfinished inferred type follows the existing CONST01 rule. Do not publish a provisional value or materialize a run-time initializer.
 
@@ -344,7 +341,6 @@ function made(): uint32 { const row = new Row(); return 5; }
 const size: uint32 = made();
 ```
 
-The functions that the language itself supplies for `Indexed` have written results and no request, so they need no step.
 
 ### Fragments
 
@@ -376,6 +372,8 @@ A declaration has one set of findings, even if it occurs in a request and in the
 | --- | --- |
 | program/templates/initializers | Number constants in declaration order and keep their checked sources |
 | program/evaluation/constants | Keep active machines and follow the module reads they reach |
+| program/evaluation/execution | One suspended machine with its frames, its account and the reads it waits for |
+| program/evaluation/slash | Run the factory of a slash literal and turn its answer into a constant or a finding at the exact character |
 | program/evaluation/values | Write materialized values and publish the result rows without private operands |
 
 Give every declaration its key before typing a request. A module read has the declared type, read access and the name of the declaration. An inferred type depends on the types missing at the reads in its expression. A declared type ends an inference path. Record every edge of a cycle in order. A completed header input supplies its stored term without executing again.

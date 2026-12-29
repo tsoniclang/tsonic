@@ -1,0 +1,44 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, isAbsolute, join } from "node:path";
+
+export function run(files, source, replacements = {}) {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp runtime "));
+    const all = new Set(files);
+    if (all.has("Fault.cs")) {
+        writeFileSync(join(cwd, "Sites.cs"), `namespace Tsonic.Runtime;
+internal static partial class M0 {
+    internal static Fault.Site CheckSite(uint id) => id == 7 ? new(1, id, "source.ts", 11, 14)
+        : throw new global::System.InvalidOperationException();
+}`);
+        for (const path of ["text/Text.cs", "text/Boundary.cs"]) all.add(path);
+    }
+    for (const name of all) {
+        let text = readFileSync(isAbsolute(name) ? name : "src/runtime/" + name, "utf8");
+        if (Object.hasOwn(replacements, name)) {
+            const [from, to] = replacements[name];
+            if (text.split(from).length !== 2) throw new Error("Expected one probe replacement in " + name);
+            text = text.replace(from, to);
+        }
+        writeFileSync(join(cwd, basename(name)), text);
+    }
+    writeFileSync(join(cwd, "Probe.cs"), source);
+    writeFileSync(join(cwd, "Probe.csproj"), `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+</Project>
+`);
+    try {
+        execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Probe.csproj"],
+            { cwd, timeout: 60000, encoding: "utf8" });
+    } catch (error) {
+        throw new Error(error.stdout + error.message, { cause: error });
+    }
+}
+
+export const tasks = ["Fault.cs", "collections/Items.cs", "sharing/Uncaught.cs", "text/Message.cs", "storage/Loan.cs",
+    ...["Background", "Closed", "Events", "Loop", "Native", "Outcome", "Registration", "Task", "Wait"].map(name => "async/" + name + ".cs")];

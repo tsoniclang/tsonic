@@ -1,0 +1,150 @@
+# 2A. Typed alternatives
+
+### Distinct scalar arms
+
+A union of two or more different numeric or Boolean types uses a Mojo `Variant`. Include `NoneType` when absence is also possible. Keep the ordinary optional for one type and absence. A nominal shell with one payload preserves the shared type name and implicit copy convention. The only discriminator is the one in the payload. No second tag, word buffer, erased loan, ownership method or fallback conversion to bytes is part of this form.
+
+Use the exact native type of the arm, including the width of a literal, on construction. Select with `isa[T]()` and access with `[T]` on the same payload. A multi-arm test evaluates its source once. Reading a scalar union by loan gives the value. Rebuild a different union by selecting the shared alternatives and constructing the destination with each possible payload. Evaluate a call or removal only once, including inside a conditional. A conversion that follows a narrowing may read only the alternatives allowed by the shared conversion. The last remaining alternative needs no test.
+
+A device capture retains this type when its alternatives need no projection. Section 19 covers coincident representations. Keep explicitly declared native boundaries unchanged. Check both orders, a changing producer, a list removal, adding and removing absence, and an ordinary scalar use with no erased import.
+
+### Coincident representations
+
+Use section 15 for every tagged union of scalars. Mojo selects a `Variant` alternative by its type. In `Index<2> | uint32 | Index<4>`, the three values all use `UInt32`. Keep the plain number. Give each index its own named struct with a single `value` field. Two distinct entry types with native type `Int` need the same distinction. Without a collision keep the plain scalar. An index outside such a union still has its ordinary native type.
+
+Select this representation from the full set of alternatives in each union. Reserve source names before naming these structs. Share each required struct across modules and unions. Construct it at insertion and read its field after selection. Widening reads with the source type and constructs with the destination type, including when only one side needs the distinction. Never select by numeric value. Ordinary device captures of scalars keep the same typed payload after unpacking.
+
+Check equal values in distinct alternatives, both directions of conversion after narrowing, absence, reuse of one index in two unions and a spelling already used by a public type.
+
+## Host storage with native destruction
+
+For a host union with several payload types, first apply the distinct scalar rule for
+scalars. If Mojo can destroy the whole value at the checked end and
+no arm needs a recursive box, store a UInt32 tag and one Optional of
+the exact stored type per nonempty arm. The layout of a device argument
+is separate. Use the original arm number even when the native types of
+two arms coincide. Zero means absence, with all fields empty. Otherwise
+exactly the named field is present. A zero-size object is present too.
+The ordinary one-payload optional keeps its own representation.
+
+The companion for a read has that same tag and one Optional per arm,
+this time of its read form. Give it a fresh name after public names have
+been reserved. It owns nothing. Lend from the active field in place.
+Keep the origin of the backing object on the loan, the element origin
+on a span and the original receiver on a call. A mutable view stays a
+reference to the whole owner. A field read follows the selected tag.
+Never convert a loan by copying its owner.
+
+Construct from one evaluated argument. To widen or narrow, bind the
+source once, test only the possible arms in the verified conversion,
+and form only the selected destination. This also governs conversions
+to and from a scalar choice or single optional. A conditional removal
+from a collection remains inside its present branch. For a move, consume
+the source and take only that field. For a copy, duplicate only the
+selected, copyable field. The empty shell and the remaining optionals
+end by Mojo's ordinary destruction. No word array, bit transfer or
+conversion of an address belongs to these host operations.
+
+Check a move-only class beside a string, a loan into the class, null,
+a copy, a change, narrowing, widening, a removed element and failure.
+A payload needing ordered cleanup or recursive destruction has its
+own release path. Do not discard its plan by applying this case.
+
+### Origins of optional payloads
+
+Mojo 1.3 gives each optional's interior a distinct origin. A reference
+to that value cannot claim the origin of the entire receiver. Use one
+read origin parameter for each field whose read is a pointer. For a
+read of stored fields, name each exact origin from the type of a pointer
+to the corresponding value. These are compile-time queries. Only the
+live branch may call the value accessor at run time. When there is only
+one supplied backing origin, all inactive fields can use it too. A
+pointer already in the view passes on unchanged. Neither an origin
+cast nor a second backing copy is part of the conversion.
+
+## Explicit cleanup of an alternative
+
+Use the fields of the typed storage rule also when a nonrecursive owner has a release
+plan. Keep its explicit end, failure type and selected executor input. It cannot
+be destroyed implicitly. A transfer consumes the chosen optional,
+takes its value once, and ends the empty shell. Each other optional
+which needs explicit destruction must be empty. End it as empty.
+A transfer of absence consumes the shell too. It gives the destination
+its absence, with no payload to end.
+
+For release, test the tag before taking anything. End the unselected
+explicit fields before invoking the checked end of the chosen value.
+An exception from that end must propagate once, after all the shells
+have ended. Use the existing ordered release for the value. Never
+replace it with a native copy, implicit destruction or a cleanup on
+the success path alone. Keep the separate work list for recursive
+owners. Test two different destructors, a transfer, absence, a throw
+during a call and a failing end.
+
+## Typed fields in a release traversal
+
+A release traversal may reach the same union again through a list
+or another independent allocation. This is not a cycle of inline
+fields. Use the same typed optionals when no arm needs a recursive
+box. Keep the existing release work list and the checked branch order.
+A step borrows the owning storage until the nested step completes.
+Select with the tag and give that step the live optional value in
+place. A direct end may take it instead. Absence adds no work. There
+is no separate allocation for a union payload to free. Do not emit
+a recursive release method beside this traversal. Check the order
+of drops on multiple levels, a native payload and absence.
+
+## Recursive owners with inline fields
+
+Use the shared recursive ownership groups and the inline storage
+edges. When a closed group consists of ordinary classes or records
+and tagged unions, a cycle through a union needs a finite size. Store
+the inline recursive arm as an Optional of OwnedPointer to its actual
+type. Read through that owner. Its read origin is the interior of
+the pointed-to value. Transfer the arm with `into_inner` exactly once.
+Never separate the allocation from its owner.
+
+For a group with no borrowed fields, no failing end, and no other
+planned work entering or leaving it, the release traversal can own
+all pending values. Use one stack of type numbers and one stack of
+typed values per member. Each number corresponds to exactly one
+unconsumed owner in its stack. Pop a number, consume its owner, run
+the hook before touching fields and put the owned children on the
+stacks in declaration order. The last field therefore ends first,
+including its descendants. A union sends only its selected child
+onward. Absence and native leaves schedule nothing. Preserve the selected executor
+argument if the hook needs it.
+
+Each entry gives the traversal one owner. No recursive native call,
+saved address, untyped payload or delayed free is needed. Consume each
+empty stack after the last number. The enclosing type cannot end the
+same child a second time. Do not split a group between this traversal
+and an enclosing release that still depends on stable addresses.
+Check a chain, siblings, taking an arm, and a read before the end.
+
+### Pass a typed union read by value
+
+A read of a stored union is a small copyable view. Pass that view
+by value at a call. Its tag and the selected loan travel together.
+The callee owns only the view and never the value it names. Retain
+the origin and read-only rights of the referenced arm. A stored
+view can be used again. Do not change a mutable or owning input.
+
+Mojo 1.3 can report an abandoned owner when a temporary read view
+is itself borrowed by a call, the owner is consumed and an unrelated
+operation returns a pointer with an unrestricted mutable origin.
+This occurs even with a single integer and no recursion. Giving the
+callee its own view ends that temporary at the call. Check a read,
+transfer and subsequent state access in that order. Do not extend
+the owner lifetime, cast a loan or add a heap allocation.
+
+**Recursive fields.** Admit native copyable text to the same distinct
+  `Variant` alternatives as scalar and nominal copies. Match the
+  closed representation. A tag and typed optional fields store a
+  noncopyable host choice, including a recursive choice. For a
+  recursive field on a typed pending list use `OwnedPointer`. For one
+  on the mixed release stack use its existing typed `Box`. Take that
+  box when moving the payload. On a stacked end queue the free and
+  the child in that order, so the child runs first. The read type
+  follows the actual field through the same projection. Device words
+  carry only the approved device layout.

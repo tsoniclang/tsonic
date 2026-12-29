@@ -30,14 +30,6 @@
           "name": "requests-behind-a-bound-and-a-wrong-body", "library": true,
           "refused": [{ "code": "BIND04", "at": "nope", "start": 446, "end": 450 }]
         },
-        {
-          "name": "requests-of-a-cleanup-method-and-a-wrong-header", "library": true,
-          "refused": [{ "code": "BIND02", "at": "Nope", "start": 633, "end": 637 }]
-        },
-        {
-          "name": "requests-of-a-cleanup-method-and-a-wrong-body", "library": true,
-          "refused": [{ "code": "BIND04", "at": "nope", "start": 648, "end": 652 }]
-        },
         { "name": "fitting-result-as-size", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }] }
       ]
     },

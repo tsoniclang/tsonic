@@ -1,3 +1,4 @@
+import type { Field } from "../../syntax/nodes/declaration.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
@@ -8,7 +9,7 @@ import type { ExternalRules, OperationRule, RulesId } from "../../source/externa
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { ResultMode } from "../../types/rows/origins.js";
-import type { ClassRule } from "./categories.js";
+import type { ClassRule } from "../inputs/categories.js";
 import type { ReturnSource } from "./results.js";
 import { type ParameterList, type PassingMode, type TypeId, TypeRow } from "../../types/rows/type-rows.js";
 
@@ -76,12 +77,15 @@ export class FieldHeader implements ImplicitlyCopyable {
     readonly frozen: boolean;
     readonly restricted: boolean;
 
-    constructor(owner: DeclarationId, type: TypeId, access: ResultMode, frozen: boolean, restricted: boolean) {
+    readonly noSource: boolean;
+
+    constructor(owner: DeclarationId, type: TypeId, access: ResultMode, field: Field, noSource: boolean) {
         this.owner = owner;
         this.type = type;
         this.access = access;
-        this.frozen = frozen;
-        this.restricted = restricted;
+        this.frozen = field.frozen;
+        this.restricted = field.restricted;
+        this.noSource = noSource;
     }
 }
 

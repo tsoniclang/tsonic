@@ -5,8 +5,8 @@ import { typeParameters } from "../../names/bindings/inputs.js";
 import { explicitCopy, implicitCopy, supportsCopy, supportsPlain } from "../../types/relations/relations.js";
 import { IdList } from "../../base/identity/list.js";
 import { chargeConformance } from "../../diagnostics/dimensions.js";
-import { issueBOUND01 } from "../../diagnostics/codes.js";
-import { kindNominal, kindVariable, kindVoid, kindWildcard } from "../../types/domains/domains.js";
+import { issueBOUND01, issueSEND01 } from "../../diagnostics/codes.js";
+import { kindUnion, kindAbsence, kindNominal, kindVariable, kindVoid, kindWildcard } from "../../types/domains/domains.js";
 import { sendable, shareable } from "../../names/declarations/standard.js";
 import { ThreadBounds, ThreadClaim } from "../types/threads.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -16,7 +16,7 @@ import { appendRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { type Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { NumberSet } from "../../types/builtins/open-numbers.js";
+import type { ScalarSet } from "../../types/builtins/open-numbers.js";
 import { inputPosition } from "../../types/relations/requirements.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import { Application, type ConstructorUse } from "../inputs/kinds.js";
@@ -24,6 +24,8 @@ import { Application, type ConstructorUse } from "../inputs/kinds.js";
 function permitsThread(bounds: ThreadBounds, bound: Variable, claim: ThreadClaim,
     claims: mut<List<ThreadClaim>>, reports: mut<Reports>): boolean {
     if (!bounds.types.bounds.threadBound(bound.declaration, bound.position, claim.capability)) return true;
+    // No result travels for void. A use in a value position is checked separately.
+    if (claim.capability.send && bounds.types.kind(claim.type).same(kindVoid)) return true;
     if (!bounds.supports(claim, reports)) return false;
     appendRow(claims, claim);
     return true;
@@ -66,22 +68,38 @@ export function permitsThreads(bounds: ThreadBounds, parameter: Variable, input:
         && permitsThread(bounds, parameter, new ThreadClaim(input.site, input.type, shareable), claims, reports);
 }
 
-// Whether each value of the type is of one of the numeric types in the bound. A union of them is no member.
-function permitsNumbers(types: Types, set: NumberSet | null, actual: TypeId): boolean {
+// Whether each value of the type is of one of the scalar types in the bound. A union of them is no member.
+function permitsScalars(types: Types, set: ScalarSet | null, actual: TypeId): boolean {
     if (set === null) return true;
-    const given = types.numbers(actual);
+    const given = types.scalars(actual);
     return given !== null && set.contains(given);
+}
+
+// Unions are flat. Only absence at the top level competes with the missing result.
+function nonNullable(types: Types, type: TypeId): boolean {
+    const union = types.kind(type).same(kindUnion);
+    const count: uint32 = union ? types.alternativeCount(type) : 1;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const item = union ? types.alternative(type, i) : type;
+        const kind = types.kind(item);
+        if (kind.same(kindAbsence) || kind.same(kindVoid)) return false;
+        if (!kind.same(kindVariable)) continue;
+        const variable = types.variable(item);
+        if (!types.bounds.nonNullBound(variable.declaration, variable.position)) return false;
+    }
+    return true;
 }
 
 export function permitsValue(types: Types, parameter: Variable, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
     const owner = parameter.declaration;
     const slot = parameter.position;
-    if (!permitsNumbers(types, types.bounds.numbers(owner, slot), actual)) return false;
+    if (!permitsScalars(types, types.bounds.numbers(owner, slot), actual)) return false;
+    if (types.bounds.nonNullBound(owner, slot) && !nonNullable(types, actual)) return false;
     if (types.bounds.plainBound(owner, slot) && !supportsPlain(types, actual, reports, site)) return false;
     const transfer = types.bounds.transferBound(owner, slot);
     if (transfer === null) return true;
     if (types.kind(actual).same(kindVoid)) return false;
-    return transfer.moveOnly() || supportsCopy(types, actual, transfer.implicit() ? implicitCopy : explicitCopy, reports, site);
+    return supportsCopy(types, actual, transfer.implicit() ? implicitCopy : explicitCopy, reports, site);
 }
 
 // The arguments of an application with the defaults behind them. Null if one has a finding. The parameters before a default are open.
@@ -130,19 +148,22 @@ export class Applications {
             for (let slot = application.first(); slot < count; slot += 1) {
                 const transfer = types.bounds.transferBound(owner, slot);
                 const group = claims.groupIndex(types.parameter(owner, slot));
-                if (transfer === null && group === null && !types.bounds.plainBound(owner, slot)
-                    && !types.bounds.threadConstrained(owner, slot)) continue;
+                const needsValue = transfer !== null || group !== null || types.bounds.plainBound(owner, slot)
+                    || types.bounds.nonNullBound(owner, slot)
+                    || types.bounds.threadBound(owner, slot, shareable);
+                if (!needsValue && !types.bounds.threadBound(owner, slot, sendable)) continue;
                 const binder = syntax.child(parameters, slot);
                 const site = syntax.span(application.site(syntax, slot));
                 const actual = actuals.at(slot);
                 if (types.kind(actual).same(kindWildcard)) continue;
-                if (types.kind(actual).same(kindVariable)) formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);
+                if (needsValue && types.kind(actual).same(kindVariable)) formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);
                 const bounds = new ThreadBounds(syntax, types, formation.annotations);
                 const input = new ThreadInput(actual, site);
                 const parameter = new Variable(owner, slot, false);
-                if (types.kind(actual).same(kindVoid) || !permitsValue(types, parameter, actual, reports, site)
-                    || !permitsThreads(bounds, parameter, input, this.found, reports)) {
-                    if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(binder)))) return false;
+                const valid = !(needsValue && types.kind(actual).same(kindVoid)) && permitsValue(types, parameter, actual, reports, site);
+                if (!valid || !permitsThreads(bounds, parameter, input, this.found, reports)) {
+                    const code = valid ? issueSEND01 : issueBOUND01;
+                    if (reports.stopped() || !reports.report(Finding.plain(code, site, syntax.span(binder)))) return false;
                     continue;
                 }
                 if (group === null) continue;

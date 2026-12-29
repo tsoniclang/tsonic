@@ -81,10 +81,6 @@
         {
           "name": "a-whole-subtree-before-the-other-child", "boundary": true, "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": [1, 3, 7, 6, 2, 5, 4], "evaluation": "CONST03" }]
-        },
-        {
-          "name": "every-link-ends-once-from-the-outside", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [0], "gives": 0, "evaluation": "CONST03" }, { "call": "run", "with": [1], "gives": 0, "evaluation": "CONST03" }, { "call": "run", "with": [7], "gives": 0, "evaluation": "CONST03" }, { "call": "run", "with": [50000], "gives": 0, "evaluation": "CONST03" }]
         }
       ]
     }

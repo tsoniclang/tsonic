@@ -1,3 +1,4 @@
+import { reference } from "lang:classes";
 
     
     
@@ -16,7 +17,7 @@
         return f(move(x));
     }
 
-            type Item = undefined;
+            type Item = null;
             function id(x: owned<Item>): Item { return move(x); }
             function named(x: owned<Item>): void { app<Item>(id, move(x)); }
             function arrow(x: owned<Item>): void { app<Item>((v) => move(v), move(x)); }

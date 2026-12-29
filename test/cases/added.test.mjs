@@ -39,6 +39,7 @@ test("a text brings the second of two causes to light", async () => {
         "function t(): uint32 { const l = new Self<Id>(); return l.n; }",
         "export function run(): uint32 { return comptime(t()); }",
         "const bad: uint32 = uint32(1) / uint32(0);",
+        'import { typefn, comptime } from "lang:comptime";',
     ];
     const layout = { code: "SIG06", at: "F<Self<F>> | null", start: 60, end: 77, related: [{ at: "Self", start: 22, end: 26 }] };
     const divided = { code: "CONST04", at: "bad", start: 269, end: 272, actual: "ZeroDivisor", related: [{ at: "uint32(1) / uint32(0)", start: 283, end: 304 }] };

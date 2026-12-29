@@ -91,8 +91,8 @@ export class Conformance {
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
                     || types.bounds.shape(pair.required, slot) !== null
-                    || types.bounds.plainBound(pair.required, slot)
-                    || types.bounds.transferBound(pair.required, slot) !== null || types.bounds.threadConstrained(pair.required, slot)
+                    || types.bounds.plainBound(pair.required, slot) || types.bounds.nonNullBound(pair.required, slot)
+                    || types.bounds.transferBound(pair.required, slot) !== null || types.bounds.threadBound(pair.required, slot, shareable)
                     || contracts.groupIndex(types.parameter(pair.required, slot)) !== null) continue;
                 if (!reports.report(Finding.plain(issueIMPL02, site, syntax.span(definitionName(syntax, definition))))) return false;
                 break;
@@ -125,6 +125,7 @@ function includesFields(types: Types, whole: TypeId, part: TypeId): boolean {
 
 // Whether the capabilities and the numeric types in the bounds of the first parameter include those of the second one.
 function grants(bounds: TypeBounds, given: Variable, asked: Variable): boolean {
+    if (bounds.nonNullBound(asked.declaration, asked.position) && !bounds.nonNullBound(given.declaration, given.position)) return false;
     if (bounds.plainBound(asked.declaration, asked.position) && !bounds.plainBound(given.declaration, given.position)) return false;
     const added = bounds.transferBound(asked.declaration, asked.position);
     const taken = bounds.numbers(asked.declaration, asked.position);
@@ -234,10 +235,11 @@ export class Witnesses {
             this.results.evidence.recordRequirement(head, required, signature);
             return true;
         }
-        const first = bindings.instanceMember(owner, name);
-        if (first === null) return this.results.refuse(head, required, Finding.plain(issueIMPL01, site, syntax.span(name)), reports);
-        // Two methods with the same inputs are refused, so at most one fits.
-        const family = bindings.siblings(first);
+        const operator = bindings.operatorMethod(required);
+        const method = operator === null ? bindings.instanceMember(owner, name) : null;
+        const family = operator !== null ? bindings.operatorFamily(owner, operator.slot) : method === null ? null : bindings.siblings(method);
+        if (family === null) return this.results.refuse(head, required, Finding.plain(issueIMPL01, site, syntax.span(name)), reports);
+        const first = family.first;
         for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
             const candidate = bindings.overload(family, slot);
             const member = bindings.definition(candidate);

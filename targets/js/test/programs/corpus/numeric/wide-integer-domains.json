@@ -1,0 +1,118 @@
+{
+  "rule": "JS 2 section 2.1. The full bigint domain survives literal, arithmetic, checked conversion and host entry",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "import { checked } from \"lang:arithmetic\";\nconst top: uint128 = 0xffff_ffff_ffff_ffff_ffff_ffff_ffff_ffff;\nconst minimum: int128 = -170141183460469231731687303715884105728;\nexport function add(x: uint128, y: uint128): uint128 { return x + y; }\nexport function unsigned(x: int128, n: uint32): int128 { return x >>> n; }\nexport function power(x: uint128, n: uint32): uint128 { return x ** n; }\nexport function signed(x: uint128): int128 { return int128(x); }\nexport function fromFloat(x: float64): uint128 { return uint128(x); }\nexport function high(): uint128 { return top; }\nexport function least(): int128 { return minimum; }\nexport function checkedSum(x: int128, y: int128): int128 { return checked(x + y); }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\nconst high = (1n << 128n) - 1n;\nconst least = -(1n << 127n);\nassert.equal(api.high(), high);\nassert.equal(api.least(), least);\nassert.equal(api.add(high, 1n), 0n);\nassert.equal(api.add(1n << 96n, 1n << 64n), (1n << 96n) + (1n << 64n));\nassert.equal(api.unsigned(least, 0), least);\nassert.equal(api.unsigned(least, 127), 1n);\nassert.equal(api.power(2n, 100), 1n << 100n);\nassert.equal(api.signed(high), -1n);\nassert.equal(api.fromFloat(2 ** 127), -least);\nassert.throws(() => api.fromFloat(2 ** 128), { category: \"ConversionRange\" });\nassert.throws(() => api.unsigned(-1n, 128), { category: \"ShiftRange\" });\nassert.throws(() => api.checkedSum(least, -1n), { category: \"Overflow\" });\nassert.throws(() => api.add(1, 1n), TypeError);\nassert.throws(() => api.add(high + 1n, 1n), RangeError);\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"add\",\"unsigned\",\"power\",\"signed\",\"fromFloat\",\"high\",\"least\",\"checkedSum\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "add",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "unsigned",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "power",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "signed",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "fromFloat",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "high",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "least",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "checkedSum",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

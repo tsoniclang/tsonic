@@ -22,7 +22,7 @@ The source can be an array, a list or a slice. The program evaluates the source 
 export function sizes(at: uint32): string {
     const pages = [1, 2, 3];
     const [first, last] = pages.split(at);
-    return `${first.count} and ${last.count}`;
+    return `${first.len()} and ${last.len()}`;
 }
 ```
 
@@ -45,7 +45,7 @@ Unlike a [string split](../basics/string-operations.md), this operation cannot g
 export function size(): uint32 {
     const words = ["Report", "by", "Ana"];
     const parts = words.split(1);
-    return parts.count;
+    return parts.len();
 }
 ```
 
@@ -100,7 +100,7 @@ While a half that can change is still needed, use the two names to reach the ele
 ```ts {file="trays.ts" call="balance()" gives='"4 and 4"'}
 export function balance(): string {
     let trays: int32[] = [3, 5];
-    let [a, b]: mut<Slice<int32>> = trays.split(trays.count / 2);
+    let [a, b]: mut<Slice<int32>> = trays.split(trays.len() / 2);
     a[0] += 1;
     b[0] -= 1;
     return `${trays[0]} and ${trays[1]}`;
@@ -113,7 +113,7 @@ A function can split either half again. Here a report gives each week of a fortn
 
 ```ts {file="shifts.ts" call="shifts()" gives='"9, 5, 10, 6"'}
 function add(hours: mut<Slice<int32>>, amount: int32): void {
-    for (let i: uint32 = 0; i < hours.count; i += 1) {
+    for (let i: uint32 = 0; i < hours.len(); i += 1) {
         hours[i] += amount;
     }
 }

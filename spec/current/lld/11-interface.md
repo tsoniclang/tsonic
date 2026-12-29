@@ -17,7 +17,7 @@ File names are relative to `src` and omit `.ts`.
 | public/issue | `IssueRow` | checking an input |
 | public/diagnostic | `DiagnosticRow`, `SiteRow`, `TextRow`, `ApplicationRow` | choosing or sorting findings |
 | public/limit | `LimitRow`, `TrailRow` | charging |
-| public/program | `ModuleRow`, `EntryRow` | anything else about a program |
+| public/program | `ModuleRow`, `EntryRow` and the shared failure selection for the command under part 24 | target-specific interpretations of the program |
 | public/wanted | `Wanted`, `WantedRow` | collecting |
 
 `index.ts` holds all functions that JavaScript can call. Their inputs and results are numbers, texts, truth values, bytes, and objects of the functions before.
@@ -28,6 +28,8 @@ These files of [part 1](01-source-to-signatures.md) belong to the interface:
 - `source/project`, `source/limits`, `source/facts`, `diagnostics/diagnostics`, `diagnostics/input`, `diagnostics/location` and `diagnostics/refusal` hold records with readonly fields.
 
 `public` comes after `project` in the order of folders. Only `index.ts` imports it.
+
+For one system, `activeModules(project, linux)` is the final source question of [part 13](13-modules.md#7-collecting). The Boolean selects Linux x64 when true or macOS arm64 when false. Repeating a choice or changing it after native description begins is a late input. The same active program supplies the member names and the final check.
 
 ## 2. No protected records
 
@@ -53,6 +55,7 @@ Check numbers from outside once in `project/input` and `project/descriptions` be
         limits: InputLimits;
         inputs: List<SourceInput>;
         roots: List<ModuleKey>;
+        providers: List<ModuleKey>;      // private source modules for generated uses
         mappings: List<Route>;
         restrictions: List<ModuleKey>;   // modules for this target only
         refusals: List<Refusal>;         // answerMissing, answerUnknown and answerSeveral
@@ -72,7 +75,9 @@ The lists grow while the caller describes the project. `SourceProject` holds the
 | --- | --- |
 | `ModuleKey` | instance, module. Two keys are equal if both texts are equal. |
 | `SourceInput` | key, paths: `SourcePaths(logical, physical, diagnostic)`, bytes: InputBytes, form: boolean |
-| `AmbientInput` | settings key, specifier and its start and end positions |
+| `SettingsSpan` | start and end offsets within a settings file |
+| `SlashInput` | settings key, specifier, exported, moduleSpan and nameSpan. Both spans are `SettingsSpan` values. |
+| `AmbientInput` | settings key, specifier and its start and end positions. A null specifier starts an explicit list. |
 | `DescribedInput` | key, native name or null for a file, content, and its items, references and omissions in the order of the caller |
 | `StatementInput` | id, name of the fact, and the `Statement` or null if the caller wrote something unknown |
 | `InputLimits` | source, analysis, evaluation: each a group with its limits as fields, or null. Admission makes `ProjectLimits` from it, which has no null. |
@@ -90,9 +95,19 @@ Keys of roots and mappings are texts, not positions, because a root that is miss
 | `addModule(project, instance, module, bytes)` | adds a module. All three paths start as the name of the module. |
 | `nameModule(project, logical, physical, diagnostic)` | name the last module for lookup, relative imports and display, in that order. Check these labels in this order before the bytes. |
 | `addRoot(project, instance, module)` | adds a root. An application has exactly one. |
+| `addDriver(project, slot, instance, module, exported)` | Register a [driver input](program/writers.md#entry-and-executor) by its selected export. Reject a repeated slot. Resolve aliases and check the signature before publication. |
 | `mapModule(project, owner, specifier, instance, module)` | adds a mapping |
 
-The first question fixes the roots and limits. Name a module before the next question. A late change to roots or limits gives IN10 for that group. The functions that describe a library are in the section on parts 13 and 14.
+The slots are `launch`, `uncaught`, `host`, `claim` and `executor`.
+Resolve `launch` as the pair of ordinary overloads for synchronous
+and task entry. Resolve `executor` as the closed class that supplies
+the receiver callback. The other slots select the corresponding
+external operations. Several slots may name exports of one module.
+Only the selected slots contribute to execution.
+
+The first question freezes driver inputs, roots and limits. Apply the
+same presence, deadline, identity and module checks to each. Only public
+roots count for application and library entries. A late change gives IN10.
 
 "The last" lets a caller write a project from top to bottom. A call without such a row, for example `declareItem` before `describeModule`, is an error of the caller and throws. A function of `index` is one row of data and has an input for each column, at most eight. Every other function of the compiler has at most five.
 
@@ -162,10 +177,37 @@ The functions with which a caller answers the collecting stage and describes a l
 
 | Function | Meaning |
 | --- | --- |
-| `createProject`, `addModule`, `nameModule`, `addRoot`, `mapModule` | as in section 3. The compiler does not get the name of the target: only the caller writes messages, and it knows the name. |
+| `createProject`, `addModule`, `nameModule`, `addRoot`, `addDriver`, `mapModule` | as in section 3. The compiler does not get the name of the target: only the caller writes messages, and it knows the name. |
 | `addForm(project, instance, module, bytes)` | the file for all targets, when the file of the target is in force. Only its headers are used (part 13, section 4). It has a key of its own, like every file. `nameModule` gives its paths. Its logical path is that of the file in force, which has to be added before or in the same round. |
+| `shareModule(project)` | mark the last source or form as the public common surface of a library for several targets ([part 13](13-modules.md#4-the-file-of-a-module), LINK08). The same open-row rule applies as for `nameModule`. |
 | `restrictModule(project, instance, module)` | the module exists for this target only (LINK09) |
-| `useAmbient(project, instance, specifier, path, start, end)` | one entry of `ambient` of a package, a name of a library. `path`, `start` and `end` say where it stands in `tsonic.json`, for messages. No module of the package has the name `path`. |
+| `settingsSpan(start, end)` | Positions of one value in the settings file, in the same units as an automatic import. |
+| `useSlash(project, instance, specifier, exported, path, moduleSpan, nameSpan)` | Supply the literal factory of this instance once, before discovery. The two settings spans cover the module specifier and the exported name on the same path. |
+| `beginAutoImports(project, instance, path, start, end)` | Open the explicit `autoImport` list for the instance at its settings span. No entries means an empty list. Without a list the compiler supplies `lang:defaults`. |
+| `useAmbient(project, instance, specifier, path, start, end)` | Add one module and the source span of its entry to that list. Call `beginAutoImports` once before adding entries for a package. All entries belong to the same settings path. |
+
+Supply the list before discovery of the instance, at most once. Reject an
+entry without its list, a repeated module or a late list with IN10.
+The private source of the language has no caller-supplied settings.
+
+The slash binding is independent of the automatic imports. Reject a duplicate,
+late or malformed row with IN10. For a supplied binding that fails to resolve
+or has an invalid factory, report LINK07 at the module or export setting.
+For a literal without a binding report LINK07 at its slash. Follow
+[part 26](26-public-contracts.md#package-profile-and-slash-literals).
+
+`useSlash` appends one `SlashInput` to `ProjectInput.slashes`. Discovery
+follows its module as a dependency of the package without making any
+names ambient. After ordinary exports and re-exports, `names/modules/links`
+resolves the value to the first declaration of its function family.
+`SlashBinding` in `names/bindings/ambient` records the package `owner: string`,
+`declaration: DeclarationId`, `moduleSpan: Span` and `nameSpan: Span`.
+`Bindings.slash(site: NodeId): SlashBinding | null` uses the package of the
+literal. `Bindings.slashCount(): uint32` and
+`Bindings.slashAt(position: uint32): SlashBinding` enumerate the settings
+of reached packages once each, including packages with no literal.
+At header completion require a single function of the prescribed signature.
+Report a bad factory at `nameSpan`.
 
 A finding can be at such a place. Its `module` and its `path` are `path`, and its `line` and `column` are null, because the compiler does not have the text of the settings.
 
@@ -184,6 +226,7 @@ A finding can be at such a place. Its `module` and its `path` are `path`, and it
         readonly state: "open" | "complete" | "stopped";
         readonly rows: readonly WantedRow[];
     }
+    nativeEnding(project, extension)   // before the first round, for example ".cs"
     wantedModules(project): Wanted
     spelledMembers(project): readonly string[]
     answerMissing(project, instance, path)
@@ -191,7 +234,7 @@ A finding can be at such a place. Its `module` and its `path` are `path`, and it
     answerSeveral(project, instance, specifier, reason)
 
 - **Reserved names.** `reservedLibraryReason(name: string): string | null` returns “Names that begin with tsonic belong to no library.” for `tsonic`, `tsonic/…` and `tsonic:…`, and `null` otherwise. Such a library name already has its final answer. It is never in `wantedModules`. A caller that supplies an answer for it, even in the first round, gets IN10 for `answer`.
-- **Key.** A path is wanted once for its package and its logical path. So `"./x"` in two folders is two rows, and `"./x"` and `"../a/x.ts"` for the same file are one. A library name is wanted once for its package and its text.
+- **Key.** A path is wanted once for its package and its logical path. So `"./x"` in two folders is two rows, and `"./x"` and `"../a/x.ts"` for the same file are one. A library name is wanted once for its package and its text. An explicitly imported file with the configured native extension has `path: null` and a canonical `specifier` beginning with `./`, relative to the source root. Answer that exact key with `mapModule` or `answerUnknown`. Without a native extension the ordinary Tsonic path rules apply. Reject invalid extensions and late changes as input errors.
 - **Answer.** A row is there until it is answered, by `addModule` for a path, by `mapModule` for a library name, by `answerMissing` (LINK01), by `answerUnknown` (LINK07) or by `answerSeveral` (LINK02). An answer is final: after the next question a second one is IN10. Two modules for one address without a question between them are two owners (LINK02). `answerSeveral` says the same without a module, for a caller that knows the owners before it looks for one.
 - **State.** `open`: rows are left. `complete`: nothing is left and nothing has failed so far. `stopped`: a source has a finding, an input is wrong or a limit is reached. There are no rows then, and `checkSource` gives the findings. So an empty list alone never means that all is well.
 - **Independent of the number of calls.** Each file is parsed once, and its work is counted once. The findings and the limits of a project do not depend on how often the caller has asked.
@@ -199,11 +242,11 @@ A finding can be at such a place. Its `module` and its `path` are `path`, and it
 
 **Order.** The caller first answers everything that adds sources: paths, installed Tsonic libraries, forms. A source that is added can want more names of a library, also through a re-export, and can spell more members. When every row that is left belongs to the target, the set is saturated:
 
-1. `useAmbient` modules are among the rows. Their `names` are all names of the package that nothing else explains. They are all sent, before one of them is chosen.
+1. Modules in the automatic list other than `lang:` modules are among the rows. Resolve `lang:` entries and explicit imports internally. Their `names` are all names of the package that nothing else explains. They are all sent, before one of them is chosen.
 2. The caller asks the target once, with all rows and `spelledMembers`.
 3. The target describes everything in one batch, with all types that a signature refers to, in whichever module they are.
 
-A description brings no source, so it opens no row. A name of a described module that was wanted and that the batch neither declares nor omits is LINK03 at the import. An id that a declaration refers to and that nothing declares is IN10. The first `describeModule` closes the request: from then on a root, `addModule`, `addForm`, `useAmbient`, `restrictModule` and `mapModule` to a file are IN10, and so is a path that is still open. At the first `describeModule`, record the current number of mappings. A later mapping may name a described module. A later mapping to a source file gives IN10 `mapping` at its destination, even in the same batch. All source modules precede the described modules in the catalog. Finish discovery before checking for open paths. If a description was supplied, an unresolved path or a late `answerMissing` gives IN10 `path`. For example, resolve `import {x} from "./misc"` before `describeModule`. An earlier explicit missing answer still gives LINK01.
+A description brings no source, so it opens no row. A name of a described module that was wanted and that the batch neither declares nor omits is LINK03 at the import. An id that a declaration refers to and that nothing declares is IN10. The first `describeModule` closes the request: from then on a root, `addModule`, `addForm`, `beginAutoImports`, `useAmbient`, `restrictModule` and `mapModule` to a file are IN10, and so is a path that is still open. At the first `describeModule`, record the current number of mappings. A later mapping may name a described module. A later mapping to a source file gives IN10 `mapping` at its destination, even in the same batch. All source modules precede the described modules in the catalog. Finish discovery before checking for open paths. If a description was supplied, an unresolved path or a late `answerMissing` gives IN10 `path`. For example, resolve `import {x} from "./misc"` before `describeModule`. An earlier explicit missing answer still gives LINK01.
 
 Descriptions can name ids that come later; unknown ids are looked for when the answer is complete.
 
@@ -215,21 +258,20 @@ Descriptions can name ids that come later; unknown ids are looked for when the a
 | `declareItem(project, id, name, native, text)` | one function without a body, constant or alias. `name` is the name that `text` declares, `native` the one in the library. |
 | `declareType(project, id, name, native, head)` | a class or an interface. `head` is its text without the braces. It is a function of its own, so that a class without a described member is known as one and nobody has to read the text. |
 | `declareMember(project, id, native, text)` | a member of the type that was declared last |
+| `referSource(project, name, instance, module, exported)` | in this described module, `name` is the type that this source module of the project exports as `exported` |
 | `referTo(project, name, id)` | in this module, `name` is the type with this id, which can be in another module |
 | `passOn(project, name, id)` | this module exports the declaration with this id under `name` |
 | `omitItem(project, id, owner, name, count, reason)` | what was left out. `owner` is the id of the class or `null`. `count` is the number of inputs, or `null` for something that is no function or whose number is not known. |
 | `omittedInput(project, id, position, type)` | what is known of an input of something omitted: a type in Tsonic. An input without a row of this or the next function is unknown. |
 | `omittedKind(project, id, position, name)` | the same for an input that has no type in Tsonic: one kind that it can take. Several rows mean one of them. The kinds are `"text"`, `"number"`, `"truth"`, `"list"`, `"function"`, `"object"` and `"null"`. |
-| `nameItems(project, instance, module, text)` | the following names belong to the declarations of this file, in exactly this content |
-| `nameItem(project, name, id)` | gives an id to a declaration in this file, including a checked body or interface method with a condition. `name` is `f`, `f(int32, string)` or `Class.member`. |
 
+- **`referSource`** is a type-only import from a source module, for example `answer.referSource("Pointer", platform, "pointers.ts", "Pointer")` for a field `next: Pointer<ifaddrs> | null` of a native record. The reader names the module, and nothing is searched. The module is in the project before the description, through an ordinary import or because the target asked for it when it [collected](21-command.md#6-collecting). A module that the project does not have is IN10 at the reference. A missing export, a value instead of a type and a re-export follow the ordinary rules of imports, and a finding is IN10 with its code. So every package can supply such a type, and there is one declaration of it.
 - **`referTo`** is a type-only import that is bound to the id. All ids of the project are collected first, so two modules can refer to each other, in either order. The name is an ordinary name of the module: it can collide (BIND01), and the declaration behind it has to be exported by its module. Nothing is searched, no ambient name is tried and nothing is loaded at run time. So it cannot reach another copy of the library.
 - **Omitted overloads.** A call that no given overload and no omitted one fits is an ordinary error. An omitted overload is ruled out by the number of inputs, or by one input whose known type, with its `values`, cannot take the argument. If it is not ruled out, the call is LINK10 with the reason, also if a given overload fits. An unknown input rules nothing out. The omission stands in the module that declares the given overloads.
 - **Kinds** are about arguments that a program can write, with every conversion of the language: a fixed array or a list for a slice is `"list"`, a class or a handle `"object"`. They only rule out, and only if no arm of the argument's type can have one of the kinds. An open type parameter and `Unknown` can have every kind. For example, a supplied `f(x: Unknown)` and an omission for text give LINK10 at `f(v)` when `v` has type `Unknown`. A known boolean rules out that omission. Kinds never choose or rank an overload.
     - A target describes only what is left after it has split a function by the number of inputs and by the forms that it gives. `readFileSync(path, "utf8")` with a text or a `URL` as path is two: the first is given, the second is omitted with `"object"` for the path.
     - Alternatives that belong together are separate omissions, each with an id of its own. An input has a type or kinds: both, or the same kind twice, is IN10.
     - Three cases differ. An input without a row is unknown and rules nothing out. The type `never` rules out every argument, for example for a `ref struct` of .NET. The kind `"null"` is a `null` that is written; an input that is left out is a matter of `count`.
-- **`nameItems`.** Compare the supplied text once with the catalog text of every named file (IN10 on a difference), and require each name to match exactly one declaration (IN10 otherwise) only in files already reached for parsing. For example, an unused `misc.ts` with stale text fails without parsing it.
 
 **Facts.** Each function states one fact about a subject of an id. A subject is `"whole"`, `"receiver"`, `"result"`, `"input"` or `"type"`. `position` counts inputs and type parameters, and for `"result"` the inputs of the functions that the operation gives ([part 14](14-descriptions.md), section 9). It is 0 for the first two. A function without a subject below is about the input at `position`.
 
@@ -269,7 +311,7 @@ Before it writes anything, the backend compares these ids with its own table: ev
     declareItem(p, "fs.statSync(string)", "statSync", "statSync", "export declare function statSync(path: string): Stats;")
     stateRequires(p, "fs.statSync(string)", "whole", 0, "nothing", null)
     stateThread(p, "fs.statSync(string)", "program", 0)
-    declareType(p, "fs.Stats", "Stats", "Stats", "export declare class Stats implements ImplicitlyCopyable")
+    declareType(p, "fs.Stats", "Stats", "Stats", "export declare class Stats implements Copy")
     stateFact(p, "fs.Stats", "whole", 0, "category", "handle")
     declareMember(p, "fs.Stats.size", "size", "size(): float64;")
     stateRequires(p, "fs.Stats.size", "whole", 0, "nothing", null)

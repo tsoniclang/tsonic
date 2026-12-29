@@ -1,0 +1,25 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "When obtaining the collection fails, its index is not evaluated and there is no bounds or presence failure.",
+      "cases": [
+        {
+          "name": "abrupt-base-of-map-index",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,1 +1,1 @@
-class First implements Copyable,Copyable{}export function main(): void {}
+class First implements Clone,Clone{}export function main(): void {}

@@ -11,10 +11,10 @@ class Packet<N extends comptime<int32>> {
 export function first(): uint32 {
     const p = new Packet<0>();
     const a: uint8[5] = p.create();
-    return a.slice(0).count + p.count();
+    return a.slice(0).len() + p.count();
 }
 export function second(): uint32 {
     const p = new Packet<2>();
     const a: uint8[9] = p.create();
-    return a.slice(0).count + p.count();
+    return a.slice(0).len() + p.count();
 }

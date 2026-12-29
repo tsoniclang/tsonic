@@ -6,14 +6,14 @@ spec: ["lld/18-text-and-maps.md", "OWNERSHIP.md"]
 
 ## Record a first visit
 
-Write the type of the keys between angle brackets. Use `add` to put a key into the set. It returns `true` the first time and `false` if the key was already there.
+Write the type of the keys between angle brackets. Use `insert` to put a key into the set. It returns `true` the first time and `false` if the key was already there.
 
 ```ts {file="visitors.ts" call="visits()" gives='"true, false, 1 visitor"'}
 export function visits(): string {
     let visitors = new Set<string>();
-    const first = visitors.add("Ina");
-    const second = visitors.add("Ina");
-    return `${first}, ${second}, ${visitors.count} visitor`;
+    const first = visitors.insert("Ina");
+    const second = visitors.insert("Ina");
+    return `${first}, ${second}, ${visitors.len()} visitor`;
 }
 ```
 
@@ -21,17 +21,17 @@ Keys follow the same rules as [map keys](maps.md). Use strings, whole numbers or
 
 ## Test membership
 
-A set gives no value for a key. Use `has` for a yes or no answer. A reading input lets a function consult the set without copying it.
+A set gives no value for a key. Use `contains` for a yes or no answer. A reading input lets a function consult the set without copying it.
 
 ```ts {file="tickets.ts" call="allowed(12)" gives="true"}
 function admitted(tickets: Set<uint32>, number: uint32): boolean {
-    return tickets.has(number);
+    return tickets.contains(number);
 }
 
 export function allowed(number: uint32): boolean {
     let tickets = new Set<uint32>();
-    tickets.add(12);
-    tickets.add(15);
+    tickets.push(12);
+    tickets.push(15);
     return admitted(tickets, number);
 }
 ```
@@ -43,7 +43,7 @@ Use `remove` to take a key out. It gives `true` if the key was there. A second r
 ```ts {file="seats.ts" call="cancel()" gives='"true then false"'}
 export function cancel(): string {
     let seats = new Set<int32>();
-    seats.add(7);
+    seats.insert(7);
     const first = seats.remove(7);
     const second = seats.remove(7);
     return `${first} then ${second}`;
@@ -57,14 +57,14 @@ A [for…of loop](../functions/for-of.md) visits each key once in insertion orde
 ```ts {file="stops.ts" call="route()" gives='"Pier, Market"'}
 export function route(): string {
     let stops = new Set<string>();
-    stops.add("Market");
-    stops.add("Pier");
-    stops.add("Pier");
+    stops.push("Market");
+    stops.push("Pier");
+    stops.push("Pier");
     stops.remove("Market");
-    stops.add("Market");
+    stops.push("Market");
 
     let result: string[] = [];
-    for (const name of stops) { result.add(name); }
+    for (const name of stops) { result.push(name); }
     return result.join(", ");
 }
 ```
@@ -74,7 +74,7 @@ The loop borrows the set for reading. A change inside the loop conflicts with th
 ```ts {file="remove.ts" refused="LOAN02"}
 export function remove(): void {
     let seats = new Set<uint32>();
-    seats.add(7);
+    seats.insert(7);
     for (const seat of seats) {
         seats.remove(seat);
     }
@@ -91,17 +91,17 @@ To remove all keys, use `clear`. To remove only some, gather those keys into a [
 ```ts {file="remove.ts" call="remaining()" gives="1"}
 export function remaining(): uint32 {
     let seats = new Set<uint32>();
-    seats.add(7);
-    seats.add(11);
+    seats.insert(7);
+    seats.insert(11);
 
     let expired: uint32[] = [];
     for (const seat of seats) {
-        if (seat < 10) { expired.add(seat); }
+        if (seat < 10) { expired.push(seat); }
     }
     for (const seat of expired) {
         seats.remove(seat);
     }
-    return seats.count;
+    return seats.len();
 }
 ```
 
@@ -109,21 +109,21 @@ export function remaining(): uint32 {
 
 A set has [one owner](../ownership/values.md). It cannot be copied or compared as a whole. Here a single set records the names already included. The function keeps the spelling of the first occurrence and compares later ones after converting them to lower case.
 
-The call to `reserve` requests room for the total number of keys expected. It does not add keys.
+The call to `reserve` requests room for additional keys. It does not add keys.
 
 ```ts {file="names.ts" call="names()" gives='"Ina, Ravi, Jin"'}
 function firstNames(lines: Slice<string>): string[] {
     let seen = new Set<string>();
-    seen.reserve(lines.count);
+    seen.reserve(lines.len());
     let result: string[] = [];
 
     for (const line of lines) {
         const name = line.trim();
-        if (name.isEmpty) { continue; }
+        if (name.isEmpty()) { continue; }
 
-        const key = name.lower();
-        if (seen.add(key)) {
-            result.add(name);
+        const key = name.toLowercase();
+        if (seen.insert(key)) {
+            result.push(name);
         }
     }
 

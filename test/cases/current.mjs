@@ -1,6 +1,6 @@
 // The interface of the compiler in this repository. `api` has its functions, also if a package with a backend offers them.
 import * as host from "@tsonic/host";
-import { describe, nameAll, state } from "../../bootstrap/statements.mjs";
+import { describe, state } from "../../bootstrap/statements.mjs";
 import { callAll } from "./emitted.mjs";
 import { excerpt } from "./text.mjs";
 
@@ -16,9 +16,15 @@ export function build(api, { modules, roots, library, maps, limits, ambients = [
     }
     for (const [instance, module] of roots) api.addRoot(project, instance, module);
     for (const [owner, specifier, [instance, module]] of maps) api.mapModule(project, owner, specifier, instance, module);
-    for (const { instance, specifier, path, start, end } of ambients) api.useAmbient(project, instance, specifier, path, start, end);
+    const explicit = new Set();
+    for (const { instance, specifier, path, start, end } of ambients) {
+        if (!explicit.has(instance)) {
+            api.beginAutoImports(project, instance, path, start, end);
+            explicit.add(instance);
+        }
+        if (specifier !== null) api.useAmbient(project, instance, specifier, path, start, end);
+    }
     // The answer of a target comes after everything else.
-    for (const row of modules) if (row.named) nameAll(api, project, row, row.said ?? row.text, row.named);
     for (const row of libraries) describe(api, project, row);
     state(api, project, statements);
     return project;

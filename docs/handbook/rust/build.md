@@ -10,7 +10,7 @@ Use matching 0.3.0 versions of the launcher, backend and host compiler.
 
 ### 1. Platform
 
-Use Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on
+Use Linux x64 with glibc 2.39 or later, or macOS 13.5 or later on
 Apple silicon. Use Node 26.13.1 or a later Node 26 release for the
 launcher. On a Mac install arm64 tools and run npm in a native terminal.
 Check `node -p process.arch` for `arm64` before installing packages.

@@ -8,7 +8,7 @@ spec: ["GPU.md", "VALUES.md", "GENERICS.md", "OWNERSHIP.md"]
 
 Every bit pattern of a `Plain` type represents a value. Numbers, numeric vectors, records and fixed arrays of plain elements can go in buffers or shared memory. A value class declares `implements Plain` and needs plain fields, no identity, no loans and no cleanup. Booleans and unions can be locals or captures but cannot be buffer elements. The layout of a class or record belongs to the target. Use numbers or fixed arrays with an agreed layout when exchanging binary data with another program.
 
-The `Plain` bound alone gives no permission to copy. A [generic function](kernels.md#pass-a-function-through-a-wrapper) that silently copies a value needs `ImplicitlyCopyable` too. Here the fields of `Body` are all `float32`, so the record can be stored and copied.
+The `Plain` bound alone gives no permission to copy. A [generic function](kernels.md#pass-a-function-through-a-wrapper) that silently copies a value needs `Copy` too. Here the fields of `Body` are all `float32`, so the record can be stored and copied.
 
 ```ts {file="force.ts" result="compiles"}
 import { type Buffer, type Gpu } from "gpu:core";
@@ -39,6 +39,8 @@ export function pull(
 `float16` has more fraction bits than `bfloat16`. The latter has the exponent width of `float32`. Neither is the default for a decimal literal. Choose the type in the declaration or convert to it explicitly. A kernel can load a small number, calculate in `float32` and round the result for storage.
 
 ```ts sketch
+import { bfloat16 } from "lang:numbers";
+
 gpu.each(weights.count, at => {
     // weights: Buffer<bfloat16>
     const wide = float32(at.read(weights)[at.index]);

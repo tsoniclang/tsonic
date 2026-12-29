@@ -1,0 +1,174 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A read loan may refer to null itself or to a real place. Its written origin applies on every return path.",
+      "cases": [
+        {
+          "name": "branch-present",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "inferred-present",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "conditional-present",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "alias-present",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "builtin-present",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "branch-missing",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "inferred-missing",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "conditional-missing",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "alias-missing",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "builtin-missing",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "nothing-lent-but-its-declared-origin",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 275,
+              "end": 276,
+              "related": [
+                {
+                  "at": "const p=none(m);",
+                  "start": 242,
+                  "end": 258
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "loan-from-a-temporary-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN01",
+              "at": "new Map<string,Item>()",
+              "start": 130,
+              "end": 152,
+              "related": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

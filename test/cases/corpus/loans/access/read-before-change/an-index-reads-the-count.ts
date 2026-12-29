@@ -1,1 +1,1 @@
-export function run():int32{let a:int32[]=[2,7];a.exchange(0,a.count-1);return a[0];}
+export function run():int32{let a:int32[]=[2,7];a.swap(0,a.len()-1);return a[0];}

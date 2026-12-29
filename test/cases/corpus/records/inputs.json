@@ -76,10 +76,6 @@
           "refused": [{ "code": "INDEX01", "at": "b", "start": 45, "end": 46, "related": [{ "at": "[, b]: int32[N]", "start": 42, "end": 57 }, { "at": "last<1>([1])", "start": 136, "end": 148 }] }]
         },
         {
-          "name": "the-order-of-release", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 35214, "evaluation": "CONST03" }]
-        },
-        {
           "name": "a-type-argument-in-a-default", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 67 }]
         }
       ]

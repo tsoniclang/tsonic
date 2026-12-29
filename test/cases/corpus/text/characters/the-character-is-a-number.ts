@@ -1,1 +1,0 @@
-export function run(text: string): string { let all = ""; for (const c of text) all += c; return all; }

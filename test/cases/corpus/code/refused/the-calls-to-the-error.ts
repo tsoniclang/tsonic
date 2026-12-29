@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 type Text = { text: string, types: TypeReference[] };
 function inner(type: TypeAst): Text { throw new Error("cannot be printed"); }
 function text(type: TypeAst): Text { return inner(type); }

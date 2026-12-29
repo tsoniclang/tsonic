@@ -1,5 +1,7 @@
+import { wholeSlot } from "../../../src/core/bodies/fillers.js";
 import { ArrayBuild, Begin, Join, Widen } from "../../../src/core/operations/build.js";
-import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
+import { Append, ListAction, MachineTarget, Part, Push, SliceAction } from "../../../src/core/operations/machine.js";
+import { Call } from "../../../src/core/operations/call.js";
 import { Choose, Leave, ReturnExit, Scope } from "../../../src/core/operations/control.js";
 import { Borrow, Copy, Move, Write } from "../../../src/core/operations/transfer.js";
 import { Arm, Facts, neverFails, type Verified, None, OperationFacts, Outcome, Use, UseDetails,
@@ -43,8 +45,13 @@ function part(code: Verified, id: Id<OperationRow>): string {
     if (is<Widen>(op)) return "widen";
     if (is<Choose>(op)) return "choose";
     if (is<Write>(op)) return "write";
-    if (!is<Call>(op) || !is<BuiltInTarget>(op.target)) return "other";
-    return op.target.operation.label;
+    if (!is<Call>(op)) return "other";
+    const target = op.target;
+    if (!is<MachineTarget>(target)) return "other";
+    const action = target.operation;
+    if (is<SliceAction>(action) && is<Part>(action.action)) return "part";
+    if (!is<ListAction>(action)) return "other";
+    return is<Push>(action.action) ? "push" : is<Append>(action.action) ? "append" : "other";
 }
 
 export function constructionTrace(program: Program): string {
@@ -148,7 +155,7 @@ export function copyComparisons(size: uint32): uint32 {
     const evidence = new Answers("", types, "");
     const effects = new Effects(0);
     const course = new Course(body, effects, evidence, askRight);
-    let records = new Records(body, evidence, true);
+    let records = new Records(body, evidence, true, null);
     let point = records.points.point(0, enteringBody, 0);
     for (let i: uint32 = 0; i < size; i += 1) {
         const before = records.points.point(i, beforeOperation, 0);
@@ -261,7 +268,7 @@ function suffix(facts: mut<Facts>, owner: PlaceId, backing: PlaceId): ActionId {
     const end = facts.actions.add(new Action(scope, new RunEnd(finish), null, none, flags));
     const choice = facts.actions.add(new Action(scope, new Select(flag, null, null), end, none, flags));
     const details = new SupportDetails(null, new Run<Step>(0, 0), false);
-    const support = facts.supports.add(new Support(owner, backing, mutablePassing, details));
+    const support = facts.supports.add(new Support(owner, backing, mutablePassing, details, null));
     const access = new UseDetails(new None(), ownedPassing, facts.pool.single(support), new Run<Start>(0, 0));
     const use = facts.uses.add(new Use(end, 0, useEnd, owner, access));
     facts.actionUses.append(facts.pool.single(use));
@@ -374,7 +381,7 @@ export function chargeEnd(budget: uint32, loss: boolean, part: boolean, changes:
     if (conditions === null) return false;
     const suppliers = new Suppliers(course.body.rows, course.fillers);
     let fallible = new Fallible(course, suppliers);
-    let rule = new Ownership(course, fallible, conditions, course.fillers);
+    let rule = new Ownership(course, fallible, conditions, course.fillers, null);
     let walk = new Forward<Subject, State>(body, conditions, true);
     const slot = rule.records.subjects.slot(first);
     walk.facts.set(slot, full());
@@ -420,7 +427,7 @@ export function receiverOnFailure(fails: boolean): boolean {
     if (conditions === null) return false;
     const suppliers = new Suppliers(course.body.rows, course.fillers);
     let fallible = new Fallible(course, suppliers);
-    let rule = new Ownership(course, fallible, conditions, course.fillers);
+    let rule = new Ownership(course, fallible, conditions, course.fillers, null);
     let walk = new Forward<Subject, State>(body, conditions, true);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports) || reports.stopped() || rule.records.returns.loses(leave)) return false;
@@ -445,7 +452,7 @@ export function receiverOnFailure(fails: boolean): boolean {
     return delivered && ended === fails;
 }
 
-import { Caller, CallerError, descendingIndex, EndRemaining, Install, Lose, Range, Shorten } from "../../../src/core/bodies/release.js";
+import { Always, Caller, CallerError, descendingIndex, EndRemaining, Frame, Install, Lose, Range, Shorten } from "../../../src/core/bodies/release.js";
 import { Value } from "../../../src/core/bodies/ways.js";
 import { Await } from "../../../src/core/operations/control.js";
 
@@ -554,6 +561,38 @@ export function widenedField(program: Program): boolean {
         if (!is<Copy>(copy) || !original.place.same(copy.place) || original.via.count !== 2) return false;
         return is<Widen>(code.body.row(choices.via(original.via, 0)).operation)
             && is<Borrow>(code.body.row(choices.via(original.via, 1)).operation);
+    }
+    return false;
+}
+
+export function closesRequest(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    if (code.frameRowCount() !== 1) return false;
+    const frame = code.frameRow(new Id<Frame>(0));
+    const task = frame.outstanding;
+    const answer = code.answer(frame.close);
+    if (task === null || !is<Possible>(answer)) return false;
+    const first = code.route(answer.route).first;
+    if (first === null) return false;
+    const work = code.action(first).work;
+    if (!is<RunEnd>(work)) return false;
+    const release = code.release(work.step);
+    const owner = wholeSlot(code.body.rows, release.place);
+    return owner !== null && owner.same(task) && is<Always>(release.when) && !release.plain;
+}
+
+export function readsOriginalArgument(program: Program, order: uint32): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    const choices = nesting(code, late);
+    for (let i: uint32 = code.body.rows.operations.count(); i !== 0; i -= 1) {
+        const id = new Id<OperationRow>(i - 1);
+        if (!is<Call>(code.body.row(id).operation)) continue;
+        const answer = choices.at(new Site(id, order));
+        if (answer === null || answer.original === null) return false;
+        const original = answer.original;
+        const copy = code.body.row(original.copy).operation;
+        return is<Copy>(copy) && original.place.same(copy.place) && original.via.count === 1
+            && is<Borrow>(code.body.row(choices.via(original.via, 0)).operation);
     }
     return false;
 }

@@ -98,11 +98,11 @@
         { "name": "a-default-gives-the-input", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 3 }] },
         {
           "name": "two-bodies-disagree", "library": true,
-          "refused": [{ "code": "CALL06", "at": "() => \"a\"", "start": 142, "end": 151, "related": [{ "at": "() => 1", "start": 133, "end": 140 }] }]
+          "refused": [{ "code": "CALL06", "at": "() => \"a\"", "start": 128, "end": 137, "related": [{ "at": "() => 1", "start": 119, "end": 126 }] }]
         },
         {
           "name": "each-needs-the-other", "library": true,
-          "refused": [{ "code": "CALL06", "at": "two(b => 1, a => 2)", "start": 146, "end": 165, "related": [{ "at": "A extends ImplicitlyCopyable", "start": 13, "end": 41 }] }]
+          "refused": [{ "code": "CALL06", "at": "two(b => 1, a => 2)", "start": 118, "end": 137, "related": [{ "at": "A extends Copy", "start": 13, "end": 27 }] }]
         },
         {
           "name": "every-way-throws", "library": true,
@@ -115,7 +115,7 @@
         },
         {
           "name": "a-finding-of-the-body-is-reported-once", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "name", "start": 181, "end": 185, "related": [] }]
+          "refused": [{ "code": "FIELD04", "at": "name", "start": 153, "end": 157, "related": [] }]
         },
         {
           "name": "the-bodies-of-a-round-are-all-checked", "library": true,

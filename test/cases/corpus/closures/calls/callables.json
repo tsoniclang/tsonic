@@ -14,7 +14,7 @@
         },
         {
           "name": "function-not-copied-or-compared-4",
-          "refused": [{ "code": "CAP04", "at": "k", "start": 62, "end": 63, "related": [{ "at": "copy", "start": 57, "end": 61 }] }]
+          "refused": [{ "code": "CAP04", "at": "k", "start": 57, "end": 58, "related": [{ "at": "clone", "start": 59, "end": 64 }] }]
         },
         { "name": "function-not-copied-or-compared-5", "refused": [{ "code": "BODY03", "at": "k", "start": 45, "end": 46, "related": [] }] },
         { "name": "function-owned-move", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [8], "gives": 8 }] }

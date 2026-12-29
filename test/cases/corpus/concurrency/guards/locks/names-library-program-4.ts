@@ -1,2 +1,0 @@
-function f(m: Mutex<int32>): void { const u = int32; }
-export function main(): void {}

@@ -1,1 +1,1 @@
-class Token{}function copy(input:Token):Token{return new Token();}function take(input:Token):Token{return copy(input);}export function main(): void {}
+class Token{}function clone(input:Token):Token{return new Token();}function take(input:Token):Token{return clone(input);}export function main(): void {}

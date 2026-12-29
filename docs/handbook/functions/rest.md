@@ -91,7 +91,7 @@ function gather(...names: owned<string[]>): string[] {
 
 export function count(): uint32 {
     const guests = gather("Ira", "Al", "Mia");
-    return guests.count;
+    return guests.len();
 }
 ```
 

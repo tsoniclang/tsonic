@@ -1,0 +1,56 @@
+{
+    "notifications": {
+        "targets": ["rust"],
+        "inputs": [],
+        "result": "File",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Create an owned inotify or kqueue notification source with close on exec.",
+        "demand": "common/src/fs/source.rust.ts#notifications"
+    },
+    "subscribe": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "fd", "type": "int32", "mode": "read", "escapes": false},
+            {"name": "path", "type": "string", "mode": "read", "escapes": false},
+            {"name": "directory", "type": "boolean", "mode": "read", "escapes": false},
+            {"name": "root", "type": "boolean", "mode": "read", "escapes": false}
+        ],
+        "result": "Subscription",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Register a kernel observation. Return its key and any file needed to retain it.",
+        "demand": "common/src/fs/source.rust.ts#subscribe"
+    },
+    "unsubscribe": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "fd", "type": "int32", "mode": "read", "escapes": false},
+            {"name": "key", "type": "int32", "mode": "read", "escapes": false}
+        ],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Remove the inotify watch unless already removed. On Darwin retirement closes the file held by the subscription.",
+        "demand": "common/src/fs/source.rust.ts#unsubscribe"
+    },
+    "nextEvent": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "fd", "type": "int32", "mode": "read", "escapes": false}
+        ],
+        "result": "Event | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read one kernel record without blocking. Return null if the queue is empty.",
+        "demand": "common/src/fs/source.rust.ts#nextEvent"
+    }
+}

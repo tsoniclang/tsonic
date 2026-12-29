@@ -45,12 +45,12 @@ export function textOfInstance(program: Program, id: InstanceId): string {
 export function appliedText(bindings: Bindings, headers: Headers, key: InstanceKey, reader: string): string {
     const source = new DeclaredSource(bindings, headers, reader);
     let writer = new TypeWriter<DeclaredSource>(longestText, true);
-    const hidden = source.hidden(key.declaration);
+    const hidden = source.hidden(key.declaration());
     if (hidden === null && key.owner !== null) {
         writer.type(source, key.owner);
         writer.text(".");
     }
-    writer.text(hidden === null ? spelling(bindings.syntax(), bindings.nameNode(key.declaration)) : unnamed("a function of `", hidden));
+    writer.text(hidden === null ? spelling(bindings.syntax(), bindings.nameNode(key.declaration())) : unnamed("a function of `", hidden));
     for (let slot: uint32 = 0; slot < key.actuals.count; slot += 1) {
         writer.text(slot === 0 ? "<" : ", ");
         writer.type(source, headers.types().argument(key.actuals, slot));

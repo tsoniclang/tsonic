@@ -9,6 +9,8 @@ spec: ["lld/15-iteration-and-async.md", "lld/09-concurrency.md", "RESOURCES.md"]
 Write `function*` for a generator. Calling it gives a `Sequence<T>`, where `T` is the type of each item. A [`for…of` loop](../functions/for-of.md) starts the body when it asks for the first item.
 
 ```ts {file="tickets.ts" call="labels()" gives='"A1 A2 A3"'}
+import { Sequence } from "lang:sequences";
+
 function* tickets(): Sequence<string> {
     yield "A1";
     yield "A2";
@@ -34,6 +36,8 @@ Each advance needs exclusive access to the sequence until it supplies an item, e
 The caller can store the sequence before the body starts. This means the body cannot borrow a caller's object. Give it [ownership](../ownership/ownership.md) of the inputs it needs.
 
 ```ts {file="rows.ts" refused="SUSPEND01"}
+import { Sequence } from "lang:sequences";
+
 class Range {
     size: int32;
     constructor(size: int32) { this.size = size; }
@@ -54,6 +58,8 @@ export function* rows(range: Range): Sequence<int32> {
 An `owned` input belongs to the sequence. If a variable holds the sequence, move it into the loop. Each iteration owns the item it gets. A generator can never yield a borrow.
 
 ```ts {file="rows.ts" call="last()" gives="3"}
+import { Sequence } from "lang:sequences";
+
 class Range {
     size: int32;
     constructor(size: int32) { this.size = size; }
@@ -80,6 +86,8 @@ export function last(): int32 {
 Use `yield*` to pass on every item of another sequence with the same item type. An ordinary `yield` adds one item. The caller here collects an exported sequence into an array.
 
 ```ts {file="route.ts" call="[...route()]" gives='["Depot", "Mill", "Lake", "Depot"]'}
+import { Sequence } from "lang:sequences";
+
 function* stops(): Sequence<string> {
     yield "Mill";
     yield "Lake";
@@ -97,6 +105,8 @@ export function* route(): Sequence<string> {
 A `break`, `return` or error that leaves the loop closes its sequence. The generator runs its [`finally` blocks](../errors/finally.md) and releases its local values. A `finally` reached while closing cannot ask the caller to wait for one more item.
 
 ```ts {file="report.ts" refused="CLOSE01"}
+import { Sequence } from "lang:sequences";
+
 export function* report(): Sequence<string> {
     try {
         yield "Data";
@@ -118,6 +128,8 @@ Put the last item on the normal path, outside the cleanup. If a generator throws
 A generator method owns its receiver. The `*` goes before the method name. This method marks the end of a complete report with `"End"`. A reader looking for just one label never asks for that marker.
 
 ```ts {file="press.ts" call='[find("B2"), find("B8")]' gives='["B2", "Missing"]'}
+import { Sequence } from "lang:sequences";
+
 class Press {
     prefix: string;
     count: int32;

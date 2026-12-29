@@ -5,6 +5,7 @@ import type { Entry, Module } from "../program/rows/boundary.js";
 import type { Program } from "../program/rows/program.js";
 import type { ModuleKey } from "../source/project.js";
 
+
 export class ModuleRow {
     readonly instance: string;
     readonly module: string;

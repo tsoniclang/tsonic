@@ -1,0 +1,256 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a type that an AST cannot show is refused with the way to it",
+      "cases": [
+        {
+          "name": "directly",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "Task<int32>",
+              "start": 540,
+              "end": 551,
+              "related": [],
+              "spelling": "Task<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "Sequence<int32>",
+              "start": 587,
+              "end": 602,
+              "related": [],
+              "spelling": "Sequence<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "AsyncSequence<int32>",
+              "start": 638,
+              "end": 658,
+              "related": [],
+              "spelling": "AsyncSequence<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "Arc<int32>",
+              "start": 694,
+              "end": 704,
+              "related": [],
+              "spelling": "Arc<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "Weak<int32>",
+              "start": 740,
+              "end": 751,
+              "related": [],
+              "spelling": "Weak<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "Mutex<int32>",
+              "start": 787,
+              "end": 799,
+              "related": [],
+              "spelling": "Mutex<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "Atomic<int32>",
+              "start": 835,
+              "end": 848,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "Unknown",
+              "start": 884,
+              "end": 891,
+              "related": [],
+              "spelling": "Unknown",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "Set<string>",
+              "start": 927,
+              "end": 938,
+              "related": [],
+              "spelling": "Set<string>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "Error",
+              "start": 974,
+              "end": 979,
+              "related": [],
+              "spelling": "Error",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "RegExp",
+              "start": 1015,
+              "end": 1021,
+              "related": [],
+              "spelling": "RegExp",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "Match",
+              "start": 1057,
+              "end": 1062,
+              "related": [],
+              "spelling": "Match",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "Position",
+              "start": 1098,
+              "end": 1106,
+              "related": [],
+              "spelling": "Position",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "Shape",
+              "start": 1142,
+              "end": 1147,
+              "related": [],
+              "spelling": "Shape",
+              "reason": "It has an identity, and a copy of its data would be another object."
+            },
+            {
+              "code": "AST02",
+              "at": "Named",
+              "start": 1183,
+              "end": 1188,
+              "related": [],
+              "spelling": "Named",
+              "reason": "An interface does not say which class is behind it."
+            },
+            {
+              "code": "AST02",
+              "at": "() => int32",
+              "start": 1224,
+              "end": 1235,
+              "related": [],
+              "spelling": "() => int32",
+              "reason": "A function is no data."
+            }
+          ]
+        },
+        {
+          "name": "behind-every-public-way",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "Atomic<int32>[]",
+              "start": 295,
+              "end": 310,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown. The way to it: element."
+            },
+            {
+              "code": "AST02",
+              "at": "Atomic<int32>[2]",
+              "start": 346,
+              "end": 362,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown. The way to it: element."
+            },
+            {
+              "code": "AST02",
+              "at": "Map<string, Atomic<int32>>",
+              "start": 398,
+              "end": 424,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown. The way to it: value."
+            },
+            {
+              "code": "AST02",
+              "at": "{ a: Atomic<int32> }",
+              "start": 460,
+              "end": 480,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown. The way to it: field a."
+            },
+            {
+              "code": "AST02",
+              "at": "string | Atomic<int32>",
+              "start": 516,
+              "end": 538,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown. The way to it: member."
+            },
+            {
+              "code": "AST02",
+              "at": "Box<Atomic<int32>>",
+              "start": 574,
+              "end": 592,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown. The way to it: field inside, element."
+            }
+          ]
+        },
+        {
+          "name": "object-with-an-identity-in-a-private-field",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "class { n: int32, }"
+            }
+          ]
+        },
+        {
+          "name": "instance-names-its-call-and-the-place-in-the-library",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "lists<{ a: int32, b: () => string }>()",
+              "start": 357,
+              "end": 395,
+              "related": [
+                {
+                  "at": "ast<T>()",
+                  "start": 226,
+                  "end": 234
+                }
+              ],
+              "spelling": "() => string",
+              "reason": "A function is no data. The way to it: element, field b."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

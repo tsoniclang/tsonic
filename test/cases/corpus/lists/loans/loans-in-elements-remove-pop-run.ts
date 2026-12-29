@@ -5,6 +5,6 @@ export function run(text: string): string {
   const first = all.remove(0);
   const last = all.pop();
   all.clear();
-  if (last !== null && first.text === text && last.text === fixed) { return copy(first.text); }
+  if (last !== null && first.text === text && last.text === fixed) { return first.text.clone(); }
   return "none";
 }

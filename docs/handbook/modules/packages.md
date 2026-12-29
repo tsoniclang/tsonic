@@ -20,21 +20,21 @@ For JavaScript, add the source library for Node in the folder containing your ap
 npm install @tsonic/node-js
 ```
 
-For Mojo, run `npm install @tsonic/node-mojo` in the [project folder](../mojo/build.md#setup).
+For Mojo, run `npm install @tsonic/node-native` in the [project folder](../mojo/build.md#setup).
 
 For C#, install the package and reference its project.
 
 ```sh
-npm install @tsonic/node-csharp
-dotnet add reference node_modules/@tsonic/node-csharp/node-csharp.csproj
+npm install @tsonic/node-native
+dotnet add reference node_modules/@tsonic/node-native/node-native.csproj
 dotnet restore
 ```
 
 For Rust, install the package and add its crate.
 
 ```sh
-npm install @tsonic/node-rust
-cargo add --path node_modules/@tsonic/node-rust
+npm install @tsonic/node-native
+cargo add --path node_modules/@tsonic/node-native
 cargo fetch
 ```
 
@@ -73,12 +73,12 @@ This test finishes without output. To print the result, install the globals pack
 
 Use the package name for your target when you install a library. The name to import comes from the library's `tsonic.json`.
 
-| Target | npm package for `node:path` | npm package for `js:globals` |
+| Target | npm package for `node:path` | npm package for `js:console` |
 | --- | --- | --- |
 | [JavaScript](../javascript/libraries.md) | `@tsonic/node-js` | `@tsonic/globals-js` |
-| [Mojo](../mojo/libraries.md) | `@tsonic/node-mojo` | `@tsonic/globals-mojo` |
-| [C#](../csharp/libraries.md#install-dependencies) | `@tsonic/node-csharp` | `@tsonic/globals-csharp` |
-| [Rust](../rust/libraries.md#install-dependencies) | `@tsonic/node-rust` | `@tsonic/globals-rust` |
+| [Mojo](../mojo/libraries.md) | `@tsonic/node-native` | `@tsonic/globals-native` |
+| [C#](../csharp/libraries.md#install-dependencies) | `@tsonic/node-native` | `@tsonic/globals-native` |
+| [Rust](../rust/libraries.md#install-dependencies) | `@tsonic/node-native` | `@tsonic/globals-native` |
 
 For [typed JSON](../libraries/json.md), all four targets use
 `@tsonic/json`. For example, install the globals and JSON packages
@@ -123,13 +123,13 @@ import { read } from "@tsonic/json/reader";
                      ^ LINK07 "@tsonic/json/reader" No installed library and no library of the target has this name. Only the library @tsonic/json@0.3.0:node_modules/@tsonic/json itself can import @tsonic/json/reader.
 ```
 
-Use the public `parse` function above. Names of the language, such as `int32`, need no import at all. The names `tsonic` and those starting with `tsonic/` or `tsonic:` are reserved.
+Use the public `parse` function above. With the default settings, `lang:defaults` brings names such as `int32` into scope. The names `tsonic` and those starting with `tsonic/` or `tsonic:` are reserved.
 
 For other names the backend reads the platform's libraries. See [npm packages](../javascript/libraries.md), [Mojo packages](../mojo/libraries.md), [.NET assemblies](../csharp/libraries.md) and [Rust crates](../rust/libraries.md).
 
 ## Make names available in every file
 
-The optional `ambient` list in [project settings](settings.md) gives library module names such as `js:globals`. Add this entry to an application with the globals package installed to use `console` in every file.
+When you omit `autoImport` in [project settings](settings.md), the compiler uses `["lang:defaults"]`. A list you write replaces that list. An empty list supplies no names. To keep the defaults and use `console` in every file, install the globals package and list both modules.
 
 ```json
 {
@@ -138,14 +138,12 @@ The optional `ambient` list in [project settings](settings.md) gives library mod
         "js",
         "mojo"
     ],
-    "ambient": [
-        "js:globals"
-    ]
+    "autoImport": ["lang:defaults", "js:console"]
 }
 ```
 
-Both targets use the same name `js:globals`.
+Both targets use the same name `js:console`.
 
-Declarations and imports in the file come first, then names of the language, then ambient names. If two ambient modules supply different declarations for the name you use, import the one you want explicitly. An ambient module cannot introduce another meaning for a name of the language.
+A local name wins. For example, inside a function with a parameter named `console`, that name means the parameter. Declarations and explicit imports in the file come next. The compiler then searches all modules in `autoImport` together. If two supply different declarations for a name you use, import the one you want explicitly. List order cannot break a tie. Two paths to the same declaration count once.
 
-The list affects only this package. Installing a library cannot add names to your other files without this setting.
+See [automatic imports and slash literals](package-settings.md) for a package that supplies both a helper and a literal grammar. The list affects only this package. Installing a library cannot add names to your other files without this setting.

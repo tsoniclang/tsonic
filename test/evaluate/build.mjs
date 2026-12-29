@@ -70,17 +70,17 @@ class Code {
             else client.readsPlace(this.draft, this.place(operand));
         }
     }
-    compute(result, name, left, right, { type = "int32", checked = true } = {}) {
+    compute(result, name, left, right, { type = "int32" } = {}) {
         this.reads(left, right);
-        client.computes(this.draft, result, name, type, checked);
+        client.computes(this.draft, result, name, type);
         return result;
     }
-    computeOne(result, name, operand, type = "int32", checked = true) {
+    computeOne(result, name, operand, type = "int32") {
         this.reads(operand);
-        client.computesOne(this.draft, result, name, type, checked);
+        client.computesOne(this.draft, result, name, type);
         return result;
     }
-    convert(result, from, to, operand, checked = false) { this.reads(operand); client.converts(this.draft, result, from, to, checked); return result; }
+    convert(result, from, to, operand) { this.reads(operand); client.converts(this.draft, result, from, to); return result; }
     bound(index, length) { this.reads(index, length); client.bounds(this.draft); }
     // `subject` is a numeric type, or truth, text or identity.
     compare(result, name, left, right, subject = "int32") { this.reads(left, right); client.compares(this.draft, result, name, subject); return result; }
@@ -198,6 +198,11 @@ class Code {
     callExternal(target, inputs, result = -1) { this.take(inputs); client.callsExternal(this.draft, result + 1, target); return result; }
     callConstant(callee, inputs, result = -1) { this.take(inputs); client.callsConstant(this.draft, result + 1, callee); return result; }
     builtIn(name, type, inputs, result = -1) { this.take(inputs); client.callsBuiltIn(this.draft, result + 1, name, type); return result; }
+    machine(name, type, inputs, result = -1, clone = -1) {
+        this.take(inputs);
+        client.machineCall(this.draft, result + 1, name, type, clone + 1);
+        return result;
+    }
     items(result, elements) { this.take(elements); client.buildsArray(this.draft, result, this.types[result]); return result; }
     fill(result) { client.fillsArray(this.draft, result, this.types[result]); return result; }
     widen(result, from, value) { this.take([value]); client.widens(this.draft, result, from, this.types[result]); return result; }
@@ -266,16 +271,11 @@ export class Program {
     }
     union(...arms) { for (const arm of [...arms].sort((a, b) => a - b)) client.typeItem(this.builder, arm); return client.union(this.builder); }
     array(element, length) { return client.array(this.builder, element, length); }
-    map(key, value) { return client.mapType(this.builder, key, value); }
     list(element) { return client.listType(this.builder, element); }
     open() { return client.openType(this.builder); }
-    shared(payload) { return client.shared(this.builder, payload); }
     sequence(payload) { return client.sequence(this.builder, payload); }
     task(payload) { return client.task(this.builder, payload); }
-    weak(payload) { return client.weak(this.builder, payload); }
-    atomic(payload) { return client.atomic(this.builder, payload); }
-    mutex(payload) { return client.mutex(this.builder, payload); }
-    guard(payload) { return client.guard(this.builder, payload); }
+    word(payload) { return client.word(this.builder, payload); }
     failure() { return client.failure(this.builder); }
     view() { return client.view(this.builder); }
     // An input is a type, or [type, content].
@@ -310,7 +310,6 @@ export class Program {
     }
     delivery(concrete, seen, members) { for (const member of members) client.member(this.builder, member); return client.delivery(this.builder, concrete, seen); }
     code() { return new Code(this); }
-    index(length) { return client.index(this.builder, length); }
     // Constants. The parts are constants.
     number(value, type = "int32") { return client.numberValue(this.builder, type, ...bits(type, value)); }
     truthValue(value) { return client.truthValue(this.builder, value); }
@@ -356,6 +355,7 @@ export class Evaluation {
         return fault === "" ? this.outcome : this.outcome + ": " + fault;
     }
     used() { return [client.usedSteps(this.session), client.usedFrames(this.session), client.usedBytes(this.session)]; }
+    reason() { return client.reason(this.session); }
     requested() { return client.requested(this.session); }
     trail() { return Array.from({ length: client.trailCount(this.session) }, (_, at) => client.trailAt(this.session, at)); }
     store() { return client.store(this.session); }

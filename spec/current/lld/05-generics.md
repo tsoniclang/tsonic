@@ -15,6 +15,9 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/inputs/callee | Bind written arguments to a declaration, check its restrictions on the completed solution and read the single argument of a unary operation | Storing a body |
 | typing/inference/overloads | The candidate declarations of a call. For an operator these are the families of the classes of both operands, with a shared family once | Comparing candidates |
 | typing/calls/candidates | Compare the applicable candidates and explain a failure | Checking a body |
+| typing/calls/scalars | Every choice of the finite parameters of an open call, and the one common signature of the winners | Ranking within one choice |
+| typing/calls/scalar-inputs | Whether a call can need a separate choice for each scalar type | Making the choices |
+| typing/calls/scalar-externals | One careful contract from the native contracts of all winners | The contract of the winner that an instance calls |
 | typing/calls/waiting | When a written number, an array literal or an arrow waits for its siblings | Its type |
 | typing/collections/brackets | An array literal that waits: its elements, what they say about a type parameter, whether they fit a parameter, and their grades | Making the array |
 | typing/inference/alternatives | Whether a parameter takes the arms of a choice, and the choice as the parameter holds it | The type that the arms have in common |
@@ -56,6 +59,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | program/applications/pending | Keep an applied group with the selected Ways of each retained body, align bodies with effects and constants, solve the call graph | Selecting an instance |
 | program/applications/requirements | Publish interface requirements with closed signatures in declaration order | Choosing implementations |
 | program/projection/decisions | Divide the members that are left at a test with the types of one application | Demanding a layout or an instance |
+| program/applications/clones | The one answer to an explicit copy of a closed type: representation, instance of the hook, or a made body that is reserved once ([part 26](26-public-contracts.md#3-explicit-copy)) | The steps of the made body |
 | program/applications/instantiate | Reserve the projected calls of a template, and in a second step materialize its closed rows | Typing its syntax |
 | program/templates/templates | Schedule open bodies and their proofs by declaration, including recursive groups | Forming a substitution |
 | program/projection/deliveries | Pairs of a class and an interface, the order of the members and their implementations | Looking up a member by spelling |
@@ -78,9 +82,27 @@ An origin subtree may come from a field of type `F<T>`. Its field type is the re
 
 For a closed class whose fields depend on a type constructor, enter the shapes of all its fields before finishing their result bindings. A callable field contributes its own loan position. Do not descend into its signature to discover more fields. The initial storage walk and a later request for a field use the same completion. An image that still depends on these positions can serve the current substitution, but cannot answer a later one from the cache.
 
-A function type used as a value has the same rule as a declaration. Once the fields of its input and result types are complete, finish its result binding by the same projection in `types/relations/origin-projection`. Use the finished signature to number the promises. Keep the original function type as the key for a call through a value. For example, if the field `F<T>` becomes a list of integers it contributes no loan, and if it becomes a function it contributes the position of that function.
+A function type used as a value has the same rule as a declaration. Once the fields of its input and result types are complete, finish its result binding by the same projection in `types/relations/origin-projection`. Use the finished signature to number the promises. Keep the original function type as the key for a call through a value. For a selected external operation or interface requirement, complete the fields of its signature before projecting its result binding. Number its promises with that completed signature. Intern the completed external once per selected key. Keep the original requirement target from typing as the lookup key. For example, if the field `F<T>` becomes a list of integers it contributes no loan, and if it becomes a function it contributes the position of that function.
 
 ## 3. Select a call
+
+**Methods with a restricted receiver.** A method inside a generic class
+can name its class with fresh method parameters in the explicit receiver,
+for example `get<U extends Copy>(this: Cell<U>): U`. Match the receiver
+against the actual instantiation of the enclosing class before inferring
+other inputs. Bind U to that exact argument, with no conversion, widening
+or second choice from the expected result. Check the normal receiver
+rights and the method bounds in the trial. The body sees the specialized
+fields through that receiver. Keep the class bounds. An explicit argument
+must agree. A failed bound on the only matching method gives BOUND01 at
+use and does not restrict construction or other methods.
+
+`NonNull` from `lang:capabilities` excludes absence as a possible value,
+including an absent alternative of a union. Check a closed argument by
+its alternatives. Require evidence from the bounds of an open argument
+and check again after substitution. List operations that use null for a
+missing item and ordinary methods with that requirement use the same
+bound. A return of `U | null` alone imposes no such restriction.
 
 `Invocation.select` finds the callee. For an open call, `Apply.solving` collects the inputs and uses `choose` for a family or `only` for a partial call. Use the same path for a single declaration, an overload, a constructor and a declared operator. A built-in with its own grammar still uses the same operand checks. The expression spine schedules nested trials.
 
@@ -94,6 +116,8 @@ A function type used as a value has the same rule as a declaration. Once the fie
 A declared operator is found from the types of its operands and has no way of its own through selection. The binary expression or the compound write becomes an invocation with two inputs and no type arguments, and takes the path of a call. The invocation records which operands already have a typed expression. Consume each of those exactly once. Only an operand left pending can ask for a parameter type. In particular, the destination of a compound write has already been checked, even if it was a number instead of a place. A written number in a pending position waits for the choice. A tree of literals such as `(1 + 2)` is typed on its own first. It gets the type of the parameter only if there is exactly one candidate and that one has no type parameters. If neither class declares the operator, the arithmetic operation applies.
 
 A compound write lends its target for change before it reads the old value and holds it until the new value is installed. The old value is the first input. The loan [waits](details/03-loans.md#a-loan-that-waits), so `cell += cell` is accepted, and an operator or a right side that changes `cell` is ACCESS03. The result is checked against the target. A mismatch is BODY02 at the write with the target as related place, and a result that is only a loan is LOAN01.
+
+**Writable places.** In an overload trial, after substitution and before comparing grades, test eligibility for a mutable receiver and each mutable argument. Use the same place rights, source view and exact type as the eventual grant. For a mutable slice input check the writable source of the whole view or the written chain of parts under [part 17](17-arrays.md), without taking the loan or evaluating an index in the trial. A read loan stays read only. An owned expression is not by itself a writable place. Keep the direct arrow provision of part 6. A pending number or array literal supplies no writable place. Compare all eligible candidates by the ordinary rules, including the two exact forms that still tie for a writable local. Do not test loan conflicts, moves, safety or later uses here. Commit the actual grant and its diagnostics only for the selected declaration. Never retry after a failed grant.
 
 Arguments independent of context are a common prefix of the candidates' work. Schedule them once in source order. Keep pure numeric literals pending. For each declaration, mark the rows, annotation answers, requirements and findings before attempting to form a signature and fit those literals. Roll back these changes after comparing the types. Preserve all charges. Apply the winner to the common inputs and fit its literals once in the committed rows. On a numeric argument prefer the literal's default domain before comparing exact match with union inclusion. On other arguments prefer exact match to inclusion. Compare these grades pointwise. For a name written between angle brackets in an overloaded call, each candidate uses the meaning its parameter requires. A value alone cannot fill a type parameter (KIND03). A type and a value with the same name can each make a different candidate applicable. A candidate must beat every other applicable candidate. A grant never settles a tie.
 
@@ -166,7 +190,7 @@ A record literal does not wait either. In a call whose parameter is not known ye
 function each<T>(xs: T[], use: (value: T, index: uint32) => int32): int32
 each([1, 2, 3], (x, i) => x * 2);       // T = int32
 each(["a", "b"], (x, i) => 1);          // T = string
-function put<T extends ImplicitlyCopyable>(xs: T[], x: T): void
+function put<T extends Copy>(xs: T[], x: T): void
 put([1, 2], int64(3));                  // T = int64
 ```
 
@@ -416,7 +440,7 @@ Every removal renumbers the retained operations and their `Ways` together. This 
 
 | Fact | Who says it | Does it hold for every type? | If it is not known |
 | --- | --- | --- | --- |
-| An operation fails by itself: numbers, `Bound`, `Find`, `Split`, `Compare` of positions | its field `fails`, which typing gives from closed constants and closed domains, or its kind. For a domain that is open it is true if the operation can fail for one [member of the bound](details/05-numeric-bounds.md#9-bounds-of-numeric-types). | yes. A parameter that is a static value is not known, and `fails` stays true. | it can fail. `instances/checks` clears the field in the instance after the closed value has proved it. |
+| An operation fails by itself: numbers, `Bound`, `Split` | its field `fails`, which typing gives from closed constants and closed domains, or its kind. For a domain that is open it is true if the operation can fail for one [member of the bound](details/05-numeric-bounds.md#9-bounds-of-numeric-types). | yes. A parameter that is a static value is not known, and `fails` stays true. | it can fail. `instances/checks` clears the field in the instance after the closed value has proved it. |
 | An operation of a type of the library fails | the constant of the operation in `types/builtins/operations`, for this number of inputs | yes, it does not depend on a type | |
 | An external function fails, or never returns | its contract | yes. A contract that leaves the end to an open result says nothing. | it can fail, and it returns |
 | Await and producer requests can fail. Start, Yield, Await and a waiting Produce can close. Check failure of each applicable end separately. | The selected item, actual external contract or conservative body effect and the type and supplier of the duty | yes | |
@@ -460,9 +484,11 @@ Use the selected application key and the node together to identify an answer. In
 
 ### Open ownership
 
-A value of an unknown type `T` or an application `F<T>` might need explicit completion. So a template cannot drop such a value. The instance asks again with the projected types.
+An owned input or local of type `T` or `F<T>` can have an end whose duty depends on the type arguments. Carry that duty through the template and discharge it at each closed application under [part 3](03-ownership.md). Preserve every edge where the owner might still be live, including exits through failure and cancellation. A known finish duty is checked in the template. A duty that becomes known only in an instance gives FINISH02 at the requesting application, related to the end in the body. Forwarding through another open application carries the same obligation until the type is closed.
 
-A class that may be copied never has to be finished. So with `T extends Copyable` a template can drop and overwrite a value of `T`. It still counts as a value that has to be released. A shared handle can be copied and each owner has to release its handle. A class with a cleanup hook cannot be copied ([ownership](../OWNERSHIP.md#capabilities)). With `T extends ImplicitlyCopyable` there is no release either. The loans and the rules for threads stay as they are for every `T`. An arm of a union without a value owes nothing for any `T` ([part 3](03-ownership.md), section 2).
+A class that may be copied never has to be finished. So with `T extends Clone` a template can drop and overwrite a value of `T`. It still counts as a value that has to be released. A shared handle can be copied and each owner has to release its handle. A class with a cleanup hook cannot be copied ([ownership](../OWNERSHIP.md#capabilities)). With `T extends Copy` there is no release either. The loans and the rules for threads stay as they are for every `T`. An arm of a union without a value owes nothing for any `T` ([part 3](03-ownership.md), section 2).
+
+A [reader-proven native value](14-descriptions.md#native-value-storage) may implement `Plain`. Check each field under the same storage requirement as an ordinary claim. In that native layout a raw address, including a nullable address, occupies plain storage. This exception neither makes arbitrary handles plain nor grants transfer to another thread. For a fixed array, check its element once, independent of length.
 
 A bound of `Plain` excludes loans and cleanup hooks, including in the fields of a value. A template can discard or overwrite an owned `T extends Plain` without a finish or a release. An ordinary move still consumes the old value. The bound grants no copy.
 
@@ -470,15 +496,15 @@ A bound of `Plain` excludes loans and cleanup hooks, including in the fields of 
 
 | The value is in | Its class has to be finished | Its type is unknown |
 | --- | --- | --- |
-| a field, an arm of a union, an element of an array that can have elements | the whole has to be finished | the whole cannot be dropped in the template |
+| a field, an arm of a union, an element of an array that can have elements | the whole has to be finished | the whole carries the conditional duty until the instance decides |
 | a task or a sequence | the task or the sequence has to be finished | the instance decides |
-| shared storage: `Shared`, `Mutex`, `Atomic`, an object of a `@reference` class | FINISH02 at the `new`, with the class that has to be finished | the instance decides |
+| shared storage: `Arc`, `Mutex`, `Atomic`, an object of a `@reference` class | FINISH02 at the `new`, with the class that has to be finished | the instance decides |
 | an object behind an interface | FINISH02 at the value | the instance decides |
 | a list element or map value | FINISH02 at list construction or the call that stores it | the instance decides |
 | a background task or an owned item that an asynchronous sequence can leave undelivered | FINISH02 at the transfer | the instance decides |
 | a closure | ARROW02 at the first use in the arrow, with the declaration | the instance decides |
 
-A loan, a `Weak` and a `Guard` do not own what they refer to, so they have no duty from it. `program/types/layouts` follows these edges, one set for the known classes and one for the unknown types. `duty` in `Evidence` is the answer for both. `obliged` names the known class, and null means that there is none. A finding of `verify` in an instance names the first request of the instance too, because the template did not have it. `verify/obligations/unfinished` checks shared storage, closures, list and map elements, background tasks and undelivered items. It asks `stores(target)` whether a call makes shared storage.
+A loan carries no end duty for its referent. `program/types/layouts` follows these edges, one set for the known classes and one for the unknown types. `duty` in `Evidence` is the answer for both. `obliged` names the known class, and null means that there is none. For a conditional duty at the end of an owner, the first request of the closed instance is the primary site. Other findings of `verify` in an instance also name its first request. `verify/obligations/unfinished` checks shared storage, closures, list and map elements, background tasks and undelivered items. It asks `stores(target)` whether a call makes shared storage.
 
 ### Lengths and indices
 
@@ -503,7 +529,7 @@ For conversion to an interface, record the concrete type, applied interface and 
 A value reaches an interface at a destination: an argument, a return, an initialization or a replacement. It fits in this order.
 
 1. The types are equal, or the value is included in the union of the destination. Nothing is converted.
-2. The destination is an interface, or a union with interfaces, and the value has a class or a binder as its type, or a built-in claim for an array, list or slice under [part 15](15-iteration-and-async.md#where-indexed-is-declared-and-who-implements-it). Each interface arm fits if the class has a claim, or the binder has a bound, for exactly this applied interface. Several proofs of one arm count once, and the first is kept. Exactly one arm must fit. The result enters the union afterwards by the ordinary widening.
+2. The destination is an interface, or a union with interfaces, and the value has a class or a binder as its type. Each interface arm fits if the class has a claim, or the binder has a bound, for exactly this applied interface. Several proofs of one arm count once, and the first is kept. Exactly one arm must fit. The result enters the union afterwards by the ordinary widening.
 
 A conversion is no equation for inference and gives an overload no exact position. An argument of a class says nothing about a parameter that is an interface, or a union in which the class fits an interface. It has the same grade as an inclusion. A stored union such as `Tile | null` does not fit `Shape | null`, because no expression of an arm can be converted. In `flag ? new Tile() : new UnitSquare()` with an expected `Shape`, each arm converts by itself. The conversion belongs to the arm that supplies the value, so only the arm that runs is converted. If both arms have the same class, the choice is converted as a whole.
 
@@ -519,7 +545,7 @@ An owned conversion hides the class, so nobody could finish the object any more.
 
 `typing/inference/interfaces` records a `Shown` row with the source and the head of the proof. The type of the row is the applied interface. A grant looks at the source of the row. `lowering/calls/interfaces` evaluates the source with the access of the destination and installs it with `InterfaceBuild`.
 
-**Deliveries.** `program/projection/deliveries` interns the pair of the class and the applied interface. For each member of the interface in the order of its declaration it takes the implementation from the evidence of the claim and reserves it with the class as its owner. The language providers in [part 15](15-iteration-and-async.md#where-indexed-is-declared-and-who-implements-it) use a free function with the concrete type arguments and an explicit receiver at input zero. The position of a member is therefore the same in every delivery of that interface. In a template with a binder as the source, the pair is open and has no functions. The template lists it like an open requirement. The instance projects both types. If they have become equal, as in `measure<Shape>(…)`, the interface value is there already and the operation becomes a plain transfer of its input. Otherwise the instance interns the closed pair. A bound may have generic methods or methods with `this` in their parameters. An interface with such a method cannot be the type of a value (CAP01), so no delivery needs an implementation for unknown arguments.
+**Deliveries.** `program/projection/deliveries` interns the pair of the class and the applied interface. For each member of the interface in the order of its declaration it takes the implementation from the evidence of the claim and reserves it with the class as its owner. The position of a member is therefore the same in every delivery of that interface. In a template with a binder as the source, the pair is open and has no functions. The template lists it like an open requirement. The instance projects both types. If they have become equal, as in `measure<Shape>(…)`, the interface value is there already and the operation becomes a plain transfer of its input. Otherwise the instance interns the closed pair. A bound may have generic methods or methods with `this` in their parameters. An interface with such a method cannot be the type of a value (CAP01), so no delivery needs an implementation for unknown arguments.
 
 **Calls.** A call on a value with an interface type selects the member in its declaration and gets a `SlotTarget` with the position of the member. Its receiver is input zero. The call can fail and promises only what the signature of the interface says. Expand the component layouts of the substituted inputs and result before finishing the slot signature. `program/loans/promises` keeps this signature and its promises by interface and position. Publish the same contract on the requirement. A delivery supplies implementations only. If a requirement of a binder closes over an interface, its witness is that position and not a function. A closed body therefore has a function or a position for each requirement.
 
@@ -584,6 +610,10 @@ A header input may call a constrained function before all declarations can be pu
 At a completed call, project each bound of the callable in the receiver and callable environments. Match it against the supplied type's exact claims. If a claim is missing, report BOUND01 on the written type argument or the expression that inferred it and relate the head of the bound. A partial call still waiting for evidence cannot decide a bound that mentions the missing arguments.
 
 ## [9. Bounds of numeric types](details/05-numeric-bounds.md#9-bounds-of-numeric-types)
+
+Use [finite coverage](details/05-numeric-bounds.md#coverage-of-an-open-call)
+for ordinary overloads over scalar alternatives. Numeric operators and
+literal conversion still require their normal domains.
 
 ### Closed aliases of a library
 

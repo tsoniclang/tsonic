@@ -27,6 +27,8 @@ npx tsonic build --diagnostics 5
 A [compile-time expression](../compile-time/comptime.md) runs in the compiler. A recursive function keeps a separate call open for each step down. For three rows the number of seats is 1 + 2 + 3.
 
 ```ts {file="index.ts" call="total()" gives="6"}
+import { comptime } from "lang:comptime";
+
 function tiers(rows: int32): int32 {
     if (rows === 0) { return 0; }
     return rows + tiers(rows - 1);
@@ -54,6 +56,8 @@ The first place is the call that needs more space. The remaining places lead bac
 The number of rows can change while one calculation stays open. A loop carries the running total and the next row.
 
 ```ts {file="index.ts" call="total()" gives="45150"}
+import { comptime } from "lang:comptime";
+
 function tiers(rows: int32): int32 {
     let seats = 0;
     for (let row = 1; row <= rows; row += 1) {
@@ -84,7 +88,7 @@ These are the command's limits for one compilation. The work count measures comp
 
 | What the compiler measures | Maximum |
 | --- | ---: |
-| One settings or rules file | 1 MiB |
+| One settings file | 1 MiB |
 | Nesting in that file | 64 levels |
 | Modules | 4,096 |
 | Source text | 64 MiB |

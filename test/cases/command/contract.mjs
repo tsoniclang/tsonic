@@ -4,8 +4,10 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { archives } from "./archives.mjs";
 import { casesOf, exercise } from "./cases.mjs";
 import { treeOf } from "./tree.mjs";
+import { checkDriver } from "./executor.mjs";
 
 const contract = fileURLToPath(new URL("../../../command/contract", import.meta.url));
 const faults = new URL("./faults.mjs", import.meta.url).href;
@@ -17,12 +19,11 @@ export async function write(root, files) {
     }
 }
 
-const rules = name => JSON.stringify({ [name]: { fails: false, thread: "any", requires: "nothing", inputs: [{}] } });
 const sources = {
     "tsonic.json": '{ "main": "src/main.ts", "targets": { "x": { "links": true } } }',
     "src/main.ts": 'import { half } from "./native";\nexport function main(): void { half(3.0); }\n',
-    "src/native.ts": "export declare function half(value: float64): float64;\n",
-    "src/native.rules.json": rules("half"), "src/native.native": "native\n", "mine/a.txt": "mine\n",
+    "src/native.ts": 'import { read } from "./supply.native"; export function half(value: float64): float64 { return value * float64(read()); }\n',
+    "src/supply.native": "read\n", "mine/a.txt": "mine\n",
 };
 
 export async function checkContract(command, folder) {
@@ -45,6 +46,8 @@ export async function checkContract(command, folder) {
         }
         assert.deepEqual(await readdir(cwd), []);
     });
+    installedLibraries(command, folder);
+    archives(command, folder, contract, write);
     report(command, folder);
     interruptions(command, folder);
     checks(command, folder);
@@ -52,18 +55,154 @@ export async function checkContract(command, folder) {
     limits(command, folder);
 }
 
+function installedLibraries(command, folder) {
+    test("new maps editor imports through direct installed libraries of the selected target", async () => {
+        const at = join(folder, "editor-libraries");
+        const settings = (name, targets = ["x"]) => JSON.stringify({ name, targets });
+        await write(at, {
+            installed: "one@1 ext/first\ntwo@2 ext/second\nother@1 ext/other\nclash@1 ext/a\nclash@2 ext/b\n",
+            "ext/first/tsonic.json": settings("acme:"),
+            "ext/second/tsonic.json": settings("words", ["x", "y"]),
+            "ext/other/tsonic.json": settings("acme:", ["y"]),
+            "ext/a/tsonic.json": settings("duplicate:"),
+            "ext/b/tsonic.json": settings("duplicate:"),
+        });
+        const result = await command(at, ["new"]);
+        assert.equal(result.code, 0, result.errors);
+        const options = JSON.parse(await readFile(join(at, "tsconfig.json"), "utf8")).compilerOptions;
+        assert.deepEqual(options.paths, {
+            "acme:*": ["./ext/first/types/*", "./ext/first/src/*"],
+            words: ["./ext/second/types/index.d.ts", "./ext/second/src/index.ts"],
+            "words/*": ["./ext/second/types/*", "./ext/second/src/*"],
+            "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"],
+        });
+    });
+
+    test("common public forms reject a native type even when both files agree", async () => {
+        const source = 'import type { NativeThing } from "lib:math";\nexport function echo(x: NativeThing): NativeThing { return x; }\n';
+        const settings = { name: "acme", targets: ["x", "y"] };
+        async function run(name, files, reject) {
+            const at = join(folder, "common-public-" + name);
+            await write(at, { "tsonic.json": JSON.stringify(settings), ...files });
+            const result = await command(at, ["check"]);
+            assert.equal(result.code, reject ? 1 : 0, name + " " + result.errors);
+            if (reject) assert.match(result.errors, /LINK08/, name);
+        }
+        const common = { "src/index.ts": source };
+        const own = { "src/index.x.ts": source };
+        await run("common", common, true);
+        await run("both", { ...common, ...own }, true);
+        await run("own", own, false);
+        await run("one", { ...common, ...own, "tsonic.json": JSON.stringify({ ...settings, targets: ["x"] }) }, false);
+        const hidden = { "tsonic.json": JSON.stringify({ ...settings, internal: ["hidden"] }), "src/hidden.ts": source };
+        await run("private", { ...hidden, "src/index.ts": 'import { echo } from "./hidden"; export function work(): void {}' }, false);
+        await run("forwarded", { ...hidden, "src/index.ts": 'export { echo } from "./hidden";' }, true);
+        await run("installed", {
+            "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: ["x"] }),
+            installed: "words@1 packages/words\n",
+            "src/main.ts": 'import { echo } from "acme"; export function main(): void {}',
+            "packages/words/tsonic.json": JSON.stringify(settings),
+            "packages/words/src/index.ts": source,
+        }, true);
+    });
+
+    test("foreign operations accept no module pair in place of an archive", async () => {
+        const at = join(folder, "platform-function");
+        await write(at, {
+            "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: ["x"] }),
+            "src/main.ts": sources["src/main.ts"].replace("./native", "./functions"),
+            "src/functions.ts": "export declare function half(value: float64): float64;"
+        });
+        const run = async foreign => {
+            const fields = Object.entries(foreign).map(([key, value]) => key + ": " + JSON.stringify(value));
+            await write(at, { "src/functions.ts": `import { attr, native } from "lang:attributes";
+                attr(native({ thread: "any", requires: "nothing", fails: false, foreign: { ${fields.join(", ")} } }));
+                export declare function half(value: float64): float64;` });
+            return command(at, ["check"]);
+        };
+        const pair = { module: "std.math", name: "sqrt" };
+        for (const bad of [pair, { module: "std.math" }, { name: "sqrt" }, { ...pair, symbol: "sym", archive: "a" },
+            { ...pair, module: "" }, { ...pair, name: 3 }, { ...pair, extra: "bad" }]) {
+            const result = await run(bad);
+            assert.notEqual(result.code, 0, JSON.stringify(bad));
+            assert.match(result.errors, /functions\.ts/);
+        }
+    });
+    test("explicit native sources use the active importer, canonical file and owning package", async () => {
+        const at = join(folder, "native-imports");
+        const config = (x = {}) => JSON.stringify({ main: "src/main.ts", targets: { x } });
+        const check = async (files, reason = null) => {
+            await write(at, files);
+            const result = await command(at, ["check"]);
+            assert.equal(result.code, reason === null ? 0 : 1, result.errors);
+            if (reason !== null) assert.match(result.errors, reason);
+        };
+        const main = path => `import { first } from "${path}"; export function main(): void { first(); }`;
+        await check({
+            "tsonic.json": config(),
+            "src/main.ts": `import { first as a } from "./one/values.native";
+                import { first as b } from "./two/../one/values.native";
+                import { value } from "./two/api";
+                export function main(): void { a(); b(); value(); }`,
+            "src/one/values.native": "first",
+            "src/two/values.native": "second",
+            "src/two/api.ts": 'export { second as value } from "./values.native";',
+        });
+        await check({ "src/main.ts": main("./missing.native") }, /LINK07.*missing.native/);
+        await check({ "src/main.ts": main("../beyond.native"), "beyond.native": "first" }, /LINK01/);
+        await symlink(join(at, "beyond.native"), join(at, "src/outside.native"));
+        await check({ "src/main.ts": main("./outside.native") }, /leaves the source folder/);
+        await check({ "tsonic.json": config({ system: "linux" }),
+            "src/main.ts": 'import { first } from "./unneeded.native"; export function main(): void {}' });
+        await check({ "tsonic.json": config({ suffix: ".js" }), "src/main.ts": main("./a.js"),
+            "src/a.ts": "export function first(): int32 { return 1; }" });
+        await check({ "src/a.js": "first" }, /LINK02.*a\.js.*a\.ts/);
+        await check({ "src/main.ts": main("./a") });
+        await check({ "src/main.ts": main("./local.js"), "src/local.js": "first",
+            "src/local.d.ts": "export function first(): number;" });
+        await check({ "tsonic.json": JSON.stringify({ targets: { x: { suffix: ".js" } } }),
+            "src/two/api.ts": "export function value(): int32 { return 1; }" });
+    });
+
+    test("an imported native symlink and its destination are both protected when replacing output", async () => {
+        for (const linkInside of [true, false]) {
+            const at = join(folder, linkInside ? "link-inside" : "file-inside");
+            const inside = "out/x/values.native", outside = "values.native";
+            const [link, file] = linkInside ? [inside, outside] : [outside, inside];
+            await write(at, {
+                "tsonic.json": JSON.stringify({ main: "main.ts", source: ".", targets: ["x"] }),
+                "main.ts": `import { first } from "./${link}"; export function main(): void { first(); }`,
+                "out/x/.tsonic": "x\ntsonic-x 0.9.0\n",
+                [file]: "first",
+            });
+            await symlink(join(at, file), join(at, link));
+            for (const action of ["check", "build"]) {
+                const result = await command(at, [action]);
+                assert.equal(result.code, 1, result.errors);
+                assert.match(result.errors, /FILE04.*out\/x\/values\.native/);
+                assert.equal(await readFile(join(at, link), "utf8"), "first");
+            }
+        }
+    });
+
+    test("the private launcher comes from the selected wrapper installation", async () => {
+        await checkDriver(join(folder, "checked-driver"), command, write);
+    });
+}
+
+// Small, independent object fixtures let every host exercise both requested machines.
 function report(command, folder) {
     test("an edited build resolves an input named by the target and the module once", async () => {
         const at = join(folder, "one-input");
         await write(at, {
             ...sources,
-            "tsonic.json": sources["tsonic.json"].replace('"links": true', '"reads": "src/native.native"'),
+            "tsonic.json": sources["tsonic.json"].replace('"links": true', '"reads": "src/native.ts"'),
             "count.mjs": `import fs from "node:fs";
                 import { syncBuiltinESMExports } from "node:module";
                 const real = fs.realpathSync;
                 let count = 0;
                 fs.realpathSync = Object.assign((path, ...args) => {
-                    if (String(path).endsWith("/src/native.native")) count += 1;
+                    if (String(path).endsWith("/src/native.ts")) count += 1;
                     return real(path, ...args);
                 }, real);
                 syncBuiltinESMExports();

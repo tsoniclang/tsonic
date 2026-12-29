@@ -74,7 +74,7 @@ import { argv } from "node:process";
 
 export function main(): void {
     const args = argv();
-    const name = args.count > 2 ? args[2] : "visitor";
+    const name = args.len() > 2 ? args[2] : "visitor";
     console.log("Hello, " + name);
 }
 ```

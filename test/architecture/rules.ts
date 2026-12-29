@@ -149,10 +149,35 @@ export function directUnits(files: readonly string[]): Map<string, Set<string>> 
     return units;
 }
 
+// Resolve paths in the test harness, without inspecting source text in test inputs.
+function testPath(file: string, base: string, name: string): void {
+    const path = posix.join(base, name.replaceAll("\\", "/"));
+    assert.ok(!name.startsWith("/") && path !== ".." && !path.startsWith("../"),
+        file + " reads outside this repository through " + name);
+}
+
 // Read actual imports, including types, without interpreting the programs in test strings.
 export function relativeImports(file: string, text: string): string[] {
     const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest), found: string[] = [];
     function visit(node: ts.Node): void {
+        if ((ts.isNewExpression(node) || ts.isCallExpression(node)) && node.arguments?.length) {
+            const first = node.arguments[0]!;
+            const prefix = ts.isStringLiteralLike(first) ? first.text :
+                ts.isTemplateExpression(first) ? first.head.text : "";
+            const call = node.expression.getText(tree);
+            if (call === "URL" && node.arguments[1]?.getText(tree) === "import.meta.url") {
+                testPath(file, posix.dirname(file), decodeURIComponent(prefix));
+            } else if (["join", "resolve"].includes(call) && first.getText(tree) === "import.meta.dirname") {
+                const parts: string[] = [];
+                for (const part of node.arguments.slice(1)) {
+                    if (!ts.isStringLiteralLike(part)) break;
+                    parts.push(part.text);
+                }
+                testPath(file, posix.dirname(file), parts.join("/"));
+            } else if (["readFile", "readFileSync", "readdir", "readdirSync"].includes(call) && prefix) {
+                testPath(file, ".", prefix);
+            }
+        }
         if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
             node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) found.push(node.moduleSpecifier.text);
         if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
@@ -169,6 +194,7 @@ export function checkTestImports(files: string[], supplied: ReadonlySet<string>)
     for (const file of files) {
         if (!/\.(?:[cm]?js|ts)$/.test(file)) continue;
         for (const name of relativeImports(file, readFileSync(file, "utf8"))) {
+            testPath(file, posix.dirname(file), name);
             const path = posix.join(posix.dirname(file), name);
             const suffix = file.endsWith(".d.ts") ? ".d.ts" : ".ts";
             const extension = posix.extname(path);
@@ -202,14 +228,21 @@ function checkWalk(file: string, node: ts.PropertyAccessExpression): void {
 
 // The files that this one imports. It throws at the first thing that breaks a rule.
 export function inspect(rules: Rules, file: string, source: string): string[] {
+    return inspectFile(rules, file, source, null);
+}
+
+function inspectFile(rules: Rules, file: string, source: string, missing: Set<string> | null): string[] {
     const reader = rules.folders.includes("emit") || /^program\/(targets|rows|loans|reads)\//.test(file);
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, reader, ts.ScriptKind.TS);
     const dependencies: string[] = [];
     const labels = new Set<string>();
     function visit(node: ts.Node): void {
         if (reader && ts.isPropertyAccessExpression(node)) checkWalk(file, node);
-        if (ts.isClassDeclaration(node) && node.name && node.name.text.endsWith("Domain") && !node.members.length) {
-            assert.fail(file + " needs an actual row type for " + node.name.text);
+        if (ts.isClassDeclaration(node) && node.name) {
+            if (missing && tree.statements.includes(node)) missing.delete(file + ":" + node.name.text);
+            if (node.name.text.endsWith("Domain") && !node.members.length) {
+                assert.fail(file + " needs an actual row type for " + node.name.text);
+            }
         }
         if (ts.isNewExpression(node)) checkChoice(rules, tree, node, labels);
         if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
@@ -227,6 +260,8 @@ export function inspect(rules: Rules, file: string, source: string): string[] {
 
 // All files of the folders, and that no file imports itself through others.
 export function checkStructure(rules: Rules, files: ReadonlyMap<string, string>): void {
+    const missing = new Set<string>();
+    for (const [name, file] of [...rules.choices, ...(rules.positions ?? [])]) missing.add(file + ":" + name);
     const active = new Set<string>();
     const complete = new Set<string>();
     function follow(file: string): void {
@@ -235,7 +270,7 @@ export function checkStructure(rules: Rules, files: ReadonlyMap<string, string>)
         active.add(file);
         const source = files.get(file);
         assert.ok(source !== undefined, "Missing " + file);
-        for (const dependency of inspect(rules, file, source)) follow(dependency);
+        for (const dependency of inspectFile(rules, file, source, missing)) follow(dependency);
         active.delete(file);
         complete.add(file);
     }
@@ -243,4 +278,5 @@ export function checkStructure(rules: Rules, files: ReadonlyMap<string, string>)
         assert.ok(place(rules, file) >= 0, file + " is in a folder without a place in the order");
         follow(file);
     }
+    assert.deepEqual([...missing], [], "Missing class declarations at their listed owners");
 }

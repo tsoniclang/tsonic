@@ -9,7 +9,6 @@
         { "name": "field", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
         { "name": "place-in-its-own-value", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }] },
         { "name": "three-members", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
-        { "name": "entry-with-null", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "type-parameter", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 45 }] },
         { "name": "constructor", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         { "name": "value-that-throws", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
@@ -34,7 +33,6 @@
       "rule": "an owner is moved into it",
       "cases": [
         { "name": "move", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-        { "name": "releases", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1, "evaluation": "CONST03" }] },
         {
           "name": "name", "library": true,
           "refused": [{ "code": "BODY04", "at": "b", "start": 141, "end": 142, "related": [{ "at": "b", "start": 121, "end": 122 }], "reason": "Write move(…) to give it away. A return does not do that by itself either." }]
@@ -51,10 +49,6 @@
         {
           "name": "never-null", "library": true,
           "refused": [{ "code": "ASSIGN01", "at": "x", "start": 49, "end": 50, "related": [{ "at": "x", "start": 35, "end": 36 }], "reason": "The place always has a value. Write = to replace it." }]
-        },
-        {
-          "name": "entry-of-a-map", "library": true,
-          "refused": [{ "code": "ASSIGN01", "at": "m[\"a\"]", "start": 65, "end": 71, "related": [{ "at": "m", "start": 65, "end": 66 }], "reason": "m[k] fails if the map has no entry. Write if (!m.has(k)) m.set(k, v);" }]
         },
         {
           "name": "no-value-yet", "library": true,

@@ -16,7 +16,7 @@ test("a call is read from the declaration, and an error without a text is still 
 });
 
 test("the interpreter checks the public alias even through another file", () => {
-    const body = "function add(ns: mut<int32[]>): uint32 { ns.add(7); return ns.count; }";
+    const body = "function add(ns: mut<int32[]>): uint32 { ns.push(7); return ns.len(); }";
     const direct = { source: body + " export { add as run };" };
     const forwarded = { modules: [
         { instance: "app", module: "entry", logical: "entry.ts", text: 'export { bump as run } from "./lib";' },
@@ -35,7 +35,7 @@ test("the interpreter checks the public alias even through another file", () => 
 });
 
 test("a mutable input gets a new place for each call", () => {
-    const source = "export function add(ns: mut<int32[]>): uint32 { ns.add(7); return ns.count; }";
+    const source = "export function add(ns: mut<int32[]>): uint32 { ns.push(7); return ns.len(); }";
     const compare = gives => evaluated({ library: true, source, calls: [{ call: "add", with: [[]], gives }] });
     assert.deepEqual(compare(1), []);
     assert.deepEqual(compare(2), [{ code: "CONST04", at: "checked0" }]);
@@ -70,6 +70,15 @@ test("a call with a text beyond ASCII has the same result in a compiler with tex
         const [expected, found] = [current, other].map(by => JSON.stringify(evaluated(content, by)));
         if (found !== expected) wrong.push(`${name} ${found} and not ${expected}`);
     }
+    // Exercise both sides of every UTF-8 width boundary and mixed UTF-16 widths.
+    const scalars = [0x7f, 0x80, 0x7ff, 0x800, 0xd7ff, 0xe000, 0xffff, 0x10000, 0x10ffff];
+    const calls = scalars.flatMap(a => scalars.map(b => {
+        const value = String.fromCodePoint(a, 0x301, b);
+        return { call: "mark", with: [value], gives: "木" + value + "𐀀" };
+    }));
+    const mixed = { source: 'export function mark(value: string): string { return "木" + value + "𐀀"; }', library: true, calls };
+    for (const by of [current, other]) assert.deepEqual(evaluated(mixed, by), []);
+    count += calls.length;
     assert.deepEqual(wrong, []);
     assert.ok(count > 100, count + " calls");
 });
@@ -101,10 +110,10 @@ test("the text that the tests expect of a number is that of JavaScript", () => {
     assert.deepEqual(wrong, []);
 });
 
-test("a number as text has the digits of JavaScript, and is read back as the same number", () => {
+test("a decimal literal formats back to its shortest round-trip spelling", () => {
     const random = bits(20261223), rows = [];
     const add = (type, value, text) => {
-        if (Number.isFinite(value)) rows.push(`    if (shown${type}("${text}") !== "${text}") throw new Error("${text}");`);
+        if (Number.isFinite(value)) rows.push(`    if (shown${type}(${text}) !== "${text}") throw new Error("${text}");`);
     };
     for (const value of [1, 10, 1e21, 1e20, 1e-6, 1e-7, 5e-324, 2 ** 1023, 2 ** -1022, 2 ** 53, 2 ** 89, 9007199254740993, 4.35, 0.3]) add("Double", value, String(value));
     // The limits of the types, the powers of two, where the next number is nearer on one side, and the middle between two texts.
@@ -124,8 +133,8 @@ test("a number as text has the digits of JavaScript, and is read back as the sam
     for (let i = 0; i < rows.length; i += 100) {
         parts.push(`function check${i}(): boolean {\n${rows.slice(i, i + 100).join("\n")}\n    return true;\n}\nconst checked${i}: boolean = check${i}();`);
     }
-    const text = `function shownDouble(text: string): string { const value = float64.parse(text); return value === null ? "none" : \`\${value}\`; }
-function shownSingle(text: string): string { const value = float32.parse(text); return value === null ? "none" : \`\${value}\`; }
+    const text = `function shownDouble(value: float64): string { return \`\${value}\`; }
+function shownSingle(value: float32): string { return \`\${value}\`; }
 ${parts.join("\n")}
 export function run(): void {}`;
     const outcome = current.check(projectOf({ source: text, library: true }));

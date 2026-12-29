@@ -1,8 +1,8 @@
 import { numberEnd } from "../../base/text/digits.js";
 import type { SourceText } from "../../platform/text.js";
 import { floating } from "./domains.js";
-import { domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainUInt8, type NumericDomain } from "../../names/declarations/standard.js";
+import { domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt128, domainInt8, domainUInt16, domainUInt32,
+    domainUInt64, domainUInt128, domainUInt8, type NumericDomain } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { Error, type uint32 } from "../../platform/core.js";
 import { addWide, compareWide, lowWord, quotientWide, remainderWide, shiftLeftWide, subtractWide,
@@ -14,17 +14,12 @@ export function widthOf(domain: NumericDomain): uint32 {
     if (domain.same(domainInt16) || domain.same(domainUInt16) || domain.same(domainFloat16) || domain.same(domainBFloat16)) return 16;
     if (domain.same(domainInt32) || domain.same(domainUInt32) || domain.same(domainFloat32)) return 32;
     if (domain.same(domainInt64) || domain.same(domainUInt64) || domain.same(domainFloat64)) return 64;
+    if (domain.same(domainInt128) || domain.same(domainUInt128)) return 128;
     throw new Error("Missing numeric width");
 }
 
 export function signedInteger(domain: NumericDomain): boolean {
-    return domain.same(domainInt8) || domain.same(domainInt16) || domain.same(domainInt32) || domain.same(domainInt64);
-}
-
-// Whether every number of the first integer type is one of the second.
-export function within(from: NumericDomain, to: NumericDomain): boolean {
-    if (signedInteger(from) === signedInteger(to)) return widthOf(from) <= widthOf(to);
-    return signedInteger(to) && widthOf(from) < widthOf(to);
+    return domain.same(domainInt8) || domain.same(domainInt16) || domain.same(domainInt32) || domain.same(domainInt64) || domain.same(domainInt128);
 }
 
 function biasedExponent(numerator: Wide, denominator: Wide, numeratorBits: uint32, bias: uint32): uint32 {
@@ -59,11 +54,11 @@ export function biasOf(domain: NumericDomain): uint32 {
 
 // Expand a 16-bit encoding into the low word of a binary32 value. A bfloat16 uses its high half.
 export function widen16(bits: NumericBits, domain: NumericDomain): NumericBits {
-    if (domain.same(domainBFloat16)) return new NumericBits(0, bits.low << 16);
-    const sign = (bits.low & 0x8000) << 16;
-    const power = (bits.low >> 10) & 31;
-    let fraction = bits.low & 1023;
-    if (power === 0 && fraction === 0) return new NumericBits(0, sign);
+    if (domain.same(domainBFloat16)) return new NumericBits(0, 0, 0, bits.word3 << 16);
+    const sign = (bits.word3 & 0x8000) << 16;
+    const power = (bits.word3 >> 10) & 31;
+    let fraction = bits.word3 & 1023;
+    if (power === 0 && fraction === 0) return new NumericBits(0, 0, 0, sign);
     let exponent: uint32 = power === 31 ? 255 : power + 112;
     if (power === 0) {
         exponent += 1;
@@ -73,7 +68,7 @@ export function widen16(bits: NumericBits, domain: NumericDomain): NumericBits {
         }
         fraction -= 1024;
     }
-    return new NumericBits(0, sign | (exponent << 23) | (fraction << 13));
+    return new NumericBits(0, 0, 0, sign | (exponent << 23) | (fraction << 13));
 }
 
 // Round the original binary64 bits directly. Every retained bit and the midpoint bit fit in the high
@@ -81,24 +76,24 @@ export function widen16(bits: NumericBits, domain: NumericDomain): NumericBits {
 export function narrow16(bits: NumericBits, domain: NumericDomain): NumericBits {
     const fraction = fractionOf(domain);
     const bias = biasOf(domain);
-    const sign = (bits.high >> 16) & 0x8000;
-    const exponent = (bits.high >> 20) & 2047;
-    const top = bits.high & 0xf_ffff;
+    const sign = (bits.word2 >> 16) & 0x8000;
+    const exponent = (bits.word2 >> 20) & 2047;
+    const top = bits.word2 & 0xf_ffff;
     const one: uint32 = 1;
     const infinity = (2 * bias + 1) << fraction;
-    if (exponent === 2047 && (top !== 0 || bits.low !== 0)) {
-        return new NumericBits(0, sign | infinity | (one << (fraction - 1)));
+    if (exponent === 2047 && (top !== 0 || bits.word3 !== 0)) {
+        return new NumericBits(0, 0, 0, sign | infinity | (one << (fraction - 1)));
     }
-    if (exponent > 1023 + bias) return new NumericBits(0, sign | infinity);
-    if (exponent + bias + fraction < 1023) return new NumericBits(0, sign);
+    if (exponent > 1023 + bias) return new NumericBits(0, 0, 0, sign | infinity);
+    if (exponent + bias + fraction < 1023) return new NumericBits(0, 0, 0, sign);
     const power: uint32 = exponent + bias > 1023 ? exponent + bias - 1023 : 1;
     const shift = 20 - fraction + power + 1023 - exponent - bias;
     const full = top | 0x10_0000;
     const halfway = one << (shift - 1);
     const rest = full & (2 * halfway - 1);
     const base = ((power - 1) << fraction) + (full >> shift);
-    const up = rest > halfway || (rest === halfway && (bits.low !== 0 || (base & 1) !== 0));
-    return new NumericBits(0, sign | (up ? base + 1 : base));
+    const up = rest > halfway || (rest === halfway && (bits.word3 !== 0 || (base & 1) !== 0));
+    return new NumericBits(0, 0, 0, sign | (up ? base + 1 : base));
 }
 
 export function floatBits(numerator: Wide, denominator: Wide, sticky: boolean, negative: boolean,

@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 class Box {
     constructor() {}
     @drop end(this: mut<Box>): void {

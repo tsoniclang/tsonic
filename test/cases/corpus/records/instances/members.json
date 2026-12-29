@@ -60,7 +60,7 @@
       },
       {
         "name": "a-second-name-of-a-shared-object", "library": true,
-        "refused": [{ "code": "FIELD06", "at": "s.v", "start": 297, "end": 300, "related": [{ "at": "v", "start": 156, "end": 157 }] }]
+        "refused": [{ "code": "FIELD06", "at": "s.v", "start": 269, "end": 272, "related": [{ "at": "v", "start": 142, "end": 143 }] }]
       }
     ]
   }]

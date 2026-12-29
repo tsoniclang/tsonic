@@ -1,3 +1,5 @@
+import { Coverage, ScalarWinner } from "../../signatures/contracts/scalar-calls.js";
+import { compatible, covered, Substitutions } from "./scalars.js";
 import { staticGrades } from "../inputs/static.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -13,6 +15,7 @@ import { accepts } from "../../types/relations/relations.js";
 import { ClassType, type TypeId, type TypeList, type TypeRow } from "../../types/rows/type-rows.js";
 import { misfit } from "../inference/alternatives.js";
 import { leftOut } from "../closures/arrows.js";
+import { ScalarTrial } from "../context/trials.js";
 import { Attempt } from "../context/attempt.js";
 import type { TypedRows } from "../rows/body.js";
 import type { DeclaredCall } from "./calls.js";
@@ -21,6 +24,8 @@ import { canAsk } from "../inference/claims.js";
 import type { Context } from "../context/context.js";
 import { note } from "./effects.js";
 import { Undecided } from "../rows/expressions.js";
+import { writableInput } from "../places/transfers.js";
+import { writableArgument } from "../values/slices.js";
 import { operandMismatch } from "../places/findings.js";
 import { Candidate, type Overloads } from "../inference/overloads.js";
 import type { Solution } from "./solutions.js";
@@ -42,7 +47,30 @@ class Grades {
 
     type(position: uint32): TypeId { return this.offered.at(position); }
 
+    private eligible(context: Context, rows: TypedRows, inputs: Solution): boolean {
+        const header = this.call.target.header;
+        const receiver = this.call.receiver;
+        const access = header.receiver;
+        if (receiver !== null && access !== null && access.mutable()) {
+            const value = rows.expressions.at(receiver);
+            if (!writableInput(context, rows, value, value.type)) return false;
+        }
+        const rest = inputs.invocation.gathered(context.bindings, this.call.target.declaration);
+        for (let i: uint32 = 0; i < this.offered.count(); i += 1) {
+            // Gathered operands supply elements. The call supplies the array itself.
+            if (rest !== null && i >= rest) break;
+            if (!context.headers.types().parameterAccess(header.signature, i).mutable()) continue;
+            const grant = this.call.grant(context, i);
+            const id = inputs.value(i);
+            if (id === null) {
+                if (inputs.arrow(i) === null || !this.type(i).same(grant.type)) return false;
+            } else if (!writableArgument(context, rows, grant.source(rows, id), grant.type)) return false;
+        }
+        return true;
+    }
+
     record(this: mut<Grades>, context: mut<Context>, rows: TypedRows, inputs: Solution, reports: mut<Reports>): boolean {
+        if (!this.eligible(context, rows, inputs)) return false;
         const supplied = inputs.invocation.supplied;
         if (supplied !== null) staticGrades(context, supplied.of(inputs.invocation.call), this.call.target.actuals, this.values);
         for (let i: uint32 = 0; i < this.offered.count(); i += 1) {
@@ -158,6 +186,8 @@ class Candidates {
         const site = context.bindings.syntax().span(invocation.call);
         if (!reports.admitWork(chargeCandidate, invocation.count() + 1, site)) return;
         const trial = new Attempt(context, rows, reports);
+        const ranking = context.trials.ranking;
+        context.trials.ranking = true;
         const call = this.call(context, inputs, candidate, reports);
         let grades: Grades | null = null;
         if (call !== null) {
@@ -168,6 +198,11 @@ class Candidates {
             grades = move(row.grades);
             row.grades = null;
         }
+        context.trials.ranking = ranking;
+        // A signature that fits all arguments explains a failed bound better
+        // than a different overload with a mismatched parameter. A finding
+        // still excludes the candidate from the applicable set.
+        if (grades !== null) this.reached(candidate, 3);
         if (!trial.discard(context, rows, reports) || grades === null) return;
         appendRow(this.applicable, move(grades));
         appendRow(this.choices, candidate);
@@ -328,25 +363,96 @@ function family(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, f
     return second === null ? move(first) : move(second);
 }
 
-export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, overloads: Overloads,
+// Keep the original family and the diagnostic starting point across all substitutions.
+class Ranking implements ImplicitlyCopyable {
+    private readonly first: Candidate;
+    private readonly overloads: Overloads;
+
+    constructor(first: Candidate, overloads: Overloads) {
+        this.first = first;
+        this.overloads = overloads;
+    }
+
+    ranked(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, reports: mut<Reports>): Candidates {
+        const spreads = inputs.invocation.spreads(context.bindings.syntax());
+        let choices = family(context, rows, inputs, new Candidates(this.first, this.overloads, spreads, false), reports);
+        if (!spreads && !choices.fits() && !reports.stopped()) {
+            let others = family(context, rows, inputs, new Candidates(this.first, this.overloads, true, false), reports);
+            if (others.fits() || (others.counted && !choices.counted)) choices = move(others);
+        }
+        return move(choices);
+    }
+
+    // All trials use the ordinary inference, claims, specificity and budget.
+    // Only their common contract can type the rest of the open body.
+    finite(context: mut<Context>, rows: mut<TypedRows>, inputs: mut<Solution>,
+        substitutions: mut<Substitutions>, reports: mut<Reports>): DeclaredCall | null {
+        const parameters = context.headers.editTypes().list(substitutions.parameters);
+        let proof = new Coverage(parameters);
+        let winners = createList<DeclaredCall>();
+        let representative = this.first;
+        const outer = context.trials.scalar;
+        const supplied = inputs.invocation.supplied;
+        const list = supplied === null ? null : supplied.of(inputs.invocation.call);
+        while (true) {
+            const attempt = new Attempt(context, rows, reports);
+            const members = context.headers.editTypes().list(substitutions.members);
+            const trial = new ScalarTrial(list, parameters, members);
+            context.trials.scalar = trial;
+            inputs.specialize(context, rows, trial);
+            const choices = this.ranked(context, rows, inputs, reports);
+            const fits = choices.fits();
+            const choice = !fits || reports.stopped() ? null : choices.winner(context, inputs, reports);
+            const candidate = choice === null ? null : choices.call(context, inputs, choice, reports);
+            const call = candidate === null ? null : inputs.settle(context, rows, candidate, reports);
+            inputs.restore();
+            context.trials.scalar = outer;
+            const sound = attempt.discard(context, rows, reports);
+            if (reports.stopped()) return null;
+            if (!sound || choice === null || call === null) {
+                substitutions.refuse(context, inputs, choices.refused().declaration, fits && choice === null, reports);
+                return null;
+            }
+            if (choices.claims) context.trials.needsClaim = true;
+            const target = call.target;
+            if (target.bound !== null || (proof.count() !== 0 && !compatible(rowAt(winners, 0).target, target))) {
+                substitutions.refuse(context, inputs, choice.declaration, false, reports);
+                return null;
+            }
+            if (proof.count() === 0) representative = choice;
+            proof.record(new ScalarWinner(members, target.declaration, target.owner, target.actuals, target.header.signature));
+            appendRow(winners, call);
+            if (!substitutions.next(context.headers.types())) break;
+        }
+        const result = covered(context, inputs, winners, move(proof), reports);
+        if (result === null) substitutions.refuse(context, inputs, representative.declaration, false, reports);
+        else if (context.choices.active()) note(context, rows, inputs, winners, representative);
+        return result;
+    }
+}
+
+export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: mut<Solution>, overloads: Overloads,
     reports: mut<Reports>): DeclaredCall | PartialCall | null {
     if (overloads.count() === 0) {
         noOperator(context, rows, inputs, reports);
         return null;
     }
     const first = start(context, rows, inputs, overloads);
-    if (overloads.count() === 1) {
+    if (overloads.count() === 1 && !overloads.missing.none()) {
         const call = inputs.invocation.candidate(context, first.declaration, first.receiver, first.constructed, reports);
         return is<PartialCall>(call) ? only(context, rows, inputs, call, reports) : call;
     }
-    const spreads = inputs.invocation.spreads(context.bindings.syntax());
-    let choices = family(context, rows, inputs, new Candidates(first, overloads, spreads, false), reports);
-    if (!spreads && !choices.fits() && !reports.stopped()) {
-        let others = family(context, rows, inputs, new Candidates(first, overloads, true, false), reports);
-        if (others.fits() || (others.counted && !choices.counted)) choices = move(others);
-    }
+    const ranking = new Ranking(first, overloads);
+    const choices = ranking.ranked(context, rows, inputs, reports);
     if (reports.stopped()) return null;
     if (!choices.fits()) {
+        const receiver = first.receiver;
+        if (first.constructed === null && (receiver === null || receiver.requirement === null)) {
+            let substitutions = new Substitutions();
+            if (substitutions.collect(context, rows, inputs, overloads)) {
+                return ranking.finite(context, rows, inputs, substitutions, reports);
+            }
+        }
         return choices.explained(context, inputs, reports) ? null : choices.call(context, inputs, choices.refused(), reports);
     }
     const choice = choices.winner(context, inputs, reports);

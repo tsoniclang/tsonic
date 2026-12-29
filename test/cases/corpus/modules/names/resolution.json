@@ -4,7 +4,6 @@
       "rule": "A failed name or import has just its own finding. An extent requires a fitting integer value.",
       "cases": [
         { "name": "array-type", "library": true, "refused": [{ "code": "BIND02", "at": "Missing", "start": 19, "end": 26 }] },
-        { "name": "index-type", "library": true, "refused": [{ "code": "BIND02", "at": "Missing", "start": 18, "end": 25 }] },
         { "name": "new-array", "library": true, "refused": [{ "code": "BIND02", "at": "Missing", "start": 46, "end": 53 }] },
         { "name": "type-of-class", "library": true, "refused": [{ "code": "BIND02", "at": "Missing", "start": 38, "end": 45 }] },
         { "name": "type-of-function", "library": true, "refused": [{ "code": "BIND02", "at": "Missing", "start": 73, "end": 80 }] },
@@ -28,35 +27,44 @@
       "rule": "Overloads keep their exported subset. Resolve defaults, decorators, member qualifications and operator bases by their declarations.",
       "cases": [
         { "name": "two-exported-functions", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 12 }] },
-        {
+          {
           "name": "unknown-bound", "library": true,
           "refused": [{ "code": "BIND02", "at": "Missing", "start": 20, "end": 27 }, { "code": "BIND02", "at": "size", "start": 69, "end": 73 }]
         },
-        {
+          {
           "name": "two-short-bindings", "library": true,
           "refused": [{ "code": "BIND01", "at": "x", "start": 11, "end": 12, "related": [{ "at": "x", "start": 8, "end": 9 }] }]
         },
-        {
+          {
           "name": "duplicate-field", "library": true,
           "refused": [{ "code": "BIND01", "at": "left", "start": 27, "end": 31, "related": [{ "at": "left", "start": 14, "end": 18 }] }]
         },
-        {
+          {
           "name": "class-as-decorator", "library": true,
           "refused": [{ "code": "BIND05", "at": "Marker", "start": 17, "end": 23, "production": "Decorator", "related": [{ "at": "Marker", "start": 6, "end": 12 }] }]
         },
-        {
+          {
           "name": "unbound-constructor", "library": true, "refused": [{ "code": "BIND02", "at": "missing.Widget", "start": 29, "end": 43 }]
         },
-        { "name": "unbound-application", "library": true, "refused": [{ "code": "BIND02", "at": "missing.Box", "start": 18, "end": 29 }] },
-        { "name": "type-as-namespace", "library": true, "refused": [{ "code": "BIND02", "at": "int32.Missing", "start": 23, "end": 36 }] },
-        { "name": "scalar-as-operator-table", "library": true, "refused": [{ "code": "OP01", "at": "int32", "start": 22, "end": 27 }] },
-        { "name": "absent-operator-table", "library": true, "refused": [{ "code": "BIND04", "at": "missing", "start": 22, "end": 29 }] },
-        { "name": "default-takes-an-application", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 11 }] },
-        {
-          "name": "method-hides-class-binder", "library": true, "accepted": true,
-          "calls": [{ "call": "run", "gives": 8, "evaluation": "CODE03" }]
-        },
-        { "name": "grouped-type-in-pattern", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": true }] }
+          { "name": "unbound-application", "library": true, "refused": [{ "code": "BIND02", "at": "missing.Box", "start": 18, "end": 29 }] },
+          { "name": "type-as-namespace", "library": true, "refused": [{ "code": "BIND02", "at": "int32.Missing", "start": 23, "end": 36 }] },
+          { "name": "scalar-as-operator-table", "library": true, "refused": [{ "code": "OP01", "at": "int32", "start": 22, "end": 27 }] },
+          { "name": "absent-operator-table", "library": true, "refused": [{ "code": "BIND04", "at": "missing", "start": 22, "end": 29 }] },
+          { "name": "default-takes-an-application", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": 11 }] },
+          {
+            "name": "method-hides-class-binder",
+            "library": true,
+            "accepted": true,
+            "calls": [
+              {
+                "call": "run",
+                "gives": 8,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          { "name": "grouped-type-in-pattern", "library": true, "accepted": true, "calls": [{ "call": "run", "gives": true }] }
       ]
     }
   ]

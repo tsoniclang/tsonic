@@ -1,7 +1,8 @@
+import { EntryPoints, noDriver } from "../../../src/program/rows/driver.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { resultOf, returnedTo } from "../../../src/core/bodies/inputs.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
-import { Advance, Element, Entry, Produce, Scalar, Await, BreakExit, Choose, Finalizer, Leave, Loop, Protect, Scope } from "../../../src/core/operations/control.js";
+import { Advance, Element, Produce, Scalar, Await, BreakExit, Choose, Finalizer, Leave, Loop, Protect, Scope } from "../../../src/core/operations/control.js";
 import { type Operation, OperationRow } from "../../../src/core/operations/operation.js";
 import { blockOccurrences, suspends } from "../../../src/core/bodies/walk.js";
 import { below, through } from "../../../src/core/operations/compute.js";
@@ -11,7 +12,7 @@ import { Action, always, type FlagChange, LivePlace, Release, RunEnd, ScopeExit,
     frameError, frameValue, AfterLoop, Caller, CallerError, Closer, Closing, Completed, Context, type Destination,
     Empty, EnterBody, FailedEnd, Finalizer as EnterFinalizer, First, Impossible, LoopBody, LoopStep, Next, Paused, Possible,
     type RouteId, type WaitingId, ResumeWaiting, Route, Start, Suspend, Waiting } from "../../../src/core/bodies/release.js";
-import { cleanupAction, data, saved } from "./ticket-uses.tsonic.js";
+import { cleanupAction, data, saved, ticketDriver } from "./ticket-uses.tsonic.js";
 import { Facts, OperationFacts, Outcome, type Prefix, releaseFailureOnly, Verified, writtenFailurePossible } from "../../../src/core/bodies/verified.js";
 import { Breaking, ClosingBody, ExcludedArm, Normal, Raising, type Reason, ResolvedEffect, Returning, Void } from "../../../src/core/bodies/ways.js";
 import { LoopMark, rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
@@ -21,7 +22,7 @@ import { ownedPassing, type TypeId, type TypeRow } from "../../../src/types/rows
 import { IdList } from "../../../src/base/identity/list.js";
 import { Table } from "../../../src/base/identity/table.js";
 import { Application, constructorForm, Instance, ordinaryForm, taskForm } from "../../../src/core/bodies/function.js";
-import { ClassForm, ClassLayout, Cleanup, type Field, type CleanupPart, NoEnd, Storage } from "../../../src/core/storage/layout.js";
+import { ClassForm, ClassLayout, PlatformClass, Cleanup, type Field, type CleanupPart, NoEnd, Storage } from "../../../src/core/storage/layout.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
 import { Entry as PublicEntry, External, ExportedAlias, Overload, Module, Site } from "../../../src/program/rows/boundary.js";
@@ -30,7 +31,7 @@ import { Program, ProgramRows } from "../../../src/program/rows/program.js";
 import { Lines } from "../../../src/source/position.js";
 import type { ModuleKey } from "../../../src/source/project.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
-import { kindBoolean, kindError, kindGuard, kindNominal, kindList, kindString, kindTask, kindVoid } from "../../../src/types/domains/domains.js";
+import { kindBoolean, kindError, kindNominal, kindList, kindString, kindTask, kindVoid } from "../../../src/types/domains/domains.js";
 import { validateProgram } from "../../../src/program/assembly/validation.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft, wayNo, wayYes } from "../../../src/core/bodies/edge.js";
@@ -38,7 +39,7 @@ import { Call } from "../../../src/core/operations/call.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import { CallSignature, Definition, Input } from "../../../src/core/storage/signature.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
-import { ExternalRules, Failures, InputRules, OperationRule, OperationSupport, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
+import { ExternalRules, Failures, InputRules, OperationRule, OperationPlatform, OperationSupport, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
 import { categoryOwner } from "../../../src/source/facts.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
 
@@ -54,7 +55,6 @@ export function traversalForms(): boolean {
     const item = new Id<Slot>(4);
     const end = new Block(8, 1);
     return request(new Advance(source, new Element(item), end), false, false)
-        && request(new Advance(source, new Entry(item), end), false, false)
         && request(new Advance(source, new Scalar(item), end), false, false)
         && request(new Advance(source, new Produce(item, false), end), false, true)
         && request(new Advance(source, new Produce(item, true), end), true, true);
@@ -122,7 +122,7 @@ export function tableForms(): boolean {
     display.begin(6);
     appendRow(lines, move(display));
     appendRow(lines, new Lines());
-    const program = new Program(move(types), move(rows), move(sites), move(lines), null);
+    const program = new Program(move(types), move(rows), move(sites), move(lines), new EntryPoints(null, noDriver));
     if (program.rows.modules.at(root).language() || !program.rows.modules.at(language).language()) return false;
     if (program.rows.aliases.at(a).name !== "Names" || program.rows.aliases.at(b).name !== "Labels") return false;
     if (!program.rows.aliases.at(a).type.same(program.rows.aliases.at(b).type)) return false;
@@ -196,7 +196,6 @@ function place(index: uint32): Id<Place> { return new Id<Place>(index); }
 
 export class TicketTypes implements ImplicitlyCopyable {
     readonly ticket: TypeId;
-    private readonly guard: TypeId;
     readonly task: TypeId;
     readonly test: TypeId;
     readonly error: TypeId;
@@ -210,12 +209,7 @@ export class TicketTypes implements ImplicitlyCopyable {
         let items = new IdList<TypeRow>();
         items.append(this.nothing);
         this.task = types.library(kindTask, items);
-        let guarded = new IdList<TypeRow>();
-        guarded.append(this.test);
-        this.guard = types.library(kindGuard, guarded);
     }
-
-    owner(change: string): TypeId { return change === "lock" ? this.guard : this.ticket; }
 }
 
 function part(rows: mut<BodyRows>, first: uint32, second: uint32 | null): Block {
@@ -263,7 +257,7 @@ function makeBody(t: TicketTypes, change: string): Body {
     let rows = new BodyRows();
     for (let i: uint32 = 0; i < 6; i += 1) rows.scopes.add(new ScopeMark());
     const name = new SlotName("ticket", originAt(change === "origin" ? 900 : 0));
-    rows.slots.add(new Slot(new InputSlot(change === "offset" ? 2 : change === "neighbor" ? 1 : 0), t.owner(change), ownedPassing, name, scope(0)));
+    rows.slots.add(new Slot(new InputSlot(change === "offset" ? 2 : change === "neighbor" ? 1 : 0), t.ticket, ownedPassing, name, scope(0)));
     rows.slots.add(new Slot(localSlot, t.error, ownedPassing, null, scope(0)));
     rows.slots.add(new Slot(change === "pending" ? temporarySlot : localSlot, t.error, ownedPassing, null, scope(0)));
     const guard = scope(change === "scope" ? 42 : change === "inactive" ? 5 : 2);
@@ -286,27 +280,32 @@ function makeBody(t: TicketTypes, change: string): Body {
 
 function imported(rows: mut<ProgramRows>, types: Types, index: uint32, name: string, result: TypeId): void {
     const source = new Definition(originAt(index + 2), new Id<ModuleKey>(0), name);
-    const effects = new OperationRule(new Failures(index === 1, index === 2, false), true, false, new OperationSupport(null, null), null);
+    const effects = new OperationRule(new Failures(index === 1, index === 2, false), true, false, new OperationSupport(null, null, null, false), new OperationPlatform(null, null, false, false));
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules(name, true, effects, null, move(inputs));
     const signature = new CallSignature(new Run<Input>(0, 0), false, result, ownedPassing, types.ownedBinding());
     const application = new Application(null, new Run<TypeRow>(0, 0));
-    rows.externals.append(new External(source, new Overload(null, 0), application, signature, move(rules)));
+    rows.externals.append(new External(source, new Overload(null, 0, null), application, signature, move(rules)));
 }
 
 export function ticketRows(types: Types, t: TicketTypes, hook: Id<InstanceKey> | null): ProgramRows {
     return definitions(types, t, hook, t.ticket);
 }
 function definitions(types: Types, t: TicketTypes, hook: Id<InstanceKey> | null, owner: TypeId): ProgramRows {
+    let rows = ticketImports(types, t);
+    rows.addName(new Id<Declaration>(0), "Ticket", originAt(1));
+    const form = hook === null ? new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "Ticket") : new ClassForm(false, null, false, null);
+    if (owner.same(t.ticket)) rows.addClass(new ClassLayout(originAt(1), owner, "Ticket", form, new Run<Field>(0, 0)));
+    rows.addEvidence(owner, false, false);
+    rows.addCleanup(new Cleanup(owner, hook, new Run<CleanupPart>(0, 0)));
+    return move(rows);
+}
+
+export function ticketImports(types: Types, t: TicketTypes): ProgramRows {
     let rows = new ProgramRows();
     rows.modules.append(new Module("ticket", "run", "run.ts"));
     rows.modules.append(new Module("", "", ""));
-    rows.addName(new Id<Declaration>(0), "Ticket", originAt(1));
-    const form = new ClassForm(false, categoryOwner, false, "Ticket", null);
-    if (owner.same(t.ticket)) rows.addClass(new ClassLayout(originAt(1), owner, "Ticket", form, new Run<Field>(0, 0)));
-    rows.addEvidence(owner, false, false);
     rows.addEvidence(t.task, false, false);
-    rows.addCleanup(new Cleanup(owner, hook, new Run<CleanupPart>(0, 0)));
     rows.addCleanup(new Cleanup(t.task, null, new Run<CleanupPart>(0, 0)));
     imported(rows, types, 0, "more", t.test);
     imported(rows, types, 1, "check", t.nothing);
@@ -489,7 +488,7 @@ function makeFacts(body: Body, t: TicketTypes, change: string): Facts {
     let f = new Facts(writtenFailurePossible);
     f.blocks = blockOccurrences(body);
     const x = cleanupAction(f, 4, t.task, "");
-    const d = cleanupAction(f, 0, t.owner(change), change);
+    const d = cleanupAction(f, 0, t.ticket, change);
     const waiting = resumptions(f, d);
     const live = saved(f, change);
     boundaries(f, x, d);
@@ -525,7 +524,7 @@ export function ticketFacts(): Facts {
 export function ticketCandidate(change: string): Program {
     let types = new Types();
     const t = new TicketTypes(types);
-    let rows = definitions(types, t, null, t.owner(change));
+    let rows = definitions(types, t, null, t.ticket);
     const body = makeBody(t, change);
     const facts = makeFacts(body, t, change);
     offer(types, t, rows, new Verified(move(body), move(facts)), change);
@@ -539,19 +538,20 @@ function offer(types: Types, t: TicketTypes, rows: mut<ProgramRows>, code: owned
     const module = new Id<ModuleKey>(0);
     const definition = new Definition(originAt(0), module, "run");
     const application = new Application(null, new Run<TypeRow>(0, 0));
-    const input = rows.inputs.add(new Input(change === "input" ? t.test : t.owner(change), ownedPassing));
+    const input = rows.inputs.add(new Input(change === "input" ? t.test : t.ticket, ownedPassing));
     const signature = new CallSignature(rows.pool.single(input), false, change === "result" ? t.test : t.task, ownedPassing, types.ownedBinding());
     if (change === "neighbor") rows.pool.single(input);
     rows.instances.append(new Instance(definition, application, change === "form" ? ordinaryForm : taskForm, signature, move(code)));
     rows.addLibraryRoot(module);
     const root = new Id<ModuleKey>(change === "module" ? 70 : change === "hidden" ? 1 : 0);
-    rows.entries.add(new PublicEntry(root, "run", new Id<InstanceKey>(change === "entry" ? 73 : 0)));
+    const site = originAt(change === "entrySite" ? 900 : 0);
+    rows.entries.add(new PublicEntry(root, "run", new Id<InstanceKey>(change === "entry" ? 73 : 0), site));
 }
 
 export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Program {
     const module = new Id<ModuleKey>(0);
     let sites = new Table<Node, Site>();
-    for (let i: uint32 = 0; i < 20; i += 1) {
+    for (let i: uint32 = 0; i < 22; i += 1) {
         const at = sourceLine(i) * 64 + i;
         sites.append(new Site(module, at, at + 1));
     }
@@ -560,7 +560,8 @@ export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Prog
     for (let n: uint32 = 1; n < 10; n += 1) display.begin(n * 64);
     appendRow(lines, move(display));
     appendRow(lines, new Lines());
-    return new Program(move(types), move(rows), move(sites), move(lines), null);
+    const driver = ticketDriver(types, rows, originAt(1));
+    return new Program(move(types), move(rows), move(sites), move(lines), new EntryPoints(null, driver));
 }
 
 export function ticketProgram(): Program {

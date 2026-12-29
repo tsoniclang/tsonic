@@ -20,7 +20,6 @@
     {
       "rule": "a unique formal supplies literal arithmetic context, but cannot coerce an established result",
       "cases": [
-        { "name": "unique-formal-supplies-literal-arithmetic-1", "accepted": true },
         {
           "name": "unique-formal-supplies-literal-arithmetic-2",
           "refused": [{ "code": "CALL03", "at": "int32(1)+2", "start": 79, "end": 89, "related": [{ "at": "value:int8", "start": 14, "end": 24 }] }]
@@ -66,30 +65,9 @@
     {
       "rule": "overflow scope uses core identity, applies to arguments, and never reaches into a callee",
       "cases": [
-        { "name": "overflow-scope-uses-core-identity-1", "accepted": true },
         {
           "name": "overflow-scope-uses-core-identity-2", "library": true, "accepted": ["use", "main"],
           "calls": [{ "call": "use", "with": [127], "gives": -128 }]
-        },
-        { "name": "overflow-scope-uses-core-identity-4", "refused": [{ "code": "BIND02", "at": "checked", "start": 19, "end": 26 }] },
-        { "name": "overflow-scope-uses-core-identity-5", "refused": [{ "code": "NUM03", "at": "checked(1)", "start": 21, "end": 31 }] },
-        {
-          "name": "overflow-scope-uses-core-identity-6", "refused": [{ "code": "NUM03", "at": "checked(1.0 + 2.0)", "start": 21, "end": 39 }]
-        },
-        {
-          "name": "overflow-scope-uses-core-identity-7", "refused": [{ "code": "NUM03", "at": "checked(1 === 1)", "start": 21, "end": 37 }]
-        },
-        {
-          "name": "overflow-scope-uses-core-identity-8",
-          "refused": [{ "code": "CALL02", "at": "checked()", "start": 21, "end": 30, "related": [{ "at": "checked", "start": 21, "end": 28 }] }]
-        },
-        {
-          "name": "overflow-scope-uses-core-identity-9",
-          "refused": [{ "code": "CALL02", "at": "checked(1+1,2)", "start": 21, "end": 35, "related": [{ "at": "checked", "start": 21, "end": 28 }] }]
-        },
-        {
-          "name": "scope-of-a-check", "library": true, "accepted": ["use"],
-          "calls": [{ "call": "use", "with": [1], "gives": 3 }, { "call": "use", "with": [128], "gives": -126 }, { "call": "use", "with": [129], "throws": "The result does not fit the type" }, { "call": "use", "with": [126], "throws": "The result does not fit the type" }]
         }
       ]
     },
@@ -136,16 +114,10 @@
           "name": "only-established-constant-counts-cause-10",
           "refused": [{ "code": "NUM04", "at": "uint32(uint64(4294967328))", "start": 51, "end": 77, "expected": 31, "actual": 32, "related": [{ "at": "input", "start": 42, "end": 47 }] }]
         },
-        {
-          "name": "only-established-constant-counts-cause-11",
-          "refused": [{ "code": "NUM04", "at": "checked(uint32(int64(32)))", "start": 51, "end": 77, "expected": 31, "actual": 32, "related": [{ "at": "input", "start": 42, "end": 47 }] }]
-        },
         { "name": "only-established-constant-counts-cause-12", "accepted": true },
         { "name": "only-established-constant-counts-cause-13", "accepted": true },
         { "name": "only-established-constant-counts-cause-14", "accepted": true },
         { "name": "only-established-constant-counts-cause-15", "accepted": true },
-        { "name": "only-established-constant-counts-cause-16", "accepted": true },
-        { "name": "only-established-constant-counts-cause-17", "accepted": true },
         { "name": "only-established-constant-counts-cause-18", "accepted": true },
         { "name": "only-established-constant-counts-cause-19", "accepted": true },
         { "name": "only-established-constant-counts-cause-20", "accepted": true },

@@ -1,1 +1,0 @@
-export function f(v: Unknown): string | null { const s = new Shared<Unknown>(v); return s.value.asString(); }

@@ -12,8 +12,11 @@ export function validFlag(value: boolean): boolean {
     return value === true || value === false;
 }
 
+export function languagePath(text: string): boolean { return startsAt(text, 0, "lang:"); }
+
 // The names that cannot belong to a library, even when a caller offers a module for one of them.
 export function libraryReservation(name: string): string | null {
+    if (languagePath(name)) return "The language supplies lang: modules.";
     const reserved = name === "tsonic" || startsAt(name, 0, "tsonic/") || startsAt(name, 0, "tsonic:");
     return reserved ? "Names that begin with tsonic belong to no library." : null;
 }
@@ -50,6 +53,34 @@ export class ModuleKey implements ImplicitlyCopyable {
     }
 }
 
+// A public export selected by the project for one private driver role.
+export class DriverInput implements ImplicitlyCopyable {
+    readonly slot: string;
+    readonly key: ModuleKey;
+    readonly exported: string;
+
+    constructor(slot: string, key: ModuleKey, exported: string) {
+        this.slot = slot;
+        this.key = key;
+        this.exported = exported;
+    }
+}
+
+// Admission chooses the private exports once, for both their source and their binding.
+export class DriverSource implements ImplicitlyCopyable {
+    readonly key: ModuleKey;
+    readonly registration: ModuleKey;
+    readonly launch: string;
+    readonly start: boolean;
+
+    constructor(key: ModuleKey, registration: ModuleKey, launch: string, application: boolean) {
+        this.key = key;
+        this.registration = registration;
+        this.launch = launch;
+        this.start = application;
+    }
+}
+
 export class SourcePaths implements ImplicitlyCopyable {
     readonly logical: string;
     readonly physical: string;
@@ -75,6 +106,8 @@ export class FormUnit implements ImplicitlyCopyable {
 }
 
 export class UnitSource {
+    // This file declares the shared public surface of a multi-target package.
+    shared: boolean;
     private readonly identity: ModuleId;
     private readonly name: ModuleKey;
     private readonly paths: SourcePaths;
@@ -84,6 +117,7 @@ export class UnitSource {
 
     constructor(id: ModuleId, key: ModuleKey, paths: SourcePaths, text: SourceText,
         role: owned<DescribedUnit | FormUnit | null>) {
+        this.shared = false;
         this.identity = id;
         this.name = key;
         this.paths = paths;

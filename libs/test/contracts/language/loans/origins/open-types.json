@@ -1,0 +1,155 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "what a function puts into a value of an open type is known in its definition",
+      "cases": [
+        {
+          "name": "a-function-value-lends-a-place",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "() => n.value",
+              "start": 214,
+              "end": 227,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 176,
+                  "end": 204
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "goes-on-in-a-result-of-the-same-type",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "x",
+              "start": 462,
+              "end": 463,
+              "related": [
+                {
+                  "at": "let x = move(s);",
+                  "start": 341,
+                  "end": 357
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a finding in a definition holds for every type argument",
+      "cases": [
+        {
+          "name": "a-result-of-another-open-type",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "a-result-made-from-a-loan-is-a-number",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "a-result-made-from-a-loan-keeps-it",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "x",
+              "start": 299,
+              "end": 300,
+              "related": [
+                {
+                  "at": "let x = move(first);",
+                  "start": 217,
+                  "end": 237
+                },
+                {
+                  "at": "run<View>(new View(o), key => new View(k…",
+                  "start": 348,
+                  "end": 392
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-function-that-makes-the-result-has-a-loan",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "the-function-that-makes-the-result-gives-its-loan",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "g(n)",
+              "start": 351,
+              "end": 355,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 304,
+                  "end": 332
+                },
+                {
+                  "at": "run<View>(new View(o), n => new View(n))",
+                  "start": 424,
+                  "end": 464
+                }
+              ]
+            },
+            {
+              "code": "LOAN02",
+              "at": "x",
+              "start": 375,
+              "end": 376,
+              "related": [
+                {
+                  "at": "let x = move(first);",
+                  "start": 281,
+                  "end": 301
+                },
+                {
+                  "at": "run<View>(new View(o), n => new View(n))",
+                  "start": 424,
+                  "end": 464
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-loan-for-a-list-of-the-caller",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "new View(n)",
+              "start": 291,
+              "end": 302,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 248,
+                  "end": 276
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

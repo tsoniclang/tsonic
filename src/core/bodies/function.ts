@@ -73,8 +73,19 @@ export class Instance {
     }
 }
 
+export class ClosureSite implements ImplicitlyCopyable {
+    readonly origin: Origin;
+    readonly type: TypeId;
+
+    constructor(origin: Origin, type: TypeId) {
+        this.origin = origin;
+        this.type = type;
+    }
+}
+
 // The body of an arrow. Its environment is described by the `ClosureBuild` that makes it.
 export class Closure {
+    readonly type: TypeId;
     // The instance whose arrow it is.
     readonly owner: InstanceId;
     readonly origin: Origin;
@@ -82,9 +93,10 @@ export class Closure {
     readonly signature: CallSignature;
     readonly code: Verified;
 
-    constructor(owner: InstanceId, origin: Origin, form: BodyForm, signature: CallSignature, code: owned<Verified>) {
+    constructor(owner: InstanceId, site: ClosureSite, form: BodyForm, signature: CallSignature, code: owned<Verified>) {
         this.owner = owner;
-        this.origin = origin;
+        this.origin = site.origin;
+        this.type = site.type;
         this.form = form;
         this.signature = signature;
         this.code = move(code);

@@ -18,29 +18,6 @@
         "name": "a-generator-and-a-rest", "library": true, "accepted": ["run"],
         "calls": [{ "call": "run", "with": [], "gives": 1240, "evaluation": "CONST03" }]
       },
-      { "name": "a-map", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 12 }] },
-      { "name": "a-map-with-other-names", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 123456 }] },
-      { "name": "a-map-with-one-name", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 2413 }] },
-      {
-        "name": "an-entry-has-no-other-field", "library": true,
-        "refused": [{ "code": "FIELD04", "at": "item", "start": 85, "end": 89, "related": [] }]
-      },
-      {
-        "name": "an-entry-has-no-default", "library": true,
-        "refused": [{ "code": "PATTERN02", "at": "3", "start": 93, "end": 94, "related": [] }]
-      },
-      {
-        "name": "an-entry-has-no-rest", "library": true,
-        "refused": [{ "code": "PATTERN03", "at": "...rest", "start": 85, "end": 92, "related": [] }]
-      },
-      {
-        "name": "an-entry-has-no-positions", "library": true,
-        "refused": [{ "code": "PATTERN01", "at": "[key, value]", "start": 78, "end": 90, "related": [{ "at": "map", "start": 94, "end": 97 }] }]
-      },
-      {
-        "name": "a-set-has-items", "library": true,
-        "refused": [{ "code": "PATTERN01", "at": "{ key }", "start": 130, "end": 137, "related": [{ "at": "set", "start": 141, "end": 144 }] }]
-      },
       {
         "name": "a-rest-of-a-lent-item", "library": true,
         "refused": [{ "code": "PATTERN03", "at": "...rest", "start": 77, "end": 84, "related": [] }]
@@ -55,11 +32,7 @@
         "refused": [{ "code": "LOAN02", "at": "rows", "start": 182, "end": 186, "related": [{ "at": "rows", "start": 174, "end": 178 }] }]
       },
       { "name": "a-function-in-a-loop", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 36 }] },
-      { "name": "a-generator-that-waits", "library": true, "accepted": ["run"] },
-      {
-        "name": "the-order-of-release-of-new-items", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [], "gives": 291493, "evaluation": "CONST03" }]
-      }
+      { "name": "a-generator-that-waits", "library": true, "accepted": ["run"] }
     ]
   }]
 }

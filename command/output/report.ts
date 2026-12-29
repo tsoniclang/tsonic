@@ -12,14 +12,10 @@ import { Package, locate, original, withoutEnding } from "../package/files";
 import { Libraries } from "../package/libraries";
 import { isFile, shown } from "../package/sources";
 import { Collecting } from "../project/collect";
-import { RulesFile } from "../project/rules";
 import { joined } from "../settings/paths";
-import { Finding, Findings } from "./finding";
+import { Finding } from "./finding";
 import { sentenceOf } from "./messages";
 import { Place, placeIn } from "./place";
-
-const nameless = "The module has no declaration without a body for this name. "
-    + "If it has several, the types of the inputs belong to the name, as in size(string).";
 
 function placed(path: string, place: Place | null): string {
     return place === null ? path : `${path}:${place.line + 1}:${place.column + 1}`;
@@ -34,7 +30,7 @@ export function findingLines(lines: mut<string[]>, finding: Finding): void {
 export function checkLines(lines: mut<string[]>, check: Check, collecting: Collecting, target: string): void {
     const libraries: borrow<Libraries> = collecting.libraries;
     const issue: borrow<IssueRow | null> = check.issue;
-    if (issue !== null) issueLines(lines, issue, collecting.rulesFiles);
+    if (issue !== null) issueLines(lines, issue);
     const limit: borrow<LimitRow | null> = check.limit;
     if (limit !== null) limitLines(lines, limit, libraries, target);
     for (let position: uint32 = 0; position < rowCount(check.diagnostics); position += 1) {
@@ -42,17 +38,8 @@ export function checkLines(lines: mut<string[]>, check: Check, collecting: Colle
     }
 }
 
-function issueLines(lines: mut<string[]>, issue: IssueRow, files: RulesFile[]): void {
+function issueLines(lines: mut<string[]>, issue: IssueRow): void {
     const item = issue.item;
-    if (item !== null) {
-        for (const row of files) {
-            const place = row.place(item);
-            if (place === null) continue;
-            const sentence = issue.field === "name" ? nameless : `${issue.field} ${sentenceOf(issue.code)}`;
-            findingLines(lines, new Finding(row.file.path, placeIn(row.file.text, place.start), issue.code, sentence, null));
-            return;
-        }
-    }
     let parts = [issue.path ?? issue.module ?? "The project", issue.code, issue.field];
     let words: string[] = [];
     for (const part of parts) words.add(part);
@@ -149,8 +136,7 @@ function lineOf(file: TrailFile, start: uint32 | null): string {
 function trailFile(instance: string, module: string, libraries: Libraries, target: string): TrailFile {
     const owner = libraries.position(instance);
     if (owner === null) return new TrailFile(module, null);
-    let findings = new Findings();
-    const file = locate(libraries.packages[owner], module, target, findings);
+    const file = locate(libraries.packages[owner], module, target);
     return file === null ? new TrailFile(module, null) : new TrailFile(shown(file.path), string.fromBytes(readFileSync(file.path)));
 }
 
@@ -210,7 +196,7 @@ const longest: uint32 = 80;
 function shownMessage(message: string): string {
     if (message.isEmpty) return "\"\"";
     let parts: string[] = [];
-    for (const code of message) parts.add(shownCode(code));
+    for (const character of message) parts.add(shownCode(character.code));
     return parts.join("");
 }
 
@@ -245,7 +231,8 @@ class Excerpt {
         this.first = 0;
         this.last = 0;
         let units: uint32 = 0;
-        for (const code of row.text) {
+        for (const character of row.text) {
+            const code = character.code;
             const ends = code === 10 || code === 13;
             if (ends && units >= row.end) break;
             if (units < row.start) this.first += 1;
@@ -304,7 +291,8 @@ function shownName(name: string): string {
     if (list === null) return name;
     let parts: string[] = [name.slice(name.start, list)];
     let count: uint32 = 0;
-    for (const code of name.slice(list)) {
+    for (const character of name.slice(list)) {
+        const code = character.code;
         if (count > longest) {
             parts.add("…");
             break;

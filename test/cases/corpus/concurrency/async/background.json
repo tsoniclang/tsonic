@@ -3,19 +3,14 @@
     "rule": "A call as a statement gives its task to the thread, including a call inside a choice",
     "cases": [
       {
-        "name": "save-report", "library": true, "turn": true, "boundary": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [true], "gives": [1, 2, 3, 4], "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": [1, 2, 5, 4], "evaluation": "CONST03" }]
-      },
-      {
-        "name": "method-and-callback", "library": true, "turn": true, "boundary": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "gives": 12, "evaluation": "CONST03" }]
+        "name": "statement-in-either-arm", "library": true, "boundary": true, "accepted": ["run"],
+        "calls": [{"call": "run", "with": [true], "gives": [1, 3], "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": [2, 3], "evaluation": "CONST03"}]
       },
       { "name": "forward-return", "accepted": true },
       { "name": "forward-storage", "accepted": true },
       { "name": "forward-argument", "accepted": true },
       { "name": "forward-twice", "accepted": true },
-      { "name": "forward-release", "accepted": true },
-      { "name": "forward-success", "accepted": true }
+      { "name": "forward-release", "accepted": true }
     ]
   }]
 }

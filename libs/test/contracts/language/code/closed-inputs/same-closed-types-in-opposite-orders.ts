@@ -1,0 +1,3 @@
+import { FunctionAst, ListType, TypeAst, TypeReference } from "common:ast";
+function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error("need list");}
+export function run():int32{const a=code<(x:int32)=>string>({text:"<A,B>(x:A):B=>x===5?\"yes\":\"no\"",types:[ref(ast<int32[]>()),ref(ast<string[]>())]})(5);return code<(x:string)=>int32>({text:"<A,B>(x:A):B=>x===\"yes\"?11:12",types:[ref(ast<string[]>()),ref(ast<int32[]>())]})(a);}

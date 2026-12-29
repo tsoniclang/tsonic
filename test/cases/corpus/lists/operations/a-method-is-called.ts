@@ -1,1 +1,1 @@
-export function run(a: mut<int32[]>): void { const f = a.add; }
+export function run(a: mut<int32[]>): void { const f = a.push; }

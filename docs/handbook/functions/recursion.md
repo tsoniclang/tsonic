@@ -77,7 +77,7 @@ function count(folder: Folder): int32 {
 
 export function files(): int32 {
     let root = new Folder(1);
-    root.children.add(new Folder(5));
+    root.children.push(new Folder(5));
     return count(root);
 }
 ```

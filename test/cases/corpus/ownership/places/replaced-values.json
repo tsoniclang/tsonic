@@ -10,7 +10,7 @@
         { "name": "collected-layout", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
         {
           "name": "collected-second3", "library": true,
-          "refused": [{ "code": "FIELD05", "at": "value", "start": 132, "end": 137, "related": [{ "at": "value", "start": 85, "end": 90 }] }, { "code": "FIELD01", "at": "}", "start": 137, "end": 138, "related": [{ "at": "value", "start": 85, "end": 90 }] }]
+          "refused": [{ "code": "FIELD05", "at": "value", "start": 118, "end": 123, "related": [{ "at": "value", "start": 71, "end": 76 }] }, { "code": "FIELD01", "at": "}", "start": 123, "end": 124, "related": [{ "at": "value", "start": 71, "end": 76 }] }]
         }
       ]
     },
@@ -30,10 +30,6 @@
         {
           "name": "a-local-value-into-a-place-of-the-caller", "library": true,
           "refused": [{ "code": "ORIGIN02", "at": "new View(b)", "start": 210, "end": 221, "related": [{ "at": "const b = new Box(1);", "start": 177, "end": 198 }] }]
-        },
-        {
-          "name": "the-replaced-entry-of-a-map", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "old", "start": 333, "end": 336, "related": [{ "at": "const old = m.replace(\"a\", new View(two)…", "start": 272, "end": 314 }] }, { "code": "LOAN02", "at": "old.box.n", "start": 352, "end": 361, "related": [{ "at": "const old = m.replace(\"a\", new View(two)…", "start": 272, "end": 314 }] }]
         },
         {
           "name": "the-removed-element-of-a-list", "library": true,
@@ -73,14 +69,6 @@
         {
           "name": "the-old-value-ends-first-if-nobody-takes-it", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": "a" }]
-        },
-        {
-          "name": "the-old-value-ends-with-its-name", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 9182, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "the-old-value-ends-at-once-if-nobody-takes-it", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 182, "evaluation": "CONST03" }]
         }
       ]
     }

@@ -1,1 +1,1 @@
-export function run(): uint32 { const none: int32[] = []; const three: uint8[] = [1, 2, 3]; return none.count + three.count; }
+export function run(): uint32 { const none: int32[] = []; const three: uint8[] = [1, 2, 3]; return none.len() + three.len(); }

@@ -1,1 +1,1 @@
-export function f<T extends Copyable>(x: T): T { return x; }
+export function f<T extends Clone>(x: T): T { return x; }

@@ -98,10 +98,6 @@
           "calls": [{ "call": "run", "with": [true], "gives": "caught before" }, { "call": "run", "with": [false], "gives": "before/done" }]
         },
         {
-          "name": "extension-reads-its-own-text", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": ["ab"], "gives": "abab-abab" }]
-        },
-        {
           "name": "extension-snapshots-before-a-change", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": ["first"], "gives": "firsttail" }]
         },

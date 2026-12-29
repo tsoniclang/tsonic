@@ -1,0 +1,30 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "faulting operations through an open field report MOVE02 at the operation",
+      "cases": [
+        {
+          "name": "faulting-operations-through-open-field-2",
+          "refused": [
+            {
+              "code": "MOVE02",
+              "at": "local.right, value",
+              "start": 213,
+              "end": 231,
+              "related": [
+                {
+                  "at": "left",
+                  "start": 50,
+                  "end": 54
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

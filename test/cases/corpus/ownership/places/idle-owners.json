@@ -4,30 +4,40 @@
       "rule": "an arm without a value owes nothing",
       "cases": [
         { "name": "a-value-of-an-unknown-type", "library": true, "accepted": ["run"] },
-        {
-          "name": "the-other-way-still-owes-it", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 79, "end": 80, "related": [{ "at": "row: owned<T | null>", "start": 23, "end": 43 }] }]
+          {
+            "name": "the-other-way-still-owes-it",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "the-other-way-still-owes-it-ordinary",
+            "library": true,
+            "accepted": true
+          },
+          {
+          "name": "the-other-way-still-owes-it-must-finish", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "run<Ticket>(move(v))", "start": 209, "end": 229, "related": [{ "at": "}", "start": 79, "end": 80 }] }]
         },
-        {
+          {
           "name": "a-class-that-has-to-be-finished", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 0 }]
         },
-        { "name": "after-the-choice", "library": true, "accepted": ["run"] },
-        {
+          { "name": "after-the-choice", "library": true, "accepted": ["run"] },
+          {
           "name": "after-the-choice-with-a-way-that-keeps-it", "library": true,
           "refused": [{ "code": "FINISH02", "at": "return 1;", "start": 178, "end": 187, "related": [{ "at": "w: owned<Work | null>", "start": 92, "end": 113 }] }]
         },
-        { "name": "the-place-can-still-be-read", "library": true, "accepted": [] },
-        { "name": "the-negation-of-a-test", "library": true, "accepted": ["run"] },
-        { "name": "the-second-of-two-tests", "library": true, "accepted": ["run"] },
-        { "name": "a-loop-that-ends-without-a-value", "library": true, "accepted": ["run"] },
-        {
+          { "name": "the-place-can-still-be-read", "library": true, "accepted": [] },
+          { "name": "the-negation-of-a-test", "library": true, "accepted": ["run"] },
+          { "name": "the-second-of-two-tests", "library": true, "accepted": ["run"] },
+          { "name": "a-loop-that-ends-without-a-value", "library": true, "accepted": ["run"] },
+          {
           "name": "a-temporary", "library": true,
           "refused": [{ "code": "FINISH02", "at": "next()", "start": 152, "end": 158, "related": [{ "at": "next()", "start": 152, "end": 158 }] }]
         },
-        { "name": "a-number-beside-the-class", "library": true, "accepted": ["run"] },
-        { "name": "an-arm-with-a-release", "library": true, "accepted": ["run"] },
-        {
+          { "name": "a-number-beside-the-class", "library": true, "accepted": ["run"] },
+          { "name": "an-arm-with-a-release", "library": true, "accepted": ["run"] },
+          {
           "name": "two-classes-that-have-to-be-finished", "library": true,
           "refused": [{ "code": "FINISH02", "at": "}", "start": 225, "end": 226, "related": [{ "at": "w: owned<A | B | null>", "start": 152, "end": 174 }] }]
         }
@@ -87,22 +97,42 @@
       "rule": "a value that can be copied never has to be finished",
       "cases": [
         { "name": "dropped", "library": true, "accepted": [] },
-        { "name": "overwritten", "library": true, "accepted": [] },
-        { "name": "a-copy-that-nobody-uses", "library": true, "accepted": [] },
-        { "name": "inside-of-an-object", "library": true, "accepted": [] },
-        {
-          "name": "other-bounds", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 74, "end": 75, "related": [{ "at": "value: owned<T>", "start": 50, "end": 65 }] }]
+          { "name": "overwritten", "library": true, "accepted": [] },
+          { "name": "a-copy-that-nobody-uses", "library": true, "accepted": [] },
+          { "name": "inside-of-an-object", "library": true, "accepted": [] },
+          {
+            "name": "other-bounds",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "other-bounds-ordinary",
+            "library": true,
+            "accepted": true
+          },
+          {
+          "name": "other-bounds-must-finish", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "run<Ticket>(move(v))", "start": 183, "end": 203, "related": [{ "at": "}", "start": 60, "end": 61 }] }]
         },
-        {
-          "name": "an-unknown-class-with-a-type-that-can-be-copied", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "}", "start": 88, "end": 89, "related": [{ "at": "value: owned<F<T>>", "start": 61, "end": 79 }] }]
+          {
+            "name": "an-unknown-class-with-a-type-that-can-be-copied",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "an-unknown-class-with-a-type-that-can-be-copied-ordinary",
+            "library": true,
+            "accepted": true
+          },
+          {
+          "name": "an-unknown-class-with-a-type-that-can-be-copied-must-finish", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "run<Holder, int32>(move(v))", "start": 351, "end": 378, "related": [{ "at": "}", "start": 85, "end": 86 }] }]
         },
-        {
+          {
           "name": "its-release-is-still-a-use-of-a-loan", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "n", "start": 237, "end": 238, "related": [{ "at": "new View(n)", "start": 224, "end": 235 }] }]
+          "refused": [{ "code": "ACCESS03", "at": "n", "start": 231, "end": 232, "related": [{ "at": "new View(n)", "start": 218, "end": 229 }] }]
         },
-        {
+          {
           "name": "discard-a-copyable-owner-without-finishing-it", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [3], "gives": 34 }, { "call": "run", "with": [7], "gives": 78 }]
         }

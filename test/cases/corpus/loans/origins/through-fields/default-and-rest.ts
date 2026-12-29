@@ -1,11 +1,11 @@
-class Stereo implements ImplicitlyCopyable {
+class Stereo implements Copy {
     left: borrow<int32, first>;
     right: borrow<int32, second>;
     constructor(first: int32, second: int32) { this.left = first; this.right = second; }
 }
-function take<T extends ImplicitlyCopyable>(items: owned<T[]>, fallback: T): origins<T, items | fallback> {
+function take<T extends Copy>(items: owned<T[]>, fallback: T): origins<T, items | fallback> {
     const [first = fallback, ...rest] = move(items);
-    if (rest.count === 0) return first;
+    if (rest.len() === 0) return first;
     return rest[0];
 }
 export function run(a: int32, b: int32): int32 {

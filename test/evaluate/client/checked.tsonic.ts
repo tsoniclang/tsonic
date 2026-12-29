@@ -4,7 +4,7 @@ import type { Body } from "../../../src/core/bodies/body.js";
 import type { Target } from "../../../src/core/operations/call.js";
 import { type Constant, type ConstantId, ScalarConstant, storedType } from "../../../src/core/storage/constant.js";
 import { type BodyForm, ordinaryForm } from "../../../src/core/bodies/function.js";
-import type { BodyId, ClosureKey, ExternalId, InstanceId, InstanceKey } from "../../../src/core/storage/key.js";
+import type { BodyId, ClosureKey, DeliveryId, ExternalId, InstanceId, InstanceKey } from "../../../src/core/storage/key.js";
 import type { Field } from "../../../src/core/storage/layout.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Origin } from "../../../src/core/storage/origin.js";
@@ -17,7 +17,7 @@ import type { ProgramRows } from "../../../src/program/rows/program.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../../src/source/limits.js";
 import { ModuleKey } from "../../../src/source/project.js";
 import { Span } from "../../../src/source/span.js";
-import { kindString } from "../../../src/types/domains/domains.js";
+import { grows, insideAt, kindBlock, kindString } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import type { Input, TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 import { Effects, Escaped } from "../../../src/verify/effects/effects.js";
@@ -56,7 +56,7 @@ class Answers implements Evidence {
     index(constant: ConstantId): uint32 | null {
         const row: Constant = this.rows.constants.at(constant);
         if (!is<ScalarConstant>(row)) throw new Error("The index is not a number");
-        return row.value.bits.low;
+        return row.value.bits.word3;
     }
     filled(origin: Origin): Span { return this.span(origin); }
     place(origin: Origin): Span { return this.span(origin); }
@@ -69,15 +69,18 @@ class Answers implements Evidence {
     routine(): Span { throw new Error("The body has no declaration"); }
     replaces(target: Target, input: uint32): boolean { return false; }
     // Nothing here waits, and no release can fail as far as these bodies are checked.
+    launches(target: Target): boolean { return false; }
     keeps(target: Target, input: uint32): boolean { return false; }
     form(): BodyForm { return ordinaryForm; }
     isNever(type: TypeId): boolean { return false; }
     isAbsence(type: TypeId): boolean { return false; }
-    settles(type: TypeId): boolean { return true; }
+    taskResult(type: TypeId): TypeId | null { return null; }
     mayFail(external: ExternalId): boolean { return true; }
     executionMayFail(external: ExternalId): boolean { return false; }
     closeMayFail(external: ExternalId): boolean { return false; }
     independent(external: ExternalId): boolean { return true; }
+    supplies(external: ExternalId): boolean { return false; }
+    methods(delivery: DeliveryId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
     obliged(type: TypeId): Span | null { return null; }
     stores(target: Target): boolean { return false; }
@@ -87,7 +90,7 @@ class Answers implements Evidence {
     doubtful(type: TypeId): boolean { return false; }
     conceals(type: TypeId): boolean { return false; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
-    guard(type: TypeId): boolean { return false; }
+    excludesSuspension(type: TypeId): boolean { return false; }
 
     // The objects of a test hold loans of one list, and all write to it. The source language refuses that, so these loans
     // are not named here.
@@ -119,11 +122,23 @@ class Answers implements Evidence {
         if (this.rows.cleanup(type) !== null) return dutyRelease;
         return this.rows.classLayout(type) === null ? dutyNothing : dutyPlain;
     }
-    element(type: TypeId): TypeId | null { return null; }
-    inside(type: TypeId): TypeId | null { return null; }
+    element(type: TypeId): TypeId | null {
+        const types: borrow<Types | null> = this.types;
+        if (types === null) return null;
+        const kind = types.kind(type);
+        return grows(kind) || kind.same(kindBlock) ? this.inside(type) : null;
+    }
+
+    inside(type: TypeId): TypeId | null {
+        const types: borrow<Types | null> = this.types;
+        if (types === null) return null;
+        const at = insideAt(types.kind(type));
+        return at === null ? null : types.argument(type, at);
+    }
     partial(type: TypeId): boolean { return false; }
     armCount(type: TypeId): uint32 { return 0; }
     arm(type: TypeId, position: uint32): TypeId { return type; }
+    noSource(type: TypeId, position: uint32): boolean { return false; }
     fieldCount(type: TypeId): uint32 {
         const fields = this.rows.fieldsOf(type);
         return fields === null ? 0 : fields.count;

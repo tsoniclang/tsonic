@@ -1,0 +1,430 @@
+{
+  "rules": [
+    {
+      "rule": "Closing a pending advance and a protected wait skips catches, runs finalizers and releases outer owners once",
+      "cases": [
+        {
+          "name": "pending-next",
+          "library": true,
+          "boundary": true,
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "import {record, notes} from \"./boundary\";",
+            "class Part {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Part>): void { record(this.id + 10); }",
+            "}",
+            "class Owner {",
+            "    value: Shared<Part>;",
+            "    names: string[];",
+            "    constructor(id: int32) {",
+            "        this.value = new Shared<Part>(new Part(id));",
+            "        this.names = [\"one\", \"two\"];",
+            "        record(-id);",
+            "    }",
+            "    @drop end(this: mut<Owner>): void { record(this.value.value.id); }",
+            "}",
+            "",
+            "async function* items(): AsyncSequence<int32> {",
+            "    const producer = new Owner(2);",
+            "    try {",
+            "        yield 1;",
+            "        await later();",
+            "        yield 2;",
+            "    } finally { record(20); }",
+            "}",
+            "",
+            "async function read(): Task<void> {",
+            "    const outer = new Owner(1);",
+            "    try {",
+            "        for await (const x of items()) {",
+            "            const local = new Owner(3);",
+            "            if (x === 2) return;",
+            "        }",
+            "    } catch { record(99); }",
+            "}",
+            "",
+            "export function run(): int32[] {",
+            "    { const waiting = read(); }",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "gives": [-1, -2, -3, 3, 13, 20, 2, 12, 1, 11]}
+          ]
+        },
+        {
+          "name": "catch-with-early-return",
+          "library": true,
+          "boundary": true,
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "import {record, notes} from \"./boundary\";",
+            "class Part {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Part>): void { record(this.id + 10); }",
+            "}",
+            "class Owner {",
+            "    value: Shared<Part>;",
+            "    names: string[];",
+            "    constructor(id: int32) {",
+            "        this.value = new Shared<Part>(new Part(id));",
+            "        this.names = [\"one\", \"two\"];",
+            "        record(-id);",
+            "    }",
+            "    @drop end(this: mut<Owner>): void { record(this.value.value.id); }",
+            "}",
+            "",
+            "async function sibling(): Task<void> {",
+            "    try { await later(); } finally {",
+            "        record(20);",
+            "        throw new Error(\"sibling\");",
+            "    }",
+            "}",
+            "",
+            "async function read(early: owned<boolean>): Task<void> {",
+            "    const outer = new Owner(1);",
+            "    const pending = sibling();",
+            "    try {",
+            "        await later();",
+            "        if (early) return;",
+            "        record(98);",
+            "    } catch { record(99); }",
+            "}",
+            "",
+            "export function run(): int32[] {",
+            "    try { const waiting = read(true); }",
+            "    catch (e) { record(e.message === \"sibling\" ? 21 : 97); }",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "gives": [-1, 20, 1, 11, 21]}
+          ]
+        },
+        {
+          "name": "catch-in-finally",
+          "library": true,
+          "boundary": true,
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "import {record, notes} from \"./boundary\";",
+            "class Part {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Part>): void { record(this.id + 10); }",
+            "}",
+            "class Owner {",
+            "    value: Shared<Part>;",
+            "    names: string[];",
+            "    constructor(id: int32) {",
+            "        this.value = new Shared<Part>(new Part(id));",
+            "        this.names = [\"one\", \"two\"];",
+            "        record(-id);",
+            "    }",
+            "    @drop end(this: mut<Owner>): void { record(this.value.value.id); }",
+            "}",
+            "",
+            "async function sibling(): Task<void> {",
+            "    try { await later(); } finally {",
+            "        record(20);",
+            "        throw new Error(\"sibling\");",
+            "    }",
+            "}",
+            "",
+            "async function read(early: owned<boolean>): Task<void> {",
+            "    const outer = new Owner(1);",
+            "    const pending = sibling();",
+            "    try {",
+            "        try {",
+            "            await later();",
+            "            if (early) return;",
+            "            record(98);",
+            "        } catch { record(99); }",
+            "    } finally { record(30); }",
+            "}",
+            "",
+            "export function run(): int32[] {",
+            "    try { const waiting = read(true); }",
+            "    catch (e) { record(e.message === \"sibling\" ? 21 : 97); }",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "gives": [-1, 30, 20, 1, 11, 21]}
+          ]
+        },
+        {
+          "name": "finally-in-catch",
+          "library": true,
+          "boundary": true,
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "import {record, notes} from \"./boundary\";",
+            "class Part {",
+            "    id: int32;",
+            "    constructor(id: int32) { this.id = id; }",
+            "    @drop end(this: mut<Part>): void { record(this.id + 10); }",
+            "}",
+            "class Owner {",
+            "    value: Shared<Part>;",
+            "    names: string[];",
+            "    constructor(id: int32) {",
+            "        this.value = new Shared<Part>(new Part(id));",
+            "        this.names = [\"one\", \"two\"];",
+            "        record(-id);",
+            "    }",
+            "    @drop end(this: mut<Owner>): void { record(this.value.value.id); }",
+            "}",
+            "",
+            "async function sibling(): Task<void> {",
+            "    try { await later(); } finally {",
+            "        record(20);",
+            "        throw new Error(\"sibling\");",
+            "    }",
+            "}",
+            "",
+            "async function read(early: owned<boolean>): Task<void> {",
+            "    const outer = new Owner(1);",
+            "    const pending = sibling();",
+            "    try {",
+            "        try {",
+            "            await later();",
+            "            if (early) return;",
+            "        } finally { record(30); }",
+            "        record(98);",
+            "    } catch { record(99); }",
+            "}",
+            "",
+            "export function run(): int32[] {",
+            "    try { const waiting = read(true); }",
+            "    catch (e) { record(e.message === \"sibling\" ? 21 : 97); }",
+            "    return notes();",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {"call": "run", "gives": [-1, 30, 20, 1, 11, 21]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A pending close passes catch boundaries and resumes only at finalizers, preserving the last error",
+      "cases": [
+        {
+          "name": "close-single",
+          "library": true,
+          "turn": true,
+          "boundary": true,
+          "accepted": [
+            "stop"
+          ],
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token { id: int32; constructor(id: int32) { this.id = id; } @drop close(this: mut<Token>): void { note(this.id); } }",
+            "async function child(): Task<void> { try { await later(); } finally { note(1); throw new Error(\"child\"); } }",
+            "async function parent(early: boolean): Task<void> {",
+            "  const pending = child();",
+            "  const owner = new Token(2);",
+            "  try {",
+            "    await later();",
+            "    if (early) return;",
+            "  } catch { note(7); }",
+            "}",
+            "export function stop(): int32[] {",
+            "  try { const ownedTask = parent(true); } catch (e) { if (e.message === \"child\") note(9); }",
+            "  return notes();",
+            "}"
+          ],
+          "calls": [
+            {"call": "stop", "gives": [2, 1, 9]}
+          ]
+        },
+        {
+          "name": "close-nested",
+          "library": true,
+          "turn": true,
+          "boundary": true,
+          "accepted": [
+            "stop"
+          ],
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token { id: int32; constructor(id: int32) { this.id = id; } @drop close(this: mut<Token>): void { note(this.id); } }",
+            "async function child(): Task<void> { try { await later(); } finally { note(1); throw new Error(\"child\"); } }",
+            "async function parent(early: boolean): Task<void> {",
+            "  const pending = child();",
+            "  const owner = new Token(2);",
+            "  try {",
+            "  try {",
+            "    await later();",
+            "    if (early) return;",
+            "  } catch { note(7); }",
+            "  } catch { note(6); }",
+            "}",
+            "export function stop(): int32[] {",
+            "  try { const ownedTask = parent(true); } catch (e) { if (e.message === \"child\") note(9); }",
+            "  return notes();",
+            "}"
+          ],
+          "calls": [
+            {"call": "stop", "gives": [2, 1, 9]}
+          ]
+        },
+        {
+          "name": "close-before",
+          "library": true,
+          "turn": true,
+          "boundary": true,
+          "accepted": [
+            "stop"
+          ],
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token { id: int32; constructor(id: int32) { this.id = id; } @drop close(this: mut<Token>): void { note(this.id); } }",
+            "async function child(): Task<void> { try { await later(); } finally { note(1); throw new Error(\"child\"); } }",
+            "async function parent(early: boolean): Task<void> {",
+            "  const pending = child();",
+            "  try {",
+            "  const owner = new Token(2);",
+            "  try {",
+            "    await later();",
+            "    if (early) return;",
+            "  } catch { note(7); }",
+            "  } finally { note(4); }",
+            "}",
+            "export function stop(): int32[] {",
+            "  try { const ownedTask = parent(true); } catch (e) { if (e.message === \"child\") note(9); }",
+            "  return notes();",
+            "}"
+          ],
+          "calls": [
+            {"call": "stop", "gives": [2, 4, 1, 9]}
+          ]
+        },
+        {
+          "name": "close-after",
+          "library": true,
+          "turn": true,
+          "boundary": true,
+          "accepted": [
+            "stop"
+          ],
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token { id: int32; constructor(id: int32) { this.id = id; } @drop close(this: mut<Token>): void { note(this.id); } }",
+            "async function child(): Task<void> { try { await later(); } finally { note(1); throw new Error(\"child\"); } }",
+            "async function parent(early: boolean): Task<void> {",
+            "  const pending = child();",
+            "  const owner = new Token(2);",
+            "  try {",
+            "    try {",
+            "    await later();",
+            "    if (early) return;",
+            "    } finally { note(3); }",
+            "  } catch { note(7); }",
+            "}",
+            "export function stop(): int32[] {",
+            "  try { const ownedTask = parent(true); } catch (e) { if (e.message === \"child\") note(9); }",
+            "  return notes();",
+            "}"
+          ],
+          "calls": [
+            {"call": "stop", "gives": [3, 2, 1, 9]}
+          ]
+        },
+        {
+          "name": "close-both",
+          "library": true,
+          "turn": true,
+          "boundary": true,
+          "accepted": [
+            "stop"
+          ],
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token { id: int32; constructor(id: int32) { this.id = id; } @drop close(this: mut<Token>): void { note(this.id); } }",
+            "async function child(): Task<void> { try { await later(); } finally { note(1); throw new Error(\"child\"); } }",
+            "async function parent(early: boolean): Task<void> {",
+            "  const pending = child();",
+            "  try {",
+            "  const owner = new Token(2);",
+            "  try {",
+            "    try {",
+            "    await later();",
+            "    if (early) return;",
+            "    } finally { note(3); }",
+            "  } catch { note(7); }",
+            "  } finally { note(4); }",
+            "}",
+            "export function stop(): int32[] {",
+            "  try { const ownedTask = parent(true); } catch (e) { if (e.message === \"child\") note(9); }",
+            "  return notes();",
+            "}"
+          ],
+          "calls": [
+            {"call": "stop", "gives": [3, 2, 4, 1, 9]}
+          ]
+        },
+        {
+          "name": "close-different",
+          "library": true,
+          "turn": true,
+          "boundary": true,
+          "accepted": [
+            "stop"
+          ],
+          "source": [
+            "import { later } from \"./turn\";",
+            "import { record as note, notes } from \"./boundary\";",
+            "class Token { id: int32; constructor(id: int32) { this.id = id; } @drop close(this: mut<Token>): void { note(this.id); } }",
+            "async function child(): Task<void> { try { await later(); } finally { note(1); throw new Error(\"child\"); } }",
+            "async function parent(early: boolean): Task<void> {",
+            "  const pending = child();",
+            "  try {",
+            "  const owner = new Token(2);",
+            "  if (!early) await later();",
+            "  try {",
+            "    try {",
+            "    await later();",
+            "    if (early) return;",
+            "    } finally { note(3); }",
+            "  } catch { note(7); }",
+            "  } finally { note(4); }",
+            "}",
+            "export function stop(): int32[] {",
+            "  try { const ownedTask = parent(true); } catch (e) { if (e.message === \"child\") note(9); }",
+            "  return notes();",
+            "}"
+          ],
+          "calls": [
+            {"call": "stop", "gives": [3, 2, 4, 1, 9]}
+          ]
+        }
+      ]
+    }
+  ]
+}

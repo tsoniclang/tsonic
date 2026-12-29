@@ -7,8 +7,6 @@
         { "name": "no-number", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         { "name": "boolean", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
         { "name": "no-boolean", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
-        { "name": "text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
-        { "name": "no-text", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         { "name": "first-number-type", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "second-number-type", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }] },
         { "name": "from-another-local", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
@@ -29,8 +27,7 @@
           "name": "from-a-request-beside-the-running-value", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 11 }]
         },
         { "name": "from-a-constant", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
-        { "name": "from-a-constant-with-a-union", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
-        { "name": "text-from-a-constant", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] }
+        { "name": "from-a-constant-with-a-union", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] }
       ]
     },
     {

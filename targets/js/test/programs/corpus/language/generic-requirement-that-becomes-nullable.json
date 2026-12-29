@@ -1,0 +1,48 @@
+{
+  "rule": "Shared 5. Substitute the interface requirement before testing nullable conformance",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "interface Source<T> { next(): T | null; }\nclass Counter implements Source<int32> {\n    n: int32;\n    constructor(n: int32) { this.n = n; }\n    next(): int32 | null { return this.n; }\n}\nexport function read(n: int32): int32 | null {\n    const counter = new Counter(n);\n    return counter.next();\n}\n",
+    "run1.mjs": "import { read } from \"./out/@entry\";\nconsole.log(read(42));\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"read\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "bindings": [],
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "types": "module0.d.ts",
+          "name": "read",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "takeBack": []
+        }
+      ]
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "42\n",
+        "error": null
+      }
+    ]
+  }
+}

@@ -21,7 +21,7 @@ export class WantedRow {
 
     constructor(wanted: WantedModule) {
         this.instance = wanted.address.owner;
-        this.specifier = wanted.specifier;
+        this.specifier = wanted.address.library ? wanted.address.text : wanted.specifier;
         this.path = wanted.address.library ? null : wanted.address.text;
         this.names = copied(wanted.names);
         this.module = wanted.site.key().module;

@@ -139,12 +139,6 @@
           "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts" }],
           "roots": [["app", "p.t.ts"]],
           "refused": [{ "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }] }, { "code": "LINK08", "at": "constructor", "start": 49, "end": 60, "related": [{ "module": ["app", "p.ts"], "at": "constructor", "start": 49, "end": 60 }] }]
-        },
-        {
-          "name": "threads-of-a-lock-in-a-shared-value",
-          "modules": [{ "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts" }, { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts" }],
-          "roots": [["app", "p.t.ts"]], "library": true,
-          "refused": [{ "code": "LINK08", "at": "A", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 13, "end": 14 }] }]
         }
       ]
     }

@@ -1,0 +1,2 @@
+import { Match, literal } from "common:pattern";
+export function run(t: string): string { let last: Match | null = null; for (const m of /a/.findAll(t)) last = move(m); return last === null ? "" : last.text(); }

@@ -50,6 +50,48 @@ export function installed(start, name) {
     }
 }
 
+// Package identity includes the real installation path, even at equal versions.
+export function runtimeDependency(owner, name, previous) {
+    if (typeof name !== "string" || !/^(?:@[^./\\\s][^/\\\s]*\/)?[^./\\\s][^/\\\s]*$/.test(name)
+        || !Object.hasOwn(owner.data.dependencies ?? {}, name)) {
+        throw new Error(owner.data.name + " requires a direct runtime dependency. Found " + String(name) + ".");
+    }
+    const dependency = installed(owner.folder, name);
+    const pin = owner.data.dependencies?.[name];
+    if (!dependency || typeof pin !== "string" || !pin || pin !== owner.data.version || dependency.data.version !== pin) {
+        throw new Error(owner.data.name + " requires " + name + " at exactly " + owner.data.version + ".");
+    }
+    if (previous && previous.folder !== dependency.folder) {
+        throw new Error("Two installed instances of " + name + ". Check the lock file and deduplicate the dependencies.");
+    }
+    return dependency;
+}
+
+// The wrapper selects a shared runtime and one of its direct platform suppliers.
+export function runtimeFor(backend, key, previous, shared = new Map()) {
+    const settings = backend.data.tsonic;
+    if (!key || settings?.target !== key || !settings.runtime) {
+        throw new Error("Expected " + backend.data.name + " to declare its runtime for target " + key + ".");
+    }
+    const common = runtimeDependency(backend, settings.runtime.package, previous);
+    const supplier = runtimeDependency(common, settings.runtime.platform);
+    for (const group of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+        if (Object.hasOwn(supplier.data[group] ?? {}, common.data.name)) {
+            throw new Error(supplier.data.name + " must not depend on " + common.data.name + ".");
+        }
+    }
+    const data = JSON.parse(readFileSync(join(supplier.folder, "tsonic.json"), "utf8"));
+    const keys = Array.isArray(data.targets) ? data.targets : Object.keys(data.targets ?? {});
+    if (keys.length !== 1 || keys[0] !== key || !data.name) {
+        throw new Error("Expected " + supplier.data.name + " to be a library for " + key + " alone.");
+    }
+    for (const name of Object.keys(supplier.data.dependencies ?? {})) {
+        const library = runtimeDependency(supplier, name, shared.get(name));
+        shared.set(name, library);
+    }
+    return common;
+}
+
 export function executable(backend, host) {
     const { data, folder } = backend;
     const name = data.name + "-" + suffix(host);
@@ -106,7 +148,11 @@ export async function run(programs, args) {
 if (import.meta.main) {
     try {
         const folder = import.meta.dirname;
-        const path = executable({ folder, data: manifest(folder) }, machine());
+        const backend = { folder, data: manifest(folder) };
+        const key = backend.data.tsonic?.target;
+        if (!targets.has(key)) throw new Error("Unknown backend target for " + backend.data.name + ".");
+        const path = executable(backend, machine());
+        runtimeFor(backend, key);
         await run([path], process.argv.slice(2));
     } catch (error) {
         console.error(error.message);

@@ -3,7 +3,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { spelling } from "../../names/declarations/declaration.js";
 import { hasParts } from "../../names/declarations/destructuring.js";
-import { parameters } from "../../names/bindings/inputs.js";
+import { moduleReceiver, parameters } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
@@ -52,7 +52,9 @@ export function bindInputs(context: Context, data: Routine | Constructor | Compu
         const owner = context.bindings.parent(context.declaration);
         if (owner === null) throw new Error("Method without a class");
         const site = written === null ? context.bindings.nameNode(owner) : written.of(definition);
-        rows.locals.receiver(new Local(site, "this", enclosingType(context), receiver, !receiver.read()));
+        const type = written === null ? enclosingType(context) : context.headers.typeAt(site);
+        if (type === null) throw new Error("Missing receiver type");
+        rows.locals.receiver(new Local(site, "this", type, receiver, !receiver.read()));
     }
     const types = context.headers.types();
     const inputs = parameters(syntax, definition);
@@ -68,7 +70,9 @@ export function bindInputs(context: Context, data: Routine | Constructor | Compu
         position += 1;
         const written = parameter.name.of(site);
         const name = hasParts(syntax, written) ? null : spelling(syntax, written);
-        rows.locals.input(new Local(site, name, input.type, input.access, !input.access.read()));
+        const local = new Local(site, name, input.type, input.access, !input.access.read());
+        if (i === 0 && moduleReceiver(syntax, definition)) rows.locals.moduleReceiver(local);
+        else rows.locals.input(local);
     }
     if (is<Constructor>(data)) return new BodyResult(enclosingType(context), ownedPassing, true);
     const result = context.result;

@@ -20,8 +20,9 @@ function moved(text, order) {
     const rows = [], left = new Map();
     let start = 0;
     for (const row of file.statements) {
-        if (ts.isExpressionStatement(row) && ts.isCallExpression(row.expression)
-            && ts.isIdentifier(row.expression.expression) && row.expression.expression.text === "attr") continue;
+        // At module level the reader takes a call as a directive candidate.
+        // Its subject is the next declaration, even if checking will refuse the name.
+        if (ts.isExpressionStatement(row) && ts.isCallExpression(row.expression)) continue;
         const name = ts.isFunctionDeclaration(row) ? row.name?.text : undefined;
         const part = { name, text: text.slice(start, row.end) };
         if (name !== undefined) left.set(name, [...left.get(name) ?? [], part]);
@@ -47,6 +48,11 @@ test("each order gives the same order of the same rows", () => {
     const attributed = 'attr(inline);attr(deprecated("a"));function a(): void {}const b = 1;attr(inline);';
     assert.equal(moved(attributed, orders.reversed).replaceAll("\n", ""),
         'const b = 1;attr(inline);attr(deprecated("a"));function a(): void {}attr(inline);');
+    for (const directive of ["mark(inline);", "meta.attr(inline);", "main();"]) {
+        const source = directive + "function a(): void {}const b = 1;";
+        assert.equal(moved(source, orders.reversed).replaceAll("\n", ""),
+            "const b = 1;" + directive + "function a(): void {}");
+    }
 });
 
 test("a project with its declarations and modules in another order has the same outcome", async () => {
@@ -56,7 +62,7 @@ test("a project with its declarations and modules in another order has the same 
     for (const { name, content } of cases.filter((_, at) => at % step === first)) {
         const project = projectOf(content), expected = summary(current.check(project));
         for (const [title, order] of Object.entries(orders)) {
-            const texts = project.modules.map(row => row.text === null || row.named ? null : moved(row.text, order));
+            const texts = project.modules.map(row => row.text === null ? null : moved(row.text, order));
             if (texts.every(text => text === null) && project.modules.length < 2) continue;
             const modules = project.modules.map((row, at) => texts[at] === null ? row : { ...row, text: texts[at], bytes: Buffer.from(texts[at]) });
             const found = summary(current.check({ ...project, modules: order(modules), roots: order(project.roots) }));

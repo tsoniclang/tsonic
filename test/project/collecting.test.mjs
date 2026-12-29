@@ -1,3 +1,4 @@
+import { addSchema, schemaBytes } from "./graph-schema.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as api from "@tsonic/host";
@@ -14,17 +15,28 @@ function start(text, limits = {}) {
 
 function add(project, path, text, instance = "app") { api.addModule(project, instance, path, Buffer.from(text)); }
 
+// Keep the byte budgets and offsets specific to the source under test.
+function checkCode(text, bytes) {
+    const project = start(text, { bytes: bytes + schemaBytes });
+    addSchema(api, project);
+    api.beginAutoImports(project, "app", "tsonic.json", 0, 64);
+    api.useAmbient(project, "app", "lang:defaults", "tsonic.json", 16, 31);
+    api.useAmbient(project, "app", "lang:comptime", "tsonic.json", 32, 47);
+    api.useAmbient(project, "app", "foreign", "tsonic.json", 48, 56);
+    return api.checkSource(project);
+}
+
 test("code pays for UTF-8 from the remaining source bytes", () => {
     const text = 'export function run(): int32 { return code<() => int32>({ text: "() => 1 /*λ😀*/", types: [] })(); }';
-    const check = bytes => api.checkSource(start(text, { bytes }));
-    assert.deepEqual(check(102).limit, {
+    const check = bytes => checkCode(text, bytes);
+    assert.deepEqual(api.checkSource(start(text, { bytes: 102 })).limit, {
         kind: "budget", dimension: "bytes", used: 0, requested: 103n, ceiling: 102, operation: "decode",
         trail: [{ instance: "app", module: "main.ts", start: null, end: null, text: null }],
     });
     const place = text.indexOf("code");
     for (const ceiling of [103, 120]) {
         assert.deepEqual(check(ceiling).limit, {
-            kind: "budget", dimension: "bytes", used: 103, requested: 18n, ceiling, operation: "function",
+            kind: "budget", dimension: "bytes", used: schemaBytes + 103, requested: 18n, ceiling: schemaBytes + ceiling, operation: "function",
             trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
         });
     }
@@ -34,10 +46,10 @@ test("code pays for UTF-8 from the remaining source bytes", () => {
 test("two code sites pay for their texts in source order", () => {
     const call = 'code<() => int32>({ text: "() => 1", types: [] })()';
     const text = 'export function run(): int32 { return ' + call + ' + ' + call + '; }';
-    const check = extra => api.checkSource(start(text, { bytes: text.length + extra }));
+    const check = extra => checkCode(text, text.length + extra);
     const place = text.lastIndexOf("code");
     assert.deepEqual(check(13).limit, {
-        kind: "budget", dimension: "bytes", used: text.length + 7, requested: 7n, ceiling: text.length + 13, operation: "function",
+        kind: "budget", dimension: "bytes", used: schemaBytes + text.length + 7, requested: 7n, ceiling: schemaBytes + text.length + 13, operation: "function",
         trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
     });
     assert.ok(check(14).program);
@@ -52,10 +64,10 @@ test("an array size or a class constant does not move an earlier code site to a 
         ['function twice(n: uint32):uint32 {return n * 2;} function f<N extends comptime<uint32>>(): int32 { const items = new int32[twice(N)](); return ' + first + ' + items[0]; }', 'f<2>()'],
     ]) {
         const text = definition + ' export function run(): int32 { return ' + call + ' + ' + last + '; }';
-        const check = extra => api.checkSource(start(text, { bytes: text.length + extra }));
+        const check = extra => checkCode(text, text.length + extra);
         for (const [extra, requested, place] of [[0, 7n, text.indexOf("code")], [7, 9n, text.lastIndexOf("code")]]) {
             assert.deepEqual(check(extra).limit, {
-                kind: "budget", dimension: "bytes", used: text.length + extra, requested, ceiling: text.length + extra, operation: "function",
+                kind: "budget", dimension: "bytes", used: schemaBytes + text.length + extra, requested, ceiling: schemaBytes + text.length + extra, operation: "function",
                 trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
             });
         }
@@ -72,6 +84,25 @@ function open(project) {
 
 const stateOf = project => { const { state, rows } = api.wantedModules(project); assert.equal(rows.length, 0); return state; };
 const codes = result => result.diagnostics.map(row => [row.code, row.site.module, row.spelling, row.reason]);
+test("slash settings have one pair of valid spans per package before discovery", () => {
+    const span = api.settingsSpan;
+    const set = (p, module = "pkg:pattern", name = "literal", m = span(1, 12), n = span(17, 24)) =>
+        api.useSlash(p, "app", module, name, "tsonic.json", m, n);
+    for (const args of [[""], [undefined, ""], [undefined, undefined, span(3, 2)], [undefined, undefined, undefined, span(-1, 4)]]) {
+        const p = start("export const x = 1;");
+        set(p, ...args);
+        assert.deepEqual(refusedInput(p), ["IN03", "slash", null]);
+    }
+    const repeated = start("export const x = 1;");
+    set(repeated);
+    set(repeated);
+    assert.deepEqual(refusedInput(repeated), ["IN03", "slash", null]);
+    const late = start("export const x = 1;");
+    api.wantedModules(late);
+    set(late);
+    assert.deepEqual(refusedInput(late), ["IN10", "slash", null]);
+});
+
 const refusedInput = project => { const { issue } = api.checkSource(project); return issue && [issue.code, issue.field, issue.module]; };
 
 test("the project is asked until nothing is missing, and each file is asked for once", () => {
@@ -162,6 +193,7 @@ test("the compiler answers reserved names before asking for libraries", () => {
     map(both, "other");
     assert.deepEqual(codes(api.checkSource(both)), [["LINK07", "main.ts", "tsonic", reason]]);
     const ambient = start("export function a(): void {}");
+    api.beginAutoImports(ambient, "app", "tsonic.json", 0, 15);
     api.useAmbient(ambient, "app", "tsonic", "tsonic.json", 8, 14);
     assert.equal(stateOf(ambient), "complete");
     assert.deepEqual(codes(api.checkSource(ambient)), [["LINK07", "tsonic.json", "tsonic", reason]]);
@@ -318,4 +350,234 @@ test("descriptions require resolved source paths and may themselves be mapped la
     api.declareItem(target, "N", "N", "N", "export const N:int32 = 1;");
     api.mapModule(target, "app", "math", "lib", "math");
     assert.ok(api.checkSource(target).program);
+});
+
+function withSystem(body, declaration = "export declare function linux(): boolean;", fails = false) {
+    const project = start('import { linux as os } from "./system";\n' + body);
+    add(project, "system.ts", `import { attr, native } from "lang:attributes";
+        attr(native({ runtime: "target.linux", fails: ${fails}, reenters: false, thread: "any", requires: "nothing" }));
+        ${declaration}`);
+    return project;
+}
+
+test("native imports have a single canonical address per installation and exact extension", () => {
+    const project = start(`import { a } from "./native/items.cs";
+        import { b } from "./x/../native/items.cs";
+        import { c } from "./reader";
+        export function sum(): int32 { return a + b + c; }`);
+    add(project, "reader.ts", 'export { b as c } from "../native/items.cs";');
+    api.nameModule(project, "reader.ts", "x/reader.cs.ts", "src/x/reader.cs.ts");
+    api.nativeEnding(project, ".cs");
+    assert.deepEqual(open(project), ["app ./native/items.cs: a b"]);
+    api.describeModule(project, "imported", "items", "native/items.cs", "1");
+    for (const name of ["a", "b"]) api.declareItem(project, name, name, name, `export const ${name}: int32 = 3;`);
+    api.mapModule(project, "app", "./native/items.cs", "imported", "items");
+    const result = api.checkSource(project);
+    assert.ok(result.program, JSON.stringify([result.issue, codes(result)]));
+    const missing = start('import { f } from "./sub/file.rs";');
+    api.nativeEnding(missing, ".rs");
+    assert.deepEqual(open(missing), ["app ./sub/file.rs: f"]);
+    api.answerUnknown(missing, "app", "./sub/file.rs", "missing file");
+    assert.deepEqual(codes(api.checkSource(missing)), [["LINK07", "main.ts", "./sub/file.rs", "missing file"]]);
+});
+
+test("only active native file imports reach the reader on a fixed system", () => {
+    const body = `import { run } from "./dir/task.rs";
+        import { other } from "./dir/unused.rs";
+        export function check(): void { if (!os()) run(); }`;
+    for (const linux of [false, true]) {
+        const project = withSystem(body);
+        api.nativeEnding(project, ".rs");
+        assert.deepEqual(open(project), ["app ./dir/task.rs: run", "app ./dir/unused.rs: other"]);
+        const selected = api.activeModules(project, linux);
+        assert.deepEqual(selected.rows.map(x => x.specifier), linux ? ["./dir/unused.rs"] : ["./dir/task.rs", "./dir/unused.rs"]);
+        if (linux) {
+            api.answerUnknown(project, "app", "./dir/unused.rs", "missing file");
+            assert.deepEqual(codes(api.checkSource(project)), [["LINK07", "main.ts", "./dir/unused.rs", "missing file"]]);
+        }
+    }
+});
+
+test("a native suffix is a single valid extension fixed before collection", () => {
+    for (const suffix of ["", ".", "cs", ".ts", "../rs", ".a.b", ".x/y", ".x\\y"]) {
+        const project = start("export function run(): void {}");
+        api.nativeEnding(project, suffix);
+        assert.equal(api.checkSource(project).issue?.code, "IN03", suffix);
+    }
+    const fixed = start('import { a } from "./x.cs";');
+    assert.deepEqual(open(fixed), ["app x.cs.ts: a"]);
+    api.nativeEnding(fixed, ".cs");
+    assert.equal(api.checkSource(fixed).issue?.code, "IN10");
+});
+
+test("system selection only requests the active imports and their members", () => {
+    const body = `import { darwin, unix, unused } from "x:c";
+export function read(thread: boolean): void {
+    if (thread && !os()) darwin().task();
+    if (os() && thread) unix().thread();
+    if (os()) return;
+    darwin().info();
+}`;
+    for (const linux of [true, false]) {
+        const project = withSystem(body);
+        assert.deepEqual(open(project), ["app x:c: darwin unix unused"]);
+        const active = api.activeModules(project, linux);
+        assert.deepEqual(active.rows.map(x => x.names), [linux ? ["unix", "unused"] : ["darwin", "unused"]]);
+        assert.deepEqual(api.spelledMembers(project), linux ? ["thread"] : ["info", "task"]);
+    }
+});
+
+test("the system can exclude a whole native request and the rest of a block after a selected exit", () => {
+    for (const code of ["if (!os()) absent();", "if (os()) return; absent();",
+        "if (os()) throw new Error(\"Darwin only\"); absent();",
+        "if (thread && !os()) absent();", "if (!os() && absent()) return;", "if (os()) {} else absent();"]) {
+        const project = withSystem('import { absent } from "x:c"; export function check(thread: boolean): void { ' + code + ' }');
+        assert.equal(open(project).length, 1);
+        assert.equal(api.activeModules(project, true).state, "complete", code);
+        const checked = api.checkSource(project);
+        assert.ok(checked.program, code + JSON.stringify([checked.issue, codes(checked)]));
+    }
+});
+
+test("system selection sees a parameter only inside its own function", () => {
+    const project = withSystem(`import { absent } from "x:c";
+export function first(os: () => boolean): boolean { return os(); }
+export function second(): void { if (!os()) absent(); }`);
+    open(project);
+    assert.equal(api.activeModules(project, true).state, "complete");
+    const checked = api.checkSource(project);
+    assert.ok(checked.program, JSON.stringify([checked.issue, codes(checked)]));
+});
+
+test("native type uses follow the chosen arm, including a renamed type-only import", () => {
+    const body = `import type { kevent as Event } from "libc";
+        export function run(): void { if (!os()) { const event: Event | null = null; } }`;
+    for (const linux of [false, true]) {
+        const project = withSystem(body);
+        assert.deepEqual(open(project), ["app libc: kevent"]);
+        const active = api.activeModules(project, linux);
+        assert.deepEqual(active.rows.map(row => row.names), linux ? [] : [["kevent"]]);
+        if (linux) {
+            const result = api.checkSource(project);
+            assert.ok(result.program, JSON.stringify([result.issue, codes(result)]));
+        }
+    }
+    const signature = withSystem(body + "export function keep(e: Event): void {}");
+    open(signature);
+    assert.deepEqual(api.activeModules(signature, true).rows.map(row => row.names), [["kevent"]]);
+});
+
+test("system selection respects nested and sibling scopes and the whole declaration region", () => {
+    for (const inner of [
+        "{ const os = f; if (!os()) dynamic(); }",
+        "{ if (!os()) dynamic(); const os = f; }",
+        "{ const { os } = item; if (!os()) dynamic(); }",
+        "{ const os = f; { const os = g; } if (!os()) dynamic(); }",
+        "const run = (os: () => boolean): void => { if (!os()) dynamic(); };",
+        "for (const os of items) { if (!os()) dynamic(); }",
+    ]) {
+        const project = withSystem(`import { before, dynamic, after } from "x:c";
+export function check(): void {
+    if (!os()) before();
+    ${inner}
+    if (!os()) after();
+}`);
+        open(project);
+        assert.deepEqual(api.activeModules(project, true).rows.map(row => row.names), [["dynamic"]], inner);
+    }
+});
+
+const sourceQuery = `import { attr as a, native as n } from "lang:attributes";
+a(n({ runtime: "target.linux", thread: "any", fails: false, reenters: false, requires: "nothing" }));
+export declare function onLinux(): boolean;`;
+
+test("a source directive identifies the system through re-exports and namespaces before any native answer", () => {
+    for (const [imports, query] of [
+        ['import { onLinux as os } from "./system";', "os"],
+        ['import { check as os } from "./facade";', "os"],
+        ['import * as system from "./facade";', "system.check"],
+        ['import { onLinux as os } from "./star";', "os"]
+    ]) {
+        for (const linux of [true, false]) {
+            const project = start(`${imports}
+import { darwin, unix } from "x:c";
+export function read(): void { if (${query}()) unix(); else darwin(); }`);
+            add(project, "system.ts", sourceQuery);
+            add(project, "facade.ts", 'export { onLinux as check } from "./system";');
+            add(project, "star.ts", 'export * from "./system";');
+            assert.deepEqual(open(project), ["app x:c: darwin unix"]);
+            assert.deepEqual(api.activeModules(project, linux).rows.map(x => x.names), [linux ? ["unix"] : ["darwin"]], imports);
+        }
+    }
+});
+
+test("final binding consumes the admitted source contract and ignores the missing file on the other system", () => {
+    const project = start(`import { onLinux } from "./system";
+import { absent } from "x:c";
+export function read(): void { if (!onLinux()) absent(); }`);
+    add(project, "system.ts", sourceQuery);
+    assert.deepEqual(open(project), ["app x:c: absent"]);
+    assert.equal(api.activeModules(project, true).state, "complete");
+    const result = api.checkSource(project);
+    assert.ok(result.program, JSON.stringify([result.issue, codes(result)]));
+});
+
+test("ordinary functions, incorrect contracts and different marker bindings keep both paths", () => {
+    for (const system of [
+        "export function onLinux(): boolean { return true; }",
+        sourceQuery.replace("fails: false", "fails: true"),
+        sourceQuery.replace("boolean", "int32"),
+        sourceQuery.replace("lang:attributes", "./ordinary")
+    ]) {
+        const project = start(`import { onLinux } from "./system";
+import { darwin, unix } from "x:c";
+export function read(): void { if (onLinux()) unix(); else darwin(); }`);
+        add(project, "system.ts", system);
+        add(project, "ordinary.ts", "export function attr():void {} export function native():void {}");
+        open(project);
+        assert.deepEqual(api.activeModules(project, true).rows.map(x => x.names), [["darwin", "unix"]], system);
+    }
+});
+
+test("an explicit ordinary export hides the system declaration behind a star", () => {
+    const project = start(`import { onLinux } from "./facade";
+import { darwin, unix } from "x:c";
+export function read(): void { if (onLinux()) unix(); else darwin(); }`);
+    add(project, "system.ts", sourceQuery);
+    add(project, "facade.ts", 'export * from "./system"; export function onLinux(): boolean { return false; }');
+    open(project);
+    assert.deepEqual(api.activeModules(project, true).rows.map(x => x.names), [["darwin", "unix"]]);
+});
+
+test("a conflicting source contract cannot prune a branch", () => {
+    const project = withSystem('import { call } from "x:c"; export function f(): void { if (!os()) call(); }', undefined, true);
+    open(project);
+    assert.deepEqual(api.activeModules(project, true).rows.map(x => x.names), [["call"]]);
+});
+
+test("a native namespace asks only for the live member", () => {
+    for (const linux of [true, false]) {
+        const project = withSystem('import * as io from "x:c"; export function f(): void { if (os()) io.unix(); else io.darwin(); }');
+        open(project);
+        assert.deepEqual(api.activeModules(project, linux).rows.map(x => x.names), [linux ? ["unix"] : ["darwin"]]);
+    }
+});
+
+test("a competing import prevents system selection even before its native answer", () => {
+    const project = withSystem(`import { probe as os, execute } from "x:c";
+export function check(): void { if (!os()) execute(); }`);
+    open(project);
+    assert.deepEqual(api.activeModules(project, true).rows[0].names, ["execute", "probe"]);
+});
+
+test("system selection preserves explicit exports, shadowing and runtime tests", () => {
+    const project = withSystem(`import { execute } from "x:c";
+export { always } from "x:c";
+export function f(os: () => boolean): void { if (!os()) execute(); }`);
+    open(project);
+    assert.deepEqual(api.activeModules(project, true).rows[0].names, ["always", "execute"]);
+    const invalid = withSystem('import { call } from "x:c"; export function f(): void { if (!os()) call(); }',
+        "export declare function linux(): int32;");
+    open(invalid);
+    assert.deepEqual(api.activeModules(invalid, true).rows[0].names, ["call"]);
 });

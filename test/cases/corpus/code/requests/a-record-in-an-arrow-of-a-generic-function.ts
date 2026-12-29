@@ -1,3 +1,4 @@
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
 type Pair = { text: string, types: int32[] };
 function pair(): Pair { return { text: "x => x + 2", types: [] }; }
 function select(h: () => Pair): string { return "x => x + 1"; }

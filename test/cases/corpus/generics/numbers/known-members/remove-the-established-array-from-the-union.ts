@@ -1,4 +1,4 @@
-function read<T, U extends ImplicitlyCopyable>(x: T, y: T | U[]): origins<U, y> {
+function read<T, U extends Copy>(x: T, y: T | U[]): origins<U, y> {
     if (is<U[]>(y)) return y[0];
     throw new Error("other array");
 }

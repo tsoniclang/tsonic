@@ -1,0 +1,458 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "operands and members of the library types",
+      "cases": [
+        {
+          "name": "operands-members-library-types-4",
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "value",
+              "start": 148,
+              "end": 153,
+              "related": [
+                {
+                  "at": "a",
+                  "start": 146,
+                  "end": 147
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-5",
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "value",
+              "start": 150,
+              "end": 155,
+              "related": [
+                {
+                  "at": "a",
+                  "start": 147,
+                  "end": 148
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-7",
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "foo",
+              "start": 94,
+              "end": 97,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-9",
+          "accepted": true
+        },
+        {
+          "name": "operands-members-library-types-10",
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "missing",
+              "start": 82,
+              "end": 89,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-11",
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "m.lock(1)",
+              "start": 82,
+              "end": 91,
+              "related": [
+                {
+                  "at": "m.lock",
+                  "start": 82,
+                  "end": 88
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-12",
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "m.lock(1)",
+              "start": 84,
+              "end": 93,
+              "related": [
+                {
+                  "at": "m.lock",
+                  "start": 84,
+                  "end": 90
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-13",
+          "refused": [
+            {
+              "code": "BODY05",
+              "at": "lock",
+              "start": 76,
+              "end": 80,
+              "related": []
+            },
+            {
+              "code": "FIELD04",
+              "at": "value",
+              "start": 84,
+              "end": 89,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-14",
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "true",
+              "start": 85,
+              "end": 89,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-15",
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "<int32>",
+              "start": 83,
+              "end": 90,
+              "related": [
+                {
+                  "at": "a.load",
+                  "start": 77,
+                  "end": 83
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-16",
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "<int32>",
+              "start": 84,
+              "end": 91,
+              "related": [
+                {
+                  "at": "a.store",
+                  "start": 77,
+                  "end": 84
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-17",
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "true",
+              "start": 152,
+              "end": 156,
+              "related": []
+            },
+            {
+              "code": "CALL03",
+              "at": "1",
+              "start": 170,
+              "end": 171,
+              "related": []
+            },
+            {
+              "code": "SIG01",
+              "at": "void",
+              "start": 182,
+              "end": 186,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-18",
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "p",
+              "start": 152,
+              "end": 153,
+              "related": [
+                {
+                  "at": "p: P",
+                  "start": 127,
+                  "end": 131
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-19",
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "Arc",
+              "start": 99,
+              "end": 102,
+              "related": []
+            },
+            {
+              "at": "string",
+              "start": 118,
+              "end": 124,
+              "related": [
+                {
+                  "at": "Atomic",
+                  "start": 111,
+                  "end": 117
+                }
+              ],
+              "formerCode": "RESOURCE01"
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-20",
+          "refused": [
+            {
+              "code": "BODY05",
+              "at": "Arc",
+              "start": 103,
+              "end": 106,
+              "related": []
+            },
+            {
+              "code": "BODY05",
+              "at": "Mutex",
+              "start": 108,
+              "end": 113,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-21",
+          "accepted": true
+        },
+        {
+          "name": "operands-members-library-types-22",
+          "accepted": true
+        },
+        {
+          "name": "operands-members-library-types-23",
+          "accepted": true
+        },
+        {
+          "name": "operands-members-library-types-24",
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "m.value",
+              "start": 72,
+              "end": 79,
+              "related": [
+                {
+                  "at": "x: mut<int32>",
+                  "start": 97,
+                  "end": 110
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-25",
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "m.value",
+              "start": 150,
+              "end": 157,
+              "related": [
+                {
+                  "at": "value",
+                  "start": 152,
+                  "end": 157
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-26",
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "g.value",
+              "start": 180,
+              "end": 187,
+              "related": [
+                {
+                  "at": "value",
+                  "start": 182,
+                  "end": 187
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-27",
+          "accepted": true
+        },
+        {
+          "name": "operands-members-library-types-28",
+          "refused": [
+            {
+              "code": "LOAN01",
+              "at": "mks()",
+              "start": 278,
+              "end": 283,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-47",
+          "accepted": true
+        },
+        {
+          "name": "operands-members-library-types-48",
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "g.value",
+              "start": 130,
+              "end": 137,
+              "related": [
+                {
+                  "at": "int32",
+                  "start": 122,
+                  "end": 127
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-49",
+          "refused": [
+            {
+              "code": "ARROW02",
+              "at": "s.value.n",
+              "start": 238,
+              "end": 247,
+              "related": [
+                {
+                  "at": "s: Arc<P>",
+                  "start": 127,
+                  "end": 136
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operands-members-library-types-50",
+          "accepted": true
+        },
+        {
+          "name": "read-and-change-guarded-calls",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 457,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the payload of new storage",
+      "cases": [
+        {
+          "name": "payload-new-storage-1",
+          "accepted": true
+        },
+        {
+          "name": "payload-new-storage-2",
+          "accepted": true
+        },
+        {
+          "name": "payload-new-storage-3",
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "300",
+              "start": 97,
+              "end": 100,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "payload-new-storage-4",
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "1.5",
+              "start": 70,
+              "end": 73,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "payload-preserves-width",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

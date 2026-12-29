@@ -1,0 +1,205 @@
+{
+  "rule": "JS 4 §12. Constants and calls use the same checked widths and conversions",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "const result0: float32 = exact(9_223_372_586_610_589_697);\nexport function constant0(): float32 { return result0; }\nconst result1: float32 = via(9_223_372_586_610_589_697);\nexport function constant1(): float32 { return result1; }\nconst result2: float32 = sum(16777216);\nexport function constant2(): float32 { return result2; }\nconst result3: float32 = sum(16777218);\nexport function constant3(): float32 { return result3; }\nconst result4: float32 = cancel(16777216);\nexport function constant4(): float32 { return result4; }\nconst result5: float32 = halve(1.1754943508222875e-38);\nexport function constant5(): float32 { return result5; }\nconst result6: float32 = negate(0.0);\nexport function constant6(): float32 { return result6; }\nconst result7: float32 = div(1.0, 0.0);\nexport function constant7(): float32 { return result7; }\n\n        export function exact(n: uint64): float32 { return float32(n); }\n        export function via(n: uint64): float32 { return float32(float64(n)); }\n        export function sum(n: float32): float32 { return n + 1; }\n        export function cancel(n: float32): float32 { return (n + 1) - n; }\n        export function halve(n: float32): float32 { return n / 2; }\n        export function negate(n: float32): float32 { return -n; }\n        export function div(n: float32, d: float32): float32 { return n / d; }\n        export function same(n: float32): boolean { return n === n; }\n        export function lower(n: float32): boolean { return n < 1; }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\nassert.equal(BigInt(new Uint32Array(new Float32Array([api.constant0()]).buffer)[0]), 1593835521n, \"exact(9_223_372_586_610_589_697)\");\nassert.equal(BigInt(new Uint32Array(new Float32Array([api.constant1()]).buffer)[0]), 1593835520n, \"via(9_223_372_586_610_589_697)\");\nassert.equal(BigInt(new Uint32Array(new Float32Array([api.constant2()]).buffer)[0]), 1266679808n, \"sum(16777216)\");\nassert.equal(BigInt(new Uint32Array(new Float32Array([api.constant3()]).buffer)[0]), 1266679810n, \"sum(16777218)\");\nassert.equal(BigInt(new Uint32Array(new Float32Array([api.constant4()]).buffer)[0]), 0n, \"cancel(16777216)\");\nassert.equal(BigInt(new Uint32Array(new Float32Array([api.constant5()]).buffer)[0]), 4194304n, \"halve(1.1754943508222875e-38)\");\nassert.equal(BigInt(new Uint32Array(new Float32Array([api.constant6()]).buffer)[0]), 2147483648n, \"negate(0.0)\");\nassert.equal(BigInt(new Uint32Array(new Float32Array([api.constant7()]).buffer)[0]), 2139095040n, \"div(1.0, 0.0)\");",
+    "run2.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const bits = n => new Uint32Array(new Float32Array([n]).buffer)[0];\n        const n = 9_223_372_586_610_589_697n;\n        assert.equal(bits(api.exact(n)), 0x5f000001);\n        assert.equal(bits(api.via(n)), 0x5f000000);\n        assert.equal(api.sum(16777216), 16777216);\n        assert.equal(api.sum(16777218), 16777220);\n        assert.equal(api.cancel(16777216), 0);\n        assert.equal(api.halve(2 ** -126), 2 ** -127);\n        assert.ok(Object.is(api.negate(0), -0));\n        assert.equal(api.div(1, -0), -Infinity);\n        const nan = api.div(0, 0);\n        assert.ok(Number.isNaN(nan));\n        assert.equal(api.same(nan), false);\n        assert.equal(api.lower(nan), false);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"exact\",\"via\",\"sum\",\"cancel\",\"halve\",\"negate\",\"div\",\"same\",\"lower\",\"constant0\",\"constant1\",\"constant2\",\"constant3\",\"constant4\",\"constant5\",\"constant6\",\"constant7\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    },
+    {
+      "arguments": [
+        "run2.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "exact",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "via",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "sum",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "cancel",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "halve",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "negate",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "div",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "same",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "lower",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant0",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant1",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant2",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant3",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant4",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant5",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant6",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "constant7",
+          "parameters": [],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      },
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

@@ -10,7 +10,7 @@ import { Facts, OperationFacts, Outcome, type Use, Verified, writtenFailurePossi
 import { Normal, NoSuchOutcome, Raising, type Reason } from "../../../src/core/bodies/ways.js";
 import { loopBody } from "../../../src/core/bodies/walk.js";
 import { below, Bound, through } from "../../../src/core/operations/compute.js";
-import { Advance, Entry, Loop, Scalar as Character } from "../../../src/core/operations/control.js";
+import { Advance, Loop, Scalar as Character } from "../../../src/core/operations/control.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
 import { Write } from "../../../src/core/operations/transfer.js";
 import { Block } from "../../../src/core/storage/block.js";
@@ -30,7 +30,7 @@ import { InLoop } from "../../../src/evaluate/state/activity.js";
 import { give, slotCell } from "../../../src/evaluate/state/location.js";
 import { Machine } from "../../../src/evaluate/state/machine.js";
 import { Escaped, Prohibited } from "../../../src/evaluate/state/outcome.js";
-import { CellPlace, type ObjectMark, emptyCell, EntryValue, plainCell, TextValue } from "../../../src/evaluate/state/value.js";
+import { CellPlace, type ObjectMark, plainCell, TextValue } from "../../../src/evaluate/state/value.js";
 import { domainUInt32 } from "../../../src/names/declarations/standard.js";
 import { NumericBits } from "../../../src/platform/bits.js";
 import { is, move, type mut, type uint32 } from "../../../src/platform/core.js";
@@ -44,7 +44,7 @@ import { ownedPassing, readPassing } from "../../../src/types/rows/type-rows.js"
 import { addRun, ticketProgram, ticketRows, TicketTypes } from "../../program/ownership/ticket.tsonic.js";
 
 function slot(n: uint32): Id<Slot> { return new Id<Slot>(n); }
-function number(n: uint32): Scalar { return Scalar.number(domainUInt32, new NumericBits(0, n)); }
+function number(n: uint32): Scalar { return Scalar.number(domainUInt32, new NumericBits(0, 0, 0, n)); }
 
 // Ticket enters the loop and its guard, then stops at the external call to more.
 export function ticketGuard(): boolean {
@@ -148,35 +148,6 @@ function iteration(machine: mut<Machine>): void {
     machine.push(new InLoop(new Loop(new Id<LoopMark>(0), empty, empty), loopBody, 0));
 }
 
-export function entryGaps(): boolean {
-    const p = ticketProgram();
-    const ready = new PairIndex();
-    const source = new Evaluation(p.rows, p.types, new Id<InstanceKey>(0), false, ready);
-    let account = new Account(100, 4, 10000);
-    let machine = new Machine();
-    request(machine, source, account);
-    iteration(machine);
-    const map = machine.memory.book();
-    machine.memory.push(map, emptyCell);
-    machine.memory.push(map, plainCell(number(42)));
-    machine.memory.push(map, emptyCell);
-    machine.memory.push(map, plainCell(number(7)));
-    machine.memory.push(map, emptyCell);
-    give(machine, slot(0), plainCell(map));
-    const slots = machine.frame().slots;
-    give(machine, slot(1), plainCell(new CellPlace(slots, 0)));
-    const step = new Advance(slot(1), new Entry(slot(2)), new Block(0, 0));
-    const code = source.request();
-    for (let i: uint32 = 1; i < 5; i += 2) {
-        if (!advance(machine, source, account, code, step)) return false;
-        const value = slotCell(machine, code, slot(2)).value;
-        if (!is<EntryValue>(value)) return false;
-        const position = value.position;
-        if (position === null || position !== i) return false;
-    }
-    return !advance(machine, source, account, code, step);
-}
-
 export function scalarPositions(): boolean {
     const p = ticketProgram();
     const ready = new PairIndex();
@@ -194,7 +165,7 @@ export function scalarPositions(): boolean {
         if (!advance(machine, source, account, code, step)) return false;
         const value = slotCell(machine, code, slot(2)).value;
         const expected: uint32 = i === 0 ? 65 : i === 1 ? 128512 : 233;
-        if (!is<Scalar>(value) || value.bits.low !== expected) return false;
+        if (!is<Scalar>(value) || value.bits.word3 !== expected) return false;
     }
     return !advance(machine, source, account, code, step);
 }

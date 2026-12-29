@@ -1,0 +1,528 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "what is written through a loan from a call stays in the object that the loan came from",
+      "cases": [
+        {
+          "name": "a-platform-owner-can-hold-a-place-without-declared-contents",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "files",
+              [
+                "sys",
+                "files"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "files",
+              "native": "Files",
+              "content": "1",
+              "items": [
+                {
+                  "id": "Owner",
+                  "name": "Owner",
+                  "text": "export declare class Owner",
+                  "members": [],
+                  "facts": {
+                    "category": "owner",
+                    "release": "platform"
+                  }
+                }
+              ]
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "() => n.value",
+              "start": 300,
+              "end": 313,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 261,
+                  "end": 289
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "method",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(h)",
+              "start": 328,
+              "end": 335,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 266,
+                  "end": 294
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(h)",
+              "start": 287,
+              "end": 294,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 222,
+                  "end": 250
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "used-after-the-local",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "h.f[0]",
+              "start": 295,
+              "end": 301,
+              "related": [
+                {
+                  "at": "let h = new L();",
+                  "start": 209,
+                  "end": 225
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "behind-two-loans",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(i)",
+              "start": 426,
+              "end": 433,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 323,
+                  "end": 351
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "behind-an-interface-value",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(i)",
+              "start": 409,
+              "end": 416,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 319,
+                  "end": 347
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-slice-of-a-list",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(h)",
+              "start": 371,
+              "end": 378,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 288,
+                  "end": 316
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "one-of-two-inputs",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(c)",
+              "start": 330,
+              "end": 337,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 261,
+                  "end": 289
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-field-two-deep",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "q.p.b.f",
+              "start": 454,
+              "end": 461,
+              "related": [
+                {
+                  "at": "let q = new Q();",
+                  "start": 373,
+                  "end": 389
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "another-type-behind-the-same-interface",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "move(i)",
+              "start": 555,
+              "end": 562,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 458,
+                  "end": 486
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "nothing lent comes into an object with identity or behind a lock, whatever leads there",
+      "cases": [
+        {
+          "name": "a-member-of-a-union",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "() => n.value",
+              "start": 280,
+              "end": 293,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 227,
+                  "end": 255
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-list-in-a-member",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "() => n.value",
+              "start": 229,
+              "end": 242,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 173,
+                  "end": 201
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-loan-of-a-field",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "() => n.value",
+              "start": 269,
+              "end": 282,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 210,
+                  "end": 238
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "no-place-in-the-input-has-the-type-of-the-returned-loan",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "throws": "no place",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-loan-from-a-call",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "() => n.value",
+              "start": 297,
+              "end": 310,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 258,
+                  "end": 286
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-loan-behind-a-lock",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "() => n.value",
+              "start": 269,
+              "end": 282,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 184,
+                  "end": 212
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-caller-knows-the-object",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "() => n.value",
+              "start": 320,
+              "end": 333,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 284,
+                  "end": 312
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a loan from a call can only refer to places of its type",
+      "cases": [
+        {
+          "name": "list-loan-excludes-map-of-same-values",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "list-loan-keeps-map-readable-after-the-list-capture-ends",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "list-loan-can-reach-either-matching-list",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "replace(h.b, [])",
+              "start": 360,
+              "end": 376,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 247,
+                  "end": 275
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "add-loan-excludes-map-of-same-values",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "add-loan-keeps-map-readable-after-the-list-capture-ends",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "add-loan-can-reach-either-matching-list",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "replace(h.b, [])",
+              "start": 312,
+              "end": 328,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 247,
+                  "end": 275
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "update-loan-excludes-map-of-same-values",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "update-loan-keeps-map-readable-after-the-list-capture-ends",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "update-loan-can-reach-either-matching-list",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "replace(h.b, [])",
+              "start": 330,
+              "end": 346,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 247,
+                  "end": 275
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "field-after-index-keeps-map-independent",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "field-after-index-keeps-both-lists",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "replace(h.b, [])",
+              "start": 336,
+              "end": 352,
+              "related": [
+                {
+                  "at": "const n = new Arc<int32>(1);",
+                  "start": 270,
+                  "end": 298
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

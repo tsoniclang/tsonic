@@ -5,7 +5,7 @@ import { resultOf } from "../../core/bodies/inputs.js";
 import type { BodyRows } from "../../core/bodies/body.js";
 import { Leave, ReturnExit } from "../../core/operations/control.js";
 import { ArrayBuild, Begin, ClosureBuild, Widen } from "../../core/operations/build.js";
-import { Call, externalOfTarget } from "../../core/operations/call.js";
+import { Call } from "../../core/operations/call.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { Origin } from "../../core/storage/origin.js";
@@ -27,7 +27,7 @@ import { BodyList } from "../rows/body-list.js";
 import { type CaptureField, type FeatureGuard, KernelAccess, type KernelPlan } from "../rows/kernel-checks.js";
 import type { Program } from "../rows/program.js";
 import { transferred } from "./features.js";
-import { argument } from "./functions.js";
+import { argument } from "../rows/function-source.js";
 
 // A device call, with the feature choices and the argument bindings of this path.
 export class Visit implements ImplicitlyCopyable {
@@ -217,7 +217,7 @@ function element(program: Program, step: ElementStep): uint32 | null {
     const index = step.index;
     if (!is<Id<Constant>>(index)) return null;
     const item = program.rows.constants.at(index);
-    return is<ScalarConstant>(item) ? item.value.bits.low : null;
+    return is<ScalarConstant>(item) ? item.value.bits.word3 : null;
 }
 
 // A write to a containing object supplies the remaining field path. A
@@ -327,7 +327,7 @@ class Trace {
             if (guard === null) continue;
             const rows: borrow<BodyRows> = visits.bodies.code(visits.program, visits.body(parent)).body.rows;
             const call = rows.operations.at(id).operation;
-            if (!is<Call>(call) || externalOfTarget(call.target) !== null) return false;
+            if (!is<Call>(call) || position >= call.inputs.count) return false;
             if (!this.add(parent, argument(rows, call, position), source.path, guard)) return false;
             found = true;
         }

@@ -57,14 +57,44 @@
       "rule": "generic definitions are proved before the program",
       "cases": [
         {
-          "name": "generic-first-1", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return;", "start": 144, "end": 151, "related": [{ "at": "v: owned<T>", "start": 104, "end": 115 }] }, { "code": "FINISH02", "at": "return;", "start": 144, "end": 151, "related": [{ "at": "const k = new K();", "start": 125, "end": 143 }] }]
-        },
-        {
-          "name": "generic-first-2", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return;", "start": 144, "end": 151, "related": [{ "at": "v: owned<T>", "start": 104, "end": 115 }] }, { "code": "FINISH02", "at": "return;", "start": 144, "end": 151, "related": [{ "at": "const k = new K();", "start": 125, "end": 143 }] }]
-        },
-        {
+            "name": "generic-first-1",
+            "library": true,
+            "refused": [
+              {
+                "code": "FINISH02",
+                "at": "return;",
+                "start": 144,
+                "end": 151,
+                "related": [
+                  {
+                    "at": "const k = new K();",
+                    "start": 125,
+                    "end": 143
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "generic-first-2",
+            "library": true,
+            "refused": [
+              {
+                "code": "FINISH02",
+                "at": "return;",
+                "start": 144,
+                "end": 151,
+                "related": [
+                  {
+                    "at": "const k = new K();",
+                    "start": 125,
+                    "end": 143
+                  }
+                ]
+              }
+            ]
+          },
+          {
           "name": "generic-first-3", "library": true,
           "refused": [{ "code": "FINISH02", "at": "return;", "start": 130, "end": 137, "related": [{ "at": "const k = new K();", "start": 111, "end": 129 }] }, { "code": "FINISH02", "at": "return;", "start": 192, "end": 199, "related": [{ "at": "const k = new K();", "start": 168, "end": 186 }] }]
         }
@@ -99,14 +129,14 @@
       "rule": "a finalizer that leaves gives up the value that a return has taken",
       "cases": [
         {
+          "name": "finalizer-displaces-result", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [true], "gives": [1, 2], "evaluation": "CONST03"}, {"call": "run", "with": [false], "gives": [3, 1], "evaluation": "CONST03"}]
+        },
+        {
           "name": "finalizer-gives-up-result-1", "library": true,
           "refused": [{ "code": "FINISH02", "at": "break;", "start": 218, "end": 224, "related": [{ "at": "return move(c);", "start": 183, "end": 198 }] }]
         },
-        { "name": "finalizer-gives-up-result-2", "library": true, "accepted": true },
-        {
-          "name": "a-finally-return-releases-the-pending-result", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true], "gives": 11, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 1, "evaluation": "CONST03" }]
-        }
+        { "name": "finalizer-gives-up-result-2", "library": true, "accepted": true }
       ]
     },
     {

@@ -1,0 +1,15 @@
+
+%s test 42
+info now
+debug
+default: 1
+default: 2
+default: 1
+index: 1
+index: 1
+outer group
+    inside
+  middle
+  caption here
+    nested
+'done'

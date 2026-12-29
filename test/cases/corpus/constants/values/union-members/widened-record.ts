@@ -1,7 +1,7 @@
 type Pair = { x: int32, y: int32 };
 const point: Pair = { x: 2, y: 7 };
 function read(value: Pair | null): int32 {
-    const other = copy(value);
+    const other = value.clone();
     return other === null ? 0 : other.x + other.y;
 }
 function test(): int32 {

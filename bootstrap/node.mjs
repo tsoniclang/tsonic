@@ -14,8 +14,29 @@ export { findUnits, lastUnits, scalarAt, sliceUnits, startsAt, unitLength, valid
 export { createText, finishText } from "./platform/unicode.js";
 export * from "./platform/wide.js";
 
-export function packFloat(base, key, value, single) { return floats.packFloat(base[key], value, single); }
-export function unpackFloat(base, key, bits, single) { return floats.unpackFloat(base[key], bits, single); }
+// The pinned seed's codecs exchange pairs. Only this boundary uses their shape.
+function scalar(upper, lower) {
+    return { word0: upper.high, word1: upper.low, word2: lower.high, word3: lower.low };
+}
+function pair(high, low) {
+    if (!isUint32(high) || !isUint32(low)) invalidRange("Expected two uint32 words");
+    return { high, low };
+}
+export function wideInteger(bits) {
+    const upper = wide.wideInteger(pair(bits.word0, bits.word1));
+    const lower = wide.wideInteger(pair(bits.word2, bits.word3));
+    return wide.addWide(wide.shiftLeftWide(upper, 64), lower);
+}
+export function wideBits(value) {
+    return scalar(wide.wideBits(wide.shiftRightWide(value, 64)), wide.wideBits(value));
+}
+export function packFloat(base, key, value, single) {
+    return scalar(pair(0, 0), floats.packFloat(base[key], value, single));
+}
+export function unpackFloat(base, key, bits, single) {
+    if (bits.word0 !== 0 || bits.word1 !== 0 || (single && bits.word2 !== 0)) invalidRange("Invalid floating bits");
+    return floats.unpackFloat(base[key], pair(bits.word2, bits.word3), single);
+}
 export function internName(base, key, name) { return names.internName(base[key], name); }
 export function appendText(base, key, part) { unicode.appendText(base[key], part); }
 export function appendScalar(base, key, scalar) { unicode.appendScalar(base[key], scalar); }

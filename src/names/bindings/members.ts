@@ -1,3 +1,4 @@
+import type { CoreCatalog } from "../declarations/core.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -5,7 +6,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { issueBIND01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { Error, is, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, invalidRange, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { Constructor, Contract, Field, OperatorKey, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import { contractInterface, routineRequirement } from "../../syntax/tokens/declaration-roles.js";
@@ -15,8 +16,6 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { beside, Declaration, type DeclarationId, definitionName, nameId, spelling } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
 import { Heads } from "./heads.js";
-import { quotedClass } from "../declarations/ast-source.js";
-import { indexedName } from "../declarations/language.js";
 import { DeclaredType, Families, Family } from "../declarations/symbol.js";
 
 export class OperatorGroup implements ImplicitlyCopyable {
@@ -155,9 +154,9 @@ export class Members {
             const prior = this.constructors.insert(owner.position, 0, id.position);
             return prior === null ? null : this.join(syntax, prior, id, store);
         }
+        if (is<Routine>(data) && is<OperatorKey>(syntax.production(data.name.of(row.definition)))) return null;
         const key = nameId(syntax, row.name);
         if (beside(data)) {
-            if (is<Routine>(data) && is<OperatorKey>(syntax.production(data.name.of(row.definition)))) return null;
             const prior = this.statics.insert(owner.position, key.position, id.position);
             return prior === null ? null : this.join(syntax, prior, id, store);
         }
@@ -217,10 +216,10 @@ export class Declarations {
     members: Members;
     heads: Heads;
 
-    constructor(syntax: Syntax) {
+    constructor(syntax: Syntax, core: owned<CoreCatalog>) {
         this.rows = new Arena<Declaration>();
         this.members = new Members();
-        this.heads = new Heads(syntax);
+        this.heads = new Heads(syntax, move(core));
     }
 
     private insert(this: mut<Declarations>, syntax: Syntax, position: uint32): DeclarationId | null {
@@ -242,11 +241,6 @@ export class Declarations {
         if (is<Contract>(data) || is<TypeAlias>(data)) {
             const type = new DeclaredType(id, definition);
             const prior = this.heads.declareNamedType(key, type);
-            if (syntax.fileOf(definition).parsed.unit().key().language()) {
-                const label = spelling(syntax, name);
-                if (label === indexedName) this.heads.indexed = type;
-                if (label === quotedClass) this.heads.arrow = type;
-            }
             if (prior !== null) return prior.owner;
             if (!is<Contract>(data) || data.role.same(contractInterface)) return null;
         }
@@ -267,8 +261,6 @@ export class Declarations {
     // Takes the declarations of the source of the language away. No key of an index can lead there afterwards.
     withdraw(this: mut<Declarations>, count: uint32): void {
         while (this.rows.count() > count) this.rows.pop();
-        this.heads.indexed = null;
-        this.heads.arrow = null;
     }
 
     collect(this: mut<Declarations>, syntax: Syntax, reports: mut<Reports>): boolean {

@@ -42,6 +42,7 @@ class Answer implements ImplicitlyCopyable {
 // The answers of one round come together. Two modules for one address in the same round are two owners (LINK02).
 // An answer of an earlier round is final.
 export class ModulePaths {
+    ending: string | null;
     private owners: TextIndex;
     private texts: TextIndex;
     private files: PairIndex;
@@ -50,6 +51,7 @@ export class ModulePaths {
     private answers: Table<Address, Answer | null>;
 
     constructor() {
+        this.ending = null;
         this.owners = new TextIndex(0xffff_ffff);
         this.texts = new TextIndex(0xffff_ffff);
         this.files = new PairIndex();

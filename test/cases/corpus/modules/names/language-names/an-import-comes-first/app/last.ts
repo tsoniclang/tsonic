@@ -1,1 +1,1 @@
-export function copy(): int32 { return 7; }
+export function clone(): int32 { return 7; }

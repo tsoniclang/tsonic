@@ -1,8 +1,9 @@
+import { MachineTarget } from "../../core/operations/machine.js";
 import { UseEvidence } from "../places/chains.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Capture, ClosureBuild } from "../../core/operations/build.js";
-import { bodyOfTarget, BuiltInTarget, type Call } from "../../core/operations/call.js";
+import { bodyOfTarget, type Call } from "../../core/operations/call.js";
 import type { ExternalKey } from "../../core/storage/key.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Taken } from "../../core/storage/place.js";
@@ -114,7 +115,7 @@ export class Handover {
     // The findings that are recorded already, by the called share and the operation.
     private refused: PairIndex;
     private kept: PairIndex;
-    private readonly request: Span | null;
+    readonly request: Span | null;
     crossings: Crossings;
     uses: UseEvidence;
     // False in a walk that only gives facts.
@@ -208,7 +209,7 @@ export class Handover {
         const target = row.target;
         const body = bodyOfTarget(target);
         const owner = body === null ? null : ownerOf(body);
-        const asked = is<Id<ExternalKey> | BuiltInTarget>(target);
+        const asked = is<Id<ExternalKey> | MachineTarget>(target);
         for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
             const value: Taken = ledger.body.rows.taken.at(ledger.body.rows.pool.at(row.inputs, position));
             if (!is<Id<Slot>>(value) || ledger.storage.bare(value) || (asked && !ledger.evidence.replaces(target, position))) continue;

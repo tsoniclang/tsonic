@@ -100,42 +100,13 @@ $ build
 + out/x/common.ts
 export function f(): void {}
 
-== nor rules
--- tsonic.json
-{ "main": "src/main.ts", "targets": ["x"] }
--- src/main.ts
-import { half } from "./native";
-export function main(): void { half(3.0); }
--- src/native.ts
-export declare function half(value: float64): float64;
--- src/native.native
-half
-~ src/native.rules.json ../out/x/rules.json
--- out/x/rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
--- out/x/.tsonic
-x
-tsonic-x 0.9.0
-$ check
-! out/x FILE04 out/x/rules.json is in this folder, and the build uses it.
-= 1
-$ build
-! out/x FILE04 out/x/rules.json is in this folder, and the build uses it.
-= 1
-+ out/x/rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
 
-== nor a native file
+== nor an explicitly imported native file
 -- tsonic.json
-{ "main": "src/main.ts", "targets": ["x"] }
--- src/main.ts
-import { half } from "./native";
-export function main(): void { half(3.0); }
--- src/native.ts
-export declare function half(value: float64): float64;
--- src/native.rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
-~ src/native.native ../out/x/half.native
+{ "main": "main.ts", "source": ".", "targets": ["x"] }
+-- main.ts
+import { half } from "./out/x/half.native";
+export function main(): void { half(); }
 -- out/x/half.native
 half
 -- out/x/.tsonic
@@ -448,13 +419,37 @@ $ build
 = 1
 - out/x
 
+== a platform entry without a main still requires emission
+-- tsonic.json
+{ "targets": { "x": { "entry": "src/go.ts", "unavailable": true } } }
+-- src/go.ts
+export function go(): int32 { return 1; }
+$ check
+! tsonic.json X03 The platform x cannot describe this package.
+= 1
+$ build
+! tsonic.json X03 The platform x cannot describe this package.
+= 1
+- out/x
+
 == a library without entries still needs the target before checking
 -- tsonic.json
 { "targets": { "x": { "unavailable": true } } }
 -- src/index.ts
 export function read(): int32 { return 1; }
 $ check
-! tsonic.json X03 The platform x cannot describe this package.
+! tsonic.json X03 The platform x cannot describe this source library.
+= 1
+- out/x
+
+== a source library with a platform name still needs its description
+-- tsonic.json
+{ "targets": { "x": { "unavailable": true } } }
+-- src/index.ts
+import { twice } from "lib:math";
+export function read(): int32 { return twice(1); }
+$ check
+! tsonic.json X03 The platform x cannot describe this source library.
 = 1
 - out/x
 

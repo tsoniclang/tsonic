@@ -1,0 +1,25 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An extension by spread reads the prefix before the new element and writes only on success",
+      "cases": [
+        {
+          "name": "overlapping-slice-keeps-the-original-items",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "abcbccbabcbccb"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

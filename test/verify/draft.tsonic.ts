@@ -5,8 +5,7 @@ import type { Block } from "../../src/core/storage/block.js";
 import { type Body, Result } from "../../src/core/bodies/body.js";
 import { Builder } from "../../src/core/bodies/builder.js";
 import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/core/operations/build.js";
-import { BuiltInTarget, Call, type Target, ValueTarget } from "../../src/core/operations/call.js";
-import { builtLock, builtShared } from "../../src/types/builtins/operations.js";
+import { Call, type Target, ValueTarget } from "../../src/core/operations/call.js";
 import { Arithmetic, Test } from "../../src/core/operations/compute.js";
 import type { Constant, ConstantId } from "../../src/core/storage/constant.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Produce, Protect, ReturnExit, Scope, Start,
@@ -26,8 +25,8 @@ import { domainInt32 } from "../../src/names/declarations/standard.js";
 import { type borrow, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import { rowAt } from "../../src/platform/list.js";
 import type { Node } from "../../src/syntax/nodes/node.js";
-import { opAdd } from "../../src/syntax/tokens/operators.js";
-import { modeChecked, modeWrapping, NumericOperation } from "../../src/types/domains/operators.js";
+import { opAdd, opDivide } from "../../src/syntax/tokens/operators.js";
+import { NumericOperation } from "../../src/types/domains/operators.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../../src/types/rows/type-rows.js";
 import { modeOf, type Shape, names, slotAt, type Types, typeAt, at } from "./model.tsonic.js";
 
@@ -216,11 +215,11 @@ export function begin(draft: mut<Draft>, object: uint32): void {
 
 export function complete(draft: mut<Draft>, object: uint32): void { draft.add(new Complete(slotAt(object))); }
 
-export function sum(draft: mut<Draft>, result: uint32, left: uint32, right: uint32, checked: boolean): void {
+export function arithmetic(draft: mut<Draft>, result: uint32, left: uint32, right: uint32, divide: boolean): void {
     const first = place(draft, left);
     const second = place(draft, right);
-    const operation = new NumericOperation(opAdd, domainInt32, checked ? modeChecked : modeWrapping);
-    draft.add(new Arithmetic(slotAt(result), operation, first, second, checked));
+    const operation = NumericOperation.select(divide ? opDivide : opAdd, domainInt32);
+    draft.add(new Arithmetic(slotAt(result), operation, first, second, divide));
 }
 
 export function tests(draft: mut<Draft>, result: uint32): void {
@@ -281,11 +280,6 @@ export function callExternal(draft: mut<Draft>, result: uint32 | null, external:
     call(draft, result === null ? null : slotAt(result), new Id<ExternalKey>(external));
 }
 
-export function callBuiltIn(draft: mut<Draft>, result: uint32, lock: boolean): void {
-    const type = draft.builder.rows.slots.at(slotAt(result)).type;
-    call(draft, slotAt(result), new BuiltInTarget(lock ? builtLock : builtShared, type, null));
-}
-
 export function starts(draft: mut<Draft>): void { draft.add(new Start()); }
 export function yields(draft: mut<Draft>, value: uint32): void { draft.add(new Yield(slotAt(value))); }
 export function awaits(draft: mut<Draft>, result: uint32 | null, task: uint32): void {
@@ -312,7 +306,7 @@ export function keep(draft: mut<Draft>, slot: uint32): void {
 export function buildClosure(draft: mut<Draft>, result: uint32, closure: uint32): void {
     const captures = draft.builder.rows.pool.run(draft.captures);
     draft.captures.clear();
-    draft.add(new ClosureBuild(slotAt(result), new Id<ClosureKey>(closure), captures));
+    draft.add(new ClosureBuild(slotAt(result), new Id<ClosureKey>(closure), captures, false));
 }
 
 function blockAt(draft: Draft, position: uint32): Block { return draft.blocks.at(new Id<Block>(position)); }

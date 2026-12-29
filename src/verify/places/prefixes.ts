@@ -9,7 +9,7 @@ import { Arm, Direct, type Facts, Prefix, type PrefixSource, type Subject, type 
     usePut } from "../../core/bodies/verified.js";
 import { BlockWalk, blocksOf, last } from "../../core/bodies/walk.js";
 import { ArrayBuild, Join, Widen } from "../../core/operations/build.js";
-import { BuiltInTarget, Call } from "../../core/operations/call.js";
+import { Call, type Target } from "../../core/operations/call.js";
 import { Advance, Choose, Loop, Protect, Scope } from "../../core/operations/control.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
@@ -17,12 +17,11 @@ import type { Block } from "../../core/storage/block.js";
 import { roleImplicitCopy } from "../../core/storage/origin.js";
 import { Edge, wayClosed, wayFailed, wayLeft } from "../../core/bodies/edge.js";
 import { appendRow, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, selector,
-    SharedStep, type Step, TargetStep, type Taken } from "../../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId, selector, SharedStep, type Step, TargetStep, type Taken } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
 import { isTemporary, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
-import { appends, builtAdd, builtAppend, builtPart } from "../../types/builtins/operations.js";
+import { Append, AppendOwned, ListAction, MachineTarget, Part, Push, SliceAction } from "../../core/operations/machine.js";
 
 function input(body: Body, items: Run<Taken>, at: uint32): SlotId | null {
     if (at >= items.count) return null;
@@ -74,9 +73,7 @@ export function equalStep(a: Step, b: Step): boolean {
     if (is<FieldStep>(a)) return is<FieldStep>(b) && a.position === b.position;
     if (is<SharedStep>(a)) return is<SharedStep>(b) && a.name === b.name;
     if (is<ArmStep>(a)) return is<ArmStep>(b) && a.type.same(b.type);
-    if (is<PayloadStep>(a)) return is<PayloadStep>(b);
     if (is<TargetStep>(a)) return is<TargetStep>(b);
-    if (is<EntryStep>(a)) return is<EntryStep>(b) && a.entry.same(b.entry) && a.key === b.key;
     if (!is<ElementStep>(b)) return false;
     const left = a.index;
     const right = b.index;
@@ -225,6 +222,14 @@ class Passage {
 
 // Construction dependencies point backwards. A choice has one supplying store
 // per delivering arm. An append points at the preceding state of its own list.
+function readPart(target: Target): boolean {
+    return is<MachineTarget>(target) && is<SliceAction>(target.operation) && is<Part>(target.operation.action);
+}
+
+function borrowedSpread(target: Target): boolean {
+    return is<MachineTarget>(target) && is<ListAction>(target.operation) && is<Append>(target.operation.action);
+}
+
 class Links {
     private passage: Passage;
     private fills: Uint32Vector;
@@ -288,7 +293,8 @@ class Links {
 
     private append(this: mut<Links>, body: Body, id: OperationId, call: Call): void {
         const target = call.target;
-        if (!is<BuiltInTarget>(target) || (!appends(target.operation) && !target.operation.same(builtAdd))) return;
+        if (!is<MachineTarget>(target) || !is<ListAction>(target.operation)) return;
+        if (!is<Append | AppendOwned | Push>(target.operation.action)) return;
         const loan = this.source(input(body, call.inputs, 0));
         if (loan === null) return;
         const access = body.row(loan).operation;
@@ -328,8 +334,8 @@ class Links {
             const prior = this.previous.at(id.position);
             if (prior !== 0) this.direct(facts, ids, new Id<OperationRow>(prior - 1));
             const target = op.target;
-            if (is<BuiltInTarget>(target) && (this.spread(body, id, op) !== null || target.operation.same(builtPart))) {
-                const arg: uint32 = target.operation.same(builtPart) ? 0 : 2;
+            if (this.spread(body, id, op) !== null || readPart(target)) {
+                const arg: uint32 = readPart(target) ? 0 : 2;
                 const source = this.source(input(body, op.inputs, arg));
                 this.direct(facts, ids, source);
             }
@@ -345,7 +351,7 @@ class Links {
     // slice, an owned append, or a spread after leading items cannot give.
     private spread(body: Body, id: OperationId, call: Call): PlaceId | null {
         const target = call.target;
-        if (!is<BuiltInTarget>(target) || !target.operation.same(builtAppend)) return null;
+        if (!borrowedSpread(target)) return null;
         const before = this.previous.at(id.position);
         if (before === 0) return null;
         const build = body.row(new Id<OperationRow>(before - 1)).operation;
@@ -355,7 +361,7 @@ class Links {
         const part = body.row(view).operation;
         if (!is<Call>(part) || part.inputs.count !== 1) return null;
         const method = part.target;
-        if (!is<BuiltInTarget>(method) || !method.operation.same(builtPart)) return null;
+        if (!readPart(method)) return null;
         const loan = this.source(input(body, part.inputs, 0));
         if (loan === null) return null;
         const source = body.row(loan).operation;
@@ -381,7 +387,7 @@ class Links {
     // Follow only the value supplied as another part. An independent call
     // can observe the old place and finish before this construction takes it.
     private repeated(body: Body, facts: Facts, place: PlaceId, op: Operation): boolean {
-        if (!is<Join>(op) && !(is<Call>(op) && is<BuiltInTarget>(op.target) && op.target.operation.same(builtAppend))) return false;
+        if (!is<Join>(op) && !(is<Call>(op) && borrowedSpread(op.target))) return false;
         let pending = new IdList<OperationRow>();
         if (is<Join>(op)) {
             for (let i: uint32 = 1; i < op.parts.count; i += 1) this.supplier(body, pending, input(body, op.parts, i));
@@ -400,7 +406,7 @@ class Links {
                 if (no !== null) pending.append(no);
             } else if (is<Call>(part)) {
                 const target = part.target;
-                if (is<BuiltInTarget>(target) && target.operation.same(builtPart)) {
+                if (readPart(target)) {
                     this.supplier(body, pending, input(body, part.inputs, 0));
                 }
             } else if (is<Write | Widen>(part)) this.supplier(body, pending, forwards(body, part));

@@ -1,5 +1,5 @@
 function mutate(x: mut<int32>): void { x += 1; }
-function identity<T extends ImplicitlyCopyable>(x: T): T { return x; }
+function identity<T extends Copy>(x: T): T { return x; }
 function work(input: mut<int32 | null>): int32 {
     if (input === null) return 0;
     let result: int32 = 0;

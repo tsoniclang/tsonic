@@ -1,0 +1,53 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a guard needed only by cleanup still cannot cross a yield",
+      "cases": [
+        {
+          "name": "guard-needed-only-by-cleanup",
+          "refused": [
+            {
+              "code": "SUSPEND03",
+              "at": "yield 1;",
+              "start": 334,
+              "end": 342,
+              "related": [
+                {
+                  "at": "let g=m.lock();",
+                  "start": 318,
+                  "end": 333
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a guard cannot cross an immediately ready await",
+      "cases": [
+        {
+          "name": "guard-cannot-cross-immediately-ready",
+          "refused": [
+            {
+              "code": "SUSPEND03",
+              "at": "await pause()",
+              "start": 342,
+              "end": 355,
+              "related": [
+                {
+                  "at": "let g=m.lock();",
+                  "start": 319,
+                  "end": 334
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

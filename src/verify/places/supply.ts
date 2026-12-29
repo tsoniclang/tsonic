@@ -1,7 +1,9 @@
+import { Enclose, Interior, MachineTarget, Open } from "../../core/operations/machine.js";
+import type { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { noMembers } from "../../base/identity/sets.js";
 import { ArrayBuild, ArrayFill, Begin, ClosureBuild, InterfaceBuild, Join, Quoted, Widen } from "../../core/operations/build.js";
-import { BuiltInTarget, type Call } from "../../core/operations/call.js";
+import { type Call } from "../../core/operations/call.js";
 import { Advance, Await } from "../../core/operations/control.js";
 import { type InputRun, resultOf } from "../../core/bodies/inputs.js";
 import type { Operation } from "../../core/operations/operation.js";
@@ -22,6 +24,13 @@ export function join(ledger: mut<Ledger>, loans: mut<List<SupportId>>, position:
     const before = rowAt(loans, position);
     const both = ledger.supports.union(before, support);
     exchangeRow(loans, position, both);
+}
+
+export function collect(ledger: mut<Ledger>, held: Lending, cells: IdList<Region>, loans: mut<List<SupportId>>): void {
+    for (let position: uint32 = 0; position < cells.count(); position += 1) {
+        const support = ledger.supportOf(held, cells.at(position));
+        join(ledger, loans, position, support);
+    }
 }
 
 // All loans of what the operation takes over can be anywhere in the result.
@@ -51,8 +60,18 @@ export function pooled(ledger: mut<Ledger>, held: Lending, inputs: InputRun, row
     for (let position: uint32 = 0; position < count; position += 1) join(ledger, loans, position, all);
 }
 
-// The loans in the result of a call come from the inputs that the signature names.
-export function promised(ledger: mut<Ledger>, held: Lending, row: Call, loans: mut<List<SupportId>>): void {
+// Ownership of a cell payload or job transfers its stored loans. Other calls use origin promises.
+export function callLoans(ledger: mut<Ledger>, held: Lending, row: Call, loans: mut<List<SupportId>>): void {
+    const target = row.target;
+    const cell = is<MachineTarget>(target) && is<Interior>(target.operation) && is<Enclose | Open>(target.operation.action);
+    if (cell || ledger.evidence.launches(target)) {
+        const job = inputOf(ledger.body, row, cell ? 0 : 1);
+        if (is<Id<Slot>>(job)) {
+            const cells = ledger.storage.ofSlot(job);
+            collect(ledger, held, cells, loans);
+        }
+        return;
+    }
     if (row.result === null) return;
     const callee = calleeOf(ledger.body, row);
     const count = ledger.evidence.promiseCount(row.target, callee);
@@ -63,7 +82,7 @@ export function promised(ledger: mut<Ledger>, held: Lending, row: Call, loans: m
         const value = inputOf(ledger.body, row, promise.input);
         if (!is<Id<Slot>>(value)) continue;
         // An operation of the language lends the place itself, or a part of a list.
-        const exact = is<BuiltInTarget>(row.target);
+        const exact = is<MachineTarget>(row.target);
         const support = provided(ledger, held, value, promise.source, new Handed(promise.access.read(), exact, null));
         join(ledger, loans, promise.result, support);
     }
@@ -120,9 +139,13 @@ function lent(ledger: mut<Ledger>, to: SupportId, from: SupportId, way: Way, han
     const count = ledger.supports.entryCount(from);
     for (let position: uint32 = 0; position < count; position += 1) {
         const entry = ledger.supports.entryAt(from, position);
-        let through = ledger.supports.cells.union(entry.way.through, way.through);
-        let needs = ledger.supports.cells.union(entry.way.needs, way.needs);
+        // Only an independent stored read can outlive the way to its holder. Inspect the
+        // original entry before a read result narrows the access of an exclusive loan.
+        let through = entry.way.through;
+        let needs = entry.way.needs;
         if (handed.parent !== null && !independent(entry)) {
+            through = ledger.supports.cells.union(through, way.through);
+            needs = ledger.supports.cells.union(needs, way.needs);
             through = ledger.supports.cells.add(through, handed.parent);
             needs = ledger.supports.cells.add(needs, handed.parent);
         }

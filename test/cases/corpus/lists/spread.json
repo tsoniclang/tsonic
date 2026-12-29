@@ -11,7 +11,6 @@
         { "name": "an-array-and-a-slice", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "1,2,3,2,3,1," }] },
         { "name": "empty-sources", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
         { "name": "the-list-is-a-new-one", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1752 }] },
-        { "name": "texts", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "abcd" }] },
         { "name": "copied-records", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 123 }] },
         { "name": "a-new-list-from-a-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "1,2,5,6," }] },
         { "name": "a-literal-as-the-source", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "1,2,3," }] },
@@ -35,10 +34,6 @@
         {
           "name": "the-order-of-the-calls", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "1,2,3,4,|1,2,3,4," }]
         },
-        {
-          "name": "a-part-that-fails-releases-the-others", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 4213, "evaluation": "CONST03" }]
-        },
         { "name": "a-part-that-never-arrives", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] }
       ]
     },
@@ -47,9 +42,6 @@
       "cases": [
         { "name": "moved-owners", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1243 }] },
         { "name": "a-moved-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },
-        {
-          "name": "released-once", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 321, "evaluation": "CONST03" }]
-        },
         { "name": "elements-with-a-loan", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 121 }] },
         { "name": "any-type-that-is-copied", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 123 }] },
         { "name": "any-type-that-moves", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },
@@ -75,11 +67,11 @@
         },
         {
           "name": "copied-loans-that-end-too-early", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "l[0]", "start": 254, "end": 258, "related": [{ "at": "let l: V[] = [new V(z)];", "start": 152, "end": 176 }] }, { "code": "LOAN02", "at": "l[0].n", "start": 254, "end": 260, "related": [{ "at": "let l: V[] = [new V(z)];", "start": 152, "end": 176 }] }]
+          "refused": [{ "code": "LOAN02", "at": "l[0]", "start": 240, "end": 244, "related": [{ "at": "let l: V[] = [new V(z)];", "start": 138, "end": 162 }] }, { "code": "LOAN02", "at": "l[0].n", "start": 240, "end": 246, "related": [{ "at": "let l: V[] = [new V(z)];", "start": 138, "end": 162 }] }]
         },
         {
           "name": "moved-loans-that-end-too-early", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "l[0]", "start": 258, "end": 262, "related": [{ "at": "let l: V[] = [new V(z)];", "start": 152, "end": 176 }] }, { "code": "LOAN02", "at": "l[0].n", "start": 258, "end": 264, "related": [{ "at": "let l: V[] = [new V(z)];", "start": 152, "end": 176 }] }]
+          "refused": [{ "code": "LOAN02", "at": "l[0]", "start": 244, "end": 248, "related": [{ "at": "let l: V[] = [new V(z)];", "start": 138, "end": 162 }] }, { "code": "LOAN02", "at": "l[0].n", "start": 244, "end": 250, "related": [{ "at": "let l: V[] = [new V(z)];", "start": 138, "end": 162 }] }]
         }
       ]
     },
@@ -115,10 +107,6 @@
       "rule": "Other sources need a loop.",
       "cases": [
         { "name": "a-text", "library": true, "refused": [{ "code": "LOOP03", "at": "a", "start": 53, "end": 54, "related": [] }] },
-        { "name": "a-map", "library": true, "refused": [{ "code": "LOOP03", "at": "a", "start": 65, "end": 66, "related": [] }] },
-        {
-          "name": "a-set-as-an-argument", "library": true, "refused": [{ "code": "LOOP03", "at": "a", "start": 85, "end": 86, "related": [] }]
-        },
         {
           "name": "a-list-that-can-be-missing", "library": true,
           "refused": [{ "code": "LOOP03", "at": "a", "start": 61, "end": 62, "related": [] }]

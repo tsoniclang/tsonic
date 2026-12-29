@@ -1,13 +1,12 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import { AbsentConstant, AggregateConstant, ChangedElement, type Constant, type ConstantId, FilledConstant,
-    ScalarConstant, TextConstant, PatternConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, AggregateConstant, ChangedElement, type Constant, type ConstantId, FilledConstant, ScalarConstant, TextConstant } from "../../core/storage/constant.js";
 import type { Field } from "../../core/storage/layout.js";
 import type { Run } from "../../core/storage/run.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
-import { kindAbsence, kindArray, kindList, hasEntries } from "../../types/domains/domains.js";
+import { kindAbsence, kindArray, kindList } from "../../types/domains/domains.js";
 import { sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
@@ -15,7 +14,7 @@ import { isUnion, zeroOf } from "../state/constants.js";
 import type { Memory } from "../state/memory.js";
 import { type Produced, Prohibited, Refused } from "../state/outcome.js";
 import type { ConstantRows } from "../state/source.js";
-import { type Cell, type ObjectId, ObjectMark, plainCell, TextValue, PatternValue } from "../state/value.js";
+import { type Cell, type ObjectId, ObjectMark, plainCell, TextValue } from "../state/value.js";
 
 class Visit implements ImplicitlyCopyable {
     readonly cell: Cell;
@@ -52,8 +51,7 @@ class Change implements ImplicitlyCopyable {
 function same(cell: Cell, zero: Cell): boolean {
     const left = cell.value;
     const right = zero.value;
-    return is<Scalar>(left) && is<Scalar>(right) && left.bits.low === right.bits.low
-        && left.bits.high === right.bits.high
+    return is<Scalar>(left) && is<Scalar>(right) && left.bits.same(right.bits)
         && sameTypeId(cell.arm, zero.arm);
 }
 
@@ -140,7 +138,6 @@ class Storing {
             this.array(rows, memory, object, type);
             return true;
         }
-        if (hasEntries(rows.types().kind(type))) return false;
         const fields = rows.fieldsOf(type);
         if (fields === null) throw new Error("An object without fields");
         const cleanup = rows.cleanup(type);
@@ -167,10 +164,6 @@ class Storing {
         }
         if (is<TextValue>(value)) {
             this.done.append(rows.addConstant(new TextConstant(value.text)));
-            return true;
-        }
-        if (is<PatternValue>(value)) {
-            this.done.append(rows.addConstant(new PatternConstant(visit.type, value.pattern)));
             return true;
         }
         return is<Id<ObjectMark>>(value) && this.object(rows, memory, value, visit.type);

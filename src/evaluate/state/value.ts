@@ -1,7 +1,6 @@
 import type { Id } from "../../base/identity/id.js";
 import type { ConstantId } from "../../core/storage/constant.js";
 import type { ClosureId, DeliveryId, ExternalId, InstanceId } from "../../core/storage/key.js";
-import type { PatternText } from "../../patterns/pattern.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 import type { Fault } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -68,31 +67,6 @@ export class TextValue implements ImplicitlyCopyable {
     constructor(text: string) { this.text = text; }
 }
 
-// No evaluation asks what it matches.
-export class PatternValue implements ImplicitlyCopyable {
-    readonly pattern: PatternText;
-
-    constructor(pattern: PatternText) { this.pattern = pattern; }
-}
-
-// A place in a text, as an offset in the units of `platform/strings`.
-export class PositionValue implements ImplicitlyCopyable {
-    readonly text: string;
-    readonly offset: uint32;
-
-    constructor(text: string, offset: uint32) {
-        this.text = text;
-        this.offset = offset;
-    }
-}
-
-// The entry of a map or a set at this position, or none.
-export class EntryValue implements ImplicitlyCopyable {
-    readonly position: uint32 | null;
-
-    constructor(position: uint32 | null) { this.position = position; }
-}
-
 export class FunctionValue implements ImplicitlyCopyable {
     readonly target: InstanceId | ClosureId | ExternalId;
     // The captures of a closure, in their order.
@@ -130,7 +104,7 @@ export class ErrorValue implements ImplicitlyCopyable {
     }
 }
 
-export type Value = Scalar | TextValue | PatternValue | PositionValue | EntryValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
+export type Value = Scalar | TextValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
 
 // What a loan refers to, or null if the value is no loan.
 export function placeOf(value: Value | null): Location | null {

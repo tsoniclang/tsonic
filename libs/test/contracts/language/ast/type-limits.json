@@ -1,0 +1,126 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a type can lead to as many types as the project can have instances",
+      "cases": [
+        {
+          "name": "as-many-as-allowed",
+          "library": true,
+          "limits": {
+            "instances": 13
+          },
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 10
+            }
+          ]
+        },
+        {
+          "name": "one-less",
+          "library": true,
+          "limits": {
+            "instances": 12
+          },
+          "refused": [
+            {
+              "code": "AST06",
+              "at": "Wide",
+              "start": 83,
+              "end": 87,
+              "related": [
+                {
+                  "at": "Wide",
+                  "start": 662,
+                  "end": 666
+                },
+                {
+                  "at": "Wide",
+                  "start": 83,
+                  "end": 87
+                }
+              ],
+              "spelling": "Wide",
+              "reason": "It leads to more types than the project can have instances. The way to it: field j, field k."
+            }
+          ]
+        },
+        {
+          "name": "larger-argument-that-comes-again",
+          "library": true,
+          "limits": {
+            "instances": 10
+          },
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "class { children: [class with 2], own: [string], }"
+            }
+          ]
+        },
+        {
+          "name": "larger-argument-without-an-end",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG12",
+              "at": "Grow<T[]>[]",
+              "start": 88,
+              "end": 99,
+              "related": [
+                {
+                  "at": "Grow",
+                  "start": 72,
+                  "end": 76
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "no-class-on-the-way",
+          "library": true,
+          "limits": {
+            "instances": 5
+          },
+          "refused": [
+            {
+              "code": "AST06",
+              "at": "{ a: int8, b: int16, c: { d: int32, e: i…",
+              "start": 176,
+              "end": 224,
+              "related": [],
+              "spelling": "int64",
+              "reason": "It leads to more types than the project can have instances. The way to it: field c, field e."
+            }
+          ]
+        },
+        {
+          "name": "each-call-counts-for-itself",
+          "library": true,
+          "limits": {
+            "instances": 8
+          },
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

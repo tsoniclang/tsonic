@@ -1,7 +1,7 @@
 import { caseAbsent, caseOther, LoopExit, stepLiteral } from "../tokens/leaves.js";
 import { catchParameterRole, loopItemRole } from "../tokens/declaration-roles.js";
-import { localLet, localConst, localUsing, evaluateStatement, evaluateThrow, evaluateYield, evaluateRelay,
-    evaluateForUpdate, simpleAssignment, type AssignmentOperator } from "../tokens/operation-roles.js";
+import { localLet, localConst, evaluateStatement, evaluateThrow, evaluateYield, evaluateRelay, evaluateForUpdate, simpleAssignment,
+    type AssignmentOperator } from "../tokens/operation-roles.js";
 import { parameter as catchInput } from "../events/declaration-data.js";
 import { Child, Siblings } from "../nodes/children.js";
 import { localBinding, write } from "../events/statement-data.js";
@@ -31,12 +31,6 @@ import type { Span } from "../../source/span.js";
 import { readType } from "../grammar/types.js";
 
 type Command = Statement | LoopExit | ModuleConstant;
-
-function usingDeclaration(scanner: mut<Scanner>): boolean {
-    if (!keyword(scanner, "using")) return false;
-    const next = scanner.followingWord();
-    return next !== null && !next.lineBefore && word(next.terminal);
-}
 
 class Start implements ImplicitlyCopyable {
     readonly first: uint32;
@@ -182,16 +176,9 @@ class Body {
         return this.terminated(value, mark, "Local");
     }
 
-    private usingBinding(this: mut<Body>, depth: uint32): boolean {
-        if (!this.reports.admitNodes(chargeStatement, 2, this.scanner.span()) || !this.next()) return false;
-        if (!binding(this.scanner, this.events, this.reports)) return false;
-        if (!this.scanner.kind().same(tokenAssign)) return failure(this.scanner, this.reports, "Assign", "Using");
-        return this.next() && this.expression(depth);
-    }
-
     private returned(this: mut<Body>, depth: uint32): boolean {
         if (this.scanner.lineBefore()) {
-            if (!startsExpression(this.scanner) || usingDeclaration(this.scanner)) return true;
+            if (!startsExpression(this.scanner)) return true;
             this.reports.report(Finding.plain(issueSYN12, this.scanner.span(), null));
             return false;
         }
@@ -281,11 +268,6 @@ class Body {
 
     private simple(this: mut<Body>, depth: uint32): boolean {
         const mark = this.start();
-        if (usingDeclaration(this.scanner)) {
-            if (!this.usingBinding(depth)) return false;
-            const value = localBinding(new Children(this.events, mark.first), localUsing);
-            return this.terminated(value, mark, "Using");
-        }
         if (keyword(this.scanner, "let") || keyword(this.scanner, "const")) {
             const value = this.local(depth);
             return value !== null && this.terminated(value, mark, "Local");
@@ -436,7 +418,7 @@ class Body {
     }
 
     private asked(this: mut<Body>, depth: uint32): boolean {
-        const absent = keyword(this.scanner, "null") || keyword(this.scanner, "undefined");
+        const absent = keyword(this.scanner, "null");
         if (!absent && !beginsTest(this.scanner)) return this.expression(depth);
         if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) return false;
         if (!absent) return readTest(this.scanner, this.events, this.reports, depth);
@@ -499,7 +481,7 @@ class Body {
         if (token.same(tokenRBrace) || token.same(tokenEnd) || keyword(this.scanner, "else")) {
             return failure(this.scanner, this.reports, "Statement", production);
         }
-        if (keyword(this.scanner, "let") || keyword(this.scanner, "const") || usingDeclaration(this.scanner)) {
+        if (keyword(this.scanner, "let") || keyword(this.scanner, "const")) {
             return failure(this.scanner, this.reports, "LBrace", production);
         }
         return this.statement(depth);
@@ -549,6 +531,13 @@ class Body {
 export function readBlock(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     let body = new Body(scanner, events, reports);
     return body.block(0);
+}
+
+export function readDirective(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+    let frames = new Frames(0);
+    frames.directive = true;
+    if (!readExpression(scanner, events, frames, readValue, reports)) return false;
+    return rowCount(frames.rows) === 0 || failure(scanner, reports, "Attribute", "Declaration");
 }
 
 export function readValue(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, depth: uint32): boolean {

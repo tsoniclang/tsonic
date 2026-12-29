@@ -1,3 +1,4 @@
+import { cloneOf, MachineTarget } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Leave, ReturnExit } from "../../core/operations/control.js";
@@ -67,7 +68,7 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
     give(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, operation: OperationId, reports: mut<Reports>): boolean { return true; }
 
     leave(this: mut<Calls>, facts: Facts<Slot, NoFact>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
-        if (scope.same(rootScope())) this.escapes.leave(edge, this.recording.failedEnd, this.recording.closing, this.recording.point);
+        if (scope.same(rootScope())) this.escapes.leave(edge, this.recording.failedEnd, this.recording.closing, this.recording.point, null);
         return true;
     }
 
@@ -127,7 +128,7 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
     if (changes || uncertain(course, owning(course.body))) {
         let fallible = new Fallible(course, suppliers);
         if (changes || fallible.any) {
-            let rule = new Ownership(course, fallible, conditions, fillers);
+            let rule = new Ownership(course, fallible, conditions, fillers, null);
             let walk = new Forward<Subject, State>(course.body, conditions, predecessors);
             rule.begin(walk.facts);
             if (!walk.run(course, rule, reports)) return null;
@@ -146,7 +147,8 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
 export function link(summaries: mut<Summaries>, id: BodyId, body: Body, evidence: Evidence): void {
     for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
         const row = body.rows.operations.at(new Id<OperationRow>(position)).operation;
-        const callee = is<Call>(row) ? bodyOfTarget(row.target) : null;
+        if (!is<Call>(row)) continue;
+        const callee = is<MachineTarget>(row.target) ? cloneOf(row.target.operation) : bodyOfTarget(row.target);
         if (callee !== null) summaries.relies(id, callee);
     }
     releases(summaries, id, owning(body), evidence);

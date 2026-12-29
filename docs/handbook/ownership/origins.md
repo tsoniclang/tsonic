@@ -56,6 +56,27 @@ export function prices(): string {
 
 Both inputs remain exclusively borrowed until the last use of `selected`. The compiler cannot release one just because you know which is smaller.
 
+## Return a value with no loans
+
+A logger can take a name and return a function that needs nothing from
+the caller. Write `never` as the source to promise that the result holds
+no loan, including in its captures.
+
+```ts {file="log.ts" call='message()' gives='"ready"'}
+function log(name: string): origins<() => string, never> {
+    return () => "ready";
+}
+
+export function message(): string {
+    const read = log("worker");
+    return read();
+}
+```
+
+The same promise on a field applies to its initial value and every
+later assignment. A borrowed value always has a source, so `never`
+cannot be the source of `borrow` or `mut`.
+
 ## Keep every promise
 
 A signature naming only the first input must return a place from the first input on every path.

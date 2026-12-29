@@ -31,7 +31,7 @@ import { Expecting, ListParts, UnpackingList } from "../rows/statements.js";
 
 function written(context: Context, rows: mut<TypedRows>, node: NodeId, position: uint32): ExpressionId {
     const type = context.headers.types().existingPrimitive(kindUInt32);
-    return rows.expression(node, type, Scalar.number(domainUInt32, new NumericBits(0, position)));
+    return rows.expression(node, type, Scalar.number(domainUInt32, new NumericBits(0, 0, 0, position)));
 }
 
 // Whether there is an element at the position.
@@ -44,7 +44,7 @@ function exists(context: Context, rows: mut<TypedRows>, node: NodeId, position: 
 function fallback(context: Context, rows: TypedRows, node: NodeId, present: ExpressionId): Request {
     const item = context.bindings.syntax().production(node);
     if (!is<Part>(item) || item.other === null) throw new Error("Expected a default");
-    return new Request(item.other.of(node), rows.expressions.at(present).type, false, false);
+    return new Request(item.other.of(node), rows.expressions.at(present).type, false);
 }
 
 // A part of a pattern of positions on a place.
@@ -95,7 +95,7 @@ export class PlacePart implements ImplicitlyCopyable {
             const refined = refine(context, rows, element, reports);
             return noteFunction(context, rows, refined);
         }
-        const offer = offered(context.headers.types(), source.type, "count");
+        const offer = offered(context.headers.types(), source.type, "len");
         if (offer === null) throw new Error("A list without a count");
         const type = context.headers.types().argument(source.type, 0);
         const access = new Rights(source.node, ownedPassing, rights(context, rows, source).writable, false);

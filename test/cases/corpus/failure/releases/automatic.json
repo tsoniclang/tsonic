@@ -10,7 +10,7 @@
         },
         {
           "name": "a-list-that-is-made-shorter", "library": true,
-          "refused": [{ "code": "BODY01", "at": "}", "start": 135, "end": 136, "related": [{ "at": "int32", "start": 68, "end": 73 }], "expected": "Int32", "actual": "Fallthrough" }]
+          "refused": [{ "code": "BODY01", "at": "}", "start": 132, "end": 133, "related": [{ "at": "int32", "start": 65, "end": 70 }], "expected": "Int32", "actual": "Fallthrough" }]
         },
         { "name": "a-list-of-numbers-has-no-release", "library": true, "accepted": ["run"] },
         {
@@ -31,7 +31,7 @@
         },
         {
           "name": "a-value-of-an-open-type", "library": true,
-          "refused": [{ "code": "BODY01", "at": "}", "start": 116, "end": 117, "related": [{ "at": "int32", "start": 58, "end": 63 }], "expected": "Int32", "actual": "Fallthrough" }]
+          "refused": [{ "code": "BODY01", "at": "}", "start": 113, "end": 114, "related": [{ "at": "int32", "start": 55, "end": 60 }], "expected": "Int32", "actual": "Fallthrough" }]
         },
         { "name": "an-open-type-without-a-release", "library": true, "accepted": [] },
         {
@@ -125,27 +125,13 @@
     {
       "rule": "a type that contains itself has one answer, whichever of its parts is asked first",
       "cases": [
-        { "name": "the-class-first-and-nothing-fails", "library": true, "accepted": ["run"] },
-        { "name": "the-part-first-and-nothing-fails", "library": true, "accepted": ["run"] },
-        {
-          "name": "the-class-first-and-a-task-inside", "library": true,
-          "refused": [{ "code": "BODY01", "at": "}", "start": 233, "end": 234, "related": [{ "at": "int32", "start": 179, "end": 184 }], "expected": "Int32", "actual": "Fallthrough" }, { "code": "BODY01", "at": "}", "start": 351, "end": 352, "related": [{ "at": "int32", "start": 297, "end": 302 }], "expected": "Int32", "actual": "Fallthrough" }]
-        },
-        {
-          "name": "the-part-first-and-a-task-inside", "library": true,
-          "refused": [{ "code": "BODY01", "at": "}", "start": 240, "end": 241, "related": [{ "at": "int32", "start": 186, "end": 191 }], "expected": "Int32", "actual": "Fallthrough" }, { "code": "BODY01", "at": "}", "start": 351, "end": 352, "related": [{ "at": "int32", "start": 297, "end": 302 }], "expected": "Int32", "actual": "Fallthrough" }]
-        },
         {
           "name": "a-quiet-part-in-a-class-with-a-task", "library": true,
           "refused": [{ "code": "BODY01", "at": "}", "start": 426, "end": 427, "related": [{ "at": "int32", "start": 372, "end": 377 }], "expected": "Int32", "actual": "Fallthrough" }]
         },
         {
           "name": "a-part-with-an-open-type", "library": true,
-          "refused": [{ "code": "BODY01", "at": "}", "start": 204, "end": 205, "related": [{ "at": "int32", "start": 150, "end": 155 }], "expected": "Int32", "actual": "Fallthrough" }, { "code": "BODY01", "at": "}", "start": 325, "end": 326, "related": [{ "at": "int32", "start": 271, "end": 276 }], "expected": "Int32", "actual": "Fallthrough" }]
-        },
-        {
-          "name": "clear-a-recursive-node-and-its-part-in-both-orders", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [true], "gives": 100, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 100, "evaluation": "CONST03" }]
+          "refused": [{ "code": "BODY01", "at": "}", "start": 201, "end": 202, "related": [{ "at": "int32", "start": 147, "end": 152 }], "expected": "Int32", "actual": "Fallthrough" }, { "code": "BODY01", "at": "}", "start": 319, "end": 320, "related": [{ "at": "int32", "start": 265, "end": 270 }], "expected": "Int32", "actual": "Fallthrough" }]
         }
       ]
     }

@@ -2,7 +2,7 @@
 
 Generate Mojo from Tsonic source. Use Node 26.13.1 or later in the 26 series on Linux x64 with glibc 2.38 or later, or macOS 13.5 or later on Apple silicon. Keep optional dependencies enabled so npm can select the native compiler.
 
-Prepare a Pixi workspace with Mojo 1.3.0 first. Compile the generated source with the command printed by the build. Install `@tsonic/node-mojo` or `@tsonic/globals-mojo` for the corresponding imports. GPU execution is unavailable on macOS.
+Prepare a Pixi workspace with Mojo 1.3.0 first. Compile the generated source with the command printed by the build. Install `@tsonic/node-native` or `@tsonic/globals-native` for the corresponding imports. GPU execution is unavailable on macOS.
 
 ```sh
 npm install --save-dev tsonic @tsonic/mojo

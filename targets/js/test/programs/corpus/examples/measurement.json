@@ -1,0 +1,49 @@
+{
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "measurement.ts": "function measurement(value: int32, normalized: boolean): int32 | float64 {\n    if (normalized) return float64(value) / 100.0;\n    return value;\n}\n\nfunction clamp(value: mut<int32>): void {\n    if (value < 0) value = 0;\n    if (value > 100) value = 100;\n}\n\nfunction toPercent(value: int32 | float64): float64 {\n    if (is<int32>(value)) return float64(value);\n    return value * 100.0;\n}\n\nexport function percent(value: int32, normalized: boolean): float64 {\n    let reading = measurement(value, normalized);\n    if (is<int32>(reading)) clamp(reading);\n    return toPercent(reading);\n}\n",
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { percent } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    assert.equal(percent(143, false), 100);\n    assert.equal(percent(-3, false), 0);\n    assert.equal(percent(42, true), 42);\n\n        ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"measurement.ts\":[\"percent\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "percent",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

@@ -1,3 +1,0 @@
-class Box<T> { items: Map<int32, T>; constructor() { this.items = new Map<int32, T>(); } }
-function store(all: mut<Box<() => int32>[]>, a: owned<Box<() => int32>>): void { all.add(move(a)); }
-export function run(all: mut<Box<() => int32>[]>): void { const n = new Shared<int32>(1); let a = new Box<() => int32>(); a.items.set(1, () => n.value); store(all, move(a)); }

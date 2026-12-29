@@ -1,0 +1,59 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "From a new value the fields move. From a place they are copied if this happens implicitly.",
+      "cases": [
+        {
+          "name": "the-replaced-fields-are-released-at-the-end-of-the-statement",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 453162,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-later-value-throws",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 321,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-class-with-a-hook",
+          "library": true,
+          "refused": [
+            {
+              "code": "PATTERN03",
+              "at": "new R(log, 1)",
+              "start": 404,
+              "end": 417,
+              "related": [
+                {
+                  "at": "end",
+                  "start": 212,
+                  "end": 215
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

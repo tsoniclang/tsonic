@@ -1,0 +1,38 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a part goes directly to its name, and a part without a name is not read",
+      "cases": [
+        {
+          "name": "destructuring-parts",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "sumPoints",
+              "gives": 26
+            },
+            {
+              "call": "values",
+              "with": [
+                [
+                  1,
+                  2,
+                  3
+                ]
+              ],
+              "gives": 9
+            },
+            {
+              "call": "changedPoint",
+              "gives": 6
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -7,30 +7,30 @@
           "name": "their-numbers", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": ["aé😀"], "gives": "97 233 128512 " }, { "call": "run", "with": [""], "gives": "" }]
         },
-        {
+          {
           "name": "continue-and-break", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": ["a b c. d"], "gives": 3 }]
         },
-        {
+          {
           "name": "a-text-that-is-made-for-the-loop", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": ["a"], "gives": 122 }]
         },
-        {
+          {
           "name": "loops-in-each-other", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": ["abca", "ca"], "gives": 3 }]
         },
-        {
+          {
           "name": "the-variable-cannot-change-inside", "library": true,
           "refused": [{ "code": "LOAN02", "at": "text", "start": 70, "end": 74, "related": [{ "at": "text", "start": 64, "end": 68 }] }]
         },
-        {
-          "name": "the-character-is-a-number", "library": true,
-          "refused": [{ "code": "BODY03", "at": "c", "start": 87, "end": 88, "related": [{ "at": "all", "start": 80, "end": 83 }], "expected": "String", "actual": "UInt32" }]
+          {
+          "name": "a-character-is-not-text", "library": true,
+          "refused": [{ "code": "BODY02", "at": "c", "start": 86, "end": 87, "related": [{ "at": "all", "start": 48, "end": 51 }], "expected": "String", "actual": "Char" }]
         },
-        {
+          {
           "name": "the-character-is-a-constant", "library": true,
           "refused": [{ "code": "LOCAL02", "at": "c", "start": 64, "end": 65, "related": [{ "at": "c", "start": 53, "end": 54 }] }]
         },
-        { "name": "in-a-constant", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 128707 }] }
+          { "name": "in-a-constant", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 128707 }] }
       ]
     },
     {
@@ -40,21 +40,38 @@
           "name": "known-characters", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": "97 39 128512 10" }]
         },
-        { "name": "a-constant-of-a-module", "library": true, "refused": [{ "code": "TEXT01", "at": "code", "start": 64, "end": 68 }] },
-        { "name": "two-characters", "library": true, "refused": [{ "code": "TEXT01", "at": "code", "start": 44, "end": 48 }] },
-        { "name": "no-character", "library": true, "refused": [{ "code": "TEXT01", "at": "code", "start": 42, "end": 46 }] },
-        { "name": "a-text-that-is-not-known", "library": true, "refused": [{ "code": "TEXT01", "at": "code", "start": 56, "end": 60 }] },
-        {
-          "name": "a-text-from-a-number", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [128512], "gives": "😀" }, { "call": "run", "with": [55357], "gives": null }, { "call": "run", "with": [1114112], "gives": null }]
-        },
-        {
-          "name": "an-unknown-member-of-the-name", "library": true, "refused": [{ "code": "FIELD04", "at": "make", "start": 46, "end": 50 }]
-        },
-        {
-          "name": "the-name-alone", "library": true,
-          "refused": [{ "code": "BODY05", "at": "string", "start": 39, "end": 45, "expected": "Callable" }]
-        }
+          { "name": "a-constant-of-a-module", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 39 }] },
+          { "name": "two-characters", "library": true, "refused": [{"code": "TEXT01", "at": "\"ab\"", "start": 44, "end": 48}] },
+          { "name": "no-character", "library": true, "refused": [{"code": "TEXT01", "at": "\"\"", "start": 44, "end": 46}] },
+          { "name": "a-text-that-is-not-known", "library": true, "refused": [{ "code": "FIELD04", "at": "code", "start": 56, "end": 60 }] },
+          {
+            "name": "an-unknown-member-of-the-name",
+            "library": true,
+            "refused": [
+              {
+                "code": "BIND04",
+                "at": "string",
+                "start": 39,
+                "end": 45,
+                "spelling": "string",
+                "related": []
+              }
+            ]
+          },
+          {
+            "name": "the-name-alone",
+            "library": true,
+            "refused": [
+              {
+                "code": "BIND04",
+                "at": "string",
+                "start": 39,
+                "end": 45,
+                "spelling": "string",
+                "related": []
+              }
+            ]
+          }
       ]
     }
   ]

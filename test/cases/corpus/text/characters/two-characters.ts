@@ -1,1 +1,1 @@
-export function run(): uint32 { return "ab".code; }
+export function run(): uint32 { return char("ab").code; }

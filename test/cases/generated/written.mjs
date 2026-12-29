@@ -1,3 +1,4 @@
+import { owner } from "../../support/owners.mjs";
 import assert from "node:assert/strict";
 import { readCases } from "../read.mjs";
 import { prepare, runSet } from "./run.mjs";
@@ -6,13 +7,14 @@ import { prepare, runSet } from "./run.mjs";
 import ts from "typescript";
 
 const failing = `
+${owner}
 import { started as beginItems } from "./boundary";
 class HeldItems { items: Sequence<int32>[]; constructor(items: owned<Sequence<int32>[]>) { this.items = move(items); } }
 function* failingItems(): Sequence<int32> { try { yield 1; } finally { throw new Error("released"); } }
 `;
 const integers = new Set(["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "nint", "nuint", "float16", "bfloat16", "float32", "float64"]);
 const scalars = new Set([...integers, "boolean", "string"]);
-const capabilities = new Set(["Movable", "Copyable", "ImplicitlyCopyable", "Sendable", "Shareable"]);
+const capabilities = new Set(["Clone", "Copy", "Send", "Sync"]);
 const wrappers = new Set(["owned", "mut", "borrow"]);
 
 const parse = text => ts.createSourceFile("entry.ts", text, ts.ScriptTarget.Latest, true);
@@ -40,7 +42,7 @@ function value(node, aliases, seed, depth = 0) {
     if (name === null) return null;
     if (integers.has(name)) return String(seed + 1);
     if (name === "Sequence") return "beginItems(failingItems())";
-    if (name === "Shared") return "new Shared<HeldItems>(new HeldItems([beginItems(failingItems())]))";
+    if (name === "Owner") return "new Owner<HeldItems>(new HeldItems([beginItems(failingItems())]))";
     const alias = aliases.get(name);
     if (alias === undefined || node.typeArguments) return null;
     return ts.isClassDeclaration(alias) ? created(alias, inner) : inner(alias);
@@ -76,10 +78,10 @@ function numbersOf(node, aliases) {
 
 // Whether each class that the text of a type names can be copied as the bound asks.
 function copied(type, bound, aliases) {
-    const asked = /\b(ImplicitlyCopyable|Copyable)\b/.exec(bound)?.[1];
+    const asked = /\b(Copy|Clone)\b/.exec(bound)?.[1];
     if (asked === undefined) return true;
     return [...aliases].filter(([name, row]) => ts.isClassDeclaration(row) && new RegExp(`\\b${name}\\b`).test(type)).every(([, row]) =>
-        (row.heritageClauses ?? []).some(clause => clause.types.some(({ expression }) => [asked, "ImplicitlyCopyable"].includes(expression.getText()))));
+        (row.heritageClauses ?? []).some(clause => clause.types.some(({ expression }) => [asked, "Copy"].includes(expression.getText()))));
 }
 
 // Types with what the bound asks for: each of its numeric types, a list, records with more fields, or the classes of the source that name all of its
@@ -89,11 +91,10 @@ function fitting(bound, names, aliases) {
     const parts = (ts.isIntersectionTypeNode(bound) ? [...bound.types] : [bound]).filter(part => !capabilities.has(nameOf(part)));
     const numbers = parts.length === 1 ? numbersOf(parts[0], aliases) : null;
     if (numbers !== null) return numbers;
-    if (parts.length === 1 && nameOf(parts[0]) === "Indexed") return [`${parts[0].typeArguments[0].getText()}[]`];
     const fields = parts.map(part => fieldsOf(part, aliases));
     if (!fields.includes(null)) {
-        const all = fields.flat().join(", "), copied = /\bImplicitlyCopyable\b/.test(bound.getText());
-        return [`{ ${all} }`, `{ ${all}, other: int32 }`, ...copied ? [] : [`{ ${all}, tasks: Shared<HeldItems> }`]];
+        const all = fields.flat().join(", "), copied = /\b(Copy|Clone)\b/.test(bound.getText());
+        return [`{ ${all} }`, `{ ${all}, other: int32 }`, ...copied ? [] : [`{ ${all}, tasks: Owner<HeldItems> }`]];
     }
     const wanted = parts.map(part => part.getText().replace(/\s/g, ""));
     return [...aliases.values()].filter(row => ts.isClassDeclaration(row) && !row.typeParameters).filter(row => {
@@ -135,6 +136,20 @@ function asked(body, names) {
 
 const domain = parameter => /^comptime<(\w+)>$/.exec(parameter.constraint?.getText())?.[1];
 
+// In new T[N]() the empty argument list fixes the only possible count.
+function emptyCounts(body) {
+    const names = new Set();
+    function visit(node) {
+        if (ts.isNewExpression(node) && node.arguments?.length === 0 && ts.isElementAccessExpression(node.expression)) {
+            const count = node.expression.argumentExpression;
+            if (ts.isIdentifier(count)) names.add(count.text);
+        }
+        ts.forEachChild(node, visit);
+    }
+    visit(body);
+    return names;
+}
+
 // Lists of types for the type parameters, or none if nothing is known that has what a bound asks for.
 function choices(declaration, aliases) {
     const names = declaration.typeParameters.map(row => row.name.text), nodes = declaration.typeParameters.map(row => row.constraint);
@@ -142,10 +157,11 @@ function choices(declaration, aliases) {
     const free = bounds.map(bound => bound === "" || bound.split("&").every(row => row.trim() === "" || capabilities.has(row.trim())));
     const own = nodes.map((node, i) => free[i] || fixed[i] ? null : fitting(node, names, aliases));
     if (own.some(row => row?.length === 0) || fixed.some(kind => kind && (!scalars.has(kind) || kind === "string"))) return [];
-    const throwing = bound => bound === "" ? "Sequence<int32>" : /Implicitly|Send|Share/.test(bound) ? null : "Shared<HeldItems>";
+    const throwing = bound => bound === "" ? "Sequence<int32>" : null;
     const shapes = asked(declaration.body, names), plain = ["int32", ...shapes, ...shapes.map(shape => `${shape} | { other: int32 }`)];
-    const constant = (kind, seed) => kind === "boolean" ? String(seed % 2 === 0) : String(seed + 1);
-    const row = (type, seed) => bounds.map((_, i) => fixed[i] ? constant(fixed[i], seed) : own[i] ? own[i][seed % own[i].length] : type);
+    const empty = emptyCounts(declaration.body);
+    const constant = (i, seed) => fixed[i] === "boolean" ? String(seed % 2 === 0) : empty.has(names[i]) ? "0" : String(seed + 1);
+    const row = (type, seed) => bounds.map((_, i) => fixed[i] ? constant(i, seed) : own[i] ? own[i][seed % own[i].length] : type);
     const most = Math.max(plain.length, ...own.map(types => types?.length ?? 0)), lists = [];
     for (let seed = 0; seed < most; seed += 1) lists.push(row(plain[seed % plain.length], seed));
     for (const type of plain) for (let at = 0; at < names.length; at += 1) {
@@ -217,9 +233,8 @@ export function* pairs(text) {
 
 // It runs until somebody stops it.
 const endless = "generics/instances/templates:generic-function-that-loops";
-// Another function of the same name takes the call, or an instance has an array of another length.
+// Another function of the same name takes the call.
 const otherwise = new Set([
-    "arrays/build:only-length-decided-at-specialization-8",
     "functions/overloads/slot-overloads:typed-named-constants-choose-their-1",
     "functions/overloads/slot-overloads:ordinary-string-overload-selected-independently-1",
     "functions/overloads/slot-overloads:ordinary-string-overload-selected-independently-2",
@@ -258,6 +273,11 @@ function* comparisons(compiler, samples, families, counts) {
 export async function writtenComparisons(compiler, options) {
     const families = [], extra = { unavailable: 0, equal: 0, thrown: 0 };
     const { counts, answers } = await runSet(compiler, comparisons(compiler, await readCases(), families, extra), options);
+    if (options?.prepareOnly) {
+        assert.ok(families.length > 375, families.length + " pairs");
+        assert.equal(counts.programs, families.length * 2);
+        return counts;
+    }
     for (const key of families) {
         const [first] = answers.get(key + " generic"), [second] = answers.get(key + " written");
         assert.deepEqual(first, second, key);

@@ -37,7 +37,6 @@
           "name": "no-end", "library": true,
           "refused": [{ "code": "SYN03", "at": ";", "start": 45, "end": 46, "expected": "RBracket", "actual": "Semicolon" }]
         },
-        { "name": "read-directly", "library": true, "accepted": ["run"] },
         { "name": "an-index-on-the-next-line", "library": true, "accepted": ["run"] },
         { "name": "a-statement", "library": true, "accepted": ["run"] },
         { "name": "spread", "library": true, "accepted": ["run"] },

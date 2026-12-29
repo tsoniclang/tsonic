@@ -1,4 +1,4 @@
-function read<T extends ImplicitlyCopyable>(x: T | uint8): T {
+function read<T extends Copy>(x: T | uint8): T {
     if (is<T>(x)) return x;
     throw new Error("byte");
 }

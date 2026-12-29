@@ -6,13 +6,13 @@ spec: ["lld/17-arrays.md", "OWNERSHIP.md"]
 
 ## Take part of a list
 
-Pass the index of the first element to include and the first index to leave out. The indexes in the slice start at zero. The `count` is the number of items in that part.
+Pass the index of the first element to include and the first index to leave out. The indexes in the slice start at zero. The `len()` is the number of items in that part.
 
 ```ts {file="days.ts" call="middle()" gives='"2 days from Tue"'}
 export function middle(): string {
     const days: string[] = ["Mon", "Tue", "Wed", "Thu"];
     const part = days.slice(1, 3);
-    return `${part.count} days from ${part[0]}`;
+    return `${part.len()} days from ${part[0]}`;
 }
 ```
 
@@ -21,7 +21,7 @@ Omit the second index to continue to the end. The last position can equal the co
 ```ts {file="tail.ts" call="[tail(1), tail(3)]" gives="[2, 0]"}
 export function tail(start: uint32): uint32 {
     const days = ["Mon", "Tue", "Wed"];
-    return days.slice(start).count;
+    return days.slice(start).len();
 }
 ```
 
@@ -30,7 +30,7 @@ The end cannot precede the start.
 ```ts {file="range.ts" call="part(2, 1)" throws="The end is before the start"}
 export function part(from: uint32, to: uint32): uint32 {
     const days = ["Mon", "Tue", "Wed"];
-    return days.slice(from, to).count;
+    return days.slice(from, to).len();
 }
 ```
 
@@ -62,14 +62,14 @@ Write `mut<Slice<int32>>` to allow changes. Here the function can set the readin
 
 ```ts {file="reset.ts" call="reset()" gives='"4, 0, 0"'}
 function clear(data: mut<Slice<int32>>): void {
-    for (let i: uint32 = 0; i < data.count; i += 1) {
+    for (let i: uint32 = 0; i < data.len(); i += 1) {
         data[i] = 0;
     }
 }
 
 export function reset(): string {
     let days: int32[] = [4, 8, 3];
-    clear(days.slice(1, days.count));
+    clear(days.slice(1, days.len()));
     return `${days[0]}, ${days[1]}, ${days[2]}`;
 }
 ```
@@ -100,7 +100,7 @@ While a slice for reading is still in use, the list cannot change, grow, shrink 
 export function first(): string {
     let names: string[] = ["Ina", "Sam"];
     const opening = names.slice(0, 1);
-    names.add("Avi");
+    names.push("Avi");
     return opening[0];
 }
 ```
@@ -117,7 +117,7 @@ export function first(): string {
     let names: string[] = ["Ina", "Sam"];
     const opening = names.slice(0, 1);
     const name = opening[0];
-    names.add("Avi");
+    names.push("Avi");
     return name;
 }
 ```
@@ -128,7 +128,7 @@ A slice has no storage of its own. The type `borrow<Slice<string>, lines>` tells
 
 ```ts {file="heading.ts" call="table()" gives='"Tea, Coffee"'}
 function entries(lines: Slice<string>): borrow<Slice<string>, lines> {
-    if (lines.count === 0) { return lines; }
+    if (lines.len() === 0) { return lines; }
     return lines.slice(1);
 }
 
@@ -157,12 +157,12 @@ A driver visits the first and last stops in order, but visits the stops in betwe
 
 ```ts {file="route.ts" call="trip()" gives='"Home, Park, Library, Pier, School"'}
 function reverse(part: mut<Slice<string>>): void {
-    if (part.count === 0) { return; }
+    if (part.len() === 0) { return; }
 
     let first: uint32 = 0;
-    let last = part.count - 1;
+    let last = part.len() - 1;
     while (first < last) {
-        part.exchange(first, last);
+        part.swap(first, last);
         first += 1;
         last -= 1;
     }
@@ -177,7 +177,7 @@ export function trip(): string {
         "School"
     ];
 
-    const end = stops.count - 1;
+    const end = stops.len() - 1;
     reverse(stops.slice(1, end));
 
     return stops.join(", ");

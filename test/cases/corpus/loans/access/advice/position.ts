@@ -1,1 +1,1 @@
-export function f(list: mut<int32[]>): void { list.add(list.pop() ?? 0); }
+export function f(list: mut<int32[]>): void { list.push(list.pop() ?? 0); }

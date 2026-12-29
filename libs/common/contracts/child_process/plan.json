@@ -1,0 +1,29 @@
+{
+    "channelLease": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "plan", "type": "Plan", "mode": "read", "escapes": false}
+        ],
+        "result": "Lease | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Keep the optional worker endpoint open until the child inherits its descriptor.",
+        "demand": "common/src/child_process/system.rust.ts#channelLease"
+    },
+    "request": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "plan", "type": "Plan", "mode": "owned", "escapes": false},
+            {"name": "lease", "type": "Lease | null", "mode": "read", "escapes": false}
+        ],
+        "result": "Request",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Substitute the leased descriptor in the launch request. Keep the lease alive in the caller until start returns.",
+        "demand": "common/src/child_process/system.rust.ts#request"
+    }
+}

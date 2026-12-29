@@ -26,13 +26,13 @@ A list cannot supply a copy. The moving arrow takes ownership at creation, even 
 ```ts {file="list.ts" refused="LOCAL01"}
 export function count(): uint32 {
     const names: string[] = ["Kai", "Jo"];
-    const size = move(() => names.count);
-    return names.count;
+    const size = move(() => names.len());
+    return names.len();
 }
 ```
 
 ```errors
-return names.count;
+return names.len();
        ^ LOCAL01 This binding may be uninitialized or already consumed.
 ```
 
@@ -41,7 +41,7 @@ Ask the new owner for the count. It can read the same list on each call.
 ```ts {file="read.ts" call='count()' gives='4'}
 export function count(): uint32 {
     const names: string[] = ["Kai", "Jo"];
-    const size = move(() => names.count);
+    const size = move(() => names.len());
     return size() + size();
 }
 ```
@@ -55,7 +55,7 @@ type Batch = { tickets: int32[], label: string };
 
 export function print(): string {
     let batch: Batch = { tickets: [4, 5, 6], label: "A" };
-    const size = move(() => batch.tickets.count);
+    const size = move(() => batch.tickets.len());
     batch.tickets = [];
     return batch.label + " " + `${size()}`;
 }
@@ -109,9 +109,28 @@ export function tickets(): string {
 }
 ```
 
+## Give one call to another function
+
+Use `once` from `lang:ownership` when the receiver may call a function
+at most once. This arrow takes the list when you pass it to `run`.
+It can then hand the whole list to `send`.
+
+```ts {file="once.ts" call="postOnce()" gives="2"}
+function send(items: owned<string[]>): uint32 { return items.len(); }
+function run(job: owned<once<() => uint32>>): uint32 { return job(); }
+
+export function postOnce(): uint32 {
+    let items: string[] = ["A", "B"];
+    return run(() => send(move(items)));
+}
+```
+
+Calling `job` a second time is a use after move. If `run` returns without
+calling it, the list is released with the function.
+
 ## Leave every capture ready for reuse
 
-The caller might invoke an arrow again. It cannot move a capture out and leave its place empty, even if this particular caller invokes it once.
+The caller might invoke a repeatable arrow again. It cannot move a capture out and leave its place empty, even if this particular caller invokes it once.
 
 ```ts {file="empty.ts" refused="ARROW02"}
 function send(items: owned<string[]>): void {}
@@ -131,11 +150,13 @@ let run = move((): void => { send(move(items)); });
 Use `replace` to leave the capture initialized on every exit, including failure.
 
 ```ts {file="again.ts" call='post()' gives='"2 then 0"'}
+import { replace } from "common:ownership";
+
 export function post(): string {
     let items: string[] = ["A", "B"];
     let run = move((): uint32 => {
         const sent = replace(items, []);
-        return sent.count;
+        return sent.len();
     });
     return `${run()} then ${run()}`;
 }
@@ -146,11 +167,13 @@ export function post(): string {
 A reporting function borrows the items for each print run. The arrow takes the items field and temporarily exchanges its contents for an empty list. The caller fills the original field with a new list. A `finally` block puts them back before the next call, even when the printer fails.
 
 ```ts {file="retry.ts" call='retry()' gives='2'}
+import { replace } from "common:ownership";
+
 type Tray = { items: string[] };
 
 function print(items: string[], online: boolean): uint32 {
     if (!online) { throw new Error("Offline"); }
-    return items.count;
+    return items.len();
 }
 
 export function retry(): uint32 {

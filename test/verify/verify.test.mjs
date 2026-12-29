@@ -13,7 +13,7 @@ test("each read of an unset name is a finding, and its value stays without one",
     const body = {
         slots: [local, temporary, temporary, temporary, local, temporary],
         operations: [
-            { kind: "copy", to: 1, from: 0 }, { kind: "copy", to: 2, from: 0 }, { kind: "sum", to: 3, left: 1, right: 2 },
+            { kind: "copy", to: 1, from: 0 }, { kind: "copy", to: 2, from: 0 }, { kind: "arithmetic", to: 3, left: 1, right: 2 },
             { kind: "write", to: 4, value: 3 }, { kind: "copy", to: 5, from: 0 },
         ],
     };
@@ -102,7 +102,7 @@ test("each edge out of a scope has one exit, from inside out", () => {
     const body = {
         slots: [input, { kind: "temporary", scope: 2 }], scopes: 3, loops: 1,
         operations: [{ kind: "loop", mark: 0, step: [], body: [{ kind: "scope", mark: 1, body: [{ kind: "scope", mark: 2, body: [
-            { kind: "sum", to: 1, left: 0, right: 0, checked: true }, { kind: "break", mark: 0 },
+            { kind: "arithmetic", to: 1, left: 0, right: 0, divide: true }, { kind: "break", mark: 0 },
         ] }] }] }],
     };
     assert.deepEqual(check(body).exits, ["0 0 failed", "0 5 left", "1 0 failed", "1 1 left", "2 0 failed", "2 1 left"]);

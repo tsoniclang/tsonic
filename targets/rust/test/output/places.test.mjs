@@ -1,0 +1,587 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { checkClient, emit } from "./source.mjs";
+
+function example(source) {
+    const { project, diagnostic } = emit(source);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    return { project, body };
+}
+
+test("an update reads the old scalar before the right side and installs only on success", () => {
+    const { project, body } = example(`
+        function right(fail: boolean): int32 {
+            if (fail) throw new Error("failed");
+            return 3;
+        }
+        export function sum(bad: boolean): int32 {
+            let n: int32 = 7;
+            try { n += right(bad); } catch (e) { return n; }
+            return n;
+        }`);
+    assert.doesNotMatch(body, /&raw|unsafe \{/);
+    assert.match(body, /(\w+) = (\w+);[\s\S]*crate::\w+::\w+\([\s\S]*\2 = \(\1\)\.wrapping_add/);
+    checkClient(project, "assert_eq!(library::sum(true), 7); assert_eq!(library::sum(false), 10);");
+});
+
+test("a field update keeps the two accesses on the selected field", () => {
+    const { body, project } = example(`
+        type Pair = { x: int32; y: int32 };
+        function add(a: mut<Pair>, n: int32): void { a.x += n; }
+        export function result(n: int32): int32 {
+            let p: Pair = { x: 7, y: 3 };
+            add(p, n);
+            return p.x + p.y;
+        }`);
+    assert.match(body, /(\(\*\w+\)\.x) = \(\1\)\.wrapping_add\(\w+\)/);
+    assert.doesNotMatch(body, /&raw mut \(\*\w+\)\.x;/);
+    checkClient(project, "assert_eq!(library::result(4), 14);");
+});
+
+test("the two implicit copies reach the synchronous reader as exact sibling references", () => {
+    const { body, project } = example(`
+        type Pair = { x: string; y: string };
+        function same(a: string, b: string): boolean { return a === b; }
+        export function run(x: string, y: string): boolean {
+            let p: Pair = { x, y };
+            return same(p.x, p.y);
+        }`);
+    assert.match(body, /\(&(\w+)\.x, &\1\.y\)/);
+    assert.doesNotMatch(body, /&raw const/);
+    checkClient(project, `
+        let a = Text::literal("a");
+        let b = Text::literal("b");
+        assert!(library::run(&a, &a));
+        assert!(!library::run(&a, &b));`);
+});
+
+test("an immediate text update preserves the granted prefix swap", () => {
+    const { body, project } = example(`
+        export function join(x: string): string {
+            let text = "before";
+            text += x;
+            return text;
+        }`);
+    assert.doesNotMatch(body, /&raw|unsafe \{/);
+    assert.match(body, /words::extend[\s\S]*mem::swap/);
+    checkClient(project, 'assert_eq!(library::join(&Text::literal("!")), Text::literal("before!"));');
+});
+
+test("a scalar update crossing a wait preserves the old value and the failed route", () => {
+    const { body, project } = example(`
+        async function right(fail: boolean): Task<int32> {
+            if (fail) throw new Error("failed");
+            return 3;
+        }
+        export async function sum(bad: boolean): Task<int32> {
+            let n: int32 = 7;
+            try { n += await right(bad); } catch (e) { return n; }
+            return n;
+        }`);
+    assert.doesNotMatch(body, /&raw mut|\*mut i32/);
+    assert.match(body, /(\w+) = (\w+);[\s\S]*\.wait\(\)\.await[\s\S]*\2 = \(\1\)\.wrapping_add/);
+    checkClient(project, `
+        use tsonic_runtime::task::Delivery::Delivered;
+        assert!(matches!(library::sum(true)?.wait().await, Delivered(7)));
+        assert!(matches!(library::sum(false)?.wait().await, Delivered(10)));`);
+});
+
+test("a saved index is checked before entering the right side", () => {
+    const { body, project } = example(`
+        function next(calls: mut<int32>): int32 { calls += 1; return 3; }
+        export function count(i: uint32): int32 {
+            let xs: int32[] = [1, 2];
+            let calls: int32 = 0;
+            try { xs[i] += next(calls); } catch (e) { return calls; }
+            return calls + xs[1];
+        }`);
+    assert.match(body, /slice::check[\s\S]*\[\w+ as usize\]/);
+    assert.doesNotMatch(body, /get_unchecked|\.as_(?:mut_)?ptr\(\)\.add|&raw mut|\*mut i32/);
+    const saved = body.match(/(\w+)\[(\w+) as usize\]/);
+    assert.ok(saved);
+    assert.equal(body.split(saved[0]).length - 1, 2);
+    checkClient(project, "assert_eq!(library::count(2)?, 0); assert_eq!(library::count(1)?, 6);");
+});
+
+test("plain list observations and mutations use Vec methods and preserve absence", () => {
+    const { body, project } = example(`
+        export function result(): uint32 {
+            let xs: int32[] = [1, 2];
+            const first = xs.pop();
+            const left = xs.count;
+            xs.clear();
+            if (first === null || first !== 2 || xs.pop() !== null) return 7;
+            return left + xs.count;
+        }`);
+    assert.match(body, /\.pop\(\)[\s\S]*\.len\(\)[\s\S]*\.clear\(\)/);
+    assert.doesNotMatch(body, /list::(?:pop|length|clear)\(/);
+    checkClient(project, "assert_eq!(library::result(), 1);");
+});
+
+test("text predicates borrow a string or use a literal scalar and count both widths", () => {
+    const { body, project } = example(`
+        export function measure(s: string, word: string): uint32 {
+            if (s.isEmpty || !s.startsWith("λ") || !s.contains(word) || !s.endsWith("😀")) return 0;
+            return s.byteCount + s.characterCount;
+        }`);
+    assert.match(body, /\.contains\(.*\.as_str\(\)/);
+    assert.match(body, /\.chars\(\)\)\.count\(\)/);
+    checkClient(project, `
+        let s = Text::literal("λB😀");
+        assert_eq!(library::measure(&s, &Text::literal("B")), 10);
+        assert_eq!(library::measure(&s, &Text::literal("")), 10);
+        assert_eq!(library::measure(&s, &Text::literal("C")), 0);`);
+});
+
+test("a granted loop guard reads scalar operands in the header and leaves local jumps plain", () => {
+    const { project, body } = example(`
+        export function count(n: int32): int32 {
+            let i: int32 = 0;
+            while (i < n) {
+                i += 1;
+                if (i === 2) continue;
+                if (i === 4) break;
+            }
+            return i;
+        }`);
+    assert.match(body, /while [^\n]*<[^\n]*\{/);
+    assert.doesNotMatch(body, /'outer|'step|u64 as/);
+    assert.match(body, /continue;/);
+    assert.match(body, /break;/);
+    checkClient(project, "assert_eq!(library::count(0), 0); assert_eq!(library::count(6), 4);");
+});
+
+test("a continue reaches its step and a post-test follows the first update", () => {
+    const { project, body } = example(`
+        export function sum(n: int32): int32 {
+            let sum: int32 = 0;
+            for (let i: int32 = 0; i < n; i += 1) {
+                if (i === 2) continue;
+                sum += i;
+            }
+            do { sum += 1; } while (sum < n);
+            return sum;
+        }`);
+    assert.match(body, /while [^\n]*<[^\n]*\{/);
+    assert.match(body, /break 'step\d+;/);
+    assert.match(body, /loop \{[\s\S]*wrapping_add[\s\S]*if !\(/);
+    checkClient(project, "assert_eq!(library::sum(0), 1); assert_eq!(library::sum(5), 9);");
+});
+
+test("failure at a repeated condition reaches its original handler after one update", () => {
+    const { project } = example(`
+        function test(i: int32): boolean {
+            if (i === 1) throw new Error("done");
+            return i === 0;
+        }
+        export function count(): int32 {
+            let i: int32 = 0;
+            try { while (test(i)) { i += 1; } } catch (e) { return i; }
+            return -1;
+        }`);
+    checkClient(project, "assert_eq!(library::count(), 1);");
+});
+
+test("integer literals keep their signed minimum and unsigned maximum without a cast", () => {
+    const { project, body } = example(`
+        export function small(): int8 { return -128; }
+        export function large(): uint32 { return 4294967295; }
+        export function half(): int16 { return -32768; }
+        export function low(): int32 { return -2147483648; }
+        export function wide(): int64 { return -9223372036854775808; }`);
+    assert.doesNotMatch(body, /u64 as/);
+    assert.match(body, /4294967295u32/);
+    assert.match(body, /-9223372036854775808i64/);
+    assert.doesNotMatch(body, /(?:return | = )\(-\d+i(?:8|16|32|64)\)/);
+    checkClient(project, `assert_eq!(library::small(), i8::MIN); assert_eq!(library::large(), u32::MAX);
+        assert_eq!(library::half(), i16::MIN); assert_eq!(library::low(), i32::MIN);`);
+});
+
+test("an unconditional loop keeps the return type of its exits", () => {
+    const { project, body } = example(`
+        export function positive(n: int32): int32 {
+            while (true) { if (n > 0) return n; return 1; }
+        }`);
+    assert.match(body, /loop \{/);
+    assert.doesNotMatch(body, /while true/);
+    checkClient(project, "assert_eq!(library::positive(-1), 1); assert_eq!(library::positive(3), 3);");
+});
+
+test("a checked record of two texts is built and lent without raw storage", () => {
+    const { project, body } = example(`
+        type Pair = { x: string, y: string };
+        function same(x: string, y: string): boolean { return x === y; }
+        export function run(x: string, y: string): boolean {
+            const a: Pair = { x, y };
+            return same(a.x, a.y);
+        }`);
+    assert.match(body, /= crate::tsonic_types::Record_[0-9a-f]{8} \{ x: \w+, y: \w+ \}/);
+    assert.match(body, /&(\w+)\.x, &\1\.y/);
+    assert.doesNotMatch(body, /Space::|unsafe|&raw|\.write\(|\.read\(/);
+    checkClient(project, `let a = Text::literal("a"); let b = Text::literal("b");
+        assert!(library::run(&a, &a)); assert!(!library::run(&a, &b));`);
+});
+
+test("record stores keep source order through failure of the second argument", () => {
+    const { project, body } = example(`
+        type Pair = { x: int32, y: int32 };
+        function mark(log: mut<int32>, v: int32, fail: boolean): int32 {
+            log = log * 10 + v;
+            if (fail) throw new Error("stop");
+            return v;
+        }
+        export function run(bad: boolean): int32 {
+            let log: int32 = 0;
+            try {
+                const p: Pair = { y: mark(log, 2, false), x: mark(log, 1, bad) };
+                return log * 100 + p.x * 10 + p.y;
+            } catch (e) { return log; }
+        }`);
+    assert.match(body, /= crate::tsonic_types::Record_[0-9a-f]{8} \{ y: \w+, x: \w+ \}/);
+    assert.doesNotMatch(body, /Space::|\.write\(|\.read\(|\.(?:x|y) = /);
+    checkClient(project, "assert_eq!(library::run(false), 2112); assert_eq!(library::run(true), 21);");
+});
+
+test("an empty reference retains its identity beside a plain unit value", () => {
+    const { project } = example(`
+        @reference class Cell { constructor() {} }
+        class Unit { constructor() {} }
+        export function run(): boolean {
+            const a = new Cell();
+            const b = new Cell();
+            const u = new Unit();
+            return a === a && a !== b;
+        }`);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /pub struct Unit;/);
+    assert.match(text, /pub\(crate\) empty: u8/);
+    checkClient(project, "assert!(library::run());");
+});
+
+test("a complete fixed pair binds both values in a single array pattern", () => {
+    const { project, body } = example(`
+        export function run(x: int32): int32 {
+            const pair: int32[2] = [x, 2];
+            const [a, b] = move(pair);
+            return a * 10 + b;
+        }`);
+    assert.match(body, /let \[(?:mut )?\w+, (?:mut )?\w+\] = \w+;/);
+    assert.doesNotMatch(body, /items\.next|into_iter|drop\(items\)/);
+    checkClient(project, "assert_eq!(library::run(4), 42);");
+});
+
+test("a fully consumed record moves both layout fields in one pattern", () => {
+    const { project, body } = example(`
+        type Pair = { x: int32, y: int32 };
+        export function run(n: int32): int32 {
+            const pair: Pair = { x: n, y: 2 };
+            const { x, y } = move(pair);
+            return x * 10 + y;
+        }`);
+    assert.match(body, /let crate::tsonic_types::Record_[0-9a-f]{8} \{ x: (?:mut )?\w+, y: (?:mut )?\w+/);
+    assert.doesNotMatch(body, /source\.field/);
+    checkClient(project, "assert_eq!(library::run(4), 42);");
+});
+
+test("a fixed gap and short dynamic list retain their separate destinations", () => {
+    const { project, body } = example(`
+        export function gap(n: int32): int32 {
+            const triple: int32[3] = [n, 9, 2];
+            const [a, , b] = move(triple);
+            return a * 10 + b;
+        }
+        export function rest(values: owned<int32[]>): int32[] {
+            const [first, , third, ...tail] = move(values);
+            if (third === 0) return [0];
+            return move(tail);
+        }`);
+    assert.match(body, /items\.next\(\)/);
+    checkClient(project, `assert_eq!(library::gap(4), 42);
+        assert_eq!(library::rest(vec![1]).unwrap_err().place(), "main.ts:8:29");
+        assert_eq!(library::rest(vec![1, 2, 3, 4, 5])?, vec![4, 5]);`);
+});
+
+test("checked fixed and empty arrays preserve ordinary subscript places through fields", () => {
+    const { body } = example(`
+        type Pair = { first: int32, second: int32 };
+        export function fixed(i: uint32): int32 {
+            let xs: Pair[2] = [{ first: 2, second: 9 }, { first: 4, second: 8 }];
+            xs[i].first = 7;
+            return xs[1].first;
+        }
+        export function empty(xs: int32[0], i: uint32): int32 { return xs[i]; }`);
+    assert.match(body, / as usize\]\.first/);
+    assert.match(body, /slice::check/);
+    assert.doesNotMatch(body, /get_unchecked|\.cast::<|\.add\(/);
+});
+
+test("acknowledged writes to lists, arrays and slices keep their address and restore checks under --test", () => {
+    for (const type of ["int32[]", "int32[4]", "Slice<int32>"]) {
+        const source = `export function set(a: mut<${type}>, i: uint32): void {
+            unsafe(() => (a[i] = 3));
+        }`;
+        for (const mode of [false, true]) {
+            const { project, diagnostic } = emit(source, false, mode);
+            assert.equal(diagnostic, null);
+            const text = project.files.map(file => file.text).join("\n");
+            assert.equal(text.match(/slice::check\(/g)?.length ?? 0, Number(mode));
+            assert.equal(text.match(/get_unchecked_mut\(at\)/g)?.length ?? 0, mode ? 0 : 1);
+            assert.equal(text.match(/mod ts0_index_/g)?.length ?? 0, mode ? 0 : 1);
+            const init = type === "int32[]" ? "vec![0; 4]" : "[0; 4]";
+            checkClient(project, `let mut a = ${init};
+        library::set(&mut a, 2)?;
+        ${mode ? 'assert_eq!(library::set(&mut a, 4).unwrap_err().place(), "main.ts:2:27");' : ""}
+        assert_eq!(a, [0, 0, 3, 0]);`);
+        }
+    }
+});
+
+test("a fixed C name isolates the attribute and keeps Rust calls on the implementation", () => {
+    const { body } = example(`
+        attr(cname("score")); export function score(x: int32, y: uint32): int32 {
+            if (y === 0) return 0;
+            return x;
+        }
+        attr(cname("reset_score")); export function reset(): void {}
+        export function useScore(x: int32): int32 { return score(x, 1); }`);
+    assert.equal(body.match(/#\[unsafe\(export_name/g)?.length, 2);
+    const symbol = body.match(/mod ts0_export_f\d+ \{[^}]*export_name = "score"[^}]*pub extern "C" fn entry\(a0: i32, a1: u32\) -> i32 \{ super::(score)\(a0, a1\) \}/);
+    assert.ok(symbol, body);
+    assert.ok(body.includes("pub fn " + symbol[1] + "("));
+    assert.ok(body.includes("crate::main::" + symbol[1] + "("));
+    assert.match(body, /export_name = "reset_score"[^}]*fn entry\(\) -> \(\) \{ super::\w+\(\) \}/);
+    assert.doesNotMatch(body, /unsafe \{|::entry\(/);
+});
+
+test("a scoped loop tail falls through to its step and an outer continue keeps its destination", () => {
+    const { project, body } = example(`
+        export function direct(n: int32): int32 {
+            let sum: int32 = 0;
+            for (let i: int32 = 0; i < n; i += 1) {
+                { sum += i; }
+            }
+            return sum;
+        }
+        export function outer(n: int32): int32 {
+            let sum: int32 = 0;
+            top: for (let i: int32 = 0; i < n; i += 1) {
+                for (let j: int32 = 0; j < n; j += 1) {
+                    if (j === i) continue top;
+                    sum += 1;
+                }
+                sum += 100;
+            }
+            return sum;
+        }`);
+    assert.equal(body.match(/break 'step\d+;/g)?.length, 1, body);
+    assert.doesNotMatch(body, /continue;/);
+    checkClient(project, "assert_eq!(library::direct(4), 6); assert_eq!(library::outer(4), 6);");
+});
+
+test("atomic exchange returns the observed value on either outcome and prepares both operands before the write", () => {
+    const { project, body } = example(`
+        function digit(log: Atomic<int32>, n: int32): int32 {
+            log.store(log.load() * 10 + n);
+            return n;
+        }
+        function fail(): int32 { throw new Error("stop"); }
+        export function update(): int32 {
+            const log = new Atomic<int32>(0);
+            const cell = new Atomic<int32>(1);
+            if (cell.compareExchange(digit(log, 1), digit(log, 2)) !== 1) return -1;
+            if (cell.compareExchange(1, digit(log, 3)) !== 2) return -2;
+            try { cell.compareExchange(2, fail()); } catch (e) { return log.load() * 10 + cell.load(); }
+            return -3;
+        }`);
+    assert.match(body, /\.compare_exchange\([^)]+Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst\)/);
+    assert.doesNotMatch(body, /compare_exchange_weak|tsonic_runtime::atomic/);
+    checkClient(project, "assert_eq!(library::update(), 1232);");
+});
+
+test("atomic cells use std booleans and the exact signed and unsigned widths", () => {
+    const types = ["boolean", ...[8, 16, 32, 64].flatMap(n => ["int" + n, "uint" + n])];
+    const { project, body } = example(types.map((type, i) => `
+        export function change${i}(before: ${type}, after: ${type}): ${type} {
+            const cell = new Atomic<${type}>(before);
+            cell.compareExchange(before, after);
+            return cell.load();
+        }`).join("\n"));
+    for (const width of ["Bool", "I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64"]) {
+        assert.ok(body.includes("std::sync::atomic::Atomic" + width + "::new("), body);
+    }
+    checkClient(project, types.map((type, i) => type === "boolean" ? "assert!(library::change0(false, true));" :
+        `assert_eq!(library::change${i}(0, 1), 1);`).join("\n"));
+});
+
+test("two retained sibling references update their own fields without borrowing the entire owner", () => {
+    const { project, body } = example(`
+        type Pair = { x: int32, y: int32 };
+        function both(a: mut<Pair>): int32 {
+            let p: mut<int32> = a.x;
+            let q: mut<int32> = a.y;
+            p += 3;
+            q += 1;
+            return a.x + a.y;
+        }
+        export function siblings(): int32 {
+            let a: Pair = { x: 1, y: 2 };
+            const n = both(a);
+            return n * 100 + a.x * 10 + a.y;
+        }
+        export function local(x: int32): int32 {
+            let n: int32 = x;
+            let p: mut<int32> = n;
+            p = 5;
+            return n;
+        }`);
+    assert.match(body, /&mut .*\.x/);
+    assert.match(body, /&mut .*\.y/);
+    assert.doesNotMatch(body, /&raw|\*mut |unsafe \{/);
+    checkClient(project, "assert_eq!(library::siblings(), 743); assert_eq!(library::local(3), 5);");
+});
+
+test("ordered tests use one match and run a failing suffix only on a miss", () => {
+    const { body, project } = example(`
+        function later(x: int32): int32 {
+            if (x !== 3) throw new Error("late");
+            return x;
+        }
+        export function select(x: int32): int32 {
+            let n: int32 = 0;
+            if (x === 1) n = 7;
+            else if (2 === x) n = 8;
+            else if (later(x) === 3) n = 9;
+            return n + 1;
+        }`);
+    assert.match(body, /match \w+ \{\s*1i32 =>[\s\S]*2i32 =>[\s\S]*_ =>[\s\S]*crate::/);
+    assert.doesNotMatch(body, /== [12]i32/);
+    assert.doesNotMatch(body.split("pub fn ")[1], /let mut \w+: bool;/);
+    assert.match(body, /_ =>[\s\S]*if \w+ == 3i32/);
+    checkClient(project, `
+        assert_eq!(library::select(1).unwrap(), 8);
+        assert_eq!(library::select(2).unwrap(), 9);
+        assert_eq!(library::select(3).unwrap(), 10);
+        assert!(library::select(4).is_err());`);
+});
+
+test("ordered tests require distinct keys and one stable place", () => {
+    const { body, project } = example(`
+        export function two(x: int32, y: int32): int32 {
+            if (x === 1) return 1; else if (y === 2) return 2; else return 3;
+        }
+        export function duplicate(x: int32): int32 {
+            if (x === 5) return 1; else if (5 === x) return 2; else return 3;
+        }`);
+    assert.doesNotMatch(body, /match /);
+    checkClient(project, `
+        assert_eq!(library::two(1, 2), 1);
+        assert_eq!(library::two(2, 0), 3);
+        assert_eq!(library::two(0, 2), 2);
+        assert_eq!(library::duplicate(5), 1);
+        assert_eq!(library::duplicate(1), 3);`);
+});
+
+test("ordered tests match borrowed text, booleans and closed tags", () => {
+    const { body, project } = example(`
+        export function text(x: string): int32 {
+            if (x === "a") return 1; else if ("b" === x) return 2; else return 3;
+        }
+        export function signed(x: int32): int32 {
+            switch (x) { case -2: return 4; case 2: return 5; default: return 6; }
+        }
+        export function truth(x: boolean): int32 {
+            if (x === true) return 4; else if (x === false) return 5; else return 6;
+        }
+        function tags(x: string | int32 | boolean): int32 {
+            if (is<string>(x)) return 7; else if (is<int32>(x)) return 8; else return 9;
+        }
+        export function select(): int32 { return tags("hello") + tags(1) + tags(false); }`);
+    assert.match(body, /match .*\.as_str\(\) \{\s*"a" =>[\s\S]*"b" =>/);
+    assert.match(body, /match .* \{\s*true =>[\s\S]*false =>/);
+    assert.match(body, /match &.* \{\s*.*\(_\) =>/);
+    checkClient(project, `
+        assert_eq!(library::text(&Text::literal("b")), 2);
+        assert_eq!(library::text(&Text::literal("c")), 3);
+        assert_eq!(library::signed(-2), 4);
+        assert_eq!(library::truth(true), 4);
+        assert_eq!(library::truth(false), 5);
+        assert_eq!(library::select(), 24);`);
+});
+
+test("ordered tests keep a thousand integer and text cases flat", () => {
+    const cases = key => Array.from({ length: 1000 }, (_, i) => `case ${key(i)}: return ${i};`).join("\n");
+    const { body, project } = example(`
+        export function integer(x: int32): int32 {
+            switch (x) { ${cases(i => i)} default: return 1000; }
+        }
+        export function text(x: string): int32 {
+            switch (x) { ${cases(i => '"' + i + '"')} default: return 1000; }
+        }`);
+    assert.equal(body.match(/\bmatch /g)?.length, 2);
+    assert.equal(body.match(/ => /g)?.length, 2002);
+    checkClient(project, `
+        assert_eq!(library::integer(999), 999);
+        assert_eq!(library::integer(-1), 1000);
+        assert_eq!(library::text(&Text::literal("981")), 981);
+        assert_eq!(library::text(&Text::literal("-")), 1000);`);
+});
+
+test("fixed mutable arguments share one checked split per array in source order", () => {
+    const { body } = example(`
+        function change(a: mut<int32>, b: mut<int32>, c: mut<int32>, d: mut<int32>): void {
+            a += b;
+            c += d;
+        }
+        export function update(x: mut<int32[3]>, y: mut<int32[3]>): void {
+            change(x[2], y[1], x[0], y[2]);
+        }
+        export function separate(x: mut<int32[3]>, y: mut<int32[3]>): void {
+            functionPair(x[1], y[1]);
+        }
+        function functionPair(a: mut<int32>, b: mut<int32>): void { a += b; }
+    `);
+    assert.equal(body.match(/\.get_disjoint_mut\(/g)?.length, 2);
+    assert.match(body, /get_disjoint_mut\(\[2usize, 0usize\]\)/);
+    assert.match(body, /get_disjoint_mut\(\[1usize, 2usize\]\)/);
+    assert.doesNotMatch(body, /&raw|\.get_unchecked|unsafe \{/);
+});
+
+test("a checked local loan retains its chosen element when the index changes", () => {
+    const { body } = example(`
+        export function change(xs: mut<int32[]>, i: uint32): void {
+            let at: uint32 = i;
+            let a: mut<int32> = xs[at];
+            at = 0;
+            a += 4;
+        }`);
+    assert.equal(body.match(/slice::check/g)?.length, 1);
+    assert.match(body, /= &mut .+\[\w+ as usize\]/);
+    assert.doesNotMatch(body, /&raw|\*mut i32|unsafe \{/);
+});
+
+test("a failed constructor ends either the installed field or the assembled receiver", () => {
+    const { body } = example(`
+        class Part {
+            value: int32;
+            constructor(n: int32) { this.value = n; }
+            @drop close(this: mut<this>): void { this.value += 1; }
+        }
+        function check(n: int32): int32 { return 12 / n; }
+        class Pair {
+            first: Part;
+            second: int32;
+            constructor(n: int32) {
+                this.first = new Part(n);
+                this.second = check(n);
+                check(n);
+            }
+        }
+        export function read(n: int32): int32 {
+            const pair = new Pair(n);
+            return pair.second;
+        }`);
+    assert.doesNotMatch(body, /tsonic_runtime::Space|&raw (?:mut|const) \(\*/);
+    assert.match(body, /Release::release\(part\d+\)/);
+    assert.match(body, /Release::release\(crate::tsonic_types::Pair \{/);
+});

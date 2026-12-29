@@ -1,7 +1,9 @@
-interface Go { go(): void; }
-function make(): Go { while (true) {} }
-function held(): int32 { const g = make(); return 1; }
-function send<T extends Sendable>(t: T): void {}
+import { FunctionAst, TypeAst, TypeReference } from "foreign";
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }));
+declare function tied(): void;
+function held(): int32 { tied(); return 1; }
+function send<T extends Send>(t: T): void {}
 class Box<T> {
     value: T;
     constructor(value: owned<T>) { this.value = move(value); }

@@ -1,1 +1,1 @@
-export function run(from: uint32): uint32 { const list: int32[] = [1, 2]; return list.slice(from).count; }
+export function run(from: uint32): uint32 { const list: int32[] = [1, 2]; return list.slice(from).len(); }

@@ -9,7 +9,7 @@ import { type borrow, Error, move, type mut, type uint32 } from "../../platform/
 import { appendRow, createList, type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
-import { noArguments, type TypeId, type TypeRange } from "../../types/rows/type-rows.js";
+import { noArguments, type TypeId } from "../../types/rows/type-rows.js";
 
 // The functions of an interface in the order of their declaration. Nothing else is declared inside.
 export function requirements(bindings: Bindings, owner: DeclarationId): IdList<Declaration> {
@@ -27,13 +27,6 @@ export function slotOf(bindings: Bindings, member: DeclarationId): uint32 {
     return member.position - owner.position - 1;
 }
 
-// What runs for a function of an interface. A method belongs to the class. A function in the source of the language has the
-// arguments of the type, such as the `int32` of `int32[]`, as its own.
-export function supplier(bindings: Bindings, headers: Headers, method: DeclarationId, concrete: TypeId, own: TypeRange): InstanceKey {
-    if (bindings.parent(method) !== null) return new InstanceKey(method, concrete, own, null);
-    return new InstanceKey(method, null, headers.types().actuals(concrete), null);
-}
-
 // The functions that a claim supplies. A value of an interface has no generic function.
 export function implementations(bindings: Bindings, headers: Headers, key: DeliveryKey, claim: NodeId): List<InstanceKey> {
     const members = requirements(bindings, headers.types().nominalOwner(key.seen));
@@ -41,7 +34,7 @@ export function implementations(bindings: Bindings, headers: Headers, key: Deliv
     for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
         const method = headers.implementation(claim, members.at(slot));
         if (method === null) throw new Error("Unproved interface member");
-        appendRow(found, supplier(bindings, headers, method, key.concrete, noArguments));
+        appendRow(found, new InstanceKey(method, key.concrete, noArguments, null));
     }
     return move(found);
 }

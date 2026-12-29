@@ -11,7 +11,7 @@ import { Reports } from "../../../src/diagnostics/reports.js";
 import { addModule, addRoot, createProject, limitAnalysis, limitEvaluation, limitSource } from "../../../src/index.js";
 import { arrowsOf, lower } from "../../../src/lowering/statements/lower.js";
 import { Closure } from "../../../src/names/bindings/closure.js";
-import { type Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
+import { Bindings, bindProject } from "../../../src/names/resolution/scopes.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../../src/platform/core.js";
 import { popRow, rowCount } from "../../../src/platform/list.js";
 import type { InputBytes } from "../../../src/platform/input.js";
@@ -137,7 +137,7 @@ function bindInput(progress: owned<Progress>): Input {
         progress.collection.admitted.paths, closure, move(items), reports);
     if (syntax === null) throw new Error("Discovery failed");
     const bindings = bindProject(move(syntax), closure, reports);
-    if (bindings === null) throw new Error("Binding failed");
+    if (!is<Bindings>(bindings)) throw new Error("Binding failed");
     return new Input(move(bindings), move(reports));
 }
 

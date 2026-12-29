@@ -22,7 +22,6 @@
         { "name": "static-nested-application", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 10 }] },
         { "name": "static-arrow", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
         { "name": "static-in-loop", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },
-        { "name": "static-index", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
         { "name": "static-guard-inside", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "static-open-call-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
         { "name": "static-open-inline-array", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
@@ -36,8 +35,7 @@
         { "name": "static-module-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "static-early-width", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         { "name": "static-early-local", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
-        { "name": "static-open-param-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
-        { "name": "static-open-skipped-parameter", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }
+        { "name": "static-open-param-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] }
       ]
     },
     {
@@ -60,16 +58,8 @@
       "rule": "A required size rejects run-time dependencies, invalid conversions, moves and faults at their source.",
       "cases": [
         {
-          "name": "static-guard-outside", "library": true,
-          "refused": [{ "code": "CONST04", "at": "f<0>()", "start": 231, "end": 237, "actual": "Overflow", "reason": "The result does not fit the type", "related": [{ "at": "checked(N - 1)", "start": 94, "end": 108 }, { "at": "N - 1", "start": 102, "end": 107 }] }]
-        },
-        {
           "name": "static-opaque-distinct", "library": true,
           "refused": [{ "code": "BODY02", "at": "new int32[y]()", "start": 105, "end": 119, "expected": "Array", "actual": "Array", "expectedSource": "int32[local constant]", "actualSource": "int32[local constant]", "related": [{ "at": "int32[x]", "start": 94, "end": 102 }] }]
-        },
-        {
-          "name": "static-overflow", "library": true,
-          "refused": [{ "code": "CONST04", "at": "f<2147483648>()", "start": 210, "end": 225, "actual": "Overflow", "reason": "The result does not fit the type", "related": [{ "at": "width", "start": 159, "end": 164 }, { "at": "const width = checked(N * 2);", "start": 117, "end": 146 }, { "at": "N * 2", "start": 139, "end": 144 }] }]
         },
         {
           "name": "static-negative", "library": true,

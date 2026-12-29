@@ -44,7 +44,7 @@ The folder in which the command runs is the package. No other folder can be name
 | --- | --- | --- | --- |
 | `main` | the module `main` | yes | yes |
 | no `main`, and functions for callers in the language of the platform, in the settings of the target | the modules of these functions | yes | yes |
-| neither: a library for Tsonic | every module that exists for the target | yes, with everything that the frontend and the descriptions can say. `emit` is not called, because there is nothing that starts. What only `emit` finds, such as a missing native file, is found in an application that uses the library. | refused. Such a library is installed with its sources. |
+| neither: a library for Tsonic | every module that exists for the target | yes, with everything that the frontend and the descriptions can say. `emit` is not called, because there is nothing that starts. What only `emit` finds, such as an unavailable output representation, is found in an application that uses the library. | refused. Such a library is installed with its sources. |
 
 ## 2. Results
 
@@ -62,7 +62,6 @@ If `checkSource` throws or the target reports a compiler defect with `output.fai
     src/main.ts:3:5 BIND04 "x" No value with this name is visible here.
       related src/text.ts:1:1
     tsonic.json:4:17 SET03 output must be a folder inside of the package.
-    src/words.js.ts FILE02 The library is made for several targets and has a file for one of them.
 
 A line begins with the path from the folder of the command, then the line and the column if there is a place. Both count from 1, and a column is a unit of UTF-16 as in the frontend. **Reason:** a message is the same on every platform, and the protocol between editors and compilers counts in UTF-16 by default. Then come the code, the details of the finding and one sentence. A type in the details is written as the source writes it, for example `expected Metres found Feet`, and a token as it stands there. If two types are written alike, a sentence says that they are two. The sentence belongs to the code. If the frontend knows more about the case, its reason follows as a second sentence, which says what to write there. The part that finds the mistake makes the reason from what it has decided, never from the spelling of a name. For the syntax it is the token at a place where the grammar asks for another one. The order is that of the frontend, or that of the places in a file of settings.
 
@@ -74,13 +73,14 @@ For CONST04 the reason after the sentence is the message of the error. Show an e
 
 | Code | Meaning |
 | --- | --- |
-| SET01 | the text of `tsonic.json` or of a rules file has not the form of section 4 |
+| SET01 | the text of `tsonic.json` has not the form of section 4 |
 | SET02 | a field that is not known, or one that is there twice |
 | SET03 | a field that is missing or has a wrong value |
 | FILE01 | the package is not made for this target |
-| FILE02 | a library for several targets has a Tsonic source file for just one of them (P6) |
 | FILE03 | all sources together have more than 64 MiB |
 | FILE04 | the output cannot be written to its place (section 7) |
+| FILE05 | a driver export required by the installed backend cannot be resolved (section 6) |
+| FILE06 | a selected foreign definition cannot be linked from its package (section 6) |
 
 A wrong `tsonic.json` of an installed library has the same codes, with the path of that file.
 
@@ -99,15 +99,16 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
             package.ts          tsonic.json
         package/
             sources.ts          reading files
+            archives.ts         package-local requests and selected inputs
+            objects.ts          object headers and defined symbols
             files.ts            the file of a module
             libraries.ts        finding a name
             metadata.ts         JSON data from a package manager or platform
             npm.ts              direct dependencies in node_modules
         project/
             collect.ts          the rounds
-            question.ts         the names for the target
+            question.ts         the kind of package and the names for the target
             answer.ts           an answer of the target
-            rules.ts            <name>.rules.json
             plan.ts             what is built, and where
         output/
             place.ts            line and column of an offset
@@ -134,15 +135,16 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `settings/paths` | paths with `/`, what stays inside of a folder | files on the disk |
 | `settings/package` | the fields of `tsonic.json`, their defaults, their rules, P1 to P5 | reading files, fields of a target |
 | `package/sources` | reading files, the limit for all sources, FILE03 | the order of the rounds |
-| `package/files` | which file a module has, where its native file is, which module a file is, all modules of a package, FILE02 | library names |
-| `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings, rules, interpretation of fields |
+| `package/archives` | selected package files, real paths, reuse of inspection and symbol ownership | choosing the requested system |
+| `package/objects` | archive members, object format, machine, visibility and external definitions | package location and build inputs |
+| `package/files` | which file a module has, which module a file is, all modules of a package | library names |
+| `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings and interpretation of fields |
 | `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
-| `project/question` | the names that no Tsonic library covers | the answer |
+| `project/question` | the package's library status, open names, members and reached library folders | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
-| `project/rules` | the fields of a rules file, and the calls of the frontend for them | whether a rule fits its declaration |
-| `project/plan` | the folders, the functions for other callers, the place of a native file | whether that file is there |
+| `project/plan` | the folders, the functions for other callers, private driver inputs and the source root of each installation | resolving imports |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
 | `output/messages` | the sentence for each code of the frontend | codes of the command and of targets |
@@ -166,14 +168,14 @@ A library build prints no command.
 
 ## 4. The reader for settings
 
-`tsonic.json` and `<name>.rules.json` have the form of JSON. JSON is absent from the language, `node:` and `js:`. The separate library [`@tsonic/json`](16-our-libraries.md) serves programs. The command needs the place of every field and the exact digits of each number for diagnostics. Its private `settings/read` reads only the form below and has no writer.
+`tsonic.json` has the form of JSON. JSON is absent from the language, `node:` and `js:`. The separate library [`@tsonic/json`](16-our-libraries.md) serves programs. The command needs the place of every field and the exact digits of each number for diagnostics. Its private `settings/read` reads only the form below and has no writer.
 
 | In the text | Value |
 | --- | --- |
 | `"…"` with the escapes of JSON | a text |
 | `true`, `false` | a truth value |
 | `[…]`, `{…}` | a list, an object whose fields keep their order |
-| a number | its digits as a text. Only `project/rules` makes a number of it: the position of an input, and the values that an input can have. In `tsonic.json` no field takes one. |
+| a number | Preserve the digits for reporting. No setting accepts a number. |
 | `null` | SET01. No field takes it. |
 
 - Every value has its start and its end as offsets in UTF-16 units. A field has the place of its name too.
@@ -200,8 +202,9 @@ The target writes the fields of its manifest in order. The helpers in `output/js
 | `name` | required for an installed library, cannot begin like a path, and must have no `reservedLibraryReason` ([part 11](11-interface.md)) |
 | `main` | a path inside of the package that ends in `.ts` and lies in `source`. The path of the file for all targets is written, also if there is only one for the target. |
 | `source`, `output` | a folder inside of the package. `output` is not the package itself, does not contain the sources and does not lie in them. If the package itself is the folder of the sources, `output` lies in it. |
-| `files`, `native`, `output` | only the placeholders that the field allows, each once |
-| `ambient` | a list of names of modules, each once |
+| `files`, `output` | only the placeholders that the field allows, each once |
+| `slash` | [Package literal factory](26-public-contracts.md#package-profile-and-slash-literals). For the owning package call `useSlash(project, instance, specifier, exported, path, moduleSpan, nameSpan)` with a `settingsSpan(start, end)` for each value before discovery. Omit the call for an absent setting. |
+| `autoImport` | an array of distinct module names. Omission means `["lang:defaults"]`. An empty array imports nothing automatically. Reject the old `ambient` setting. |
 | `internal` | a list of modules of the package, each once: the path in `source` without `.ts`. Each of them has a file, for all targets or for one of `targets`. Only a package with a `name` has the field. |
 
 `output` of the target comes before the general `output`. Fields of another target are not looked at (B7).
@@ -213,7 +216,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
     export interface Target {
         name(): string;                                                 // "js"
         program(): string;                                              // "tsonic-js 0.3.0"
-        ending(): string;                                               // of native files: ".mjs"
+        sourceEnding(): string;                                 // explicit source imports, e.g. ".js"
         input(content: owned<uint8[]>): InputBytes;                     // bytes for the frontend
         configure(this: mut<this>, own: mut<Fields>, plan: mut<Plan>): void;
         installed(folder: string, application: boolean): Installed[];
@@ -229,28 +232,59 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 | --- | --- | --- |
 | `configure` | once, after `tsonic.json` is read | It reads the settings of the target. With `plan.entry(module, name)` it names a function for callers in the language of the platform. |
 | `installed` | once for each package that asks for a name | The target calls `package/npm` with the requesting folder and whether it is the project. Each `Installed` contains all paths encountered for the instance, its real folder, and its name and version followed by the project-relative real path when nonempty. The command looks for `tsonic.json`. |
-| `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-csharp` reads installed metadata and restored dependencies here. Inspection of reached native files belongs to `emit` (B8). |
+| `describe` | exactly once, after the last round, also if no name is left. Not after a finding, or if a limit has stopped the compiler. | the rest of the names, section 6, and in the target itself what it has to read for `emit`. `tsonic-csharp` reads installed metadata and restored dependencies here. Read explicitly imported source declarations here as well (B8). |
 | `emit` | once, if the check accepts and the package has an entry | files, findings, and the lines that say what to start next |
 | `setup` | in `new` and `help` | platform commands and project settings, one line per step, without a final newline |
 | `handbook` | in `new` and `help` | the folder of the target in the handbook |
 
+After `configure`, the command decides once whether the package has an entry (section 1). It passes the package's answer to `describe` as the read-only field `Question.library`. This is true exactly when the package has neither `main` nor a function named by the target for platform callers. Only `check` reaches `describe` in that case. Otherwise both commands require emission on success.
+
+An application and a library can both have no open names. The target uses this field to tell whether it needs the prerequisites of emission, without reading the settings again. A library still needs the prerequisites of the names it asks the target to describe.
+
 If a prerequisite for the entire question is missing, `describe` calls `answer.refuse(code, sentence)` once and returns. This works even when there are no imports. The command reports that one finding at `tsonic.json`, ends collection and returns 1. No individual replies are required and no missing names are reported. A missing module on a working platform still gets its own `missing` reply.
 
-`Plan` has the folder of the package, the folder of the output, the entries, each with its logical module, and where the native file of a module is: `plan.native(instance, module)`. The pattern `native` belongs to the command and the ending to the target. Whether the file is there and has the function is a question for `emit`, because only the target can read it.
+`Plan` records the package folder, output folder, entries with their logical modules and the source root of each installation for `output.link`. The collector gives the reader the checked `Use.source` during description. Emit from that answer. Never derive a native filename from a Tsonic module.
+
+**Driver inputs.** Give `plan.driver(wrapper, slot, specifier, exported)` for
+each selected launcher binding of the [writer interface](program/writers.md#entry-and-executor).
+The installation maps each slot to an ordinary module and exported
+declaration under the same package rules as project code. Resolve from
+the installed wrapper. Register each resolved identity once with
+`addDriver(project, slot, instance, module, exported)`, even when two
+slots use one file. Leave the application import map unchanged.
+A replacement installation can supply all slots.
+Do not collect an implicit list of symbols by service. Bind the application
+entry as a checked function argument to the driver wrapper at construction
+and specialize it for the application signature. No library root acquires
+a main function. Demand only reached operations as in part 24.
 
 `Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `uses(path)` for a file that the target has read (section 7), `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. A following `relate(start)` gives the related offset in the same source for that refusal. Report it with the existing related place of the finding. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
 
-**A link to native files.** `output.link(path, instance)` makes a link at `path` to the folder that contains all native files of a package: the part of the pattern `native` before `{path}`, in the folder of the sources. The target names the package and not the folder, so a link cannot lead anywhere else. Nothing can have a path below a link. The link is relative, and the command compares where it leads before the output is replaced. Without links two packages with a module `views/render` could not be told apart by a compiler that looks for modules in folders, as the one for Mojo does: with an include path for each package both would be `views.render`. With the link, the first part of the name is the package, and the files stay in place (B2).
+**A link to native files.** `output.link(path, instance)` makes a relative link at `path` to the real source root of that installation. Resolve the root from the package selected during collection. A target names the instance and cannot choose a different folder. The path beneath the link is the native source's path from this root, including every subfolder. Changing the layout of a target's files never changes the root. Nothing can have a path below a link. The command compares where it leads before the output is replaced. Without links two packages with a module `views/render` could not be told apart by a compiler that looks for modules in folders, as the one for Mojo does: with an include path for each package both would be `views.render`. With the link, the first part of the name is the package, and the files stay in place (B2).
 
 `tsonic build` writes the target files and stops. A target prints the next command as text through `next`. The user invokes the platform tools for setup, restore, compilation, publication and execution. No options are passed through. Keep platform settings in the platform manifest. Only imported type inspection can start `mojo doc`, `cargo metadata` or `rustdoc`.
 
-A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed`, library declarations in `describe` and reached native files in `emit`. A library without entries skips `emit`. [Part 13 B1 and B8](13-modules.md#8-building) govern inspection in both commands.
+A target supplies files, findings and next steps through `Output`. The command alone replaces output, prints and exits. Inspect dependencies in `installed` and all imported declarations in `describe`. Link reached implementations in `emit`. A library without entries skips `emit`. [Part 13 B1 and B8](13-modules.md#8-building) govern inspection in both commands.
 
 - C# reads restored metadata for imports. Local sources and generated sources belong to one user project. A missing or stale imported assembly gives a finding with `dotnet build <project> -c Release` under B8. Missing restore data requires `dotnet restore <project>`.
 - Rust uses locked offline inputs. A missing crate or lockfile gives RUST_LINK with the remedy `cargo fetch`. Reuse current signatures. On a miss run Rustdoc for the required crate. Direct inspection writes only to `target/tsonic/read`. Without Rust imports, installed crate dependencies to resolve or native files, start no tool.
 - A type reader can execute package code ([part 14](14-descriptions.md)). Preserve the old output on failure. Pass a tool's original diagnostics through once, including file, line and column. If streams cannot be inherited, carry the diagnostics in a shared tool failure result. An invalid project gives exit 1. Failure to start the tool gives exit 3. Neither is a compiler defect.
 
 ## 6. Collecting
+
+**System selection.** In `configure`, call `plan.system("linux")` or `plan.system("macos")` for a fixed output system. A portable target leaves it unset. The command asks [the final source question](13-modules.md#7-collecting) for a fixed system after all Tsonic providers and sources have been found, even if no platform names remain. The platform reader receives only the surviving requests.
+
+**Archive check.** For the [package archive table](13-modules.md#4-the-file-of-a-module) resolve the declared key from the operation's owning instance. The shared command selects by the requested system and architecture, never by the build machine. Resolve and confine the real file inside that instance, protect it as a build input, and inspect each selected archive once. Check its members, object format, machine, exported definitions and linkage against the requested ABI. Reject external member references, missing or conflicting symbols, mismatched architectures and a reused identity with different contents. A name appearing in an undefined reference supplies no implementation. Give writers the verified archive identity and exact symbol, with the checked operation from [part 14](14-descriptions.md#foreign-calls). No writer searches for an archive or repeats its inspection. Each writer still verifies the operation's native representation and calling convention. The platform links it.
+
+Register the table of each instance before emission. The writer requests `output.archive(instance, key, system, symbol)` only for an active foreign operation, for each system it builds. The system is `linux` for Linux x64 or `macos` for macOS arm64. Return the absolute real path of the checked input, or record FILE06 and return null. Protect both the selected and real paths. Cache inspection for this build by real file and machine. Distinct keys for the same file reuse its definitions. Resolve competing definitions per requested system. Do not open files for unused entries. Read `archiveUses()` from the checked program before selecting implementations. Compare each request against the declaring instance’s table. An undeclared key is SET03 at the `archive` field even on an unused declaration. Reject fields on the operation other than `archive` and `symbol` inside `foreign`.
+
+
+Mark the public shared modules of multi-target libraries for the [form check](13-modules.md#4-the-file-of-a-module). Supply this fact for the common file of a pair and for an unreplaced shared file. Use the declared target count, package role and internal names for both installed and local libraries. An ordinary application's exports are outside this check.
+
+Resolve driver inputs with the same selected target and package
+identities as ordinary imports. Protect the installation from replacement
+by the output. Register each export with `addDriver` before the first
+question and collect transitive ordinary imports once.
 
 The package of the command is the instance `project`. One round answers every open row of `wantedModules` in order:
 
@@ -266,12 +300,14 @@ The package of the command is the instance `project`. One round answers every op
 | another name | | none in this round |
 
 - **Paths.** For each file, including an installed file or an inactive form, give `nameModule` the logical module, the file path relative to the source folder of its own package and the display path. Use the physical directory also for a hint about an incorrect relative import. A file and its form have the same logical path and each has its own physical path.
-- **Ambient modules.** With the first module of a package comes `useAmbient` for each entry of `ambient` in its settings, with the place of the entry.
-- **A library for several targets** uses shared Tsonic modules and rules (P6). A target-specific Tsonic file gives FILE02. Each backend checks the corresponding native implementation during emission.
-- **A module with a rules file** gets `nameItems` and what the file states, directly after its module. The command keeps the place of each name in the file. An IN10 about one of these ids is reported at this place, and if the module has no such declaration, the sentence says so. For a module that has only the file of the target, the rules are those of that file: `render.js.rules.json`.
-- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic package folders whose modules were reached. The target can check their native prerequisites together.
+- **Automatic imports.** With the first module of each package, pass a written `autoImport` array to `beginAutoImports`, then `useAmbient` for each entry with its settings span. For an omitted list send neither. The compiler resolves `lang:` internally. Refuse any package claim on that prefix.
+- **File selection.** Apply [part 13 §4](13-modules.md#4-the-file-of-a-module) to the root package and every installed library. For example, on C# select `sort.csharp.ts` and load `sort.ts` as its form if present. Check matching exports (LINK08). With only a target file, mark the module as restricted (LINK09). Resolve explicit native imports of the selected source during collection, before checking the program.
+- **Source contracts.** Supply the selected module and any shared form intact. The frontend reads [native declarations](14-descriptions.md#authored-contracts) from each and compares their checked promises. No source directive executes during collection.
+- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic packages whose modules were reached, each with its `folder` and its `instance`. The instance is the identity under which the project has its modules, so a reader passes it to [`referSource`](11-interface.md) and computes none. The target can check their native prerequisites together.
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
+
+**The source of a request.** Give the frontend `Target.sourceEnding()` before its first round. Require the extension of imported files in the target language, `.js`, `.cs`, `.rs` or `.mojo`. Each `Use` carries the importing installation and folder. For an ordinary library name `source` is null. For an explicit native file `source` is the absolute checked file path inside that installation's source root and `specifier` is the canonical `./` path from that root. Resolve active files after [system selection](13-modules.md#7-collecting). Never ask the installed package resolver about a relative native file. Retain the original span for a missing file or failed description. Include source files in output collision checks.
 
 **The answer.** `Answer` has a function for each row of part 14, section 2: `module`, `item`, `type`, `member`, `refer`, `pass`, `omit`, one for each kind of fact, and for each row of the question `found(row, instance, module)` or `missing(row, reason)`. It passes them on to the frontend at once and keeps no copy of the description. The target never sees the project. Unless the target refuses the whole question, a row that gets no answer, or two, is a defect of the target.
 
@@ -297,12 +333,12 @@ An input of an omission can be of several types. `Answer` makes one omission for
 
 | Input | Known from |
 | --- | --- |
-| sources, also the file for all targets that is not in force, and rules files | `package/sources`, which reads them |
+| sources, also the file for all targets that is not in force | `package/sources`, which reads them |
+| explicitly imported native sources, at the original path and the checked real path | `project/collect`, when resolving an active request |
 | `tsonic.json` of each package | `package/libraries` |
 | the folder of each installed package of which the target has told, also if it is no library of Tsonic | `package/libraries` |
-| the native file of each module of the program, if it is there | `project/plan` |
 | a file that the output copies | `output/output` |
-| a file that the target has read for itself, including the native project, assembly and all checked inputs (B8) | the target, with `output.uses(path)` |
+| a file that the target has read for itself, including the native project, assembly and all checked inputs (B8) | the target, with `output.uses(path)`. If a platform tool reads an import without reporting it, the command cannot check that path. An unreported import in the output can be lost when the command replaces the folder. |
 
 What a native file loads when the program runs is not known to the command.
 
@@ -338,7 +374,9 @@ Before creating a library, require a nonempty `plainName` for the command argume
 
 The shared command writes all three files. The editor chooses files with
 the target suffix before unsuffixed ones, e.g. `"moduleSuffixes": [".js", ""]`.
-The suffix is a dot followed by `Target.name()`. Never replace existing
+The suffix is a dot followed by `Target.name()`. Derive library paths from
+the installed packages of the project. This setting has no effect on
+compiler import resolution. Never replace existing
 editor settings. The author sets up the platform project separately.
 `new` invokes no platform tool and neither writes nor updates package
 manifests, platform settings or tasks.
@@ -358,12 +396,15 @@ are later work. The current packages supply declarations.
 Set `useUnknownInCatchVariables` to false so the editor permits access to
 the caught error. The Tsonic checker enforces the error type.
 Use no emit, modern module syntax and bundler resolution so source imports
-may omit the suffix. Preserve the selected target suffix first. Map
-`node:*` to the target's installed node declarations, `js:*` to its
-globals package and `gpu:*` to the GPU package. Map installed source
-packages to their types entry, with source fallback for unpackaged projects. Give package subpaths their explicit source
-mapping where needed. A package whose import name differs from its npm
-name needs its own mapping. Never add an ambient wildcard module, guess a
+may omit the suffix. Preserve the selected target suffix first. Ask `Target.installed` for the
+project's direct dependencies. Use each library's name in `tsonic.json` and
+its declared targets, following the same rules as module resolution. Map
+a prefix such as `node:` to `node:*`. For an ordinary package map the name
+to its index and `name/*` to its subpaths. Give the paths relative to the
+project through the installation link when present, including hoisted
+installations. Try `types` before `src`. Include only a unique compatible
+provider for a name. Skip a package without usable library settings.
+Keep the default index lookup for other packages. Never add an ambient wildcard module, guess a
 runtime operation or change compiler lookup to make TypeScript accept a
 program. Keep existing user settings unchanged.
 
@@ -416,7 +457,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 - The backend's build puts the frontend, `command` and its own sources together and answers `@folder/name` (part 13, section 9). The libraries `node:` for its platform are ordinary dependencies of the backend.
 - Compiler 0.2.0 does not compile `command`. It builds the frontend and the backend, and the result builds the whole program (part 13, section 11). The script for this step gives the compiler a fixed list of files. It has no settings, no patterns and no search. From the next release on, the released command does this step and the script is removed.
 - This first build is a part of the build of the package, and its result is the command that is installed: for JavaScript `dist/start.mjs`. The program behind it is `dist/compiler`, which is also the programming interface of the package. Nothing of the first compiler stays in the package. It finds its own native files by their paths in the package and those of `@tsonic/node-js` by the name of that package (B9). There is no other command line, also not for the tests.
-- The whole program then builds itself again, and the last two results must be equal. For this a script of the backend writes the program as one ordinary package: the sources in `src/frontend`, `src/command` and `src/backend`, a path in place of each name `@folder/name`, and beside each module with functions without a body its rules and a native file. The first result builds this package with `build`, and so does the program that it writes. The two folders have the same bytes in the same files.
+- The whole program then builds itself again, and the last two results must be equal. For this a script of the backend writes the program as one ordinary package: the sources in `src/frontend`, `src/command` and `src/backend`, a path in place of each name `@folder/name`, and explicit relative imports for its native sources. Use ordinary declarations of the platform for those files. The first result builds this package with `build`, and so does the program that it writes. The two folders have the same bytes in the same files.
 
 ## 10. Tests
 
@@ -424,9 +465,9 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | --- | --- |
 | `command` imports only what section 3 allows, compares nothing with the name of a target or library, and has every file in the table | `test/architecture` of `tsonic` |
 | `command/contract`: folders with a package, the words of the command, the expected output, exit code and files. The target is invented and written in Tsonic, and so are its libraries. One case for each row of the tables in this part. | run by each backend, because Tsonic code needs one to run |
-| The invented target refuses the whole question with imports, without imports and for a library without entries. Only its finding appears. | `command/contract` |
+| The invented target refuses the whole question with and without imports. Only its finding appears. The refusal identifies a library in both cases. With no imports, also check the other answer for `main` and for a platform entry alone. | `command/contract` |
 | With no words or a wrong option, give the usage on the error stream and exit with 2. With `--help`, give the same usage on the output stream and exit with 0. | `test/cases/command/contract.mjs` |
-| Match the short escapes of a rules file to the same characters written as numbers in a source literal. Refuse a different text. Report the first mistake in a number, word, escape, field or list at its own place. | `command/contract/settings.txt` |
+| Compare short escapes and Unicode escapes of a setting. Refuse duplicate decoded keys. Report the first mistake in a number, word, escape, field or list at its own place. | `command/contract/settings.txt` |
 | End the file inside either form of escape. Exercise the depth limit with both lists and objects. | `test/cases/command/contract.mjs` |
 | `check` and `build` give the same findings | for every buildable case |
 | a failure at every call that changes files, alone and with all later ones, and an end of the program there: the older or the new output is complete, and no source has changed | each backend, in a temporary folder |
@@ -450,7 +491,6 @@ The runner in `test/cases/command` uses the [adapter of part 12](12-cases.md#the
 | the file `.tsonic` marks an output and names its target | a manifest that only one target has |
 | the whole folder of the output is replaced on every target | tools that keep something there |
 | fixed names for the new and the older folder while writing, which also keep two builds apart | a lock beside folders with random names |
-| numbers are read, because the rules file has them (part 14, section 4) | a rules file with another form |
 
 ## 12. Installation with npm
 
@@ -479,43 +519,99 @@ This table is the sole list of supported hosts. Use the same rows to pack, to se
 
 ### Release archives
 
+The frontend and all four backend development manifests set `"private": true`.
+Their bootstrap commands and compiler APIs are for local builds and tests.
+Only the separate launcher and the staged backend and binary manifests
+define the compiler packages for publication.
+
 `launcher/archives.mjs` accepts a snapshot of the repositories and the four native installations.
 Pass the JavaScript and Mojo installations, their runtime library and notice directories,
 then the C# and Rust installations. Use a fresh folder under `.temp` for each run.
 
-A full run prepares 22 archives per host at one version. The launcher, four backend
-wrappers, eight platform libraries and five shared libraries are identical on both hosts.
-Each host adds four native command packages, giving 26 distinct packages across both hosts.
-Each target's Node and globals packages include any files needed for both hosts.
+A full run prepares 24 archives per host at one version. The launcher, four backend
+wrappers, four public provider packages, six private runtime packages and five
+other shared libraries are identical on both hosts. Each host adds four native
+command packages, giving 28 distinct packages across both hosts.
+Use `@tsonic/node-js` and `@tsonic/globals-js` for JavaScript. C#, Rust and Mojo
+use `@tsonic/node-native` and `@tsonic/globals-native` from the libraries repository.
+Use `libs/<package>` for each library, where the folder name omits the npm scope. The common source is in `libs/common`. Include each package once even for several selected targets. Use the same names for
+the editor paths of a new project. Include bindings for both hosts.
 Pack JSON, SIMD, GPU, memory and pointers separately. GPU imports SIMD. A package can
 supply different targets, as in [part 30](target-access/30-memory.md).
+
+Ship the source and settings of `@tsonic/common`. Keep its contract tables
+in the repository. Common pins `@tsonic/platform-js`, `@tsonic/platform-csharp`,
+`@tsonic/platform-rust` and `@tsonic/platform-mojo`. Each supplies `platform:`
+for exactly one target. A platform package can depend on a finished library
+for that target. Both `platform-csharp` and `platform-mojo` pin the same
+`@tsonic/service`. The Rust and JavaScript suppliers have no such dependency.
+Neither the suppliers nor the service may import common. Each backend wrapper
+and the public providers depend directly on common. In common, import the required
+system operations from `platform:` under part 13. Generated compiler calls
+use [typed provisions](24-native-targets.md#runtime-providers).
+
+Stage `libs/service` as one package with import name `service:` for C# and
+Mojo. Its selected Rust exports are build inputs. Ship the generated sources
+under `src`, the package settings and the system libraries under
+`lib/linux` and `lib/macos`. Require both systems and check each shipped
+path against the package inventory. Keep the selection and generator out of
+the installed package. Include the Node declarations under `node-js/node-types`
+and the compression notice `common/RFC7932-NOTICE.txt`. Enumerate the
+contents of shipped directories when checking the npm archive. Use the
+libraries repository's license when a package uses that license without
+a local copy.
+
+Pin each edge to the exact release. Install private packages transitively.
+The application neither names nor imports them. Even for one target, install
+all four platform packages through common and select just one for that target.
+Share one real path per package under part 13. Refuse mismatched versions
+or split instances before emission. In the installation trial check common
+through every wrapper and provider, each platform through common and
+the single service instance through both dependent suppliers.
+
+The [build toolchain](10-self-build.md#native-commands) determines the native
+dependencies of a compiler. Both the JavaScript and Mojo commands are built
+by Mojo and use its runtime. The C# command uses .NET NativeAOT and the Rust
+command uses Cargo. Neither links the Mojo runtime.
+
+Follow the [installed dependencies](13-modules.md#6-finding-a-library-name) when ordering
+the release. Prepare both native packages before their wrapper. The Rust
+libraries use the runtime crate in that wrapper. Release the service before its two consumers, all four platform bindings
+before common, common before the backend wrappers and providers, and SIMD
+before GPU.
+Use the selected target's links and assets. No compiler package, test installation
+or new project depends on external Node type declarations.
+Release the launcher last so every documented target can be installed.
 
 Use `launcher/README.md` for `tsonic` and the files in `launcher/readmes` for
 each backend and its native commands. Each library supplies its own `README.md`.
 For a partial trial, use `-` for each missing installation. Include the launcher,
 the wrapper, native command, Node and globals libraries of each selected target,
-and all five shared libraries. Run `launcher/starter.mjs` on the local C# and Rust
-archives with network access and package scripts disabled. Verify the launcher
-version, initial files, editor suffix and setup instructions. Run the complete
-preparation with all four installations before publication. Combine only two
-complete host inventories whose common archives are byte-identical. Use
-`starter.mjs` on each host with this set and local Node and undici declarations.
-Verify the selected native commands and installed files against the archives.
+all six private runtime packages and all five other shared libraries. For each selected target, run `launcher/starter.mjs`
+in a fresh project using `npm install` from the local archives. A partial
+trial lacks the other host's optional binary and proves nothing about the
+shared lock file.
+
+Before publication, prepare all four installations on both hosts. Combine
+only complete host inventories whose common archives are byte-identical.
+Run `starter.mjs` with all 28 archives.
+Generate one lock file from this set and use it with `npm ci` on both hosts.
+For both partial and complete trials, disable network access and package
+scripts, compare every installed Tsonic file with its archive, and verify
+the selected native commands, launcher version, initial files, editor suffix
+and setup instructions.
 
 The C# command carries `share/tsonic-csharp` with its version and runtime,
-including the generated reader. The Rust wrapper carries the runtime crate
+including the generated pattern reader and the prepared SDK inspector
+`inspection/Fields.dll` alongside `inspection/Fields.cs`. The Rust wrapper carries the runtime crate
 with its versioned `Cargo.toml` and generated `pattern_reader.rs`. Each command
 package includes the frontend licence, its own `LICENSE` and the corresponding
 `NOTICE-dotnet.txt` or `NOTICE-rust.txt`. Verify the installed version.
-The C# Node and globals archives include their project files, `docs/differences.md`,
-licences and runtime files. Use the provider checks against the pinned releases
-before packing. Under `runtimes/<system>/native`, Node supplies c-ares and
-nghttp2 for linux-x64 and osx-arm64. Globals supplies libcrypto for osx-arm64.
-Include the stamp for each library. Reject missing or extra files.
-For node-rust run the package's own HTTP/2 preparation in a fresh staging
-directory before inventory. It verifies the pinned nghttp2 source checksum.
-Include `build.rs`, `native/nghttp2/lib` and `native/nghttp2/COPYING`.
-Do not ship the preparation script, its cache or other build inputs.
+
+Before staging a library, run `npm run prepack` if its package declares that
+script. Use the library's declared archive inputs and verify the [shared
+source](16-our-libraries.md#5-common-source) revision and hashes. Reject
+unapproved native sources and dependencies, missing files and extra artifacts.
 
 Pack only the native commands. The installation tree of each command
 contains its executable and target files. No Node-hosted compiler,
@@ -567,9 +663,32 @@ when changing the build platform.
 
 Compare each archive with its offline npm dry run, including file sizes,
 modes and unpacked size. Reject machine paths, development files and
-missing runtime dependencies. Check installation from these local archives
+missing runtime dependencies. Check the bytes of every file, including
+native executables and libraries, for paths from either build host.
+Reject paths rooted in a user's home (`/home/NAME/` or `/Users/NAME/`),
+temporary folders (`/tmp/` or `/var/folders/`, including their macOS
+`/private` forms), the snapshot or a worktree. A component of a web URL
+such as `https://example.org/en/home/tables/` is not a local path.
+Check installation from these local archives
 with scripts disabled in clean projects as part of the release trial.
 No step publishes or signs in.
+
+### Proposed compiler selection
+
+Under this proposal a project could choose an installed compiler using an ordinary direct dependency and `{"targets":{"rust":{"compiler":"@example/rust"}}}`. Resolve the exact wrapper from that dependency. Check that its metadata declares the selected target and a compatible executable for the chosen host. Follow its declared runtime dependencies, verifying exact pins, shared instances and the absence of a dependency cycle. Obtain provider modules, exports and editor paths from the selected installation's metadata. No spelling confers a role. Reject ambiguous, missing or incompatible selections before starting a process. A project can replace the initial defaults. The wrapper and launcher must agree about the installation. This proposal does not change current settings acceptance.
+
+### Installed runtime identity
+
+Use the wrapper's `package.json` fields `tsonic.target`, `tsonic.runtime.package`
+and `tsonic.runtime.platform` for both launcher and direct backend entry.
+The first must match the selected target. Resolve the runtime from the wrapper
+and the supplier from the runtime. Require npm package names, direct edges
+pinned to the exact version of their owner, matching installed manifests and
+one physical runtime across selected targets. Verify the supplier's library
+settings name the selected target alone. Reject a dependency back to the
+runtime. Check before invoking any binary. The staging code chooses the package
+names for this distribution. The launcher derives no library identity from
+a target key or an import prefix.
 
 ### Command selection
 

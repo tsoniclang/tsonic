@@ -117,7 +117,7 @@ return shifts[3];
               ^ INDEX01 expected 3 found 3 The index is outside the collection bounds.
 ```
 
-In `expected 3 found 3`, the first number is the size of the array and the second is the index you supplied. The valid positions are 0, 1 and 2. Use `shifts[2]` for the night shift. If a caller supplies the index, the program checks it when it reads the element. An invalid position throws an error. There is no `undefined` result.
+In `expected 3 found 3`, the first number is the size of the array and the second is the index you supplied. The valid positions are 0, 1 and 2. Use `shifts[2]` for the night shift. If a caller supplies the index, the program checks it when it reads the element. An invalid position throws an error.
 
 ```ts {file="shift.ts" call="shift(3)" throws="The index is out of range"}
 export function shift(position: uint32): string {
@@ -128,12 +128,12 @@ export function shift(position: uint32): string {
 
 ## Exchange two elements
 
-`exchange` checks both positions before it moves either value. Two equal positions leave the array unchanged.
+`swap` checks both positions before it moves either value. Two equal positions leave the array unchanged.
 
 ```ts {file="rota.ts" call="firstDriver(2)" gives='"Mei"'}
 export function firstDriver(replacement: uint32): string {
     let drivers = ["Sam", "Jo", "Mei"];
-    drivers.exchange(0, replacement);
+    drivers.swap(0, replacement);
     return drivers[0];
 }
 ```
@@ -141,6 +141,8 @@ export function firstDriver(replacement: uint32): string {
 The array owns its elements. Moving one out would leave a hole. Use `replace` to take an element and put a new one in its place in the same operation.
 
 ```ts {file="cover.ts" call="coverShift()" gives='"Jo"'}
+import { replace } from "common:ownership";
+
 export function coverShift(): string {
     let drivers = ["Sam", "Jo", "Mei"];
     return replace(drivers[1], "Kim");
@@ -149,7 +151,7 @@ export function coverShift(): string {
 
 ## Keep the original measurements
 
-An array has one owner, even if each of its elements is a number. Giving the array a second name would require a copy. A fixed array allows neither an automatic copy nor `copy(sides)`.
+An array has one owner, even if each of its elements is a number. Giving the array a second name would require a copy. A fixed array allows neither an automatic copy nor `sides.clone()`.
 
 ```ts {file="packing.ts" refused="BODY04"}
 export function boxedWidth(): int32 {
@@ -162,7 +164,7 @@ export function boxedWidth(): int32 {
 
 ```errors
 let box = sides;
-          ^ BODY04 expected ImplicitlyCopyable found int32[3] This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+          ^ BODY04 expected Copy found int32[3] This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 If you are done with `sides`, write `let box = move(sides)`. That hands the array to `box`. You cannot read `sides` afterwards.
@@ -188,8 +190,8 @@ When you need a list, `[...sides]` copies the numbers into one. It always gives 
 export function quote(): uint32 {
     const sides = [30, 20, 10];
     let measurements = [...sides];
-    measurements.add(2);
-    return measurements.count;
+    measurements.push(2);
+    return measurements.len();
 }
 ```
 
@@ -198,6 +200,8 @@ export function quote(): uint32 {
 A fixed array has no `length` property. Use `for…of` to visit every value in order. Give the size a name with `N extends comptime<uint32>` when a function accepts more than one size. The compiler takes `N` from each argument.
 
 ```ts {file="weekly.ts" call="totalParcels()" gives="35"}
+import { comptime } from "lang:comptime";
+
 function sum<N extends comptime<uint32>>(counts: int32[N]): int32 {
     let total = 0;
     for (const count of counts) { total += count; }
@@ -218,13 +222,13 @@ A customer can turn the parcel. Order the three dimensions of each box before co
 ```ts {file="locker.ts" call="fits()" gives="true"}
 function order(sides: mut<int32[3]>): void {
     if (sides[0] > sides[1]) {
-        sides.exchange(0, 1);
+        sides.swap(0, 1);
     }
     if (sides[1] > sides[2]) {
-        sides.exchange(1, 2);
+        sides.swap(1, 2);
     }
     if (sides[0] > sides[1]) {
-        sides.exchange(0, 1);
+        sides.swap(0, 1);
     }
 }
 

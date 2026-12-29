@@ -1,1 +1,1 @@
-type Answer = null | string | boolean;export function pick(flag:boolean, other:boolean, undefined:string):Answer {return flag ? (undefined) : other ? false : null}export function main(): void {}
+type Answer = null | string | boolean;export function pick(flag:boolean, other:boolean, given:string):Answer {return flag ? (given) : other ? false : null}export function main(): void {}

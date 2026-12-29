@@ -14,7 +14,8 @@ import { FileText, Findings } from "./output/finding";
 import { Output } from "./output/output";
 import { checkLines, findingLines } from "./output/report";
 import { prepare, writeOutput } from "./output/write";
-import { Package, checkInternal, modulesOf, nativePath } from "./package/files";
+import { Archives } from "./package/archives";
+import { Package, checkInternal, modulesOf } from "./package/files";
 import { Libraries } from "./package/libraries";
 import { Sources, isFile, shown } from "./package/sources";
 import { Collecting } from "./project/collect";
@@ -90,7 +91,7 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
                 return misused;
             }
         }
-        const created = newPackage(folder, target.name(), library);
+        const created = newPackage(folder, target, library);
         if (created.written.count === 0) {
             complain(`Nothing was written, because this exists: ${created.kept.join(", ")}`);
             return misused;
@@ -106,7 +107,7 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
     let own = noFields();
     const settings = settingsHere(folder, target.name(), own, findings);
     if (settings === null) return report(findings);
-    listCreated(newTarget(folder, target.name()), target);
+    listCreated(newTarget(folder, target), target);
     return done;
 }
 
@@ -148,7 +149,10 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     let collecting = new Collecting(application, new Libraries(new Package("project", folder, false, !writes, move(settings))), request.findings);
     checkInternal(collecting.libraries.packages[0], collecting.findings);
     addRoots(collecting, plan, target);
-    if (collecting.findings.none()) collecting.run(target);
+    for (let i: uint32 = 0; i < plan.drivers.count && collecting.findings.none(); i += 1) {
+        collecting.driver(plan.drivers[i], target);
+    }
+    if (collecting.findings.none()) collecting.run(target, plan.linux);
     if (!collecting.findings.none()) return report(collecting.findings);
     let check: Check;
     try {
@@ -163,7 +167,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         return found;
     }
     for (const row of collecting.libraries.packages) {
-        plan.natively(row.instance, nativePath(row, "{path}", target.name(), target.ending()));
+        plan.packagePaths(row.instance, row.folder, row.sources());
     }
     if (writes) return finish(target, check.program, plan, collecting, build);
     say(`Checked ${collecting.modules()} modules`);
@@ -171,7 +175,9 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
 }
 
 function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, collecting: Collecting, build: boolean): int32 {
-    let output = new Output();
+    let archives = new Archives();
+    for (const row of collecting.libraries.packages) archives.register(row);
+    let output = new Output(move(archives));
     for (const folder of collecting.libraries.folders) output.uses(folder);
     for (const path of collecting.files()) output.uses(path);
     target.emit(program, plan, output);
@@ -181,7 +187,6 @@ function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, 
     const place = shown(plan.output);
     const name = target.name();
     const version = build ? target.program() : null;
-    includeFiles(program, plan, output);
     const wrong = prepare(plan, output, name, build);
     if (wrong !== null) {
         let findings = new Findings();
@@ -198,16 +203,6 @@ function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, 
     if (left === null) return done;
     complain(left);
     return failed;
-}
-
-// Native modules can name files the target has already registered.
-function includeFiles(program: Program, plan: Plan, output: mut<Output>): void {
-    const modules = programModules(program);
-    for (let position: uint32 = 0; position < rowCount(modules); position += 1) {
-        const module: borrow<ModuleRow> = rowAt(modules, position);
-        const native = plan.native(module.instance, module.module);
-        if (native !== null && isFile(native)) output.uses(native);
-    }
 }
 
 // The findings of a target with the paths and places of the sources.

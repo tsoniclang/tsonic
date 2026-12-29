@@ -39,6 +39,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/order/circles | `Circles`: the groups of nodes of a graph that reach each other | what a node or an edge means |
 | base/order/graph | `Graph`: edges between numbered nodes, and `spread`, which marks everything that marked nodes reach. The backends use it. | what a node or a mark means |
 | base/identity/pair-index | One row per ordered pair holds the two keys, the value and a link. Search directly until the ninth row is added. From the first growth on, bucket heads point to the newest row and links run backwards. Rebuild the links when the bucket count doubles. Removing the last row restores the previous head. Positions and values survive growth and removal of a suffix. | interpreting a key |
+| base/identity/bit-index | One entry for each 64-bit pattern within a domain, found by its two halves | What the pattern means |
 | base/text/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
 | base/text/scalar-rows | finding a character in a table of characters that is a text with rows of one width | what a table says |
 | base/text/text-order | Compare two texts by the numbers of their characters. Every order that a caller sees uses it: that of module keys and that of wanted names | an order for people |
@@ -77,7 +78,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | choice | one of two values, for the result of `utf8` |
 | utf8 | decoding a source, or the reason why it cannot be decoded |
 
-`src/platform` has four files. `platform/catalog` has the declarations of the modules above. `platform/bits` owns `NumericBits`, the two `uint32` halves of a 64-bit number: `platform/ieee` gives the bits of a float in it, and a scalar keeps its value in it. `platform/text` is for a source text and has the widths of a character, and `platform/vocabulary` for the names of the texts in a result.
+`src/platform` has four files. `platform/catalog` has the declarations of the modules above. `platform/bits` owns `NumericBits`, the four `uint32` words of a [scalar pattern](details/01-wide-and-packed.md#2-publication-and-abi). `platform/ieee` gives the bits of a float in it, and a scalar keeps its value in it. `platform/text` is for a source text and has the widths of a character, and `platform/vocabulary` for the names of the texts in a result.
 
 **Offsets.** Inside of the compiler an offset of a text counts units of the platform that runs the compiler: units of UTF-16 on JavaScript and .NET, bytes of UTF-8 on Mojo. So reading a text needs no conversion anywhere. Outside every offset and every column counts units of UTF-16, on each platform: in the rows of [part 11](11-interface.md), in `Program.site` and `Program.position`, and in the places that a caller gives. **Reason:** messages, the output of a target and the interface do not depend on the platform that runs the compiler, and editors count this way.
 
@@ -96,7 +97,7 @@ A place is converted where it leaves. Each pass that gives places away makes the
 | of a wanted module | `Collection.open`. The rows are sorted by their places, so it has the `Units` of one file at a time, and makes none for a file without a row. A target asks after each answer, and the files that are answered cost nothing again |
 | of a node of a program, and the lines of its modules | program/assembly/compile gives `Syntax.offsets()` to both functions of program/applications/sites |
 
-The place of an entry of `ambient` comes from the caller and goes back to it. The compiler does not have the text of the settings, so it never uses the place as an offset, and nothing converts it. `offset16` and `at16` of the language use `toOutside` and `toInside` ([part 18](18-text-and-maps.md#2-places-in-a-text)).
+The place of an entry of `autoImport` comes from the caller and goes back to it. The compiler does not have the text of the settings, so it never uses the place as an offset, and nothing converts it. `offset8`, `at8`, `offset16` and `at16` of the language use `toOutside` and `toInside` ([part 18](18-text-and-maps.md#2-places-in-a-text)).
 
 The catalog keeps its key when discovery takes a unit. Two instances may use the same module name. The logical path identifies the module within its package. Resolve relative imports from the physical file path under the source folder. Display the diagnostic path to the user. The key stays the same for every spelling of an import.
 
@@ -131,6 +132,8 @@ Order findings by the span shown in the source, then by their span inside any ge
 | syntax/tokens/escapes | Escape decoding and first invalid range | accepting an invalid name |
 | syntax/tokens/numbers | Radix digits, separators, fractions and exponents | rounding |
 | syntax/tokens/punctuation | Punctuation and contextual angle splitting | expression precedence |
+| syntax/tokens/characters | Which characters begin a name or stand in one | the table |
+| syntax/tokens/name-rows | The table of these characters, written by `scripts/letters.mjs` | deciding |
 | syntax/tokens/scan | `Scanner` with current token, its start and end, trivia line break, the number of open braces and restorable cursor | grammar recovery |
 | syntax/grammar/grammar | Keyword, reserved name, binding and member rules, expected and unsupported diagnostics | selecting a declaration |
 | syntax/grammar/left-out | What to write instead of a form of TypeScript that the language does not have. The expected token, the production and the token there decide | what follows, and names |
@@ -190,9 +193,9 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | names/modules/relative | Logical segments and relative source suffix | crossing a package root |
 | names/declarations/language | The text of the source of the language in its parts, its module, and the contract of its functions | which programs have it |
 | names/declarations/standard | The number types, library types and capabilities of the language | type interning |
-| names/declarations/core | Index the names of the language by spelling, with their roles as type and as value | inferring a standard operation from a user name |
+| names/declarations/core | Index the names of the language by spelling with their home module, type and value roles | inferring a standard operation from a user name |
 | names/modules/discovery | Reached modules, parsed files, their requests, and the order of the files at the end | reading rows of the caller |
-| names/bindings/closure | The files of the roots, and the file behind each import | finding it |
+| names/bindings/closure | The files of the roots and the file behind each import. Lend the one core catalog to discovery and transfer it once to the bound declarations. | finding the files |
 | names/modules/components | Iterative visit, low links, component order and limits | resolving symbols |
 | names/declarations/declaration | Declaration rows, ids, lists and name queries | type information |
 | names/declarations/symbol | Closed type and value targets, families and static input alternatives | candidate choice |
@@ -203,17 +206,18 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | names/declarations/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |
 | names/bindings/arguments | The bounds and the default of a type parameter, how many arguments a use writes, and how many it needs | forming a type |
 | names/bindings/inputs | Bind type parameters, static inputs, origin names and wildcard sites | evaluating an extent |
+| names/bindings/selectors | A function name with the types of its inputs as written, without blanks, for a selector in a statement about native code | Which overload a call takes |
 | names/modules/resolution | The answers of the resolver for each occurrence, and the expression inside its parentheses | finding them |
 | names/resolution/resolve-names | Walk occurrences in source order and record type and value answers | skipping unreachable code |
 | names/resolution/type-order | Iterative dependency order for aliases, constraints and default types, with their circles, and which names leave arguments out | rejecting a recursive function |
-| names/resolution/scopes | `bindProject`, immutable queries over the finished tables | modifying a declaration in a later stage |
+| names/resolution/scopes | `bindProject`, immutable queries over the finished tables, pairing resolved types by export then local name for form comparison and AST order | modifying a declaration in a later stage |
 
 - `DeclarationId = Id<Declaration>`. A row identifies its definition, name, optional parent and extent. A field's slot belongs to its containing class. During resolution, `Region(owner, root)` pairs the declaration with its lexical root. `LexicalNames` restores shadowed names at the end of each region. Each occurrence indexes its enclosing declaration in `Resolution.owners` and keeps its resolved binding. The lexical stack ends with resolution. The `ScopeId` of part 0 belongs to a lowered body.
 - A value symbol is a function family, class value, module constant, standard declaration, absence, local site, parameter slot or static binder. Each case carries just its target. A family retains source order and a distinct exported subset. A type target denotes a declaration, a binder with owner and slot, or a standard declaration. A name can have both targets. Unresolved, failed and resolved forwarding groups are distinct.
 - A core declaration has an identity, spelling and meaning. A numeric name carries its domain. A library constructor names its family. A capability carries its requirement. Operations, decorators and access words have their own choices. Standard lookup decides identity. Types decides what is legal for that identity.
-- After looking for a declaration or import, the core catalog accepts `Promise` as a spelling of `Task`. Its type lookup returns the same declaration, also when the name occurs inside a type argument. The spellings count separately for conflicts with ambient names. Only `Task` appears in the declaration table and in the types shown to users. A use of the language spelling `Promise` as a value gives BIND04 with the advice to use `async` and `await`.
+- The catalog supplies the exports of each [language module](../LANGUAGE.md#names-of-the-language). Export `Task` for the task type. A missing named export still gives LINK03. The JavaScript declaration reader owns platform conversion.
 - A decorator must denote the language’s `reference` on a class or `drop` or `finish` on a method — otherwise the name gets BIND05 unless a broken link already accounts for it.
-- Resolve edges before walking bodies. A type-only edge drops the value and retains the site for a later value-use error. An unresolved cycle keeps its ordered evidence. Do not look for a broken edge among the names of the language. For a list without a path, look for a declaration or import in the file, then a name of the language, then an ambient export ([part 16](16-our-libraries.md#3-ambient-modules), M3 and M10). Only a name that needs an ambient export can wait for it.
+- Resolve edges before walking bodies. A type-only edge drops the value and retains the site for a later value-use error. An unresolved cycle keeps its ordered evidence. Do not look for a broken edge among the names of the language. For a list without a path, look for a declaration or import in the file, then an automatic import ([part 16](16-our-libraries.md#3-ambient-modules), M3 and M10). Only a name that needs an ambient export can wait for it.
 - A file that passes on exports through a star assigns each spelling the number returned by interning it. A failure to store the spelling cannot silently remove an export. Only a value can lead to the function `ast` in a computed body. Its declaration in the source of the language identifies it even under another name.
 - Collect all links of a component before resolving its groups. The stack contains exactly the active groups. A request for a waiting group starts it and leaves the request in place. A request for an active group closes a cycle (LINK04 at the request, related to the first binding of the group). This holds also for a request through an ambient module. A group leaves the stack once all its links have answers or findings.
 - A potential static argument retains both its type binding and its value source until the selected binder decides which it wants. Names binds a literal, a static parameter, a constant declaration or an immutable local and retains any field path. Preserve ordinary namespace resolution. In `new T[expr]()` parse each extent as a value expression with its source range and bind its reads like those in `comptime(expr)`. Keep the type grammar in annotations and angle brackets.
@@ -227,10 +231,12 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | types/domains/domains | Numeric and primitive domains, library arity, atomics and conversions | resolving a spelling |
 | types/relations/keys | which types are keys of a map, how a key is passed, and whether an operation exists for a type | reporting a wrong key |
 | types/domains/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors, and the operator behind an order | syntax lookup |
+| types/builtins/orders | Atomic element domains and legal order combinations | target capabilities |
 | types/builtins/operations | One constant for each operation of a type of the library: how inputs are passed, whether it fails, what it does with elements | names of members |
 | types/rows/type-names | Display names for types and scalar domains | equality by display name |
 | types/relations/type-text | the text of a whole type for people, also of an open one; it asks for the names of declarations | identity |
 | signatures/relations/declared-text | the text of a type before there is a program, for a finding | identity |
+| types/rows/carrier | Storage, cell and word kind with element id | wrapper recognition |
 | types/rows/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
 | types/rows/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
 | types/formation/static | Fits known integers into the required domain of a static input and retains open conversions | ordinary conversion or overload selection |
@@ -320,6 +326,32 @@ A scalar carries its domain and exact bits. Constants distinguish scalar, text, 
 
 Whether a type can be copied, holds a loan or can go to another thread is asked where the compiler needs it, by `signatures/types/capabilities`, `signatures/types/storage` and `signatures/types/threads`. There is no table with the answers for a backend. A backend that needs one builds it from the layouts of `Program`, because what counts as a plain copy depends on its representation.
 
+**Absence.** Only `null` denotes absence. The scanner checks reserved
+identifiers after decoding escapes. Report SYN14 on a reserved name.
+
+**Qualified value types.** Parse a sequence joined by `&` before `|`.
+Array suffixes bind within each part. A function's result extends to
+the right, so parentheses enclose a function before a qualifier. Keep
+the existing separate list for bounds on type parameters. Resolve
+the markers by declaration identity. Apply [part 9](09-concurrency.md#qualified-values)
+to the resolved operands. Report BOUND01 on an invalid qualifier or base
+including `void & Send`. In the latter case explain how to parenthesize
+the function. Resolve `ThreadBound` only as a class marker from `lang:capabilities`.
+
+**Thread claims.** Resolve `Unsafe` as a type-only marker of `lang:unsafe`
+by declaration identity. Only a class claim may apply it, to an unadorned
+thread capability followed by zero or more [conditions](09-concurrency.md#class-claims).
+Each condition binds one thread capability to one type binder of the owner.
+Resolve both by identity. Reject a static or constructor parameter, a concrete
+type and a nested application with CAP01. A repeated condition is idempotent. The ordinary claim and its wrapped form have the same
+duplicate key, the class and the inner core identity (BIND01). A wrong
+marker argument or missing argument in a claim is CAP01. A user interface
+of the same spelling keeps its ordinary meaning. No interface conformance
+entry or runtime expression results from a core claim. Collect trusted
+facts in the type bounds by class and capability before checking any
+application. After field annotations and bounds are available check plain
+claims as specified in [part 9](09-concurrency.md#class-claims).
+
 **Plain storage.** The core declaration `Plain` names a capability of its
 own. `types/formation/bounds` records it on a parameter or a class. A
 numeric bound supplies it too. `types/relations/relations` checks a number
@@ -337,7 +369,7 @@ Its release cannot run a hook or fail.
 the fields, independently of any copy claim. Identity and release hooks
 give CAP02. A stored loan or a field that is not plain gives CAP03 at its
 type with the claim as the related site. For an external class,
-`signatures/types/categories` also requires a device value without encoding
+`signatures/inputs/categories` also requires a device value without encoding
 and plain bounds on every nonstatic parameter. A mismatch gives EXTERNAL02.
 Applications, calls and type constructor entries use the same argument
 check. Matching a method forbids adding the bound and comparing two
@@ -366,8 +398,8 @@ module forms requires it on both sides.
 | signatures/relations/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
 | signatures/types/capabilities | Declared capabilities, plain storage, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts/contracts | Claims, groups and bound entailment | implicit structural opt-in |
+| signatures/contracts/scalar-calls | The proved winner for each choice of a finite parameter, by call and open signature ([coverage](details/05-numeric-bounds.md#coverage-of-an-open-call)) | Finding the winner |
 | signatures/inputs/numeric-bounds | Before forming layouts, find numeric bounds and Plain requirements and mark these parameters as having no loans | reporting a union that is no such bound |
-| signatures/relations/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |
 | signatures/contracts/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
 | signatures/contracts/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
 | signatures/contracts/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
@@ -439,6 +471,7 @@ These queries belong to compilation. A query on a mutable type store may intern 
 | | `operatorFamily(owner, operator), overload(family, position)` | Family? or declaration id |
 | | `captureCount(arrow), capture(arrow, position)` | Count or capture use |
 | | `exportSite(name), exportedValue(name), decorator(id)` | Export site?, value symbol? or standard decorator? |
+| | `exportValueSite(name)` | Name of the value export or its star in this module. With no separate export, use the declaration name. |
 | Types | `count(), at(type)` | Row count or interned row |
 | | `primitive(domain)` | Canonical primitive id |
 | | `argument(type or range, slot)` | Actual type id |
@@ -484,9 +517,9 @@ These queries belong to compilation. A query on a mutable type store may intern 
 
 The written nesting ceiling is 128. A smaller project depth wins. On default Node and with a 1 MiB process stack and a 512 KiB V8 stack, type applications, grouped types, function types, both arrow bodies, controls, groups, blocks, indices and mixed paths accepted 128 and refused 129 at the inducing token. The refusal reports depth, used 128 and ceiling 128 even when the project requests a larger budget. Flat lists and long left spines do not consume a level per item. Repeat this measurement with each new target.
 
-**Types without an end.** `class Node<T> { next: Shared<Node<T[]>> | null }` needs `Node<T[]>`, then `Node<T[][]>`, and so on. A closed `Node<int32>` never has all its types. Every step costs work and some memory, so the limit `work` came after many gigabytes. `signatures/relations/growth` refuses the declaration with SIG12 at the member, before a type is closed, also if nobody uses it.
+**Types without an end.** `class Node<T> { next: Rc<Node<T[]>> | null }` needs `Node<T[]>`, then `Node<T[][]>`, and so on. A closed `Node<int32>` never has all its types. Every step costs work and some memory, so the limit `work` came after many gigabytes. `signatures/relations/growth` refuses the declaration with SIG12 at the member, before a type is closed, also if nobody uses it.
 
-- A closed class needs the types of its fields, also those behind a `Shared`, in a list or in a function type. A closed interface needs the signatures of its methods. A method of a class is needed only where it is called, so `parts(): Seq<T[]>` in `class Seq<T>` is allowed.
+- A closed class needs the types of its fields, also those behind a `Arc`, in a list or in a function type. A closed interface needs the signatures of its methods. A method of a class is needed only where it is called, so `parts(): Seq<T[]>` in `class Seq<T>` is allowed.
 - Each type parameter of a class or an interface is a node. If one of these types is `G<A>`, every type parameter in `A` has an edge to the parameter of `G` for which `A` stands. The edge grows if the type parameter stands in `A` below something that is not a union. A union has each member once, so `Node<T | null>` gives `Node<int32 | null>` and then the same type again. In `T | T[]` the parameter has both edges. A circle with a growing edge has no end. Without one, only finitely many types can arise.
 - A type made by applying a type parameter, such as `F<T>`, gives edges for its parts only. What a chosen `F` adds is not seen, and `work` ends it.
 - A generic function that calls itself with a larger type argument is no type. The limit `instances` ends it, at the call. One instance of a small function costs about 14 KB.

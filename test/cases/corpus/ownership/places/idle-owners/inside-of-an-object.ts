@@ -1,2 +1,2 @@
-class Box<T extends Copyable> { value: T; constructor(value: owned<T>) { this.value = move(value); } }
-export function run<T extends Copyable>(a: T): void { const b = new Box<T>(copy(a)); }
+class Box<T extends Clone> { value: T; constructor(value: owned<T>) { this.value = move(value); } }
+export function run<T extends Clone>(a: T): void { const b = new Box<T>(a.clone()); }

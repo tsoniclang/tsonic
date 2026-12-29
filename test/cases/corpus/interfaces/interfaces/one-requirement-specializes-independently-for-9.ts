@@ -1,1 +1,0 @@
-class Dot implements Movable<int32>{}export function main(): void {}

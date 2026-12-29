@@ -13,7 +13,7 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { typeHeadName, typeNameRole } from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
-import { ArrayType, FunctionType, GroupedType, TypeApplication, TypeSequence, UnionType } from "../../syntax/nodes/type-syntax.js";
+import { ArrayType, FunctionType, GroupedType, TypeApplication, TypeSequence, QualifiedType, UnionType } from "../../syntax/nodes/type-syntax.js";
 import type { Quotation } from "../../types/formation/quotations.js";
 import { StaticCalculation, Signature, UnionType as Union, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedBody, TypedRows } from "../rows/body.js";
@@ -92,7 +92,7 @@ class Uses {
             }
             const node = new Id<Node>(position);
             const data = context.bindings.syntax().production(node);
-            const written = is<TypeApplication | ArrayType | FunctionType | UnionType | GroupedType | TypeSequence>(data)
+            const written = is<TypeApplication | ArrayType | FunctionType | QualifiedType | UnionType | GroupedType | TypeSequence>(data)
                 || (is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName)));
             const type = written ? context.headers.typeAt(node) : null;
             if (type === null) continue;

@@ -1,14 +1,14 @@
 import { Id } from "../../../src/base/identity/id.js";
 import type { Body } from "../../../src/core/bodies/body.js";
 import { BlockWalk } from "../../../src/core/bodies/walk.js";
-import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
+import { Call } from "../../../src/core/operations/call.js";
 import { Leave, ReturnExit } from "../../../src/core/operations/control.js";
 import { Pin, Unpin } from "../../../src/core/operations/transfer.js";
 import { type Constant, ScalarConstant } from "../../../src/core/storage/constant.js";
 import { is, move, type borrow, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList, type List } from "../../../src/platform/list.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { appends } from "../../../src/types/builtins/operations.js";
+import { Append, AppendOwned, ListAction, MachineTarget } from "../../../src/core/operations/machine.js";
 import { typeName } from "../../../src/types/rows/type-names.js";
 
 export function instanceCount(program: Program): uint32 { return program.rows.instances.count(); }
@@ -47,11 +47,12 @@ export function appendCounts(program: Program): List<uint32> {
             const op = body.rows.operations.at(body.operation(block, i)).operation;
             if (!is<Call>(op)) continue;
             const target = op.target;
-            if (!is<BuiltInTarget>(target) || !appends(target.operation)) continue;
+            if (!is<MachineTarget>(target) || !is<ListAction>(target.operation)) continue;
+            if (!is<Append | AppendOwned>(target.operation.action)) continue;
             const count = body.rows.taken.at(body.rows.pool.at(op.inputs, 1));
             if (!is<Id<Constant>>(count)) continue;
             const value = program.value(count);
-            if (is<ScalarConstant>(value)) appendRow(counts, value.value.bits.low);
+            if (is<ScalarConstant>(value)) appendRow(counts, value.value.bits.word3);
         }
     }
     return move(counts);

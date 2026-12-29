@@ -1,0 +1,11 @@
+[package]
+name = "platform_rust"
+version = "0.3.0"
+edition = "2024"
+
+[lib]
+path = "src/native/lib.rs"
+
+[dependencies]
+libc = "0.2"
+tsonic_runtime = { path = "node_modules/@tsonic/rust/runtime" }

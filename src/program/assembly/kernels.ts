@@ -20,7 +20,8 @@ import type { BodyList } from "../rows/body-list.js";
 import type { Entry } from "../rows/boundary.js";
 import { type FixedFunction, KernelInstance, KernelLaunch, Kernels } from "../rows/kernels.js";
 import type { Program } from "../rows/program.js";
-import { argument, buildAt, calleeBody, collectCaptures, dynamicFunction, Functions, functionSource, KernelBody, KernelSource, KernelWork, separateHosts } from "./functions.js";
+import { argument, buildAt, functionSource } from "../rows/function-source.js";
+import { calleeBody, collectCaptures, dynamicFunction, Functions, KernelBody, KernelSource, KernelWork, separateHosts } from "./functions.js";
 
 function kernelInputs(program: Program): PairIndex {
     let inputs = new PairIndex();
@@ -94,7 +95,7 @@ class Demands {
     private require(this: mut<Demands>, here: KernelBody, work: mut<KernelWork>, value: Taken, seen: mut<PairIndex>,
         origin: Origin): boolean {
         const rows: borrow<BodyRows> = here.source.bodies.code(here.source.program, here.owner).body.rows;
-        const source = functionSource(here.source.program, rows, here.fillers, value);
+        const source = functionSource(here.source.program.rows, rows, here.fillers, value);
         if (is<Id<InstanceKey>>(source)) return true;
         if (is<Id<Slot>>(source)) {
             const role = rows.slots.at(source).role;
@@ -164,19 +165,24 @@ class Demands {
 
 // Reserve before following edges. Recursion with the same environment reuses the reservation.
 class Instances {
+    private contexts: PairIndex;
     private index: PairIndex;
     depths: Uint32Vector;
 
     constructor() {
+        this.contexts = new PairIndex();
         this.index = new PairIndex();
         this.depths = new Uint32Vector(0xffff_ffff);
     }
 
-    add(this: mut<Instances>, rows: mut<List<KernelInstance>>, body: uint32, environment: uint32, depth: uint32): uint32 {
+    add(this: mut<Instances>, rows: mut<List<KernelInstance>>, body: uint32, environment: uint32,
+        depth: uint32, site: Origin | null): uint32 {
         const next = rowCount(rows);
-        const prior = this.index.insert(body, environment, next);
+        const fresh = this.contexts.count();
+        const context = this.contexts.insert(body, environment, fresh) ?? fresh;
+        const prior = this.index.insert(context, site === null ? 0 : site.node.position + 1, next);
         if (prior !== null) return prior;
-        appendRow(rows, new KernelInstance(body, environment));
+        appendRow(rows, new KernelInstance(body, environment, site));
         this.depths.append(depth);
         return next;
     }
@@ -196,7 +202,7 @@ class Selection {
     private launch(this: mut<Selection>, here: KernelBody, work: mut<KernelWork>, id: OperationId, input: uint32,
         fixed: uint32): boolean {
         const fn = rowAt(work.kernels.functions, fixed);
-        const entry = this.devices.add(work.kernels.devices, fn.body, fn.bindings, 0);
+        const entry = this.devices.add(work.kernels.devices, fn.body, fn.bindings, 0, null);
         let launch = new KernelLaunch(here.index, id, input, fixed, entry);
         if (!collectCaptures(here.source, work, fixed, launch, 0)) return false;
         appendRow(work.kernels.launches, move(launch));
@@ -205,7 +211,9 @@ class Selection {
 
     private call(this: mut<Selection>, here: KernelBody, work: mut<KernelWork>, id: OperationId, call: Call, origin: Origin): boolean {
         const target = call.target;
-        let body = calleeBody(here.source.bodies, call);
+        const external = externalOfTarget(target);
+        const helper = external === null ? null : here.source.program.external(external).deviceBody;
+        let body = helper === null ? calleeBody(here.source.bodies, call) : here.source.bodies.instance(helper);
         let selected: uint32 = 0;
         if (is<ValueTarget>(target)) {
             const fixed = this.functions.resolve(here, work, target.callee, origin, 0);
@@ -232,10 +240,11 @@ class Selection {
         if (!work.reports.admitWork(chargePublication, 1, span)) return false;
         if (!work.reports.checkDepth(chargeSpecialization, depth, span)) return false;
         if (here.device) {
-            const child = this.devices.add(work.kernels.devices, body, selected, depth + 1);
+            const site = helper === null ? rowAt(work.kernels.devices, here.index).methodSite : origin;
+            const child = this.devices.add(work.kernels.devices, body, selected, depth + 1, site);
             editRow(work.kernels.devices, here.index).calls.insert(id.position, 0, child);
         } else {
-            const child = this.hosts.add(work.kernels.hosts, body, selected, depth + 1);
+            const child = this.hosts.add(work.kernels.hosts, body, selected, depth + 1, null);
             editRow(work.kernels.hosts, here.index).calls.insert(id.position, 0, child);
         }
         return true;
@@ -259,7 +268,8 @@ class Selection {
             const site = here.source.bindings.syntax().span(origin.node);
             if (!work.reports.checkDepth(chargeSpecialization, depth, site)) return false;
             const fn: FixedFunction = rowAt(work.kernels.functions, fixed);
-            const child = this.devices.add(work.kernels.devices, fn.body, fn.bindings, depth + 1);
+            const method = rowAt(work.kernels.devices, here.index).methodSite;
+            const child = this.devices.add(work.kernels.devices, fn.body, fn.bindings, depth + 1, method);
             editRow(work.kernels.devices, here.index).calls.insert(id.position, i + 1, child);
             editRow(work.kernels.devices, here.index).functions.insert(id.position, i + 1, fixed);
         }
@@ -309,7 +319,9 @@ class Selection {
                 if (!device && (child === null || demands.specialized.at(child) === 0)) continue;
                 if (!this.call(here, work, id, op, row.origin)) return false;
             } else if (device) {
-                if (!this.callbacks(here, work, id, op)) return false;
+                if (context.program.external(external).deviceBody !== null) {
+                    if (!this.call(here, work, id, op, row.origin)) return false;
+                } else if (!this.callbacks(here, work, id, op)) return false;
             } else {
                 for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
                     if (context.native.lookup(external.position, i) === null) continue;
@@ -323,13 +335,13 @@ class Selection {
 
     run(this: mut<Selection>, context: KernelSource, demands: Demands, work: mut<KernelWork>): boolean {
         for (let body: uint32 = 0; body < context.bodies.count; body += 1) {
-            if (demands.needed.at(body) !== 0 && demands.specialized.at(body) === 0) this.hosts.add(work.kernels.hosts, body, 0, 0);
+            if (demands.needed.at(body) !== 0 && demands.specialized.at(body) === 0) this.hosts.add(work.kernels.hosts, body, 0, 0, null);
         }
         // A call from outside the program supplies no static function identities.
         for (let i: uint32 = 0; i < context.program.rows.entries.count(); i += 1) {
             const entry = context.program.rows.entries.at(new Id<Entry>(i));
             const body = context.bodies.instance(entry.instance);
-            if (demands.specialized.at(body) !== 0) this.hosts.add(work.kernels.hosts, body, 0, 0);
+            if (demands.specialized.at(body) !== 0) this.hosts.add(work.kernels.hosts, body, 0, 0, null);
         }
         for (let i: uint32 = 0; i < rowCount(work.kernels.hosts); i += 1) {
             if (!this.visit(context, demands, work, false, i)) return false;

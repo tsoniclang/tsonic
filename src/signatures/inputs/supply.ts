@@ -1,6 +1,12 @@
 // Whether the inputs of an external operation can give every loan that its result holds. No body shows it, so the types say it.
+import type { Bindings } from "../../names/resolution/scopes.js";
+import { Routine } from "../../syntax/nodes/declaration.js";
+import { type Primitive, primitiveSelfType } from "../../syntax/tokens/leaves.js";
+import type { ExternalHead } from "./bounded.js";
+import { ruleOf } from "./categories.js";
+import { conventionRoot } from "./origins.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -8,9 +14,27 @@ import { expandOrigins, selectsLoan } from "../../types/relations/origin-project
 import type { LoanPath, ResultBinding, ResultMode } from "../../types/rows/origins.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 
+// Only the explicitly named receiver of a handle can lend storage outside a copy.
+// Its escape and the residual obligation are checked in the input contract.
+export function lendsStorage(bindings: Bindings, types: Types, head: ExternalHead): boolean {
+    if (head.owner === null || head.receiver === null || !head.receiver.read()) return false;
+    const result = types.resultBinding(head.signature);
+    if (!result.access.read() || result.count() !== 1 || result.at(0).parameter !== null || result.at(0).carried) return false;
+    const rule = ruleOf(bindings, types.nominalOwner(head.owner));
+    if (rule === null || !rule.handle()) return false;
+    const syntax = bindings.syntax();
+    const node = bindings.definition(head.declaration);
+    const method = syntax.production(node);
+    if (!is<Routine>(method) || method.result === null) return false;
+    const annotation = conventionRoot(syntax, method.result.of(node));
+    if (syntax.childCount(annotation) !== 3) return false;
+    const source = syntax.production(conventionRoot(syntax, syntax.child(annotation, 2)));
+    return is<Primitive>(source) && source.same(primitiveSelfType);
+}
+
 export class Supply implements ImplicitlyCopyable {
     private readonly signature: TypeId;
-    // Null without a receiver, and for one that is copied: a copy has nothing that could be lent.
+    // Null when the receiver cannot supply a loan.
     private readonly receiver: PassingMode | null;
     private readonly site: Span;
 

@@ -1,2 +1,2 @@
 class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }
-export function run(): View[] { const text = "x"; let all: View[] = []; all.add(new View(text)); return move(all); }
+export function run(): View[] { const text = "x"; let all: View[] = []; all.push(new View(text)); return move(all); }

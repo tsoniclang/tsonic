@@ -1,7 +1,10 @@
+import { issueRESOURCE01 } from "../../diagnostics/codes.js";
+import { Finding } from "../../diagnostics/finding.js";
+import { wordPayload } from "../../signatures/inputs/atomic.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
-import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldDeclaration, FieldPart, hidden, laidOut, PayloadPart, RecordLayout, resource } from "../../core/storage/layout.js";
+import { ArmPart, ElementsPart, ClassForm, ClassLayout, PlatformClass, Cleanup, type CleanupPart, Field, FieldDeclaration, FieldPart, hidden, laidOut, PayloadPart, RecordLayout, resource } from "../../core/storage/layout.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { Run } from "../../core/storage/run.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
@@ -17,10 +20,10 @@ import { categoryOwner } from "../../source/facts.js";
 import type { Items } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../../types/relations/relations.js";
-import { kindAtomic, kindCallable, kindArray, kindGuard, kindMutex, kindNominal,
-    kindShared, kindRecord, kindUnion, kindWeak, grows, insideAt, kindMap, produces } from "../../types/domains/domains.js";
+import { kindBlock, kindUnsafeCell, kindWord, kindCallable, kindVoid, kindArray, kindNominal, kindRecord, kindUnion, grows, insideAt,
+    kindAsyncSequence, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../../verify/state/evidence.js";
 import type { ProgramRows } from "../rows/program.js";
 
@@ -61,14 +64,25 @@ function releasable(headers: Headers, type: TypeId): boolean {
     return headers.types().arbitrary(type) && !undecided(headers, type) && !offersCopy(headers.types(), type, implicitCopy);
 }
 
-// Follow all fields for layout. A cleanup reaches its containers only along owned fields.
 // The id that a target gave to the declaration, or null.
 export function externalId(bindings: Bindings, declaration: DeclarationId): string | null {
     const items: borrow<Items> = bindings.syntax().items;
-    const position = items.placed(bindings.definition(declaration).position);
+    const position = items.placed(bindings.definition(bindings.provider(declaration) ?? declaration).position);
     return position === null ? null : items.at(position).id;
 }
 
+// A closed layout and an uninstantiated signature must see the same declaration.
+export function declarationForm(bindings: Bindings, owner: DeclarationId, header: ClassHeader, rows: mut<ProgramRows>): ClassForm {
+    const known = rows.classDeclaration(owner);
+    if (known !== null) return known;
+    const rule = header.rule;
+    const platform = rule === null ? null : new PlatformClass(rule.category, rule.device, rule.runtime);
+    const form = new ClassForm(header.reference, platform, header.compares(), externalId(bindings, owner));
+    rows.addForm(owner, form);
+    return form;
+}
+
+// Follow all fields for layout. A cleanup reaches its containers only along owned fields.
 export class Layouts {
     private readonly bindings: borrow<Bindings, bindings>;
     private expanded: uint32;
@@ -134,7 +148,7 @@ export class Layouts {
     shared(headers: Headers, type: TypeId): boolean {
         const types = headers.types();
         const kind = types.kind(type);
-        if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic)) return true;
+        if (kind.same(kindWord)) return true;
         if (!kind.same(kindNominal)) return false;
         const header = headers.at(types.nominalOwner(type));
         return is<ClassHeader>(header) && header.reference;
@@ -148,7 +162,9 @@ export class Layouts {
 
     duty(headers: Headers, type: TypeId): Duty {
         if (laidOut(headers.types().kind(type)) && this.positions.lookup(type.position, 0) === null) throw new Error("The type has no layout yet");
-        if (this.owes(headers, type) || undecided(headers, type) || this.unknown.has(type)) return dutyFinish;
+        if (this.owes(headers, type)) return dutyFinish;
+        // An open owner keeps its possible release until its instance settles the duty.
+        if (undecided(headers, type) || this.unknown.has(type)) return dutyRelease;
         if (this.releasesValue(type) || releasable(headers, type)) return dutyRelease;
         return this.owners.lookup(type.position, 0) === null ? dutyNothing : dutyPlain;
     }
@@ -160,10 +176,19 @@ export class Layouts {
         return this.bindings.fieldCount(types.nominalOwner(type));
     }
 
+    noSource(headers: Headers, type: TypeId, position: uint32): boolean {
+        const types = headers.types();
+        if (!types.kind(type).same(kindNominal)) return false;
+        const owner = types.nominalOwner(type);
+        const info = headers.at(this.bindings.fieldAt(owner, position));
+        if (!is<FieldHeader>(info)) throw new Error("Missing field header");
+        return info.noSource;
+    }
+
     field(headers: Headers, type: TypeId, position: uint32): Field {
         const types: borrow<Types> = headers.types();
         if (types.kind(type).same(kindRecord)) {
-            return new Field(null, types.fieldName(type, position), types.argument(type, position), ownedPassing);
+            return new Field(null, types.fieldName(type, position), types.argument(type, position), types.fieldAccess(type, position));
         }
         const owner = types.nominalOwner(type);
         const id = this.bindings.fieldAt(owner, position);
@@ -186,7 +211,7 @@ export class Layouts {
     releasesValue(type: TypeId): boolean { return this.releases.has(type); }
     readsLoans(type: TypeId): boolean { return this.reads.has(type); }
 
-    // Whether `copy(x)` is allowed for a value of the type.
+    // Whether `x.clone()` is allowed for a value of the type.
     copies(type: TypeId): boolean {
         return this.owners.lookup(type.position, 0) === null || this.written.lookup(type.position, 0) !== null;
     }
@@ -213,8 +238,10 @@ export class Layouts {
     private contain(this: mut<Layouts>, headers: Headers, type: TypeId, child: TypeId): void {
         this.include(headers, child);
         // Nobody can finish an element of a list or a value in a map. Verify asks for it where a list is made or filled.
-        const passes = !this.shared(headers, type) && !grows(headers.types().kind(type));
-        const asks = passes && !produces(headers.types().kind(type));
+        // An async sequence holds no item between requests. The step checks the open request.
+        const kind = headers.types().kind(type);
+        const passes = !this.shared(headers, type) && !grows(kind) && !kind.same(kindAsyncSequence);
+        const asks = passes && !produces(kind);
         if (passes && this.owes(headers, child)) this.finishes.mark(type);
         if (asks && undecided(headers, child)) this.unknown.mark(type);
         if (releasable(headers, child)) this.releases.mark(type);
@@ -235,17 +262,23 @@ export class Layouts {
         const kind = types.kind(type);
         const payload = types.argument(type, 0);
         this.releases.mark(type);
-        if (kind.same(kindWeak) || kind.same(kindGuard)) this.include(headers, payload);
+        // The raw owner must leave a block empty. Only an explicit End runs an element cleanup.
+        if (kind.same(kindBlock)) this.include(headers, payload);
         else this.contain(headers, type, payload);
     }
 
-    // Types that a function type or the arguments of a type only name. A target writes them, so they have a layout too.
+    // A target needs the layout even for arguments used only for identity.
     private mention(this: mut<Layouts>, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = headers.types();
         const signature = types.kind(type).same(kindCallable);
         const count = signature ? types.parameterCount(type) : types.argumentCount(type);
         if (!reports.admitWork(chargePublication, count + 1, site)) return false;
-        for (let slot: uint32 = 0; slot < count; slot += 1) this.include(headers, signature ? types.parameterType(type, slot) : types.argument(type, slot));
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const part = signature ? types.parameterType(type, slot) : types.argument(type, slot);
+            const storage = types.hiddenArgument(type, slot);
+            if (storage !== null && storage.present() && !types.kind(part).same(kindVoid)) this.contain(headers, type, part);
+            else this.include(headers, part);
+        }
         if (signature) this.include(headers, types.resultType(type));
         return true;
     }
@@ -285,6 +318,10 @@ export class Layouts {
     private expand(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = headers.types();
         const kind = types.kind(type);
+        if (kind.same(kindWord) && !wordPayload(this.bindings, types, types.argument(type, 0), false)) {
+            reports.report(Finding.hinted(issueRESOURCE01, site, null, "A word requires an integer, boolean or native pointer."));
+            return false;
+        }
         if (!supportsCopy(types, type, implicitCopy, reports, site)) {
             this.owners.insert(type.position, 0, 0);
             if (supportsCopy(types, type, explicitCopy, reports, site)) this.written.insert(type.position, 0, 0);
@@ -293,7 +330,8 @@ export class Layouts {
         if (hidden(kind)) {
             // Only the value knows what it owns.
             this.releases.mark(type);
-            this.conceals.mark(type);
+            const contract = types.at(type).contract;
+            if (contract === null || (!contract.sends && !contract.shares)) this.conceals.mark(type);
             return this.mention(headers, type, site, reports);
         }
         if (resource(kind)) {
@@ -303,7 +341,11 @@ export class Layouts {
         if (kind.same(kindUnion) || kind.same(kindRecord)) {
             const count = types.partCount(type);
             if (!reports.admitWork(chargePublication, count, site)) return false;
-            for (let i: uint32 = 0; i < count; i += 1) this.contain(headers, type, types.part(type, i));
+            for (let i: uint32 = 0; i < count; i += 1) {
+                const part = types.part(type, i);
+                if (kind.same(kindRecord) && !types.fieldAccess(type, i).owned()) this.include(headers, part);
+                else this.contain(headers, type, part);
+            }
             return true;
         }
         if (kind.same(kindArray)) {
@@ -316,12 +358,14 @@ export class Layouts {
         const at = insideAt(kind);
         if (at !== null) {
             const element = types.argument(type, at);
-            // A live entry owns the retained key as well as the value.
-            if (kind.same(kindMap)) this.contain(headers, type, types.argument(type, 0));
             if (grows(kind)) this.contain(headers, type, element);
             else this.include(headers, element);
             return reports.admitWork(chargePublication, 1, site);
         }
+        return this.expandFields(headers, type, site, reports);
+    }
+
+    private expandFields(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const count = this.fieldCount(headers, type);
         if (!reports.admitWork(chargePublication, count, site) || !this.mention(headers, type, site, reports)) return false;
         if (this.hook(headers, type) !== null) this.releases.mark(type);
@@ -390,7 +434,7 @@ export class Layouts {
         if (!kind.same(kindNominal)) {
             if (!ends || !this.releasesValue(type)) return;
             let parts = new IdList<CleanupPart>();
-            const at = insideAt(kind);
+            const at = kind.same(kindBlock) || kind.same(kindUnsafeCell) ? null : insideAt(kind);
             if (at !== null) {
                 parts.append(rows.parts.add(new ElementsPart(types.argument(type, at))));
             } else if (kind.same(kindUnion)) {
@@ -398,7 +442,7 @@ export class Layouts {
                     const arm = types.alternative(type, i);
                     if (this.releasesValue(arm)) parts.append(rows.parts.add(new ArmPart(arm)));
                 }
-            } else if (kind.same(kindShared) || kind.same(kindMutex)) {
+            } else if (kind.same(kindUnsafeCell)) {
                 const payload = types.argument(type, 0);
                 if (this.releasesValue(payload)) parts.append(rows.parts.add(new PayloadPart(payload)));
             }
@@ -414,9 +458,7 @@ export class Layouts {
         const text = spelling(this.bindings.syntax(), name);
         let parts = new IdList<CleanupPart>();
         const fields = this.fields(headers, type, parts, ends, rows);
-        const category = header.rule === null ? null : header.rule.category;
-        const form = new ClassForm(header.reference, category, header.compares(), externalId(this.bindings, owner),
-            header.rule === null ? null : header.rule.device);
+        const form = declarationForm(this.bindings, owner, header, rows);
         if (header.rule !== null) rows.nativeArguments(types, owner, types.actuals(type));
         let layout = new ClassLayout(origin, type, text, form, fields);
         layout.requiresFinish = headers.requiresFinish(owner);

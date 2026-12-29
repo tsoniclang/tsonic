@@ -139,40 +139,12 @@
         { "name": "l06control", "library": true, "accepted": true },
         { "name": "l07", "library": true, "accepted": true },
         { "name": "l07loan", "library": true, "accepted": true },
-        { "name": "l08", "library": true, "accepted": true },
-        { "name": "l08control", "library": true, "accepted": true },
-        { "name": "l08read", "library": true, "accepted": true },
-        {
-          "name": "l12", "library": true,
-          "refused": [{ "code": "LOCK02", "at": "using b=m.value.lock();", "start": 75, "end": 98, "related": [{ "at": "using a=m.value.lock();", "start": 52, "end": 75 }] }]
-        },
-        {
-          "name": "l12control", "library": true,
-          "refused": [{ "code": "LOCK02", "at": "using b=m.lock();", "start": 61, "end": 78, "related": [{ "at": "using a=m.lock();", "start": 44, "end": 61 }] }]
-        },
         { "name": "l13", "library": true, "accepted": true },
         { "name": "l17", "library": true, "accepted": true },
         {
           "name": "l20", "library": true, "accepted": true,
           "calls": [{ "call": "run", "with": [true], "gives": 0 }, { "call": "run", "with": [false], "gives": 2 }]
-        },
-        {
-          "name": "copied-lock", "library": true,
-          "refused": [{ "code": "LOCK02", "at": "using b = q.value.lock();", "start": 96, "end": 121, "related": [{ "at": "using a = m.value.lock();", "start": 70, "end": 95 }] }]
         }
-      ]
-    },
-    {
-      "rule": "A copied shared handle keeps the mutex field, with runtime checking when identity is uncertain",
-      "noRuntime": "The inputs are shared handles. These cases check which identities can be established before execution.",
-      "cases": [
-        { "name": "copied-lock-distinct-input", "library": true, "accepted": true },
-        { "name": "copied-lock-unknown-input", "library": true, "accepted": true },
-        {
-          "name": "copied-lock-field-a", "library": true,
-          "refused": [{ "code": "LOCK02", "at": "using second = q.value.a.lock();", "start": 233, "end": 265, "related": [{ "at": "using first = m.value.a.lock();", "start": 197, "end": 228 }] }]
-        },
-        { "name": "copied-lock-field-b", "library": true, "accepted": true }
       ]
     },
     {

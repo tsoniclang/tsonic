@@ -1,1 +1,1 @@
-export function run(copy: int32): int32 { return copy; }
+export function run(clone: int32): int32 { return clone; }

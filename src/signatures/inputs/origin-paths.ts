@@ -1,10 +1,10 @@
 import { type borrow, is, move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { ArrayType, TypeSequence, UnionType } from "../../syntax/nodes/type-syntax.js";
+import { ArrayType, TypeSequence, QualifiedType, UnionType } from "../../syntax/nodes/type-syntax.js";
 import { declaredStep, type LoanStep, namedStep, type StepId, type StepList } from "../../types/domains/steps.js";
 import type { Types } from "../../types/formation/formation.js";
 import { expandOrigins } from "../../types/relations/origin-projection.js";
 import { FieldNames } from "../../types/rows/records.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { classRole, sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
 import { Contract as Aggregate, TypeAlias, Field } from "../../syntax/nodes/declaration.js";
 import { LoanPath, type OriginLayouts, valueMode, commonOrigin, leafOrigin, type LoanContents, strongest,
@@ -21,7 +21,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
-import { CertainLoan, declareContents, type DeclaredUse, givenAt, insideOf, meet, ParameterUse } from "./loan-contents.js";
+import { fieldMode, CertainLoan, declareContents, type DeclaredUse, givenAt, insideOf, meet, ParameterUse } from "./loan-contents.js";
 
 class Arguments implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -257,7 +257,7 @@ class PathRequest {
         const node = cursor.node;
         const actuals = cursor.actuals;
         const data = syntax.production(node);
-        if (is<ArrayType>(data) || is<UnionType>(data) || insideOf(bindings, node) !== null) return this.contents(cursor, walk, paths, reports);
+        if (is<ArrayType | QualifiedType>(data) || is<UnionType>(data) || insideOf(bindings, node) !== null) return this.contents(cursor, walk, paths, reports);
         if (is<TypeSequence>(data)) return this.fields(cursor, walk, reports);
         let parts = new IdList<Node>();
         const meeting = meet(bindings, this.layouts, node, parts);
@@ -399,7 +399,8 @@ export function declareRecords(bindings: Bindings, types: mut<Types>, first: uin
         for (let slot: uint32 = 0; slot < syntax.childCount(node); slot += 1) {
             const name = syntax.child(syntax.child(node, slot), 0);
             if (known.insert(nameId(syntax, name).position, 0, slot) !== null) distinct = false;
-            names.append(spelling(syntax, name));
+            const annotation = syntax.child(syntax.child(node, slot), 1);
+            names.field(spelling(syntax, name), new PassingMode(fieldMode(bindings, annotation)));
         }
         if (distinct && !types.declareRecord(node, names, reports, syntax.span(node))) return false;
     }

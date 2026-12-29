@@ -86,9 +86,9 @@ test("the members of a union are asked one by one, and the union has no field it
 });
 
 test("a class cannot hold itself through a record", () => {
-    for (const [field, codes] of [["{ next: Node }", ["SIG06"]], ["{ next: Node | null }", ["SIG06"]], ["{ next: Shared<Node> }", []],
+    for (const [field, codes] of [["{ next: Node }", ["SIG06"]], ["{ next: Node | null }", ["SIG06"]], ["{ next: Block<Node> }", []],
         ["{ next: Node }[]", []]] as const) {
-        const { syntax, bindings, headers, reports } = resolved(`class Node { row: ${field}; constructor(row: owned<${field}>) { this.row = move(row); } }`);
+        const { syntax, bindings, headers, reports } = resolved(`class Node { row: ${field}; constructor(row: owned<${field}>) { this.row = move(row); } } import { Block } from "lang:storage";`);
         headers.finishStorage(bindings, reports);
         assert.deepEqual(reports.hasErrors() ? reports.rejection(syntax).diagnostics.map(row => row.code) : [], codes, field);
     }

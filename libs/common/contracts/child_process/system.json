@@ -1,0 +1,96 @@
+{
+    "startChild": {
+        "targets": ["csharp", "mojo"],
+        "via": "../child_process/system",
+        "inputs": [{"name": "plan", "type": "Plan", "mode": "owned", "escapes": false}],
+        "result": "Launch",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the host can launch an executable with file actions, an environment and an optional inherited worker channel.",
+        "behavior": "Consume the plan once. Return a live handle, pid, exit notification and requested pipe endpoints. Throw the native error on failure without publishing resources. Install the supplied environment by key with the last occurrence winning. Enumeration may be sorted. Add a fresh declaration only for an inherited worker link. Reap an abandoned child.",
+        "demand": "common/src/process/launch.ts#launch"
+    },
+    "signalChild": {
+        "targets": ["csharp", "mojo"],
+        "via": "../child_process/system",
+        "inputs": [{"name": "handle", "type": "Handle", "mode": "read", "escapes": false}, {"name": "number", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Signal this exact child while the kernel identity is valid and report whether delivery was accepted.",
+        "demand": "common/src/process/operations.ts#signalChild"
+    },
+    "reapChild": {
+        "targets": ["csharp", "mojo"],
+        "via": "../child_process/system",
+        "inputs": [{"name": "handle", "type": "Handle", "mode": "read", "escapes": false}],
+        "result": "int32",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Collect a ready kernel child once and return the exit code or negative terminating signal.",
+        "demand": "common/src/process/operations.ts#reapChild"
+    },
+    "collect": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "pid", "type": "int32", "mode": "read", "escapes": false},
+            {"name": "blocking", "type": "boolean", "mode": "read", "escapes": false}
+        ],
+        "result": "int32 | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Wait for this child only. Return its exit code or negative terminating signal.",
+        "behavior": "Retry after interruption. A poll with no status returns null. A blocking cleanup returns null if no child remains.",
+        "demand": "common/src/child_process/system.rust.ts#collect"
+    },
+    "sendSignal": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "pid", "type": "int32", "mode": "read", "escapes": false},
+            {"name": "number", "type": "int32", "mode": "read", "escapes": false}
+        ],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Signal a child with an outstanding wait. Return false if the process no longer exists.",
+        "demand": "common/src/child_process/system.rust.ts#sendSignal"
+    },
+    "monitor": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "pid", "type": "int32", "mode": "read", "escapes": false},
+            {"name": "finished", "type": "() => boolean", "mode": "read", "escapes": false}
+        ],
+        "result": "File",
+        "fails": true,
+        "reenters": true,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Open a kernel exit notification. Resolve a concurrent exit by calling finished before returning.",
+        "behavior": "Never retain the callback. Return a readable file when the child has already finished.",
+        "demand": "common/src/child_process/system.rust.ts#monitor"
+    },
+    "endpoints": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "files", "type": "Files", "mode": "owned", "escapes": false}
+        ],
+        "result": "Ports",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Adopt each present file once as a live endpoint, preserving the pid and absent pipes.",
+        "demand": "common/src/child_process/system.rust.ts#endpoints"
+    }
+}

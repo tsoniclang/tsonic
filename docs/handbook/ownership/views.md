@@ -60,7 +60,7 @@ class Display {
 export function read(): string {
     let temperature = 18;
     const panel = new Display(temperature);
-    const before = copy(panel.source);
+    const before = panel.source.clone();
     temperature = 21;
     return `${before} to ${temperature}`;
 }

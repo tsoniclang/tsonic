@@ -6,7 +6,7 @@ import { Log } from "./log.mjs";
 before(load);
 
 // The checked body adds a current error slot for operations that can fail,
-// including checked integer arithmetic. It is absent from the written slots.
+// including integer division. It is absent from the written slots.
 const errorSlot = 16;
 
 // The cost of a body, without its `Leave` and the frame for its written slots.
@@ -41,7 +41,7 @@ function closed(code, type) {
 
 function valueActionCases() {
     return {
-        "a number": [code => code.compute(code.temporary(code.program.int32), "Add", 1, 2), 1, errorSlot],
+        "a number": [code => code.compute(code.temporary(code.program.int32), "Add", 1, 2), 1, 0],
         "a text": [code => code.writeConstant([code.local(code.program.text)], code.program.textValue("long text")), 1, 0],
         "an object": [(code, program) => made(code, point(program)), 4 + 1, 32 + 32],
         "a copy of an object": [(code, program) => { const type = point(program), it = made(code, type); code.copy(code.temporary(type), [it]); }, 4 + 1 + 2 + 2, 64 + 64],
@@ -89,7 +89,7 @@ function flowActionCases() {
                 code.choose([code.compare(code.temporary(truth), "equal", [rounds], 3)], () => code.break(mark));
                 code.write([rounds], code.compute(code.temporary(int32), "Add", [rounds], 1));
             });
-        }, 1 + 1 + 3 * 4 + 3 + 3, errorSlot],
+        }, 1 + 1 + 3 * 4 + 3 + 3, 0],
         "a call": [(code, program) => {
             const inner = program.code(), it = inner.input(program.int32), out = inner.output(program.int32);
             inner.leave(out, inner.copy(inner.temporary(program.int32), [it]));
@@ -159,7 +159,7 @@ test("a loop that only copies and computes numbers spends no bytes beyond its fr
         const copy = code.copy(code.temporary(program.int32), [n]);
         code.write([n], code.compute(code.temporary(program.int32), "Subtract", 1, [copy]));
     });
-    const bytes = 64 + 16 * code.types.length + errorSlot;
+    const bytes = 64 + 16 * code.types.length;
     const evaluation = program.evaluate(code.done("start"), { steps: 1000, bytes });
     assert.equal(evaluation.run(), "refused: steps");
     assert.deepEqual(evaluation.used(), [1000, 0, bytes]);
@@ -170,7 +170,7 @@ test("clear charges each removed element once even though disposal empties its c
     exactSteps(8, (code, program) => {
         const type = program.list(program.int32), list = code.local(type);
         code.write([list], code.items(code.temporary(type), [1, 2].map(n => ({ constant: program.number(n) }))));
-        code.builtIn("clear", type, [code.loan([list], type)]);
+        code.machine("clear", type, [code.loan([list], type)]);
         code.facts({});
     });
 });
@@ -417,9 +417,9 @@ test("a hook that fails has the operation whose edge released the value in its t
 test("the first fault ends the evaluation", () => {
     const program = new Program(), { int32 } = program, code = program.code();
     code.compute(code.temporary(int32), "Add", 1, 1);
-    code.compute(code.temporary(int32), "Add", 2147483647, 1);
+    code.compute(code.temporary(int32), "ShiftLeft", 1, { constant: program.number(32, "uint32") });
     code.compute(code.temporary(int32), "Divide", 1, 0);
     const evaluation = program.evaluate(code.done("start"));
-    assert.equal(evaluation.run(), "escaped: Overflow");
+    assert.equal(evaluation.run(), "escaped: ShiftRange");
     assert.deepEqual(evaluation.trail(), [code.first + 1]);
 });

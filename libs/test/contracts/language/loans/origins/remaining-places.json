@@ -1,0 +1,81 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A projection before initialization and a result without a body are diagnosed without consuming incomplete loan evidence.",
+      "cases": [
+        {
+          "name": "missing-function-and-loan",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD01",
+              "at": "}",
+              "start": 76,
+              "end": 77,
+              "related": [
+                {
+                  "at": "f",
+                  "start": 45,
+                  "end": 46
+                }
+              ]
+            },
+            {
+              "code": "FIELD01",
+              "at": "}",
+              "start": 122,
+              "end": 123,
+              "related": [
+                {
+                  "at": "values",
+                  "start": 90,
+                  "end": 96
+                }
+              ]
+            },
+            {
+              "code": "BODY01",
+              "at": "}",
+              "start": 159,
+              "end": 160,
+              "related": [
+                {
+                  "at": "mut<In>",
+                  "start": 150,
+                  "end": 157
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A loan through a call can reach a function field. Writing a closure cannot outlive its capture. A stored loan below an element still reaches the original cell.",
+      "cases": [
+        {
+          "name": "different-functions-at-one-root",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p.b.f",
+              "start": 482,
+              "end": 487,
+              "related": [
+                {
+                  "at": "let p = new Pair();",
+                  "start": 396,
+                  "end": 415
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

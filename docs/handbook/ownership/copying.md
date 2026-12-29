@@ -1,6 +1,6 @@
 ---
 title: "Copies and copy permissions"
-description: "A type determines whether assignment can copy its value. A class can opt into automatic copies or require the caller to write `copy`."
+description: "A type determines whether assignment can copy its value. A class can opt into automatic copies or require the caller to write `clone`."
 spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/17-arrays.md"]
 ---
 
@@ -21,10 +21,12 @@ The same rule applies to a union when every alternative allows implicit copying.
 
 ## Allow automatic copies of a class
 
-Declare `implements ImplicitlyCopyable` for a value such as a coordinate. Every field has to permit the same operation.
+Declare `implements Copy` for a value such as a coordinate. Every field has to permit the same operation.
 
 ```ts {file="cell.ts" call='columns()' gives='"4 5"'}
-class Cell implements ImplicitlyCopyable {
+import { Copy } from "lang:capabilities";
+
+class Cell implements Copy {
     column: int32;
     constructor(column: int32) { this.column = column; }
 }
@@ -41,10 +43,12 @@ The copy includes each field in declaration order. It does not run the construct
 
 ## Require a request for each copy
 
-With `Copyable`, the caller can write `copy` to obtain a second value. A plain assignment that needs its own owner is refused.
+With `Clone`, the caller can write `clone` to obtain a second value. A plain assignment that needs its own owner is refused.
 
 ```ts {file="backup.ts" refused="BODY04"}
-class Settings implements Copyable {
+import { Clone } from "lang:capabilities";
+
+class Settings implements Clone {
     width: int32;
     constructor(width: int32) { this.width = width; }
 }
@@ -58,20 +62,22 @@ export function restore(): int32 {
 
 ```errors
 let current = saved;
-              ^ BODY04 expected ImplicitlyCopyable found Settings This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away, or copy(…) to keep it. A return does not do that by itself either.
+              ^ BODY04 expected Copy found Settings This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away, or copy(…) to keep it. A return does not do that by itself either.
 ```
 
 Write the copy where you create the independent owner. Reading an input still needs no copy.
 
 ```ts {file="settings.ts" call='restore()' gives='80'}
-class Settings implements Copyable {
+import { Clone } from "lang:capabilities";
+
+class Settings implements Clone {
     width: int32;
     constructor(width: int32) { this.width = width; }
 }
 
 export function restore(): int32 {
     const saved = new Settings(80);
-    let current = copy(saved);
+    let current = saved.clone();
     current.width = 120;
     return saved.width;
 }
@@ -79,12 +85,44 @@ export function restore(): int32 {
 
 A class with its own cleanup or required completion cannot request this operation. A stored exclusive borrow cannot be duplicated. A copy of a [read view](views.md) still depends on the original source.
 
+## Define how to clone a value
+
+A class that implements `Clone` can supply one public `[operators.clone]`
+method. It borrows the original and returns a new owner of the same type.
+Here each copy starts with a fresh visit count.
+
+```ts {file="page.ts" call="visits()" gives="0"}
+import { Clone } from "lang:capabilities";
+import { operators } from "lang:arithmetic";
+
+class Page implements Clone {
+    title: string;
+    hits: int32;
+    constructor(title: string) { this.title = title; this.hits = 0; }
+    [operators.clone](this: Page): Page { return new Page(this.title); }
+}
+
+export function visits(): int32 {
+    let page = new Page("News");
+    page.hits = 3;
+    const edited = page.clone();
+    return edited.hits;
+}
+```
+
+`Copy` permits automatic duplication and implies `Clone`. It cannot run
+a custom clone method. If a class already has an ordinary method named
+`clone`, import `{ clone as duplicate }` from `"lang:ownership"` and
+write `page.duplicate()` to select the language operation.
+
 ## Copy a view through a local name
 
 A display stores a borrow of the current reading. Copying it through a short-lived local copies the borrow. The new display needs the reading to stay alive, even after the local has gone away.
 
 ```ts {file="display.ts" call='reading()' gives='18'}
-class Display implements Copyable {
+import { Clone } from "lang:capabilities";
+
+class Display implements Clone {
     value: borrow<int32>;
     constructor(current: int32) { this.value = current; }
 }
@@ -95,7 +133,7 @@ export function reading(): int32 {
     let second: Display;
     {
         const alias: borrow<Display> = first;
-        second = copy(alias);
+        second = alias.clone();
     }
     return second.value;
 }
@@ -103,18 +141,18 @@ export function reading(): int32 {
 
 ## Build a fresh list
 
-A list cannot be copied with `copy`. A record or class containing one cannot use fieldwise copying either.
+A list cannot be copied with `clone`. A record or class containing one cannot use fieldwise copying either.
 
 ```ts {file="list.ts" refused="CAP04"}
 export function length(): uint32 {
     const names: string[] = ["Min"];
-    const more = copy(names);
-    return more.count;
+    const more = names.clone();
+    return more.len();
 }
 ```
 
 ```errors
-const more = copy(names);
+const more = names.clone();
                   ^ CAP04 The value does not support the requested copy.
 ```
 
@@ -124,8 +162,8 @@ When elements permit automatic copying, a spread makes the work of building a ne
 export function length(): string {
     const names: string[] = ["Min"];
     let more = [...names];
-    more.add("Ali");
-    return `${names.count} and ${more.count}`;
+    more.push("Ali");
+    return `${names.len()} and ${more.len()}`;
 }
 ```
 
@@ -167,14 +205,16 @@ store(value, value);
 Give `T` a bound that allows the first argument to be copied. The same operation then works for every allowed type.
 
 ```ts {file="snapshot.ts" call='save()' gives='9'}
-function store<T extends ImplicitlyCopyable>(
+import { Copy } from "lang:capabilities";
+
+function store<T extends Copy>(
     previous: T,
     target: mut<T>
 ): void {
     target = previous;
 }
 
-function keep<T extends ImplicitlyCopyable>(value: mut<T>): void {
+function keep<T extends Copy>(value: mut<T>): void {
     store(value, value);
 }
 

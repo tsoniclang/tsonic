@@ -1,2 +1,2 @@
-function go<U extends ImplicitlyCopyable>(call: () => U): origins<U, call> { return call(); }
+function go<U extends Copy>(call: () => U): origins<U, call> { return call(); }
 export function run(): int32 { const a = 3; const s = "x"; return go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => s === "x" ? a : 2)))))))))))))))); }

@@ -3,7 +3,7 @@
 import { Id } from "../../src/base/identity/id.js";
 import type { BodyRows } from "../../src/core/bodies/body.js";
 import { bodyOfTarget, Call, externalOfTarget, SlotTarget } from "../../src/core/operations/call.js";
-import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../../src/core/operations/compute.js";
+import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../../src/core/operations/compute.js";
 import { Choose } from "../../src/core/operations/control.js";
 import { ClosureKey, InstanceKey } from "../../src/core/storage/key.js";
 import type { Operation } from "../../src/core/operations/operation.js";
@@ -14,11 +14,10 @@ import { endType } from "../../src/core/bodies/uses.js";
 import type { Slot } from "../../src/core/storage/slot.js";
 import { Split } from "../../src/core/operations/split.js";
 import { Borrow, Copy, Move, Write } from "../../src/core/operations/transfer.js";
-import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../src/platform/list.js";
-import { Entry } from "../../src/program/rows/boundary.js";
 import { written } from "../../src/program/rows/order.js";
-import { Selection } from "../../src/program/targets/selection/selection.js";
+import { type Choice, select, SelectionIssue } from "../../src/program/targets/selection/selection.js";
 import type { Program } from "../../src/program/rows/program.js";
 import type { TypeId } from "../../src/types/rows/type-rows.js";
 
@@ -116,19 +115,14 @@ function visit(uses: mut<List<Use>>, program: Program, rows: BodyRows, op: Opera
     } else if (is<Bound>(op)) {
         operand(uses, program, rows, op.index);
         operand(uses, program, rows, op.length);
-    } else if (is<Find>(op)) {
-        place(uses, program, rows, op.map);
-        operand(uses, program, rows, op.key);
     }
 }
 
 export function clientUses(program: Program, client: string): List<Use> {
     let result = createList<Use>();
-    const main = program.main;
-    if (main === null) return move(result);
-    let entries = createList<Entry>();
-    appendRow(entries, new Entry(program.rows.instances.at(main).module, "main", main));
-    const selection = new Selection(program, move(entries));
+    if (program.main === null) return move(result);
+    const selection = select(program, createList<Choice>());
+    if (is<SelectionIssue>(selection)) throw new Error("Expected the application entry");
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
         const use = rowAt(selection.demand, i);
         if (use.reason !== "Code") continue;

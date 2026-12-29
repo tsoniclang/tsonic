@@ -9,10 +9,6 @@
           "name": "recursive-calls-inspect-only-selected-3",
           "refused": [{ "code": "MOVE02", "at": "down(input)", "start": 214, "end": 225, "related": [{ "at": "value", "start": 15, "end": 20 }] }]
         },
-        {
-          "name": "recursive-calls-inspect-only-selected-4",
-          "refused": [{ "code": "MOVE02", "at": "left(input)", "start": 270, "end": 281, "related": [{ "at": "value", "start": 15, "end": 20 }] }]
-        },
         { "name": "recursive-calls-inspect-only-selected-5", "accepted": true },
         {
           "name": "recursive-calls-inspect-only-selected-6",

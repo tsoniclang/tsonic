@@ -1,11 +1,11 @@
-import { Error, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { InputBytes } from "../platform/input.js";
 import { appendRow, createList, editRow, rowCount, type List } from "../platform/list.js";
 import { Route } from "../source/catalog.js";
 import type { AnalysisLimits, EvaluationLimits, SourceLimits } from "../source/limits.js";
 import type { ItemForm } from "../source/items.js";
 import type { Statement } from "../source/facts.js";
-import { type ModuleKey, SourcePaths } from "../source/project.js";
+import { type DriverInput, type ModuleKey, SourcePaths } from "../source/project.js";
 
 // What the caller wrote. Nothing here has been checked.
 
@@ -27,16 +27,26 @@ export class ItemInput {
     }
 }
 
-// Another name for a declaration: inside of a described module, or as an export of it.
+// A described module can import a type by declaration id or source export, or re-export a declaration by id.
 export class ReferenceInput {
     readonly name: string;
     readonly id: string;
     readonly exported: boolean;
+    readonly from: ModuleKey | null;
 
-    constructor(name: string, id: string, exported: boolean) {
+    private constructor(name: string, id: string, exported: boolean, from: ModuleKey | null) {
         this.name = name;
         this.id = id;
         this.exported = exported;
+        this.from = from;
+    }
+
+    static declaration(name: string, id: string, exported: boolean): ReferenceInput {
+        return new ReferenceInput(name, id, exported, null);
+    }
+
+    static source(name: string, from: ModuleKey, exported: string): ReferenceInput {
+        return new ReferenceInput(name, exported, false, from);
     }
 }
 
@@ -84,16 +94,16 @@ export class StatementInput {
     }
 }
 
-// The declarations of one module. `native` is null if the module is a file of the project. Then `content` is its text.
+// Declarations of a module supplied by a target reader.
 export class DescribedInput {
     readonly key: ModuleKey;
-    readonly native: string | null;
+    readonly native: string;
     readonly content: string;
     items: List<ItemInput>;
     references: List<ReferenceInput>;
     omissions: List<OmissionInput>;
 
-    constructor(key: ModuleKey, native: string | null, content: string) {
+    constructor(key: ModuleKey, native: string, content: string) {
         this.key = key;
         this.native = native;
         this.content = content;
@@ -104,6 +114,7 @@ export class DescribedInput {
 }
 
 export class SourceInput {
+    shared: boolean;
     readonly key: ModuleKey;
     paths: SourcePaths;
     readonly bytes: InputBytes;
@@ -111,6 +122,7 @@ export class SourceInput {
     readonly form: boolean;
 
     constructor(key: ModuleKey, bytes: owned<InputBytes>, form: boolean) {
+        this.shared = false;
         this.form = form;
         this.key = key;
         this.paths = new SourcePaths(key.module, key.module, key.module);
@@ -118,14 +130,40 @@ export class SourceInput {
     }
 }
 
-// One entry of the ambient modules of a package. The place is in its settings.
-export class AmbientInput {
-    readonly settings: ModuleKey;
-    readonly specifier: string;
+export class SettingsSpan implements ImplicitlyCopyable {
     readonly start: uint32;
     readonly end: uint32;
 
-    constructor(settings: ModuleKey, specifier: string, start: uint32, end: uint32) {
+    constructor(start: uint32, end: uint32) {
+        this.start = start;
+        this.end = end;
+    }
+}
+
+export class SlashInput implements ImplicitlyCopyable {
+    readonly settings: ModuleKey;
+    readonly specifier: string;
+    readonly exported: string;
+    readonly moduleSpan: SettingsSpan;
+    readonly nameSpan: SettingsSpan;
+
+    constructor(settings: ModuleKey, specifier: string, exported: string, moduleSpan: SettingsSpan, nameSpan: SettingsSpan) {
+        this.settings = settings;
+        this.specifier = specifier;
+        this.exported = exported;
+        this.moduleSpan = moduleSpan;
+        this.nameSpan = nameSpan;
+    }
+}
+
+// One entry of the ambient modules of a package. The place is in its settings.
+export class AmbientInput {
+    readonly settings: ModuleKey;
+    readonly specifier: string | null;
+    readonly start: uint32;
+    readonly end: uint32;
+
+    constructor(settings: ModuleKey, specifier: string | null, start: uint32, end: uint32) {
         this.settings = settings;
         this.specifier = specifier;
         this.start = start;
@@ -170,14 +208,17 @@ export class Refusal {
 }
 
 export class ProjectInput {
+    ending: string | null;
     readonly application: boolean;
     limits: InputLimits;
     inputs: List<SourceInput>;
     roots: List<ModuleKey>;
+    drivers: List<DriverInput>;
     mappings: List<Route>;
     restrictions: List<ModuleKey>;
     refusals: List<Refusal>;
     ambients: List<AmbientInput>;
+    slashes: List<SlashInput>;
     descriptions: List<DescribedInput>;
     statements: List<StatementInput>;
     omitted: List<OmittedRow>;
@@ -190,14 +231,17 @@ export class ProjectInput {
     late: string | null;
 
     constructor(application: boolean) {
+        this.ending = null;
         this.application = application;
         this.limits = new InputLimits();
         this.inputs = createList<SourceInput>();
         this.roots = createList<ModuleKey>();
+        this.drivers = createList<DriverInput>();
         this.mappings = createList<Route>();
         this.restrictions = createList<ModuleKey>();
         this.refusals = createList<Refusal>();
         this.ambients = createList<AmbientInput>();
+        this.slashes = createList<SlashInput>();
         this.descriptions = createList<DescribedInput>();
         this.statements = createList<StatementInput>();
         this.omitted = createList<OmittedRow>();
@@ -205,6 +249,11 @@ export class ProjectInput {
         this.settled = 0;
         this.begun = false;
         this.late = null;
+    }
+
+    nativeEnding(this: mut<ProjectInput>, extension: string): void {
+        this.fixed("native ending");
+        this.ending = this.ending === null ? extension : "";
     }
 
     // True for the first time.
@@ -235,6 +284,12 @@ export class ProjectInput {
         appendRow(this.roots, key);
     }
 
+    driver(this: mut<ProjectInput>, input: DriverInput): void {
+        this.fixed("driver");
+        this.source("driver");
+        appendRow(this.drivers, input);
+    }
+
     limit(this: mut<ProjectInput>): mut<InputLimits, this> {
         this.fixed("limits");
         return this.limits;
@@ -244,6 +299,12 @@ export class ProjectInput {
     restrict(this: mut<ProjectInput>, key: ModuleKey): void {
         this.source("restriction");
         appendRow(this.restrictions, key);
+    }
+
+    slash(this: mut<ProjectInput>, row: SlashInput): void {
+        this.fixed("slash");
+        this.source("slash");
+        appendRow(this.slashes, row);
     }
 
     ambient(this: mut<ProjectInput>, row: owned<AmbientInput>): void {
@@ -264,7 +325,7 @@ export class ProjectInput {
 
     // From the first description on nothing can be added to the sources.
     describe(this: mut<ProjectInput>, module: owned<DescribedInput>): void {
-        if (module.native !== null && this.firstDescription === null) this.firstDescription = rowCount(this.mappings);
+        if (this.firstDescription === null) this.firstDescription = rowCount(this.mappings);
         appendRow(this.descriptions, move(module));
     }
 

@@ -11,14 +11,15 @@ export function newFolder(output: string): string { return `${output}.new`; }
 export function oldFolder(output: string): string { return `${output}.old`; }
 
 function isNumber(text: string): boolean {
-    for (const code of text) if (code < "0".code || code > "9".code) return false;
+    for (const character of text) if (character < char("0") || character > char("9")) return false;
     return !text.isEmpty;
 }
 
 function isWord(text: string): boolean {
-    for (const code of text) {
-        const letter = (code >= "a".code && code <= "z".code) || (code >= "A".code && code <= "Z".code);
-        if (!letter && (code < "0".code || code > "9".code) && code !== "-".code) return false;
+    for (const character of text) {
+        const code = character.code;
+        const letter = (code >= char("a").code && code <= char("z").code) || (code >= char("A").code && code <= char("Z").code);
+        if (!letter && (code < char("0").code || code > char("9").code) && code !== char("-").code) return false;
     }
     return !text.isEmpty;
 }
@@ -77,7 +78,7 @@ export function ours(path: string, target: string): boolean {
 }
 
 // The real path of the folder that a link means.
-export function linked(plan: Plan, link: LinkedFolder): string { return realpathSync(plan.nativeFolder(link.instance)); }
+export function linked(plan: Plan, link: LinkedFolder): string { return realpathSync(plan.sourceFolder(link.instance)); }
 
 function broken(path: string): string | null {
     const found = lstatSync(path);

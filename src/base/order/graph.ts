@@ -30,13 +30,18 @@ export class Graph {
 
     // Marks with one everything that can be reached from what is marked already. There is one mark for each node.
     spread(marks: mut<Uint32Vector>): void {
+        this.spreadExcept(marks, null);
+    }
+
+    // Do not enter a blocked node. Its own seed can still reach its successors.
+    spreadExcept(marks: mut<Uint32Vector>, blocked: Uint32Vector | null): void {
         let pending = new Uint32Vector(0xffff_ffff);
         for (let node: uint32 = 0; node < this.count(); node += 1) if (marks.at(node) !== 0) pending.append(node);
         while (pending.count() !== 0) {
             const node = pending.pop();
             for (let edge = this.first(node); edge !== 0; edge = this.next(edge)) {
                 const reached = this.target(edge);
-                if (marks.at(reached) !== 0) continue;
+                if (marks.at(reached) !== 0 || (blocked !== null && blocked.at(reached) !== 0)) continue;
                 marks.replace(reached, 1);
                 pending.append(reached);
             }

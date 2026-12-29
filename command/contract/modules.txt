@@ -245,7 +245,7 @@ $ check
 ! src/main.ts:1:21 LINK02 "acme/db" More than one source matches this module path. Several installed libraries have this name: a@1, b@1.
 = 1
 
-== a library for several targets has no file for one of them
+== an installed library for several targets follows the same selection and export checks
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
 -- installed
@@ -258,17 +258,28 @@ export function main(): void { one(); }
 -- packages/words/src/index.x.ts
 export function one(): int32 { return 1; }
 $ check
-! packages/words/src/index.x.ts FILE02 The library is made for several targets and has a file for one of them.
+! src/main.ts:1:21 LINK09 "acme" This module exists for one target only, and a module for all targets imports it.
+= 1
+-- packages/words/src/index.ts
+export function one(): int32 { return 2; }
+$ check
+> Checked 2 modules
+= 0
+-- packages/words/src/index.x.ts
+export function one(): string { return "1"; }
+$ check
+! packages/words/src/index.x.ts:1:17 LINK08 "one" The file for this target has to offer what the file for all targets says, with the same types and values.
+!   related packages/words/src/index.ts:1:17
 = 1
 
-== it is told so in its own folder too, and an application can have such a file
+== a local library may have a target-only module and an application may override the common one
 -- tsonic.json
 { "name": "acme", "targets": ["x", "y"] }
 -- src/index.x.ts
 export function one(): int32 { return 1; }
 $ check
-! src/index.x.ts FILE02 The library is made for several targets and has a file for one of them.
-= 1
+> Checked 1 modules
+= 0
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x", "y"] }
 -- src/index.ts
@@ -291,9 +302,9 @@ export function main(): void { one(); }
 -- packages/words/tsonic.json
 { "name": "acme", "targets": ["x", "y"] }
 -- packages/words/src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function one(): int32;
--- packages/words/src/index.rules.json
-{ "one": { "fails": false, "thread": "any", "requires": "nothing" } }
 $ check
 > Checked 2 modules
 = 0
@@ -302,14 +313,14 @@ $ check
 -- tsonic.json
 { "name": "acme", "targets": ["x", "y"] }
 -- src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function one(): int32;
--- src/index.rules.json
-{ "one": { "fails": false, "thread": "any", "requires": "nothing" } }
 $ check
 > Checked 1 modules
 = 0
 
-== native implementations can live beside a shared Tsonic module
+== unimported native files do not change a shared Tsonic module
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
 -- installed
@@ -318,7 +329,7 @@ words@1 packages/words
 import { one } from "acme";
 export function main(): void { one(); }
 -- packages/words/tsonic.json
-{ "name": "acme", "targets": ["x", "y"], "native": "of-{target}/{path}" }
+{ "name": "acme", "targets": ["x", "y"] }
 -- packages/words/src/index.ts
 export function one(): int32 { return 1; }
 -- packages/words/src/of-x/other.native
@@ -332,7 +343,7 @@ $ check
 > Checked 2 modules
 = 0
 
-== the same native file in a library for one or more targets
+== library enumeration ignores an unimported native file for every target
 -- tsonic.json
 { "name": "acme", "targets": ["x", "y"] }
 -- src/index.ts
@@ -411,7 +422,7 @@ $ check
 == ambient modules need no import, and a wrong one has its place in the settings
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"],
-  "ambient": ["acme"] }
+  "autoImport": ["acme"] }
 -- installed
 words@1 packages/words
 -- src/main.ts
@@ -425,7 +436,23 @@ $ check
 = 0
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"],
-  "ambient": ["acne"] }
+  "autoImport": ["acne"] }
 $ check
-! tsonic.json:2:15 LINK07 "acne" No installed library and no library of the target has this name. The platform x has no acne.
+! tsonic.json:2:18 LINK07 "acne" No installed library and no library of the target has this name. The platform x has no acne.
 = 1
+
+== system choice removes the Darwin import before asking the target
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "system": "linux" } } }
+-- src/main.ts
+import { linux } from "./system";
+import { task } from "darwin";
+export function main(): void { if (linux()) return; task(); }
+-- src/system.ts
+import { attr, native } from "lang:attributes";
+attr(native({ runtime: "target.linux", fails: false, reenters: false, thread: "any", requires: "nothing" }));
+export declare function linux(): boolean;
+$ build
+> Wrote out/x
+> Start it with x.
+= 0

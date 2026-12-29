@@ -1,13 +1,11 @@
 // The types of a file for all targets and of the file in force. Two types are the same if they differ only in declarations
 // that stand for each other.
-import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { DeclaredType } from "../../names/declarations/symbol.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -18,46 +16,6 @@ import { declaredField, type StepId } from "../../types/domains/steps.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, RecordType, SelfType, Signature, StaticCalculation, StaticValue,
     type TypeId, type TypeRow, UnionType, Variable, Wildcard } from "../../types/rows/type-rows.js";
-
-export class Counterparts {
-    // By a declaration of a file for all targets, the one of the file in force, and the other way round.
-    private forward: PairIndex;
-    private backward: PairIndex;
-
-    constructor(bindings: Bindings) {
-        this.forward = new PairIndex();
-        this.backward = new PairIndex();
-        const syntax = bindings.syntax();
-        for (let form = syntax.modules; form < syntax.formEnd(); form += 1) this.collect(bindings, form, true);
-        // A type that is not exported stands for the one with its name.
-        for (let form = syntax.modules; form < syntax.formEnd(); form += 1) this.collect(bindings, form, false);
-    }
-
-    private collect(this: mut<Counterparts>, bindings: Bindings, form: uint32, exported: boolean): void {
-        const syntax = bindings.syntax();
-        const file = syntax.file(form);
-        const other = syntax.file(syntax.inForce(form));
-        for (let word: uint32 = 0; word < file.parsed.rows.words.count(); word += 1) {
-            const own = new Id<string>(file.nameBase + word);
-            const type = exported ? bindings.exportedType(own) : bindings.localType(own);
-            if (!is<DeclaredType>(type) || !syntax.outlined(type.site) || this.of(type.owner) !== null) continue;
-            const name = other.findName(file.parsed.rows.words.key(word));
-            if (name === null) continue;
-            const target = exported ? bindings.exportedType(name) : bindings.localType(name);
-            if (is<DeclaredType>(target)) this.join(type.owner, target.owner);
-        }
-    }
-
-    // Two declarations on one side never stand for the same one on the other.
-    private join(this: mut<Counterparts>, form: DeclarationId, target: DeclarationId): void {
-        if (this.backward.insert(target.position, 0, form.position) === null) this.forward.insert(form.position, 0, target.position);
-    }
-
-    of(form: DeclarationId): DeclarationId | null {
-        const position = this.forward.lookup(form.position, 0);
-        return position === null ? null : new Id<Declaration>(position);
-    }
-}
 
 class Pair implements ImplicitlyCopyable {
     readonly left: TypeId;
@@ -77,12 +35,10 @@ const waiting: uint32 = 2;
 export class Sides {
     readonly bindings: borrow<Bindings, bindings>;
     readonly headers: borrow<Headers, headers>;
-    readonly counterparts: borrow<Counterparts, counterparts>;
 
-    constructor(bindings: Bindings, headers: Headers, counterparts: Counterparts) {
+    constructor(bindings: Bindings, headers: Headers) {
         this.bindings = bindings;
         this.headers = headers;
-        this.counterparts = counterparts;
     }
 }
 
@@ -93,11 +49,13 @@ export class Comparison {
     // Two functions whose own type parameters stand for each other.
     private left: DeclarationId | null;
     private right: DeclarationId | null;
+    native: boolean;
     private known: PairIndex;
     private lefts: IdList<TypeRow>;
     private rights: IdList<TypeRow>;
 
     constructor() {
+        this.native = false;
         this.named = new IdList<Declaration>();
         this.left = null;
         this.right = null;
@@ -116,7 +74,8 @@ export class Comparison {
         const own = this.left;
         const other = this.right;
         if (own !== null && other !== null && own.same(left)) return other.same(right);
-        const target = sides.counterparts.of(left);
+        if (this.native) return (sides.bindings.provider(left) ?? left).same(right);
+        const target = sides.bindings.counterpart(left);
         if (target === null) return left.same(right);
         if (!target.same(right)) return false;
         this.named.append(left);
@@ -155,6 +114,9 @@ export class Comparison {
     private decide(this: mut<Comparison>, sides: Sides, pair: Pair, site: Span, reports: mut<Reports>): uint32 {
         const left = sides.headers.types().at(pair.left).shape;
         const right = sides.headers.types().at(pair.right).shape;
+        const a = sides.headers.types().at(pair.left).contract;
+        const b = sides.headers.types().at(pair.right).contract;
+        if (a === null ? b !== null : b === null || a.key() !== b.key()) return different;
         if (!this.head(sides, pair)) return different;
         if (is<UnionType>(left)) return this.union(sides, pair, left.alternatives.count, site, reports);
         let result = alike;
@@ -223,8 +185,7 @@ export class Comparison {
             return right.parameter !== null && left.slot === right.slot && this.declaration(sides, left.declaration, right.declaration);
         }
         if (is<StaticValue>(left)) {
-            return is<StaticValue>(right) && left.domain.same(right.domain) && left.bits.low === right.bits.low
-                && left.bits.high === right.bits.high;
+            return is<StaticValue>(right) && left.domain.same(right.domain) && left.bits.same(right.bits);
         }
         if (is<ClassType>(left)) {
             return is<ClassType>(right) && left.actuals.count === right.actuals.count

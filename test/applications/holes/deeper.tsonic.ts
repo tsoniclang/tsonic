@@ -4,8 +4,8 @@ type A = { b: B; n: uint32 };
 function A1(t: string): A { return { b: new B(t), n: 1 }; }
 type C = { b: B; o: B };
 function C1(t: string): C { return { b: new B(t), o: new B(t) }; }
-function size(b: owned<B>): uint32 { return b.rows.count; }
-function whole(a: owned<A>): uint32 { return a.b.rows.count; }
+function size(b: owned<B>): uint32 { return b.rows.len(); }
+function whole(a: owned<A>): uint32 { return a.b.rows.len(); }
 class F {
     a: A; o: B; c: C;
     constructor() { this.a = A1("first"); this.o = new B("other"); this.c = C1("c"); }
@@ -18,10 +18,10 @@ class F {
 function u(when: boolean): uint32 {
     let c = C1("u"); let n: uint32 = 0;
     if (when) n = v(move(c));
-    else { c.b = new B("u2"); n = c.b.rows.count + 5; }
+    else { c.b = new B("u2"); n = c.b.rows.len() + 5; }
     return n;
 }
-function v(c: owned<C>): uint32 { return c.b.rows.count; }
+function v(c: owned<C>): uint32 { return c.b.rows.len(); }
 export function deeper(): string {
     let f = new F(); let g = new F(); let h = new F(); let k = new F(); let l = new F();
     return `${move(f).p()} ${move(g).q()} ${move(h).r()} ${move(k).s()} ${move(l).t()} ${u(true)} ${u(false)}`;

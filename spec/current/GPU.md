@@ -37,7 +37,7 @@ A helper can take a function that the kernel calls. Resolve the identity at each
 ```ts
 import { type Buffer, type Gpu } from "gpu:core";
 
-export function map<T extends Plain & ImplicitlyCopyable, R extends Plain>(gpu: Gpu, from: Buffer<T>, to: Buffer<R>, change: (value: T) => R): void {
+export function map<T extends Plain & Copy, R extends Plain>(gpu: Gpu, from: Buffer<T>, to: Buffer<R>, change: (value: T) => R): void {
     gpu.each(from.count, at => at.set(to, change(at.read(from)[at.index])));
 }
 
@@ -52,7 +52,7 @@ export function squares(gpu: Gpu, from: Buffer<float32>, to: Buffer<float32>): v
 
 Numbers, vectors of suitable numbers, records and fixed arrays with plain components qualify. A value class must claim `Plain` and meet the field requirements, without identity, loans or cleanup. A native class needs a plain device representation. Booleans, bounded indices and unions are not plain even when usable as locals or captures.
 
-A function making a silent copy uses `T extends Plain & ImplicitlyCopyable`. An explicit copy needs `Copyable`. A type constructor can take a plain argument through `F extends typefn<[Plain]>`. The target determines field order, alignment and size. No common binary representation for a record is implied.
+A function making a silent copy uses `T extends Plain & Copy`. An explicit copy needs `Clone`. A type constructor can take a plain argument through `F extends typefn<[Plain]>`. The target determines field order, alignment and size. No common binary representation for a record is implied.
 
 ## Two threads at one place
 
@@ -76,8 +76,7 @@ gpu.run(line(4, 64), at => {
 
 A direct acknowledgement such as `unsafe(() => at.barrier())` places the obligation to prove convergence on the author for this one operation. A false claim can leave the group waiting indefinitely. Use explicit full groups for cooperative kernels.
 
-`gpu:core` exports the same `Vector` and `Mask` as
-[`@tsonic/simd`](lld/target-access/29-simd.md). The CPU library can be used
+Import `Vector` and `Mask` from [`@tsonic/simd`](lld/target-access/29-simd.md) for both processor and device. The CPU library can be used
 without a device provider.
 
 ## Errors in a kernel

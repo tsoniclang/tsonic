@@ -9,5 +9,5 @@ class Empty {
 export function run(): int32 {
     const empty = new Empty();
     const full = new Box<int32, 1>([7]);
-    return int32(empty.field.items.slice(0).count) + full.items[0];
+    return int32(empty.field.items.slice(0).len()) + full.items[0];
 }

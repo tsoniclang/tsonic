@@ -1,0 +1,57 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a shared handle breaks the size cycle and releases its payload once",
+      "cases": [
+        {
+          "name": "through-a-lock",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "two-types-and-a-weak-handle",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "through-a-list-and-a-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 2,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

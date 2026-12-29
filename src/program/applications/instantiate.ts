@@ -1,3 +1,4 @@
+import { CallableHeader } from "../../signatures/types/publication.js";
 import { Ways } from "../../core/bodies/ways.js";
 import { Projected } from "./pending.js";
 import { answerKey } from "../projection/answers.js";
@@ -21,7 +22,7 @@ import { Relocation } from "../../instances/relocate.js";
 import { witness } from "../../instances/witnesses.js";
 import { SharedFields, type Shapes } from "../../instances/shared-fields.js";
 import { substitute } from "../../instances/substitute.js";
-import type { BodyUse, ExternalUse, Part, References, RequirementUse } from "../../instances/part.js";
+import type { BodyUse, CopyUse, ExternalUse, Part, References, RequirementUse } from "../../instances/part.js";
 import { Conversion, type Template } from "../../instances/template.js";
 import { Arrows } from "../../lowering/expressions/closures.js";
 import { Error, type ImplicitlyCopyable, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
@@ -122,15 +123,21 @@ class Filling {
             const id = use.target;
             if (map.externals.lookup(id.position, 0) !== null) continue;
             const key = project(headers, context, this.shared.externals.at(id), this.site, reports);
-            const header = key === null ? null : signature(demand.bindings, headers, key, this.site, reports);
-            if (key === null || header === null) return false;
-            const written = use.origin === null || !demand.bindings.ofLanguage(key.declaration) ? null : demand.span(use.origin.node);
-            const asked = new Asked(this.site, written);
-            const target = demand.external(headers, new Selected(key.declaration, key.owner, key.actuals, header, null), asked, reports);
+            if (key === null) return false;
+            const target = this.external(headers, demand, key, use.origin, reports);
             if (target === null) return false;
             map.externals.insert(id.position, 0, target.position);
         }
         return true;
+    }
+
+    private external(headers: mut<Headers>, demand: mut<Demand>, key: InstanceKey, origin: Origin | null,
+        reports: mut<Reports>): ExternalId | null {
+        const header = signature(demand.bindings, headers, key, this.site, reports);
+        if (header === null) return null;
+        const written = origin === null || !demand.bindings.ofLanguage(key.declaration()) ? null : demand.span(origin.node);
+        const selected = new Selected(key.declaration(), key.owner, key.actuals, header, null);
+        return demand.external(headers, selected, new Asked(this.site, written), reports);
     }
 
     // False if the work is refused.
@@ -189,6 +196,18 @@ class Filling {
         return witness(methods, target, reports);
     }
 
+    private implementation(headers: mut<Headers>, demand: mut<Demand>, key: InstanceKey | SlotTarget, origin: Origin | null,
+        reports: mut<Reports>): InstanceId | ExternalId | SlotTarget | null {
+        if (is<SlotTarget>(key)) return key;
+        const header = headers.at(key.declaration());
+        if (is<CallableHeader>(header) && header.external !== null) {
+            if (!demand.supplies(headers, key.declaration(), header, this.site, reports)) return null;
+            return this.external(headers, demand, key, origin, reports);
+        }
+        const place = this.place(demand, origin);
+        return demand.requestAt(key, this.site, place, reports);
+    }
+
     private requirements(headers: mut<Headers>, context: Specialization, demand: mut<Demand>,
         map: mut<Relocation>, reports: mut<Reports>): boolean {
         const selected: borrow<List<RequirementUse>> = this.part.references.requirements;
@@ -198,8 +217,7 @@ class Filling {
             if (map.witnesses.lookup(target) !== null) continue;
             const key = this.supplier(demand, headers, context, target, reports);
             if (key === null) return false;
-            const place = this.place(demand, use.origin);
-            const answer: InstanceId | SlotTarget | null = is<SlotTarget>(key) ? key : demand.requestAt(key, this.site, place, reports);
+            const answer = this.implementation(headers, demand, key, use.origin, reports);
             if (answer === null) return false;
             map.witnesses.remember(target, answer);
         }
@@ -274,11 +292,25 @@ class Filling {
         }
     }
 
+    private copies(headers: mut<Headers>, demand: mut<Demand>, map: mut<Relocation>, reports: mut<Reports>): boolean {
+        const copies: borrow<List<CopyUse>> = this.part.references.copies;
+        for (let i: uint32 = 0; i < rowCount(copies); i += 1) {
+            const use = rowAt(copies, i);
+            const closed = map.type(use.type);
+            const type = use.list ? headers.types().argument(closed, 0) : closed;
+            if (!demand.copy(headers, type, use.origin.node, reports)) return false;
+            const target = demand.followed.clones.at(type);
+            map.copies.insert(type.position, 0, target === null ? 0 : target.position + 1);
+        }
+        return true;
+    }
+
     // The ids of all that the bodies name. Null if the work is refused.
     relocate(headers: mut<Headers>, key: InstanceKey, context: Specialization, demand: mut<Demand>, reports: mut<Reports>): Relocation | null {
         let map = new Relocation();
         if (!this.functions(key, demand, reports)) return null;
         if (!this.types(headers, context, demand, map, reports)) return null;
+        if (!this.copies(headers, demand, map, reports)) return null;
         if (!this.calls(headers, context, demand, map, reports)) return null;
         if (!this.requirements(headers, context, demand, map, reports)) return null;
         return this.deliveries(headers, demand, map, reports) ? move(map) : null;
@@ -360,7 +392,7 @@ export class Expansion {
         demand.layouts.application(headers, key);
         const filling = new Filling(this.part(), this.shared, this.site);
         let map = filling.relocate(headers, key, context, demand, reports);
-        return map !== null && demand.expand(headers, key.declaration, start, reports) ? move(map) : null;
+        return map !== null && demand.expand(headers, key.declaration(), start, reports) ? move(map) : null;
     }
 
     build(this: mut<Expansion>, headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, output: mut<Arena<Constant>>,

@@ -1,0 +1,75 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Failure while preparing the replacement leaves the old owner intact. The result carries its own obligation.",
+      "cases": [
+        {
+          "name": "replacement-defers-release-to-the-result",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 37,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Prepare the declared place once. A successful replacement moves its previous value to the result and installs the new one.",
+      "cases": [
+        {
+          "name": "map-replace-and-throw",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "map-key-must-exist",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "`replace` gives back exactly what was there, and its place is any place that can change.",
+      "cases": [
+        {
+          "name": "the-entry-of-a-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 45
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

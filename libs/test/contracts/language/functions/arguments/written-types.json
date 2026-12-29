@@ -1,0 +1,46 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a missing member shows its name and the type of the value",
+      "cases": [
+        {
+          "name": "union",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "byteCount",
+              "start": 98,
+              "end": 107,
+              "actual": "Union",
+              "actualSource": "string | int32",
+              "spelling": "byteCount",
+              "reason": "Find out with is<T>(value) or a switch which of the types it is. Then the value has the members of that one."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a call says which type nothing gives",
+      "cases": [
+        {
+          "name": "empty-list",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL06",
+              "at": "[]",
+              "start": 109,
+              "end": 111,
+              "reason": "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

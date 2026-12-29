@@ -1,24 +1,26 @@
 import { Origin, roleWritten } from "../../core/storage/origin.js";
-import { issueATTR01, issueATTR02, issueATTR03 } from "../../diagnostics/codes.js";
+import { issueATTR02, issueATTR03 } from "../../diagnostics/codes.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { attrAlign, attrCname, attrInline, CoreDeclaration, type CoreMarker } from "../../names/declarations/core.js";
-import { nameId, spelling } from "../../names/declarations/declaration.js";
+import { validAlignment } from "../../core/storage/packed.js";
+import { attrAlign, attrPacked, attrCname, attrInline, CoreDeclaration, type CoreMarker } from "../../names/declarations/core.js";
+import { nameId } from "../../names/declarations/declaration.js";
 import { Family } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { scalarAt, unitLength } from "../../platform/strings.js";
 import { attrClass, attrFunction, attrMethod, attrRecord } from "../../source/facts.js";
-import { ArrayLiteral, Call, FieldValue, RecordLiteral } from "../../syntax/nodes/expression.js";
+import { Call } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { Identifier } from "../../syntax/nodes/production.js";
+import { type List, rowAt, rowCount } from "../../platform/list.js";
+import type { Request } from "./requests.js";
 import { kindString, kindUInt32 } from "../../types/domains/domains.js";
 import { Scalar } from "../../types/domains/value.js";
 import { Attribute, Attributes, type AttributeSubject } from "../rows/attributes.js";
 import type { ProgramRows } from "../rows/program.js";
 import { Arguments, Match } from "./arguments.js";
-import { namedSubject, phrase, subjectLinks, subjectOf } from "./subjects.js";
+import { phrase, subjectLinks } from "./subjects.js";
 
 function symbol(text: string): boolean {
     const size = unitLength(text);
@@ -33,11 +35,11 @@ function symbol(text: string): boolean {
 
 function valid(value: string | Scalar, core: CoreMarker): boolean {
     if (is<string>(value)) return !core.same(attrCname) || symbol(value);
-    const bytes = value.bits.low;
-    return bytes !== 0 && (bytes & (bytes - 1)) === 0;
+    return validAlignment(value.bits.word3);
 }
 
 function permits(bindings: Bindings, target: AttributeSubject, core: CoreMarker): boolean {
+    if (core.same(attrPacked)) return target.place.same(attrClass);
     if (core.same(attrAlign)) return target.place.same(attrClass) || target.place.same(attrRecord);
     if (core.same(attrInline)) return target.place.same(attrFunction) || target.place.same(attrMethod);
     if (!core.same(attrCname)) return true;
@@ -49,6 +51,7 @@ function permits(bindings: Bindings, target: AttributeSubject, core: CoreMarker)
 
 function permittedPlaces(core: CoreMarker): string {
     if (core.same(attrInline)) return "inline can stand before a function or method";
+    if (core.same(attrPacked)) return "Use a Plain value class for packed storage. Records cannot be packed";
     if (core.same(attrAlign)) return "align can stand before a class or record";
     return "cname needs a single function without type parameters";
 }
@@ -112,7 +115,7 @@ class Directives {
             return false;
         }
         const site = syntax.child(node, call.inputs.first);
-        const value = this.values.value(site, core.same(attrAlign) ? kindUInt32 : kindString);
+        const value = this.values.value(site, core.same(attrAlign) || core.same(attrPacked) ? kindUInt32 : kindString);
         if (value === null || !valid(value, core)) {
             this.reports.report(Finding.plain(issueATTR03, syntax.span(site), null));
             return false;
@@ -121,7 +124,7 @@ class Directives {
         return this.publish(target, node, core, match);
     }
 
-    private request(this: mut<Directives>, subject: AttributeSubject, node: NodeId): boolean {
+    request(this: mut<Directives>, subject: AttributeSubject, node: NodeId): boolean {
         const data = this.bindings.syntax().production(node);
         if (is<Call>(data) && data.typeArguments !== null) return this.refuse(node, null, "A marker has no type arguments");
         const name = is<Call>(data) ? data.callee.of(node) : node;
@@ -135,94 +138,15 @@ class Directives {
         return match !== null && this.publish(subject, node, null, match);
     }
 
-    private member(this: mut<Directives>, subject: AttributeSubject, node: NodeId): boolean {
-        const syntax = this.bindings.syntax();
-        const data = syntax.production(node);
-        if (!is<ArrayLiteral>(data)) return this.request(subject, node);
-        const list = data.elements;
-        if (list.count === 0) return this.refuse(node, null, "Supply at least one marker for this name");
-        for (let i: uint32 = 0; i < list.count; i += 1) {
-            const element = this.bindings.syntax().child(node, list.first + i);
-            if (!this.request(subject, element)) return false;
-        }
-        return true;
-    }
-
-    private members(this: mut<Directives>, subject: AttributeSubject, node: NodeId, object: RecordLiteral): boolean {
-        const fields = object.fields;
-        if (fields.count === 0) return this.refuse(node, null, "Give at least one member or parameter");
-        for (let i: uint32 = 0; i < fields.count; i += 1) {
-            const syntax = this.bindings.syntax();
-            const site = syntax.child(node, fields.first + i);
-            const field = syntax.production(site);
-            if (!is<FieldValue>(field)) return this.refuse(site, null, "List the members individually without a spread");
-            const name = field.name.of(site);
-            if (!is<Identifier>(syntax.production(name))) return this.refuse(name, null, "Use a written name for the member or parameter");
-            for (let j: uint32 = 0; j < i; j += 1) {
-                const earlier = syntax.child(node, fields.first + j);
-                const prior = syntax.child(earlier, 0);
-                if (spelling(syntax, prior) === spelling(syntax, name)) {
-                    const reason = phrase(spelling(syntax, name), " is given twice on ", subject.label);
-                    return this.refuse(name, prior, reason);
-                }
-            }
-            const target = namedSubject(this.bindings, subject, name, this.reports);
-            if (target === null || !this.member(target, field.value.of(site))) return false;
-        }
-        return true;
-    }
-
-    private read(this: mut<Directives>, subject: AttributeSubject, node: NodeId): boolean {
-        const syntax = this.bindings.syntax();
-        const data = syntax.production(node);
-        if (!is<Call>(data) || data.typeArguments !== null || data.inputs.count === 0) return this.refuse(node, null, "Supply at least one attribute to attr");
-        const head = this.bindings.attributeValue(data.callee.of(node));
-        if (!is<CoreDeclaration>(head) || !head.isDirective()) return this.refuse(node, null, "This name does not refer to the language directive attr");
-        for (let i: uint32 = 0; i < data.inputs.count; i += 1) {
-            const argument = this.bindings.syntax().child(node, data.inputs.first + i);
-            const marker = this.bindings.syntax().production(argument);
-            if (is<RecordLiteral>(marker) && i + 1 === data.inputs.count) return this.members(subject, argument, marker);
-            if (!this.request(subject, argument)) return false;
-        }
-        return true;
-    }
-
-    // A module call is always a directive. Its declaration must be the first following non-call item.
-    file(this: mut<Directives>, file: uint32): boolean {
-        const root = this.bindings.syntax().file(file).root();
-        const count = this.bindings.syntax().childCount(root);
-        let position = this.bindings.syntax().firstDefinition(file);
-        const end = this.bindings.syntax().firstDefinition(file + 1);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const syntax = this.bindings.syntax();
-            const node = syntax.child(root, i);
-            if (!is<Call>(syntax.production(node))) continue;
-            const first = i;
-            while (i < count && is<Call>(syntax.production(syntax.child(root, i)))) i += 1;
-            const next = i === count ? null : syntax.child(root, i);
-            while (position < end && next !== null && syntax.definition(position).position < next.position) position += 1;
-            const subject = next === null || position === end || !syntax.definition(position).same(next)
-                ? null : subjectOf(this.bindings, this.bindings.declarationAt(position));
-            if (subject === null) {
-                this.reports.report(Finding.plain(issueATTR01, syntax.span(node), null));
-                return false;
-            }
-            for (let j = first; j < i; j += 1) {
-                const directive = this.bindings.syntax().child(root, j);
-                if (!this.read(subject, directive)) return false;
-            }
-        }
-        return true;
-    }
 }
 
-export function checkedAttributes(bindings: Bindings, rows: ProgramRows, reports: mut<Reports>): Attributes | null {
+export function checkedAttributes(bindings: Bindings, rows: ProgramRows, requests: List<Request>, reports: mut<Reports>): Attributes | null {
     const values = new Arguments(bindings, rows);
     let attributes = new Attributes();
     let directives = new Directives(bindings, values, reports, attributes);
-    const syntax = bindings.syntax();
-    for (let i: uint32 = 0; i < syntax.modules; i += 1) {
-        if (!directives.file(i)) return null;
+    for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
+        const request = rowAt(requests, i);
+        if (!directives.request(request.subject, request.node)) return null;
     }
     if (attributes.count() !== 0) attributes.link(subjectLinks(bindings));
     return move(attributes);

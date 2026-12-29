@@ -102,9 +102,11 @@ export function replace(machine: mut<Machine>, source: Source, account: mut<Acco
     if (cell === null || !account.takeSteps(1)) return;
     const place = placeOf(loan.value);
     if (place === null) throw new Error("Expected a loan");
-    const spot = new Spot(place, null);
+    const spot = new Spot(place, loan.arm);
     const target = owned(spot);
     const slot = resultOf(call);
+    // Validation gives the destination and result the same declared type.
+    // The old view limits the obligation, but the whole value keeps its arm.
     const type = code.body.rows.slots.at(slot).type;
     const old = present(machine, source, spot, type);
     if (old === null) throw new Error("Expected a value");

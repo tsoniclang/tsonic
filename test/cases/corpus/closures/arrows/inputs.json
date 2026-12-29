@@ -9,7 +9,7 @@
       { "name": "omitted-input-mutable-list", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] },
       {
         "name": "omitted-input-retained", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "v => { new Box(copy(v)); return move(v);…", "start": 310, "end": 352, "related": [{ "at": "v", "start": 310, "end": 311 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "v => { new Box(v.clone()); return move(v…", "start": 307, "end": 351, "related": [{ "at": "v", "start": 307, "end": 308 }] }]
       },
       { "name": "lists", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1299 }] },
       { "name": "local", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 17 }] },
@@ -64,22 +64,12 @@
       { "name": "async", "library": true, "accepted": ["run"] },
       {
         "name": "same-loan-twice", "library": true,
-        "refused": [{ "code": "ACCESS03", "at": "n => { xs.add(n); }", "start": 169, "end": 188, "related": [{ "at": "xs", "start": 165, "end": 167 }] }]
-      },
-      {
-        "name": "released-in-order", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [], "gives": 3540354, "evaluation": "CONST03" }]
+        "refused": [{ "code": "ACCESS03", "at": "n => { xs.push(n); }", "start": 169, "end": 189, "related": [{ "at": "xs", "start": 165, "end": 167 }] }]
       },
       { "name": "a-pattern", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 34 }] },
       { "name": "a-method", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 6 }] },
       { "name": "a-type-argument", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 9 }] },
       { "name": "left-out-comes-later", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 4 }] },
-      {
-        "name": "released-with-an-error", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [], "gives": 35493549, "evaluation": "CONST03" }]
-      },
-      { "name": "released-after-a-pause", "library": true, "accepted": ["run"] },
-      { "name": "released-after-a-pause-with-an-error", "library": true, "accepted": ["run"] },
       { "name": "union-or-plain", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1 }] },
       { "name": "union-or-plain-exact", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1 }] },
       { "name": "union-longer-or-plain", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 1 }] },

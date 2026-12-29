@@ -9,12 +9,14 @@ build the host program without starting a kernel. See [Target support](#target-s
 | File | Owns | Leaves to others |
 | --- | --- | --- |
 | `src/source/facts.ts`, `external.ts` | statements of a provider and the checked rules | names and implementation of libraries |
-| `bootstrap/sources.mjs` (module list), `bootstrap/statements.mjs`, `command/project/rules.ts` | reading the same fields from a native description | checking the signature |
+| `bootstrap/sources.mjs` (module list), `bootstrap/statements.mjs` | reading the same fields from a native description | checking the signature |
 | `src/signatures/headers/applied.ts`, `src/core/storage/layout.ts`, `src/program/types/layouts.ts` | preserve the checked device facts on applications and class layouts | inferring facts from a native name |
 | `src/signatures/inputs/external.ts`, `types/categories.ts` | application of the facts to operations and types | use of the function at a call |
 | `src/core/bodies/inputs.ts` | the place behind a read of its root slot, separate from reads of element indices | interpreting a device field |
 | `src/core/bodies/fillers.ts` | whether an input or capture stays unchanged at a use | selecting the static function |
 | program/rows/kernels | closed device instances and launches | choice of an output language |
+| `signatures/relations/form`, `signatures/contracts/completed` | compare method and helper signatures and store the resolved declaration | choosing a device routine |
+| `program/applications/demand`, `program/types/declarations` | request and publish the closed implementation | inspecting its device calls |
 | program/assembly/kernels | preparation after verification and before publication | parsing or lowering a second body |
 | program/assembly/functions | binding a function and its captures at a call | target dispatch |
 | program/assembly/device | admissible forms, access and required features at a use | the capabilities of the installed hardware |
@@ -26,6 +28,14 @@ build the host program without starting a kernel. See [Target support](#target-s
 | `src/diagnostics/codes.ts`, `command/output/messages.ts` | numbers and explanations | deciding which uses are allowed |
 
 ## From the call to its body
+
+> **Proposed extension.** A program record field in an outside class depends on the proposed field rule in [part 14](14-descriptions.md).
+
+A source declaration with `runtime: "gpu.launch"` has three read inputs and a void result. Use a local identity handle for the queue. The grid holds group and thread triples of unsigned 32-bit coordinates. The last input is a nonescaping synchronous function of one read position and void result, with the kernel facts below. Require the program thread, possible entry failure, no reentry and no residual condition. Check physical limits again before submission.
+
+The position has role `gpu.at`. It is a device value with implicit copy and no host constructor. Its ordered readonly fields are the uint32 index, global, group and thread triples, the same grid type and a wave value with uint32 fields `lane`, `size` and `index`. The group, grid and wave size are uniform. Check the actual types and fields after all headers are available. Preserve the role independently of the local type name.
+
+Keep the concrete kernel, encoder, submission and first-error record inside the checked launch. Derive capture modes from the verified plan. Validate device identity, overlap and room capacity before enqueue. Submit exactly once for each nonempty launch. Never expose the device-only views, forge a position or accept a capture mode from source.
 
 A native input with `"calls": ["during", "repeated"]` and
 `"accepts": "kernel"` takes a synchronous function with one position value
@@ -89,6 +99,48 @@ no choice. Charge depth and work during publication, and one specialization
 instance for each closed variant that depends on an answer. Targets use the
 same selection over the same rows.
 
+## Device method bodies
+
+A library can implement a device method in ordinary source while retaining
+the outside declaration, checked receiver layout, role and place at the
+call. Give the **declaration** the fact `deviceBody` with the name of one
+module function in scope there. It can be a named import under a local
+alias. The function has a body and carries no description. For example,
+for `Wave.from<T>(value: T, lane: uint32): T` with `devicePlace`, the
+function takes `(wave: Wave, value: T, lane: uint32, site: uint32)` and
+returns `T`, with the same bounds on `T`. Neither the method name nor
+the class name selects code.
+
+* At signature completion, resolve the name through ordinary value
+  bindings. Require one synchronous free function with the same method
+  type parameters and bounds, receiver as its first input, the same
+  remaining inputs in order and the same value result. Preserve passing
+  modes. Only `devicePlace` adds a final read of a `uint32`. This is the
+  caller's device diagnostic site. It is uniform. The contract is for
+  device value methods. Feature tests, literal failure, allocation and
+  storage primitives retain their own semantics. An absent or ambiguous
+  definition, incompatible role or signature is EXTERNAL02 even when unused.
+* Retain the declaration identity with the checked headers. Demand the
+  ordinary body with the method's actual arguments as part of closing
+  the external application. Publish its instance in `External.deviceBody`.
+  The unmodified call supplies the original role, feature, receiver,
+  arguments and origin. A host call remains an external call.
+* On the device use the ordinary direct edge at `(operation, 0)` of
+  `KernelInstance.calls`. Bind static function arguments in the callee,
+  exactly as for a source call. Only a native primitive has separate
+  callback edges. Follow the body for reachability, features, storage,
+  execution demand and uniformity. Check a barrier role at the original
+  call as well as synchronization inside the body. The original inputs
+  are evaluated once, in order, before the optional site. The writer
+  supplies this site and uses the selected instance, without name lookup.
+* Specialize the helper and its ordinary descendants by the original
+  method call site as well as body and static bindings. `KernelInstance.methodSite`
+  is the source origin for scratch allocation in that context. A native
+  shared allocation keeps its own site within that context. Separate
+  calls to the method cannot alias one scratch area just because they
+  use the same helper. Repeated visits to a site with the same bindings
+  reuse its instance.
+
 ## Published tables
 
 `Program.kernels` contains separate `hosts` and `devices` lists. A
@@ -148,10 +200,10 @@ A local loan of device storage may be used within its verified lifetime.
 | ClosureBuild, callable constant, ValueTarget | Bind a static identity and its environment. KERNEL03 if it is unknown. |
 | Call of an instance | Select its device instance and pass the position value. |
 | Call of an external | Require the device fact and apply the stated role, otherwise KERNEL02. |
-| BuiltInTarget | Allow scalar and fixed storage operations. Allocation, host state and synchronization of host threads give KERNEL02. |
+| MachineTarget | Allow scalar and fixed storage operations. Allocation, host state and synchronization of host threads give KERNEL02. |
 | Scope, Choose, Loop, Leave with return, break or continue | Preserve order, branches and the verified destination. |
 | Advance with Element | Use the index and extent fixed at entry for an admitted array or slice. On exhaustion take the `end` block before addressing an element. Preserve the current position through the round. |
-| InterfaceBuild, SlotTarget, Find, Join, Protect, throw, Start, Background, Await, Yield, Advance with Entry, Scalar or Produce | KERNEL02 at the first forbidden operation, related to the call that reaches it. |
+| InterfaceBuild, SlotTarget, Join, Protect, throw, Start, Background, Await, Yield, Advance with Scalar or Produce | KERNEL02 at the first forbidden operation, related to the call that reaches it. |
 | An unresolved template form | Publication error. The device walk takes only a closed body. |
 
 A feature test takes a constant name. Treat its result as a static choice

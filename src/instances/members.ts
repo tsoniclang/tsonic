@@ -13,7 +13,7 @@ import { Fillers } from "../core/bodies/fillers.js";
 import { InputRun, type Inputs, resultOf } from "../core/bodies/inputs.js";
 import type { Operation } from "../core/operations/operation.js";
 import type { Parts } from "../core/operations/parts.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType } from "../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId, SharedStep, type Step, stepType } from "../core/storage/place.js";
 import { Slot, type SlotId } from "../core/storage/slot.js";
 import { type Borrow, Copy, Move, type Pin, type Unpin, Write } from "../core/operations/transfer.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -59,10 +59,10 @@ function changed(operation: Operation): PlaceId | null {
 
 // The index, if the closed types say it.
 function indexOf<Q extends Question>(question: mut<Q>, constant: Constant, reports: mut<Reports>): uint32 | null {
-    if (is<ScalarConstant>(constant)) return constant.value.bits.low;
+    if (is<ScalarConstant>(constant)) return constant.value.bits.word3;
     if (!is<StaticConstant>(constant)) return null;
     const value = question.term(constant.term, reports);
-    return value === null ? null : value.bits.low;
+    return value === null ? null : value.bits.word3;
 }
 
 // The members that are left at each place that a test has asked about.
@@ -113,13 +113,12 @@ export class Members {
             return this.named(parent, name);
         }
         if (is<SharedStep>(step)) return this.named(parent, step.name);
-        if (is<PayloadStep>(step)) return this.named(parent, "*");
         if (is<ElementStep>(step)) {
             const index = step.index;
             const known = is<Id<Slot>>(index) ? null : indexOf(question, this.constants.at(index), reports);
             return this.regions.element(parent, known);
         }
-        return is<EntryStep>(step) ? this.regions.element(parent, null) : this.regions.target(parent);
+        return this.regions.target(parent);
     }
 
     place<Q extends Question>(this: mut<Members>, question: mut<Q>, id: PlaceId, reports: mut<Reports>): RegionId {
@@ -194,10 +193,6 @@ export class Members {
             this.facts.set(region, members);
         }
         if (!is<Write>(operation)) return;
-        const steps = this.rows.places.at(operation.place).steps;
-        const last: Step | null = steps.count === 0 ? null : this.rows.steps.at(this.rows.pool.at(steps, steps.count - 1));
-        // What a guard protects can be another member for whoever holds the lock next.
-        if (last !== null && is<PayloadStep>(last)) return;
         const place = this.place(question, operation.place, reports);
         if (this.certain(place)) this.facts.set(place, members);
     }

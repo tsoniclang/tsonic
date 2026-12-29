@@ -180,6 +180,10 @@ export function fault(session: Session): string {
     if (is<Refused>(outcome)) return resource(outcome.shortage);
     return "";
 }
+export function reason(session: Session): string {
+    const outcome = session.outcome;
+    return is<Escaped>(outcome) ? outcome.text : "";
+}
 export function requested(session: Session): uint32 {
     const outcome = session.outcome;
     return is<Refused>(outcome) ? outcome.shortage.requested : 0;
@@ -231,11 +235,11 @@ export function typeOf(session: Session, id: uint32): uint32 {
 }
 export function high(session: Session, id: uint32): uint32 {
     const row = at(session, id);
-    return is<ScalarConstant>(row) ? row.value.bits.high : 0;
+    return is<ScalarConstant>(row) ? row.value.bits.word2 : 0;
 }
 export function low(session: Session, id: uint32): uint32 {
     const row = at(session, id);
-    return is<ScalarConstant>(row) ? row.value.bits.low : 0;
+    return is<ScalarConstant>(row) ? row.value.bits.word3 : 0;
 }
 export function textOf(session: Session, id: uint32): string {
     const row = at(session, id);

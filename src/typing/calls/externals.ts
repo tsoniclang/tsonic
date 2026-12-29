@@ -1,3 +1,5 @@
+import { CoreDeclaration } from "../../names/declarations/core.js";
+import { type Condition, Residual } from "../../source/conditions.js";
 import type { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { issueEXTERNAL03, issueLINK10, issueUNSAFE01, issueUNSAFE02, issueUNSAFE03 } from "../../diagnostics/codes.js";
@@ -10,7 +12,7 @@ import { Family } from "../../names/declarations/symbol.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
 import type { ExternalRules, ParameterRule } from "../../source/external.js";
-import { AllowedText, AllowedTruth, type AllowedValue, type Condition, Residual } from "../../source/facts.js";
+import { AllowedText, AllowedTruth, type AllowedValue } from "../../source/facts.js";
 import type { Span } from "../../source/span.js";
 import { Arrow, Call, Construct, Index } from "../../syntax/nodes/expression.js";
 import { Parameter } from "../../syntax/nodes/declaration.js";
@@ -52,12 +54,16 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
         reports.report(Finding.plain(issueUNSAFE02, site, null));
         return null;
     }
-    const inner = new Invocation(whole.node, call, data, whole.checked, whole.expected);
+    const inner = new Invocation(whole.node, call, data, whole.expected);
     if (is<Construct>(data)) return inner;
     const name = ungroup(syntax, data.callee.of(call));
     if (context.bindings.named(name)) {
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
+        if (is<CoreDeclaration>(value)) {
+            const primitive = value.primitive();
+            if (primitive !== null && primitive.raw) return inner;
+        }
         if (!is<Family>(value)) {
             reports.report(refused(syntax, call, site));
             return null;
@@ -66,7 +72,7 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
     return inner;
 }
 
-// Only a declared function, method or constructor can be an external operation.
+// The acknowledgement must select a raw declaration directly.
 export function refused(syntax: Syntax, call: NodeId, whole: Span): Finding {
     return Finding.plain(issueUNSAFE02, syntax.span(call), whole);
 }

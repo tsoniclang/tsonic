@@ -9,7 +9,6 @@
         { "name": "break", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "test-that-throws", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
         { "name": "test-that-changes", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
-        { "name": "releases", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 123, "evaluation": "CONST03" }] },
         { "name": "in-a-do", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] }
       ]
     },

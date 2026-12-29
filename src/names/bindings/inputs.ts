@@ -9,7 +9,9 @@ import { is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Siblings } from "../../syntax/nodes/children.js";
 import { ComputedFunction, Constructor, Contract, ModuleConstant, Parameter, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
-import { restParameter } from "../../syntax/tokens/declaration-roles.js";
+import { routineFunction, restParameter } from "../../syntax/tokens/declaration-roles.js";
+import { Identifier } from "../../syntax/nodes/production.js";
+import { receiverNameRole } from "../../syntax/tokens/leaves.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
 import type { NameId, Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -49,6 +51,15 @@ export function parameters(syntax: Syntax, node: NodeId): Siblings | null {
     if (is<ComputedFunction>(data)) return data.parameters;
     if (is<FunctionType>(data)) return data.parameters;
     return null;
+}
+
+// A module receiver keeps input position zero, also in a call by the function name.
+export function moduleReceiver(syntax: Syntax, definition: NodeId): boolean {
+    const data = syntax.production(definition);
+    if (!is<Routine>(data) || !data.modifiers.role.same(routineFunction) || data.parameters.inputs.count === 0) return false;
+    const first = syntax.child(definition, data.parameters.inputs.first);
+    const name = syntax.production(syntax.child(first, 0));
+    return is<Identifier>(name) && name.role.same(receiverNameRole);
 }
 
 // Whether the last input takes the remaining arguments of a call.

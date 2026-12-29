@@ -4,11 +4,11 @@ import type { LimitIssue } from "../diagnostics/refusal.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Closure } from "../names/bindings/closure.js";
 import { bindProject } from "../names/resolution/scopes.js";
-import { Error, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { compile } from "../program/assembly/compile.js";
 import { Roots } from "../program/applications/entries.js";
 import type { Program } from "../program/rows/program.js";
-import type { Syntax } from "../syntax/tree/tree.js";
+import { Syntax } from "../syntax/tree/tree.js";
 import type { Collection } from "./collection.js";
 import { placeItems } from "./descriptions.js";
 import type { Admitted } from "./input.js";
@@ -36,10 +36,14 @@ function checkProgress(progress: owned<Progress>, input: ProjectInput): Outcome 
 
 // A finding in a described module is no fault of the program. It says that the description is wrong.
 function fault(admitted: Admitted, syntax: Syntax, reports: Reports): InputIssue | null {
-    if (admitted.described.count() === 0) return null;
+    if (admitted.described.count() === 0 && admitted.wrappers === null) return null;
     for (let position: uint32 = 0; position < reports.findingCount(); position += 1) {
         const span = reports.spanAt(position);
         const key = span.key();
+        const wrappers = admitted.wrappers;
+        if (wrappers !== null && wrappers.key.compare(key) === 0) {
+            return InputIssue.inside(wrappers.registration, null, reports.codeAt(position).name);
+        }
         for (let row: uint32 = 0; row < admitted.described.count(); row += 1) {
             if (admitted.catalog.key(admitted.described.at(row)).compare(key) !== 0) continue;
             const id = syntax.items.around(key, span.start());
@@ -55,21 +59,25 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     if (reports.stopped()) return move(reports).limit(collection.admitted.catalog);
     let closure = new Closure();
     const items = collection.admitted.take();
-    let syntax = collection.discovery.close(collection.admitted.catalog, collection.admitted.paths, closure, move(items),
-        reports);
+    let syntax = collection.discovery.close(collection.admitted.catalog, collection.admitted.paths, closure, move(items), reports);
     if (syntax === null) return move(reports).limit(collection.admitted.catalog);
     const early = fault(collection.admitted, syntax, reports);
     if (early !== null) return move(early);
-    const misplaced = placeItems(input, collection.admitted.catalog, syntax);
+    const misplaced = placeItems(input, syntax);
     if (misplaced !== null) return move(misplaced);
     let bindings = bindProject(move(syntax), closure, reports);
     if (bindings === null) return move(reports).limit(collection.admitted.catalog);
-    const roots = new Roots(input.application, closure.roots);
+    if (is<Syntax>(bindings)) {
+        const issue = fault(collection.admitted, bindings, reports);
+        if (issue !== null) return move(issue);
+        return reports.rejection(new Places(bindings, input));
+    }
+    const roots = new Roots(input.application, closure.roots, input.drivers, collection.admitted.wrappers);
     const program = compile(bindings, roots, reports);
     if (reports.stopped()) return move(reports).limit(collection.admitted.catalog);
     const late = fault(collection.admitted, bindings.syntax(), reports);
     if (late !== null) return move(late);
-    if (reports.hasErrors()) return reports.rejection(new Places(bindings.syntax(), input.ambients));
+    if (reports.hasErrors()) return reports.rejection(new Places(bindings.syntax(), input));
     if (program === null) throw new Error("No program and no finding");
     return move(program);
 }

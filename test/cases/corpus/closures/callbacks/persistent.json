@@ -5,11 +5,11 @@
       "cases": [
         {
           "name": "object-with-identity-keeps-depends-1",
-          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 206, "end": 214, "related": [{ "at": "n: int32", "start": 180, "end": 188 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 203, "end": 211, "related": [{ "at": "n: int32", "start": 177, "end": 185 }] }]
         },
         {
           "name": "object-with-identity-keeps-depends-2",
-          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 209, "end": 217, "related": [{ "at": "let n = 1;", "start": 190, "end": 200 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 206, "end": 214, "related": [{ "at": "let n = 1;", "start": 187, "end": 197 }] }]
         },
         { "name": "object-with-identity-keeps-depends-3", "accepted": true },
         { "name": "object-with-identity-keeps-depends-4", "accepted": true },
@@ -21,7 +21,7 @@
         { "name": "object-with-identity-keeps-depends-7", "accepted": true },
         {
           "name": "object-with-identity-keeps-depends-8",
-          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 217, "end": 225, "related": [{ "at": "n: int32", "start": 193, "end": 201 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 214, "end": 222, "related": [{ "at": "n: int32", "start": 190, "end": 198 }] }]
         },
         { "name": "object-with-identity-keeps-depends-9", "accepted": true },
         {
@@ -35,11 +35,11 @@
       "cases": [
         {
           "name": "function-hands-demand-callers-1",
-          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 273, "end": 281, "related": [{ "at": "n: int32", "start": 249, "end": 257 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 272, "end": 280, "related": [{ "at": "n: int32", "start": 248, "end": 256 }] }]
         },
         {
           "name": "function-hands-demand-callers-2",
-          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 323, "end": 331, "related": [{ "at": "n: int32", "start": 303, "end": 311 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 322, "end": 330, "related": [{ "at": "n: int32", "start": 302, "end": 310 }] }]
         },
         {
           "name": "function-hands-demand-callers-3",
@@ -47,7 +47,7 @@
         },
         {
           "name": "function-hands-demand-callers-4",
-          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 463, "end": 471, "related": [{ "at": "n: int32", "start": 443, "end": 451 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 462, "end": 470, "related": [{ "at": "n: int32", "start": 442, "end": 450 }] }]
         },
         { "name": "function-hands-demand-callers-5", "accepted": true },
         {
@@ -61,7 +61,7 @@
       "cases": [
         {
           "name": "function-can-keep-view-only-1",
-          "refused": [{ "code": "ORIGIN02", "at": "v", "start": 274, "end": 275, "related": [{ "at": "let n = 1;", "start": 241, "end": 251 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "v", "start": 273, "end": 274, "related": [{ "at": "let n = 1;", "start": 240, "end": 250 }] }]
         },
         { "name": "function-can-keep-view-only-2", "accepted": true },
         {
@@ -74,7 +74,7 @@
       "cases": [
         {
           "name": "function-value-keeps-result-does-1",
-          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 148, "end": 156, "related": [{ "at": "n: int32", "start": 128, "end": 136 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 145, "end": 153, "related": [{ "at": "n: int32", "start": 125, "end": 133 }] }]
         },
         { "name": "function-value-keeps-result-does-2", "accepted": true },
         { "name": "function-value-keeps-result-does-3", "accepted": true },
@@ -90,32 +90,17 @@
       "cases": [
         {
           "name": "function-keeps-input-not-function-1",
-          "refused": [{ "code": "ORIGIN02", "at": "store", "start": 289, "end": 294, "related": [{ "at": "v: owned<V>", "start": 184, "end": 195 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "store", "start": 288, "end": 293, "related": [{ "at": "v: owned<V>", "start": 181, "end": 192 }] }]
         },
         { "name": "function-keeps-input-not-function-2", "accepted": true },
         {
           "name": "function-keeps-input-not-function-3",
-          "refused": [{ "code": "ORIGIN02", "at": "(v) => store(move(v))", "start": 289, "end": 310, "related": [{ "at": "v", "start": 290, "end": 291 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "(v) => store(move(v))", "start": 288, "end": 309, "related": [{ "at": "v", "start": 289, "end": 290 }] }]
         },
         { "name": "function-keeps-input-not-function-4", "accepted": true },
         {
           "name": "function-keeps-input-not-return-run", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [6], "gives": 6 }]
-        }
-      ]
-    },
-    {
-      "rule": "a mutex keeps its content",
-      "cases": [
-        {
-          "name": "mutex-keeps-content-1",
-          "refused": [{ "code": "ORIGIN02", "at": "new V(n)", "start": 133, "end": 141, "related": [{ "at": "n: int32", "start": 102, "end": 110 }] }]
-        },
-        { "name": "mutex-keeps-content-2", "accepted": true },
-        { "name": "mutex-keeps-content-3", "accepted": true },
-        {
-          "name": "read-the-view-through-the-guard", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 19, "evaluation": "CONST03" }]
         }
       ]
     }

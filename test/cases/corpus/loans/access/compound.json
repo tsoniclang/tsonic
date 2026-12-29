@@ -18,11 +18,6 @@
           "name": "change-int32-element", "library": true,
           "refused": [{ "code": "ACCESS03", "at": "a[0]", "start": 110, "end": 114, "related": [{ "at": "a[0]", "start": 97, "end": 101 }] }]
         },
-        { "name": "read-int32-map", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
-        {
-          "name": "change-int32-map", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "m[2]", "start": 132, "end": 136, "related": [{ "at": "m[2]", "start": 119, "end": 123 }] }]
-        },
         { "name": "read-int32-loan", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
         {
           "name": "change-int32-loan", "library": true,
@@ -32,11 +27,6 @@
         {
           "name": "change-int32-capture", "library": true,
           "refused": [{ "code": "ACCESS03", "at": "x", "start": 119, "end": 120, "related": [{ "at": "x", "start": 109, "end": 110 }] }]
-        },
-        { "name": "read-int32-guard", "library": true, "accepted": ["run"] },
-        {
-          "name": "change-int32-guard", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "g.value", "start": 140, "end": 147, "related": [{ "at": "g.value", "start": 124, "end": 131 }] }]
         }
       ]
     },
@@ -58,11 +48,6 @@
           "name": "change-string-element", "library": true,
           "refused": [{ "code": "ACCESS03", "at": "a[0]", "start": 123, "end": 127, "related": [{ "at": "a[0]", "start": 110, "end": 114 }] }]
         },
-        { "name": "read-string-map", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "abab" }] },
-        {
-          "name": "change-string-map", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "m[2]", "start": 145, "end": 149, "related": [{ "at": "m[2]", "start": 132, "end": 136 }] }]
-        },
         { "name": "read-string-loan", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "abab" }] },
         {
           "name": "change-string-loan", "library": true,
@@ -72,11 +57,6 @@
         {
           "name": "change-string-capture", "library": true,
           "refused": [{ "code": "ACCESS03", "at": "x", "start": 132, "end": 133, "related": [{ "at": "x", "start": 122, "end": 123 }] }]
-        },
-        { "name": "read-string-guard", "library": true, "accepted": ["run"] },
-        {
-          "name": "change-string-guard", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "g.value", "start": 153, "end": 160, "related": [{ "at": "g.value", "start": 137, "end": 144 }] }]
         }
       ]
     },
@@ -98,11 +78,6 @@
           "name": "change-cell-element", "library": true,
           "refused": [{ "code": "ACCESS03", "at": "a[0]", "start": 258, "end": 262, "related": [{ "at": "a[0]", "start": 245, "end": 249 }] }]
         },
-        { "name": "read-cell-map", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
-        {
-          "name": "change-cell-map", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "m[2]", "start": 280, "end": 284, "related": [{ "at": "m[2]", "start": 267, "end": 271 }] }]
-        },
         { "name": "read-cell-loan", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
         {
           "name": "change-cell-loan", "library": true,
@@ -112,11 +87,6 @@
         {
           "name": "change-cell-capture", "library": true,
           "refused": [{ "code": "ACCESS03", "at": "x", "start": 267, "end": 268, "related": [{ "at": "x", "start": 257, "end": 258 }] }]
-        },
-        { "name": "read-cell-guard", "library": true, "accepted": ["run"] },
-        {
-          "name": "change-cell-guard", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "g.value", "start": 288, "end": 295, "related": [{ "at": "g.value", "start": 272, "end": 279 }] }]
         }
       ]
     },

@@ -1,0 +1,148 @@
+{
+    "open": {
+        "inputs": [{"name": "family", "type": "int32", "mode": "read", "escapes": false}, {"name": "datagram", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "Endpoint",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Allocate a nonblocking socket of the requested address family and kind.",
+        "demand": "common/src/network/socket.ts#open"
+    },
+    "bind": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "address", "type": "Address", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Reserve a local address before connecting, listening or receiving.",
+        "demand": "common/src/network/socket.ts#bind"
+    },
+    "listen": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "backlog", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the OS can install a pending connection queue.",
+        "demand": "common/src/network/socket.ts#listen"
+    },
+    "accept": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}],
+        "result": "Endpoint | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Take one pending connection or report that accepting would block.",
+        "demand": "common/src/network/socket.ts#accept"
+    },
+    "connect": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "address", "type": "Address", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Start one nonblocking stream connection. Return true if established, false only when connection is in progress.",
+        "demand": "common/src/network/socket.ts#connect"
+    },
+    "finishConnect": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "After write readiness read the pending socket error once. Raise the original error on failure without restarting connect.",
+        "demand": "common/src/network/socket.ts#finishConnect"
+    },
+    "datagramPeer": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "address", "type": "Address | null", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Set or clear the kernel peer filter without a stream handshake.",
+        "demand": "common/src/network/socket.ts#datagramPeer"
+    },
+    "name": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "peer", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "Address",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Ask the system for the bound address or connected peer, including assigned ephemeral ports.",
+        "demand": "common/src/network/socket.ts#name"
+    },
+    "halfClose": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "End only the send direction while preserving incoming data.",
+        "demand": "common/src/network/socket.ts#halfClose"
+    },
+    "setOption": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "request", "type": "Option", "mode": "read", "escapes": false}],
+        "result": "void",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Apply one typed transport or membership option to the underlying socket.",
+        "demand": "common/src/network/socket.ts#setOption"
+    },
+    "bufferSize": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "sending", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "The effective receive or send buffer can differ from the requested value.",
+        "demand": "common/src/network/socket.ts#bufferSize"
+    },
+    "receive": {
+        "inputs": [
+            {
+                "name": "port",
+                "type": "Endpoint",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "data",
+                "type": "Slice<uint8>",
+                "mode": "mut",
+                "writes": ["contents", "none"],
+                "escapes": false
+            }
+        ],
+        "result": "Packet | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Consume one datagram into nonempty data and report sender and count. An empty datagram is a packet. Null means retry.",
+        "demand": "common/src/network/socket.ts#receive",
+        "shape": "Packet = { source: Address, count: uint32 }",
+        "behavior": "Write only the reported prefix, at most data.count bytes. Do not retain data or return its bytes."
+    },
+    "send": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "data", "type": "Slice<uint8>", "mode": "read", "escapes": false}, {"name": "destination", "type": "Address | null", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Send one intact packet to its destination or report would-block without a partial write.",
+        "demand": "common/src/network/socket.ts#send"
+    }
+}

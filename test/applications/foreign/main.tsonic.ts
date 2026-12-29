@@ -1,12 +1,12 @@
-// A function of a library as a value, an owner behind an interface that slices have too, and a constant without a name that is lent.
+// A function of a library as a value, an owned list and its slice, and a constant without a name that is lent.
 import { print } from "./console.js";
 
 class R { n: int32; next: R[]; constructor(n: int32) { this.n = n; this.next = []; } value(): int32 { return this.n; } @drop end(this: mut<R>): void { print(`end ${this.n}`); } }
 class Plain { n: int32; constructor(n: int32) { this.n = n; } value(): int32 { return this.n; } @drop end(this: mut<Plain>): void { print(`plain ${this.n}`); } }
 
 function each(rows: string[], f: (x: string) => void): void { for (const row of rows) f(row); }
-function owned1(x: owned<Indexed<int32>>): uint32 { return x.count(); }
-function seen(x: Indexed<int32>): int32 { return x.at(0); }
+function owned1(x: owned<int32[]>): uint32 { return x.len(); }
+function seen(x: Slice<int32>): int32 { return x[0]; }
 function names(): string[] { return ["one", "two"]; }
 function second(rows: string[]): string { return rows[1]; }
 
@@ -16,7 +16,7 @@ function captured(): (() => int32)[] {
     const last = new R(3);
     const other = new Plain(4);
     let result: (() => int32)[] = [];
-    result.add(move(() => first.value() + plain.value() + last.value() + other.value()));
+    result.push(move(() => first.value() + plain.value() + last.value() + other.value()));
     return move(result);
 }
 

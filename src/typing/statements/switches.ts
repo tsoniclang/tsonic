@@ -10,10 +10,9 @@ import type { Span } from "../../source/span.js";
 import { CaseLabel, caseOther } from "../../syntax/tokens/leaves.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { CaseTest, type Clause, type Switch } from "../../syntax/nodes/statement.js";
-import { Kind, kindAbsence, kindBoolean, kindNever, kindUnion, numeric } from "../../types/domains/domains.js";
+import { kindAbsence, kindBoolean, kindNever, kindUnion } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import { domainAt, numericTypes } from "../../names/declarations/standard.js";
-import { noNumbers, type NumberSet } from "../../types/builtins/open-numbers.js";
+import { noScalars, scalarCount, scalarKind, ScalarSet } from "../../types/builtins/open-numbers.js";
 import { includes, partition } from "../../types/relations/patterns.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
@@ -69,7 +68,7 @@ export class Cases {
     private rest: Exits;
     private end: Exits;
     private taken: List<Taken>;
-    // For a type parameter and the position of a numeric type in its bound, the case that has taken it.
+    // For a type parameter and the position of a scalar type in its bound, the case that has taken it.
     private numbers: PairIndex;
     private values: CaseValues;
     // Whether the operand was refused for the values. One finding says it for all of them.
@@ -97,7 +96,7 @@ export class Cases {
     static open(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Switch, reports: mut<Reports>): Cases | null {
         const value = data.value.of(node);
         let steps = new Steps(rows, constantNames);
-        const subject = checkExpression(context, rows, new Request(value, null, false, false), reports);
+        const subject = checkExpression(context, rows, new Request(value, null, false), reports);
         if (subject === null) return null;
         const site = context.bindings.syntax().span(value);
         if (is<Faulty>(rows.expressions.at(subject).meaning)) return null;
@@ -117,7 +116,7 @@ export class Cases {
 
     // The operand with what the cases before this one have left.
     private operand(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId | null {
-        if (this.keeping === null) return checkExpression(context, rows, new Request(this.value, null, false, false), reports);
+        if (this.keeping === null) return checkExpression(context, rows, new Request(this.value, null, false), reports);
         const row: TypedExpression = rows.expressions.at(this.subject);
         const meaning = row.meaning;
         if (!is<Read>(meaning)) throw new Error("Expected the local of the operand");
@@ -145,44 +144,44 @@ export class Cases {
     }
 
     // The case takes these types of a bound. False if other cases have taken all of them, or if it has none of them.
-    private take(this: mut<Cases>, parameter: TypeId, bound: NumberSet, asked: NumberSet): boolean {
+    private take(this: mut<Cases>, parameter: TypeId, bound: ScalarSet, asked: ScalarSet): boolean {
         let fresh = false;
-        for (let position: uint32 = 0; position < numericTypes; position += 1) {
+        for (let position: uint32 = 0; position < scalarCount; position += 1) {
             if (!bound.at(position) || !asked.at(position)) continue;
             if (this.numbers.insert(parameter.position, position, rowCount(this.taken)) === null) fresh = true;
         }
         return fresh;
     }
 
-    // Whether the case takes something. A test says nothing about the type of a parameter whose bound has numeric types only, so
+    // Whether the case takes something. A test says nothing about the type of a parameter whose bound has scalar types only, so
     // these are counted here.
     private fresh(this: mut<Cases>, types: Types, value: TypeId, asked: TypeId): boolean {
-        let numbers = noNumbers;
+        let numbers = noScalars;
         let other = false;
         for (let slot: uint32 = 0; slot < types.memberCount(asked); slot += 1) {
             const type = types.member(asked, slot);
-            const domain = numeric(types.kind(type));
+            const domain = ScalarSet.member(types.kind(type));
             if (domain === null) other = true;
             else {
-                numbers = numbers.joined(domain);
+                numbers = numbers.withMembers(domain);
                 if (includes(types, value, type)) other = true;
             }
         }
         for (let slot: uint32 = 0; slot < types.memberCount(value); slot += 1) {
             const type = types.member(value, slot);
-            const bound = types.openNumbers(type);
+            const bound = types.open(type) ? types.scalars(type) : null;
             if (bound === null ? types.open(type) : this.take(type, bound, numbers)) other = true;
         }
         return other;
     }
 
-    // Whether the cases have taken all numeric types of what is left.
+    // Whether the cases have taken all scalar types of what is left.
     private covered(types: Types, remaining: TypeId): boolean {
         for (let slot: uint32 = 0; slot < types.memberCount(remaining); slot += 1) {
             const type = types.member(remaining, slot);
-            const bound = types.openNumbers(type);
+            const bound = types.open(type) ? types.scalars(type) : null;
             if (bound === null) return false;
-            for (let position: uint32 = 0; position < numericTypes; position += 1) {
+            for (let position: uint32 = 0; position < scalarCount; position += 1) {
                 if (bound.at(position) && this.numbers.lookup(type.position, position) === null) return false;
             }
         }
@@ -312,11 +311,11 @@ export class Cases {
         this.rest.resume(context.flow.facts);
     }
 
-    // One finding for each numeric type of the bound that no case takes. False if no finding is taken any more.
-    private untaken(context: Context, parameter: TypeId, bound: NumberSet, reports: mut<Reports>): boolean {
-        for (let position: uint32 = 0; position < numericTypes; position += 1) {
+    // One finding for each scalar type of the bound that no case takes. False if no finding is taken any more.
+    private untaken(context: Context, parameter: TypeId, bound: ScalarSet, reports: mut<Reports>): boolean {
+        for (let position: uint32 = 0; position < scalarCount; position += 1) {
             if (!bound.at(position) || this.numbers.lookup(parameter.position, position) !== null) continue;
-            const type = context.headers.types().existingPrimitive(new Kind(domainAt(position)));
+            const type = context.headers.types().existingPrimitive(scalarKind(position));
             const name = declaredText(context.bindings, context.headers, type);
             if (!reports.report(Finding.named(issueSWITCH01, this.site, name, null))) return false;
         }
@@ -334,7 +333,7 @@ export class Cases {
         const count: uint32 = union ? types.alternativeCount(type) : 1;
         for (let position: uint32 = 0; position < count; position += 1) {
             const member = union ? types.alternative(type, position) : type;
-            const bound = types.openNumbers(member);
+            const bound = types.open(member) ? types.scalars(member) : null;
             if (bound !== null) {
                 if (!this.untaken(context, member, bound, reports)) return;
                 continue;

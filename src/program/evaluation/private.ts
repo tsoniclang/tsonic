@@ -120,7 +120,7 @@ export class PrivateGroup {
         if (position < this.count()) return this.inputs.at(position);
         const asked: borrow<Asked | null> = this.asked;
         if (position === this.end() && asked !== null) return asked.owner;
-        return position < this.operands.end() ? this.operands.at(position).origin.owner : this.applied.at(position).application.key.declaration;
+        return position < this.operands.end() ? this.operands.at(position).origin.owner : this.applied.at(position).application.key.declaration();
     }
 
     site(bindings: Bindings, position: uint32): NodeId {
@@ -139,6 +139,12 @@ export class PrivateGroup {
         if (position >= this.operands.end() && position < this.end()) return this.applied.at(position).root;
         const root = this.roots.lookup(position < this.count() ? position : this.count(), 0);
         return root === null ? null : new Id<InstanceKey>(root);
+    }
+
+    requireRoot(position: uint32): InstanceId {
+        const root = this.root(position);
+        if (root === null) throw new Error("Missing body of a request");
+        return root;
     }
 
     // All roots come before the first callee.
@@ -162,14 +168,15 @@ export class PrivateGroup {
     private numbers(headers: Headers, bodies: Bodies, group: mut<Demand>): Requests {
         let result = new Requests(this.count());
         const constants: borrow<IdList<Declaration>> = this.reached.constants;
-        for (let i: uint32 = 0; i < constants.count(); i += 1) result.collect(headers, group, constants.at(i), this.inputs.source(constants.at(i)).rows());
+        for (let i: uint32 = 0; i < constants.count(); i += 1) result.collect(headers, group, constants.at(i), this.inputs.source(constants.at(i)).rows(), false);
         const asked: borrow<Asked | null> = this.asked;
-        if (asked !== null) result.collect(headers, group, asked.owner, asked.source.rows());
+        if (asked !== null) result.collect(headers, group, asked.owner, asked.source.rows(), false);
         const helpers: borrow<IdList<Declaration>> = this.reached.helpers;
         for (let i: uint32 = 0; i < helpers.count(); i += 1) {
             const id = helpers.at(i);
-            // The proof of a generic function keeps its requests. An application asks for them.
-            if (!generic(this.bindings, headers, id)) result.collect(headers, group, id, bodies.source(id).rows());
+            // A slash call is closed even inside a generic proof. Other operands wait for an application.
+            const proof = generic(this.bindings, headers, id);
+            if (!proof || this.bindings.hasSlash(id)) result.collect(headers, group, id, bodies.source(id).rows(), proof);
         }
         const waiting: borrow<List<Waiting>> = this.reached.waiting;
         for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {

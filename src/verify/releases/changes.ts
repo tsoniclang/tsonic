@@ -76,14 +76,21 @@ export class Changes {
         }
         const index = this.flags.lookup(subject.position, 0);
         if (index !== null) this.add(facts, ids, new FlagChange(at, null, new Id<Flag>(index), true));
-        if (incomplete(row.before)) return;
-        let child = this.records.subjects.firstBelow(subject);
-        while (child !== null) {
-            const field = this.flags.lookup(child.position, 0);
-            if (field !== null && is<FieldSubject>(this.records.subjects.at(child))) {
-                this.add(facts, ids, new FlagChange(at, null, new Id<Flag>(field), true));
+        // A whole installation supplies every tracked field below it. An
+        // arrival bit records constructor order and is not a presence bit.
+        if (incomplete(row.before) || this.records.subjects.firstBelow(subject) === null) return;
+        let open = new IdList<Subject>();
+        open.append(subject);
+        while (open.count() !== 0) {
+            let child = this.records.subjects.firstBelow(open.pop());
+            while (child !== null) {
+                if (is<FieldSubject>(this.records.subjects.at(child))) {
+                    const field = this.flags.lookup(child.position, 0);
+                    if (field !== null) this.add(facts, ids, new FlagChange(at, null, new Id<Flag>(field), true));
+                    if (this.records.subjects.firstBelow(child) !== null) open.append(child);
+                }
+                child = this.records.subjects.next(child);
             }
-            child = this.records.subjects.next(child);
         }
     }
 
@@ -92,13 +99,20 @@ export class Changes {
         if (index !== null) this.add(facts, ids, new FlagChange(at, null, new Id<Flag>(index), false));
     }
 
+    cleared(point: uint32, place: uint32): uint32 | null {
+        const subject = this.paths.lookup(place, 0);
+        if (subject === null) return null;
+        if (this.records.points.phase(point) === replacing
+            && is<FieldSubject>(this.records.subjects.at(new Id<Subject>(subject)))) return null;
+        return this.flags.lookup(subject, 0);
+    }
+
     atAction(this: mut<Changes>, facts: mut<Facts>, point: uint32, id: ActionId, work: Work, plan: WorkAt): Run<FlagChange> {
         let ids = new IdList<FlagChange>();
         if (is<RunEnd>(work)) {
             const place = facts.releases.at(work.step).place;
-            const subject = this.paths.lookup(place.position, 0);
-            if (subject !== null && (this.records.points.phase(point) !== replacing
-                || !is<FieldSubject>(this.records.subjects.at(new Id<Subject>(subject))))) this.clear(facts, ids, id, subject);
+            const index = this.cleared(point, place.position);
+            if (index !== null) this.add(facts, ids, new FlagChange(id, null, new Id<Flag>(index), false));
         }
         if (is<Lose>(work) && is<Value>(work.result)) {
             const subject = this.records.subjects.slot(work.result.slot);

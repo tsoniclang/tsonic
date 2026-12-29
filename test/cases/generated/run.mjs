@@ -5,7 +5,7 @@ import { projectOf } from "../read.mjs";
 import { runBatch } from "../runner.mjs";
 
 export function prepare(compiler, source, turn, boundary) {
-    const project = projectOf({ source, library: true, turn, boundary });
+    const project = projectOf({ source, library: true, turn, boundary, ambient: { app: ["lang:all"] } });
     return { project, ...compiler.prepare(project) };
 }
 
@@ -30,6 +30,14 @@ export async function runSet(compiler, cases, options) {
             else if (calls) modeled.add(name);
             yield { name, project, program, calls: calls ?? [{ call: "run" }], differences: [] };
         }
+    }
+    // Shared tests stop at the same boundary where a target would receive a checked program.
+    if (options?.prepareOnly) {
+        let accepted = 0;
+        for (const _ of prepared()) accepted += 1;
+        assert.equal(accepted, counts.programs - counts.refused);
+        assert.ok(accepted > 0, "a generated group must prepare at least one program");
+        return { counts };
     }
     const { rows, results, wrong } = await runBatch(compiler, prepared(), options);
     assert.deepEqual(wrong, []);

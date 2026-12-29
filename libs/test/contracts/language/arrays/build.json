@@ -1,0 +1,88 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "empty and zero-filled arrays use only their declared element rules",
+      "cases": [
+        {
+          "name": "empty-zero-filled-arrays",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "array construction refuses invalid defaults, counts, elements and calls",
+      "cases": [
+        {
+          "name": "array-construction-refuses-invalid-1",
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "new Index<4>[1]()",
+              "start": 69,
+              "end": 86,
+              "expected": 1,
+              "actual": 0
+            }
+          ]
+        },
+        {
+          "name": "array-construction-refuses-invalid-2",
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "new Index<0>[2]()",
+              "start": 69,
+              "end": 86,
+              "expected": 2,
+              "actual": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "factory and array dimensions use the selected lexical value even beside a same-spelled type",
+      "cases": [
+        {
+          "name": "factory-array-dimensions-use-selected-1",
+          "accepted": true
+        },
+        {
+          "name": "lexical-width-beside-same-spelled-type",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 8
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A large zero-filled array only changes at its written elements.",
+      "cases": [
+        {
+          "name": "enormous-zero-fill-single-operation",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

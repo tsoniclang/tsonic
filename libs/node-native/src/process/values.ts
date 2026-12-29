@@ -1,0 +1,76 @@
+export class WarningOptions {
+    type: string | null;
+    code: string | null;
+    detail: string | null;
+
+    constructor() {
+        this.type = null;
+        this.code = null;
+        this.detail = null;
+    }
+}
+
+export class ResourceUsage {
+    readonly userCPUTime: int64;
+    readonly systemCPUTime: int64;
+    readonly maxRSS: int64;
+    readonly sharedMemorySize: int64;
+    readonly unsharedDataSize: int64;
+    readonly unsharedStackSize: int64;
+    readonly minorPageFault: int64;
+    readonly majorPageFault: int64;
+    readonly swappedOut: int64;
+    readonly fsRead: int64;
+    readonly fsWrite: int64;
+    readonly ipcSent: int64;
+    readonly ipcReceived: int64;
+    readonly signalsCount: int64;
+    readonly voluntaryContextSwitches: int64;
+    readonly involuntaryContextSwitches: int64;
+
+    constructor(
+        userCPUTime: int64,
+        systemCPUTime: int64,
+        maxRSS: int64,
+        sharedMemorySize: int64,
+        unsharedDataSize: int64,
+        unsharedStackSize: int64,
+        minorPageFault: int64,
+        majorPageFault: int64,
+        swappedOut: int64,
+        fsRead: int64,
+        fsWrite: int64,
+        ipcSent: int64,
+        ipcReceived: int64,
+        signalsCount: int64,
+        voluntaryContextSwitches: int64,
+        involuntaryContextSwitches: int64
+    ) {
+        this.userCPUTime = userCPUTime;
+        this.systemCPUTime = systemCPUTime;
+        this.maxRSS = maxRSS;
+        this.sharedMemorySize = sharedMemorySize;
+        this.unsharedDataSize = unsharedDataSize;
+        this.unsharedStackSize = unsharedStackSize;
+        this.minorPageFault = minorPageFault;
+        this.majorPageFault = majorPageFault;
+        this.swappedOut = swappedOut;
+        this.fsRead = fsRead;
+        this.fsWrite = fsWrite;
+        this.ipcSent = ipcSent;
+        this.ipcReceived = ipcReceived;
+        this.signalsCount = signalsCount;
+        this.voluntaryContextSwitches = voluntaryContextSwitches;
+        this.involuntaryContextSwitches = involuntaryContextSwitches;
+    }
+}
+
+export class CpuUsage {
+    readonly user: int64;
+    readonly system: int64;
+
+    constructor(user: int64, system: int64) {
+        this.user = user;
+        this.system = system;
+    }
+}

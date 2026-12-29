@@ -55,15 +55,6 @@
     {
       "rule": "A class application evaluates only required members and identifies failed requests and cycles.",
       "cases": [
-        { "name": "class-size-unused", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
-        {
-          "name": "class-size-failure", "library": true,
-          "refused": [{ "code": "CONST04", "at": "Ring<0>", "start": 224, "end": 231, "actual": "Overflow", "reason": "The result does not fit the type", "related": [{ "at": "static readonly last: uint32 = checked(N…", "start": 42, "end": 88 }, { "at": "N - 1", "start": 81, "end": 86 }] }]
-        },
-        {
-          "name": "class-size-fail-use", "library": true,
-          "refused": [{ "code": "CONST04", "at": "new Ring<0>().width()", "start": 168, "end": 189, "actual": "Overflow", "reason": "The result does not fit the type", "related": [{ "at": "static readonly last: uint32 = checked(N…", "start": 42, "end": 88 }, { "at": "N - 1", "start": 81, "end": 86 }] }]
-        },
         {
           "name": "class-size-cycle", "library": true,
           "refused": [{ "code": "CONST02", "at": "size", "start": 58, "end": 62, "related": [{ "at": "Ring.first", "start": 73, "end": 83 }, { "at": "Ring.size", "start": 121, "end": 130 }] }]
@@ -71,12 +62,6 @@
         {
           "name": "class-size-infer-cycle", "library": true,
           "refused": [{ "code": "CONST01", "at": "size", "start": 58, "end": 62, "related": [{ "at": "Ring.first", "start": 65, "end": 75 }, { "at": "Ring.size", "start": 105, "end": 114 }] }]
-        },
-        { "name": "class-size-branch", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
-        { "name": "class-size-unused-method", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
-        {
-          "name": "class-size-field-only", "library": true,
-          "refused": [{ "code": "CONST04", "at": "Ring<0>", "start": 154, "end": 161, "actual": "Overflow", "reason": "The result does not fit the type", "related": [{ "at": "static readonly last: uint32 = checked(N…", "start": 41, "end": 87 }, { "at": "N - 1", "start": 80, "end": 85 }] }]
         }
       ]
     },
@@ -87,25 +72,66 @@
           "name": "class-size-outside", "library": true,
           "refused": [{ "code": "CONST03", "at": "Ring.size", "start": 122, "end": 131, "reason": "This constant needs the static arguments of its class.", "related": [{ "at": "size", "start": 58, "end": 62 }] }]
         },
-        {
+          {
           "name": "class-size-static", "library": true,
           "refused": [{ "code": "CONST03", "at": "Ring.size", "start": 112, "end": 121, "reason": "This constant needs the static arguments of its class.", "related": [{ "at": "size", "start": 58, "end": 62 }] }]
         },
-        { "name": "class-size-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
-        {
-          "name": "class-size-generated", "library": true,
-          "refused": [{ "code": "CONST03", "at": "code", "start": 105, "end": 109, "text": { "at": "Ring.size", "start": 6, "end": 15 }, "reason": "This constant needs the static arguments of its class.", "related": [{ "at": "size", "start": 58, "end": 62 }], "applications": [{ "name": "Ring<4>.width", "at": "new Ring<4>().width()", "start": 208, "end": 229 }] }]
-        },
-        {
-          "name": "class-size-generated-ok", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 8, "evaluation": "CODE03" }]
-        },
-        { "name": "class-size-path-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
-        {
+          { "name": "class-size-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
+          {
+            "name": "class-size-generated",
+            "library": true,
+            "refused": [
+              {
+                "code": "CONST03",
+                "at": "code",
+                "start": 168,
+                "end": 172,
+                "text": {
+                  "at": "Ring.size",
+                  "start": 6,
+                  "end": 15
+                },
+                "reason": "This constant needs the static arguments of its class.",
+                "related": [
+                  {
+                    "at": "size",
+                    "start": 121,
+                    "end": 125
+                  }
+                ],
+                "applications": [
+                  {
+                    "name": "Ring<4>.width",
+                    "at": "new Ring<4>().width()",
+                    "start": 271,
+                    "end": 292
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "class-size-generated-ok",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 8,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          { "name": "class-size-path-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] },
+          {
           "name": "class-size-generic-free", "library": true,
           "refused": [{ "code": "CONST03", "at": "Ring.size", "start": 187, "end": 196, "reason": "This constant needs the static arguments of its class.", "related": [{ "at": "size", "start": 57, "end": 61 }] }]
         },
-        { "name": "class-size-independent-module", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] }
+          { "name": "class-size-independent-module", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] }
       ]
     }
   ]

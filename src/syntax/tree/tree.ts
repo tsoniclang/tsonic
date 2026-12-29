@@ -23,6 +23,7 @@ const everyRow: uint32 = 0xffff_ffff;
 // the language.
 export function compareUnits(left: UnitSource, right: UnitSource): int32 {
     if (left.key().language() !== right.key().language()) return left.key().compare(right.key());
+    if (left.key().language() && (left.key().module === "") !== (right.key().module === "")) return left.key().module === "" ? 1 : -1;
     if (left.form() !== right.form()) return left.form() ? 1 : -1;
     return left.key().compare(right.key());
 }
@@ -54,6 +55,7 @@ export class Syntax {
     // The files by the ids of their modules.
     private readonly places: PairIndex;
     // The position of the source of the language. Null if the project does not have it.
+    private readonly formsEnd: uint32;
     private inner: uint32 | null;
     // The end of the files that the project has. Behind them are the texts of `code`.
     private settled: uint32;
@@ -72,7 +74,10 @@ export class Syntax {
         if (count === 0) throw new Error("Missing project roots");
         let places = placesOf(sources);
         this.modules = places.count();
-        this.inner = rowAt(sources, count - 1).unit().key().language() ? count - 1 : null;
+        let end = count;
+        while (end > 0 && rowAt(sources, end - 1).unit().key().language()) end -= 1;
+        this.formsEnd = end;
+        this.inner = end < count && rowAt(sources, count - 1).unit().key().module === "" ? count - 1 : null;
         this.settled = count;
         this.texts = createList<uint32 | null>();
         this.places = move(places);
@@ -174,7 +179,7 @@ export class Syntax {
     language(): uint32 | null { return this.inner; }
 
     // The end of the files that are for all targets and not in force.
-    formEnd(): uint32 { return this.inner ?? this.settled; }
+    formEnd(): uint32 { return this.formsEnd; }
 
     // The number of a file among the modules of the program. The source of the language is the last module. A text belongs to
     // the module with its `code`.

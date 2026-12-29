@@ -21,9 +21,7 @@
     "noUnusedParameters": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": false,
-    "types": [
-      "node"
-    ],
+    "types": [],
     "noEmit": true,
     "allowImportingTsExtensions": true
   },

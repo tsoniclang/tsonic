@@ -1,1 +1,1 @@
-type Bad<P extends Copyable<boolean>>=boolean;export function main(): void {}
+type Bad<P extends Clone<boolean>>=boolean;export function main(): void {}

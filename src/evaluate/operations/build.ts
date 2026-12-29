@@ -14,7 +14,7 @@ import { isUnion, zeroOf } from "../state/constants.js";
 import { armAt, give, includes, lentConstant, put, slotCell, Spot, take, takeSlot } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
-import { join } from "./texts.js";
+import { join } from "./scalars.js";
 import { Cell, CellPlace, ConstantPlace, FunctionValue, plainCell, ShownValue, placeOf } from "../state/value.js";
 
 function begin(machine: mut<Machine>, source: Source, account: mut<Account>, operation: Begin): void {
@@ -130,6 +130,10 @@ function widen(machine: mut<Machine>, source: Source, account: mut<Account>, cod
     const content = code.body.rows.slots.at(operation.result).content;
     const cell = lentConstant(operation.value, content) ?? take(machine, source, account, code, operation.value);
     if (cell === null) return;
+    if (!isUnion(source.types(), operation.to)) {
+        give(machine, operation.result, cell);
+        return;
+    }
     if (!isUnion(source.types(), operation.from)) {
         give(machine, operation.result, new Cell(cell.value, operation.from));
         return;

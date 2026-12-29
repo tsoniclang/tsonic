@@ -1,0 +1,472 @@
+{
+  "rules": [
+    {
+      "rule": "a known function ends its own environment even when another of its type can fail",
+      "cases": [
+        {
+          "name": "a-known-function-ends-on-either-exit",
+          "turn": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function start(): Task<void> { try { await later(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function choose(early: boolean): int32 {",
+            "    const xs: Task<void>[] = [];",
+            "    const f = (): void => { look(xs); };",
+            "    if (early) { f(); return 2; }",
+            "    const g = move((): void => { f(); });",
+            "    const ys: Task<void>[] = [start()];",
+            "    const h = move((): void => { look(ys); });",
+            "    h(); g(); return 3;",
+            "}",
+            "export function run(early: boolean): int32 { try { return choose(early); } catch { return 1; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [true], "gives": 2 },
+            { "call": "run", "with": [false], "gives": 1 }
+          ]
+        },
+        {
+          "name": "known",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function first(): void {",
+            "    const xs: Task<void>[] = [];",
+            "    { const f = (): void => { look(xs); }; f(); }",
+            "}",
+            "function second(): void {",
+            "    const ys: Task<void>[] = [start()];",
+            "    const g = move((): void => { look(ys); });",
+            "    g();",
+            "}",
+            "export function run(own: boolean): int32 { try { if (own) second(); else first(); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "constant",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function plain(): void {}",
+            "function first(): void {",
+            "    const xs: Task<void>[] = [];",
+            "    { const f = plain; f(); }",
+            "}",
+            "function second(): void {",
+            "    const ys: Task<void>[] = [start()];",
+            "    const g = move((): void => { look(ys); });",
+            "    g();",
+            "}",
+            "export function run(own: boolean): int32 { try { if (own) second(); else first(); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "nested",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function first(): void {",
+            "    const xs: Task<void>[] = [];",
+            "    { const f = (): void => { look(xs); }; const g = move((): void => { f(); }); g(); }",
+            "}",
+            "function second(): void {",
+            "    const ys: Task<void>[] = [start()];",
+            "    const g = move((): void => { look(ys); });",
+            "    g();",
+            "}",
+            "export function run(own: boolean): int32 { try { if (own) second(); else first(); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "three",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function keep(f: () => void): void { }",
+            "function first(): void {",
+            "    const xs: Task<void>[] = [];",
+            "    {",
+            "        const f = (): void => { look(xs); };",
+            "        const g = move((): void => { keep(f); });",
+            "        const h = move((): void => { keep(g); });",
+            "        h();",
+            "    }",
+            "}",
+            "function second(): void {",
+            "    const ys: Task<void>[] = [start()];",
+            "    const g = move((): void => { look(ys); });",
+            "    g();",
+            "}",
+            "export function run(own: boolean): int32 { try { if (own) second(); else first(); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "owned",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function read(n: Shared<int32>): void {}",
+            "function first(): void {",
+            "    const xs: Task<void>[] = [];",
+            "    { const n = new Shared<int32>(5); const f = move((): void => { read(n); }); f(); }",
+            "}",
+            "function second(): void {",
+            "    const ys: Task<void>[] = [start()];",
+            "    const g = move((): void => { look(ys); });",
+            "    g();",
+            "}",
+            "export function run(own: boolean): int32 { try { if (own) second(); else first(); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a function that can change still releases its actual captures",
+      "cases": [
+        {
+          "name": "changed",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function first(): void {",
+            "    const xs: Task<void>[] = [];",
+            "    {",
+            "        let f = (): void => { look(xs); };",
+            "        let g = move((): void => {",
+            "            f();",
+            "            const ys: Task<void>[] = [start()];",
+            "            f = move((): void => { look(ys); });",
+            "        });",
+            "        g();",
+            "    }",
+            "}",
+            "export function run(): int32 { try { first(); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "choice",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function first(flag: boolean): void {",
+            "    const xs: Task<void>[] = [];",
+            "    { const a = (): void => { look(xs); }; const b = (): void => { look(xs); }; const f = flag ? move(a) : move(b); f(); }",
+            "}",
+            "function second(): void {",
+            "    const ys: Task<void>[] = [start()];",
+            "    const g = move((): void => { look(ys); });",
+            "    g();",
+            "}",
+            "export function run(own: boolean): int32 { try { if (own) second(); else first(true); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "field",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "type Box = { f: () => void };",
+            "function first(): void {",
+            "    const xs: Task<void>[] = [];",
+            "    { const h: Box = { f: (): void => { look(xs); } }; h.f(); }",
+            "}",
+            "function second(): void {",
+            "    const ys: Task<void>[] = [start()];",
+            "    const g = move((): void => { look(ys); });",
+            "    g();",
+            "}",
+            "export function run(own: boolean): int32 { try { if (own) second(); else first(); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function first(): void {",
+            "    const xs: Task<void>[] = [];",
+            "    { const fs: (() => void)[] = [(): void => { look(xs); }]; }",
+            "}",
+            "function second(): void {",
+            "    const ys: Task<void>[] = [start()];",
+            "    const g = move((): void => { look(ys); });",
+            "    g();",
+            "}",
+            "export function run(own: boolean): int32 { try { if (own) second(); else first(); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "input",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function take(f: owned<() => void>): void { f(); }",
+            "function first(): void {",
+            "    const xs: Task<void>[] = [];",
+            "    { take((): void => { look(xs); }); }",
+            "}",
+            "function second(): void {",
+            "    const ys: Task<void>[] = [start()];",
+            "    const g = move((): void => { look(ys); });",
+            "    g();",
+            "}",
+            "export function run(own: boolean): int32 { try { if (own) second(); else first(); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "replaced",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function look(xs: Task<void>[]): void { }",
+            "function first(): void {",
+            "    const xs: Task<void>[] = [];",
+            "    { let f = (): void => { look(xs); }; f(); f = (): void => { look(xs); }; f(); }",
+            "}",
+            "function second(): void {",
+            "    const ys: Task<void>[] = [start()];",
+            "    const g = move((): void => { look(ys); });",
+            "    g();",
+            "}",
+            "export function run(own: boolean): int32 { try { if (own) second(); else first(); } catch { return 1; } return 0; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 0
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

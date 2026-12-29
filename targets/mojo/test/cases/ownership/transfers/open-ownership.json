@@ -1,0 +1,39 @@
+{
+  "rules": [
+    {
+      "rule": "the instance decides whether a result has to be finished",
+      "cases": [
+        {
+          "name": "unfinished-result-3",
+          "source": [
+            "function f<T>(n: owned<Task<T>>): void { }",
+            "async function one(): Task<int32> { return 1; }",
+            "export function g(): void { f<int32>(one()); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "release-an-unobserved-task-of-a-plain-value",
+          "library": true,
+          "source": [
+            "import { later } from \"./turn\";",
+            "async function one(log: owned<Shared<Atomic<int32>>>): Task<int32> {",
+            "    try { await later(); return 1; }",
+            "    finally { log.value.store(7); }",
+            "}",
+            "function discard<T>(n: owned<Task<T>>): void {}",
+            "export function run(): int32 {",
+            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
+            "    discard<int32>(one(copy(log)));",
+            "    return log.value.load();",
+            "}"
+          ],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}],
+          "turn": true
+        }
+      ]
+    }
+  ]
+}

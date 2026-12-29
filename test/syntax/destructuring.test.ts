@@ -75,7 +75,7 @@ test("an assignment to parts is told from a list and from a group", () => {
 
 test("a switch has cases, bodies without braces, and default at the end", () => {
     accepts(["switch (x) {}", "switch (x) { case is<A>: case is<B>: return 1; case null: f(); g(); default: return 2; }",
-        "switch (x) { case has<{ a: int32 }>: ; case undefined: { f(); } }", "switch (x.y) { default: f(); }",
+        "switch (x) { case has<{ a: int32 }>: ; case null: { f(); } }", "switch (x.y) { default: f(); }",
         "switch ({ a: 1 }.a) { case null: f({ a: 1 }); }", "switch (x) { case 1: f(); case -1: case \"a\": case limit: g(); }"], inBody);
     refuses([["switch;", "SYN03", ";"], ["switch (x) { case: f(); }", "SYN03", ":"], ["switch (x) { case is<A>: }", "SYN03", "}"],
         ["switch (x) { default: f(); case null: g(); }", "SYN03", "case"], ["switch (x) { f(); }", "SYN03", "f"],

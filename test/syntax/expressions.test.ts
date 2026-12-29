@@ -2,6 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsed } from "../fixtures/declarations.ts";
 
+test("using is an identifier and cannot introduce a declaration", () => {
+    const call = parsed("function f(using: () => void): void { using(); }");
+    assert.equal(call.reports.errorCount(), 0);
+    const binding = parsed("function f(): void { using guard = acquire(); }");
+    assert.ok(binding.reports.errorCount() > 0);
+});
+
 test("operators compose in source order even when their completion order is reversed", () => {
     const expression = "a ? b ? c : d : e ? f : g";
     const text = "function test(): void {return " + expression + "}";
@@ -41,7 +48,7 @@ test("line breaks inside comments terminate return but do not discard a later re
 test("bare return leaves the next statement intact at an unambiguous boundary", () => {
     for (const pair of [
         "return\nconst x = 1;", "return\nlet x = 1;", "return\nif (flag) return;",
-        "return\nusing guard = box.lock();", "return;\nrun();", "return\n; x = 1;",
+        "return\nconst guard = box.lock();", "return;\nusing();", "return;\nrun();", "return\n; x = 1;",
     ]) {
         const { syntax, reports } = parsed("function test(): void {" + pair + "}");
         assert.equal(reports.errorCount(), 0, pair);

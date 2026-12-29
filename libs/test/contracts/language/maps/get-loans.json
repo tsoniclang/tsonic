@@ -1,0 +1,567 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "The map keeps supporting the result until its last use, including the absent branch and after a join.",
+      "cases": [
+        {
+          "name": "live-before-clear",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 210,
+              "end": 211,
+              "related": [
+                {
+                  "at": "const p=m.get(\"a\");",
+                  "start": 174,
+                  "end": 193
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "last-use-before-clear",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "live-before-reserve",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 214,
+              "end": 215,
+              "related": [
+                {
+                  "at": "const p=m.get(\"a\");",
+                  "start": 174,
+                  "end": 193
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "last-use-before-reserve",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "live-before-other-key",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 223,
+              "end": 224,
+              "related": [
+                {
+                  "at": "const p=m.get(\"a\");",
+                  "start": 174,
+                  "end": 193
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "last-use-before-other-key",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "live-before-remove",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 214,
+              "end": 215,
+              "related": [
+                {
+                  "at": "const p=m.get(\"a\");",
+                  "start": 174,
+                  "end": 193
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "last-use-before-remove",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "live-before-overwrite",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 219,
+              "end": 220,
+              "related": [
+                {
+                  "at": "const p=m.get(\"a\");",
+                  "start": 174,
+                  "end": 193
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "last-use-before-overwrite",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "live-before-move",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 220,
+              "end": 221,
+              "related": [
+                {
+                  "at": "const p=m.get(\"a\");",
+                  "start": 174,
+                  "end": 193
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "last-use-before-move",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "missing-entry-still-depends-on-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 213,
+              "end": 214,
+              "related": [
+                {
+                  "at": "const p=m.get(\"none\");",
+                  "start": 174,
+                  "end": 196
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "join-of-two-map-loans",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "p",
+              "start": 290,
+              "end": 291,
+              "related": [
+                {
+                  "at": "const p:borrow<Item|null>=flag?m.get(\"a\"…",
+                  "start": 212,
+                  "end": 269
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "test-and-change-a-real-entry",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 9
+            }
+          ]
+        },
+        {
+          "name": "an-ordinary-constant-owner",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "an-ordinary-object-is-read-during-evaluation",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "a-read-result-is-no-writable-entry",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "p",
+              "start": 254,
+              "end": 255,
+              "related": [
+                {
+                  "at": "x:mut<Item>",
+                  "start": 110,
+                  "end": 121
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-choice-of-a-map-and-null",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The definition decides whether get copies, even when an open argument later closes to a number.",
+      "cases": [
+        {
+          "name": "copied-int32",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "copied-boolean",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": false
+            }
+          ]
+        },
+        {
+          "name": "copied-string",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": ""
+            }
+          ]
+        },
+        {
+          "name": "generic-open",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "v",
+              "start": 128,
+              "end": 129,
+              "related": [
+                {
+                  "at": "const v=m.get(\"key\");",
+                  "start": 90,
+                  "end": 111
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "generic-explicit-copy",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "v",
+              "start": 142,
+              "end": 143,
+              "related": [
+                {
+                  "at": "const v=m.get(\"key\");",
+                  "start": 104,
+                  "end": 125
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "generic-implicit-copy",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "open-returns-loan-at-two-types",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 11
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A nullable payload keeps the distinction between a missing entry and a present null through has and indexing.",
+      "cases": [
+        {
+          "name": "nullable-entry-has-no-get",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "get",
+              "start": 166,
+              "end": 169,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "nullable-entry-has-no-replace",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "replace",
+              "start": 166,
+              "end": 173,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "nullable-entry-has-no-remove",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "remove",
+              "start": 166,
+              "end": 172,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "an-alias-does-not-hide-null",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "get",
+              "start": 184,
+              "end": 187,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-closed-nullable-value",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "get",
+              "start": 144,
+              "end": 147,
+              "related": [
+                {
+                  "at": "get<Item|null>(m)",
+                  "start": 231,
+                  "end": 248
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "present-null-and-absent",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a list, a map and a function are lent by get, and a loop can ask again",
+      "cases": [
+        {
+          "name": "a-list-as-the-value",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "a-map-in-a-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "a-function-as-the-value",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "in-a-loop",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

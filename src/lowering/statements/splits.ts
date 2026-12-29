@@ -7,7 +7,7 @@ import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/cor
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { PassingMode } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { Building, Element, type ExpressionId, Payload, Projection, Read, ResourceCall, View } from "../../typing/rows/expressions.js";
+import { Building, Element, type ExpressionId, Projection, Read, ResourceCall, View } from "../../typing/rows/expressions.js";
 import type { LocalId } from "../../typing/rows/locals.js";
 import type { Splitting } from "../../typing/rows/statements.js";
 import { destinationRoot, expression, granted } from "../expressions/expressions.js";
@@ -61,7 +61,7 @@ class Written implements ImplicitlyCopyable {
 
     evaluate(frame: mut<Frame>, rows: TypedRows): Cut | null {
         const form = rows.expressions.at(this.source).meaning;
-        if (is<Read | Building | Element | Projection | View | Payload>(form)) return this.placed(frame, rows);
+        if (is<Read | Building | Element | Projection | View>(form)) return this.placed(frame, rows);
         const loan: Taken | null = granted(frame, rows, this.source, this.mode);
         if (loan === null) return null;
         if (!is<Id<Slot>>(loan)) throw new Error("Expected the loan of a split");

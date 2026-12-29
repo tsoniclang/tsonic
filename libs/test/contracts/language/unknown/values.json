@@ -1,0 +1,531 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An abrupt argument ends evaluation before Unknown.from can wrap a value",
+      "cases": [
+        {
+          "name": "abrupt-argument",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "each question answers for its own kind and gives null for the others",
+      "cases": [
+        {
+          "name": "a-text",
+          "library": true,
+          "accepted": [
+            "text",
+            "truth",
+            "number",
+            "absent"
+          ],
+          "calls": [
+            {
+              "call": "text",
+              "gives": "a",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "truth",
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "number",
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "absent",
+              "gives": false,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-truth-value",
+          "library": true,
+          "accepted": [
+            "text",
+            "truth",
+            "number",
+            "absent"
+          ],
+          "calls": [
+            {
+              "call": "text",
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "truth",
+              "gives": false,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "number",
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "absent",
+              "gives": false,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-number",
+          "library": true,
+          "accepted": [
+            "text",
+            "truth",
+            "number",
+            "absent"
+          ],
+          "calls": [
+            {
+              "call": "text",
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "truth",
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "number",
+              "gives": 0,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "absent",
+              "gives": false,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "no-value",
+          "library": true,
+          "accepted": [
+            "text",
+            "truth",
+            "number",
+            "absent"
+          ],
+          "calls": [
+            {
+              "call": "text",
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "truth",
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "number",
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "absent",
+              "gives": true,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "computed-values",
+          "library": true,
+          "accepted": [
+            "text",
+            "number",
+            "truth"
+          ],
+          "calls": [
+            {
+              "call": "text",
+              "with": [
+                "a"
+              ],
+              "gives": "a!",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "number",
+              "with": [
+                1
+              ],
+              "gives": 2,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "truth",
+              "with": [
+                2
+              ],
+              "gives": true,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a number is given only as a type that has exactly this number",
+      "cases": [
+        {
+          "name": "from-float64",
+          "library": true,
+          "accepted": [
+            "byte",
+            "whole",
+            "single",
+            "same"
+          ],
+          "calls": [
+            {
+              "call": "byte",
+              "with": [
+                255
+              ],
+              "gives": 255,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "byte",
+              "with": [
+                256
+              ],
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "byte",
+              "with": [
+                -1
+              ],
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "whole",
+              "with": [
+                3
+              ],
+              "gives": 3,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "whole",
+              "with": [
+                3.5
+              ],
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "whole",
+              "with": [
+                2147483648
+              ],
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "whole",
+              "with": [
+                {
+                  "float": "-0"
+                }
+              ],
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "whole",
+              "with": [
+                {
+                  "float": "NaN"
+                }
+              ],
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "whole",
+              "with": [
+                {
+                  "float": "Infinity"
+                }
+              ],
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "single",
+              "with": [
+                0.5
+              ],
+              "gives": 0.5,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "single",
+              "with": [
+                0.1
+              ],
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "single",
+              "with": [
+                1e+300
+              ],
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "single",
+              "with": [
+                {
+                  "float": "-0"
+                }
+              ],
+              "gives": {
+                "float": "-0"
+              },
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "single",
+              "with": [
+                {
+                  "float": "NaN"
+                }
+              ],
+              "gives": {
+                "float": "NaN"
+              },
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "single",
+              "with": [
+                {
+                  "float": "-Infinity"
+                }
+              ],
+              "gives": {
+                "float": "-Infinity"
+              },
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "same",
+              "with": [
+                0.1
+              ],
+              "gives": 0.1,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "from-integers",
+          "library": true,
+          "accepted": [
+            "wide",
+            "same",
+            "unsigned",
+            "small"
+          ],
+          "calls": [
+            {
+              "call": "wide",
+              "with": [
+                {
+                  "integer": "9007199254740992"
+                }
+              ],
+              "gives": 9007199254740992,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "wide",
+              "with": [
+                {
+                  "integer": "9007199254740993"
+                }
+              ],
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "same",
+              "with": [
+                {
+                  "integer": "9007199254740993"
+                }
+              ],
+              "gives": {
+                "integer": "9007199254740993"
+              },
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "unsigned",
+              "with": [
+                {
+                  "integer": "-1"
+                }
+              ],
+              "gives": null,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "small",
+              "with": [
+                {
+                  "integer": "127"
+                }
+              ],
+              "gives": 127,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "small",
+              "with": [
+                {
+                  "integer": "128"
+                }
+              ],
+              "gives": null,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an Unknown is a value of its own beside null and string",
+      "cases": [
+        {
+          "name": "no-value-inside-is-present",
+          "library": true,
+          "accepted": [
+            "kind"
+          ],
+          "calls": [
+            {
+              "call": "kind",
+              "with": [
+                0
+              ],
+              "gives": "nothing"
+            },
+            {
+              "call": "kind",
+              "with": [
+                1
+              ],
+              "gives": "absent",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "kind",
+              "with": [
+                2
+              ],
+              "gives": "a",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-text-inside-is-not-the-string",
+          "library": true,
+          "accepted": [
+            "kind"
+          ],
+          "calls": [
+            {
+              "call": "kind",
+              "with": [
+                true
+              ],
+              "gives": "unknown",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "kind",
+              "with": [
+                false
+              ],
+              "gives": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "it is held and copied",
+      "cases": [
+        {
+          "name": "in-a-field-a-list-and-a-map",
+          "library": true,
+          "accepted": [
+            "all"
+          ],
+          "calls": [
+            {
+              "call": "all",
+              "gives": "aa2",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "replaced",
+          "library": true,
+          "accepted": [
+            "last"
+          ],
+          "calls": [
+            {
+              "call": "last",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "in-a-shared",
+          "library": true,
+          "accepted": [
+            "f"
+          ]
+        }
+      ]
+    }
+  ]
+}

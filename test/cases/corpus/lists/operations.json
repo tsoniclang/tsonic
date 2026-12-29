@@ -9,47 +9,47 @@
         },
         {
           "name": "the-list-has-to-be-writable", "library": true,
-          "refused": [{ "code": "ACCESS01", "at": "a", "start": 40, "end": 41 }, { "code": "ACCESS01", "at": "a", "start": 50, "end": 51 }]
+          "refused": [{ "code": "ACCESS01", "at": "a", "start": 40, "end": 41 }, { "code": "ACCESS01", "at": "a", "start": 51, "end": 52 }]
         },
         { "name": "count-does-not-need-that", "library": true, "accepted": ["run"] },
         {
           "name": "count-is-no-method", "library": true,
-          "refused": [{ "code": "CALL01", "at": "a.count", "start": 49, "end": 56, "expected": "Callable", "actual": "UInt32" }]
+          "refused": [{ "code": "CALL01", "at": "a.len()", "start": 49, "end": 56, "expected": "Callable", "actual": "UInt32" }]
         },
-        { "name": "count-is-not-written", "library": true, "refused": [{ "code": "FIELD06", "at": "a.count", "start": 45, "end": 52 }] },
+        { "name": "count-is-not-written", "library": true, "refused": [{ "code": "FIELD06", "at": "a.len()", "start": 45, "end": 52 }] },
         {
           "name": "a-method-is-called", "library": true,
-          "refused": [{ "code": "BODY05", "at": "add", "start": 57, "end": 60, "expected": "Callable" }]
+          "refused": [{ "code": "BODY05", "at": "push", "start": 57, "end": 61, "expected": "Callable" }]
         },
         {
           "name": "another-name", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "push", "start": 47, "end": 51 }, { "code": "FIELD04", "at": "length", "start": 68, "end": 74 }]
+          "refused": [{ "code": "FIELD04", "at": "add", "start": 47, "end": 50 }, { "code": "FIELD04", "at": "length", "start": 67, "end": 73 }]
         },
         {
           "name": "too-few-and-too-many-inputs", "library": true,
           "refused": [
-            { "code": "CALL02", "at": "a.add()", "start": 45, "end": 52, "related": [{ "at": "a.add", "start": 45, "end": 50 }], "expected": 1, "actual": 0 },
-            { "code": "CALL02", "at": "a.clear(1)", "start": 54, "end": 64, "related": [{ "at": "a.clear", "start": 54, "end": 61 }], "expected": 0, "actual": 1 },
-            { "code": "CALL02", "at": "a.resize(1)", "start": 66, "end": 77, "related": [{ "at": "a.resize", "start": 66, "end": 74 }], "expected": 2, "actual": 1 },
-            { "code": "CALL02", "at": "a.remove(1, 2)", "start": 79, "end": 93, "related": [{ "at": "a.remove", "start": 79, "end": 87 }], "expected": 1, "actual": 2 }
+            { "code": "CALL02", "at": "a.push()", "start": 45, "end": 53, "related": [{ "at": "a.push", "start": 45, "end": 51 }], "expected": 1, "actual": 0 },
+            { "code": "CALL02", "at": "a.clear(1)", "start": 55, "end": 65, "related": [{ "at": "a.clear", "start": 55, "end": 62 }], "expected": 0, "actual": 1 },
+            { "code": "CALL02", "at": "a.resize(1)", "start": 67, "end": 78, "related": [{ "at": "a.resize", "start": 67, "end": 75 }], "expected": 2, "actual": 1 },
+            { "code": "CALL02", "at": "a.remove(1, 2)", "start": 80, "end": 94, "related": [{ "at": "a.remove", "start": 80, "end": 88 }], "expected": 1, "actual": 2 }
           ]
         },
         {
           "name": "inputs-of-another-type", "library": true,
           "refused": [
-            { "code": "CALL03", "at": "1", "start": 62, "end": 63, "expected": "String", "actual": "Integer" },
-            { "code": "CALL03", "at": "i", "start": 75, "end": 76, "expected": "UInt32", "actual": "Int32" },
-            { "code": "CALL03", "at": "\"x\"", "start": 89, "end": 92, "expected": "UInt32", "actual": "String" },
-            { "code": "CALL03", "at": "null", "start": 107, "end": 111, "expected": "String", "actual": "Absence" }
+            { "code": "CALL03", "at": "1", "start": 63, "end": 64, "expected": "String", "actual": "Integer" },
+            { "code": "CALL03", "at": "i", "start": 76, "end": 77, "expected": "UInt32", "actual": "Int32" },
+            { "code": "CALL03", "at": "\"x\"", "start": 90, "end": 93, "expected": "UInt32", "actual": "String" },
+            { "code": "CALL03", "at": "null", "start": 108, "end": 112, "expected": "String", "actual": "Absence" }
           ]
         },
         {
           "name": "a-type-argument", "library": true,
-          "refused": [{ "code": "SIG03", "at": "<int32>", "start": 50, "end": 57, "related": [{ "at": "a.add", "start": 45, "end": 50 }], "expected": 0, "actual": 1 }]
+          "refused": [{ "code": "SIG03", "at": "<int32>", "start": 51, "end": 58, "related": [{ "at": "a.push", "start": 45, "end": 51 }], "expected": 0, "actual": 1 }]
         },
         {
           "name": "the-value-is-moved-in", "library": true,
-          "refused": [{ "code": "BODY04", "at": "item", "start": 137, "end": 141, "related": [{ "at": "item: owned<Item>", "start": 101, "end": 118 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }]
+          "refused": [{ "code": "BODY04", "at": "item", "start": 138, "end": 142, "related": [{ "at": "item: owned<Item>", "start": 101, "end": 118 }], "expected": "Copy", "actual": "Nominal" }]
         },
         { "name": "a-value-of-a-union", "library": true, "accepted": ["run"] },
         { "name": "pop-gives-null-at-the-end", "library": true, "accepted": ["run"] },
@@ -57,14 +57,14 @@
           "name": "pop-is-not-there-if-an-element-can-be-null", "library": true,
           "refused": [{ "code": "FIELD04", "at": "pop", "start": 68, "end": 71 }]
         },
-        { "name": "resize-copies-the-value", "library": true, "refused": [{ "code": "CAP04", "at": "b", "start": 254, "end": 255 }] },
+        { "name": "resize-copies-the-value", "library": true, "refused": [{ "code": "CAP04", "at": "b", "start": 251, "end": 252 }] },
         {
           "name": "a-list-is-not-copied", "library": true,
-          "refused": [{ "code": "CAP04", "at": "a", "start": 57, "end": 58, "related": [{ "at": "copy", "start": 52, "end": 56 }] }, { "code": "CAP04", "at": "c", "start": 84, "end": 85 }]
+          "refused": [{ "code": "CAP04", "at": "a", "start": 52, "end": 53, "related": [{ "at": "clone", "start": 54, "end": 59 }] }, { "code": "CAP04", "at": "c", "start": 86, "end": 87 }]
         },
         {
           "name": "it-is-moved", "library": true,
-          "refused": [{ "code": "LOCAL01", "at": "a", "start": 83, "end": 84, "related": [{ "at": "a: owned<int32[]>", "start": 20, "end": 37 }] }]
+          "refused": [{ "code": "LOCAL01", "at": "a", "start": 84, "end": 85, "related": [{ "at": "a: owned<int32[]>", "start": 20, "end": 37 }] }]
         }
       ]
     },
@@ -75,7 +75,7 @@
         { "name": "one-of-its-elements", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {
           "name": "what-another-list-gives", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "a", "start": 88, "end": 89, "related": [{ "at": "a", "start": 82, "end": 83 }] }]
+          "refused": [{ "code": "ACCESS03", "at": "a", "start": 90, "end": 91, "related": [{ "at": "a", "start": 83, "end": 84 }] }]
         }
       ]
     }

@@ -1,0 +1,84 @@
+{
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "audio.ts": "export { balance } from \"./levels.js\";\nexport { amplify } from \"./selector.js\";\nexport { block128 as renderBlock, sampleAt } from \"./ramp.js\";\n",
+    "levels.ts": "export class Levels {\n    left: int32;\n    right: int32;\n\n    constructor(left: int32, right: int32) {\n        this.left = left;\n        this.right = right;\n    }\n}\n\nfunction quieter(levels: mut<Levels>): mut<int32> {\n    return levels.left < levels.right ? levels.left : levels.right;\n}\n\nexport function balance(levels: mut<Levels>, step: int32): void {\n    let channel: mut<int32> = quieter(levels);\n    channel += step;\n}\n",
+    "ramp.ts": "\n\nexport class Ramp {\n    position: float32;\n    step: float32;\n\n    constructor(position: float32, step: float32) {\n        this.position = position;\n        this.step = step;\n    }\n\n    next(this: mut<Ramp>): float32 {\n        const sample = this.position;\n        this.position += this.step;\n        return sample;\n    }\n}\n\nfunction render<N extends comptime<uint32>>(ramp: mut<Ramp>): float32[N]             {\n    let block = new float32[N]()            ;\n    for (let index: uint32 = 0; index < N; index += 1) {\n        block[index] = ramp.next();\n    }\n    return move(block);\n}\n\nexport function block128(ramp: mut<Ramp>): float32[128]             {\n    return render<128>(ramp);\n}\n\nexport function sampleAt(block: float32[128]            , index: uint32): float32 {\n    const bounded = Index.from<128>(index);\n    if (bounded === null) return 0;\n    return block[bounded];\n}\n",
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { balance } from \"./out/@entry\";\nimport { amplify } from \"./out/@entry\";\nimport { renderBlock } from \"./out/@entry\";\nimport { sampleAt } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const pair = {left: 40, right: 44};\n    balance(...given(\"balance\", pair), 2);\n    assert.deepEqual(pair, {left: 42, right: 44});\n\n    const cursor = {position: 1, step: 0.5};\n    const block = renderBlock(...given(\"renderBlock\", cursor));\n    assert.equal(block.length, 128);\n    assert.equal(sampleAt(block, 0), 1);\n    assert.equal(sampleAt(block, 127), 64.5);\n    assert.equal(sampleAt(block, 128), 0);\n    assert.equal(cursor.position, 65);\n\n    const channel = {level: 40};\n    amplify(...given(\"amplify\", channel), 2);\n    assert.equal(channel.level, 42);\n\n        ",
+    "selector.ts": "export class Channel {\n    level: int32;\n\n    constructor(level: int32) { this.level = level; }\n}\n\nfunction apply(channel: mut<Channel>, select: (input: mut<Channel>) => mut<int32>, gain: int32): void {\n    let level: mut<int32> = select(channel);\n    level += gain;\n}\n\nexport function amplify(channel: mut<Channel>, gain: int32): void {\n    apply(channel, (input: mut<Channel>): mut<int32> => input.level, gain);\n}\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"audio.ts\":[\"balance\",\"amplify\",\"renderBlock\",\"sampleAt\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "balance",
+          "parameters": [
+            "Location",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "amplify",
+          "parameters": [
+            "Location",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "renderBlock",
+          "parameters": [
+            "Location"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "sampleAt",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+    "targets": {
+        "rust": {
+            "exports": {
+                "src/ranges.ts": ["include"],
+                "src/items.ts": ["transfer", "first", "selected", "limits", "requireName", "passField", "passFlag", "passSelection"],
+                "src/credits.ts": ["issue", "balance", "total", "retire", "distribute", "issuePair", "maybeIssue"]
+            }
+        }
+    }
+}

@@ -1,6 +1,8 @@
 import { Id } from "../../base/identity/id.js";
-import type { BuiltInTarget, Call } from "../../core/operations/call.js";
-import { appends, type BuiltIn, builtAdd, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert, builtPop, builtRemove, builtReserve, builtResize } from "../../types/builtins/operations.js";
+import type { Call } from "../../core/operations/call.js";
+import { Append, AppendOwned, Clear, Insert, Len, type ListAction, type ListActionKind, Pop, Push, Remove, Reserve, Resize, SliceAction,
+    Swap } from "../../core/operations/machine.js";
+import type { InstanceId } from "../../core/storage/key.js";
 import { AggregateConstant, FilledConstant } from "../../core/storage/constant.js";
 import type { OperationId } from "../../core/operations/operation.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -12,13 +14,13 @@ import { type Fault, faultBounds, faultOrder } from "../../types/domains/operato
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
-import { Discarding, Shrinking } from "../state/activity.js";
+import { Discarding, Growth, Shrinking } from "../state/activity.js";
 import { isUnion, zeroOf } from "../state/constants.js";
-import { copyAt, elementAt, give, owned, put, Spot, take, takeFlat, takeLoan, inputOf, resultOf } from "../state/location.js";
+import { type Instruction, copyAt, elementAt, give, owned, put, Spot, take, takeFlat, takeLoan, inputOf, resultOf } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
 import { CellPlace, ConstantPlace, type Location, type ObjectId, ObjectMark, plainCell, placeOf, SlicePlace,
-    Cell } from "../state/value.js";
+    Cell, emptyCell } from "../state/value.js";
 
 // Each receiver here has a loan mode in the checked signature, including a borrowed list constant.
 export function location(cell: Cell): Location {
@@ -51,17 +53,19 @@ export function countAt(machine: Machine, source: Source, place: Location): uint
 // One operation of a list. It is complete afterwards, except if elements have to be released first.
 export class ListCall {
     private readonly id: OperationId;
-    private readonly code: borrow<Verified, code>;
+    private readonly code: borrow<Verified, site>;
     private readonly call: Call;
-    private readonly operation: BuiltIn;
+    private readonly operation: ListActionKind | SliceAction;
+    private readonly clone: InstanceId | null;
     private readonly element: TypeId;
 
-    constructor(source: Source, code: Verified, call: Call, target: BuiltInTarget, id: OperationId) {
-        this.id = id;
-        this.code = code;
-        this.call = call;
-        this.operation = target.operation;
-        this.element = source.types().argument(target.type, 0);
+    constructor(source: Source, site: Instruction, target: ListAction | SliceAction) {
+        this.id = site.id;
+        this.code = site.code;
+        this.call = site.call;
+        this.operation = is<ListAction>(target) ? target.action : target;
+        this.clone = is<ListAction>(target) ? target.clone : null;
+        this.element = source.types().argument(site.type, 0);
     }
 
     // Null if the account does not have enough.
@@ -74,7 +78,7 @@ export class ListCall {
         // List indices, lengths and spare counts have the type uint32.
         const value = takeFlat(machine, source, this.code, inputOf(this.code, this.call, input));
         if (!is<Scalar>(value)) throw new Error("Expected a number");
-        return value.bits.low;
+        return value.bits.word3;
     }
 
     private result(machine: mut<Machine>, cell: Cell): void {
@@ -92,7 +96,7 @@ export class ListCall {
         this.number(machine, source, 1);
         const given = this.input(machine, source, account, 2);
         if (given === null) return;
-        const taken = this.operation.same(builtAppendOwned) ? given.value : null;
+        const taken = is<AppendOwned>(this.operation) ? given.value : null;
         const place = taken === null ? location(given) : null;
         let count: uint32 = 0;
         if (place !== null) count = countAt(machine, source, place);
@@ -100,7 +104,10 @@ export class ListCall {
         for (let position: uint32 = 0; position < count; position += 1) {
             if (!account.takeSteps(1) || !account.takeElements(1)) return;
             let cell: Cell | null = null;
-            if (is<Id<ObjectMark>>(taken)) cell = machine.memory.read(taken, position);
+            if (is<Id<ObjectMark>>(taken)) {
+                cell = machine.memory.read(taken, position);
+                machine.memory.write(taken, position, emptyCell);
+            }
             else if (place !== null) {
                 const spot = elementAt(machine, source, place, position, this.element);
                 cell = copyAt(machine, source, account, spot, this.element);
@@ -181,18 +188,21 @@ export class ListCall {
 
     // The elements from `left` on are released, the last one first.
     private shrink(machine: mut<Machine>, list: ObjectId, left: uint32): void {
-        machine.depart(this.code, new Shorten(this.id), new Shrinking(this.id, list, this.element, left), null);
+        // Detachment moves existing indices. The release loop charges each element once.
+        const suffix = machine.memory.detach(list, left);
+        machine.depart(this.code, new Shorten(this.id), new Shrinking(this.id, suffix, this.element, 0), null);
     }
 
-    // False if the operation goes on with releases.
-    private resize(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): boolean {
+    // Return the next clone call for growth or false for a suspended release.
+    private resize(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): boolean | Growth {
         const count = this.number(machine, source, 1);
+        const loan = takeLoan(machine, this.code, inputOf(this.code, this.call, 2));
         if (count < machine.memory.count(list)) {
             this.shrink(machine, list, count);
             return false;
         }
-        const taken = inputOf(this.code, this.call, 2);
-        const loan = takeLoan(machine, this.code, taken);
+        if (count === machine.memory.count(list)) return true;
+        if (this.clone !== null) return new Growth(list, count, loan, this.clone);
         const spot = new Spot(location(loan), loan.arm);
         while (machine.memory.count(list) < count) {
             if (!account.takeSteps(1) || !account.takeElements(1)) return true;
@@ -203,40 +213,42 @@ export class ListCall {
         return true;
     }
 
-    run(machine: mut<Machine>, source: Source, account: mut<Account>): Fault | null {
+    run(machine: mut<Machine>, source: Source, account: mut<Account>): Fault | Growth | null {
         const operation = this.operation;
         const place = location(takeLoan(machine, this.code, inputOf(this.code, this.call, 0)));
-        if (operation.effect.lends) {
+        if (is<SliceAction>(operation)) {
             const fault = this.part(machine, source, place);
             if (fault === null) machine.advance(source);
             return fault;
         }
-        if (operation.same(builtExchange)) {
+        if (is<Swap>(operation)) {
             const fault = this.exchange(machine, source, account, place);
             if (fault === null) machine.advance(source);
             return fault;
         }
-        if (operation.same(builtCount)) {
+        if (is<Len>(operation)) {
             const count = countAt(machine, source, place);
-            this.result(machine, plainCell(Scalar.number(domainUInt32, new NumericBits(0, count))));
+            this.result(machine, plainCell(Scalar.number(domainUInt32, new NumericBits(0, 0, 0, count))));
             machine.advance(source);
             return null;
         }
         const list = objectAt(machine, place);
         let fault: Fault | null = null;
-        if (operation.same(builtAdd)) this.add(machine, source, account, list);
-        else if (appends(operation)) this.append(machine, source, account, list);
-        else if (operation.same(builtInsert)) this.insert(machine, source, account, list);
-        else if (operation.same(builtPop)) this.pop(machine, source, list);
-        else if (operation.same(builtRemove)) fault = this.remove(machine, source, account, list);
-        else if (operation.same(builtClear)) {
+        if (is<Push>(operation)) this.add(machine, source, account, list);
+        else if (is<Append>(operation) || is<AppendOwned>(operation)) this.append(machine, source, account, list);
+        else if (is<Insert>(operation)) this.insert(machine, source, account, list);
+        else if (is<Pop>(operation)) this.pop(machine, source, list);
+        else if (is<Remove>(operation)) fault = this.remove(machine, source, account, list);
+        else if (is<Clear>(operation)) {
             this.shrink(machine, list, 0);
             return null;
-        } else if (operation.same(builtResize)) {
-            if (!this.resize(machine, source, account, list)) return null;
+        } else if (is<Resize>(operation)) {
+            const resized = this.resize(machine, source, account, list);
+            if (is<Growth>(resized)) return resized;
+            if (!resized) return null;
         } else {
             // Reserve evaluates its count, but the interpreter charges only for live elements.
-            if (!operation.same(builtReserve)) throw new Error("Unknown operation of a list");
+            if (!is<Reserve>(operation)) throw new Error("Unknown operation of a list");
             this.number(machine, source, 1);
         }
         if (fault === null) machine.advance(source);
@@ -249,7 +261,7 @@ export function shrink(machine: mut<Machine>, account: mut<Account>, shrinking: 
     const count = machine.memory.count(shrinking.list);
     if (count <= shrinking.left) return false;
     const last = count - 1;
-    // An empty position is a gap or the cell of an element already charged.
+    // A cell already charged for release is empty.
     if (machine.memory.gap(shrinking.list, last)) machine.memory.remove(shrinking.list, last);
     else if (account.takeSteps(1)) machine.push(new Discarding(new CellPlace(shrinking.list, last), shrinking.type, 0));
     return true;

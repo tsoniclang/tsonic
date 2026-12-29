@@ -1,0 +1,29 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "written and substituted callback origins agree for Index<4>",
+      "cases": [
+        {
+          "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more-more",
+          "accepted": true
+        },
+        {
+          "name": "pass-a-bounded-index-through-both-callbacks",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

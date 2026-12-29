@@ -31,40 +31,78 @@ export class Settings {
     }
 }
 
-// Where the file of a target and a native file are, for the path of a module without its ending.
-export class Patterns implements ImplicitlyCopyable {
-    readonly files: string;
-    readonly native: string;
-
-    constructor(files: string, native: string) {
-        this.files = files;
-        this.native = native;
-    }
-}
-
 // Folders are paths from the folder of the package.
 export class Layout implements ImplicitlyCopyable {
     readonly source: string;
     readonly output: string;
-    readonly patterns: Patterns;
+    readonly files: string;
 
-    constructor(source: string, output: string, patterns: Patterns) {
+    constructor(source: string, output: string, files: string) {
         this.source = source;
         this.output = output;
-        this.patterns = patterns;
+        this.files = files;
     }
+}
+
+export class Archive implements ImplicitlyCopyable {
+    readonly linux: string | null;
+    readonly macos: string | null;
+
+    constructor(linux: string | null, macos: string | null) {
+        this.linux = linux;
+        this.macos = macos;
+    }
+}
+
+function archivePath(fields: mut<Fields>, system: string): string | null {
+    const path = fields.text(system);
+    if (path === null) return null;
+    const text = path.text;
+    if (staysInside(text) && !cleaned(text).isEmpty && !text.contains(":") && !text.contains("\0")) return cleaned(text);
+    fields.refuse(path.at, "An archive is a file inside the declaring package.");
+    return null;
+}
+
+function archivesOf(fields: mut<Fields>): Map<string, Archive> {
+    let result = new Map<string, Archive>();
+    let table = fields.object("archives");
+    if (table === null) return move(result);
+    const keys = table.names();
+    for (const key of keys) {
+        if (key.isEmpty) {
+            const at = table.place(key);
+            table.refuse(at, "An archive needs a name.");
+        }
+        let row = table.object(key);
+        if (row === null) continue;
+        if (!row.has("linux") && !row.has("macos")) {
+            const at = table.place(key);
+            table.refuse(at, "An archive needs at least one system.");
+        }
+        const linux = archivePath(row, "linux");
+        const macos = archivePath(row, "macos");
+        row.finish();
+        table.absorb(row);
+        result.set(key, new Archive(linux, macos));
+    }
+    fields.absorb(table);
+    return move(result);
 }
 
 // The name of a library, the modules whose names need no import, and those that no other package can import.
 export class Uses {
     readonly name: string | null;
-    readonly ambient: TextValue[];
+    readonly list: Span | null;
+    readonly autoImport: TextValue[];
     readonly internal: TextValue[];
+    readonly archives: Map<string, Archive>;
 
-    constructor(name: string | null, ambient: owned<TextValue[]>, internal: owned<TextValue[]>) {
+    constructor(name: string | null, list: Span | null, autoImport: owned<TextValue[]>, internal: owned<TextValue[]>, archives: owned<Map<string, Archive>>) {
         this.name = name;
-        this.ambient = move(ambient);
+        this.list = list;
+        this.autoImport = move(autoImport);
         this.internal = move(internal);
+        this.archives = move(archives);
     }
 
     // Whether only the package itself can import a module.
@@ -100,9 +138,10 @@ function nameOf(fields: mut<Fields>): string | null {
 
 function targetName(name: string): boolean {
     let first = true;
-    for (const code of name) {
-        const letter = code >= "a".code && code <= "z".code;
-        if (!letter && (first || (code !== "-".code && (code < "0".code || code > "9".code)))) return false;
+    for (const character of name) {
+        const code = character.code;
+        const letter = code >= char("a").code && code <= char("z").code;
+        if (!letter && (first || (code !== char("-").code && (code < char("0").code || code > char("9").code)))) return false;
         first = false;
     }
     return !first;
@@ -141,7 +180,7 @@ function targetsOf(fields: mut<Fields>, target: string, own: mut<Value | null>):
 }
 
 // A text with each placeholder at most once, and with those that it needs. `otherwise` is one that was looked at before.
-function pattern(fields: mut<Fields>, name: string, otherwise: string, path: boolean, target: boolean): string {
+function pattern(fields: mut<Fields>, name: string, otherwise: string, module: boolean): string {
     const at = fields.place(name);
     const value = fields.text(name);
     if (value === null) return cleaned(otherwise);
@@ -149,8 +188,8 @@ function pattern(fields: mut<Fields>, name: string, otherwise: string, path: boo
     const paths = text.split("{path}").count - 1;
     const targets = text.split("{target}").count - 1;
     const rest = replaced(replaced(text, "{path}", ""), "{target}", "");
-    const wanted: uint32 = path ? 1 : 0;
-    const right = paths === wanted && (targets === 1 || (targets === 0 && !target)) && !rest.contains("{") && !rest.contains("}");
+    const wanted: uint32 = module ? 1 : 0;
+    const right = paths === wanted && (targets === 1 || (targets === 0 && !module)) && !rest.contains("{") && !rest.contains("}");
     if (!right || !staysInside(text)) fields.refuse(at, `The field ${name} is a path with the placeholders that it allows.`);
     return cleaned(text);
 }
@@ -164,14 +203,13 @@ function sourceOf(fields: mut<Fields>): string {
 
 function layoutOf(fields: mut<Fields>, own: mut<Fields>, target: string): Layout {
     const source = sourceOf(fields);
-    const files = pattern(fields, "files", "{path}.{target}", true, true);
-    const native = pattern(fields, "native", "{path}", true, false);
-    const common = pattern(fields, "output", outputPattern, false, false);
+    const files = pattern(fields, "files", "{path}.{target}", true);
+    const common = pattern(fields, "output", outputPattern, false);
     const at = own.has("output") ? own.place("output") : fields.place("output");
-    const output = replaced(pattern(own, "output", common, false, false), "{target}", target);
+    const output = replaced(pattern(own, "output", common, false), "{target}", target);
     const inside = !source.isEmpty && holds(source, output);
     if (output.isEmpty || inside || holds(output, source)) own.refuse(at, "The field output is a folder that is apart from the package itself and its sources.");
-    return new Layout(source, output, new Patterns(files, native));
+    return new Layout(source, output, files);
 }
 
 function mainOf(fields: mut<Fields>, source: string): TextValue | null {
@@ -229,8 +267,10 @@ export function readSettings(file: owned<FileText>, target: string, own: mut<Fie
     const name = nameOf(fields);
     const layout = layoutOf(fields, own, target);
     const main = mainOf(fields, layout.source);
-    const ambient = modulesIn(fields, "ambient");
-    const uses = new Uses(name, move(ambient), internalOf(fields, name));
+    const list = fields.has("autoImport") ? fields.place("autoImport") : null;
+    const autoImport = modulesIn(fields, "autoImport");
+    const internal = internalOf(fields, name);
+    const uses = new Uses(name, list, move(autoImport), move(internal), archivesOf(fields));
     fields.finish();
     fields.absorb(own);
     if (!findings.fields(file, fields)) return null;

@@ -1,1 +1,0 @@
-export function run<S extends Indexed<string>>(items: S): borrow<string, items> { for (const item of items) { if (item !== "") return item; } return items.at(0); }

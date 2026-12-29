@@ -1,0 +1,111 @@
+{
+  "rule": "JS 7. Public clients use the selected manifest and calling convention",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "meter.ts": "\n\nexport function meter(initial: int32): Shared<Atomic<int32>> {\n    return new Shared<Atomic<int32>>(new Atomic<int32>(initial));\n}\n\nexport function observe(source: Shared<Atomic<int32>>): Weak<Atomic<int32>> {\n    return source.weak();\n}\n\nexport function update(source: Shared<Atomic<int32>>, value: int32): void {\n    source.value.store(value);\n}\n\nexport function read(source: Weak<Atomic<int32>>): int32 | null {\n    const current = source.upgrade();\n    if (current === null) return null;\n    return current.value.load();\n}\n\nexport function retain(source: Shared<Atomic<int32>>): Shared<Atomic<int32>> {\n    return copy(source);\n}\n\nexport function close(source: owned<Shared<Atomic<int32>>>): void {}\n",
+    "run1.mjs": "\n            import assert from \"node:assert/strict\";\n            import { meter } from \"./out/@entry\";\nimport { observe } from \"./out/@entry\";\nimport { update } from \"./out/@entry\";\nimport { read } from \"./out/@entry\";\nimport { retain } from \"./out/@entry\";\nimport { close } from \"./out/@entry\";\n            import { readFileSync } from \"node:fs\";\n            const entries = JSON.parse(readFileSync(new URL(\"./out/manifest.json\", import.meta.url), \"utf8\")).exports;\n            const forms = { Direct: value => [value], Location: value => [[value], 0] };\n            const given = (name, value) => forms[entries.find(entry => entry.name === name).parameters[0]](value);\n            \n    const strong = meter(40);\n    const weak = observe(strong);\n    const saved = retain(strong);\n    update(strong, 42);\n    close(strong);\n    assert.equal(read(weak), 42);\n    close(saved);\n    assert.equal(read(weak), null);\n\n        ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"meter.ts\":[\"meter\",\"observe\",\"update\",\"read\",\"retain\",\"close\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "meter",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 5,
+              "parameter": 0,
+              "path": []
+            }
+          ]
+        },
+        {
+          "module": "module0.mjs",
+          "name": "observe",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "update",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "read",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "retain",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": [
+            {
+              "entry": 5,
+              "parameter": 0,
+              "path": []
+            }
+          ]
+        },
+        {
+          "module": "module0.mjs",
+          "name": "close",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

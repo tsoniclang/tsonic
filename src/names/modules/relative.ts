@@ -34,17 +34,43 @@ function directories(output: mut<TextPieces>, text: string, end: uint32): boolea
     return true;
 }
 
-export function sourcePath(importer: string, text: string): string | null {
+export function validEnding(ending: string): boolean {
+    return unitLength(ending) > 1 && startsAt(ending, 0, ".") && ending !== ".ts"
+        && validSeparators(ending) && findUnits(ending, "/", 0) === null && findUnits(ending, ".", 1) === null;
+}
+
+export function nativePath(text: string, ending: string | null): boolean {
+    if (ending === null) return false;
+    const length = unitLength(text);
+    const size = unitLength(ending);
+    return length > size && startsAt(text, length - size, ending);
+}
+
+// Library names and explicit files share the reader. A file key is already relative to the source root.
+export function validMapping(text: string, ending: string | null): boolean {
+    if (!relative(text)) return validPackagePath(text);
+    if (!nativePath(text, ending)) return false;
+    const path = sourcePath("", text, true);
+    return path !== null && text === path;
+}
+
+export function sourcePath(importer: string, text: string, native: boolean): string | null {
     const length = unitLength(text);
     if (!relative(text) || !validSeparators(text)) return null;
     const start = basename(text);
-    // `./a`, `./a.ts` and `./a.js` are the same module. Any other ending belongs to the name.
-    const ended = length >= 3 && (startsAt(text, length - 3, ".js") || startsAt(text, length - 3, ".ts"));
+    // Preserve the written extension of a native import.
+    const ended = !native && length >= 3 && (startsAt(text, length - 3, ".js") || startsAt(text, length - 3, ".ts"));
     const name = start >= length ? null : sliceUnits(text, start, ended ? length - 3 : length);
     if (name === null || name === "" || name === "." || name === "..") return null;
     let output = createText();
     if (!directories(output, importer, basename(importer)) || !directories(output, text, start)) return null;
     appendText(output, name);
+    if (native) {
+        let key = createText();
+        appendText(key, "./");
+        appendText(key, finishText(output));
+        return finishText(key);
+    }
     appendText(output, ".ts");
     return finishText(output);
 }

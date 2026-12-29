@@ -1,1 +1,0 @@
-export function run(t: string): string { return t.replace(/a/, (m) => m.text.upper()) + t.replaceAll(/a/, (m) => "x"); }

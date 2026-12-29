@@ -1,0 +1,215 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A loop over a value that the function owns can wait. The source, the item and its parts stay.",
+      "cases": [
+        {
+          "name": "a-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "aa1bb2",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-set",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "-a-b",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "the-cursor-of-the-outer-loop",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "-ax-ay-bz",
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "an-await-in-each-kind-of-loop",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "the-item-as-an-input-before-an-await",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "an-asynchronous-loop-inside",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The source is released once, after everything of the round, also if the body is closed or fails while it waits.",
+      "cases": [
+        {
+          "name": "closed-in-a-round",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 37521,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-failure-in-a-round",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 375219,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "to-the-end",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 373821,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-source-without-a-name",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A loop can wait when the frame retains its source, its path and its authority.",
+      "cases": [
+        {
+          "name": "one-finding-for-a-loop",
+          "library": true,
+          "refused": [
+            {
+              "code": "SUSPEND03",
+              "at": "await wait(\"\")",
+              "start": 300,
+              "end": 314,
+              "related": [
+                {
+                  "at": "own",
+                  "start": 283,
+                  "end": 286
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-slice",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "turn": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-shared-source",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "turn": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-locked-source",
+          "library": true,
+          "refused": [
+            {
+              "code": "SUSPEND03",
+              "at": "await pause()",
+              "start": 185,
+              "end": 198,
+              "related": [
+                {
+                  "at": "let g = l.lock();",
+                  "start": 142,
+                  "end": 159
+                }
+              ]
+            },
+            {
+              "code": "SUSPEND03",
+              "at": "await pause()",
+              "start": 185,
+              "end": 198,
+              "related": [
+                {
+                  "at": "g.value",
+                  "start": 176,
+                  "end": 183
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

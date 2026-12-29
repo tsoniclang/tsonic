@@ -1,0 +1,97 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "each type argument is a use of its own",
+      "cases": [
+        {
+          "name": "each-type-argument-use-own-6",
+          "refused": [
+            {
+              "code": "SIG01",
+              "at": "void",
+              "start": 73,
+              "end": 77,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "each-type-argument-use-own-7",
+          "refused": [
+            {
+              "code": "ARROW02",
+              "at": "s.value.n",
+              "start": 174,
+              "end": 183,
+              "related": [
+                {
+                  "at": "s: Arc<P>",
+                  "start": 127,
+                  "end": 136
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "each-type-argument-use-own-8",
+          "refused": [
+            {
+              "code": "ARROW02",
+              "at": "s",
+              "start": 175,
+              "end": 176,
+              "related": [
+                {
+                  "at": "s: Arc<P>",
+                  "start": 127,
+                  "end": 136
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "each-type-argument-use-own-9",
+          "accepted": true
+        },
+        {
+          "name": "read-and-copy-the-same-shared-owner",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 45,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the start of a sequence",
+      "cases": [
+        {
+          "name": "sequence-starts-on-demand",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 9,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

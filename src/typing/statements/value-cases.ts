@@ -8,7 +8,7 @@ import { CaseLabel, caseOther } from "../../syntax/tokens/leaves.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { CaseTest, Clause, type Switch } from "../../syntax/nodes/statement.js";
 import { Calculation as Arithmetic } from "../../types/domains/arithmetic.js";
-import { kindBoolean, kindNever, kindString, numeric } from "../../types/domains/domains.js";
+import { kindChar, kindBoolean, kindNever, kindString, numeric } from "../../types/domains/domains.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -28,6 +28,7 @@ type CaseValue = Scalar | string | OpenNumber;
 function equal(left: CaseValue, right: CaseValue): boolean {
     if (is<string>(left)) return is<string>(right) && left === right;
     if (is<OpenNumber>(left)) return is<OpenNumber>(right) && left.same(right);
+    if (left.kind.same(kindChar)) return is<Scalar>(right) && right.kind.same(kindChar) && left.bits.word3 === right.bits.word3;
     const domain = numeric(left.kind);
     if (!is<Scalar>(right) || domain === null) return false;
     let arithmetic = new Arithmetic();
@@ -38,7 +39,7 @@ function equal(left: CaseValue, right: CaseValue): boolean {
 export function comparable(context: Context, type: TypeId): boolean {
     const types = context.headers.types();
     const kind = types.kind(type);
-    return numeric(kind) !== null || kind.same(kindString) || kind.same(kindBoolean) || kind.same(kindNever) || types.openNumbers(type) !== null;
+    return numeric(kind) !== null || kind.same(kindChar) || kind.same(kindString) || kind.same(kindBoolean) || kind.same(kindNever) || types.openNumbers(type) !== null;
 }
 
 // Whether each case of the `switch` has a value or is `default`.
@@ -84,7 +85,7 @@ export class ValueCase implements ImplicitlyCopyable {
         let peers = new Peers();
         const bare = peers.inspect(context.bindings.syntax(), label, reports) !== null;
         const expected = bare && types.numbers(type) !== null ? type : null;
-        const right = checkExpression(context, rows, new Request(label, expected, false, false), reports);
+        const right = checkExpression(context, rows, new Request(label, expected, false), reports);
         if (right === null) return null;
         const row: TypedExpression = rows.expressions.at(right);
         const meaning = row.meaning;
@@ -93,7 +94,7 @@ export class ValueCase implements ImplicitlyCopyable {
         const value: CaseValue | null = is<OpenNumber>(meaning) ? meaning : rows.known.constant(rows.expressions, right);
         const later = value === null && rows.known.open(rows.expressions, right);
         const truth = context.headers.types().kind(row.type).same(kindBoolean);
-        if (truth || (value === null && !later) || (is<Scalar>(value) && numeric(value.kind) === null)) {
+        if (truth || (value === null && !later) || (is<Scalar>(value) && !value.kind.same(kindChar) && numeric(value.kind) === null)) {
             reports.report(Finding.plain(issueSWITCH05, site, null));
             return null;
         }

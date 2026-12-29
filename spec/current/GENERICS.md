@@ -48,7 +48,7 @@ that needs no conversion and has only plain type parameters.
 
 `boolean`, an index with a bound, a union, a loan and a value with identity
 or cleanup do not satisfy this bound. A body that also copies its argument
-writes `T extends Plain & Copyable` or `T extends Plain & ImplicitlyCopyable`.
+writes `T extends Plain & Clone` or `T extends Plain & Copy`.
 
 ### Bounds of numeric types
 
@@ -60,7 +60,17 @@ function sum<T extends int32 | float64>(values: Slice<T>): T {
 }
 ```
 
-A bound can be a union of at least two different numeric types. Expand aliases
+The numeric rule is a case of a finite scalar bound. Write at least two
+distinct alternatives from the fourteen numeric types, `boolean` and
+`string`. A single application admits exactly one of the alternatives.
+A stored union of them is a different type. No runtime tag is added.
+Apply literal, numeric conversion and operator rules only where all
+members support them. An integer literal cannot be a generic string
+or boolean. An admitted set proves Plain only if each member is Plain.
+[Part 5](lld/details/05-numeric-bounds.md#coverage-of-an-open-call)
+owns overload coverage and the diagnostic for an incomplete set.
+
+Expand aliases
 and remove equal members first. What is a bound by shape or an interface after
 that stays one. Every other union as a bound is an error, and so is such a
 union together with another bound (KIND01). A bound has no parentheses.
@@ -78,15 +88,14 @@ union together with another bound (KIND01). A bound has no parentheses.
    of the same `T` if every member has the operator. The result is `T`, for
    comparisons `boolean`. Two different parameters, or a `T` and a closed
    type, do not fit. The count of a shift is a `uint32`, and a count that is
-   known must be valid for every member. `checked` needs an operation that can
-   be checked for every member. Each member keeps its own rule for wrapping,
+   known must be valid for every member. Each member keeps its own rule for wrapping,
    rounding, zero and NaN.
 4. A written number where a `T` is expected, or beside a `T`, is a `T` if it
    fits every member. So `0` is right for `int32 | float64`, and `0.5` and
    `1.0` are not. The count of a shift is not beside a `T` in this sense: it
    is a `uint32`. With `T extends int8 | int16`, `x << 1` is right and `x << 8`
    is refused. A value that has a type already, such as `int32(1)`, is no `T`.
-5. `D(x)` is allowed for every numeric type `D`. `T(x)` does not exist. A `T`
+5. For a wholly numeric set `D(x)` is allowed for every numeric type `D`. `T(x)` does not exist. A `T`
    does not become a value of the union of its members.
 6. `is<A>(x)` is answered in the instance and gives an `x` of type `T` no other
    type. If the type of `x` is a union that has a `T` in it, such as
@@ -99,14 +108,20 @@ union together with another bound (KIND01). A bound has no parentheses.
    its closed type: it can leave out ways and never adds one. A known index or
    a `comptime` that is wrong for its type is a finding of the instance, as
    with `N extends comptime<int32>`.
-8. A declaration is selected once, for `T`. Overloads for the single members do
-   not fit a `T`. Two functions that differ only in their bounds are the same
-   declaration twice (BIND01).
+8. If a declaration accepts the open type, it is selected once, for `T`.
+   Use ordinary ranking and report a tie there. Only when none accepts
+   the open type, check every possible choice of the bounded
+   parameters. Each choice must have one winner. An instance uses the winner
+   already proved for its choice. For example, overloads taking and returning
+   `string` and taking and returning `boolean` can give a result of type `T`
+   for `T extends string | boolean`. Two functions that differ only in their
+   bounds are the same declaration twice (BIND01).
 9. The set of a method contains the set that the interface promises (IMPL02).
    Descriptions hold the set in a fixed order, and two forms of a module have
    the same set. A finding names the first member in that order for which
-   something is wrong. The order is `int8`, `int16`, `int32`, `int64`, `uint8`,
-   `uint16`, `uint32`, `uint64`, `float16`, `bfloat16`, `float32`, `float64`.
+   something is wrong. The order is `int8`, `int16`, `int32`, `int64`, `int128`, `uint8`,
+   `uint16`, `uint32`, `uint64`, `uint128`, `float16`, `bfloat16`, `float32`, `float64`,
+   `boolean`, `string`.
 
 ### Interfaces as bounds
 
@@ -233,7 +248,7 @@ interface Scale<F extends typefn<[int32 | float64]>> { }
 
 - `typefn<[Ordered, _]>` is a bound with one entry for each argument. An entry
   is an interface, a shape or a capability, several of these with `&`, or a
-  union of [numeric types](#bounds-of-numeric-types). `_` is an entry without
+  union of [scalar alternatives](#bounds-of-numeric-types). `_` is an entry without
   a bound. If no entry has one, the form is `typefn<N>`, and
   `typefn<[_]>` is KIND01, as are an empty list, `comptime` and `typefn` in
   an entry, and one that names a type parameter or `this`. An entry is about
@@ -247,7 +262,7 @@ interface Scale<F extends typefn<[int32 | float64]>> { }
   never from the uses in a program (KIND02, with the bound that asks for
   more). So a parameter
   `F extends typefn<[Ordered]>` can be given on for
-  `typefn<[Ordered & Copyable]>`, and not for `typefn<1>`. A method that
+  `typefn<[Ordered & Clone]>`, and not for `typefn<1>`. A method that
   implements another one accepts each `F` that the interface permits (IMPL02).
 
 ## Default types
@@ -424,16 +439,16 @@ function readSamples<N extends comptime<uint32>>(
   depending on N is attached to that checked use and checked at specialization.
   Direct indexing, bound validity and disjointness are three separate facts.
 - `Index<N>` is a bounded unsigned index into [0,N). The trusted library
-  constructor `Index.from<N>(i)` takes `uint32` and returns `Index<N> | null`;
-  no unchecked constructor or unchecked conversion. `Index<0>` has no values.
+  constructor `Index.from<N>(i)` takes `uint32` and throws for a value outside;
+  `of` and `ofMut` lend the element of a matching array.
+  No unchecked constructor or unchecked conversion. `Index<0>` has no values.
   An index known to be `Index<N>` needs no new check at a matching extent.
   No implicit relation between different extents, no assertion of disjointness.
 
 ```ts
-function read(values: float32[4], index: uint32): float32 | null {
+function read(values: float32[4], index: uint32): float32 {
     const bounded = Index.from<4>(index);
-    if (bounded === null) return null;
-    return values[bounded];
+    return bounded.of(values);
 }
 ```
 

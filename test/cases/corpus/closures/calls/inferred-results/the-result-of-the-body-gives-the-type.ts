@@ -1,2 +1,2 @@
-function map<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(list: T[], call: (item: T) => U): origins<U[], call> { let out: U[] = []; for (const item of list) out.add(call(item)); return move(out); }
+function map<T extends Copy, U extends Copy>(list: T[], call: (item: T) => U): origins<U[], call> { let out: U[] = []; for (const item of list) out.push(call(item)); return move(out); }
 export function run(): int32 { const xs: int32[] = [1, 2]; const ys = map(map(xs, x => x > 1), b => b ? "a" : "b"); const z: string = ys[1]; return z === "a" ? 1 : 0; }

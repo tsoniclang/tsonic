@@ -1,0 +1,452 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A loop goes through the entries in the order in which they came",
+      "cases": [
+        {
+          "name": "compact-gaps-with-two-survivors",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 142
+            },
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 142
+            }
+          ]
+        },
+        {
+          "name": "the-entries-of-a-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "c4 b2 a5 "
+            }
+          ]
+        },
+        {
+          "name": "the-keys-of-a-set",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 123
+            }
+          ]
+        },
+        {
+          "name": "an-empty-one",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 9
+            }
+          ]
+        },
+        {
+          "name": "after-clearing-it-is-like-new",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 21
+            }
+          ]
+        },
+        {
+          "name": "break-and-continue",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 13
+            }
+          ]
+        },
+        {
+          "name": "one-loop-in-another",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 123
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The name of an entry stands only in front of its key or its value",
+      "cases": [
+        {
+          "name": "as-an-argument",
+          "library": true,
+          "refused": [
+            {
+              "at": "entry",
+              "start": 160,
+              "end": 165,
+              "related": [
+                {
+                  "at": "entry",
+                  "start": 140,
+                  "end": 145
+                }
+              ],
+              "formerCode": "MAP02"
+            }
+          ]
+        },
+        {
+          "name": "another-member",
+          "library": true,
+          "refused": [
+            {
+              "at": "entry",
+              "start": 134,
+              "end": 139,
+              "related": [
+                {
+                  "at": "entry",
+                  "start": 107,
+                  "end": 112
+                }
+              ],
+              "formerCode": "MAP02"
+            }
+          ]
+        },
+        {
+          "name": "entry-does-not-have-the-key-property",
+          "library": true,
+          "refused": [
+            {
+              "at": "entry",
+              "start": 171,
+              "end": 176,
+              "related": [
+                {
+                  "at": "entry",
+                  "start": 149,
+                  "end": 154
+                }
+              ],
+              "formerCode": "MAP02"
+            }
+          ]
+        },
+        {
+          "name": "entry-does-not-have-the-grouped-key-property",
+          "library": true,
+          "refused": [
+            {
+              "at": "entry",
+              "start": 172,
+              "end": 177,
+              "related": [
+                {
+                  "at": "entry",
+                  "start": 149,
+                  "end": 154
+                }
+              ],
+              "formerCode": "MAP02"
+            }
+          ]
+        },
+        {
+          "name": "entry-does-not-have-the-key-method",
+          "library": true,
+          "refused": [
+            {
+              "at": "entry",
+              "start": 174,
+              "end": 179,
+              "related": [
+                {
+                  "at": "entry",
+                  "start": 152,
+                  "end": 157
+                }
+              ],
+              "formerCode": "MAP02"
+            }
+          ]
+        },
+        {
+          "name": "entry-does-not-have-the-grouped-key-method",
+          "library": true,
+          "refused": [
+            {
+              "at": "entry",
+              "start": 175,
+              "end": 180,
+              "related": [
+                {
+                  "at": "entry",
+                  "start": 152,
+                  "end": 157
+                }
+              ],
+              "formerCode": "MAP02"
+            }
+          ]
+        },
+        {
+          "name": "entry-method-in-arrow",
+          "library": true,
+          "refused": [
+            {
+              "at": "entry",
+              "start": 193,
+              "end": 198,
+              "related": [
+                {
+                  "at": "entry",
+                  "start": 149,
+                  "end": 154
+                }
+              ],
+              "formerCode": "MAP02"
+            }
+          ]
+        },
+        {
+          "name": "the-key-is-no-second-entry",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "value",
+              "start": 140,
+              "end": 145
+            }
+          ]
+        },
+        {
+          "name": "entry-key-members",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "entry-value-call",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "set-item-members",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "in-parentheses",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "in-an-arrow",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 43
+            }
+          ]
+        },
+        {
+          "name": "alone-in-an-arrow",
+          "library": true,
+          "refused": [
+            {
+              "at": "entry",
+              "start": 149,
+              "end": 154,
+              "related": [
+                {
+                  "at": "entry",
+                  "start": 107,
+                  "end": 112
+                }
+              ],
+              "formerCode": "MAP02"
+            }
+          ]
+        },
+        {
+          "name": "an-item-of-a-set-is-the-key",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "a-pattern-for-the-two-parts",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The values are lent for reading and the map does not change",
+      "cases": [
+        {
+          "name": "a-value-is-not-changed",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "entry.value",
+              "start": 127,
+              "end": 138,
+              "related": [
+                {
+                  "at": "entry",
+                  "start": 112,
+                  "end": 117
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-map-is-not-changed",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "ages",
+              "start": 127,
+              "end": 131,
+              "related": [
+                {
+                  "at": "ages",
+                  "start": 121,
+                  "end": 125
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-key-that-is-kept",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "a-value-that-cannot-be-copied-stays",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "entry.value",
+              "start": 211,
+              "end": 222,
+              "related": [
+                {
+                  "at": "entry",
+                  "start": 186,
+                  "end": 191
+                }
+              ],
+              "expected": "Copy",
+              "actual": "Nominal"
+            }
+          ]
+        },
+        {
+          "name": "map-values-lent-read-map-unchanged",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 404
+            },
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 1010
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import { Jobs } from "./jobs.js";
+import { cloneOf, ErrorAction, MachineTarget, NativeError } from "../../../core/operations/machine.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
@@ -6,29 +8,30 @@ import type { Application } from "../../../core/bodies/function.js";
 import type { Action } from "../../../core/bodies/release.js";
 import { endType } from "../../../core/bodies/uses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../core/operations/build.js";
-import { bodyOfTarget, BuiltInTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
-import { Yield } from "../../../core/operations/control.js";
+import { bodyOfTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
+import { Background, Yield } from "../../../core/operations/control.js";
 import type { Operation } from "../../../core/operations/operation.js";
 import { Write } from "../../../core/operations/transfer.js";
 import { AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, storedType } from "../../../core/storage/constant.js";
-import type { ClosureId, ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "../../../core/storage/key.js";
-import { Cleanup, partType } from "../../../core/storage/layout.js";
+import type { ClosureId, ClosureKey, DeliveryKey, ExternalId, ExternalKey, InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "../../../core/storage/key.js";
+import { Cleanup } from "../../../core/storage/layout.js";
 import type { Origin } from "../../../core/storage/origin.js";
 import type { Place } from "../../../core/storage/place.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { Slot } from "../../../core/storage/slot.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { appendRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
-import type { BodyList } from "../../rows/body-list.js";
 import type { Entry, ExportedAlias } from "../../rows/boundary.js";
-import { Demand, Source, type Subject, UseSite } from "../../rows/demand.js";
+import { Demand, DemandIndex, Source, type Subject, UseSite } from "../../rows/demand.js";
 import type { KernelInstance, KernelLaunch } from "../../rows/kernels.js";
 import { Operands } from "../../rows/operands.js";
 import { written } from "../../rows/order.js";
 import type { Program } from "../../rows/program.js";
-import { CapturePart, ImplementationPart, releasedElement, type TypeContents } from "../../types/type-contents.js";
+import { CapturePart, ImplementationPart, releasedElement } from "../../types/type-contents.js";
+import type { Reached } from "./invocations.js";
+import { type Context, Requests } from "./cycles.js";
 
 // Indices in the original plan. A device instance and a host never share an index space.
 export class SelectedKernels {
@@ -104,11 +107,12 @@ class Index {
         this.devices = new PairIndex();
     }
 
-    first(this: mut<Index>, id: Subject, role: Role, at: UseSite): boolean {
+    position(this: mut<Index>, id: Subject, role: Role, at: UseSite): uint32 {
         const module: uint32 = role.local ? at.home.position : 0;
         const next = this.keys.count();
         const key = this.keys.insert(role.key, module, next) ?? next;
-        return this.seen.insert(key, positionOf(id), 0) === null;
+        const position = this.seen.count();
+        return this.seen.insert(key, positionOf(id), position) ?? position;
     }
 
     select(this: mut<Index>, body: uint32): void { this.byBody.insert(body, 0, 0); }
@@ -118,25 +122,19 @@ class Index {
     device(this: mut<Index>, index: uint32): boolean { return this.devices.insert(index, 0, 0) === null; }
 }
 
-export class Context {
-    readonly program: borrow<Program, program>;
-    readonly bodies: borrow<BodyList, bodies>;
-    readonly contents: borrow<TypeContents, contents>;
-
-    constructor(program: Program, bodies: BodyList, contents: TypeContents) {
-        this.program = program;
-        this.bodies = bodies;
-        this.contents = contents;
-    }
-}
-
-class Discovery {
+export class Discovery {
     private rows: mut<List<Demand>, rows>;
     private index: Index;
     private operands: Operands;
     private subjects: PairIndex | null;
 
-    constructor(rows: mut<List<Demand>>, program: Program) {
+    jobs: Jobs;
+    requests: Requests;
+
+    constructor(rows: mut<List<Demand>>, context: Context) {
+        this.jobs = new Jobs();
+        this.requests = new Requests();
+        const program: borrow<Program> = context.program;
         this.subjects = program.attributes.count() === 0 ? null : new PairIndex();
         this.rows = rows;
         this.index = new Index();
@@ -152,7 +150,8 @@ class Discovery {
     }
 
     private put(this: mut<Discovery>, id: Subject, role: Role, at: UseSite): void {
-        if (this.index.first(id, role, at)) appendRow(this.rows, new Demand(id, role.name, at));
+        const position = this.index.position(id, role, at);
+        if (position === rowCount(this.rows)) appendRow(this.rows, new Demand(id, role.name, at));
     }
 
     private instance(this: mut<Discovery>, context: Context, id: InstanceId, at: UseSite): void {
@@ -160,6 +159,11 @@ class Discovery {
         const module = context.program.instance(id).module;
         this.put(id, code, home(at, module));
         if (!module.same(at.home)) this.put(id, link, at);
+    }
+
+    private required(this: mut<Discovery>, id: ExternalId | null, slot: string, site: UseSite): void {
+        if (id === null) this.requests.missing(slot, site);
+        else this.put(id, host, site);
     }
 
     private closure(this: mut<Discovery>, context: Context, id: ClosureId, at: UseSite): void {
@@ -206,25 +210,39 @@ class Discovery {
         this.put(row.value, value, at);
     }
 
+    private operandTypes(this: mut<Discovery>, type: TypeId, view: TypeId | null, at: UseSite): void {
+        this.put(type, layout, at);
+        if (view !== null) this.put(view, layout, at);
+    }
+
     private call(this: mut<Discovery>, context: Context, op: Call, at: UseSite): void {
         const called = bodyOfTarget(op.target);
-        if (is<Id<InstanceKey>>(called)) this.instance(context, called, at);
+        if (is<Id<InstanceKey>>(called)) {
+            if (!this.jobs.defer(context, called, at)) this.instance(context, called, at);
+        }
         else if (called !== null) this.closure(context, called, at);
         const external = externalOfTarget(op.target);
         if (external !== null) this.put(external, host, at);
         const target = op.target;
-        if (is<BuiltInTarget>(target)) {
-            this.put(target.type, layout, at);
-            const view = target.view;
-            if (view !== null) this.put(view, layout, at);
-            const part = releasedElement(context.program.types, op);
-            if (part !== null) this.put(part, end, at);
+        if (is<MachineTarget>(target)) {
+            this.operandTypes(target.type, target.view, at);
+            const action = target.operation;
+            if (is<ErrorAction>(action) && is<NativeError>(action.action)) {
+                const driver = context.program.driverRoots;
+                this.required(driver.host, "host", at);
+                this.required(driver.claim, "claim", at);
+            }
+            const clone = cloneOf(action);
+            if (clone !== null) this.instance(context, clone, at);
         }
+        const part = releasedElement(context.program.types, op);
+        if (part !== null) this.put(part, end, at);
         if (openTarget(target) !== null) throw new Error("Open target in a selected body");
     }
 
     private operation(this: mut<Discovery>, context: Context, body: Body, op: Operation, at: UseSite, asyncItems: boolean): void {
         if (is<Call>(op)) this.call(context, op, at);
+        else if (is<Background>(op)) this.required(context.program.driverRoots.uncaught, "uncaught", at);
         else if (is<Write>(op) && this.subjects !== null) {
             const root = body.place(op.place).root;
             const name = is<Id<Slot>>(root) ? body.slot(root).name : null;
@@ -255,13 +273,16 @@ class Discovery {
         }
     }
 
-    private body(this: mut<Discovery>, context: Context, number: uint32, at: UseSite): void {
-        this.index.select(number);
+    private body(this: mut<Discovery>, context: Context, number: uint32, at: UseSite, onDevice: boolean): void {
         const verified = context.bodies.code(context.program, number);
-        const form = context.bodies.form(context.program, number);
         const body: borrow<Body> = verified.body;
         for (let i: uint32 = 0; i < body.slotCount(); i += 1) this.put(body.slot(new Id<Slot>(i)).type, layout, at);
         for (let i: uint32 = 0; i < body.placeCount(); i += 1) this.put(body.place(new Id<Place>(i)).type, layout, at);
+        // A device body needs its storage types. Only the checked launch plan
+        // selects its calls, and it contributes no host execution or cleanup.
+        if (onDevice) return;
+        this.index.select(number);
+        const form = context.bodies.form(context.program, number);
         const order = written(body, body.root);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
             const id = order.at(i);
@@ -272,7 +293,8 @@ class Discovery {
             this.operation(context, body, row.operation, use, form.waits && form.yields);
         }
         for (let i: uint32 = 0; i < verified.actionCount(); i += 1) {
-            const work = verified.action(new Id<Action>(i)).work;
+            const action = new Id<Action>(i);
+            const work = verified.action(action).work;
             const type = endType(body, verified.facts, work);
             if (type !== null) this.put(type, end, at);
         }
@@ -281,26 +303,25 @@ class Discovery {
     }
 
     private type(this: mut<Discovery>, context: Context, id: TypeId, at: UseSite, ending: boolean): void {
-        if (!ending) {
-            if (this.subjects !== null) {
-                const layout = context.program.classLayout(id);
-                if (layout !== null) this.subject(layout.origin);
-                const contract = context.program.interfaceLayout(id);
-                if (contract !== null) this.subject(contract.origin);
+        if (ending) {
+            this.put(id, layout, at);
+            const plan = context.program.cleanup(id);
+            if (is<Cleanup>(plan)) {
+                const hook = plan.hook;
+                if (hook !== null) this.instance(context, hook, at);
             }
-            for (let cursor = context.contents.first(id); cursor !== 0; cursor = context.contents.next(cursor)) {
-                const edge = context.contents.edge(cursor);
-                if (!is<ImplementationPart>(edge.path) && !is<CapturePart>(edge.path)) this.put(edge.type, layout, at);
-            }
-            return;
+        } else if (this.subjects !== null) {
+            const layout = context.program.classLayout(id);
+            if (layout !== null) this.subject(layout.origin);
+            const contract = context.program.interfaceLayout(id);
+            if (contract !== null) this.subject(contract.origin);
         }
-        this.put(id, layout, at);
-        const plan = context.program.cleanup(id);
-        if (!is<Cleanup>(plan)) return;
-        const hook = plan.hook;
-        if (hook !== null) this.instance(context, hook, at);
-        for (let i: uint32 = 0; i < plan.parts.count; i += 1) {
-            this.put(partType(context.program.part(context.program.at(plan.parts, i))), end, at);
+        // Storage can end without a language hook. Hidden edges are selected
+        // at the corresponding closure or interface construction instead.
+        for (let cursor = context.contents.first(id); cursor !== 0; cursor = context.contents.next(cursor)) {
+            const edge = context.contents.edge(cursor);
+            if (is<ImplementationPart>(edge.path) || is<CapturePart>(edge.path)) continue;
+            if (!ending || edge.owned) this.put(edge.type, ending ? end : layout, at);
         }
     }
 
@@ -314,19 +335,21 @@ class Discovery {
             const here = new UseSite(origin, row.home, new Source(origin, 0), context.bodies.instance(id), null);
             this.signature(context, context.program.instance(id).signature, here);
             this.application(context, context.program.instance(id).application, here);
-            this.body(context, context.bodies.instance(id), here);
+            this.body(context, context.bodies.instance(id), here, row.reason === "DeviceCode");
         } else if (is<Id<ClosureKey>>(id)) {
             const origin = context.program.closure(id).origin;
             this.subject(origin);
             const here = new UseSite(origin, row.home, new Source(origin, 0), context.bodies.closure(id), null);
             this.signature(context, context.program.closure(id).signature, here);
-            this.body(context, context.bodies.closure(id), here);
+            this.body(context, context.bodies.closure(id), here, row.reason === "DeviceCode");
         } else if (is<Id<ExternalKey>>(id)) {
             this.subject(context.program.external(id).origin);
             this.signature(context, context.program.external(id).signature, use);
             this.application(context, context.program.external(id).application, use);
-        } else if (is<Id<TypeRow>>(id)) this.type(context, id, use, row.reason === "End");
-        else if (is<Id<Constant>>(id)) this.constant(context, id, use);
+        } else if (is<Id<TypeRow>>(id)) {
+            const ending = row.reason === "End";
+            this.type(context, id, use, ending);
+        } else if (is<Id<Constant>>(id)) this.constant(context, id, use);
         else if (is<Id<ModuleConstantKey>>(id)) {
             const constant = context.program.constant(id);
             this.subject(constant.origin);
@@ -344,19 +367,56 @@ class Discovery {
             }
         } else this.put(context.program.alias(id.position).type, layout, use);
     }
+    selected(context: Context, entries: List<Entry>): DemandIndex {
+        let index = new DemandIndex(context.program, context.bodies, entries, this.rows);
+        this.jobs.install(index);
+        return move(index);
+    }
+    admit(this: mut<Discovery>, context: Context, first: uint32): boolean {
+        const count = this.jobs.count();
+        if (first === count) return false;
+        const before = rowCount(this.rows);
+        for (let i = first; i < count; i += 1) {
+            const choice = this.jobs.choice(i);
+            const site = this.jobs.site(i);
+            this.instance(context, choice, site);
+        }
+        this.expandFrom(context, before);
+        return true;
+    }
+
+    driver(this: mut<Discovery>, context: Context, entries: List<Entry>, executor: Reached): boolean {
+        if (rowCount(entries) === 0) return false;
+        const first = rowCount(this.rows);
+        const entry = rowAt(entries, 0);
+        const site = new UseSite(entry.origin, entry.root, new Source(entry.origin, 0), null, null);
+        const start = this.requests.start(context.program, context.bodies, executor, site);
+        if (start !== null) {
+            this.instance(context, start, site);
+            this.expandFrom(context, first);
+            return true;
+        }
+        if (executor.any()) {
+            const type = context.program.driverRoots.executor;
+            if (type === null) this.requests.missing("executor", site);
+            else this.put(type, layout, site);
+            this.expandFrom(context, first);
+        }
+        return false;
+    }
 
     roots(this: mut<Discovery>, context: Context, entries: List<Entry>): void {
         let selected = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
             selected.insert(entry.root.position, 0, 0);
-            const origin = context.program.instance(entry.instance).origin;
+            const origin = entry.origin;
             const at = new UseSite(origin, entry.root, new Source(origin, i), null, null);
             this.instance(context, entry.instance, at);
         }
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
-            const origin = context.program.instance(entry.instance).origin;
+            const origin = entry.origin;
             const at = new UseSite(origin, entry.root, new Source(origin, i), null, null);
             const signature = context.program.instance(entry.instance).signature;
             this.signature(context, signature, at);
@@ -369,7 +429,11 @@ class Discovery {
             this.subject(row.origin);
             this.put(new Id<ExportedAlias>(i), alias, at);
         }
-        for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {
+        this.expandFrom(context, 0);
+    }
+
+    private expandFrom(this: mut<Discovery>, context: Context, first: uint32): void {
+        for (let i = first; i < rowCount(this.rows); i += 1) {
             const row: Demand = rowAt(this.rows, i);
             this.expand(context, row);
         }
@@ -384,10 +448,6 @@ class Discovery {
         if (number < context.program.instances()) this.put(new Id<InstanceKey>(number), kernelFunction, site);
         else this.put(new Id<ClosureKey>(number - context.program.instances()), kernelArrow, site);
         const checked = context.bodies.code(context.program, number);
-        if (this.subjects !== null) {
-            if (number < context.program.instances()) this.subject(context.program.instance(new Id<InstanceKey>(number)).origin);
-            else this.subject(context.program.closure(new Id<ClosureKey>(number - context.program.instances())).origin);
-        }
         const order = written(checked.body, checked.body.root);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
             const id = order.at(i);
@@ -398,11 +458,11 @@ class Discovery {
             const external = externalOfTarget(op.target);
             if (external === null) throw new Error("Expected an external device call");
             this.subject(row.origin);
-            this.subject(context.program.external(external).origin);
             const rule = context.program.external(external).rules.effects.device;
             if (rule === null) throw new Error("Missing device operation");
             const at = new UseSite(row.origin, site.home, new Source(row.origin, i), number, id);
             if (rule.place) this.put(external, placement, at);
+            if (context.program.external(external).deviceBody !== null) continue;
             const role = rule.role;
             if (role !== null && (role === "has" || role === "fail")) this.put(external, capability, at);
             else this.put(external, device, at);
@@ -410,6 +470,7 @@ class Discovery {
     }
 
     kernels(this: mut<Discovery>, context: Context, selected: mut<SelectedKernels>): void {
+        const first = rowCount(this.rows);
         for (let i: uint32 = 0; i < rowCount(context.program.kernels.hosts); i += 1) {
             const instance: borrow<KernelInstance> = rowAt(context.program.kernels.hosts, i);
             if (instance.bindings === 0 && this.index.selected(instance.body)) this.host(selected, i);
@@ -432,15 +493,6 @@ class Discovery {
                 this.deviceBody(context, launch, index, site);
             }
         }
+        this.expandFrom(context, first);
     }
-}
-
-export function collectDemand(context: Context, entries: List<Entry>, kernels: mut<SelectedKernels>,
-    attributes: mut<List<uint32>>): List<Demand> {
-    let rows = createList<Demand>();
-    let discovery = new Discovery(rows, context.program);
-    discovery.roots(context, entries);
-    discovery.kernels(context, kernels);
-    discovery.attributes(context.program, attributes);
-    return move(rows);
 }

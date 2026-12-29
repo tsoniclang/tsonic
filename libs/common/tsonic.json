@@ -1,0 +1,37 @@
+{
+    "name": "common:",
+    "targets": [
+        "csharp",
+        "rust",
+        "mojo",
+        "js"
+    ],
+    "internal": [
+        "ast/expressions",
+        "ast/functions",
+        "ast/types",
+        "patterns/characters",
+        "patterns/data",
+        "patterns/flags",
+        "patterns/hit",
+        "patterns/machine",
+        "patterns/program",
+        "patterns/properties",
+        "patterns/reader",
+        "patterns/search",
+        "patterns/sets",
+        "patterns/translate",
+        "patterns/unicode",
+        "patterns/work",
+        "text/data",
+        "text/letters",
+        "text/positions",
+        "text/scalars",
+        "text/search",
+        "text/tables",
+        "text/units",
+        "threads/channel",
+        "threads/inbox",
+        "threads/notice"
+    ]
+}

@@ -1,0 +1,2 @@
+import { add } from "common:checked";
+class Packet { value:int32; constructor(){this.value=1;} }function left(value:int32):int32{return right(value);}function right(value:int32):int32{return value>0?add(value, 1):left(1);}function run(input:int32):void{let item=new Packet();const before=move(item.value);left(input);item.value=before;}export function main(): void {}

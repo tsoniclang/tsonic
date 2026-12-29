@@ -1,1 +1,0 @@
-export function run(): uint32 { let items = new Map<string, uint32>(); items.set("a", items.count); items.set("b", items.count); return items["b"]; }

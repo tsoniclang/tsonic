@@ -356,7 +356,7 @@ function twistLive(facts: mut<Facts>, change: string): void {
     const at = new Id<Place>(0);
     const backing = new Id<Place>(3);
     const path = new SupportDetails(null, new Run<Step>(0, 0), false);
-    const support = facts.supports.add(new Support(at, backing, readPassing, path));
+    const support = facts.supports.add(new Support(at, backing, readPassing, path, null));
     const supports = change === "lost backing" ? facts.pool.single(support) : owner.supports;
     const indices = change === "lost index" ? facts.pool.single(new Id<Slot>(3)) : owner.indices;
     const live = new LivePath(supports, indices, owner.last, false);
@@ -420,8 +420,8 @@ export function ticketOwners(change: string): boolean {
     twistRoute(facts, change);
     const code = new Verified(ticketBody(), move(facts));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
-    duties.owner(new Id<Slot>(0), false);
-    duties.owner(new Id<Slot>(4), false);
+    duties.owner(new Id<Slot>(0), false, false);
+    duties.owner(new Id<Slot>(4), false, false);
     return duties.replay(null, null);
 }
 

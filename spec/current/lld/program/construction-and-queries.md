@@ -17,13 +17,14 @@
 | core/operations/transfer | Transfer, copy, lending, replacement and address stability | |
 | core/operations/compute | Scalar, membership and bound operations, including symbolic computation in a template | scalar rules in types |
 | core/operations/build | Value construction, unpacking, widening and compile-time syntax | native layout |
+| core/operations/machine | Closed machine targets, action families and operand counts | binding a source use |
 | core/operations/call | Calls and selected targets, including unresolved template calls | selection |
 | core/operations/control | Structured control, suspension and traversal | |
 | core/operations/operation | the union `Operation` and its row with the origin | which operation can fail: [part 8](../08-failure.md#2-which-operations-can-fail) |
 | core/storage/block | `Block`: operations in order | |
 | core/bodies/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/bodies/builder | helpers of lowering that write common rows | |
-| core/bodies/fillers | which slot the operation in hand fills, the one operation that fills a slot, the place that a temporary has lent, the implicit copy lent to a call, which loans [wait](../details/03-loans.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
+| core/bodies/fillers | which slot the operation in hand fills, the one operation that fills a slot, the origin of a whole function value, the place that a temporary has lent, the implicit copy lent to a call, which loans [wait](../details/03-loans.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
 | core/bodies/inputs | Single visit of the operands of an operation, including address inputs | access rights |
 | core/bodies/uses | Ordered uses of operations and cleanup actions from their operands and destinations | support and duration |
 | core/bodies/element-uses | the one access that directly follows its bound, for a target that joins both | how a target writes it |
@@ -43,7 +44,8 @@
 | program/reads/late-reads | Dependency checks for late observation inside that view | a second query |
 | program/rows/body-list | `BodyList`, one number for each instance and closure, and `SlotSpace`, one number for each slot of each body | |
 | program/rows/order | all operations of a body in the order of the source | execution order and the blocks of an operation, which are in `core/bodies/walk` |
-| program/rows/outline | `Outline`: the blocks of a body as a tree | |
+| program/rows/outline | `Outline`: the blocks of a body as a tree. Index starts with flag changes for the control queries of part 24 | |
+| program/rows/function-source | Resolve a whole function origin against program constants for both [thread transfers](../09-concurrency.md#6-threads) and [kernel inputs](../25-kernels.md) | Permission to run the function |
 | program/rows/operands | the constants that one operation reads | the slots, which are in `core/bodies/inputs` |
 | program/loans/nodes | `LoanNodes`: one number for everything in a program that is lent or holds a loan | |
 | program/loans/place | the loan at which a place begins, and the loan that a place holds | |
@@ -53,7 +55,8 @@
 | program/loans/sources | `LoanSources`: what the loans of one body refer to, and the last use of each slot | the order of the operations |
 | program/types/type-contents | `TypeContents`: what a value of a closed type contains, and the groups of types that contain each other | |
 | program/types/type-text | the text of a type and of an instance of a program for people | how a type is written: `types/relations/type-text` |
-| program/rows/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows | |
+| program/rows/driver | Driver roots and selected ids | deciding demand |
+| program/rows/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows. `findRuntime(instance, module, name)` looks up one installed function in those rows. Repeated paths to the same instance agree. Absence and distinct answers give null. | Checking a driver or broker signature |
 
 ## Intermediate forms
 
@@ -87,12 +90,9 @@ The template table can hold a selected declaration applied to symbolic arguments
 
 ### Typing rules
 
-| Constant | Inputs taken at call entry | Work in order after entry | Failure or special control |
-| --- | --- | --- | --- |
-| `builtHalves` | read source, own at | Use Split with read access. | typing only. Split owns range failure |
-| `builtHalvesToChange` | edit source, own at | Use Split with change access. | typing only. Split owns range failure |
-| `builtHas` | read collection, read key | Use Find without mandatory presence and Found. | typing only |
-| `builtLook` | read map, read key | Use Find and, if present, Borrow of the entry. Otherwise give null. | typing only |
+A read or change split evaluates source and position once and becomes
+one Split with the selected access. An associative lookup uses an ordinary
+checked body of the declaring package, including both absence and success.
 
 ### Evidence kept during compilation
 
@@ -122,6 +122,16 @@ Check every affected read at its selected time, including earlier operands. Pres
 
 Prove unchanged observation, support and compatible simultaneous uses through the full call or the last observation specified by until, including effects on failure. Never extend a borrow through retention, a changed place or an invalidated path. If any proof is absent keep the value. Preserve every physical end of an acquired claim. Neither permission implies the other.
 
+For an input, distinguish the right used to read from a loan carried by the copy. The placement query must recognize a field read covered by the incoming right, even on a receiver lent for change, when the checks above hold. Reading a sibling leaves that right intact. Following a borrowed field also requires read support for the referent. If the read would depend on extending a local reborrow, keep the copy.
+
+The same incoming right covers the payload of a proven active arm. In `if (is<A>(x)) return equal(a, x);` use the payload for the read of x while that arm and its backing stay unchanged. Keep the copy if a later operand can replace the union. Never repeat the test.
+
+Distinguish the destination of a loan from its backing. Filling another slot with a read loan or taking that loan from the slot to pass it to a reader changes the slot alone. Neither transfer changes the referent. For `unit(this.source, this.index())` a read of this by index is compatible with the field read. Check the intervening call and its effects separately. A change through any alias, or a result that would keep the field borrowed beyond the proof, still requires the snapshot.
+
+Check the interval from the copy through the last observation, including the consuming call. A change loan that has ended before the copy or begins only after the call does not prevent a read. Thus `see(p)` before `p.x += 1` in a loop and the second input of `two(new P(change(p)), p)` use p directly. Check each call in the interval against its checked uses, including the receiver, loans carried by arguments and their backing chains. Keep the snapshot if the call can change the source or a selector, including through a callback. In `both(p, p)` with a second parameter for change and in `after(p, change(p))` the first input still needs its copy.
+
+For an element protected by the incoming read right, prove stability using the saved index and its checked container. Keep the index evaluation and the bounds check in their original order. In `read(xs[index(j)], shift(j))` changing j after saving the index does not prevent using the original element. If a later operand can resize xs or replace the element, keep the copy.
+
 **Unused results.** `spares(operation)` permits omission of a silent, infallible Test, Not or read Borrow only if no operation, action or frame needs it except other omitted operations. Preserve ids, operand evaluation, bounds checks, calls and ends.
 
 ### Order, selection and support
@@ -134,7 +144,7 @@ Prove unchanged observation, support and compatible simultaneous uses through th
 
 **Grouping by module.** A writer groups the selected functions and module constants by defining module. It can include another module for an export or a struct. Keep module and member order from the program. The writer chooses how to write constructors, closures, names and files. Grouping reads demand without discovering dependencies again.
 
-**Contents of a type.** The TypeContents of the selection answers for each closed type whether a value has loans for reading, loans for change, functions and interface values. A loan counts also if it is inside of what another loan, a `Weak` or a `Guard` refers to, because a target may have to write its origin into the type. Functions and interface values count if the value owns them. `group(type)` is the group of types that contain each other by ownership, or null. A `Weak` and a loan do not own. A field leads back to its class if the type of the field has the same group. Part 24 labels these edges once. The two loan marks can follow non-owning references for dependency only. Actual access requires a live support. Only owned edges propagate explicit Finish and component ends.
+**Contents of a type.** The TypeContents of the selection answers for each closed type whether a value has loans for reading, loans for change, functions and interface values. A loan counts also if it is inside of what another loan or a described dependency refers to, because a target may have to write its origin into the type. Functions and interface values count if the value owns them. `group(type)` is the group of types that contain each other by ownership, or null. A loan does not own. A field leads back to its class if the type of the field has the same group. Part 24 labels these edges once. The two loan marks can follow non-owning references for dependency only. Actual access requires a live support. Only owned edges propagate explicit Finish and component ends.
 
 **Loans of a program.** `LoanFlow(program, bodies)` is a graph for the whole program. It answers where a loan can come from and what can be done through it, so that a backend can choose how it passes the loan. All bodies that one call can reach have one answer, because the caller cannot know which of them runs.
 
@@ -148,7 +158,6 @@ A node is one of these. An owned slot or field stands for the place itself, and 
 | `functionInput(type, n)`, `functionResult(type)` | of each function type. They are joined in both directions with those of each function that becomes a value of the type. |
 | `member(seen, m, n)` | the inputs and the result of a function of an interface, joined with those of each implementation |
 | `view(seen)` | what a value of the interface shows |
-| `guard(type)` | the loan of the mutex in a guard |
 | `released(type)` | the loan graph node for a value while its end runs |
 | `outside` | everything that external code gets or gives |
 
@@ -156,7 +165,7 @@ An edge goes from a loan to what comes from it. It says three things.
 
 `same` says that the edge gives on the very same loan: what a program does through the loan at the end, it does to what the loan at the beginning refers to, as a whole. Without `same` a new loan begins at the edge, of the place or of a part. Then a write to the whole of the new loan is only a change of a part of the old one.
 
-`place` is the place that a `Borrow` or the plan of a release in a body lends: the body, the place, and `steps`, the number of the last steps of the place that belong to the edge. Count from the origin node of the loan. A `TargetStep` reaches the referent that the node already denotes, so count only the steps after it. A guard node denotes the loan of the mutex, so count the guard payload step itself and the steps after it. Use the last such starting point in the place. With neither, count all steps. Such an edge is never `same`, also if the place is a whole variable, because the loan begins there.
+`place` records the body and place lent by a `Borrow` or a release plan, and `steps` counts the final steps belonging to the edge. The last `TargetStep` reaches the referent that the origin node already denotes. Count only the steps after it. If there is no `TargetStep`, count all steps. The loan begins here, so this edge is never `same`, even for a whole variable.
 
 An edge without a place comes from an operation that names no place. It is `same`, or it leads to a part:
 
@@ -171,11 +180,11 @@ An edge without a place comes from an operation that names no place. It is `same
 | `InterfaceBuild` with a loan | the slot with the result | `view` | `same` |
 | a function that is a value; a class behind an interface | its inputs and its result | those of the type or of the interface | `same`, in both directions |
 | a class behind an interface | `view` | the receiver of each function | `same` |
-| `lock` | the mutex | `guard` | `same` |
-| a collection call that releases elements | the collection | `released` of the collection type | `same`, once at the call. Its `EndRemaining(Range)` performs this disposal and introduces no second loan. |
+| a list call that releases elements | the list | `released` of the list type | `same`, once at the call. Its `EndRemaining(Range)` performs this disposal and introduces no second loan. |
+| `Storage.End` of a live slot | the block | `released` of the element type | a part, once at the call. Ending the empty block releases no element. |
 | `EndRemaining(Whole)` or `Lose` of an owned value | the source or pending result slot | `released` of its type | a part |
 | the hook of a type | `released` | the receiver of the hook | `same` |
-| an operation that lends an element, an entry or a slice | the list, the array, the map or the slice | the slot with the result | a part |
+| a machine projection | input zero (slice source, block or cell) | the slot with the result | a part |
 | `Split` | the whole | each half | a part |
 | a release | `released` of the whole | `released` of a field, of the elements, of an arm or of the content | a part |
 | a release of a function value | the capture that owns its value | `released` of its type | a part |
@@ -192,7 +201,7 @@ For each operation project checked origin, access, capture, retention and result
 | Operations | Why there is no edge |
 | --- | --- |
 | `Pin`, `Unpin` | Holding a place stable gives no access to it. |
-| `Arithmetic`, `Unary`, `Not`, `Convert`, `OpenCompute`, `Bound`, `Test`, `Find` | A computed value, check or entry index carries no loan. Open operations end at instantiation. |
+| `Arithmetic`, `Unary`, `Not`, `Convert`, `OpenCompute`, `Bound`, `Test` | A computed value or check carries no loan. Open operations end at instantiation. |
 | `Compare` | The result is a truth value. Identity marks both places as compared. |
 | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `Unpack`, `UnpackList` | These make or divide owners. A loan inside an owned part keeps the node of its field, capture or interface view. A field written by loan has its own `Write`. |
 | `Join`, `Quoted` | Joining makes a text. Quotations are for evaluation only. |
@@ -203,7 +212,9 @@ For each operation project checked origin, access, capture, retention and result
 
 `InterfaceBuild` with a value that is no loan makes no edge, because nothing is lent: the value of the interface has its object itself from then on. `owned(view)` says that there is at least one such value. A borrowed object reaches the view through the result slot of its own `InterfaceBuild` so the origin of that slot is available to later operations. A `view` is one node for all values of its interface and can have both: in `send(d, p); const other: Pick = new Reader();` the first value of `Pick` is a loan of `d`, and the second has its object itself. So a backend that asks what a view can show takes what the edges say and what `owned` says together, and never one instead of the other. A function of the interface gets the object in both cases as one that is lent.
 
-`crosses` is true if the edge goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. The part of a list or a map crosses, that of an array or a slice does not. An edge that is `same` never crosses. A target that stores an array apart from its owner adds its own edges to those that cross.
+An edge crosses when the value lies in a different object from its owner. Set `crosses` for a field of an `@reference` object, an element of a list, a slot in the allocation owned by a `Block` and an object owned by an interface value. For a field common to several alternatives, count a crossing if any of the alternatives stores the field in an `@reference` object.
+
+An ordinary value field, an array or slice element, a union arm and the inline payload of an `UnsafeCell` stay in the same object. Use the same rule for projections and releases. A block slot crosses on `read`, `edit` and `end`. A cell payload stays inline on `exclusive`, `access`, `inspect` and release. An edge marked `same` never crosses. A target that stores an array apart from its owner adds its own crossing for that storage.
 
 `towardsOrigins(marks, stops)` spreads marks from each use to its origins. It skips an edge marked in `stops`. `crossings()` is the usual start for `stops`. The loan test follows the outgoing edges of a node to compare the set of uses with the inverse of the origin relation.
 
@@ -230,6 +241,16 @@ A local source query and a whole-selection demand query are projections of the s
 **Two loans of one call are separate.** No answer is needed: verify has proved for every body in the program that nothing overlaps a loan for change while a call uses it, neither another input of the call nor anything the inputs refer to. A backend relies on it for two inputs of one call. It does not rely on it for two operations of which it changes the order.
 
 **Text for people.** `textOfInstance` gives `combine<int32, Point>` or `Box<string>.get`, and `textOfType` the text of a type. An argument that is a type constructor has the name with which it is declared: `probe<Box, boolean, 3>`, or `Fixed` for an alias that fixes some of the arguments. `ProgramRows` keeps the name of every class, interface and alias that a closed type names, also if nothing has a value of it, and of every class with a constant. A text has at most 64 types and then `…`. It identifies nothing: two classes of different modules can have the same text.
+
+### Storage and activation at particular uses
+
+`program/targets/control/storage` answers three questions for every writer. These are queries on the existing body and evidence. A missing proof leaves the ordinary representation available. No extra acceptance rule follows.
+
+* `wholeBacking(code, use)` returns the backing place of a borrowed slot use with one direct grant of a whole owned slot of the delivered type. Require the original borrow to name that same whole slot. A widening preserves a loan but does not allocate a union around a borrowed member. In particular, a loan of `A` given as `A | int32` has no such backing. A projection, a chain with a parent or an ambiguous origin gives no proof.
+* `stableArm(code, block, first, last)` answers whether consecutive accesses in one straight stretch of a block can share the choice of arm of an owned union slot. Positions are in execution order. Require matching leading arm steps of the same root. Between the reads, loans or field writes allow only operations known to leave that tag in place, including direct writes inside the arm. Enter a single-operation statement scope only if its exit has no work. The one `Install` of that same field write is the store itself. Never pass an end or another action on the way to the store. Stop at a whole write, move, indirect mutation, possible intervening cleanup, control transfer or unknown effect. This proves the tag only. Read the contents afresh and respect every right, failure and end.
+* `jointActivation(code, fillers, call, left, right)` tests two different input positions at a reached call. Both must directly consume distinct waiting mutable loan temporaries of this body. Require a direct place in owned storage, with no step through a previously saved loan. A fresh reborrow of a saved loan cannot stand for activation of the original grant. Their activation is at that call under [the waiting rule](../details/03-loans.md#a-loan-that-waits). Preserve both address evaluations and checks, each grant and every end. There is no permission to move an earlier grant, join the lifetimes of saved loans or keep a reference beyond its checked extent.
+
+Test direct whole storage against a borrowed member widened to a union, repeated field changes against replacement of the whole union, and two waiting arguments against separately saved loans. Include absent and repeated inputs.
 
 ### What only a native target asks
 

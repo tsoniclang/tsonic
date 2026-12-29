@@ -9,10 +9,10 @@ class Pair<N extends comptime<uint32>> {
 export function first(): uint32 {
     const p: int32[6] = new Page<3>().create();
     const q: int32[4] = new Pair<3>().create();
-    return p.slice(0).count * 10 + q.slice(0).count;
+    return p.slice(0).len() * 10 + q.slice(0).len();
 }
 export function second(): uint32 {
     const p: int32[4] = new Page<2>().create();
     const q: int32[4] = new Pair<3>().create();
-    return p.slice(0).count * 10 + q.slice(0).count;
+    return p.slice(0).len() * 10 + q.slice(0).len();
 }

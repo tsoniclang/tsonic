@@ -40,6 +40,12 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `bootstrap/declarations.mjs` | the functions of the platform with their rules, for the released compiler and for this one | implement one |
 | `bootstrap/statements.mjs` | `nameAll` receives the instance and module together and translates compact function rules into interface calls | check a rule |
 | platform/catalog | The declarations and operations supplied by the host | Read a project |
+| platform/self/strings | Common compiler indexing, matching and slicing of valid text | Choosing the host encoding |
+| platform/self/units8 | Map a byte position to a character boundary and back | Text algorithms |
+| platform/self/units16 | Map a UTF-16 position to a character boundary and back | Text algorithms |
+| platform/self/ieee | Pack and unpack the two words of a floating-point value | Reinterpreting machine bits |
+| platform/self/wide | Exact signed arithmetic using a normalized magnitude of 32-bit words | Selecting numeric conversions |
+| platform/self/format | Format a source literal from its exact words | Choosing a target's syntax |
 | `bootstrap/catalog.mjs` | compiles `src/platform/catalog.ts` before everything else | |
 | `bootstrap/project.mjs` | the frontend as a project: files, roots, limits, findings as text | write files |
 | `bootstrap/emit.mjs` | writes what a compiler has emitted | choose names or modules |
@@ -51,7 +57,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `bootstrap/runtime.mjs`, `bootstrap/runtime.json` | the platform files of the released compiler and their digests | |
 | `bootstrap/integrity.mjs`, `scripts/check-dist.mjs` | that `dist` was built from these sources | |
 | `scripts/bootstrap.mjs` | unpacks the released compiler and checks it | build |
-| `scripts/letters.mjs` | writes `src/evaluate/operations/letter-rows.ts` and `src/patterns/name-rows.ts` | |
+| `scripts/letters.mjs` | writes `src/syntax/tokens/name-rows.ts`, the letters that a name may have | |
 | `scripts/unicode.mjs` | the data of Unicode for the engines and the letters of a target ([part 24](24-native-targets.md#11-tables-of-unicode)) | the form in which a target writes them |
 | `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
 | `scripts/handbook.mjs` | selects examples and drivers, checks outcomes and diagnostics | platform build commands |
@@ -64,16 +70,34 @@ A test client imports frontend files by paths relative to the client. Test clien
 
 `test/architecture/modules.ts` reads the map and the file owners in the parts. The structure tests compare them with all source files, including the entry and the platform catalog. They check the module imports, the public boundary, and the order of layers, including type imports and re-exports. A cycle of permitted imports is a defect even if no pair of files forms a cycle. The checks cover an unlisted file, a private file used from another module, a forbidden import within a layer and a cycle. Section 10 of the high-level design governs folder names, direct units and repeated first words.
 
+For each choice or vocabulary position listed by a compiler, the shared structure check requires the named file to declare that class. Check the declaration during the same traversal that checks the owner of each construction and the uniqueness of its labels or positions. An unrelated class of the same name in another file does not satisfy the entry.
+
 The shared inspector in `test/architecture/rules.ts` checks verified-body readers in `program/targets`, `program/rows`, `program/loans`, `program/reads` and the backends. Use `Verified.reached` and `Verified.nextReached`. Never read the entry fact directly. Neither `body.operationCount()` nor `rows.operations.count()` may bound an ordinary walk, even through a local. A structural walk explicitly binds the full count as `allOperations`. A dense table can pass the count straight to `zeros`. These checks apply after verification.
+
+See the [shared build order](details/shared-build.md) for the changes to the source and writer contracts.
 
 ## 2. Generations
 
 | Generation | Written by | Equal to |
 | --- | --- | --- |
-| 0 | the released compiler, from the current sources | nothing: another compiler wrote the text |
+| 0 | the pinned seed, from the current sources | nothing: another compiler wrote the text |
 | 1 | generation 0 | nothing: it is the first text of the current compiler |
 | 2 | generation 1 | generation 1, in each byte |
 | 3 | generation 2 | generation 2, in each byte |
+
+Pin one seed version. Update it at each release. Between releases change it only when the compiler or the common layer itself needs a new form. In either case make the update a separate step after all tests pass and generations 1, 2 and 3 agree byte for byte. Include the emitted common layer in both comparisons. There is no separate build of that layer.
+
+Until the update, both sets of sources use only forms the seed accepts. For example, the compiler can first learn to check and emit `compareExchange`. The common layer can call it only after a seed with that support is in place.
+
+**Compiler host sources.** The seed still checks the portable bodies against the reviewed host declarations. The current compiler can compile the implementations of those declarations in a self-build. Keep them in `src/platform/self`. This source does not change the declarations or require a new feature of the seed. Compare generation 2 and generation 3 with identical host inputs. Reject a second copy of an implementation in a backend.
+
+These sources use the text library as any program does. `strings`, `units8` and `units16` import `Position`, `at8`, `at16`, `offset8`, `offset16`, `end`, `slice`, `find` and `findLast` by name from `common:text`. They use neither automatic imports nor a name that the compiler knows. The project of the self build maps this specifier to the installed library like every other import. The platform test of this repository maps the same specifier to a small text module of its own, which has only these names and walks the characters of the text. It proves the host sources, and the tests of the library prove the library.
+
+Store the magnitude of a `Wide` least significant word first. Zero has no words and no sign. Preserve the arithmetic of part 7, including signed division towards zero, remainder of the dividend’s sign and arithmetic right shift. Compare results with an independent integer implementation across word boundaries, including correction of an estimated quotient and conversion to explicit widths.
+
+`selfBuildSources(encoding)` in `bootstrap/target-sources.mjs` returns the package paths and Tsonic source texts for the current compiler. Place `strings`, `units`, `ieee` and `wide` in `frontend/platform` and `format` in `backend/src/platform`. Apply the normal import mapping. The host supplies the encoding, `utf8` or `utf16`, independently of the output target. Select `units8` or `units16` once. A unit in a UTF-8 host is one byte and in a UTF-16 host one code unit. Reject interior boundaries for indexing and slicing. A search beginning inside a character starts at the next boundary. An empty needle has no search result. Check incoming text at the host boundary before using the algorithms on Tsonic strings.
+
+The host supplies `frontend/platform/bitcast.ts` with the ordinary platform operations `bits32(float32): uint32`, `bits64(float64): uint64`, `floatFrom32(uint32): float32` and `floatFrom64(uint64): float64`. Preserve the bit pattern, including signed zero. Only the host knows the platform's operation. The shared formatter widens single precision after decoding. Interpret a signed word in two's complement. No formatter chooses a spelling by examining the target name.
 
 Each step runs in a new process and writes a new folder. Generation 1 shows that the current compiler accepts its sources. Generation 2 shows that the code it emitted works: it did a complete check and emission. Generation 3 shows that the text no longer changes.
 
@@ -94,13 +118,11 @@ the contract bytes and the digest of each existing generation.
 
 - A source of the compiler is not changed to avoid a defect of the compiler. A source that a language rule refuses is changed, and the commit names the rule.
 - A cause that the self build finds gets a case in the corpus, with a source of a few lines, before or with its correction. The self build is too large to show a cause.
-- The released compiler is used for generation 0 only. When a release is made from generation 2, it takes this place.
+- Use the pinned seed for generation 0 only. Take its replacement from generation 2 under section 2.
 
 ## 4. Measurement
 
-The commands of `test/comparisons/run.mjs` measure ([part 12](12-cases.md)): `compare` gives the time of check and emission for the released and the current compiler, each in a process of its own, `time` gives the time by stage for the current one, and `scale` shows how the time grows with the size. Peak memory is the largest resident size of the process. Numbers belong into the report of a run with its commit and machine. The design has no numbers.
-
-A stage that needs much more time or memory than in the released compiler has a named reason. If the reason is work that nobody needs, the work is removed. The design is not changed for speed ([high-level design](../HLD.md#11-proof), section 11, point 5).
+Use the [whole project catalog](12-cases.md#6-whole-projects) to measure the current compiler. Record checking time, emission time and output size. `time` separates stages and `scale` measures growth with input size. Peak memory is the largest resident size of the process. Record the commit, machine, inputs and results with each run. A regression on the same inputs needs an explanation and unnecessary work must be removed. Keep the architectural guarantees of [HLD section 11](../HLD.md#11-proof).
 
 ## 5. Handbook
 
@@ -130,7 +152,7 @@ For a command example, the outcome is a `sh` block with the same `{project="shop
 
 `scripts/handbook.mjs` checks a page, a folder or the whole handbook. `--target=js` is the default. `--target=mojo` uses the Mojo driver. `--target=csharp` and `--target=rust` use the same `scripts/handbook-native.mjs` driver with the selected compiler. Each run reports the number of examples checked, the number for other targets alone, commands run and failures. The JavaScript run checks the printed diagnostics and `--write` updates them. All runs check the codes in order. A `ts sketch` fence is allowed only when the text explains why the example cannot be checked. Shell commands and native examples run where possible. Every page shows its own files, including those of packages it supplies for a command example.
 
-An example sees only imported libraries. For each target suffix `JS`, `MOJO`, `CSHARP` or `RUST`, read `TSONIC_NODE_<suffix>` and `TSONIC_GLOBALS_<suffix>`. The defaults are sibling folders with the lowercase target name, for example `node-rust` and `globals-rust`. The packages in `libs` use `TSONIC_JSON`, `TSONIC_GPU`, `TSONIC_SIMD`, `TSONIC_MEMORY` and `TSONIC_POINTERS`. By default, a package uses the corresponding lowercase folder, for example `libs/simd`. A GPU import brings its SIMD dependency too. Check [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) before selecting a provider. Report a missing library by name. No downloaded code is needed.
+An example sees only imported libraries. For each target suffix `JS`, `MOJO`, `CSHARP` or `RUST`, read `TSONIC_NODE_<suffix>` and `TSONIC_GLOBALS_<suffix>`. The defaults are `libs/node-js` and `libs/globals-js` for JavaScript, `libs/node-native` and `libs/globals-native` for C#, Rust and Mojo. The other packages in `libs` use `TSONIC_JSON`, `TSONIC_GPU`, `TSONIC_SIMD`, `TSONIC_MEMORY` and `TSONIC_POINTERS`. By default, a package uses the corresponding lowercase folder, for example `libs/simd`. A GPU import brings its SIMD dependency too. Check [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) before selecting a provider. Report a missing library by name. No downloaded code is needed.
 
 For C# and Rust the driver uses the corresponding `TSONIC_CSHARP_COMMAND` or
 `TSONIC_RUST_COMMAND`. Set `TSONIC_CSHARP_RUNTIME` for the bootstrap command and

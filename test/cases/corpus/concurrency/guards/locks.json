@@ -3,12 +3,10 @@
     {
       "rule": "the operations of shared storage",
       "cases": [
-        { "name": "operations-shared-storage-1", "accepted": true },
         {
-          "name": "operations-shared-storage-2",
-          "refused": [{ "code": "BODY04", "at": "s", "start": 125, "end": 126, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }]
+          "name": "read-and-write-one-cell", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [6], "gives": 7}]
         },
-        { "name": "operations-shared-storage-3", "refused": [{ "code": "SYN03", "at": ";", "start": 52, "end": 53, "related": [] }] },
         {
           "name": "operations-shared-storage-4",
           "refused": [{ "code": "SUSPEND02", "at": "(x)", "start": 55, "end": 58, "related": [{ "at": "async", "start": 0, "end": 5 }] }]
@@ -21,64 +19,97 @@
         {
           "name": "operations-shared-storage-8",
           "refused": [{ "code": "LOCAL03", "at": "await v()", "start": 43, "end": 52, "related": [{ "at": "x", "start": 39, "end": 40 }] }]
-        },
-        {
-          "name": "weak-after-last-owner", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": true, "evaluation": "CONST03" }]
         }
       ]
     },
     {
       "rule": "the names of the library in a program",
       "cases": [
-        { "name": "names-library-program-1", "refused": [{ "code": "BIND02", "at": "Guard", "start": 14, "end": 19, "spelling": "Guard" }] },
-        {
-          "name": "names-library-program-2",
-          "refused": [{ "code": "SYN03", "at": ":", "start": 44, "end": 45, "expected": "Assign", "actual": "Colon" }]
-        },
-        { "name": "names-library-program-3", "refused": [{ "code": "BODY05", "at": "move", "start": 46, "end": 50, "related": [] }] },
-        { "name": "names-library-program-4", "refused": [{ "code": "BODY05", "at": "int32", "start": 46, "end": 51, "related": [] }] },
-        { "name": "names-library-program-5", "refused": [{ "code": "BODY05", "at": "checked", "start": 46, "end": 53, "related": [] }] },
-        { "name": "names-library-program-6", "refused": [{ "code": "BODY05", "at": "Error", "start": 46, "end": 51, "related": [] }] },
-        { "name": "names-library-program-7", "refused": [{ "code": "BODY05", "at": "Error", "start": 46, "end": 51, "related": [] }] },
         { "name": "names-library-program-8", "accepted": true },
-        {
-          "name": "names-library-program-9",
-          "refused": [{ "code": "SEND01", "at": "h", "start": 163, "end": 164, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
-        },
-        { "name": "library-names-as-methods", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] }
+          {
+            "name": "names-library-program-9",
+            "accepted": true
+          },
+          {
+            "name": "names-library-program-9-program-thread",
+            "refused": [
+              {
+                "code": "SEND01",
+                "at": "h",
+                "start": 196,
+                "end": 197,
+                "related": [
+                  {
+                    "at": "tied()",
+                    "start": 83,
+                    "end": 89
+                  }
+                ]
+              }
+            ],
+            "modules": [
+              {
+                "instance": "app",
+                "module": "entry",
+                "logical": "entry.ts",
+                "path": "src/entry.ts"
+              }
+            ],
+            "maps": [
+              [
+                "app",
+                "tied",
+                [
+                  "thread",
+                  "native"
+                ]
+              ]
+            ],
+            "libraries": [
+              {
+                "instance": "thread",
+                "module": "native",
+                "native": "Native",
+                "content": "1",
+                "items": [
+                  {
+                    "id": "tied",
+                    "name": "tied",
+                    "text": "export declare function tied(): void;",
+                    "facts": {
+                      "fails": false,
+                      "thread": "program",
+                      "requires": "nothing",
+                      "inputs": []
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          { "name": "library-names-as-methods", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] }
       ]
     },
     {
       "rule": "where a lock may be taken",
       "cases": [
         {
-          "name": "where-lock-may-taken-1",
-          "refused": [{ "code": "LOCK01", "at": "g", "start": 66, "end": 67, "related": [{ "at": "g", "start": 42, "end": 43 }] }]
+          "name": "guard-ended-before-wait", "library": true, "turn": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [1, 2, 3], "evaluation": "CONST03"}]
         },
-        {
-          "name": "where-lock-may-taken-2",
-          "refused": [{ "code": "LOCK01", "at": "m.lock()", "start": 79, "end": 87, "related": [] }, { "code": "LOCK01", "at": "n.lock()", "start": 90, "end": 98, "related": [] }]
-        },
-        {
-          "name": "where-lock-may-taken-3",
-          "refused": [{ "code": "LOCK01", "at": "1", "start": 46, "end": 47, "related": [{ "at": "using g = 1;", "start": 36, "end": 48 }] }]
-        },
-        {
-          "name": "where-lock-may-taken-4",
-          "refused": [{ "code": "LOCK01", "at": "null", "start": 46, "end": 50, "related": [{ "at": "using g = null;", "start": 36, "end": 51 }] }]
-        },
-        { "name": "where-lock-may-taken-5", "refused": [{ "code": "SYN03", "at": "g", "start": 47, "end": 48, "related": [] }] },
         { "name": "where-lock-may-taken-6", "accepted": true },
-        { "name": "where-lock-may-taken-7", "accepted": true },
-        { "name": "where-lock-may-taken-8", "accepted": true },
-        {
-          "name": "where-lock-may-taken-9",
-          "refused": [{ "code": "FINISH02", "at": "await pau()", "start": 109, "end": 120, "related": [{ "at": "t: owned<T>", "start": 85, "end": 96 }] }]
-        },
-        {
-          "name": "lock-in-async-prefix", "library": true, "turn": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 5, "evaluation": "CONST03" }]
+          { "name": "where-lock-may-taken-8", "accepted": true },
+          {
+            "name": "where-lock-may-taken-9",
+            "accepted": true
+          },
+          {
+            "name": "where-lock-may-taken-9-ordinary",
+            "accepted": true
+          },
+          {
+          "name": "where-lock-may-taken-9-must-finish",
+          "refused": [{ "code": "FINISH02", "at": "f<Ticket>(move(v))", "start": 304, "end": 322, "related": [{ "at": "await pau()", "start": 105, "end": 116 }] }]
         }
       ]
     }

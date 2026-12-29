@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { Findings } from "../output/finding";
 import { between, forward, joined, replaced } from "../settings/paths";
 import { Settings } from "../settings/package";
-import { isFile, isFolder, shown } from "./sources";
+import { isFile, isFolder } from "./sources";
 
 const ending = ".ts";
 
@@ -25,21 +25,14 @@ export class Package {
         this.settings = move(settings);
     }
 
-    // A library for several targets is written in Tsonic alone.
-    isCommon(): boolean { return this.library && this.settings.targets.names.count > 1; }
     sources(): string { return join(this.folder, this.settings.layout.source); }
 
     physical(path: string): string { return forward(relative(this.sources(), path)); }
 }
 
-// The path of the file for a target, or of a native file, for a module without its ending.
+// The path of a target-specific Tsonic module without its ending.
 export function patterned(pattern: string, target: string, name: string): string {
     return replaced(replaced(pattern, "{target}", target), "{path}", name);
-}
-
-// The place of the native file of a module without its ending. It need not be there.
-export function nativePath(owner: Package, name: string, target: string, ending: string): string {
-    return join(owner.sources(), patterned(owner.settings.layout.patterns.native, target, name) + ending);
 }
 
 export class Stand {
@@ -59,7 +52,7 @@ export function original(settings: Settings, path: string): Stand | null {
     if (!path.endsWith(ending)) return null;
     const name = withoutEnding(path);
     for (const target of settings.targets.names) {
-        const parts = replaced(settings.layout.patterns.files, "{target}", target).split("{path}");
+        const parts = replaced(settings.layout.files, "{target}", target).split("{path}");
         const module = between(name, parts[0], parts[1]);
         if (module !== null) return new Stand(module + ending, target);
     }
@@ -79,15 +72,21 @@ export class Located {
     }
 }
 
-export function locate(owner: Package, module: string, target: string, findings: mut<Findings>): Located | null {
+export function locate(owner: Package, module: string, target: string): Located | null {
     if (!module.endsWith(ending) || original(owner.settings, module) !== null) return null;
     const folder = owner.sources();
     const common = join(folder, module);
-    const own = join(folder, patterned(owner.settings.layout.patterns.files, target, withoutEnding(module)) + ending);
+    if (declaration(common)) return null;
+    const own = join(folder, patterned(owner.settings.layout.files, target, withoutEnding(module)) + ending);
     const present = isFile(common);
     if (!isFile(own)) return present ? new Located(common, false, null) : null;
-    if (owner.isCommon()) findings.add(shown(own), "FILE02", "The library is made for several targets and has a file for one of them.");
     return new Located(own, true, present ? common : null);
+}
+
+// A declaration beside a JavaScript implementation belongs to its reader.
+function declaration(path: string): boolean {
+    const stem = between(path, "", ".d.ts");
+    return stem !== null && isFile(`${stem}.js`);
 }
 
 // Each entry of `internal` has a file, for all targets or for one of them.
@@ -97,7 +96,7 @@ export function checkInternal(owner: Package, findings: mut<Findings>): void {
         const module = row.text + ending;
         let present = original(settings, module) === null && isFile(join(owner.sources(), module));
         for (const target of settings.targets.names) {
-            if (isFile(join(owner.sources(), patterned(settings.layout.patterns.files, target, row.text)) + ending)) present = true;
+            if (isFile(join(owner.sources(), patterned(settings.layout.files, target, row.text)) + ending)) present = true;
         }
         if (!present) findings.at(settings.file, "SET03", row.at, `There is no file for the module ${module}.`);
     }
@@ -119,7 +118,7 @@ export function modulesOf(owner: Package, target: string): string[] {
                 if (name !== "node_modules" && !name.startsWith(".") && path !== written) folders.add(local);
                 continue;
             }
-            if (!name.endsWith(ending)) continue;
+            if (!name.endsWith(ending) || declaration(path)) continue;
             const stand = original(owner.settings, local);
             if (stand !== null && stand.target !== target) continue;
             const module = stand === null ? local : stand.module;

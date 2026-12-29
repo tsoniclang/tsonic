@@ -3,15 +3,13 @@
     "rule": "one library uses interfaces, hooks, static arguments, callbacks and mappings together",
     "cases": [
       {
-        "name": "public-client-reads-all-six",
-        "modules": [{ "instance": "reader", "module": "main.ts" }, { "instance": "reader", "module": "math.ts", "named": [{ "id": "double", "name": "double", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }] }],
-        "roots": [["reader", "main.ts"]], "accepted": true
+        "name": "call-through-a-sequence", "library": true, "boundary": true, "accepted": ["run"],
+        "calls": [{"call": "run", "with": [], "gives": [7, 9, 8], "evaluation": "CONST03"}]
       },
       {
-        "name": "observe-each-part-of-the-library", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [true], "gives": 1162, "evaluation": "CONST03" }, { "call": "run", "with": [false], "gives": 1126, "evaluation": "CONST03" }],
-        "modules": [{ "instance": "app", "module": "entry" }, { "instance": "package", "module": "math" }],
-        "maps": [["app", "helpers", ["package", "math"]]]
+        "name": "public-client-reads-all-six",
+        "modules": [{ "instance": "reader", "module": "main.ts" }, { "instance": "reader", "module": "math.ts" }],
+        "roots": [["reader", "main.ts"]], "accepted": true
       }
     ]
   }]

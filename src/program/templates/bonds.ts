@@ -1,4 +1,4 @@
-import { type InstanceId, InstanceKey } from "../../core/storage/key.js";
+import { type BodyId, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { Id } from "../../base/identity/id.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { ThreadClaim } from "../../signatures/types/threads.js";
@@ -38,9 +38,9 @@ class Tie implements ImplicitlyCopyable {
 // The body must be able to run in any thread.
 class Want implements ImplicitlyCopyable {
     readonly site: Span;
-    readonly body: InstanceId;
+    readonly body: BodyId;
 
-    constructor(site: Span, body: InstanceId) {
+    constructor(site: Span, body: BodyId) {
         this.site = site;
         this.body = body;
     }
@@ -64,13 +64,13 @@ export class Bonds {
 
     // Null if the work is refused.
     private target(headers: Headers, demand: mut<Demand>, key: InstanceKey, reports: mut<Reports>): InstanceId | null {
-        if (symbolic(demand.bindings, headers, key)) return demand.reserveDefinition(headers, key.declaration, reports);
+        if (symbolic(demand.bindings, headers, key)) return demand.reserveDefinition(headers, key.declaration(), reports);
         return demand.reserve(key, reports);
     }
 
     define(this: mut<Bonds>, headers: Headers, demand: mut<Demand>, proof: Proof, position: uint32, reports: mut<Reports>): boolean {
         const caller = new Id<InstanceKey>(position);
-        const reach = proof.reach(proof.root(demand.key(position).declaration));
+        const reach = proof.reach(proof.root(demand.key(position).declaration()));
         const reason = reach.reason;
         if (reason !== null) appendRow(this.ties, new Tie(caller, reason));
         for (let i: uint32 = 0; i < reach.calls.count(); i += 1) {
@@ -81,10 +81,14 @@ export class Bonds {
         return true;
     }
 
+    worker(this: mut<Bonds>, site: Span, body: BodyId): void {
+        appendRow(this.wants, new Want(site, body));
+    }
+
     private want(this: mut<Bonds>, headers: Headers, demand: mut<Demand>, site: Span, key: InstanceKey, reports: mut<Reports>): boolean {
         const body = this.target(headers, demand, key, reports);
         if (body === null) return false;
-        appendRow(this.wants, new Want(site, body));
+        this.worker(site, body);
         return true;
     }
 
@@ -95,7 +99,7 @@ export class Bonds {
             for (let i: uint32 = 0; i < methods.count(); i += 1) {
                 const body = demand.reserveDefinition(headers, methods.at(i), reports);
                 if (body === null) return false;
-                appendRow(this.wants, new Want(claim.site, body));
+                this.worker(claim.site, body);
             }
             return true;
         }

@@ -18,7 +18,7 @@ async function sourcesOf(folder, prefix) {
     }));
 }
 
-// A taken name gets a number: `same_1` from this backend, `same$1` from 0.2.0, which writes `dist`.
+// The generated compiler may number duplicate names with an underscore or a dollar sign.
 const declares = ({ names }, name) => names.has(name) || names.has(name.replace(/[$_]\d+$/, ""));
 
 // The stage of each module of a compiler: the file that declares everything in it. Names that were made have a `$` first.

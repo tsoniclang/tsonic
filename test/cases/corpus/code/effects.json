@@ -4,42 +4,110 @@
       "rule": "a definition takes the call of a made function as one that can fail",
       "cases": [
         {
-          "name": "an-error-that-a-handler-gets", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 19, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-handler-that-nothing-reaches", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 3, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-value-to-finish-across-a-call-that-fails", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "code<() => void>({ text: \"() => { throw …", "start": 120, "end": 194, "related": [{ "at": "const t = new Tx();", "start": 100, "end": 119 }] }]
-        },
-        {
-          "name": "a-value-to-finish-across-a-call-that-does-not-fail", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "code<() => void>({ text: \"() => {}\", typ…", "start": 114, "end": 165, "related": [{ "at": "const t = new Tx();", "start": 94, "end": 113 }] }]
-        },
-        {
-          "name": "a-value-that-is-finished-on-both-ways", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-release-that-fails-after-a-text-of-another-round", "library": true,
-          "refused": [{ "code": "DROP03", "at": "{ inner(); }", "start": 80, "end": 92, "related": [{ "at": "@drop end(this: mut<K>): void { inner();…", "start": 50, "end": 92 }] }]
-        }
-      ]
-    },
-    {
-      "rule": "the instance of a cleanup method says whether its made function fails",
-      "cases": [
-        {
-          "name": "a-type-whose-text-does-not-fail", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 1, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "a-type-whose-text-fails", "library": true,
-          "refused": [{ "code": "DROP03", "at": "{ code<() => void>(text(ast<T>()))(); }", "start": 303, "end": 342, "related": [{ "at": "@drop end(this: mut<Box<T>>): void { cod…", "start": 268, "end": 342 }] }]
-        }
+            "name": "an-error-that-a-handler-gets",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 19,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-handler-that-nothing-reaches",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 3,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-value-to-finish-across-a-call-that-fails",
+            "library": true,
+            "refused": [
+              {
+                "code": "FINISH02",
+                "at": "code<() => void>({ text: \"() => { throw …",
+                "start": 183,
+                "end": 257,
+                "related": [
+                  {
+                    "at": "const t = new Tx();",
+                    "start": 163,
+                    "end": 182
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-value-to-finish-across-a-call-that-does-not-fail",
+            "library": true,
+            "refused": [
+              {
+                "code": "FINISH02",
+                "at": "code<() => void>({ text: \"() => {}\", typ…",
+                "start": 177,
+                "end": 228,
+                "related": [
+                  {
+                    "at": "const t = new Tx();",
+                    "start": 157,
+                    "end": 176
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-value-that-is-finished-on-both-ways",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "gives": 1,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "a-release-that-fails-after-a-text-of-another-round",
+            "library": true,
+            "refused": [
+              {
+                "code": "DROP03",
+                "at": "{ inner(); }",
+                "start": 143,
+                "end": 155,
+                "related": [
+                  {
+                    "at": "@drop end(this: mut<K>): void { inner();…",
+                    "start": 113,
+                    "end": 155
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          }
       ]
     }
   ]

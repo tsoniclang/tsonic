@@ -10,7 +10,7 @@ Write the type parameter between angle brackets after the function name. Here `T
 
 ```ts {file="count.ts" call='orders()' gives='"2 names, 3 sizes"'}
 function count<T>(items: T[]): uint32 {
-    return items.count;
+    return items.len();
 }
 
 export function orders(): string {
@@ -24,7 +24,7 @@ The compiler found the element type from each list. You can also write it yourse
 
 ```ts {file="empty.ts" call='countEmpty()' gives='0'}
 function count<T>(items: T[]): uint32 {
-    return items.count;
+    return items.len();
 }
 
 export function countEmpty(): uint32 {
@@ -59,7 +59,7 @@ function handOver<T>(item: owned<T>): T {
 export function size(): uint32 {
     const batch: string[] = ["A", "B"];
     const received = handOver(move(batch));
-    return received.count;
+    return received.len();
 }
 ```
 

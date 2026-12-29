@@ -112,40 +112,32 @@ export function opposite(n: int8): int8 { return n / -1; }
 
 ## Stop on overflow
 
-Put `checked` around the integer calculation that must fit. The check applies to the operations written inside its parentheses. If you call a function there, calculations inside the function still follow its own rules.
+Import `add` from `common:checked` to report overflow. Use the function at each operation whose result must fit.
 
 ```ts {file="limit.ts" call="tick(255)" throws="The result does not fit the type"}
+import { add } from "common:checked";
+
 export function tick(counter: uint8): uint8 {
-    return checked(counter + 1);
+    return add(counter, 1);
 }
 ```
 
-A call alone has no integer operation for `checked` to guard. The same boundary applies to a [callback](../functions/callbacks.md) or the implementation of a [class operator](../types/operators.md).
-
-```ts {file="counter.ts" refused="NUM03"}
-function advance(count: uint8): uint8 { return count + 1; }
-export function next(count: uint8): uint8 {
-    return checked(advance(count));
-}
-```
-
-```errors
-return checked(advance(count));
-       ^ NUM03 This arithmetic scope has no applicable operation.
-```
-
-Put the check where the addition occurs.
+An ordinary `count + 1` inside a function still wraps. Use `add` inside the function to report overflow to its caller.
 
 ```ts {file="counter.ts" call="next(255)" throws="The result does not fit the type"}
-function advance(count: uint8): uint8 { return checked(count + 1); }
+import { add } from "common:checked";
+
+function advance(count: uint8): uint8 { return add(count, 1); }
 export function next(count: uint8): uint8 { return advance(count); }
 ```
 
 For the smallest signed value and a divisor of −1, the remainder still fits even though the quotient would overflow.
 
 ```ts {file="balance.ts" call="remaining(-128)" gives="0"}
+import { remainder } from "common:checked";
+
 export function remaining(balance: int8): int8 {
-    return checked(balance % -1);
+    return remainder(balance, -1);
 }
 ```
 
@@ -154,6 +146,8 @@ export function remaining(balance: int8): int8 {
 A crate holds six bottles. Charge for each full or partial crate. Count a partial crate by testing the remainder, then check that the charge fits. The caller gets the crate count and the total in cents on one line.
 
 ```ts {file="van.ts" call="shipping(17, 75)" gives='"3 crates, 225 cents"'}
+import { multiply } from "common:checked";
+
 function cratesFor(bottles: uint32): uint32 {
     const size: uint32 = 6;
     const full = bottles / size;
@@ -166,7 +160,7 @@ function cratesFor(bottles: uint32): uint32 {
 }
 
 function deliveryCost(crates: uint32, rate: uint32): uint32 {
-    return checked(crates * rate);
+    return multiply(crates, rate);
 }
 
 export function shipping(bottles: uint32, rate: uint32): string {

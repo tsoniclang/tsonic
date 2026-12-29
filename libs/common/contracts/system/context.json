@@ -1,0 +1,32 @@
+{
+    "workingFolder": {
+        "inputs": [],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the actual current directory after any change by the process.",
+        "demand": "common/src/process/context.ts#directory"
+    },
+    "adoptParent": {
+        "inputs": [{"name": "parent", "type": "int32", "mode": "read", "escapes": false}, {"name": "fd", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "Endpoint | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the launcher can verify an inherited channel against the current parent and peer and prevent further inheritance. Loss of the parent ends the channel. Return null without closing an unrelated descriptor.",
+        "demand": "common/src/process/greeting.ts#adoptParent"
+    },
+    "environment": {
+        "inputs": [],
+        "result": "string[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Read initial name=value strings independently of later executor changes. A native map may collapse duplicate names and use its own enumeration order.",
+        "demand": "common/src/process/context.ts#environment"
+    }
+}

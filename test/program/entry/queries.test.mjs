@@ -1,25 +1,30 @@
+import { addExecutor } from "./executor.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { nameAll } from "../../../bootstrap/statements.mjs";
-import { compileClient } from "../build.mjs";
+import { compileClient, inlineDeclarations } from "../build.mjs";
+import { traversalTests } from "./traversals.mjs";
+import { endTests } from "./ends.mjs";
+import { failureTests } from "./failures.mjs";
 
 let api;
 before(async () => { api = await compileClient("test/program/entry/queries.tsonic.ts", { roots: ["src/index.ts"] }); });
 
-function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances = 1000) {
-    const project = api.createProject(false);
+function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances = 1000, application = false, executor = false) {
+    const project = api.createProject(application);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, instances);
     api.limitEvaluation(project, 10000, 128, 100000);
+    api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+    api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     for (const [path, text] of Object.entries(files)) {
-        api.addModule(project, "app", path, Buffer.from(text));
+        api.addModule(project, "app", path, Buffer.from(named[path] ? inlineDeclarations(text, named[path]) : text));
         api.nameModule(project, path.replace(".t.ts", ".ts"), path, path);
-        if (named[path]) nameAll(api, project, { instance: "app", module: path }, text, named[path]);
     }
     for (const [path, text] of Object.entries(forms)) {
         api.addForm(project, "app", path, Buffer.from(text));
         api.nameModule(project, path, path, path);
     }
+    if (executor) addExecutor(api, project);
     for (const path of roots) api.addRoot(project, "app", path);
     const result = api.checkSource(project);
     assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);
@@ -43,13 +48,13 @@ const types = program => new Map(range(api.typeCount(program)).filter(i => !api.
 
 test("an instance has its class and its arguments in its name", () => {
     const program = compile({ "entry.ts": `
-class Point implements ImplicitlyCopyable { readonly x: int32; constructor(x: int32) { this.x = x; } }
-class Box<T extends ImplicitlyCopyable> {
+class Point implements Copy { readonly x: int32; constructor(x: int32) { this.x = x; } }
+class Box<T extends Copy> {
     readonly value: T;
     constructor(value: T) { this.value = value; }
-    count<U extends ImplicitlyCopyable>(other: U): int32 { return 2; }
+    count<U extends Copy>(other: U): int32 { return 2; }
 }
-function first<T extends ImplicitlyCopyable, N extends comptime<uint32>>(values: T[N], other: T): origins<T, other> { return other; }
+function first<T extends Copy, N extends comptime<uint32>>(values: T[N], other: T): origins<T, other> { return other; }
 export function run(): int32 {
     const box = new Box<Point | null>(new Point(1));
     const values: int32[3] = [1, 2, 3];
@@ -108,15 +113,15 @@ test("the types of a signature have a layout, also if the body gives no value of
 test("the program says which types have a copy", () => {
     const source = `
 class Plain { readonly n: int32; constructor() { this.n = 1; } }
-class Written implements Copyable { readonly n: int32; constructor() { this.n = 1; } }
-class Small implements ImplicitlyCopyable { readonly n: int32; constructor() { this.n = 1; } }
+class Written implements Clone { readonly n: int32; constructor() { this.n = 1; } }
+class Small implements Copy { readonly n: int32; constructor() { this.n = 1; } }
 class View { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
-class CopiedView implements Copyable { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
+class CopiedView implements Clone { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
 class Editor { value: mut<Plain, value>; constructor(value: mut<Plain>) { this.value = value; } }
 export function run(a: Plain, b: Written, c: Small, d: View, e: CopiedView, f: Editor, g: { a: Plain }, h: { a: Written }, i: { a: View },
-    j: { a: CopiedView }, k: { a: Editor }, l: Written | Small | null, m: Written | Plain, n: Shared<Plain>, o: { a: Shared<Plain>, b: int32 },
+    j: { a: CopiedView }, k: { a: Editor }, l: Written | Small | null, m: Written | Plain, n: Written | null, o: { a: Written | null, b: int32 },
     p: int32[], q: { a: int32[] }, r: Plain[2], s: () => int32): Written | null {
-    if (is<Written>(m)) return copy(m);
+    if (is<Written>(m)) return m.clone();
     return null;
 }
 `;
@@ -125,8 +130,8 @@ export function run(a: Plain, b: Written, c: Small, d: View, e: CopiedView, f: E
         try { return [text, api.copies(program, i)]; } catch { return [text, null]; }
     }));
     const expected = { Plain: false, Written: true, Small: true, View: false, CopiedView: true, Editor: false, "{ a: Plain }": false,
-        "{ a: Written }": true, "{ a: View }": false, "{ a: CopiedView }": true, "{ a: Editor }": false, "Shared<Plain>": true,
-        "{ a: Shared<Plain>, b: int32 }": true, "int32[]": false, "{ a: int32[] }": false, "Plain[2]": false,
+        "{ a: Written }": true, "{ a: View }": false, "{ a: CopiedView }": true, "{ a: Editor }": false, "Written | null": true,
+        "{ a: Written | null, b: int32 }": true, "int32[]": false, "{ a: int32[] }": false, "Plain[2]": false,
         "() => int32": false, int32: true, string: true };
     for (const [name, answer] of Object.entries(expected)) assert.equal(answers[name], answer, `${name} in ${JSON.stringify(answers)}`);
     const union = parts => Object.entries(answers).find(([text]) => text.split(" | ").sort().join() === [...parts].sort().join())?.[1];
@@ -167,15 +172,16 @@ class Handler { readonly run: (n: int32) => int32; constructor() { this.run = n 
 interface Shown { show(): string; }
 class Screen { readonly item: Shown | null; constructor() { this.item = null; } }
 class Leaf { next: Tree | null; readonly plain: Plain; constructor() { this.next = null; this.plain = new Plain(); } }
-class Tree { leaf: Shared<Leaf> | null; parent: Weak<Tree> | null; constructor() { this.leaf = null; this.parent = null; } }
+class Marker<T> {}
+class Tree { leaf: Leaf[] | null; parent: Marker<Tree> | null; constructor() { this.leaf = null; this.parent = null; } }
 class Holder { readonly tree: Tree; constructor() { this.tree = new Tree(); } }
-class Upward { up: Weak<Upward> | null; constructor() { this.up = null; } }
+class Upward { up: Marker<Upward> | null; constructor() { this.up = null; } }
 export function run(a: Plain, b: View, c: Editor, d: Outer, e: Around, f: Handler, g: Screen, h: Holder, i: Upward): int32 { return 1; }
 ` });
     const known = types(program), rows = api.contents(program);
     const facts = name => {
         const type = known.get(name);
-        assert.ok(type !== undefined, name);
+        assert.notEqual(type, undefined, name);
         return ["reads", "changes", "functions", "interfaces"].filter(key => api[key](rows, type));
     };
     const all = Object.fromEntries(["Plain", "View", "Editor", "Outer", "Around", "Handler", "Screen", "Tree"].map(name => [name, facts(name)]));
@@ -183,9 +189,8 @@ export function run(a: Plain, b: View, c: Editor, d: Outer, e: Around, f: Handle
         Screen: ["interfaces"], Tree: [] });
     const group = name => api.group(rows, known.get(name));
     assert.notEqual(group("Tree"), null);
-    assert.equal(group("Leaf"), group("Tree"));
-    assert.equal(group("Shared<Leaf>"), group("Tree"));
-    for (const name of ["Plain", "Holder", "Upward", "Weak<Tree>", "View"]) assert.equal(group(name), null, name);
+    for (const name of ["Leaf", "Leaf[]"]) assert.equal(group(name), group("Tree"), name);
+    for (const name of ["Plain", "Holder", "Upward", "Marker<Tree>", "Marker<Upward>", "View"]) assert.equal(group(name), null, name);
 });
 
 test("a line and a column for each offset", () => {
@@ -289,11 +294,16 @@ export function* plain(): Sequence<Item> { yield new Item(); }
 test("the release of a value of an open type can fail only in the instances where it does", () => {
     // Whether a call in the function can fail.
     const functions = [["one", "items: mut<int32[]>", "clear", false], ["two", "items: mut<Task<void>[]>", "clear", true],
-        ["three", "items: mut<Map<string, int32>>", "forget", false], ["four", "items: mut<Map<string, Task<void>>>", "forget", true]];
+        ["three", "items: mut<Bag<int32>>", "forget", false], ["four", "items: mut<Bag<Task<void>>>", "forget", true]];
     for (const order of [functions, functions.toReversed()]) {
         const program = compile({ "entry.ts": `
 function clear<T>(items: mut<T[]>): void { items.clear(); }
-function forget<T>(items: mut<Map<string, T>>): void { items.clear(); }
+class Bag<T> {
+    values: T[];
+    constructor(values: owned<T[]>) { this.values = move(values); }
+    clear(this: mut<Bag<T>>): void { this.values.clear(); }
+}
+function forget<T>(items: mut<Bag<T>>): void { items.clear(); }
 ${order.map(([name, input, call]) => `export function ${name}(${input}): void { ${call}(items); }`).join("\n")}
 ` });
         const fails = new Map(range(api.instanceCount(program)).map(i => [api.instanceText(program, i), api.failing(program, i)]));
@@ -357,65 +367,38 @@ test("the rows that are left are used, whatever stands in the branches", () => {
         `export function run(): int32 { return f(${given}, 1); }`].join("\n") }));
 });
 
-test("the places in the source of the language are right, also if a file for all targets comes before it", () => {
-    const entry = `
-export function add(all: Indexed<int32>): int32 { let sum = 0; for (let i: uint32 = 0; i < all.count(); i += 1) sum += all.at(i); return sum; }
-export function run(): int32 { const list: int32[] = [1, 2]; const fixed: int32[2] = [3, 4]; return add(list) + add(fixed); }`;
+test("cursor calls keep user sites even with a target counterpart", () => {
+    const entry = `import { operators } from "lang:arithmetic";
+class Walk {
+    values: borrow<int32[], values>;
+    i: uint32;
+    constructor(values: int32[]) { this.values = values; this.i = 0; }
+    [operators.next](this: mut<Walk>): borrow<int32 | null, values> {
+        if (this.i === this.values.len()) return null;
+        const position = this.i;
+        this.i += 1;
+        return this.values[position];
+    }
+}
+class Bag {
+    items: int32[];
+    constructor() { this.items = [1]; }
+    [operators.iterate](this: Bag): origins<Walk, this> { return new Walk(this.items); }
+}
+export function add(all: Bag): int32 {
+    let sum: int32 = 0;
+    for (const item of all) sum += item;
+    return sum;
+}`;
     const alone = [...api.languagePlaces(compile({ "entry.ts": entry }))];
-    for (const text of ["source.count", "source[position]", "return N;"]) assert.ok(alone.includes(text), `${text} in ${alone}`);
+    assert.deepEqual(alone, []);
     const target = "export function f(): int32 { return 1; }", all = `export function f(): int32 { return 2; } ${"// a longer file\n".repeat(20)}`;
     const files = { "entry.ts": entry, "p.t.ts": target };
     assert.deepEqual([...api.languagePlaces(compile(files, ["entry.ts", "p.t.ts"], { "p.ts": all }))], alone);
 });
 
-test("only a selected owned result needs the hooks of its parts", () => {
-    const program = compile({ "entry.ts": `
-async function none(): Task<void> {}
-async function start(): Task<void> { try { await none(); } finally { throw new Error("x"); } }
-class Bad { constructor() {} @drop end(this: mut<Bad>): void { const t = start(); } }
-export function unused(): Shared<Bad> { return new Shared<Bad>(new Bad()); }
-export function direct(): Bad { return new Bad(); }
-export function view(b: Bad): borrow<Bad, b> { return b; }
-export function run(): int32 { return 1; }
-` });
-    const all = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
-    const entries = [...api.programEntries(program)].map(row => row.name);
-    const reached = name => api.reachOf(program, entries.indexOf(name));
-    const hook = all.indexOf("Bad.end");
-    assert.ok(hook >= 0);
-    for (const name of ["run", "view"]) assert.equal(api.reaches(reached(name), hook), false, name);
-    for (const name of ["unused", "direct"]) {
-        assert.equal(api.reaches(reached(name), hook), true, name);
-        assert.equal(api.localRelease(program, all.indexOf(name)), false, name);
-        assert.equal(api.failing(program, all.indexOf(name)), false, name);
-    }
-    const both = api.reachBoth(program, entries.indexOf("run"), entries.indexOf("unused"));
-    assert.equal(api.reaches(both, hook), true);
-    assert.equal(api.reaches(both, all.indexOf("start")), true);
-    assert.equal(api.reachedBodies(both), api.reachedBodies(reached("unused")) + 1);
-});
-
-test("two exports of one factory link its hook once and include its external call", () => {
-    const program = compile({
-        "native.ts": "export declare function record(): void;",
-        "lib.ts": `import { record } from "./native.js";
-class Item { constructor() {} @drop close(this: mut<Item>): void { record(); } }
-export function make(): Item { return new Item(); }`,
-        "entry.ts": 'export { make as other } from "./lib.js";'
-    }, ["lib.ts", "entry.ts"], {}, { "native.ts": [{ name: "record", id: "write",
-        facts: { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] } }] });
-    const entries = [...api.programEntries(program)].map(row => row.name);
-    const hook = range(api.instanceCount(program)).find(i => api.instanceText(program, i) === "Item.close");
-    assert.ok(hook !== undefined);
-    const own = entries.indexOf("make"), other = entries.indexOf("other");
-    assert.equal(api.linked(api.reachOf(program, own), hook), false);
-    assert.equal(api.linked(api.reachOf(program, other), hook), true);
-    for (const reach of [api.reachBoth(program, own, other), api.reachBoth(program, other, own)]) {
-        assert.equal(api.linked(reach, hook), true);
-        assert.equal(api.reachedExternals(reach), 1);
-        assert.equal(api.reachedBodies(reach), 3);
-    }
-});
+endTests(() => api, compile, types, range);
+failureTests(() => api, compile, range);
 
 test("the layout, constructor and read of a recursive callable field use one type", () => {
     for (const ring of [["Self"], ["A", "B"], ["B", "A"], ["A", "B", "C"]]) {
@@ -598,3 +581,18 @@ export function run(): void { nest<int32>(1); nest<boolean>(true); }
         assert.deepEqual([outer.type, inner.type], [name, name]);
     }
 });
+
+test("entry and first demand point to the exporting value in each root", () => {
+    const direct = "\nexport function open(): int32 { return 1; }";
+    const alias = 'export type acquire = int32;\nexport { open as acquire } from "./lib.js";';
+    const star = '\n\nexport * from "./lib.js";';
+    for (const [source, start] of [[alias, alias.lastIndexOf("acquire")], [star, star.indexOf("export")]]) {
+        const program = compile({ "entry.ts": source, "lib.ts": direct });
+        assert.equal(api.selectedOrigin(program, 0), start);
+    }
+    assert.equal(api.selectedOrigin(compile({ "entry.ts": direct }), 0), direct.indexOf("open"));
+    const main = "\nexport function main(): void {}";
+    api.selectedOrigin(compile({ "entry.ts": main }, ["entry.ts"], {}, {}, 1000, true), 0);
+});
+
+traversalTests(() => api, compile);

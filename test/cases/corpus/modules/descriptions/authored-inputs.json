@@ -1,0 +1,41 @@
+{
+  "rules": [
+    {
+      "rule": "an unknown thread prevents an authored declaration and an omitted condition requires an acknowledgement at the call",
+      "cases": [
+        {
+          "name": "no-thread",
+          "library": true,
+          "refused": [
+            {
+              "code": "EXTERNAL01",
+              "at": "export declare function size(path: strin…",
+              "start": 101,
+              "end": 151
+            }
+          ]
+        },
+        {
+          "name": "no-condition",
+          "library": true,
+          "refused": [
+            {
+              "code": "UNSAFE01",
+              "at": "size(\"x\")",
+              "start": 184,
+              "end": 193,
+              "reason": "This has to hold: Check the native preconditions",
+              "related": [
+                {
+                  "at": "size",
+                  "start": 119,
+                  "end": 123
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

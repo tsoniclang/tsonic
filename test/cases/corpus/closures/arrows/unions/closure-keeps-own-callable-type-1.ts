@@ -1,1 +1,1 @@
-function run():void{const callback:((n:int32)=>int32)|undefined=x=>x;}export function main(): void {}
+function run():void{const callback:((n:int32)=>int32)|null=x=>x;}export function main(): void {}

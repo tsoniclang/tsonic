@@ -1,0 +1,51 @@
+{
+  "rule": "JS 7. Build the application closure with selected native bindings",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "\n            import { Matrix } from \"./matrix.js\";\n            export function multiply(left: Matrix<2, 3>, right: Matrix<3, 4>): Matrix<2, 4> {\n                return left * right;\n            }",
+    "matrix.ts": "\nimport { product } from \"./product.js\";\n\nexport class Matrix<R extends comptime<uint32>, C extends comptime<uint32>> {\n    cells: float32[R][C]                        ;\n\n    constructor(cells: owned<float32[R][C]                        >) {\n        this.cells = move(cells);\n    }\n\n    static [operators.multiply]<\n        M extends comptime<uint32>,\n        K extends comptime<uint32>,\n        N extends comptime<uint32>\n    >(left: Matrix<M, K>, right: Matrix<K, N>): Matrix<M, N> {\n        return product<M, K, N>(left, right);\n    }\n}\n",
+    "product.ts": "\nimport { Matrix } from \"./matrix.js\";\n\nexport function product<M extends comptime<uint32>, K extends comptime<uint32>, N extends comptime<uint32>>(\n    left: Matrix<M, K>, right: Matrix<K, N>\n): Matrix<M, N> {\n    // This two-row witness supplies each row. Only the scalar cells have\n    // implicit zero values. Specialization also checks M against this count.\n    let cells: float32[M][N] = [\n        new float32[N]()            , new float32[N]()            \n    ]                          ;\n    for (let i: uint32 = 0; i < M; i += 1) {\n        for (let j: uint32 = 0; j < N; j += 1) {\n            for (let k: uint32 = 0; k < K; k += 1) {\n                cells[i][j] += left.cells[i][k] * right.cells[k][j];\n            }\n        }\n    }\n    return new Matrix<M, N>(move(cells));\n}\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const matrix = rows => ({cells: rows.map(row => Array.from(row))});\n        const rows = m => m.cells.map(row => Array.from(row));\n        const a = [[1, 2, 3], [4, 5, 6]];\n        const b = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]];\n        const left = matrix(a), right = matrix(b);\n        assert.deepEqual(rows(api.multiply(left, right)), [[38, 44, 50, 56], [83, 98, 113, 128]]);\n        assert.deepEqual(rows(left), a);\n        assert.deepEqual(rows(right), b);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"multiply\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "multiply",
+          "parameters": [
+            "Direct",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

@@ -11,8 +11,8 @@ import { type ClassLayout, type InterfaceLayout, type Requirement } from "../../
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindShared, kindRecord, kindUnion, kindWeak,
-    kindAbsence, kindSlice, kindString, fallibleEnd, grows, insideAt, produces } from "../../types/domains/domains.js";
+import { kindBlock, kindUnsafeCell, kindWord, kindArray, kindCallable, kindInterface, kindRecord, kindUnion, kindAbsence, kindSlice,
+    kindString, kindVoid, fallibleEnd, hasSeparateElements, insideAt, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { BodyList } from "../rows/body-list.js";
@@ -31,12 +31,6 @@ export class ArmPart implements ImplicitlyCopyable {
 }
 
 export class ArgumentPart implements ImplicitlyCopyable {
-    readonly position: uint32;
-
-    constructor(position: uint32) { this.position = position; }
-}
-
-export class WeakPart implements ImplicitlyCopyable {
     readonly position: uint32;
 
     constructor(position: uint32) { this.position = position; }
@@ -80,7 +74,7 @@ export class CapturePart implements ImplicitlyCopyable {
     }
 }
 
-export type PartPath = FieldPart | ArmPart | ArgumentPart | WeakPart | DeliveryPart | InputPart | ResultPart
+export type PartPath = FieldPart | ArmPart | ArgumentPart | DeliveryPart | InputPart | ResultPart
     | ImplementationPart | CapturePart;
 
 export class TypeEdge implements ImplicitlyCopyable {
@@ -99,7 +93,7 @@ export class TypeEdge implements ImplicitlyCopyable {
         this.access = access;
         this.owned = access !== null && access.owned() && !signature;
         this.inline = inline && this.owned;
-        this.support = !signature && ((access !== null && !access.owned()) || is<WeakPart>(path));
+        this.support = !signature && access !== null && !access.owned();
         this.signature = signature;
         this.exposure = true;
     }
@@ -199,10 +193,18 @@ class Parts {
         if (!program.types.applied(type)) return;
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
             const part = program.types.argument(type, i);
-            const inline = i === 0 && (kind.same(kindArray) || kind.same(kindAtomic) || kind.same(kindMutex));
-            const owns = inline || grows(kind) || (i === 0 && kind.same(kindShared));
-            const borrows = i === 0 && (kind.same(kindSlice) || kind.same(kindGuard));
-            const path: PartPath = kind.same(kindWeak) ? new WeakPart(i) : produces(kind) ? new DeliveryPart(i) : new ArgumentPart(i);
+            const storage = program.types.hiddenArgument(type, i);
+            if (storage !== null) {
+                if (!storage.present() || program.types.kind(part).same(kindVoid)) continue;
+                const hidden: PartPath = storage.pending() ? new DeliveryPart(i) : new ArgumentPart(i);
+                this.add(type, new TypeEdge(hidden, part, ownedPassing, false, false));
+                continue;
+            }
+            const inline = i === 0 && (kind.same(kindArray)
+                || kind.same(kindUnsafeCell) || kind.same(kindWord));
+            const owns = inline || hasSeparateElements(kind);
+            const borrows = i === 0 && kind.same(kindSlice);
+            const path: PartPath = produces(kind) ? new DeliveryPart(i) : new ArgumentPart(i);
             const mode = owns ? ownedPassing : borrows ? readPassing : null;
             this.add(type, new TypeEdge(path, part, mode, inline, produces(kind)));
         }
@@ -239,7 +241,13 @@ class Parts {
     }
 }
 
+// Local effects before ownership propagation. Each level includes the previous duty.
+const finishOnly: uint32 = 1;
+const visibleEnd: uint32 = 2;
+const failingEnd: uint32 = 3;
+
 class Duties {
+    direct: Uint32Vector;
     finish: Uint32Vector;
     visible: Uint32Vector;
     hooks: Uint32Vector;
@@ -247,22 +255,19 @@ class Duties {
 
     constructor(program: Program, parts: Parts) {
         const count = program.types.count();
+        this.direct = zeros(count);
         this.finish = zeros(count);
         this.visible = zeros(count);
         this.hooks = zeros(count);
         this.failures = zeros(count);
-        let weak = zeros(count);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const type = new Id<TypeRow>(i);
-            if (!program.types.open(type) && program.types.kind(type).same(kindWeak)) weak.replace(program.types.argument(type, 0).position, 1);
-        }
+        let empty = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
             if (program.types.open(type)) continue;
             const layout: borrow<ClassLayout | null> = program.classLayout(type);
             if (layout !== null && layout.requiresFinish) this.finish.replace(i, 1);
             const kind = program.types.kind(type);
-            if (kind.same(kindShared) && weak.at(program.types.argument(type, 0).position) !== 0) this.visible.replace(i, 1);
+            if (kind.same(kindBlock)) empty.replace(i, 1);
             if (fallibleEnd(kind)) {
                 this.failures.replace(i, 1);
                 this.visible.replace(i, 1);
@@ -277,9 +282,17 @@ class Duties {
             this.hooks.replace(i, 1);
             this.failures.replace(i, 1);
         }
-        parts.owned.spread(this.finish);
-        parts.owned.spread(this.visible);
-        parts.owned.spread(this.failures);
+        // Keep the local seeds before unselected implementations or captures can contribute.
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (this.failures.at(i) !== 0) this.direct.replace(i, failingEnd);
+            else if (this.visible.at(i) !== 0) this.direct.replace(i, visibleEnd);
+            else if (this.finish.at(i) !== 0) this.direct.replace(i, finishOnly);
+        }
+        // A block owns its storage, but its implicit release has no live slots.
+        // The explicit End call selects the element release at the point of removal.
+        parts.owned.spreadExcept(this.finish, empty);
+        parts.owned.spreadExcept(this.visible, empty);
+        parts.owned.spreadExcept(this.failures, empty);
     }
 }
 
@@ -310,6 +323,9 @@ export class TypeContents {
     containsLoan(type: TypeId): boolean { return this.reads(type) || this.changes(type); }
     functions(type: TypeId): boolean { return this.found.functions.at(type.position) !== 0; }
     interfaces(type: TypeId): boolean { return this.found.interfaces.at(type.position) !== 0; }
+    directDuty(type: TypeId): boolean { return this.duties.direct.at(type.position) !== 0; }
+    directVisible(type: TypeId): boolean { return this.duties.direct.at(type.position) >= visibleEnd; }
+    directFailure(type: TypeId): boolean { return this.duties.direct.at(type.position) === failingEnd; }
     finish(type: TypeId): boolean { return this.duties.finish.at(type.position) !== 0; }
     visible(type: TypeId): boolean { return this.duties.visible.at(type.position) !== 0; }
     hookThrows(type: TypeId): boolean { return this.duties.hooks.at(type.position) !== 0; }
@@ -372,7 +388,7 @@ export function bindingType(program: Program, type: TypeId, path: List<uint32>):
 // The call itself releases these values, even when it only borrows the collection.
 export function releasedElement(types: Types, call: Call): TypeId | null {
     const target = elementUse(call.target);
-    if (target === null || !target.operation.effect.elements.releases) return null;
+    if (target === null || !target.use.releases) return null;
     const at = insideAt(types.kind(target.type));
     return at === null ? null : types.argument(target.type, at);
 }

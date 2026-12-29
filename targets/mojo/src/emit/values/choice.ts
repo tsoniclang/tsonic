@@ -1,0 +1,158 @@
+import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
+import { Error, is, type mut, type uint32 } from "@platform/core";
+import { kindString } from "@types/domains/domains";
+import type { TypeId } from "@types/rows/type-rows";
+import { fieldChoice, insertField, takeName } from "./fields.js";
+import { operatorEqual } from "../../tree/operator.js";
+import { absence, armTag, scalar, scalarUnion, tagged, wrappedArm } from "../../layout/union.js";
+import { Binding } from "../../tree/binding.js";
+import { Choice, Subscript, Take } from "../../tree/expression.js";
+import { type AbsentLiteral, absent } from "../../tree/literal.js";
+import { FunctionItem } from "../../tree/item.js";
+import { Routine } from "../../tree/routine.js";
+import { Return, type Statement } from "../../tree/statement.js";
+import { conventionOwn, conventionRead, Outcome, Parameter, Type } from "../../tree/type.js";
+import { binary, type ExpressionId, integer, invoke0, invoke1, member, method0, reference, take, typeValue } from "../frame/expression.js";
+import { bare } from "../frame/frame.js";
+import type { Link } from "../frame/link.js";
+import { valueType } from "../types/typing.js";
+
+export function nativeChoice(link: Link, type: TypeId): boolean {
+    return tagged(link.program, type) && scalarUnion(link.program, type);
+}
+
+// §36. A native owner with a separate, typed read view. Permit only
+// text and distinct local value types whose copy cannot run a release operation.
+export function recordChoice(link: Link, type: TypeId): boolean {
+    if (!fieldChoice(link, type) || !link.program.copies(type) || link.layout.releasing.has(type)
+        || link.layout.reads(type) || link.layout.changes(type)) return false;
+    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
+        const arm = link.program.types.member(type, i);
+        if (absence(link.program, arm) || scalar(link.program.types.kind(arm))) continue;
+        if (link.program.types.kind(arm).same(kindString)) continue;
+        const layout = link.program.classLayout(arm);
+        if (layout === null || layout.form.external !== null || !link.program.copies(arm) || link.layout.boxes.has(arm)) return false;
+    }
+    return true;
+}
+
+export function choiceArm(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
+    if (!wrappedArm(link.program, union, arm)) return valueType(link, arm);
+    const binding = link.struct(arm);
+    return link.plain(binding);
+}
+
+function selector(link: mut<Link>, union: TypeId, arm: TypeId): ExpressionId {
+    const type = choiceArm(link, union, arm);
+    return typeValue(link.tree, type);
+}
+
+export function choiceType(link: mut<Link>, type: TypeId): Id<Type> {
+    const binding = link.library("std.utils", "Variant");
+    let arms = new IdList<Type>();
+    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
+        const arm = link.program.types.member(type, i);
+        arms.append(choiceArm(link, type, arm));
+    }
+    const inputs = link.tree.types.run(arms);
+    return link.tree.types.add(new Type(binding, inputs));
+}
+
+function nativeType(link: mut<Link>, type: TypeId): ExpressionId {
+    const name = valueType(link, type);
+    return typeValue(link.tree, name);
+}
+
+export function makeChoice(link: mut<Link>, type: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
+    let item = value;
+    if (absence(link.program, arm) && is<AbsentLiteral>(link.tree.expressions.at(value))) {
+        const none = nativeType(link, arm);
+        item = invoke0(link.tree, none);
+    } else if (!absence(link.program, arm) && bare(link, value)) {
+        const width = nativeType(link, arm);
+        item = invoke1(link.tree, width, value);
+    }
+    if (wrappedArm(link.program, type, arm)) {
+        const make = selector(link, type, arm);
+        item = invoke1(link.tree, make, item);
+    }
+    const payload = choiceType(link, type);
+    const variant = typeValue(link.tree, payload);
+    const inside = invoke1(link.tree, variant, item);
+    const shell = nativeType(link, type);
+    return invoke1(link.tree, shell, inside);
+}
+
+function payload(link: mut<Link>, value: ExpressionId): ExpressionId {
+    const row = link.tree.expressions.at(value);
+    const place = is<Take>(row) ? row.place : value;
+    return member(link.tree, place, "payload");
+}
+
+export function testChoice(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
+    const inside = payload(link, value);
+    const isa = member(link.tree, inside, "isa");
+    const type = selector(link, union, arm);
+    const callee = link.tree.expressions.add(new Subscript(isa, type));
+    return invoke0(link.tree, callee);
+}
+
+export function readChoice(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
+    const inside = payload(link, value);
+    const type = selector(link, union, arm);
+    const item = link.tree.expressions.add(new Subscript(inside, type));
+    return wrappedArm(link.program, union, arm) ? member(link.tree, item, "value") : item;
+}
+
+// A conditional pop must stay inside the present branch. Bind the result as one argument there.
+function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
+    const known = link.promotions.lookup(from.position, to.position);
+    if (known !== null) return new Id<Binding>(known);
+    const binding = link.tree.bindings.add(new Binding("present"));
+    link.promotions.insert(from.position, to.position, binding.position);
+    const input = link.tree.bindings.add(new Binding("value"));
+    const value = reference(link.tree, input);
+    const fields = fieldChoice(link, from);
+    const typed = fieldChoice(link, to) && !recordChoice(link, to);
+    let result: ExpressionId | null = null;
+    for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
+        const arm = link.program.types.member(from, i - 1);
+        let item = value;
+        if (!fields) item = readChoice(link, from, value, arm);
+        else if (absence(link.program, arm) && !link.layout.releasing.requiresPlan(from)) item = link.tree.expressions.add(absent);
+        else {
+            const moved = take(link.tree, value);
+            item = method0(link.tree, moved, takeName(arm));
+        }
+        const one = typed ? insertField(link, to, false, arm, item) : makeChoice(link, to, arm, item);
+        if (result === null) result = one;
+        else {
+            let test = value;
+            if (fields && !recordChoice(link, from)) {
+                const tag = member(link.tree, value, "tag");
+                const code = armTag(link.program, arm);
+                const expected = integer(link.tree, code);
+                test = binary(link.tree, operatorEqual, tag, expected);
+            } else test = testChoice(link, from, value, arm);
+            result = link.tree.expressions.add(new Choice(test, one, result));
+        }
+    }
+    if (result === null) throw new Error("Missing union alternatives");
+    const type = valueType(link, from);
+    let inputs = new IdList<Parameter>();
+    inputs.append(link.tree.parameters.add(new Parameter(fields ? conventionOwn : conventionRead, input, type)));
+    const parameters = link.tree.parameters.run(inputs);
+    const output = valueType(link, to);
+    let statements = new IdList<Statement>();
+    statements.append(link.tree.addStatement(new Return(result)));
+    const body = link.tree.block(statements);
+    link.item(new FunctionItem(binding, new Routine(parameters, new Outcome(output, null), body, false, null)));
+    return binding;
+}
+
+export function presentChoice(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
+    const binding = present(link, from, to);
+    const callee = reference(link.tree, binding);
+    return invoke1(link.tree, callee, value);
+}

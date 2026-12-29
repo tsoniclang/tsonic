@@ -1,1 +1,1 @@
-class Point implements Copyable{x:int32;constructor(x:int32){this.x=x;}}function clone(item:Point):Point{return (copy)(item);}export function main(): void {}
+class Point implements Clone{x:int32;constructor(x:int32){this.x=x;}}function duplicate(item:Point):Point{return item.clone();}export function main(): void {}

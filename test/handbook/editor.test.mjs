@@ -11,10 +11,12 @@ import { declarations } from "../../scripts/editor.mjs";
 const root = resolve(import.meta.dirname, "../..");
 const book = join(root, "docs/handbook");
 
-function settings(target) {
+function settings(target, paths) {
     const source = readFileSync(join(root, "command/output/create.ts"), "utf8");
     const template = source.split("write(folder, path, `")[1].split("`")[0];
-    return JSON.parse(template.replaceAll("${target}", target));
+    const entries = JSON.stringify(paths).slice(1, -1);
+    return JSON.parse(template.replace("${paths(folder, target)}", () => entries)
+        .replace("${target.name()}", target));
 }
 
 function put(path, contents) {
@@ -33,10 +35,21 @@ function install(folder, target) {
     ];
     mkdirSync(join(modules, "@tsonic"), {recursive: true});
     symlinkSync(join(root, "launcher"), join(modules, "tsonic"), "dir");
+    const paths = {};
     for (const [pkg, path] of sources) {
         const source = join(home, path);
-        if (existsSync(join(source, "src"))) declarations(source, join(modules, "@tsonic", pkg, "types"));
+        if (!existsSync(join(source, "src"))) continue;
+        declarations(source, join(modules, "@tsonic", pkg, "types"));
+        const config = join(source, "tsonic.json");
+        if (!existsSync(config)) continue;
+        const { name } = JSON.parse(readFileSync(config, "utf8"));
+        if (!name) continue;
+        const base = "./node_modules/@tsonic/" + pkg;
+        if (!name.endsWith(":")) paths[name] = [base + "/types/index.d.ts", base + "/src/index.ts"];
+        paths[name + (name.endsWith(":") ? "*" : "/*")] = [base + "/types/*", base + "/src/*"];
     }
+    paths["*"] = ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"];
+    return paths;
 }
 
 function examples(folder, target) {
@@ -97,9 +110,9 @@ test("editor declarations cover handbook sources", () => {
         const folder = mkdtempSync(join(temporary, "editor-" + target + "-"));
         const files = examples(folder, target);
         if (!files.size) continue;
-        install(folder, target);
+        const paths = install(folder, target);
         const config = join(folder, "tsconfig.json");
-        const data = settings(target);
+        const data = settings(target, paths);
         put(config, JSON.stringify(data));
         const parsed = ts.parseJsonConfigFileContent(data, ts.sys, folder, {}, config);
         // Exercise noLib globals even if the handbook examples change.

@@ -1,0 +1,503 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a class is made with its constructor",
+      "cases": [
+        {
+          "name": "classes",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "json.ts",
+              "path": "src/json.ts",
+              "text": {
+                "file": "ast/json.tsonic.ts"
+              }
+            },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "a.ts"
+            ]
+          ],
+          "accepted": [
+            "staticArgument",
+            "menu",
+            "sourceClass",
+            "transformingConstructor"
+          ],
+          "calls": [
+            {
+              "call": "staticArgument",
+              "gives": "{\"items\":[1,2,3]}",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "menu",
+              "gives": "{\"title\":\"File\",\"children\":[{\"title\":\"Open\",\"children\":[]}]}",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "sourceClass",
+              "gives": "{\"x\":8}",
+              "evaluation": "CODE03"
+            },
+            {
+              "call": "transformingConstructor",
+              "gives": "{\"x\":2}",
+              "evaluation": "CODE03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a class of another package",
+      "cases": [
+        {
+          "name": "class-of-a-package",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "json.ts",
+              "path": "src/json.ts",
+              "text": {
+                "file": "ast/json.tsonic.ts"
+              }
+            },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts"
+            },
+            {
+              "instance": "models",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "models/point.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "a.ts"
+            ]
+          ],
+          "maps": [
+            [
+              "app",
+              "models/point.js",
+              [
+                "models",
+                "point"
+              ]
+            ]
+          ],
+          "accepted": [
+            "packageClass"
+          ],
+          "calls": [
+            {
+              "call": "packageClass",
+              "gives": "{\"x\":8}",
+              "evaluation": "CODE03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the library refuses a class when the program is compiled",
+      "cases": [
+        {
+          "name": "refused-classes",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "json.ts",
+              "path": "src/json.ts",
+              "text": {
+                "file": "ast/json.tsonic.ts"
+              }
+            },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "a.ts"
+            ]
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "parse<Missing>(\"{\\\"x\\\":1}\")",
+              "start": 465,
+              "end": 492,
+              "actual": "Throw",
+              "reason": "missing constructor input",
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "code",
+                  "start": 12497,
+                  "end": 12501
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "jsonCode(ast<T>(), true)",
+                  "start": 12520,
+                  "end": 12544
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "   const map = ast<Map<strin",
+                  "start": 11462,
+                  "end": 11490
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "throw new Error(\"missing constructor inp…",
+                  "start": 9316,
+                  "end": 9361
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "stringify<Missing>(new Missing(1))",
+              "start": 567,
+              "end": 601,
+              "actual": "Throw",
+              "reason": "missing constructor input",
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "code",
+                  "start": 12359,
+                  "end": 12363
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "jsonCode(ast<T>(), false)",
+                  "start": 12382,
+                  "end": 12407
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "   const map = ast<Map<strin",
+                  "start": 11462,
+                  "end": 11490
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "throw new Error(\"missing constructor inp…",
+                  "start": 9316,
+                  "end": 9361
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "parse<Hidden>(\"{\\\"x\\\":1}\")",
+              "start": 659,
+              "end": 685,
+              "actual": "Throw",
+              "reason": "hidden fields",
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "code",
+                  "start": 12497,
+                  "end": 12501
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "jsonCode(ast<T>(), true)",
+                  "start": 12520,
+                  "end": 12544
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "   const map = ast<Map<strin",
+                  "start": 11462,
+                  "end": 11490
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "throw new Error(\"hidden fields\");",
+                  "start": 9106,
+                  "end": 9139
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "stringify<Hidden>(new Hidden(1))",
+              "start": 759,
+              "end": 791,
+              "actual": "Throw",
+              "reason": "hidden fields",
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "code",
+                  "start": 12359,
+                  "end": 12363
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "jsonCode(ast<T>(), false)",
+                  "start": 12382,
+                  "end": 12407
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "   const map = ast<Map<strin",
+                  "start": 11462,
+                  "end": 11490
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "throw new Error(\"hidden fields\");",
+                  "start": 9106,
+                  "end": 9139
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "parse<Finish>(\"{\\\"x\\\":1}\")",
+              "start": 849,
+              "end": 875,
+              "actual": "Throw",
+              "reason": "finish obligation",
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "code",
+                  "start": 12497,
+                  "end": 12501
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "jsonCode(ast<T>(), true)",
+                  "start": 12520,
+                  "end": 12544
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "   const map = ast<Map<strin",
+                  "start": 11462,
+                  "end": 11490
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "throw new Error(\"finish obligation\");",
+                  "start": 9395,
+                  "end": 9432
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "parse<BadCtor>(\"{\\\"x\\\":1}\")",
+              "start": 968,
+              "end": 995,
+              "actual": "Throw",
+              "reason": "no public construction",
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "code",
+                  "start": 12497,
+                  "end": 12501
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "jsonCode(ast<T>(), true)",
+                  "start": 12520,
+                  "end": 12544
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "   const map = ast<Map<strin",
+                  "start": 11462,
+                  "end": 11490
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "throw new Error(\"no public construction\"…",
+                  "start": 9235,
+                  "end": 9277
+                }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": [
+                "app",
+                "a.ts"
+              ],
+              "at": "stringify<BadCtor>(new BadCtor(1))",
+              "start": 1070,
+              "end": 1104,
+              "actual": "Throw",
+              "reason": "no public construction",
+              "related": [
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "code",
+                  "start": 12359,
+                  "end": 12363
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "jsonCode(ast<T>(), false)",
+                  "start": 12382,
+                  "end": 12407
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "   const map = ast<Map<strin",
+                  "start": 11462,
+                  "end": 11490
+                },
+                {
+                  "module": [
+                    "app",
+                    "json.ts"
+                  ],
+                  "at": "throw new Error(\"no public construction\"…",
+                  "start": 9235,
+                  "end": 9277
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -12,8 +12,6 @@ export class Random {
     of(list) { return list[this.below(list.length)]; }
 }
 
-const saved = "const log2 = copy(log);";
-
 // The variables that a statement can use: those that it can write, all that it can read, and those of this block.
 class Block {
     constructor(depth, loop, writes, reads) {
@@ -112,40 +110,44 @@ export class Body {
 
     write(block) { block.add(`${this.random.of(block.writes)} = make();`); }
 
-    append(block) { block.add("x.add(make());"); }
+    append(block) { block.add("x.push(make());"); }
 
     clear(block) { block.add("x.clear();"); }
 
-    remove(block) { block.add(this.random.below(2) ? "x.remove(0);" : "x.pop();"); }
+    remove(block) {
+        // The open type may contain null. In the other family every element is itself a list.
+        const last = this.copyable ? "if (x.len() > 0) x.remove(x.len() - 1);" : "x.pop();";
+        block.add(this.random.below(2) ? "x.remove(0);" : last);
+    }
 
-    replace(block) { block.add(this.random.below(2) ? "x[0] = make();" : "if (x.count > 0) x[0] = make();"); }
+    replace(block) { block.add(this.random.below(2) ? "x[0] = make();" : "if (x.len() > 0) x[0] = make();"); }
 
     give(block) {
         const name = this.random.of(block.here);
-        block.add(this.random.below(2) ? `sink<⟨T⟩>(move(${name}));` : `keep<⟨T⟩>(log, move(${name}));`);
+        block.add(this.random.below(2) ? `sink<⟨T⟩>(move(${name}));` : `keep<⟨T⟩>(move(${name}));`);
         block.forget(name);
     }
 
     optional(block, number) {
         const name = this.name();
-        const change = this.random.of([`${name} = null;`, `${name} = make();`, `if (${name} === null) note(log, 3);`, `if (flip(log)) ${name} = null; else ${name} = make();`]);
-        block.add(`let ${name}: ⟨T⟩ | null = make(); note(log, ${number}); ${change}`);
+        const change = this.random.of([`${name} = null;`, `${name} = make();`, `if (${name} === null) note(3);`, `if (flip()) ${name} = null; else ${name} = make();`]);
+        block.add(`let ${name}: ⟨T⟩ | null = make(); note(${number}); ${change}`);
     }
 
     map(block) {
-        const name = this.name(), change = this.random.of([`${name}.set(1, make());`, `${name}.clear();`, `${name}.remove(1);`, ""]);
-        block.add(`let ${name} = new Map<int32, ⟨T⟩>(); ${name}.set(1, make()); ${name}.set(2, make()); ${change}`);
+        const name = this.name(), change = this.random.of([`${name}.set(0, make());`, `${name}.clear();`, `${name}.remove(0);`, ""]);
+        block.add(`let ${name} = new Items<⟨T⟩>(); ${name}.push(make()); ${name}.push(make()); ${change}`);
     }
 
     protected(block, number) {
         const name = this.name(), form = this.random.below(4);
         block.add("try {", ...this.inner(block), "}");
-        if (form !== 3) block.add(`catch (${name}) { note(log, ${number});`, ...this.perhaps(block), "}");
-        if (form >= 2) block.add(`finally { note(log, ${number + 1});`, ...this.perhaps(block, { loop: false }), "}");
+        if (form !== 3) block.add(`catch (${name}) { note(${number});`, ...this.perhaps(block), "}");
+        if (form >= 2) block.add(`finally { note(${number + 1});`, ...this.perhaps(block, { loop: false }), "}");
     }
 
     branch(block) {
-        block.add("if (flip(log)) {", ...this.inner(block), "}");
+        block.add("if (flip()) {", ...this.inner(block), "}");
         if (this.random.below(2)) block.add("else {", ...this.inner(block), "}");
     }
 
@@ -171,10 +173,10 @@ export class Body {
 
     ask(block, number) {
         const on = this.random.of(block.reads);
-        if (!this.copyable) return block.add(`if (${on}.count > 0) probe<⟨T⟩>(log, ${on}[0]);`);
+        if (!this.copyable) return block.add(`if (${on}.len() > 0) probe<⟨T⟩>(${on}[0]);`);
         const id = this.random.below(2) === 1, without = { without: on };
-        const yes = [id ? `note(log, ${on}.id);` : "note(log, 44);", ...this.perhaps(block, without)];
-        const no = this.random.below(2) ? this.inner(block, without) : id ? [`note(log, ${number});`] : [];
+        const yes = [id ? `note(${on}.id);` : "note(44);", ...this.perhaps(block, without)];
+        const no = this.random.below(2) ? this.inner(block, without) : id ? [`note(${number});`] : [];
         block.add({ test: id ? "id" : "bad", on, yes, no });
     }
 
@@ -184,33 +186,41 @@ export class Body {
         const [arg, value] = way === 0 ? ["⟨U⟩", "make()"] : !this.copyable ? ["⟨T⟩", "[make()]"]
             : way === 1 ? ["(⟨T⟩ | null)", "make()"] : ["Box<⟨T⟩>", "new Box<⟨T⟩>(make())"];
         const type = way === 0 ? "⟨T⟩" : this.copyable ? arg : `${arg}[]`;
-        if (this.kind !== "plain") return this.handOver(block, name, { call: callee, arg }, type, value);
-        if (way === 0) block.add("note(log, ", { call: callee, arg }, "(log, x, make));");
-        else block.add(`let ${name}: ${type}[] = [${value}]; note(log, `, { call: callee, arg }, `(log, ${name}, () => ${value}));`);
+        if (this.kind !== "plain") return this.handOver(block, name, { call: callee, arg }, type, value, way);
+        if (way === 0) block.add("note(", { call: callee, arg }, "(x, make));");
+        else block.add(`let ${name}: ${type}[] = [${value}]; note(`, { call: callee, arg }, `(${name}, (): origins<${type}, never> => ${value}));`);
     }
 
     // The same for a task or a sequence, which owns its inputs.
-    handOver(block, name, callee, type, value) {
-        const made = this.name(), maker = this.name(), inputs = `(copy(log), [${value}], move(${maker}))`;
-        block.add(`{ const ${made} = copy(mk); const ${maker} = new Shared<Maker<${type}>>(new Maker<${type}>(`
-            + `move((): ${type} => ${value.replace("make()", `${made}.value.f()`)}))); `);
+    handOver(block, name, callee, type, value, way) {
+        const made = this.name(), maker = this.name(), inputs = `([${value}], move(${maker}))`;
+        const owner = `new Owner<MakerView<${type}>>`;
+        if (this.fixture.handles) {
+            const invoke = `produce<⟨T⟩>(${made})`;
+            const body = `move((): origins<${type}, never> => ${value.replace("make()", invoke)})`;
+            block.add(`{ const ${made} = mk.clone(); const ${maker} = ${owner}(new MakerView<${type}>(${body}));`);
+        } else {
+            const adapter = !this.copyable ? "ListMaker" : way === 1 ? "OptionalMaker" : "BoxMaker";
+            const inner = "mk.share().fresh()";
+            const producer = way === 0 ? inner : `new ${adapter}<⟨T⟩>(${inner})`;
+            block.add(`{ const ${maker} = ${owner}(${producer});`);
+        }
         if (this.kind === "sequence") {
-            const use = this.random.of(["if (flip(log)) break;", "", `yield ${name};`, "break;"]);
-            block.add(`for (const ${name} of `, callee, `${inputs}) { note(log, ${name}); ${use} } }`);
-        } else if (this.random.below(4)) block.add(`const ${name} = await `, callee, `${inputs}; note(log, ${name}); }`);
+            const use = this.random.of(["if (flip()) break;", "", `yield ${name};`, "break;"]);
+            block.add(`for (const ${name} of `, callee, `${inputs}) { note(${name}); ${use} } }`);
+        } else if (this.random.below(4)) block.add(`const ${name} = await `, callee, `${inputs}; note(${name}); }`);
         else block.add(`const ${name} = `, callee, `${inputs}; ${this.random.of(["await none();", "", "await none(); await none();"])}${this.fixture.await(name)} }`);
     }
 
     closures(block, number) {
-        const name = this.name(), read = block.reads.length > 0 ? `look<⟨T⟩>(log, ${this.random.of(block.reads)});` : "";
-        const text = `const ${name} = (): void => { ${read} const inner = make(); const deep = (): void => { const more = make(); note(log, ${number}); }; deep(); }; ${name}();`;
+        const name = this.name(), read = block.reads.length > 0 ? `look<⟨T⟩>(${this.random.of(block.reads)});` : "";
+        const text = `const ${name} = (): void => { ${read} const inner = make(); const deep = (): void => { const more = make(); note(${number}); }; deep(); }; ${name}();`;
         block.add(this.kind === "plain" ? text : `{ ${text} }`);
     }
 
     closure(block) {
         const value = this.name(), name = this.name();
-        block.add(`const ${value} = make(); const ${name} = move((): void => { look<⟨T⟩>(log2, ${value}); });`);
-        if (!block.parts.includes(saved)) block.parts.unshift(saved);
+        block.add(`const ${value} = make(); const ${name} = move((): void => { look<⟨T⟩>(${value}); });`);
     }
 
     pattern(block) {
@@ -221,17 +231,17 @@ export class Body {
 
     box(block) {
         const name = this.name();
-        block.add(this.random.of([`let ${name} = new Box<⟨T⟩>(make()); ${name}.v = make();`, `const ${name} = new Shared<Box<⟨T⟩>>(new Box<⟨T⟩>(make()));`,
+        block.add(this.random.of([`let ${name} = new Box<⟨T⟩>(make()); ${name}.v = make();`, `const ${name} = new Owner<Box<⟨T⟩>>(new Box<⟨T⟩>(make()));`,
             `let ${name} = new Cell<⟨T⟩>(make()); ${name}.v = make();`]));
     }
 
     later(block) {
-        const leave = this.kind === "sequence" ? "if (flip(log)) return;" : "if (flip(log)) return 3;";
+        const leave = this.kind === "sequence" ? "if (flip()) return;" : "if (flip()) return 3;";
         const use = this.random.of(["break;", "", leave, "continue;"]), name = this.name();
         const started = this.fixture.boundary && this.kind !== "async"
             ? `const ${name} = started(parts<⟨T⟩>(make()));`
             : `const ${name} = later<⟨T⟩>(make());${this.fixture.await(name)}`;
-        block.add(this.random.of([started, `for (const one of parts<⟨T⟩>(make())) { note(log, one); ${use} }`]));
+        block.add(this.random.of([started, `for (const one of parts<⟨T⟩>(make())) { note(one); ${use} }`]));
     }
 
     exchange(block) {
@@ -241,8 +251,8 @@ export class Body {
 
     other(block, number) {
         const suspends = this.kind !== "plain" && this.random.below(3) > 0;
-        if (!suspends) block.add(`note(log, ${number});`);
+        if (!suspends) block.add(`note(${number});`);
         else if (this.kind === "sequence") block.add(`yield ${number};`);
-        else block.add(this.random.below(4) ? "await none();" : "try { await fails(flip(log)); } catch (e) { note(log, 21); }");
+        else block.add(this.random.below(4) ? "await none();" : "try { await fails(flip()); } catch (e) { note(21); }");
     }
 }

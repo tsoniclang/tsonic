@@ -3,9 +3,9 @@ import { before, test } from "node:test";
 import { build, compileChecker } from "./bodies.mjs";
 
 const most = 0xffff_ffff, text = " ".repeat(20000);
-const int = 0, task = 1, handle = 2, resource = 3, ticket = 4, mutex = 5, guard = 6, callable = 7, view = 8, holder = 9, borrower = 10, kept = 11;
-const kinds = [["nothing"], ["release", "unreliable"], ["nothing", "tied"], ["release"], ["finish"], ["plain"], ["release", "guard"],
-    ["release", "conceals"], ["plain", "tied", [int, "read"]], ["plain", "", [resource, "owned"], [resource, "owned"]], ["release", "conceals", [int, "read"]], ["release", "kept"]];
+const int = 0, task = 1, handle = 2, resource = 3, ticket = 4, callable = 5, view = 6, holder = 7, borrower = 8;
+const kinds = [["nothing"], ["release", "unreliable"], ["nothing", "tied"], ["release"], ["finish"],
+    ["release", "conceals"], ["plain", "tied", [int, "read"]], ["plain", "", [resource, "owned"], [resource, "owned"]], ["release", "conceals", [int, "read"]]];
 let client, types, effects;
 before(async () => {
     client = await compileChecker();
@@ -86,7 +86,7 @@ test("the end of one value between two suspensions leaves the others alive", () 
 
 test("an owner that has lost a part cannot reach a suspension", () => {
     const body = { slots: [input(holder), temporary(resource), temporary(task)], operations: [move(1, [0, 0]), call([1]), call([], 2), wait(2)] };
-    assert.deepEqual(check(body), ["MOVE02 3 t180", "MOVE02 4 t180"]);
+    assert.deepEqual(check(body), [`MOVE02 3 t${holder * 20}`, `MOVE02 4 t${holder * 20}`]);
 });
 
 test("a use after two suspensions gives both, and a join has those of both arms", () => {
@@ -135,22 +135,6 @@ test("a pending argument can wait while its whole backing stays in the frame", (
         operations: [lend(1, [0, "*"]), { kind: "close", to: 2, captures: [[1, [0, "*"]]], closure: 0 },
             lend(3, 2), call([], 4), wait(4), call([3])] };
     assert.deepEqual(check(captured), ["SUSPEND03 4 1", "SUSPEND03 4 2"]);
-});
-
-// using g = m.lock(); and what comes then.
-const locked = (slots, ...rest) => ({ slots: [local(mutex), temporary(mutex), loan(mutex), temporary(guard), local(guard), ...slots],
-    operations: [call([], 1), write(0, 1), { kind: "lend", to: 2, from: 0, access: "read" }, { kind: "lock", to: 3, inputs: [2] }, write(4, 3), ...rest] });
-
-test("a guard cannot live across a suspension, and its mutex cannot change", () => {
-    assert.deepEqual(check(locked([]), ""), []);
-    assert.deepEqual(check(locked([temporary(task)], call([], 5), wait(5))), ["SUSPEND03 6 s4"]);
-    assert.deepEqual(check(locked([temporary(mutex)], call([], 5), write(0, 5)), ""), ["LOAN02 6 s4"]);
-    assert.deepEqual(check(locked([temporary(mutex)], move(5, 0), call([5])), ""), ["LOAN02 5 s4"]);
-});
-
-test("the same lock cannot be taken twice", () => {
-    const again = locked([loan(mutex), temporary(guard), local(guard)], { kind: "lend", to: 5, from: 0, access: "read" }, { kind: "lock", to: 6, inputs: [5] }, write(7, 6));
-    assert.deepEqual(check(again, ""), ["LOCK02 s7 s4"]);
 });
 
 test("closing loses a value that has to be finished", () => {
@@ -236,12 +220,6 @@ test("the error of a release waits for the finalizer around it", () => {
     // Success and failure both enter the finalizer, each with its own reason.
     const waits = count(client.waitCount(answer, at), i => client.waitOperation(answer, at, i) + " " + client.waitWay(answer, at, i));
     assert.deepEqual(waits.sort(), ["1 released", "2 completed"]);
-});
-
-test("shared storage cannot have a value that has to be finished", () => {
-    const body = (type, storage) => ({ slots: [temporary(type), temporary(storage)], operations: [call([], 0), { kind: "share", to: 1, inputs: [0] }] });
-    assert.deepEqual(check(body(resource, resource), ""), []);
-    assert.deepEqual(check(body(ticket, kept), ""), ["FINISH02 1 f"]);
 });
 
 // The bodies, and those that must be able to run in any thread, each asked for at 10,100.

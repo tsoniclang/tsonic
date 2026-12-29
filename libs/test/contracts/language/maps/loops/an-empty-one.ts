@@ -1,0 +1,2 @@
+import { Map } from "common:collections";
+export function run(): int32 { let ages = new Map<string, int32>(); for (const entry of ages) return entry.value; ages.set("a", 1); ages.clear(); for (const entry of ages) return entry.value; return 9; }

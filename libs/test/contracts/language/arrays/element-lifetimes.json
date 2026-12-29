@@ -1,0 +1,185 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a part of a list literal copies its elements or moves them",
+      "cases": [
+        {
+          "name": "list-part-copy-move",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "events",
+              "gives": [],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "moved",
+              "gives": 5,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "events",
+              "gives": [
+                9,
+                4,
+                3,
+                5,
+                2,
+                1
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "copied",
+              "gives": 272
+            },
+            {
+              "call": "bytes",
+              "gives": "2345645123"
+            },
+            {
+              "call": "inserted",
+              "with": [
+                1
+              ],
+              "gives": 3,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "events",
+              "gives": [
+                9,
+                2,
+                3,
+                1
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "inserted",
+              "with": [
+                3
+              ],
+              "throws": "The index is out of range",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "events",
+              "gives": [
+                3,
+                2,
+                1
+              ],
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "replaced",
+              "with": [
+                "banana",
+                "$1"
+              ],
+              "gives": "b$1n$1n$1b$&n$&n$&b-n-n-"
+            },
+            {
+              "call": "events",
+              "gives": [],
+              "evaluation": "CONST03"
+            }
+          ],
+          "boundary": true
+        }
+      ]
+    },
+    {
+      "rule": "an entry that is missing is not one with an empty value",
+      "cases": [
+        {
+          "name": "map-missing-entry",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "found",
+              "with": [
+                "empty"
+              ],
+              "gives": "empty",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "found",
+              "with": [
+                "text"
+              ],
+              "gives": "a",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "found",
+              "with": [
+                "none"
+              ],
+              "gives": "missing",
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An operation that releases elements needs their hooks in the module of the call, even when the collection is borrowed.",
+      "cases": [
+        {
+          "name": "cleared-map",
+          "library": true,
+          "boundary": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": [
+                1,
+                2
+              ],
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "cleared-other-module",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "item",
+              "logical": "item.ts",
+              "path": "src/item.ts"
+            }
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 65,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

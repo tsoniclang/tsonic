@@ -13,7 +13,7 @@ import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId, Faulty, ResourceCall, type TypedExpression } from "../rows/expressions.js";
 import { faulty } from "../places/findings.js";
-import { Grant } from "../places/transfers.js";
+import { Grant, writableInput } from "../places/transfers.js";
 
 // Whether `to` is a slice of the elements that an array or a list of the type `from` has.
 export function covers(types: Types, to: TypeId, from: TypeId): boolean {
@@ -31,6 +31,18 @@ function sourceOf(rows: TypedRows, id: ExpressionId, parts: mut<IdList<TypedExpr
         parts.append(at);
         at = rows.argument(part.first, 0);
     }
+}
+
+// Before ranking, inspect the place that viewed would ask to change. Do not make the loan.
+export function writableArgument(context: Context, rows: TypedRows, id: ExpressionId, to: TypeId): boolean {
+    const value = rows.expressions.at(id);
+    const types = context.headers.types();
+    if (types.kind(to).same(kindSlice) && (value.type.same(to) || covers(types, to, value.type))) {
+        let parts = new IdList<TypedExpression>();
+        const source = rows.expressions.at(sourceOf(rows, id, parts));
+        return writableInput(context, rows, source, source.type);
+    }
+    return writableInput(context, rows, value, to);
 }
 
 // The same part or the same halves of another source, as something that can change.
@@ -92,9 +104,9 @@ export function inside(context: Context, rows: TypedRows, node: NodeId, inputs: 
     for (let position: uint32 = 1; position < inputs.count(); position += 1) {
         const id = inputs.at(position);
         const value = rows.known.constant(rows.expressions, id);
-        if (!is<Scalar>(value) || value.bits.low <= size) continue;
+        if (!is<Scalar>(value) || value.bits.word3 <= size) continue;
         const site: TypedExpression = rows.expressions.at(id);
-        reports.report(Finding.difference(issueINDEX01, syntax.span(site.node), syntax.span(node), size, value.bits.low));
+        reports.report(Finding.difference(issueINDEX01, syntax.span(site.node), syntax.span(node), size, value.bits.word3));
         return false;
     }
     return true;

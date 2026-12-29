@@ -10,6 +10,6 @@ const scale = power(3);
 export function read(): uint32 {
     const total = sum(3);
     const result = new uint8[total + scale]();
-    return length<scale>() + result.slice(0).count;
+    return length<scale>() + result.slice(0).len();
 }
 export function ordinary(n: int32): int32 { return sum(n) + scale; }

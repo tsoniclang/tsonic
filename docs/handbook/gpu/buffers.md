@@ -55,7 +55,7 @@ export function histogram(
 }
 ```
 
-The operations `add`, `subtract`, `min`, `max`, `and`, `or`, `xor`, `exchange` and `compareExchange` perform an indivisible update and return the previous value. Choose the element type before allocating the buffer.
+The operations `add`, `subtract`, `min`, `max`, `and`, `or`, `xor`, `swap` and `compareExchange` perform an indivisible update and return the previous value. Choose the element type before allocating the buffer.
 
 | Element type | Atomic operations | Required features |
 | --- | --- | --- |

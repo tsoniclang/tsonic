@@ -1,10 +1,10 @@
 import type { Types } from "../formation/formation.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
-import { kindArray, kindAbsence, kindBoolean, kindIndex, kindNever, kindNominal, kindPosition, kindRecord, kindShared, kindString, kindUnion,
-    kindVariable, kindVoid, kindWeak, kindEntry, kindRegExp, kindUnknown } from "../domains/domains.js";
+import { kindChar, kindArray, kindAbsence, kindBoolean, kindNever, kindNominal, kindRecord, kindString, kindUnion, kindVariable,
+    kindVoid } from "../domains/domains.js";
 import { PlainCapability, plainStorage, type TransferCapability, copyable, implicitlyCopyable } from "../../names/declarations/standard.js";
 import { type TypeId, type TypeRow } from "../rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -14,7 +14,6 @@ export class CopyRequirement implements ImplicitlyCopyable {
     readonly grant: TransferCapability;
 
     constructor(grant: TransferCapability) {
-        if (grant.moveOnly()) throw new Error("Expected copy capability");
         this.grant = grant;
     }
 }
@@ -23,11 +22,22 @@ export const explicitCopy = new CopyRequirement(copyable);
 export const implicitCopy = new CopyRequirement(implicitlyCopyable);
 
 export function grantsTransfer(offered: TransferCapability | null, required: TransferCapability): boolean {
-    return offered !== null && (required.moveOnly() || offered.implicit() || offered.same(required));
+    return offered !== null && (offered.implicit() || offered.same(required));
+}
+
+// A checked loss of guarantees changes the allowed uses, preserving the original supplier.
+export function contractConversion(types: Types, expected: TypeId, actual: TypeId): boolean {
+    if (expected.same(actual) || !types.baseType(expected).same(types.baseType(actual))) return false;
+    const wanted = types.at(expected).contract;
+    const given = types.at(actual).contract;
+    if (given !== null && given.once && (wanted === null || !wanted.once)) return false;
+    return wanted === null || ((!wanted.sends || (given !== null && given.sends))
+        && (!wanted.shares || (given !== null && given.shares)));
 }
 
 export function accepts(types: Types, expected: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
     if (expected.position === actual.position || types.kind(actual).same(kindNever)) return true;
+    if (contractConversion(types, expected, actual)) return true;
     if (!types.kind(expected).same(kindUnion)) return false;
     const total = types.alternativeCount(expected);
     const union = types.kind(actual).same(kindUnion);
@@ -63,9 +73,7 @@ export function offersCopy(types: Types, type: TypeId, requirement: CopyRequirem
         const offered = variable === null ? types.nominalCapability(type) : types.bounds.transferBound(variable.declaration, variable.position);
         return grantsTransfer(offered, requirement.grant);
     }
-    if (kind.same(kindShared) || kind.same(kindWeak)) return !requirement.grant.implicit();
-    return kind.numeric() || kind.same(kindIndex) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindPosition) || kind.same(kindEntry)
-        || kind.same(kindRegExp) || kind.same(kindUnknown)
+    return kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString)
         || kind.same(kindAbsence) || kind.same(kindNever);
 }
 
@@ -108,6 +116,11 @@ function components(types: Types, type: TypeId, requirement: CopyRequirement | P
         const count: uint32 = array ? 1 : union ? types.alternativeCount(part) : types.argumentCount(part);
         if (!reports.admitWork(chargeRelation, count, site)) return false;
         for (let end = count; end > 0; end -= 1) {
+            if (kind.same(kindRecord)) {
+                const access = types.fieldAccess(part, end - 1);
+                if (access.mutable() || (!access.owned() && is<PlainCapability>(requirement))) return false;
+                if (!access.owned()) continue;
+            }
             const next = union ? types.alternative(part, end - 1) : types.argument(part, end - 1);
             pending.append(next);
         }

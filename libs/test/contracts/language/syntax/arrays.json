@@ -1,0 +1,19 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a literal is an operand",
+      "cases": [
+        {
+          "name": "read-directly",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    }
+  ]
+}

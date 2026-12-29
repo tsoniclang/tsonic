@@ -46,7 +46,7 @@ Each owner is the page of that name. The case IDs name rows of [Required observa
 | 1 | Classes are values by default | Ownership | B01 |
 | 2 | `@reference` identity; `new` for both | Ownership | B01, A06 |
 | 3 | No silent duplication or transfer of a nonimplicit owner | Ownership | B01, D02 |
-| 4 | Movable, Copyable, ImplicitlyCopyable | Ownership | B01, D01 |
+| 4 | Moves, Clone, Copy | Ownership | B01, D01 |
 | 5 | Ordinary parameters borrow for reading | Ownership | D01 |
 | 6 | Exclusive `mut<T>`, ordinary call notation | Ownership | D01, D04 |
 | 7 | Explicit `move` into owned access | Ownership | D02, E01 |
@@ -55,7 +55,7 @@ Each owner is the page of that name. The case IDs name rows of [Required observa
 | 10 | Same const rule for identity | Ownership | D01 |
 | 11 | No `var` | Language | A06 |
 | 12 | Identity defaults to a single owner | Ownership | B01, D02 |
-| 13 | Explicit `Shared<T>` ownership | Resources | E04 |
+| 13 | Explicit `Rc<T>` and `Arc<T>` ownership | Resources | E04 |
 | 14 | Read-only sharing; data-owned guard | Resources | E05 |
 | 15 | Borrowed result | Ownership | D03 |
 | 16 | Multiple possible origins all stay valid | Ownership | D03 |

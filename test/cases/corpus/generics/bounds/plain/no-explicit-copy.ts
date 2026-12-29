@@ -1,1 +1,1 @@
-function clone<T extends Plain>(value:T):T{return copy(value);}export function main(): void {}
+function duplicate<T extends Plain>(value:T):T{return value.clone();}export function main(): void {}

@@ -6,13 +6,8 @@
       { "name": "extent-nested", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
       { "name": "extent-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] },
       { "name": "extent-group", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
-      { "name": "extent-skip", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
       { "name": "member-both", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
-      { "name": "fitted-first", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
-      {
-        "name": "extent-fault", "library": true,
-        "refused": [{ "code": "CONST04", "at": "w === 0 ? 2 : checked(w - 2)", "start": 73, "end": 101, "actual": "Overflow", "reason": "The result does not fit the type", "related": [{ "at": "w - 2", "start": 95, "end": 100 }] }]
-      }
+      { "name": "fitted-first", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] }
     ]
   }]
 }

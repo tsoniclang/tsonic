@@ -1,1 +1,0 @@
-export function f(): Shared<int32[]> { const list: int32[] = [1]; const all = new Shared<int32[]>(move(list)); return all; }

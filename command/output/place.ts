@@ -16,7 +16,8 @@ export function placeIn(text: string, offset: uint32): Place {
     let column: uint32 = 0;
     let units: uint32 = 0;
     let last: uint32 = 0;
-    for (const code of text) {
+    for (const character of text) {
+        const code = character.code;
         // The two characters of one end of a line are not taken apart.
         const second = last === 13 && code === 10;
         if (last === 10 || (last === 13 && !second) || last === 0x2028 || last === 0x2029) {

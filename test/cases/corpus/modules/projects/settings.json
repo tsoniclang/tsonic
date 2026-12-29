@@ -7,51 +7,52 @@
           "name": "two-modules", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }, { "instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts" }],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]], "ambient": { "app": ["g", "h"] },
-          "refused": [{ "code": "LINK02", "at": "now", "start": 36, "end": 39, "related": [{ "module": ["app", "tsonic.json"], "at": "\"h\"", "start": 5, "end": 8 }] }]
+          "refused": [{ "code": "LINK02", "at": "now", "start": 74, "end": 77, "related": [{ "module": ["app", "tsonic.json"], "at": "\"h\"", "start": 5, "end": 8 }] }]
         },
-        {
+          {
           "name": "two-modules-not-used", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }, { "instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts" }],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]], "ambient": { "app": ["g", "h"] }, "accepted": true
         },
-        {
+          {
           "name": "two-modules-as-a-type", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }, { "instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts" }],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]], "ambient": { "app": ["g", "h"] },
           "refused": [{ "code": "LINK02", "at": "Id", "start": 21, "end": 23, "related": [{ "module": ["app", "tsonic.json"], "at": "\"h\"", "start": 5, "end": 8 }] }]
         },
-        {
+          {
           "name": "type-in-one-value-in-the-other", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }, { "instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts" }],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]], "ambient": { "app": ["g", "h"] },
-          "refused": [{ "code": "LINK02", "at": "Id", "start": 36, "end": 38, "related": [{ "module": ["app", "tsonic.json"], "at": "\"h\"", "start": 5, "end": 8 }] }]
+          "refused": [{ "code": "LINK02", "at": "Id", "start": 74, "end": 76, "related": [{ "module": ["app", "tsonic.json"], "at": "\"h\"", "start": 5, "end": 8 }] }]
         },
-        {
+          {
           "name": "import-settles-it", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }, { "instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts" }],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]], "ambient": { "app": ["g", "h"] }, "accepted": true,
           "calls": [{ "call": "f", "gives": 2 }]
         },
-        {
+          {
           "name": "same-declaration", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }, { "instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts" }],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]], "ambient": { "app": ["g", "h"] }, "accepted": true
         },
-        {
+          {
           "name": "same-class-as-a-type", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }, { "instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts" }],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]], "ambient": { "app": ["g", "h"] }, "accepted": true
         },
-        {
+          {
           "name": "other-declaration-passed-on", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }, { "instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts" }],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]]], "ambient": { "app": ["g", "h"] },
-          "refused": [{ "code": "LINK02", "at": "now", "start": 36, "end": 39, "related": [{ "module": ["app", "tsonic.json"], "at": "\"h\"", "start": 5, "end": 8 }] }]
+          "refused": [{ "code": "LINK02", "at": "now", "start": 74, "end": 77, "related": [{ "module": ["app", "tsonic.json"], "at": "\"h\"", "start": 5, "end": 8 }] }]
         },
-        {
+          {
           "name": "listed-twice", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
-          "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g", "g"] }, "accepted": true
+          "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g", "g"] },
+          "refused": [{ "code": "LINK07", "module": ["app", "tsonic.json"], "at": "\"g\"", "start": 5, "end": 8 }]
         }
       ]
     },
@@ -59,61 +60,42 @@
       "rule": "the list is checked in the settings",
       "cases": [
         {
+          "name": "automatic-import-from-settings", "library": true, "ambient": {"app": ["lang:defaults", "lang:comptime"]}, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [4], "gives": 5}]
+        },
+        {
           "name": "missing-module", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }], "maps": [],
           "ambient": { "app": ["g"] },
           "refused": [{ "code": "LINK07", "module": ["app", "tsonic.json"], "at": "\"g\"", "start": 1, "end": 4 }]
         },
-        {
+          {
           "name": "missing-module-and-its-names", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }], "maps": [],
           "ambient": { "app": ["g"] },
           "refused": [{ "code": "LINK07", "module": ["app", "tsonic.json"], "at": "\"g\"", "start": 1, "end": 4 }]
         },
-        {
+          {
           "name": "path", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }], "maps": [],
           "ambient": { "app": ["./g"] },
           "refused": [{ "code": "LINK07", "module": ["app", "tsonic.json"], "at": "\"./g\"", "start": 1, "end": 6 }]
         },
-        {
-          "name": "name-of-the-language", "library": true,
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
-          "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] },
-          "refused": [{ "code": "LINK02", "module": ["app", "tsonic.json"], "at": "\"g\"", "start": 1, "end": 4, "related": [{ "module": ["lib", "g"], "at": "Map", "start": 13, "end": 16 }] }]
-        },
-        {
-          "name": "two-names-of-the-language", "library": true,
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
-          "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] },
-          "refused": [{ "code": "LINK02", "module": ["app", "tsonic.json"], "at": "\"g\"", "start": 1, "end": 4, "related": [{ "module": ["lib", "g"], "at": "Map", "start": 13, "end": 16 }] }, { "code": "LINK02", "module": ["app", "tsonic.json"], "at": "\"g\"", "start": 1, "end": 4, "related": [{ "module": ["lib", "g"], "at": "Task", "start": 50, "end": 54 }] }]
-        },
-        {
+          {
           "name": "name-of-the-language-not-exported", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
+          {
           "name": "language-passed-on", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
           "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": true
         },
-        {
-          "name": "other-language-name-passed-on", "library": true,
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
-          "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] },
-          "refused": [{ "code": "LINK02", "module": ["app", "tsonic.json"], "at": "\"g\"", "start": 1, "end": 4, "related": [{ "module": ["lib", "g"], "at": "int32", "start": 18, "end": 23 }] }]
-        },
-        {
+          {
           "name": "finding-in-the-module", "library": true,
           "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }, { "instance": "lib", "module": "h", "logical": "h.ts", "path": "lib/h.ts" }],
           "maps": [["app", "g", ["lib", "g"]], ["app", "h", ["lib", "h"]], ["lib", "h", ["lib", "h"]]], "ambient": { "app": ["g"] },
           "refused": [{ "code": "LINK03", "module": ["lib", "g"], "at": "now", "start": 9, "end": 12 }]
-        },
-        {
-          "name": "an-unexported-map-does-not-hide-the-language-map", "library": true,
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }, { "instance": "lib", "module": "g", "logical": "g.ts", "path": "lib/g.ts" }],
-          "maps": [["app", "g", ["lib", "g"]]], "ambient": { "app": ["g"] }, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }]
         }
       ]
     }

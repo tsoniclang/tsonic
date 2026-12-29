@@ -1,1 +1,1 @@
-class File implements Copyable{}function bad(owner:File):void{move(copy(owner));}export function main(): void {}
+class File implements Clone{}function bad(owner:File):void{move(owner.clone());}export function main(): void {}

@@ -1,0 +1,54 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a compound assignment saves its index and an Index has the same extent",
+      "cases": [
+        {
+          "name": "arrays",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 101
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 31
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 41
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": -1
+            },
+            {
+              "call": "run",
+              "with": [
+                4294967295
+              ],
+              "gives": -1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

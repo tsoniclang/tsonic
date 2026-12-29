@@ -1,0 +1,72 @@
+{
+  "rules": [
+    {
+      "rule": "a function that lives across an await",
+      "cases": [
+        {
+          "name": "function-across-await-1",
+          "library": true,
+          "accepted": true,
+          "calls": [{"call": "f", "with": [8], "gives": 9, "evaluation": "CONST03"}]
+        },
+        {"name": "function-across-await-2", "library": true, "accepted": ["f"]},
+        {
+          "name": "function-across-await-3",
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "function-across-await-4",
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "function-across-await-5",
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "known-external-1",
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "known-external-2",
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "library": true,
+          "accepted": true
+        },
+        {"name": "function-across-await-6", "library": true, "accepted": true}
+      ]
+    },
+    {
+      "rule": "a loan that came inside of an input",
+      "cases": [
+        {
+          "name": "loan-inside-input-1",
+          "library": true,
+          "refused": [{"code": "ORIGIN02", "at": "v: owned<V>", "start": 185, "end": 196, "related": [{"at": "await w()", "start": 249, "end": 258}]}]
+        },
+        {
+          "name": "loan-inside-input-2",
+          "library": true,
+          "refused": [{"code": "ORIGIN02", "at": "d: owned<V>", "start": 235, "end": 246, "related": [{"at": "await w()", "start": 288, "end": 297}]}]
+        }
+      ]
+    },
+    {
+      "rule": "the start of a sequence",
+      "cases": [
+        {
+          "name": "lazy-sequence-start", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [1, 2, 3], "evaluation": "CONST03"}]
+        },
+        {"name": "sequence-start-1", "library": true, "accepted": ["f"]}
+      ]
+    }
+  ]
+}

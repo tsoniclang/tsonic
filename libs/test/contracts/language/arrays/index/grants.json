@@ -1,0 +1,124 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "folded distinct constants and shared dynamic reads are accepted",
+      "cases": [
+        {
+          "name": "folded-distinct-constants-shared-dynamic-2",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "aliasing constants, dynamic indices and Index values are rejected as ACCESS03",
+      "cases": [
+        {
+          "name": "aliasing-constants-dynamic-indices-index-values-1",
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "values[1+1]",
+              "start": 230,
+              "end": 241,
+              "related": [
+                {
+                  "at": "values[2]",
+                  "start": 220,
+                  "end": 229
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "aliasing-constants-dynamic-indices-index-values-2",
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "values)",
+              "start": 245,
+              "end": 252,
+              "related": [
+                {
+                  "at": "values[index]",
+                  "start": 220,
+                  "end": 233
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "aliasing-constants-dynamic-indices-index-values-3",
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "values[index]",
+              "start": 230,
+              "end": 243,
+              "related": [
+                {
+                  "at": "values[2]",
+                  "start": 220,
+                  "end": 229
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "aliasing-constants-dynamic-indices-index-values-4",
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "values)",
+              "start": 241,
+              "end": 248,
+              "related": [
+                {
+                  "at": "values[2]",
+                  "start": 220,
+                  "end": 229
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "aliasing-constants-dynamic-indices-index-values-5",
+          "accepted": true
+        },
+        {
+          "name": "aliasing-constants-dynamic-indices-index-values-6",
+          "accepted": true
+        },
+        {
+          "name": "two-readers-may-share-an-index",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 33
+            },
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 11
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

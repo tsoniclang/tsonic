@@ -1,0 +1,420 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A pattern is a value of the language",
+      "cases": [
+        {
+          "name": "made-from-texts",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "without-a-text",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "new RegExp()",
+              "start": 99,
+              "end": 111,
+              "related": [
+                {
+                  "at": "RegExp",
+                  "start": 103,
+                  "end": 109
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "with-type-arguments",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "RegExp<int32>",
+              "start": 103,
+              "end": 116,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "copied-by-itself",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a"
+              ],
+              "gives": true,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "b"
+              ],
+              "gives": false,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "a-constant-of-the-module",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "a-field-and-a-value-of-a-map",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "not-compared",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "r",
+              "start": 110,
+              "end": 111,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "no-key",
+          "library": true,
+          "refused": [
+            {
+              "at": "RegExp",
+              "start": 140,
+              "end": 146,
+              "related": [
+                {
+                  "at": "Map",
+                  "start": 136,
+                  "end": 139
+                }
+              ],
+              "formerCode": "MAP01"
+            }
+          ]
+        },
+        {
+          "name": "no-such-member",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "source",
+              "start": 111,
+              "end": 117,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "not-run-while-building",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "x",
+              "start": 48,
+              "end": 49,
+              "related": [
+                {
+                  "at": "/a/.test(\"a\")",
+                  "start": 52,
+                  "end": 65
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "not-made-while-building",
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "x",
+              "start": 56,
+              "end": 57,
+              "related": [
+                {
+                  "at": "new RegExp(\"a\")",
+                  "start": 60,
+                  "end": 75
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "on-another-thread",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A match keeps what it needs",
+      "cases": [
+        {
+          "name": "its-members",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "groups-by-number-and-name",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "groups-by-variables",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "the-places-of-a-group",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "a-group-by-a-truth-value",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "true",
+              "start": 182,
+              "end": 186,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "is-not-copied",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "m",
+              "start": 179,
+              "end": 180,
+              "related": [
+                {
+                  "at": "m",
+                  "start": 125,
+                  "end": 126
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "kept-from-a-loop",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "not-made-by-a-program",
+          "library": true,
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "Match",
+              "start": 93,
+              "end": 98,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-class-with-this-name",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "read-both-the-number-and-the-name",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a"
+              ],
+              "gives": "aa",
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                "b"
+              ],
+              "gives": "none",
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Texts take a pattern where they take a text",
+      "cases": [
+        {
+          "name": "split",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a, b"
+              ],
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "replace-by-a-text",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "replace-by-an-arrow",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "replace-by-one-of-two-arrows",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "replace-by-a-function",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "replace-by-a-function-that-fails",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "a-pattern-in-its-own-function",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "a-function-that-changes-something",
+          "library": true,
+          "refused": [
+            {
+              "code": "ARROW02",
+              "at": "(m) => { n += 1; return \"\"; }",
+              "start": 172,
+              "end": 201,
+              "related": [
+                {
+                  "at": "(m) => { n += 1; return \"\"; }",
+                  "start": 172,
+                  "end": 201
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "replace-by-a-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "5",
+              "start": 150,
+              "end": 151,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-function-with-a-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "5",
+              "start": 157,
+              "end": 158,
+              "related": [
+                {
+                  "at": "(m) => 5",
+                  "start": 150,
+                  "end": 158
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "replace-a-text",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        }
+      ]
+    }
+  ],
+  "literal": "common:pattern"
+}

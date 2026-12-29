@@ -9,5 +9,5 @@ export function first(): uint32 {
 export function last(): uint32 {
     const size = comptime(false ? bad() : twice(4));
     const bytes = new uint8[comptime(twice(4))]();
-    return bytes.slice(0).count + length<size>();
+    return bytes.slice(0).len() + length<size>();
 }

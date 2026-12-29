@@ -1,0 +1,51 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A borrowed constant survives the branch, call or suspension that chose it.",
+      "cases": [
+        {
+          "name": "borrow-an-array-and-a-pattern-in-the-loop-step",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 5,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 3,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "present-and-absent-paths",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "[1][][2][][3][][4][]"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "literal": "common:pattern"
+}

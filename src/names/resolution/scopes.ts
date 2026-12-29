@@ -1,9 +1,10 @@
+import type { SlashBinding } from "../bindings/ambient.js";
+import type { Item } from "../../source/items.js";
 import { Member } from "../../syntax/nodes/expression.js";
-import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { IdList } from "../../base/identity/list.js";
 import { Finding } from "../../diagnostics/finding.js";
-import { issueATTR01, issueATTR02, issueCONST03 } from "../../diagnostics/codes.js";
+import { issueATTR01, issueATTR02 } from "../../diagnostics/codes.js";
 import { Id } from "../../base/identity/id.js";
 import { chargeBinding } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -15,139 +16,91 @@ import { ComputedFunction, Contract, ModuleConstant, Routine } from "../../synta
 import type { SlotOperator } from "../../syntax/tokens/operators.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { missingValue } from "../modules/ambient-names.js";
+import { ambientValue, missingValue } from "../modules/ambient-names.js";
 import type { CaptureUse } from "../declarations/captures.js";
 import type { Closure } from "../bindings/closure.js";
-import { astName, referenceName } from "../declarations/ast-source.js";
 import type { CoreDeclaration } from "../declarations/core.js";
-import { type Declaration, type DeclarationId, beside, exported, nameId, spelling } from "../declarations/declaration.js";
+import { type Declaration, type DeclarationId, exported, nameId, spelling } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
-import { stateLanguage } from "../declarations/language.js";
+import { astName, stateLanguage } from "../declarations/language.js";
 import { parameters, takesRest, typeParameterCount } from "../bindings/inputs.js";
 import { Links, MissingMember } from "../modules/links.js";
 import { Declarations, type OperatorGroup } from "../bindings/members.js";
 import { Resolution } from "../modules/resolution.js";
+import { Associations } from "./class-constants.js";
 import { Resolver } from "./resolve-names.js";
-import { BinderValue, ConstantValue, DeclaredType, Family, NamespaceValue, TypeBinder, firstSource, type InputSource, type StaticInput, type TypeBinding, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
+import { ConstantValue, DeclaredType, Family, NamespaceValue, firstSource, type InputSource, type StaticInput,
+    type GraphNames, type TypeBinding, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
 import type { SourceText } from "../../platform/text.js";
 import type { UnitSource } from "../../source/project.js";
 
 export class Bindings {
-    private dependent: PairIndex;
-    private uses: IdList<Node>;
+    private graphClasses: PairIndex;
+    private providers: PairIndex;
+    private associations: Associations;
+    private pairs: PairIndex;
     private tree: Syntax;
     private declared: Declarations;
     private rows: Resolution;
     private readonly symbols: Links;
 
     constructor(syntax: owned<Syntax>, declared: owned<Declarations>, rows: owned<Resolution>, symbols: owned<Links>) {
-        this.dependent = new PairIndex();
-        this.uses = new IdList<Node>();
+        this.graphClasses = new PairIndex();
+        this.providers = new PairIndex();
+        this.associations = new Associations();
         this.tree = move(syntax);
         this.declared = move(declared);
         this.rows = move(rows);
         this.symbols = move(symbols);
+        this.pairs = new PairIndex();
+        // Exports take precedence over names that only occur within a signature.
+        for (let form = this.tree.modules; form < this.tree.formEnd(); form += 1) this.pairTypes(form, true);
+        for (let form = this.tree.modules; form < this.tree.formEnd(); form += 1) this.pairTypes(form, false);
     }
 
-    // A dependent constant has no value independent of its enclosing class application.
+    // One bijection for signatures, values and AST order. A re-export keeps the declaration that the link resolved.
+    private pairTypes(this: mut<Bindings>, form: uint32, visible: boolean): void {
+        const file = this.tree.file(form);
+        const other = this.tree.file(this.tree.inForce(form));
+        for (let word: uint32 = 0; word < file.parsed.rows.words.count(); word += 1) {
+            const own = new Id<string>(file.nameBase + word);
+            const type = visible ? this.exportedType(own) : this.localType(own);
+            if (!is<DeclaredType>(type) || !this.tree.outlined(type.site) || this.counterpart(type.owner) !== null) continue;
+            const name = other.findName(file.parsed.rows.words.key(word));
+            if (name === null) continue;
+            const target = visible ? this.exportedType(name) : this.localType(name);
+            if (!is<DeclaredType>(target)) continue;
+            if (this.pairs.insert(target.owner.position, 1, type.owner.position) === null) {
+                this.pairs.insert(type.owner.position, 0, target.owner.position);
+            }
+        }
+    }
+
+    counterpart(form: DeclarationId): DeclarationId | null {
+        const position = this.pairs.lookup(form.position, 0);
+        return position === null ? null : new Id<Declaration>(position);
+    }
+
+    // The common name fixes the package and logical module used to order two classes.
+    orderingName(id: DeclarationId): NodeId {
+        const form = this.pairs.lookup(id.position, 1);
+        return this.nameNode(form === null ? id : new Id<Declaration>(form));
+    }
+
     associated(id: DeclarationId): DeclarationId | null {
-        return this.dependent.lookup(id.position, 0) === null ? null : this.parent(id);
+        return this.associations.dependent.lookup(id.position, 0) === null ? null : this.parent(id);
     }
-
     memberAt(site: NodeId): DeclarationId | null {
-        const index = this.dependent.lookup(site.position, 1);
+        const index = this.associations.dependent.lookup(site.position, 1);
         return index === null ? null : this.declarationAt(index);
     }
-
-    // Intern a selected path from its constant and successive field names. Only the final selection is a demand.
     memberSite(node: NodeId): NodeId | null {
-        const position = this.dependent.lookup(node.position, 2);
+        const position = this.associations.dependent.lookup(node.position, 2);
         return position === null ? null : new Id<Node>(position);
     }
-
-    private selection(this: mut<Bindings>, paths: mut<PairIndex>, root: DeclarationId, use: NodeId): void {
-        let site = use;
-        let identity = this.definition(root).position;
-        while (site.position !== 0) {
-            const parent = new Id<Node>(site.position - 1);
-            const data = this.tree.production(parent);
-            if (!is<Member>(data) || !data.receiver.of(parent).same(site)) break;
-            const key = nameId(this.tree, data.name.of(parent));
-            identity = paths.insert(identity, key.position, parent.position) ?? parent.position;
-            site = parent;
-        }
-        this.uses.append(site);
-        this.dependent.insert(site.position, 1, root.position);
-        this.dependent.insert(site.position, 2, identity);
-    }
-
-    memberUses(): borrow<IdList<Node>> { return this.uses; }
-
-    hasAssociated(): boolean { return this.dependent.count() !== 0; }
-
-    // Index the uses first. Forward references and chains then take one visit per edge.
-    associate(this: mut<Bindings>, reports: mut<Reports>): boolean {
-        let candidates = false;
-        for (let i: uint32 = 0; i < this.count(); i += 1) {
-            const id = this.declarationAt(i);
-            if (!is<ModuleConstant>(this.tree.production(this.definition(id)))) continue;
-            const parent = this.parent(id);
-            if (parent !== null && this.typeCount(parent) !== 0) {
-                candidates = true;
-                break;
-            }
-        }
-        if (!candidates) return true;
-        let paths = new PairIndex();
-        let users = new PairIndex();
-        let counts = new Uint32Vector(this.count());
-        counts.extend(this.count());
-        let pending = new IdList<Declaration>();
-        for (let i: uint32 = 0; i < this.tree.count(); i += 1) {
-            const site = new Id<Node>(i);
-            const value = this.reads(site) ? this.value(site) : this.inputSource(site);
-            if (is<ConstantValue>(value)) {
-                if (this.parent(value.owner) === null) continue;
-                const number = counts.at(value.owner.position);
-                users.insert(value.owner.position, number, i);
-                counts.replace(value.owner.position, number + 1);
-            }
-            if (!is<BinderValue>(value) && !is<TypeBinder>(this.typeTarget(site))) continue;
-            const owner = this.ownerOf(site);
-            if (owner !== null && is<ModuleConstant>(this.tree.production(this.definition(owner)))
-                && this.dependent.insert(owner.position, 0, 0) === null) pending.append(owner);
-        }
-        for (let index: uint32 = 0; index < pending.count(); index += 1) {
-            const constant = pending.at(index);
-            const definition = this.definition(constant);
-            this.dependent.insert(definition.position, 1, constant.position);
-            const parent = this.parent(constant);
-            if (parent === null) continue;
-            for (let j: uint32 = 0; ; j += 1) {
-                const use = users.lookup(constant.position, j);
-                if (use === null) break;
-                const site = new Id<Node>(use);
-                this.selection(paths, constant, site);
-                const owner = this.ownerOf(site);
-                if (owner === null) continue;
-                this.rows.required.insert(owner.position, 0, 0);
-                const outer = this.parent(owner);
-                const data = this.tree.production(this.definition(owner));
-                const local = outer !== null && outer.same(parent);
-                if (local && is<ModuleConstant>(data)) {
-                    if (this.dependent.insert(owner.position, 0, 0) === null) pending.append(owner);
-                } else if (!owner.same(parent) && (!local || beside(data))) {
-                    this.noOwner(site, constant, reports);
-                }
-            }
-        }
-        return !reports.stopped();
-    }
-
-    private noOwner(site: NodeId, constant: DeclarationId, reports: mut<Reports>): void {
-        const note = "This constant needs the static arguments of its class.";
-        reports.report(Finding.hinted(issueCONST03, this.tree.span(site), this.tree.span(this.nameNode(constant)), note));
-    }
+    memberUses(): borrow<IdList<Node>> { return this.associations.uses; }
+    hasAssociated(): boolean { return this.associations.dependent.count() !== 0; }
+    associate(this: mut<Bindings>, reports: mut<Reports>): boolean { return this.associations.collect(this.tree, this.declared, this.rows, reports); }
 
     // Adds a text of `code`, which sees the names of the file `home` and these type parameters. A name without a meaning has a
     // finding.
@@ -166,7 +119,7 @@ export class Bindings {
             for (let i = node; i < this.tree.count(); i += 1) {
                 const site = new Id<Node>(i);
                 const value = this.reads(site) ? this.value(site) : this.inputSource(site);
-                if (is<ConstantValue>(value) && this.associated(value.owner) !== null) this.noOwner(site, value.owner, reports);
+                if (is<ConstantValue>(value) && this.associated(value.owner) !== null) this.associations.noOwner(this.tree, site, value.owner, reports);
             }
         }
         return id;
@@ -177,7 +130,7 @@ export class Bindings {
         const name = this.tree.file(file).findName(label);
         const own = name !== null && (this.symbols.broken(name, false) || this.symbols.type(this.declared.heads, name) !== null
             || this.symbols.value(this.declared.heads, name, false) !== null || this.symbols.importedType(name) !== null);
-        return own || this.declared.heads.language(this.tree, label) !== null;
+        return own || label === "string" || this.symbols.ambient(this.tree, this.declared.heads, file, label, false) !== null;
     }
 
     // Whether a name leads to `ast` of the language, also under another name.
@@ -189,10 +142,36 @@ export class Bindings {
     // The unit of the next text of `code` in the file `home`.
     nextText(this: mut<Bindings>, home: uint32, text: SourceText): UnitSource { return this.tree.nextText(home, text); }
 
+    // The source declaration and its named inputs have already been resolved.
+    attach(this: mut<Bindings>, id: DeclarationId, item: owned<Item>, reference: NodeId | null): boolean {
+        const index = this.tree.items.count();
+        const site = this.definition(id);
+        if (this.tree.items.placed(site.position) !== null || !this.tree.items.add(move(item))) return false;
+        if (reference !== null) this.providers.insert(id.position, 0, reference.position);
+        return this.tree.items.place(site.position, index);
+    }
+
+    hasReferences(): boolean { return this.providers.count() !== 0; }
+    importedValue(site: NodeId): ValueBinding | null { return this.symbols.importedValue(nameId(this.tree, site)); }
+    nativeReference(id: DeclarationId): NodeId | null {
+        const site = this.providers.lookup(id.position, 0);
+        return site === null ? null : new Id<Node>(site);
+    }
+
+    provide(this: mut<Bindings>, id: DeclarationId, source: DeclarationId): void {
+        this.providers.insert(id.position, 1, source.position);
+    }
+
+    provider(id: DeclarationId): DeclarationId | null {
+        const source = this.providers.lookup(id.position, 1);
+        return source === null ? null : new Id<Declaration>(source);
+    }
+
     syntax(): borrow<Syntax> { return this.tree; }
-
+    slash(site: NodeId): SlashBinding | null { return this.symbols.slash(this.tree.fileOf(site).parsed.unit().key().instance); }
+    slashCount(): uint32 { return this.symbols.slashCount(); }
+    slashAt(position: uint32): SlashBinding { return this.symbols.slashAt(position); }
     captureCount(arrow: NodeId): uint32 { return this.rows.captures.count(arrow); }
-
     capture(arrow: NodeId, index: uint32): CaptureUse { return this.rows.captures.at(arrow, index); }
 
     // A directive stands between declarations and has only the scope of its module.
@@ -202,8 +181,7 @@ export class Bindings {
         const name = this.tree.nameId(site, data);
         const value = this.symbols.value(this.declared.heads, name, false);
         if (value !== null || this.symbols.broken(name, false) || this.symbols.importedType(name) !== null) return value;
-        const language = this.declared.heads.language(this.tree, spelling(this.tree, site));
-        return language === null ? null : language.value;
+        return ambientValue(this.tree, this.symbols, this.declared.heads, site);
     }
 
     attributeValue(site: NodeId): ValueBinding | null {
@@ -214,6 +192,17 @@ export class Bindings {
         const name = spelling(this.tree, data.name.of(site));
         const found = this.symbols.member(this.tree, this.declared.heads, space.module, name);
         return found === null || is<MissingMember>(found) ? null : found.value;
+    }
+
+    // The unqualified family visible where the base was written. A qualified name has its own binding.
+    cloneReceiver(member: NodeId): boolean {
+        const value = this.pointed(member) ? null : this.rows.values.at(member);
+        return is<CoreDeclaration>(value) && value.isCloneOperation();
+    }
+
+    receiverBinding(member: NodeId): Family | null {
+        const value = this.pointed(member) ? null : this.rows.values.at(member);
+        return is<Family>(value) ? value : null;
     }
 
     family(name: NameId): Family | null {
@@ -261,18 +250,14 @@ export class Bindings {
         return this.exportsFunction(id) || (is<DeclaredType>(type) && type.owner.same(id));
     }
 
-    // `Indexed` of the language, if a name of the program leads there.
-    indexed(): DeclarationId | null {
-        const type = this.declared.heads.indexed;
-        return type === null ? null : type.owner;
-    }
+    graphNode(this: mut<Bindings>, id: DeclarationId): void { this.graphClasses.insert(id.position, 0, 1); }
+    belongsToGraph(id: DeclarationId): boolean { return this.graphClasses.lookup(id.position, 0) !== null; }
+    graph(): GraphNames | null { return this.rows.graph; }
 
-    // The class of the language that names a type. A project whose names lead to `code` has it.
     typeReference(): DeclarationId {
-        const found = this.declared.heads.language(this.tree, referenceName);
-        const type = found === null ? null : found.type;
-        if (!is<DeclaredType>(type)) throw new Error("Missing source of the language");
-        return type.owner;
+        const graph = this.rows.graph;
+        if (graph === null) throw new Error("Missing graph schema");
+        return graph.reference.owner;
     }
 
     exportedType(name: NameId): TypeTarget | null { return this.symbols.exportedType(this.tree, this.declared.heads, name); }
@@ -280,9 +265,8 @@ export class Bindings {
     // What the name means for a type inside of its file.
     localType(name: NameId): TypeTarget | null { return this.symbols.type(this.declared.heads, name); }
     importedType(name: NameId): NodeId | null { return this.symbols.importedType(name); }
-
     exportSite(name: NameId): NodeId | null { return this.symbols.exportSite(this.tree, this.declared.heads, name); }
-
+    exportValueSite(name: NameId): NodeId | null { return this.symbols.exportValueSite(name); }
     count(): uint32 { return this.declared.rows.count(); }
 
     // Only positions of the allocated declaration table can become ids, including in a computed text.
@@ -292,7 +276,6 @@ export class Bindings {
     }
 
     declaration(id: DeclarationId): Declaration { return this.declared.rows.at(id); }
-
     definition(id: DeclarationId): NodeId { return this.declaration(id).definition; }
     nameNode(id: DeclarationId): NodeId { return this.declaration(id).name; }
     extent(id: DeclarationId): uint32 { return this.declaration(id).end; }
@@ -306,14 +289,9 @@ export class Bindings {
 
     // Whether the declaration is a pattern of a module. Its names follow it.
     isPattern(id: DeclarationId): boolean { return hasParts(this.tree, this.nameNode(id)); }
-
     fieldCount(owner: DeclarationId): uint32 { return this.declared.members.fieldCount(owner); }
-
     fieldAt(owner: DeclarationId, slot: uint32): DeclarationId { return this.declared.members.field(owner, slot); }
-
-    fieldPosition(owner: DeclarationId, field: DeclarationId): uint32 {
-        return this.declared.members.position(owner, field);
-    }
+    fieldPosition(owner: DeclarationId, field: DeclarationId): uint32 { return this.declared.members.position(owner, field); }
 
     initializer(owner: DeclarationId): DeclarationId | null { return this.declared.members.initializer(owner); }
 
@@ -322,19 +300,12 @@ export class Bindings {
 
     // Those of them that are not private. Null if all are.
     openSiblings(id: DeclarationId): Family | null { return this.declared.members.openFamily(this.tree, id); }
+    instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null { return this.declared.members.lookup(this.tree, owner, site, false); }
 
-    instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null {
-        return this.declared.members.lookup(this.tree, owner, site, false);
-    }
-
-    staticMember(owner: DeclarationId, site: NodeId): DeclarationId | null {
-        return this.declared.members.lookup(this.tree, owner, site, true);
-    }
+    staticMember(owner: DeclarationId, site: NodeId): DeclarationId | null { return this.declared.members.lookup(this.tree, owner, site, true); }
 
     ownerOf(node: NodeId): DeclarationId | null { return this.rows.owners.at(node); }
-
     wildcardOwner(site: NodeId): NodeId | null { return this.rows.inputs.wildcard(site); }
-
     staticBound(binder: NodeId): NodeId | null { return this.rows.inputs.staticBound(this.tree, binder); }
     inputLocal(site: NodeId): boolean { return this.rows.inputs.caller(site) !== null; }
     inputCaller(site: NodeId): NodeId | null { return this.rows.inputs.caller(site); }
@@ -374,9 +345,7 @@ export class Bindings {
     quotedCount(id: DeclarationId): uint32 { return this.rows.quoted.count(this.definition(id)); }
 
     // The parameter that a position of the signature stands for, among all that are written.
-    writtenSlot(id: DeclarationId, position: uint32): uint32 {
-        return this.rows.quoted.written(this.tree, this.definition(id), position, false);
-    }
+    writtenSlot(id: DeclarationId, position: uint32): uint32 { return this.rows.quoted.written(this.tree, this.definition(id), position, false); }
 
     // The position in the signature, or null for an `ast` parameter.
     signedSlot(id: DeclarationId, slot: uint32): uint32 | null {
@@ -386,9 +355,7 @@ export class Bindings {
         return this.rows.quoted.signed(this.tree, definition, slot);
     }
 
-    quotedSlot(id: DeclarationId, position: uint32): uint32 {
-        return this.rows.quoted.written(this.tree, this.definition(id), position, true);
-    }
+    quotedSlot(id: DeclarationId, position: uint32): uint32 { return this.rows.quoted.written(this.tree, this.definition(id), position, true); }
 
     // The position in the signature of the input for the remaining arguments, or null.
     restSlot(id: DeclarationId): uint32 | null {
@@ -412,10 +379,9 @@ export class Bindings {
         return typeParameterCount(this.tree, definition) !== 0 || this.rows.quoted.count(definition) !== 0;
     }
 
-    // `FunctionAst` of the language, if a name of the program leads to that source.
     quotedClass(): DeclarationId | null {
-        const type = this.declared.heads.arrow;
-        return type === null ? null : type.owner;
+        const graph = this.rows.graph;
+        return graph === null ? null : graph.arrow.owner;
     }
 
     // Whether the source of the language declares it.
@@ -425,9 +391,7 @@ export class Bindings {
     }
 
     typeTarget(node: NodeId): TypeTarget | null { return this.rows.inputs.types.at(node); }
-
     hasType(site: NodeId): boolean { return this.typeTarget(site) !== null; }
-
     sourceType(site: NodeId): TypeBinding | null {
         const target = this.typeTarget(site);
         return is<CoreDeclaration>(target) ? null : target;
@@ -439,10 +403,7 @@ export class Bindings {
     }
 
     operatorMethod(id: DeclarationId): OperatorGroup | null { return this.rows.operators.method(id); }
-
-    operatorFamily(owner: DeclarationId, operator: SlotOperator): Family | null {
-        return this.rows.operators.family(owner, operator);
-    }
+    operatorFamily(owner: DeclarationId, operator: SlotOperator): Family | null { return this.rows.operators.family(owner, operator); }
 
     hasReferenceDecorator(id: DeclarationId): boolean {
         const binding = this.decorator(id);
@@ -461,13 +422,10 @@ export class Bindings {
 
     decorator(id: DeclarationId): CoreDeclaration | null { return this.rows.decorators.at(id); }
 
-    indexFactory(call: NodeId): CoreDeclaration | null { return this.rows.indexFactory(this.tree, call); }
-
     // Whether a name of the program leads to `code`.
     makes(): boolean { return this.rows.makes; }
-
+    hasSlash(id: DeclarationId): boolean { return this.rows.required.lookup(id.position, 1) !== null; }
     hasRequests(id: DeclarationId): boolean { return this.rows.required.lookup(id.position, 0) !== null; }
-
     callTarget(call: NodeId): ValueBinding | null { return this.rows.callTarget(this.tree, call); }
 
     // Whether the node is a name for a value: `read`, or `n.read` with a module `n`.
@@ -517,16 +475,20 @@ export class Bindings {
     }
 }
 
-export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null {
+export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | Syntax | null {
     if (reports.stopped() || !syntax.admitPass(chargeBinding, reports)) return null;
     let tree = move(syntax);
-    let declared = new Declarations(tree);
+    let declared = new Declarations(tree, closure.takeCore());
     if (!declared.collect(tree, reports)) return null;
     const symbols = Links.bind(tree, closure, declared.heads, reports);
     if (symbols === null) return null;
     let rows = new Resolution(tree);
     let resolver = new Resolver(tree, declared, symbols, rows, reports);
-    if (!resolver.run()) return null;
+    const ready = resolver.run();
+    // A missing graph stops before the embedded declarations. Preserve the tree
+    // for reporting the request and reserve null for an exhausted limit.
+    if (rows.missingGraph && !reports.stopped()) return move(tree);
+    if (!ready) return null;
     if (rows.language !== null) stateLanguage(tree);
     else if (tree.language() !== null) {
         tree.withdraw();

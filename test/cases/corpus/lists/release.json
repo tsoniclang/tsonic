@@ -4,16 +4,8 @@
       "rule": "The release of the elements",
       "cases": [
         {
-          "name": "extend-and-shrink-shared-owners", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 7, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "resize-a-copyable-owner-of-a-shared-item", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 3, "evaluation": "CONST03" }]
-        },
-        {
-          "name": "the-last-one-comes-first", "library": true, "accepted": ["end", "clear", "assign", "take", "replace"],
-          "calls": [{ "call": "end", "gives": 321, "evaluation": "CONST03" }, { "call": "clear", "gives": 3210, "evaluation": "CONST03" }, { "call": "assign", "gives": 2341, "evaluation": "CONST03" }, { "call": "take", "gives": 321, "evaluation": "CONST03" }, { "call": "replace", "gives": 321, "evaluation": "CONST03" }]
+          "name": "end-replaced-and-popped-elements", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [1, 3, 4, 2], "evaluation": "CONST03"}]
         },
         { "name": "elements-with-a-cleanup", "library": true, "accepted": ["run"] },
         { "name": "resize-needs-a-copy", "library": true, "refused": [{ "code": "CAP04", "at": "all", "start": 122, "end": 125 }] },
@@ -32,27 +24,20 @@
         },
         {
           "name": "in-an-added-value", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "all.add(new File())", "start": 120, "end": 139, "related": [{ "at": "File", "start": 6, "end": 10 }] }]
+          "refused": [{ "code": "FINISH02", "at": "all.push(new File())", "start": 120, "end": 140, "related": [{ "at": "File", "start": 6, "end": 10 }] }]
         },
         {
           "name": "inside-of-another-value", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "all.add(new Holder())", "start": 308, "end": 329, "related": [{ "at": "Holder", "start": 80, "end": 86 }] }]
+          "refused": [{ "code": "FINISH02", "at": "all.push(new Holder())", "start": 308, "end": 330, "related": [{ "at": "Holder", "start": 80, "end": 86 }] }]
         },
         {
           "name": "in-generic-code", "library": true,
           "refused": [
-            { "code": "FINISH02", "at": "[]", "start": 132, "end": 134, "related": [{ "at": "File", "start": 6, "end": 10 }, { "at": "new Stack<File>()", "start": 262, "end": 279 }] },
-            { "code": "FINISH02", "at": "this.items.add(move(value))", "start": 189, "end": 216, "related": [{ "at": "File", "start": 6, "end": 10 }, { "at": "all.push(new File())", "start": 281, "end": 301 }] }
+            { "code": "FINISH02", "at": "[]", "start": 132, "end": 134, "related": [{ "at": "File", "start": 6, "end": 10 }, { "at": "new Stack<File>()", "start": 263, "end": 280 }] },
+            { "code": "FINISH02", "at": "this.items.push(move(value))", "start": 189, "end": 217, "related": [{ "at": "File", "start": 6, "end": 10 }, { "at": "all.push(new File())", "start": 282, "end": 302 }] }
           ]
         }
       ]
-    },
-    {
-      "rule": "every operation that removes several elements releases the last one first",
-      "cases": [{
-        "name": "each-operation-that-removes", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "gives": [32109, 3219, 32109, 9], "evaluation": "CONST03" }]
-      }]
     }
   ]
 }

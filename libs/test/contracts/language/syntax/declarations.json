@@ -1,0 +1,50 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A trailing comma in the type arguments has no effect on the parameters of the map.",
+      "cases": [
+        {
+          "name": "trailing-comma-in-map-type",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A contextual name inside a failed list stays part of that declaration. Recovery still checks the next type alias.",
+      "cases": [
+        {
+          "name": "argument-called-type",
+          "library": true,
+          "refused": [
+            {
+              "code": "SYN03",
+              "at": ",",
+              "start": 60,
+              "end": 61,
+              "expected": "Type"
+            },
+            {
+              "code": "SYN03",
+              "at": "uint32",
+              "start": 82,
+              "end": 88,
+              "expected": "Assign"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

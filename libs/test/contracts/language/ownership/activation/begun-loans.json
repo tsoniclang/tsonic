@@ -1,0 +1,164 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Somebody has to finish what a call can store in a place that was empty before, whatever a later input says about it.",
+      "cases": [
+        {
+          "name": "live-finish-normal-exit",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "}",
+              "start": 532,
+              "end": 533,
+              "related": [
+                {
+                  "at": "let x:Tx|null=null;",
+                  "start": 484,
+                  "end": 503
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "live-finish-normal-assign",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "x=null",
+              "start": 532,
+              "end": 538,
+              "related": [
+                {
+                  "at": "let x:Tx|null=null;",
+                  "start": 484,
+                  "end": 503
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "live-finish-fail-exit",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "}",
+              "start": 573,
+              "end": 574,
+              "related": [
+                {
+                  "at": "let x:Tx|null=null;",
+                  "start": 510,
+                  "end": 529
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "live-finish-fail-assign",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "x=null",
+              "start": 573,
+              "end": 579,
+              "related": [
+                {
+                  "at": "let x:Tx|null=null;",
+                  "start": 510,
+                  "end": 529
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "live-mixed-normal-exit",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "}",
+              "start": 684,
+              "end": 685,
+              "related": [
+                {
+                  "at": "let x:Tx|K|null=null;",
+                  "start": 634,
+                  "end": 655
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "live-mixed-normal-assign",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "x=null",
+              "start": 684,
+              "end": 690,
+              "related": [
+                {
+                  "at": "let x:Tx|K|null=null;",
+                  "start": 634,
+                  "end": 655
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "live-mixed-fail-exit",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "}",
+              "start": 725,
+              "end": 726,
+              "related": [
+                {
+                  "at": "let x:Tx|K|null=null;",
+                  "start": 660,
+                  "end": 681
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "live-mixed-fail-assign",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "x=null",
+              "start": 725,
+              "end": 731,
+              "related": [
+                {
+                  "at": "let x:Tx|K|null=null;",
+                  "start": 660,
+                  "end": 681
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

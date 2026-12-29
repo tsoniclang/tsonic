@@ -63,10 +63,6 @@
           "name": "bit-operand-18", "library": true, "accepted": ["f"],
           "calls": [{ "call": "f", "with": [true], "gives": 3 }, { "call": "f", "with": [false], "gives": 3 }]
         },
-        {
-          "name": "bit-operand-19", "library": true, "accepted": ["f"],
-          "calls": [{ "call": "f", "with": [true], "gives": 4 }, { "call": "f", "with": [false], "gives": 0 }]
-        },
         { "name": "bit-operand-20", "library": true, "accepted": ["f"] },
         {
           "name": "bit-operand-21", "library": true,
@@ -96,10 +92,6 @@
         {
           "name": "bit-operand-28", "library": true, "accepted": ["f"],
           "calls": [{ "call": "f", "with": [true], "gives": 4294967293 }, { "call": "f", "with": [false], "gives": 4294967294 }]
-        },
-        {
-          "name": "bit-operand-29", "library": true,
-          "refused": [{ "code": "BODY02", "at": "checked(((b ? 1 : 0) | 2) + (b ? 1 : 0))", "start": 47, "end": 87, "related": [{ "at": "uint32", "start": 31, "end": 37 }] }]
         }
       ]
     },
@@ -120,7 +112,7 @@
         },
         {
           "name": "other-operand-4", "library": true,
-          "refused": [{ "code": "BODY02", "at": "copy(1) | 2", "start": 37, "end": 48, "related": [{ "at": "uint32", "start": 21, "end": 27 }] }]
+          "refused": [{ "code": "BODY02", "at": "(1).clone() | 2", "start": 37, "end": 52, "related": [{ "at": "uint32", "start": 21, "end": 27 }] }]
         },
         {
           "name": "other-operand-5", "library": true,
@@ -128,7 +120,7 @@
         },
         {
           "name": "other-operand-6", "library": true,
-          "refused": [{ "code": "BODY02", "at": "g(1) | 2", "start": 107, "end": 115, "related": [{ "at": "uint32", "start": 91, "end": 97 }] }]
+          "refused": [{ "code": "BODY02", "at": "g(1) | 2", "start": 95, "end": 103, "related": [{ "at": "uint32", "start": 79, "end": 85 }] }]
         },
         {
           "name": "other-operand-7", "library": true,
@@ -140,7 +132,7 @@
         },
         {
           "name": "other-operand-9", "library": true,
-          "refused": [{ "code": "BODY03", "at": "3", "start": 82, "end": 83, "related": [{ "at": "(1 + copy(2))", "start": 66, "end": 79 }] }]
+          "refused": [{ "code": "BODY03", "at": "3", "start": 86, "end": 87, "related": [{ "at": "(1 + (2).clone())", "start": 66, "end": 83 }] }]
         },
         {
           "name": "other-operand-10", "library": true, "refused": [{ "code": "NUM01", "at": "2.5", "start": 41, "end": 44, "related": [] }]

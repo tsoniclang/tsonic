@@ -1,5 +1,5 @@
 type Id<T> = T;
-function same<T extends ImplicitlyCopyable>(n: Id<T>): T { return copy(n); }
+function same<T extends Copy>(n: Id<T>): T { return n.clone(); }
 export function run(): boolean {
     const low: int64 = -9223372036854775808;
     const high: uint64 = 18446744073709551615;

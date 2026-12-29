@@ -1,0 +1,31 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a new value for a mutex keeps its loans",
+      "cases": [
+        {
+          "name": "payload-keeps-loan-1",
+          "library": true,
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "new V(d)",
+              "start": 226,
+              "end": 234,
+              "related": [
+                {
+                  "at": "d: C",
+                  "start": 171,
+                  "end": 175
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

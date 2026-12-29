@@ -23,13 +23,13 @@ Even when the item is unused, changing the source would invalidate that borrow.
 export function extend(): void {
     let prices: int32[] = [100, 200];
     for (const price of prices) {
-        prices.add(price);
+        prices.push(price);
     }
 }
 ```
 
 ```errors
-prices.add(price);
+prices.push(price);
 ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
@@ -40,10 +40,10 @@ export function length(): uint32 {
     const prices: int32[] = [100, 200];
     let result: int32[] = [];
     for (const price of prices) {
-        result.add(price);
-        result.add(price);
+        result.push(price);
+        result.push(price);
     }
-    return result.count;
+    return result.len();
 }
 ```
 
@@ -80,7 +80,7 @@ export function sum(): int32 {
 
 ## Read text by character
 
-Each character is a Unicode scalar value of type `uint32`. A character outside the basic multilingual plane still takes one round.
+Each `char` holds one Unicode scalar value. Read `character.code` for its `uint32` number. A character outside the basic multilingual plane still takes one round.
 
 ```ts {file="text.ts" call='characters()' gives='3'}
 export function characters(): int32 {
@@ -112,9 +112,9 @@ A set supplies each key once, also in insertion order.
 ```ts {file="set.ts" call='letters()' gives='"ba"'}
 export function letters(): string {
     let seen = new Set<string>();
-    seen.add("b");
-    seen.add("a");
-    seen.add("b");
+    seen.insert("b");
+    seen.insert("a");
+    seen.insert("b");
     let order = "";
     for (const letter of seen) { order += letter; }
     return order;
@@ -126,6 +126,8 @@ export function letters(): string {
 A sequence gives ownership of each item to the loop. A call can supply a new sequence directly. Use `move` for one you have named.
 
 ```ts {file="jobs.ts" call='first()' gives='7'}
+import { Sequence } from "lang:sequences";
+
 function* jobs(): Sequence<int32> {
     yield 7;
     yield 9;
@@ -142,26 +144,47 @@ A `return`, `break` or error ends the current item and closes the sequence once.
 
 ## Supply your own collection
 
-Implement `Indexed<T>` for one element type. The loop calls `count()` once and `at(position)` for each position starting at zero. Either call can fail.
+A [collection of your own](../collections/indexed.md) returns a cursor
+from `[operators.iterate]`. The loop calls `[operators.next]` until the
+cursor returns `null`. Here the cursor produces the numbers 3 and 4.
 
-```ts {file="custom.ts" call='last()' gives='4'}
-class Row implements Indexed<int32> {
-    numbers: int32[2];
-    constructor() { this.numbers = [3, 4]; }
-    count(): uint32 { return 2; }
-    at(position: uint32): borrow<int32, this> {
-        return this.numbers[position];
+```ts {file="custom.ts" call="last()" gives="4"}
+import { operators } from "lang:arithmetic";
+
+class Steps {
+    n: int32;
+    constructor(start: int32) { this.n = start; }
+    [operators.next](this: mut<Steps>): int32 | null {
+        if (this.n >= 5) { return null; }
+        const value = this.n;
+        this.n += 1;
+        return value;
+    }
+}
+
+class Row {
+    start: int32;
+    constructor() { this.start = 3; }
+    [operators.iterate](this: Row): origins<Steps, this> {
+        return new Steps(this.start);
+    }
+}
+class Row {
+    items: int32[];
+    constructor() { this.items = [3, 4]; }
+    [operators.iterate](this: Row): origins<Walk, this> {
+        return new Walk(this.items);
     }
 }
 
 export function last(): int32 {
-    let number = 0;
+    let number: int32 = 0;
     for (const item of new Row()) { number = item; }
     return number;
 }
 ```
 
-A class with just the two method names needs the explicit `implements` declaration. A borrowed collection cannot cross `await` or `yield` inside the loop unless this function owns the source.
+The loop evaluates the source once. A borrowed collection cannot cross `await` or `yield` inside the loop unless this function owns the source.
 
 ## Count orders by product
 

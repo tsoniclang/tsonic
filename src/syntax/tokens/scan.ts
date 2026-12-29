@@ -1,4 +1,4 @@
-import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, issueSYN11, issueSYN13 } from "../../diagnostics/codes.js";
+import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, issueSYN11, issueSYN13, issueSYN14 } from "../../diagnostics/codes.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import { type Terminal, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenError, tokenExport,
     tokenFloat, tokenFunction, tokenGreater, tokenInteger, tokenLBrace, tokenLParen,
@@ -7,12 +7,12 @@ import { type Terminal, tokenArrow, tokenBooleanType, tokenColon, tokenComma, to
 import { Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { unitLength } from "../../platform/strings.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
-import type { SourceText } from "../../platform/text.js";
+import { type SourceText, unitWidth } from "../../platform/text.js";
 import type { ModuleKey } from "../../source/project.js";
 import { CursorMark, isLineBreak, type SourceCursor } from "../../source/cursor.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Span } from "../../source/span.js";
-import { decimal, identifierPart, identifierStart } from "../../patterns/characters.js";
+import { decimal, identifierPart, identifierStart } from "./characters.js";
 import { escapedName, passedText, QuotedText, quotedText, UnknownEscape } from "./escapes.js";
 import { floatingToken } from "./numbers.js";
 import { EscapedName, QuotedString, terminal, type Token } from "./token.js";
@@ -56,6 +56,17 @@ export class Bookmark implements ImplicitlyCopyable {
         this.token = token;
         this.braces = braces;
     }
+}
+
+// A decoded export name used as one identifier in compiler-supplied source.
+export function identifierText(name: SourceText): boolean {
+    let offset: uint32 = 0;
+    while (offset < name.length) {
+        const scalar = name.scalarAt(offset);
+        if (scalar === null || !(offset === 0 ? identifierStart(scalar) : identifierPart(scalar))) return false;
+        offset += unitWidth(scalar);
+    }
+    return offset !== 0;
 }
 
 export class Scanner {
@@ -273,7 +284,9 @@ export class Scanner {
             if (floating === null) return issueSYN08;
             this.current = floating ? tokenFloat : tokenInteger;
         } else if (scalar === 0x5c || identifierStart(scalar)) {
-            return this.readIdentifier(scalar);
+            const failure = this.readIdentifier(scalar);
+            if (failure !== null) return failure;
+            if (this.wordIs("undefined")) return issueSYN14;
         } else {
             this.current = punctuation(this.source, this.cursor, scalar);
         }

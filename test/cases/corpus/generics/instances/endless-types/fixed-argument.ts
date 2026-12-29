@@ -1,1 +1,0 @@
-export class Node<T> { next: Shared<Node<int32[]>> | null; constructor() { this.next = null; } } export function f(x: Node<string>): void {}

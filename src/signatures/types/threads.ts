@@ -1,12 +1,12 @@
+import type { ThreadPromise } from "../../types/formation/bounds.js";
 import { type borrow, Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { routineMethod } from "../../syntax/tokens/declaration-roles.js";
 import { Routine, Field } from "../../syntax/nodes/declaration.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
-import { kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindShared,
-    kindStaticValue, kindTypeConstructor, kindRecord, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindMap,
-    kindUnknown, produces, type Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindMatch, kindNever, kindPosition,
-    kindRegExp, kindSet, kindString, numeric } from "../../types/domains/domains.js";
-import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
+import { kindChar, kindApplication, kindCallable, kindArray, kindInterface, kindNominal, kindSelf, kindStaticValue, kindTypeConstructor,
+    kindRecord, kindUnion, kindVariable, kindVoid, kindWildcard, lengthVaries, kindBlock, kindUnsafeCell, kindWord, produces, type Kind,
+    kindAbsence, kindBoolean, kindError, kindNever, kindString, numeric } from "../../types/domains/domains.js";
+import { shareable, type ThreadCapability } from "../../names/declarations/standard.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
 import { Id } from "../../base/identity/id.js";
@@ -19,7 +19,7 @@ import { externalClass } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Annotations } from "../inputs/type-syntax.js";
-import { crosses } from "./categories.js";
+import { crosses } from "../inputs/categories.js";
 import { conventionRoot } from "../inputs/origins.js";
 
 // An accepted type argument that must be able to go to other threads. What its methods do is not known yet.
@@ -103,11 +103,9 @@ class Demand implements ImplicitlyCopyable {
     }
 }
 
-// One value that nobody can change, a set of such values, or a cell whose operations are safe on every thread.
 function free(kind: Kind): boolean {
-    return numeric(kind) !== null || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindAbsence) || kind.same(kindNever)
-        || kind.same(kindIndex) || kind.same(kindPosition) || kind.same(kindError) || kind.same(kindRegExp) || kind.same(kindMatch)
-        || kind.same(kindSet) || kind.same(kindAtomic);
+    return numeric(kind) !== null || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString) || kind.same(kindAbsence) || kind.same(kindNever)
+        || kind.same(kindError) || kind.same(kindWord);
 }
 
 function key(capability: ThreadCapability): uint32 {
@@ -191,12 +189,34 @@ class Derivation {
         this.demand(caller.receiver, types.argument(caller.type, input.position), input.capability);
     }
 
+    // Structural claims include hidden native content even when no field names it.
+    private hidden(this: mut<Derivation>, types: Types, demand: Demand, reports: mut<Reports>, site: Span): boolean {
+        const count = types.argumentCount(demand.type);
+        if (!reports.admitWork(chargeRelation, count, site)) return false;
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const storage = types.hiddenArgument(demand.type, slot);
+            if (storage === null || !storage.present()) continue;
+            const part = types.argument(demand.type, slot);
+            if (!types.kind(part).same(kindVoid)) this.demand(demand.receiver, part, demand.capability);
+        }
+        return true;
+    }
+
     private project(this: mut<Derivation>, bounds: ThreadBounds, demand: Demand,
         methods: mut<IdList<Declaration>>, reports: mut<Reports>, site: Span): boolean {
         const types: borrow<Types> = bounds.types;
         const syntax: borrow<Syntax> = bounds.syntax;
         const annotations: borrow<Annotations> = bounds.annotations;
         const target = types.nominalOwner(demand.type);
+        if (types.bounds.threadBoundClass(target)) return false;
+        const promise: borrow<ThreadPromise | null> = types.bounds.promise(target, demand.capability);
+        if (promise !== null) {
+            if (!reports.admitWork(chargeRelation, promise.count(), site)) return false;
+            for (let i: uint32 = 0; i < promise.count(); i += 1) {
+                this.demand(demand.receiver, types.argument(demand.type, promise.parameter(i)), promise.capability(i));
+            }
+            return true;
+        }
         const declared = syntax.definition(target.position);
         const contract = syntax.production(declared);
         if (externalClass(contract) && syntax.outlined(declared)) {
@@ -205,6 +225,7 @@ class Derivation {
         }
         const stated = crosses(syntax, syntax.definition(target.position), demand.capability);
         if (stated !== null) return stated;
+        if (externalClass(contract) && !this.hidden(types, demand, reports, site)) return false;
         const slot = rowCount(this.classes);
         const previous = this.known.insert(target.position, key(demand.capability), slot);
         if (previous === null) {
@@ -243,6 +264,8 @@ class Derivation {
         if (owner.declaration === null || owner.declaration.position !== variable.declaration.position) {
             return types.bounds.threadBound(variable.declaration, variable.position, demand.capability);
         }
+        // A legal argument of the open root already satisfies its declared bounds.
+        if (demand.receiver.position === 0 && types.bounds.threadBound(variable.declaration, variable.position, demand.capability)) return true;
         if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) return true;
         const count = rowCount(owner.callers);
         if (!reports.admitWork(chargeRelation, count, site)) return false;
@@ -275,20 +298,19 @@ class Derivation {
                 const count = types.partCount(type);
                 if (!reports.admitWork(chargeRelation, count, site)) return false;
                 for (let index: uint32 = 0; index < count; index += 1) {
-                    this.demand(receiver, types.part(type, index), capability);
+                    const read = kind.same(kindRecord) && types.fieldAccess(type, index).read();
+                    this.demand(receiver, types.part(type, index), read ? shareable : capability);
                 }
             } else if (kind.same(kindArray)) {
                 if (!types.emptyExtent(types.extent(type))) this.demand(receiver, types.argument(type, 0), capability);
-            } else if (kind.same(kindMap)) this.demand(receiver, types.argument(type, 1), capability);
-            else if (lengthVaries(kind)) this.demand(receiver, types.argument(type, 0), capability);
-            else if (kind.same(kindShared) || kind.same(kindWeak)) {
-                this.demand(receiver, types.argument(type, 0), sendable);
-                this.demand(receiver, types.argument(type, 0), shareable);
-            } else if (kind.same(kindMutex)) {
-                this.demand(receiver, types.argument(type, 0), sendable);
-            } else if (produces(kind) || kind.same(kindGuard) || kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindSelf) || kind.same(kindWildcard)
-                || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)
-                || kind.same(kindUnknown)) {
+            } else if (lengthVaries(kind) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
+                if (kind.same(kindUnsafeCell) && !capability.send) return false;
+                this.demand(receiver, types.argument(type, 0), capability);
+            }
+            else if (kind.same(kindCallable) || kind.same(kindInterface)) {
+                if (!types.threadQualified(type, capability)) return false;
+            } else if (produces(kind) || kind.same(kindSelf) || kind.same(kindWildcard)
+                || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)) {
                 return false;
             } else if (!free(kind)) throw new Error("Missing thread transfer rule for this kind of type");
         }

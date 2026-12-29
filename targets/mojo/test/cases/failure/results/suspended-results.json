@@ -1,0 +1,47 @@
+{
+  "rules": [
+    {
+      "rule": "a task or sequence releases a pending result if a release fails after a finalizer",
+      "cases": [
+        {
+          "name": "task-double",
+          "turn": true,
+          "source": [
+            "import { later as none } from \"./turn\";",
+            "async function start(): Task<void> {",
+            "    try { await none(); } finally { throw new Error(\"close\"); }",
+            "}",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function mark(log: Shared<Log>, d: int32): void {",
+            "    log.value.n.store(log.value.n.load() * 10 + d);",
+            "}",
+            "class K {",
+            "    log: Shared<Log>;",
+            "    n: int32;",
+            "    constructor(log: Shared<Log>, n: int32) { this.log = copy(log); this.n = n; }",
+            "    @drop end(this: mut<K>): void { mark(this.log, this.n); }",
+            "}",
+            "function check(log: Shared<Log>, d: int32): void {",
+            "    mark(log, d);",
+            "    if (d > 9) throw new Error(\"no\");",
+            "}",
+            "function f(log: Shared<Log>): K {",
+            "    try {",
+            "        { const t = start(); try { try { return new K(log, 1); } finally { check(log, 2); } } finally { check(log, 4); } }",
+            "    } catch {  }",
+            "    return new K(log, 3);",
+            "}",
+            "export function run(): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    { const answer = f(log); }",
+            "    return log.value.n.load();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2413 }]
+        }
+      ]
+    }
+  ]
+}

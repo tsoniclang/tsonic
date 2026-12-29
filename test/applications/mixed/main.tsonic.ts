@@ -23,7 +23,7 @@ function captured(): void {
     const link = new Link();
     const mark = new Mark("e");
     const name = move((): string => read(link, mark));
-    print(`${name()} ${list[1].name} ${some === null ? "" : some.name} ${map.count}`);
+    print(`${name()} ${list[1].name} ${some === null ? "" : some.name} ${map.len()}`);
 }
 
 function plain(): int32 {

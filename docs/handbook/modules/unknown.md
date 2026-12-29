@@ -9,6 +9,8 @@ spec: ["lld/15-iteration-and-async.md", "lld/14-descriptions.md"]
 A platform library may supply a value whose type is known only at runtime. Use `Unknown` to represent it. Ask what the value contains before you use it. Here `Unknown.from` supplies sample values without an outside library.
 
 ```ts {file="title.ts" call="title()" gives='"Lunch"'}
+import { Unknown } from "common:interop";
+
 function readTitle(value: Unknown): string {
     return value.asString() ?? "Untitled";
 }
@@ -21,6 +23,8 @@ export function title(): string {
 `asString` returns a string or `null`. `asBoolean` does the same for a boolean. Neither interprets the contents of a string as another type.
 
 ```ts {file="enabled.ts" call="enabled()" gives="false"}
+import { Unknown } from "common:interop";
+
 export function enabled(): boolean {
     const setting = Unknown.from("true");
     return setting.asBoolean() ?? false;
@@ -34,6 +38,8 @@ Unlike TypeScript's `any`, this value does not give you access to arbitrary fiel
 `asNumber` needs one numeric type argument. A number must fit that type exactly. A fraction cannot become an integer and a string of digits stays a string.
 
 ```ts {file="count.ts" call="counts()" gives='"12, -1, -1"'}
+import { Unknown } from "common:interop";
+
 function count(value: Unknown): int32 {
     return value.asNumber<int32>() ?? -1;
 }
@@ -53,6 +59,8 @@ A negative zero, infinity or `NaN` fits only a floating point type.
 An unknown can contain no value. `isAbsent` answers that question. In `Unknown | null` there are two different cases. There may be no result at all, or a result containing no value.
 
 ```ts {file="name.ts" call="names()" gives='"Missing, Empty, Tea"'}
+import { Unknown } from "common:interop";
+
 function name(value: Unknown | null): string {
     if (value === null) { return "Missing"; }
     if (value.isAbsent()) { return "Empty"; }
@@ -68,26 +76,17 @@ export function names(): string {
 
 ## Give the library one known type
 
-`Unknown.from` takes a string, a boolean, a number, `null` or a [shareable library handle](external-classes.md). It cannot take a union of those types directly.
-
-```ts {file="choice.ts" refused="UNKNOWN01"}
-export function setting(text: string | null): Unknown {
-    return Unknown.from(text);
-}
-```
-
-```errors
-return Unknown.from(text);
-                    ^ UNKNOWN01 Only a text, a truth value, a number, null or a handle of a library that is Shareable can become an Unknown. Test a value that can be null first.
-```
-
-Check which value you have first. An ordinary object of the program, a list or a function cannot go in. A library could retain it after returning. `Unknown` itself cannot be sent to another thread.
+`Unknown.from` accepts a string, a boolean, a number, `null` or a
+`Handle` from `platform:interop`. For an input of type `string | null`,
+test for `null` first so the call selects the right overload. An ordinary object of the program, a list or a function cannot go in. A library could retain it after returning. `Unknown` itself cannot be sent to another thread.
 
 ## Read optional preferences
 
 Give defaults to absent preferences and reject malformed ones. This reader distinguishes a missing page size from a size that does not fit. It also narrows the optional caption before passing it on.
 
 ```ts {file="preferences.ts" call='[settings(true), settings(false)]' gives='["Tea 20", "Menu 10"]'}
+import { Unknown } from "common:interop";
+
 function title(text: string | null): Unknown {
     if (text === null) {
         return Unknown.from(null);

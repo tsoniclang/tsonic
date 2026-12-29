@@ -1,0 +1,206 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Find uses a position of this text. An empty search starts at the given position or ends at the last one.",
+      "cases": [
+        {
+          "name": "a-suffix-and-a-range",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "ba|ab"
+            }
+          ]
+        },
+        {
+          "name": "first-and-last-empty",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "step-back-and-match",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Slicing, searching and measuring reject positions in a different text, and a reversed slice has its own error.",
+      "cases": [
+        {
+          "name": "foreign-search",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "The position belongs to another text"
+            }
+          ]
+        },
+        {
+          "name": "foreign-byte-offset",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "The position belongs to another text"
+            }
+          ]
+        },
+        {
+          "name": "foreign-offset",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "The position belongs to another text"
+            }
+          ]
+        },
+        {
+          "name": "foreign-end",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "The position belongs to another text"
+            }
+          ]
+        },
+        {
+          "name": "reversed",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "The end is before the start"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A byte offset counts UTF-8 and permits exactly the scalar boundaries and end.",
+      "cases": [
+        {
+          "name": "utf8-boundaries",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The conversion to UTF-16 counts two units for a supplementary character and excludes its middle.",
+      "cases": [
+        {
+          "name": "units-and-characters",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Text search and comparison include the characters after a long common prefix.",
+      "cases": [
+        {
+          "name": "long-common-prefix",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Equality compares offsets in equal texts. Comparing positions in different texts fails even when the offsets agree.",
+      "cases": [
+        {
+          "name": "same-text-at-another-position",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        },
+        {
+          "name": "same-offset-in-different-texts",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "The position belongs to another text"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

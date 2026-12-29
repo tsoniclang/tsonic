@@ -1,0 +1,52 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a mutex keeps its content",
+      "cases": [
+        {
+          "name": "mutex-keeps-content-1",
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "new V(n)",
+              "start": 168,
+              "end": 176,
+              "related": [
+                {
+                  "at": "n: int32",
+                  "start": 137,
+                  "end": 145
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "mutex-keeps-content-2",
+          "accepted": true
+        },
+        {
+          "name": "mutex-keeps-content-3",
+          "accepted": true
+        },
+        {
+          "name": "read-the-view-through-the-guard",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 19,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

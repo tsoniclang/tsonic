@@ -36,10 +36,6 @@
           "refused": [{ "code": "LOCAL01", "at": "n", "start": 188, "end": 189, "related": [{ "at": "n", "start": 123, "end": 124 }] }]
         },
         {
-          "name": "text", "library": true,
-          "refused": [{ "code": "LOCAL01", "at": "s", "start": 190, "end": 191, "related": [{ "at": "s", "start": 136, "end": 137 }] }]
-        },
-        {
           "name": "boolean", "library": true,
           "refused": [{ "code": "LOCAL01", "at": "b", "start": 174, "end": 175, "related": [{ "at": "b", "start": 124, "end": 125 }] }]
         },
@@ -72,7 +68,6 @@
         { "name": "before-a-return", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
         { "name": "start-of-a-chain", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
         { "name": "copy-before-the-move", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
-        { "name": "text-that-stays", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
         {
           "name": "static-argument-in-an-arrow-made-before", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }]
         }

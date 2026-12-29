@@ -1,6 +1,12 @@
 // Unions whose members an AST has to put in order, written in several ways. The model below is the text of section 5 of the design of
 // the AST in another form: it has its own types and knows nothing of the numbers that the compiler gives to them.
-const head = `class Key<T> { n: int32; constructor() { this.n = 1; } }
+const head = `import { ast } from "lang:ast";
+import { comptime } from "lang:comptime";
+import { bfloat16 } from "lang:numbers";
+import { Sequence, AsyncSequence } from "lang:sequences";
+import { FunctionAst, TypeReference, TypeAst, UnionType, ListType } from "foreign";
+class Table<K,V> { keys: K[]; values: V[]; constructor() { this.keys = []; this.values = []; } }
+class Key<T> { n: int32; constructor() { this.n = 1; } }
 class Pair<A, B> { n: int32; constructor() { this.n = 1; } }
 class Vec<N extends comptime<int32>> { n: int32; constructor() { this.n = N; } }
 class Item<T> { inside: T[]; constructor() { this.inside = []; } }
@@ -10,18 +16,17 @@ function at<T>(union: TypeAst, position: uint32): void {
     if (!union.members[position].same(list.element)) throw new Error("another order");
 }
 function whole(union: TypeAst, members: uint32, absent: boolean): void {
-    if (!is<UnionType>(union) || union.members.count !== members || union.absent !== absent) throw new Error("other members");
+    if (!is<UnionType>(union) || union.members.len() !== members || union.absent !== absent) throw new Error("other members");
 }
 `;
-const basics = ["boolean", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "float16", "bfloat16", "float32", "float64", "string", "null"];
+const basics = ["boolean", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "float16", "bfloat16", "float32", "float64", "char", "string", "null"];
 // These have no place in the order. Two of them differ only in how they take their input.
-const others = ["Task<int32>", "Task<string>", "Sequence<string>", "Shared<int32>", "() => int32", "(x: int32[]) => void", "(x: owned<int32[]>) => void"];
+const others = ["Task<int32>", "Task<string>", "Sequence<string>", "AsyncSequence<int32>", "() => int32", "(x: int32[]) => void", "(x: owned<int32[]>) => void"];
 const called = part => part.kind === null && part.name.startsWith("(");
-const classes = ["Item", "Key", "Pair", "Vec"];
+const classes = ["Item", "Key", "Pair", "Table", "Vec"];
 
 const basic = name => ({ kind: 0, name }), other = name => ({ kind: null, name });
 const list = part => ({ kind: 2, parts: [part] }), array = (part, length) => ({ kind: 1, parts: [part], length });
-const map = (key, value) => ({ kind: 3, parts: [key, value] });
 const nominal = (name, parts, value = 0) => ({ kind: 5, name, parts, value });
 const record = fields => ({ kind: 4, names: fields.map(row => row[0]), parts: fields.map(row => row[1]) });
 
@@ -77,7 +82,7 @@ function compare(one, two) {
 // Whether every union that the AST shows has an order. The arguments of `Key` and `Pair` are nowhere in a public field.
 function shown(type) {
     if (type.kind === 6) return ordered(type) !== null && type.members.every(shown);
-    if (type.kind === 5) return type.name !== "Item" || shown(type.parts[0]);
+    if (type.kind === 5) return type.name === "Table" ? type.parts.every(shown) : type.name !== "Item" || shown(type.parts[0]);
     return type.kind !== null && (type.parts ?? []).every(shown);
 }
 
@@ -104,7 +109,7 @@ function type(draw, depth, hidden) {
     if (choice === 3) return nominal("Vec", [], draw.below(7) - 3);
     if (choice === 4) return list(inner());
     if (choice === 5) return array(inner(), draw.below(3));
-    if (choice === 6) return map(basic(draw.of(["string", "int32", "boolean"])), inner());
+    if (choice === 6) return nominal("Table", [basic(draw.of(["string", "int32", "boolean"])), inner()]);
     if (choice === 7) return record(["a", "ab", "b", "c"].filter((name, i) => i === 1 || draw.below(2) === 0).map(name => [name, inner()]));
     if (choice === 8) return nominal("Item", [inner()]);
     if (choice === 9) return nominal("Key", [far()]);
@@ -116,7 +121,7 @@ function type(draw, depth, hidden) {
 function near(draw, one, hidden) {
     if (one.kind === 6) return union([...one.members.slice(1), near(draw, one.members[0], hidden)]);
     if (one.kind === null || !one.parts?.length || draw.below(5) === 0) return type(draw, 1, hidden);
-    const at = one.kind === 3 ? 1 : draw.below(one.parts.length);
+    const at = one.name === "Table" ? 1 : draw.below(one.parts.length);
     return { ...one, key: undefined, parts: one.parts.map((part, i) => i === at ? near(draw, part, hidden || one.name === "Key" || one.name === "Pair") : part) };
 }
 
@@ -129,7 +134,6 @@ function text(type, draw) {
         for (; element.kind === 1 || element.kind === 2; element = element.parts[0]) brackets += `[${element.length ?? ""}]`;
         return one(element) + brackets;
     }
-    if (type.kind === 3) return `Map<${type.parts.map(inner).join(", ")}>`;
     if (type.kind === 4) return "{ " + draw.mixed(type.names.map((name, i) => `${name}: ${inner(type.parts[i])}`)).join(", ") + " }";
     if (type.kind === 5) return type.name === "Vec" ? `Vec<${type.value}>` : `${type.name}<${type.parts.map(inner).join(", ")}>`;
     return draw.mixed(type.members).map(one).join(" | ");

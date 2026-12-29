@@ -1,29 +1,30 @@
+import { numbered, startLog } from "../../support/owners.mjs";
+
 // A write to a place behind a condition, with a statement between the two that can change the place, change the one beside it, or
 // leave. As in `conditions.mjs`, there are two programs for each way of a condition: one needs the type `K | null` of the place, and
 // the other one stores a value there that has to be finished. Both are right, or both are wrong. `possible` says whether a `Tx` can
 // be lost, without asking the compiler.
 import { answers, branch, given, inputs, members, parts, random } from "./conditions.mjs";
 
-const head = `class Log { made: Atomic<int32>; ended: Atomic<int32>; constructor() { this.made = new Atomic<int32>(0); this.ended = new Atomic<int32>(0); } }
-function add(count: Atomic<int32>): void { count.store(count.load() + 1); }
-class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); add(log.value.made); } @finish end(this: owned<Tx>): void { add(this.log.value.ended); } }
-class D { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); add(log.value.made); } @drop end(this: mut<D>): void { add(this.log.value.ended); } }
-type K = Shared<D>;
+const head = `${numbered}
+class Tx { id: int32; constructor(log: Logs) { this.id = fresh(log); } @finish end(this: owned<Tx>): void { record(this.id); } }
+class D implements Clone { id: int32; constructor(id: int32) { this.id = id; } [operators.clone](this: D): D { return new D(this.id); } @drop end(this: mut<D>): void { record(this.id); } }
+type K = D;
 type U = Tx | K | null;
 function settle(w: owned<U>): void { if (is<Tx>(w)) { move(w).end(); } }
 function flip(b: boolean): boolean { return !b; }
 function may(b: boolean): void { if (b) throw new Error("may"); }
-function make(log: Shared<Log>, w: int32): U { return w === 0 ? new Tx(log) : w === 1 ? new Shared<D>(new D(log)) : null; }
+function make(log: Logs, w: int32): U { return w === 0 ? new Tx(log) : w === 1 ? new D(fresh(log)) : null; }
 `;
 const closed = `function view(w: K | null): void { }
 function put(w: mut<U>): boolean { return true; }
-function install(w: mut<U>, log: Shared<Log>): void { if (w === null) w = new Tx(log); }
+function install(w: mut<U>, log: Logs): void { if (w === null) w = new Tx(log); }
 `;
 // `T` is another arm in the definition, and the same one as `K` in the instance.
 const open = `type G<T> = Tx | T | K | null;
 function view<T>(w: T | K | null): void { }
-function put<T extends Copyable>(w: mut<G<T>>): boolean { return true; }
-function install<T extends Copyable>(w: mut<G<T>>, log: Shared<Log>): void { if (w === null) w = new Tx(log); }
+function put<T extends Clone>(w: mut<G<T>>): boolean { return true; }
+function install<T extends Clone>(w: mut<G<T>>, log: Logs): void { if (w === null) w = new Tx(log); }
 `;
 
 // What a statement does with a state: the states after it that go on. `lost` is there if it wrote over a `Tx`.
@@ -55,7 +56,7 @@ const between = [
 ];
 
 const body = (x, y, type) => ({ x, y, type });
-const holder = method => `class H { w: U; v: U; constructor(w: owned<U>, v: owned<U>) { this.w = move(w); this.v = move(v); }
+const holder = method => `class H { w: origins<U, w>; v: origins<U, v>; constructor(w: owned<U>, v: owned<U>) { this.w = move(w); this.v = move(v); }
     @finish close(this: owned<H>): void { settle(move(this.w)); settle(move(this.v)); } ${method} }`;
 const places = [
     { id: "lent", ...body("w", "v", "U"), head: closed, call: `let one = make(log, w); let two = make(log, v); f(one, two, ${given}); settle(move(one)); settle(move(two));`,
@@ -65,7 +66,7 @@ const places = [
     { id: "element", ...body("w[0]", "w[1]", "U"), head: closed, call: `let held: U[2] = [make(log, w), make(log, v)]; f(held, ${given}); const [one, two] = move(held); settle(move(one)); settle(move(two));`,
         around: text => `function f(w: mut<U[2]>, ${inputs}): void { ${text} }` },
     { id: "generic", ...body("w", "v", "G<T>"), head: open, call: `let one = make(log, w); let two = make(log, v); f<K>(one, two, ${given}); settle(move(one)); settle(move(two));`,
-        around: text => `function f<T extends Copyable>(w: mut<G<T>>, v: mut<G<T>>, ${inputs}): void { ${text.replace(/\b(view|put|install)\(/g, "$1<T>(")} }` },
+        around: text => `function f<T extends Clone>(w: mut<G<T>>, v: mut<G<T>>, ${inputs}): void { ${text.replace(/\b(view|put|install)\(/g, "$1<T>(")} }` },
 ];
 
 const states = members.flatMap(w => members.flatMap(v => answers.flatMap(b => answers.flatMap(c => answers.map(d => ({ w, v, b, c, d, lost: false }))))));
@@ -75,9 +76,9 @@ const run = call => `
 export function run(): int32 {
     let wrong: int32 = 0;
     for (let i: int32 = 0; i < 72; i += 1) {
-        const log = new Shared<Log>(new Log()); const w = i % 3; const v = i / 3 % 3; const at = i / 9; const b = at % 2 === 0; const c = at % 4 < 2; const d = at < 4;
+        ${startLog()} const w = i % 3; const v = i / 3 % 3; const at = i / 9; const b = at % 2 === 0; const c = at % 4 < 2; const d = at < 4;
         { ${call} }
-        if (log.value.made.load() !== log.value.ended.load()) wrong += 1;
+        if (released() < 0) wrong += 1;
     }
     return wrong;
 }

@@ -44,7 +44,7 @@ An [arrow function](../functions/arrows.md) can do the same job in the call. The
 
 ```ts {file="links.ts" call='mark("See #42 or #63")' gives='"See [#42] or [#63]"'}
 export function mark(message: string): string {
-    return message.replaceAll(/#\d+/, match => "[" + match.text + "]");
+    return message.replaceAll(/#\d+/, match => "[" + match.text() + "]");
 }
 ```
 
@@ -79,7 +79,7 @@ export function letters(text: string): string {
 export function fields(): string {
     const parts = "".split(/(?:)/);
     const whole = "".split(/x/);
-    return `${parts.count} and ${whole.count}`;
+    return `${parts.len()} and ${whole.len()}`;
 }
 ```
 
@@ -91,11 +91,11 @@ A second argument to `find` sets the first position to search. A match may start
 export function unit(label: string): string {
     const amount = /^\d+/.find(label);
     if (amount === null) { return "unknown"; }
-    const name = /(?<=\d)[a-z]+/.find(label, amount.end);
-    if (name === null || name.start !== amount.end) {
+    const name = /(?<=\d)[a-z]+/.find(label, amount.end());
+    if (name === null || name.start() !== amount.end()) {
         return "unknown";
     }
-    return name.text;
+    return name.text();
 }
 ```
 
@@ -104,15 +104,17 @@ export function unit(label: string): string {
 Use `findAll` to visit successive matches. The loop asks for each match as it goes, so it can stop early. Each entry here records whole hours, minutes or both. The pattern allows one or more spaces between the amount and the unit.
 
 ```ts {file="hours.ts" call='worked("Meetings 2 h, review 35 min, mail 5 min")' gives='"2 h 40 min"'}
+import { add, multiply } from "common:checked";
+
 function minutes(entry: Match): uint32 {
     const digits = entry.group(1) ?? "";
-    const amount = uint32.parse(digits);
+    const amount = parseUint32(digits);
 
     if (amount === null) {
         throw new Error("Time is too large");
     }
     if ((entry.group(2) ?? "") === "h") {
-        return checked(amount * 60);
+        return multiply(amount, 60);
     }
     return amount;
 }
@@ -126,7 +128,7 @@ function format(total: uint32): string {
 export function worked(sheet: string): string {
     let total: uint32 = 0;
     for (const entry of /(\d+) +(h|min)\b/.findAll(sheet)) {
-        total = checked(total + minutes(entry));
+        total = add(total, minutes(entry));
     }
     return format(total);
 }

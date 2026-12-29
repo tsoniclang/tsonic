@@ -96,6 +96,8 @@ export function text(): string { return show(null); }
 A `has` case takes the still possible types that have those public fields. Put the specific cases first. A case matched by an earlier one is unreachable.
 
 ```ts {file="order.ts" call='order()' gives='"paid"'}
+import { has } from "lang:comptime";
+
 type Order = { id: int32, paid: boolean } | { id: int32 } | null;
 
 function state(order: Order): string {

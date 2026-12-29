@@ -1,1 +1,0 @@
-export function run(text: string): string { let at: Position | null = text.start; let codes = ""; while (at !== null) { const code = at.code; if (code !== null) codes += `${code} `; at = at.next(); } return codes; }

@@ -5,14 +5,31 @@ import { Table } from "../../base/identity/table.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, replaceRow, rowAt, rowCount } from "../../platform/list.js";
-import { Entries } from "./entries.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
+import type { CarrierKind } from "../../types/rows/carrier.js";
 import { type Cell, emptyCell, type ObjectId, type ObjectMark } from "./value.js";
+
+// A machine allocation remains identifiable even after its owner retires it.
+export class Allocation implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly kind: CarrierKind;
+    readonly retired: boolean;
+
+    constructor(type: TypeId, kind: CarrierKind, retired: boolean) {
+        this.type = type;
+        this.kind = kind;
+        this.retired = retired;
+    }
+}
 
 class Cells implements ImplicitlyCopyable {
     readonly first: uint32;
     readonly count: uint32;
 
-    constructor(first: uint32, count: uint32) {
+    readonly allocation: Allocation | null;
+
+    constructor(first: uint32, count: uint32, allocation: Allocation | null) {
+        this.allocation = allocation;
         this.first = first;
         this.count = count;
     }
@@ -61,11 +78,8 @@ export class Memory {
     private written: PairIndex;
     // For each filled array one more than the element that was written last, or zero.
     private last: Uint32Vector;
-    // The keys of maps and sets.
-    entries: Entries;
 
     constructor() {
-        this.entries = new Entries();
         this.objects = new Table<ObjectMark, Cells | Filled | Open>();
         this.cells = createList<Cell>();
         this.lists = createList<Uint32Vector>();
@@ -76,11 +90,28 @@ export class Memory {
 
     // An object with empty cells.
     make(this: mut<Memory>, count: uint32): ObjectId {
+        return this.allocate(count, null);
+    }
+
+    allocate(this: mut<Memory>, count: uint32, allocation: Allocation | null): ObjectId {
         const id = new Id<ObjectMark>(this.objects.count());
         const first = rowCount(this.cells);
         for (let position: uint32 = 0; position < count; position += 1) appendRow(this.cells, emptyCell);
-        this.objects.append(new Cells(first, count));
+        this.objects.append(new Cells(first, count, allocation));
         return id;
+    }
+
+    allocation(object: ObjectId): Allocation | null {
+        const row = this.objects.at(object);
+        return is<Cells>(row) ? row.allocation : null;
+    }
+
+    retire(this: mut<Memory>, object: ObjectId): void {
+        const row = this.objects.at(object);
+        if (!is<Cells>(row) || row.allocation === null) throw new Error("Expected a machine allocation");
+        const ended = new Allocation(row.allocation.type, row.allocation.kind, true);
+        const cells = new Cells(row.first, row.count, ended);
+        this.objects.exchange(object, cells);
     }
 
     // The same for a list.
@@ -92,17 +123,20 @@ export class Memory {
         return id;
     }
 
-    // A map or a set. Its values are the elements of the list, and its keys those of the next one. The place of an entry
-    // that was removed stays empty.
-    book(this: mut<Memory>): ObjectId {
-        const id = this.open(0);
-        this.open(0);
+    // Move indices only. An end can observe the new length from its first instruction.
+    detach(this: mut<Memory>, object: ObjectId, left: uint32): ObjectId {
+        const list = this.listOf(object);
+        const id = new Id<ObjectMark>(this.objects.count());
+        let suffix = new Uint32Vector(0xffff_ffff);
+        const count = rowAt(this.lists, list).count();
+        for (let i = left; i < count; i += 1) suffix.append(rowAt(this.lists, list).at(i));
+        editRow(this.lists, list).truncate(left);
+        this.objects.append(new Open(rowCount(this.lists)));
+        appendRow(this.lists, move(suffix));
         return id;
     }
 
-    keysOf(map: ObjectId): ObjectId { return new Id<ObjectMark>(map.position + 1); }
-
-    // Whether an entry was removed here.
+    // A list cell can be empty after its element has ended.
     gap(object: ObjectId, position: uint32): boolean {
         return is<Open>(this.objects.at(object)) && this.read(object, position).value === null;
     }

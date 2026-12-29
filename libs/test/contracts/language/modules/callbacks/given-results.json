@@ -1,0 +1,173 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a part that the text does not open has no place",
+      "cases": [
+        {
+          "name": "a-lock",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "native.ts"
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "entry.ts"
+            ]
+          ],
+          "refused": [
+            {
+              "code": "LINK10",
+              "at": "get()",
+              "start": 63,
+              "end": 68,
+              "spelling": "get",
+              "reason": "its result can take a function through a type parameter, a class or an interface, and no place says how it is called"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a function that a function of the result gets needs a statement at its place",
+      "cases": [
+        {
+          "name": "with-a-capture-that-it-owns",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "g",
+              [
+                "lib",
+                "g"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "cors",
+                  "name": "cors",
+                  "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "result": [
+                      {},
+                      {
+                        "calls": [
+                          "during",
+                          "later",
+                          "repeated",
+                          "overlapping"
+                        ],
+                        "accepts": "native"
+                      }
+                    ],
+                    "inputs": []
+                  }
+                }
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "with-a-capture-that-it-lends",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "g",
+              [
+                "lib",
+                "g"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "cors",
+                  "name": "cors",
+                  "text": "export declare function cors(): (n: int32, next: owned<() => void>) => void;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "result": [
+                      {},
+                      {
+                        "calls": [
+                          "during",
+                          "later",
+                          "repeated",
+                          "overlapping"
+                        ],
+                        "accepts": "native"
+                      }
+                    ],
+                    "inputs": []
+                  }
+                }
+              ]
+            }
+          ],
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "() => { if (own === \"\") return; }",
+              "start": 150,
+              "end": 183,
+              "related": [
+                {
+                  "at": "const own = text.trim();",
+                  "start": 102,
+                  "end": 126
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

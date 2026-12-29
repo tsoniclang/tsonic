@@ -1,1 +1,1 @@
-export function f(): uint8 { const w: uint32 = 8; const v = copy(w); let n: uint8 = 1; return n << v; }
+export function f(): uint8 { const w: uint32 = 8; const v = w.clone(); let n: uint8 = 1; return n << v; }

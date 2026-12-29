@@ -5,7 +5,7 @@
       "cases": [
         {
           "name": "it-is-not-changed-while-a-part-reads", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "part[0]", "start": 110, "end": 117, "related": [{ "at": "const part = items.slice(1);", "start": 60, "end": 88 }] }]
+          "refused": [{ "code": "LOAN02", "at": "part[0]", "start": 111, "end": 118, "related": [{ "at": "const part = items.slice(1);", "start": 60, "end": 88 }] }]
         },
         {
           "name": "its-elements-are-not-changed-either", "library": true,
@@ -22,7 +22,7 @@
         },
         {
           "name": "it-is-not-replaced", "library": true,
-          "refused": [{ "code": "BODY04", "at": "other", "start": 81, "end": 86, "related": [{ "at": "other: Slice<int32>", "start": 45, "end": 64 }], "expected": "ImplicitlyCopyable", "actual": "Slice" }, { "code": "BODY02", "at": "[1, 2]", "start": 140, "end": 146, "related": [{ "at": "part", "start": 92, "end": 96 }], "expected": "Slice", "actual": "Array" }]
+          "refused": [{ "code": "BODY04", "at": "other", "start": 81, "end": 86, "related": [{ "at": "other: Slice<int32>", "start": 45, "end": 64 }], "expected": "Copy", "actual": "Slice" }, { "code": "BODY02", "at": "[1, 2]", "start": 140, "end": 146, "related": [{ "at": "part", "start": 92, "end": 96 }], "expected": "Slice", "actual": "Array" }]
         },
         {
           "name": "two-parts-are-never-separate", "library": true,

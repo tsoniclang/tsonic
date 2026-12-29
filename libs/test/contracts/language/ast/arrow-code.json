@@ -1,0 +1,242 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "what the code of an arrow for an ast parameter can have",
+      "cases": [
+        {
+          "name": "forms-that-no-ast-has",
+          "library": true,
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "u.secret",
+              "start": 383,
+              "end": 391,
+              "related": [],
+              "reason": "An AST does not show a private field."
+            },
+            {
+              "code": "AST04",
+              "at": "good(u)",
+              "start": 562,
+              "end": 569,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.age & 1",
+              "start": 594,
+              "end": 603,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.age << 1",
+              "start": 635,
+              "end": 645,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.age > 1 ? true : false",
+              "start": 676,
+              "end": 700,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "`${u.age}`",
+              "start": 724,
+              "end": 734,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.tags[0]",
+              "start": 766,
+              "end": 775,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.tags.len()",
+              "start": 807,
+              "end": 819,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.name.isEmpty",
+              "start": 847,
+              "end": 861,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "{ age }",
+              "start": 883,
+              "end": 890,
+              "related": [],
+              "reason": "An AST has inputs and no patterns. Give the input one name."
+            },
+            {
+              "code": "AST04",
+              "at": "is<User>(u)",
+              "start": 926,
+              "end": 937,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "is<string>(u.back)",
+              "start": 961,
+              "end": 979,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.age, 1",
+              "start": 1007,
+              "end": 1015,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "comptime(1 + 1)",
+              "start": 1044,
+              "end": 1059,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "new User()",
+              "start": 1087,
+              "end": 1097,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "\"b\".trim()",
+              "start": 1146,
+              "end": 1156,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the code of an arrow names the operation, its inputs and the type at each place",
+      "cases": [
+        {
+          "name": "comparisons",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "equal(a.n:int32,1:int32):boolean different(a.t:string,x:string):boolean less(a.n:int32,a.m:int32):boolean lessOrEqual(a.f:float64,1:float64):boolean greater(a.tiny:int8,1:int8):boolean greaterOrEqual(a.big:int64,9007199254740993:int64):boolean"
+            }
+          ]
+        },
+        {
+          "name": "arithmetic",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "add(a.n:int32,multiply(a.m:int32,2:int32):int32):int32 divide(subtract(a.n:int32,a.m:int32):int32,3:int32):int32 remainder(a.n:int32,4:int32):int32 negate(a.n:int32):int32 convert(a.n:int32):int64"
+            }
+          ]
+        },
+        {
+          "name": "texts",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "join(a.t:string,x:string):string contains(a.t:string,%:string):boolean startsWith(a.t:string,A_:string):boolean endsWith(a.t:string,:string):boolean"
+            }
+          ]
+        },
+        {
+          "name": "conditions",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "or(and(a.on:boolean,not(a.on:boolean):boolean):boolean,greater(a.n:int32,0:int32):boolean):boolean and(a.on:boolean,or(not(a.on:boolean):boolean,greater(a.n:int32,0:int32):boolean):boolean):boolean"
+            }
+          ]
+        },
+        {
+          "name": "a-value-that-can-be-null",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "and(different(a.score:float64?,null:null):boolean,greater(a.score:float64,0:float64):boolean):boolean coalesce(a.score:float64?,0.5:float64):float64 and(different(a.name:string?,null:null):boolean,equal(a.name:string,null:string):boolean):boolean equal(a.name:string?,null:null):boolean"
+            }
+          ]
+        },
+        {
+          "name": "written-values",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "-128:int8 -0:float64 18446744073709551615:uint64 true:boolean a'b:string"
+            }
+          ]
+        },
+        {
+          "name": "inputs-by-position",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "greaterOrEqual(a.n:int32,b.limit:int32):boolean"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

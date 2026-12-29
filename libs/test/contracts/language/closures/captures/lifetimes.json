@@ -1,0 +1,17 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a closure cannot keep a value that has to be finished",
+      "cases": [
+        {
+          "name": "finish-in-closure-7",
+          "library": true,
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

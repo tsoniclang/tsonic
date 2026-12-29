@@ -1,3 +1,4 @@
+import { TextIndex } from "../../base/text/text-index.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -13,7 +14,7 @@ import type { SyntaxFile } from "../../syntax/events/file.js";
 import type { NameId, Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { AmbientConflict, ambientFinding, AmbientFailure, type AmbientMatch, type AmbientModule, AmbientOmission, AmbientRestriction,
-    Ambients } from "../bindings/ambient.js";
+    Ambients, SlashBinding, type SlashModule } from "../bindings/ambient.js";
 import type { Closure, ModuleTarget } from "../bindings/closure.js";
 import { Components } from "./components.js";
 import { type DeclarationId, definitionName, nameId, spelling } from "../declarations/declaration.js";
@@ -107,6 +108,7 @@ class Group {
     }
 
     site(): NodeId | null { return this.typeSite ?? this.valueSite; }
+    valueOrigin(): NodeId | null { return this.star ?? this.valueSite; }
 
     waiting(): boolean { return is<Waiting>(this.state); }
     resolving(): boolean { return is<Active>(this.state); }
@@ -248,19 +250,20 @@ export class Links {
     private passed: PairIndex;
     // The files where a finding at `export * from` says why names can be missing.
     private unsure: PairIndex;
-    // The first list that passes on a name from the source of the language.
-    language: NodeId | null;
     private ambients: Ambients;
+    private slashOwners: TextIndex;
+    private slashes: List<SlashBinding>;
 
     private constructor(ambients: owned<Ambients>) {
         this.ambients = move(ambients);
+        this.slashOwners = new TextIndex(0xffff_ffff);
+        this.slashes = createList<SlashBinding>();
         this.imports = new PairIndex();
         this.exports = new PairIndex();
         this.groups = createList<Group>();
         this.lists = new IdList<Group>();
         this.passed = new PairIndex();
         this.unsure = new PairIndex();
-        this.language = null;
     }
 
     static bind(syntax: Syntax, closure: Closure, heads: Heads, reports: mut<Reports>): Links | null {
@@ -283,8 +286,36 @@ export class Links {
             const value = rowAt(links.groups, links.lists.at(slot).position).answer.value;
             if (is<Family>(value)) links.passed.insert(value.first.position, 0, slot);
         }
-        if (!links.admitAmbients(syntax, heads, reports)) return null;
+        for (let i: uint32 = 0; i < rowCount(closure.slashes); i += 1) {
+            links.bindSlash(syntax, heads, rowAt(closure.slashes, i), reports);
+        }
         return move(links);
+    }
+
+    private bindSlash(this: mut<Links>, syntax: Syntax, heads: Heads, row: SlashModule, reports: mut<Reports>): void {
+        const setting = row.setting;
+        const name = setting.exported;
+        const found = this.member(syntax, heads, row.module, name);
+        const value = is<Targets>(found) ? found.value : null;
+        if (is<Family>(value)) {
+            const binding = new SlashBinding(setting, value.first);
+            this.slashOwners.intern(binding.owner);
+            appendRow(this.slashes, binding);
+            return;
+        }
+        const left = syntax.items.left(syntax.file(row.module.position).parsed.unit().key(), name);
+        if (left !== null) {
+            reports.report(Finding.unavailable(issueLINK10, setting.nameSpan, name, syntax.items.omission(left).reason));
+            return;
+        }
+        reports.report(Finding.named(issueLINK03, setting.nameSpan, name, null));
+    }
+
+    slashCount(): uint32 { return rowCount(this.slashes); }
+    slashAt(position: uint32): SlashBinding { return rowAt(this.slashes, position); }
+    slash(owner: string): SlashBinding | null {
+        const index = this.slashOwners.lookup(owner);
+        return index === null ? null : this.slashAt(index);
     }
 
     // Whether a list exports the functions of this family.
@@ -376,7 +407,6 @@ export class Links {
                 continue;
             }
             editRow(this.groups, position).advance(null);
-            if (this.language === null && heads.ofLanguage(syntax, link.type, link.value)) this.language = edge.asked.requested;
         }
         return true;
     }
@@ -392,9 +422,10 @@ export class Links {
         if (target === null && (available === null || (available.type === null && available.value === null))) {
             if (edge.external) {
                 if (this.unsure.lookup(source.position, 0) !== null) return null;
-            } else available = heads.language(syntax, asked.name);
+            } else if (syntax.file(source.position).parsed.unit().key().language()) available = heads.language(asked.name);
+            else available = null;
         }
-        // Only a local name that the file and the language do not give needs the ambient modules.
+        // A missing local export may come from an automatic import.
         const ambient = target === null && !edge.external && available === null;
         const dependency = ambient ? this.unread(syntax, source, asked.name) : target;
         if (dependency !== null) {
@@ -502,31 +533,14 @@ export class Links {
         return left === null ? null : new AmbientOmission(syntax.items.omission(left).reason);
     }
 
-    // An ambient module cannot have a name of the language, unless it passes on what the language means by it.
-    private admitAmbients(syntax: Syntax, heads: Heads, reports: mut<Reports>): boolean {
-        if (this.ambients.count() === 0) return true;
-        const names = heads.languageNames(syntax);
-        for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
-            const row = this.ambients.at(position);
-            const file = syntax.file(row.module.position);
-            for (let word: uint32 = 0; word < rowCount(names); word += 1) {
-                const name = rowAt(names, word);
-                const found = this.offered(syntax, heads, row, name);
-                const own = heads.language(syntax, name);
-                if (found === null || is<AmbientFailure>(found)
-                    || (is<Targets>(found) && own !== null && shared(found, own) !== null)) continue;
-                const key = file.findName(name);
-                const site = key === null ? null : this.exportSite(syntax, heads, key);
-                const related = site === null ? null : syntax.span(site);
-                if (!reports.report(Finding.ambiguous(row.place, name, null, related))) return false;
-            }
-        }
-        return true;
-    }
-
     type(heads: Heads, name: NameId): TypeTarget | null {
         const position = this.group(name, false);
         return position === null ? heads.namedType(name) : rowAt(this.groups, position).answer.type;
+    }
+
+    importedValue(name: NameId): ValueBinding | null {
+        const position = this.group(name, false);
+        return position === null ? null : rowAt(this.groups, position).answer.value;
     }
 
     value(heads: Heads, name: NameId, external: boolean): ValueBinding | null {
@@ -545,6 +559,12 @@ export class Links {
         if (position !== null) return rowAt(this.groups, position).site();
         const definition = heads.definition(syntax, name);
         return definition === null ? null : definitionName(syntax, definition);
+    }
+
+    // Keep the exporting module's own spelling. Direct overloads each use their declaration.
+    exportValueSite(name: NameId): NodeId | null {
+        const position = this.group(name, true);
+        return position === null ? null : rowAt(this.groups, position).valueOrigin();
     }
 
     importedType(name: NameId): NodeId | null {

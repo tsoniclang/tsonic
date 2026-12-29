@@ -36,7 +36,6 @@ export const primitiveBooleanType = new Primitive("BooleanType");
 export const primitiveStringType = new Primitive("StringType");
 export const primitiveNeverType = new Primitive("NeverType");
 export const primitiveNullType = new Primitive("NullType");
-export const primitiveUndefinedType = new Primitive("UndefinedType");
 
 class StaticAtom implements ImplicitlyCopyable {
     readonly label: NodeKind;

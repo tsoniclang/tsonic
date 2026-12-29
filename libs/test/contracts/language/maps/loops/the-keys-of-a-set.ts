@@ -1,0 +1,2 @@
+import { Set } from "common:collections";
+export function run(): int32 { let seen = new Set<int32>(); seen.insert(3); seen.insert(1); seen.insert(2); seen.remove(3); seen.insert(3); let all: int32 = 0; for (const n of seen) all = all * 10 + n; return all; }

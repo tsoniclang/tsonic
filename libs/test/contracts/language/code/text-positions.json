@@ -1,0 +1,144 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "The header of a made function names closed types in order. A binder cannot add bounds, defaults or shadow a name.",
+      "cases": [
+        {
+          "name": "a-bound-is-not-a-reference",
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 212,
+              "end": 216,
+              "related": [],
+              "text": {
+                "at": "extends",
+                "start": 3,
+                "end": 10
+              }
+            }
+          ]
+        },
+        {
+          "name": "a-default-is-not-a-reference",
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 212,
+              "end": 216,
+              "related": [],
+              "text": {
+                "at": "=",
+                "start": 2,
+                "end": 3
+              }
+            }
+          ]
+        },
+        {
+          "name": "a-language-name-in-the-list",
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 212,
+              "end": 216,
+              "related": [],
+              "text": {
+                "at": "int32",
+                "start": 1,
+                "end": 6
+              }
+            }
+          ]
+        },
+        {
+          "name": "a-language-type-as-name",
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 250,
+              "end": 254,
+              "related": [],
+              "text": {
+                "at": "Index",
+                "start": 1,
+                "end": 6
+              }
+            }
+          ]
+        },
+        {
+          "name": "wrong-order-of-two-references",
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE07",
+              "at": "code",
+              "start": 212,
+              "end": 216,
+              "related": [],
+              "text": {
+                "at": "A",
+                "start": 8,
+                "end": 9
+              }
+            }
+          ]
+        },
+        {
+          "name": "no-type-arguments-after-a-reference",
+          "library": true,
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "code",
+              "start": 271,
+              "end": 275,
+              "related": [],
+              "text": {
+                "at": "A<int32>",
+                "start": 12,
+                "end": 20
+              }
+            }
+          ]
+        },
+        {
+          "name": "closed-constructor-is-still-private",
+          "library": true,
+          "refused": [
+            {
+              "code": "FIELD02",
+              "at": "code",
+              "start": 250,
+              "end": 254,
+              "related": [
+                {
+                  "at": "constructor",
+                  "start": 97,
+                  "end": 108
+                }
+              ],
+              "text": {
+                "at": "A",
+                "start": 11,
+                "end": 12
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,8 +1,9 @@
+import { MachineTarget } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Complete, Widen } from "../../core/operations/build.js";
-import { BuiltInTarget, Call } from "../../core/operations/call.js";
+import { Call } from "../../core/operations/call.js";
 import type { Operation } from "../../core/operations/operation.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
 import { Slot } from "../../core/storage/slot.js";
@@ -72,7 +73,7 @@ export class Known {
     // The value that was replaced. Another call says nothing about its result.
     private replaced(this: mut<Known>, records: Records, row: Call): void {
         const target = row.target;
-        const view = is<BuiltInTarget>(target) ? target.view : null;
+        const view = is<MachineTarget>(target) ? target.view : null;
         if (view !== null) this.state = allowed(records.evidence.duty(view));
     }
 

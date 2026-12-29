@@ -4,7 +4,7 @@ import { IdList } from "../base/identity/list.js";
 import type { Body, BodyRows } from "../core/bodies/body.js";
 import { Call, EvaluationTarget } from "../core/operations/call.js";
 import { OpenCompute, Test } from "../core/operations/compute.js";
-import { type Constant, StaticConstant } from "../core/storage/constant.js";
+import { type Constant, TypeKeyConstant, StaticConstant } from "../core/storage/constant.js";
 import { ClosureKey, type ExternalId, type InstanceId } from "../core/storage/key.js";
 import type { OperationRow } from "../core/operations/operation.js";
 import type { Run } from "../core/storage/run.js";
@@ -104,7 +104,7 @@ function asks(types: Types, rows: BodyRows, row: Test): boolean {
 
 // Whether closed types can answer a test in these bodies, give a number or prove a calculation. The constants from `first` on belong to them.
 export function varies(types: Types, bodies: List<Body>, constants: Arena<Constant>, first: uint32): boolean {
-    for (let i = first; i < constants.count(); i += 1) if (is<StaticConstant>(constants.at(new Id<Constant>(i)))) return true;
+    for (let i = first; i < constants.count(); i += 1) if (is<StaticConstant | TypeKeyConstant>(constants.at(new Id<Constant>(i)))) return true;
     for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
         const rows: borrow<BodyRows> = rowAt(bodies, i).rows;
         for (let j: uint32 = 0; j < rows.operations.count(); j += 1) {

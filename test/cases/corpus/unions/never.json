@@ -93,12 +93,7 @@
     {
       "rule": "A type with never inside it still has values. Looking for a value can fail or return null, and an empty iteration ends normally.",
       "cases": [
-        { "name": "missing-map-value", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": true }] },
         { "name": "empty-iteration", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-        {
-          "name": "no-shared-payload", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "The index is out of range" }]
-        },
         {
           "name": "never-through-the-element-parameter", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": "The index is out of range" }]
@@ -113,7 +108,6 @@
       "rule": "An abrupt operand stops the operation before its next operand, the bounds check and the store. The effects of earlier calls remain.",
       "cases": [
         { "name": "array-literal-with-never-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },
-        { "name": "index-from-with-never-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },
         { "name": "list-literal-never-then-spread", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },
         { "name": "abrupt-index-of-an-update", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },
         { "name": "abrupt-index-of-a-boolean-assignment", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },

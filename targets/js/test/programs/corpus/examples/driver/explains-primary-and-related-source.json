@@ -1,0 +1,20 @@
+{
+  "rule": "Shared 2. A wrong type prevents body ownership checking (BODY02)",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "export function main():void{}\nfunction answer(width:uint32):boolean{return width;}",
+    "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [],
+  "expected": {
+    "result": "refused",
+    "diagnostics": [
+      {
+        "code": "BODY02",
+        "place": "main.ts:2:46"
+      }
+    ]
+  }
+}

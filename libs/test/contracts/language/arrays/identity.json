@@ -1,0 +1,60 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the types of arrays and indices survive aliases and a type-only re-export, not matching user spellings",
+      "cases": [
+        {
+          "name": "collection-type-identities-survive-aliases",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "bridge",
+              "logical": "bridge.ts",
+              "path": "src/bridge.ts"
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "collection-identities-through-aliases-and-reexport",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts"
+            },
+            {
+              "instance": "app",
+              "module": "bridge",
+              "logical": "bridge.ts",
+              "path": "src/bridge.ts"
+            }
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 7
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

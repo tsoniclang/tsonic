@@ -1,1 +1,1 @@
-class First{constructor() implements Movable{}}export function main(): void {}
+class First{constructor() implements Copy{}}export function main(): void {}

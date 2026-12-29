@@ -51,7 +51,7 @@ classify over/underflow against the requested format or report a resource error.
   an operator. This includes signs and parentheses. Nested choices resolve
   from the inside out. Two literal arms keep their usual defaults. Both
   arms must fit, even when the test is known.
-- Integer width W is 8, 16, 32 or 64. Signed range is −2^(W−1) through
+- Integer width W is 8, 16, 32, 64 or [128](lld/details/01-wide-and-packed.md#1-integer-domains). Signed range is −2^(W−1) through
   2^(W−1)−1, unsigned 0 through 2^W−1. Widths are fixed, never platform
   pointer widths. Exact integer magnitudes never take a binary64 detour.
 - `float16` is IEEE binary16 with five exponent bits and ten fraction bits.
@@ -98,23 +98,20 @@ an error in an unexecuted branch simply because operands are literals.
 | `< <= > >=` | Same numeric type | Boolean; all ordered comparisons with NaN false. No silent signed or float conversion. |
 | Boolean logic | `boolean` | `!` negates; logical AND and OR are conditional, not overloads. |
 
-`checked(expr)` is a compiler intrinsic requesting overflow detection for
-the built-in integer arithmetic and integer conversions lexically in
-`expr`. It does not change callee bodies, deferred callbacks or operator
-implementations. Overflow there faults instead of wrapping. For left shift
-check that multiplication by the selected power of two fits. Remainder
-of minimum by −1 is zero even here. Division by zero, shift-count checks,
-array bounds and invalid floating conversions are independent of this mode.
-Reject a use with no applicable operation. A user function called `checked`
-has ordinary call semantics.
+Use [explicit checked functions](lld/details/library-surface.md#1-explicit-arithmetic-and-values)
+at each operation requiring overflow detection. Function arguments use
+ordinary arithmetic. Each inner checked call completes before the next.
+Zero divisors, invalid shifts, bounds and floating conversions keep
+their own checks.
 
 ```ts
+import { add } from "common:checked";
 function next(value: int8): int8 {
     return value + 1;
 }
 
 function nextChecked(value: int8): int8 {
-    return checked(value + 1);
+    return add(value, 1);
 }
 ```
 
@@ -160,7 +157,7 @@ produces 9,223,373,136,366,403,584. A backend must preserve the latter.
 ## Closed alternatives and absence
 
 Flatten union members, expand aliases, canonicalize identical arms, and
-normalize `undefined` and `null` to one absence case. Members are exact
+use `null` as the only absence case. Members are exact
 concrete alternatives or parameters which become closed on substitution.
 Do not model a union by arbitrary object membership. No implicit conversion
 between numerically similar arms. Identity injection is permitted into a

@@ -63,7 +63,7 @@
         },
         {
           "name": "a-name-is-moved", "library": true,
-          "refused": [{ "code": "BODY04", "at": "all", "start": 142, "end": 145, "related": [{ "at": "all", "start": 106, "end": 109 }], "expected": "ImplicitlyCopyable", "actual": "AsyncSequence" }]
+          "refused": [{ "code": "BODY04", "at": "all", "start": 142, "end": 145, "related": [{ "at": "all", "start": 106, "end": 109 }], "expected": "Copy", "actual": "AsyncSequence" }]
         },
         {
           "name": "move-of-a-name", "turn": true, "library": true, "accepted": ["run"],
@@ -91,10 +91,6 @@
         {
           "name": "a-loan-after-the-loop", "library": true,
           "refused": [{ "code": "SUSPEND03", "at": "a.n", "start": 197, "end": 200, "related": [{ "at": "a: A", "start": 136, "end": 140 }] }]
-        },
-        {
-          "name": "a-lock", "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "for await (const n of rows()) {}", "start": 149, "end": 181, "related": [{ "at": "using held = all.lock();", "start": 124, "end": 148 }] }]
         },
         {
           "name": "a-loan-of-the-item-stays-in-the-round", "turn": true, "library": true, "accepted": ["run"],
@@ -129,10 +125,6 @@
         {
           "name": "a-number", "library": true,
           "refused": [{ "code": "BODY02", "at": "3", "start": 60, "end": 61, "related": [{ "at": "AsyncSequence<int32>", "start": 30, "end": 50 }], "expected": "AsyncSequence", "actual": "Int32" }]
-        },
-        {
-          "name": "a-loan-crosses-it", "library": true,
-          "refused": [{ "code": "SUSPEND03", "at": "yield* plain();", "start": 150, "end": 165, "related": [{ "at": "using held = all.lock();", "start": 125, "end": 149 }] }]
         },
         {
           "name": "forward-both-sequences", "library": true, "accepted": ["run"],

@@ -65,15 +65,29 @@ const answer = unsafe(() => last.read());
 if (values[2] !== answer) throw new Error("write");
 ```
 
-`pointer<T>(source: mut<Slice<T>>)` gives the first address of that
-view. This operation requires a writable source. The returned
+The `pointer.address` role takes a read `Slice<T>` or a writable
+`mut<Slice<T>>` and returns the first address of that actual view.
+Keep the writable declaration. Use a distinct source name such as
+`readAddress<T extends Plain>(source: Slice<T>): Pointer<T>` for the
+read form. Neither form takes ownership. Both require `unsafe`.
+For example, `unsafe(() => readAddress<uint8>(data.slice(1)))`
+addresses the first element of the suffix. Never copy the elements
+or acquire exclusive access to implement a read address.
+
+The author must keep the source live and stationary, respect bounds,
+alignment and access through the last use and prevent retention beyond
+the permitted lifetime. A read address must never be used to write,
+even through a cast, another view or a descriptor passed on to a native
+operation. Creating a pointer adds no right to edit storage. The returned
 `Pointer<T>` is an implicitly copyable address. It has no owner,
 loan, right of access, conversion from an integer or authority to
-cross threads. The callee keeps no Tsonic loan. Every operation on
-the address has a condition of its own.
+cross threads. The callee keeps no Tsonic loan. A change of element type does
+not access the allocation. Displacement, reads and writes each require
+their own acknowledgement in `unsafe`.
 
 | Operation | Obligation |
 | --- | --- |
+| `cast<U extends Plain>(): Pointer<U>` | Preserve the address. No condition on access applies until an operation uses the result. |
 | `offset(delta: int64)` | Count elements of T. Stay in the allocation or one element past it. The signed displacement must fit the target address calculation. |
 | `read(): T` | Read a complete initialized element at a live, aligned address with no conflicting access. |
 | `write(value: T): void` | Hold exclusive access to the addressed element. Write the entire value. |
@@ -83,6 +97,40 @@ an array or plain class. Never dereference an empty or one-past address.
 An offset carries no length. Raw reads and writes are unchecked even
 with `--test`. The separate rule for [one index](28-access.md) concerns
 a container or slice with bounds.
+
+For example, `const bytes = base.cast<uint8>();` changes the unit of
+subsequent offsets. It reads and writes no storage and copies no element.
+The address keeps its provenance and all restrictions on access. It
+gains no lifetime, bounds, alignment, initialization or write permission.
+A conversion back preserves the original address. Preserve a null address
+as null. For a nullable value narrow before calling the method, as in
+`p === null ? null : p.cast<uint8>()`. At each use the author must
+establish the available byte range, alignment and valid representation
+for the type actually accessed. Use the original type and count to free
+an allocation.
+
+**C# raw storage.** Keep address conversion, comparison and identity safe.
+Prefer a checked span for a proven range. Only selected raw allocation,
+release, offset, read, write, prefix copy and the extraction below may
+require generated unsafe C# for storage access. Enable unsafe compilation only for a project
+requiring such a site. Require the target's checked emission pattern at
+each site and reject handwritten unsafe code. Prove the concrete Plain
+layout and unmanaged representation. Check size and displacement arithmetic,
+keep the empty sentinel, and never retain an address into movable storage.
+Test rejected changes to the emitted pattern and absence of unsafe output
+for an unused operation or a cast alone.
+
+For a selected `pointer.address` into managed storage, preserve the exact
+view and byte displacement through casts and offsets. When a physical
+address is needed, pin the view for that use. The only additional unsafe
+primitive in the isolated generated unit is
+`public static nint Address(global::System.Buffers.MemoryHandle pin) => (nint)pin.Pointer;`.
+The platform exposes that address as a pointer. Keep all operands pinned
+together for the whole operation, including a comparison, copy or native
+call. Release every acquired pin on every exit, even if a later pin failed.
+No numerical address survives its pin. Do not copy storage or change
+access. Check empty and offset views, movement between uses, exceptional
+exits and absence of the primitive when unused.
 
 Keep the source live, stationary and at its original capacity. Because
 the address carries no loan, the compiler can release or move the owner
@@ -143,8 +191,7 @@ The client and the direct comparison interleave two lists in one arena.
 
 ## 5. Files and checks
 
-In each package `src/index.ts` owns the public operations and
-`src/index.rules.json` their conditions. `src/index.mojo` owns the
+In each package `src/index.ts` owns the public operations and their conditions. `src/index.mojo` owns the
 native representations and operations. The unfilled package also has
 `src/index.mjs`. Package settings and dependencies are in `tsonic.json`,
 `package.json` and `pixi.toml`. No operation can run in required
@@ -153,9 +200,12 @@ compile-time evaluation or as a device operation.
 Build installed clients on each target with a provider. Check zero and ordinary
 lengths, byte and half-precision storage, fixed arrays and plain classes,
 a partial fill that throws, refusal of an element with cleanup and
-missing acknowledgements. For raw addresses check offsets in both directions,
+missing acknowledgements. For raw addresses check a cast and back, null preservation,
+refusal of a non-Plain destination, unsafe access after a cast, offsets in both directions,
 the owner's use after the final access, capacity, growth, preservation
 on allocation failure, a nested plain value and exact releases under
-the address checker. Refuse a read-only pointer source. Never run an
+the address checker. Test both access modes on a nonzero offset. Reject
+a read-only source at the writable declaration, an owned slice parameter
+and a missing acknowledgement on either declaration. Never run an
 invalid raw access. Compare filling and reading with the same loop
 written by hand, and an arena with a direct Mojo arena.

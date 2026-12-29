@@ -29,14 +29,37 @@ The reader rejects unknown fields of a case or diagnostic and unknown dimensions
 | Field | Meaning | If absent |
 | --- | --- | --- |
 | `source` | the text of the only module: `app`, `entry`, with the paths `entry.ts` and `src/entry.ts`. Written only for a text with repeated parts | `modules` is present, or the program is in its file |
-| `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present or the reader loads it from the case file |
+| `modules` | a list of `{ instance, module, logical, path, text or bytes, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present or the reader loads it from the case file |
 | `roots` | a list of `[instance, module]` | `[["app", "entry"]]` |
 | `library` | `true` for a library | an application |
-| `ambient` | names of ambient modules by package instance, as a list for each instance | none |
+| `graph` | Only `true`. Include the five modules of the installed graph fixture. | no reader package |
+| `ambient` | The `autoImport` lists by package instance. Preserve an explicit empty list. | `["lang:all"]` in shared cases |
 | `maps` | a list of `[instance, specifier, [instance, module]]` | none |
 | `libraries` | a list of described modules: `{ instance, module, native, content, items, refers, passes, omitted }` | none |
 | `statements` | further calls of the interface after all others, each `[function, input, …]`, for statements that are wrong | none |
-| `limits` | the limits that matter, by dimension | the limits of the command of 0.2.0, with 10000 diagnostics |
+| `limits` | the limits that matter, by dimension | the shared case budgets in `read.mjs`, including 10000 diagnostics |
+
+**Graph fixture.** Only `projectOf` expands `graph: true`. Take the five
+modules of `test/project/graph-schema.mjs` in its reader instance with
+its own module names. Map the application import `foreign` to the
+fixture's entry. The case imports the declarations by name. No graph
+name is implicit or selected by the runner. Each compiler sees the same
+ordinary project, including the same origins and source limits. Reject
+any other value for graph and any duplicate module identity in reader.
+A case without the field gets no additional module, mapping or cost.
+
+The corpus reader supplies `lang:all` once per source instance when
+the case omits `ambient`. A case about imports or the setting itself
+supplies its own map. An empty map requests ordinary package defaults.
+Leave the compiler default and projects outside the corpus unchanged.
+
+The JSON, XML and SQL examples read scalar numbers through `char.code`.
+JSON recognizes a map by comparing its class declaration with that of
+a known map. The two visible type arguments supply the key and value
+types. An unrelated class with the same spelling follows the ordinary
+class rule. Keep probes of unknown graph variants in the example's
+own dispatch. Test names in scope and diagnostic positions against the
+actual case text, including generated expressions and repeated sources.
 
 Keep each subject together within the file limit in section 10 of the high-level design. Write short calls, places and lists together on a line. Source lines in a list remain separate strings so that their line breaks and offsets are exact.
 
@@ -44,7 +67,7 @@ A program is in files of its own. The case `name` of `loans/origins/kept-inputs.
 
 A text is a string, a list of lines, `{ "file": "ast/json.tsonic.ts" }` for a file of the corpus, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Apply the substitution to text, preserving non-text fields such as the `form` flag. Large programs are written with parts.
 
-`named` lists the functions of a file that have no body, each `{ id, name, facts }`. `said` is the text for which they were written, if it is not the text of the module. An item of a library is `{ id, name, native, text, facts }`. A type also has `members`, a list of `{ id, native, text, facts }`, even when empty. An absent `native` means the item name or the member id. Absent facts are empty. `refers` and `passes` are lists of `[name, id]`.
+A declaration without a body has its description in the text of the module, as `attr(native({ … }))`. An item of a library is `{ id, name, native, text, facts }`. A type also has `members`, a list of `{ id, native, text, facts }`, even when empty. An absent `native` means the item name or the member id. Absent facts are empty. `refers` and `passes` are lists of `[name, id]`.
 
 `omitted` lists `{ id, owner, name, count, reason, inputs }`. A member names its owner. Absent `owner` and `count` mean null. Each input is `{ at, type or kinds, values }`. The input list defaults to empty.
 
@@ -71,7 +94,7 @@ For a place in a text of `code`, the place is that of the `code`, and `text` has
 
 ### Calls
 
-An accepted library can have `calls`. They run in their order in one instance of the module. If `accepted` is a list, the reader refuses a call of a function that is not in it.
+An accepted library can have `calls`, a nonempty list. Omit the field when there are no calls. The reader refuses an empty list. Calls run in their order in one instance of the module. If `accepted` is a list, the reader refuses a call of a function that is not in it.
 
 ```json
 "calls": [
@@ -94,18 +117,15 @@ For each constant check the added text belongs to the first root. Use the same e
 
 ## 3. Where the expectations come from
 
-The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. A program with a record, a `switch` or another form of [part 20](../20-records-and-patterns.md), or with a name that 0.2.0 does not have, such as `Map`, `replace`, `ast` or an attribute directive in [part 27](../target-access/27-attributes.md), needs no entry: `forms.mjs` looks at the first finding that 0.2.0 alone has. Compare both texts of a module key as in [part 11](../11-interface.md). If it stands at such a form and has the code that 0.2.0 gives there, the form is the reason. If it is LINK01 at an import, 0.2.0 may have stopped at a module that it cannot read. Then the first new form of the syntax in another module of the case is the reason. Any other place or code is a difference. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. Only the comparison with 0.2.0 omits `expectedSource`, `actualSource` and `reason`, which that interface lacks. A case with named native operations, a target form, a described library, an ambient module or a form such as an array or `Index` that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
+Derive the expectation from the rule under test. Keep the source bytes, module keys, calls and positions of every case. Compare both texts of the module key as in [part 11](../11-interface.md), including for generated text. Compare diagnostics in order, including the related places, applications and the specified details. Exercise the full current input, including native facts, descriptions, ambient modules and target forms. No earlier spelling, shifted position, alternative diagnostic or internal error can stand in for the expected outcome.
 
 ## 4. The command
 
 ```sh
 node test/cases/run.mjs current [NAME ...]
-node test/cases/run.mjs released PACKAGE [NAME ...]
 ```
 
-A name selects a case, a file or a group. Both print each difference and a table by group: agree, differ. The command ends with status 1 if a case differs that neither `intended.mjs` nor `forms.mjs` explains, or if a listed case agrees with 0.2.0. An entry with the text of an error explains only this internal error of 0.2.0, and an entry without one explains no internal error.
-
-`npm test` runs `cases.test.mjs`. A case that does not agree with the compiler yet is committed together with the change that makes it agree.
+A name selects a case, a file or a group. Without a name run them all. Print each difference and counts of agreements and differences by group. Report call coverage separately. Exit with status 1 on any difference or internal error. `npm test` runs `cases.test.mjs` and checks the required evaluation of each call. Keep the case and the correction that makes it agree together.
 
 ### A case with a text added
 
@@ -145,7 +165,7 @@ For a row given to `check` in `outcomes.mjs`, the compiler must refuse the wrong
 | `test/escapes/ways-in.mjs` | the ways to a place in an object: fields, loans one after the other, functions, methods, closures, bounds, views, interface values, the tests of a union, elements, slices, parts of a split. Each with the owners of the object: a result, the caller, an object with identity, a `Mutex` |
 | `test/escapes/ways-out.mjs` | the containers, also one in another, and the ways out of a function: results, blocks, functions, patterns, fields, elements, maps, constructors, closures, functions that may keep the value, tasks, sequences, shared storage. What is held is a class with a loan, a function, an interface value or a slice |
 | `test/escapes/open/types.mjs` | a loan of a local that comes into a value of an open type: `T` alone, in a record, classes, a list, a map, a union, with a bound and with a second parameter. Each with a function value, a method, an interface method, a generic function and the method of a bound as what lends the place, and with the uses of the value afterwards. Here the twin is the same program with a class in place of `T`, and an instance with this class. All three have the same findings |
-| `test/escapes/threads/transfer.mjs` | what cannot go to another thread, in every container, by every way that asks: a handle, `Shared`, `Weak` and `Mutex` of one, an object with identity, a function, an interface value, a task, a sequence, `Unknown`, a class with a loan, and a class whose method or release is tied |
+| `test/escapes/threads/transfer.mjs` | what cannot go to another thread, in every container, by every way that asks: a handle, `Arc`, `Weak` and `Mutex` of one, an object with identity, a function, an interface value, a task, a sequence, `Unknown`, a class with a loan, and a class whose method or release is tied |
 | `test/escapes/threads/bodies.mjs` | what a method does that ties it to its thread: calls, functions as values, functions for a library, every way to release something, and what stays unknown. Each in a method, behind a function, in a part, in a generic class and in its definition |
 | `test/escapes/threads/library.mjs` | the library that these two use |
 | `test/escapes/given-away.mjs` | what can happen to a place after its value was given away: 19 kinds of places, 35 ways to give a value away or to give it on some paths, and 13 uses, with 4 more for an object that has lost a part. The right program fills the place before |
@@ -173,18 +193,18 @@ For a row given to `check` in `outcomes.mjs`, the compiler must refuse the wrong
 
 | What | Why it cannot hold or carry a loan |
 | --- | --- |
-| `Set`, and the keys of a `Map` | keys are texts, truth values and integers (MAP01) |
+| `Set`, and the keys of a `Map` | keys are texts, truth values and integers (BOUND01) |
 | `Atomic` | integers and truth values only |
 | an error that is thrown | only `Error` can be thrown, and it holds a text |
 | a constant of a module | the compiler works out its value, so there is no local |
-| a value for another thread | a class with a loan, a function and an interface value are not `Sendable` (BOUND01, SEND01) |
-| the guard of a `Mutex` in a container | a lock is only taken with `using` (LOCK01) |
+| a value for another thread | a class with a loan, a function and an interface value are not `Send` (BOUND01, SEND01) |
+| a live MutexGuard inside a container across await | SUSPEND03 at the wait |
 | a pin | it has no name in the source and ends with the write that made it |
 | a name of a pattern for change | a pattern lends for reading only (PATTERN03), except the parts of a `split` |
 | an item of `for…of` for change | the loop owns the item or lends it for reading |
-| a function that goes to another thread, with what it has captured | no function type is `Sendable`. The work is a method of an object |
+| a function that goes to another thread, with what it has captured | no function type is `Send`. The work is a method of an object |
 | an error that goes to another thread with something inside | `Error` holds a text |
-| a class with a type parameter bounded by `Sendable`, as the input of a type function | the kinds do not fit (KIND02) |
+| a class with a type parameter bounded by `Send`, as the input of a type function | the kinds do not fit (KIND02) |
 | a function type whose result has a loan, for the result of a thread | it would have to name the origin (ORIGIN01) |
 | a value that is given away by a `throw` | `Error` holds a text. The programs give it away and throw afterwards |
 | a value that is given away by a `split` | a `split` only lends |
@@ -229,7 +249,7 @@ A synchronous guard cannot cross. In its accepted case end the first scope befor
 
 The task column has a different question. The task starts on this thread, suspends and then makes the holder in its own frame. Even a holder that cannot cross a suspension is allowed there. The shared caller awaits the result and checks acquisition, use and release. Targets with immediate close also test each holder with a caller that gives up the pending task before resumption. No holder has been made at that point. See [ending ownership of a task](../09-concurrency.md#ending-ownership-of-a-task). The task stays on the thread where it began ([part 9](../09-concurrency.md#a-task-stays-on-its-thread)).
 
-The language has no operation to start a thread. For this column the target runs the emitted body on another thread. The runner sends the inputs to the target's adapter. Never send an active task, a closure, an interface, a guard or a loan to that thread. The positive program demands a `Sendable` argument. It uses a concrete owner where one is transferable and otherwise a number from which it makes the holder locally. A second program for each forbidden transfer demands the capability of the holder itself. A function value, even with an owning capture, an interface value and an object containing a loan do not satisfy the bound (BOUND01). A guard cannot be passed as a value (LOCK01). A naked loan used as an ordinary input would just lend its referent to the call. Use a field holding the loan to test sending the loan itself. An adapter that cannot start a thread has no evidence for running this column. A call on the program thread alone cannot supply it.
+The language has no operation to start a thread. For this column the target runs the emitted body on another thread. The runner sends the inputs to the target's adapter. Never send an active task, a closure, an interface, a guard or a loan to that thread. The positive program demands a `Send` argument. It uses a concrete owner where one is transferable and otherwise a number from which it makes the holder locally. A second program for each forbidden transfer demands the capability of the holder itself. A function value, even with an owning capture, an interface value and an object containing a loan do not satisfy the bound (BOUND01). A naked loan used as an ordinary input would just lend its referent to the call. Use a field holding the loan to test sending the loan itself. An adapter that cannot start a thread has no evidence for running this column. A call on the program thread alone cannot supply it.
 
 #### Calculation and failures
 
@@ -242,5 +262,7 @@ The calculation has no input from the compiler or a target. For occurrence `i`, 
 - At an early close of the sequence, the first item is 8. For a holder that can stay, keep just the acquisition and the two closing records. Otherwise keep the complete first occurrence. There is no resumption marker. A full iteration also gives the sum as the last item.
 - In a completed task the resumption marker precedes the complete occurrence. Only the immediate-close target suites require the exact log `[7]` when the caller records 7 and leaves before resumption. On JavaScript the pending task can still resume.
 - In the thread, one complete occurrence with the received number.
+
+A program that requires immediate task close lives once in `test/cases/generated` with its own comparison, runs in shared preparation, and executes only in the C#, Rust and Mojo suites alongside the complete common corpus.
 
 The runner compares the returned values, any failure, and every record in order. It checks six holders at each place, both sides of each choice and the specified refusals. No leg of the product depends on a random sample. Each program names its holder and place so a missing pair and a wrong comparison identify the same small source.

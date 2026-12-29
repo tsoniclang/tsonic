@@ -1,1 +1,1 @@
-function identity<T extends ImplicitlyCopyable>(value:T):T{return value;}export const extent:uint32=comptime(identity<uint32>(4));
+function identity<T extends Copy>(value:T):T{return value;}export const extent:uint32=comptime(identity<uint32>(4));

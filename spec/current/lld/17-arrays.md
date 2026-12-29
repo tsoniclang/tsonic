@@ -15,7 +15,7 @@ Arrays, lists and slices share the rules below. See [target coverage](../../../d
     const a = [1, 2, 3];               // int32[3]
     const page = new uint8[4096]();    // 4096 zeros
     let b: int32[] = [1, 2, 3];        // can grow
-    b.add(4);
+    b.push(4);
     checksum(page.slice(0, 200));      // no copy
 
 - With a number the size is fixed, without one it can grow. A literal without a spread is fixed unless a type asks for a list. A spread always builds a list (section 11). `[]` needs a type.
@@ -41,7 +41,11 @@ If the extent is open, check the count and any known index for each closed use, 
 
 ## 2. Rules
 
-**Index.** Every index is checked, at compile time where it is known. An `Index<N>` needs no check for `T[N]` with the same `N`. For a list or a slice it says nothing. The elements of `for…of` need no check, because the source cannot change during the loop.
+**Index.** Use a checked `uint32` index. Refuse a known out-of-range
+index during checking. An iteration position is valid only within its
+unchanged source. A [library index](details/library-surface.md#1-explicit-arithmetic-and-values)
+uses `i.of(a)` or `i.ofMut(a)` with the matching extent. No special index
+type participates in `a[i]`.
 
 **`Slice<T>` stands for the elements themselves**, not for an object that points to them. So the access of the language works without a new rule:
 
@@ -54,8 +58,9 @@ If the extent is open, check the count and any known index for each closed use, 
 - A slice has no size that is known at compile time. A type parameter and the result of a `typefn` always stand for a type with a size, also after inference, so `T = Slice<int32>` is refused. `Slice<T>` with `T = int32` is fine. An alias `type Bytes = Slice<uint8>` is a name for it and can stand where the slice can.
 - So `Slice<T>` stands only where a loan is: as an input for reading, or directly in `borrow<…>` or `mut<…>`. Every other place is SIG11: an `owned<…>` input, a field, a local or a result without a loan, a module constant, an arm of a union, an element, and every type argument.
 - A slice cannot be a variable that owns, and it cannot be copied. It lives by the rules of every loan: it ends before its source, and crossing `await` or `yield` requires the [suspension proof](09-concurrency.md#5-what-lives-across-a-suspension).
+- An external function taking `mut<Slice<T>>` receives a range of elements for change. The range can come directly from an array or a list, with no variable holding a slice. Changing the elements requires no place for a new range. The [external contract](14-descriptions.md#9-use-of-the-answer) describes the element writes on success and on error.
 - A whole array or list fits an input `Slice<T>`. For the bounds and defaults of `a.slice(start, end)` and `a.slice(start)` use the [part 0 calls](program/checked-program.md#steps-of-built-in-calls) and their [results](program/checked-program.md#results).
-- The place says whether a part can change: `a.slice(1, 3)` for a `mut<Slice<T>>` is one that can, and everywhere else it reads. Without an annotation a local gets one that reads. A part that can change is only given by a source that can be changed. A `const` never gives one (ACCESS01). The source is then lent for change when `start` and `end` are there, as for any method, so `a.slice(1, a.count)` is accepted.
+- The place says whether a part can change: `a.slice(1, 3)` for a `mut<Slice<T>>` is one that can, and everywhere else it reads. Without an annotation a local gets one that reads. A part that can change is only given by a source that can be changed. A `const` never gives one (ACCESS01). The source is then lent for change when `start` and `end` are there, as for any method, so `a.slice(1, a.len())` is accepted.
 - While a part is lent for reading, nobody can change the elements, and a list cannot grow, shrink or move. While a part is lent for change, the source cannot be used at all. Single elements with known, different indexes are separate places, as in an array. This also holds for the elements of an input `data: Slice<T>`. But the check of an index of a list or a slice reads the count, and this ends a loan for change of another element. So two such loans at once need an array, or `split`. Within one call both indexes are checked before the first loan begins, so `swap(a[0], a[1])` is accepted for a list too. For a part that the same body has made it does not: `part[0]` is not the first element of the source, so all elements of such a part count as one place.
 - `a.split(at)` lends both halves at once, and both can be changed. Only the two halves of one split, and parts of them, are known to be separate. Two calls of `slice` never are. How a program gets the two is in [section 9](#9-split).
 
@@ -67,21 +72,21 @@ A fixed array has one owner and cannot be copied, even as a field of a record or
 
 | Written | Declared as |
 | --- | --- |
-| `a.count` | the number of elements, a `uint32`. A slice has it too. |
-| `a.add(value)` | `add(this: mut<T[]>, value: owned<T>): void` |
+| `a.len()` | the number of elements, a `uint32`. A slice has it too. |
+| `a.push(value)` | `push(this: mut<T[]>, value: owned<T>): void` |
 | `a.pop()` | `pop(this: mut<T[]>): T \| null`. The last element, or `null` if there is none. |
 | `a.insert(i, value)` | `insert(this: mut<T[]>, index: uint32, value: owned<T>): void`. The element gets the position `i`, and the later ones move up. `i` can be the count, and a greater one fails like `a[i]`. Then the value is released, and nothing has moved. |
 | `a.remove(i)` | `remove(this: mut<T[]>, index: uint32): T`. Fails like `a[i]`. |
 | `a.clear()` | `clear(this: mut<T[]>): void`. The list becomes empty. Keep capacity where the target controls it (part 0). |
-| `a.reserve(n)` | `reserve(this: mut<T[]>, count: uint32): void`. Ask for room for `n` elements in all. The count stays the same. |
-| `a.resize(n, value)` | `resize(this: mut<T[]>, count: uint32, value: borrow<T>): void`, for a `T` with `copy(value)`. Every new element is such a copy. |
+| `a.reserve(n)` | `reserve(this: mut<T[]>, count: uint32): void`. Ask for room for `n` additional elements. Check the sum with the current length before growing. The count stays the same. |
+| `a.resize(n, value)` | `resize(this: mut<T[]>, count: uint32, value: borrow<T>): void`, for a `T` with `value.clone()`. Every new element is such a copy. |
 
 - Apply the [capacity request](program/checked-program.md#results) to `reserve(n)`. Ordinary JavaScript arrays have host-managed capacity. Byte lists on JavaScript, and lists on Mojo and .NET, have controlled capacity.
-- `a.exchange(i, j)` is `exchange(this: mut<Slice<T>>, first: uint32, second: uint32): void` for an array, list or slice. Evaluation precedes the [two checks](program/checked-program.md#results), so `second()` runs even in `a.exchange(bad, second())`. No element needs copy permission.
-- They are operations of the language with the rules of these signatures. So `a.add(a.count)` is accepted as for any method, and `a.add(a.pop() ?? 0)` is ACCESS03: the list can be read until the call begins, and not changed.
+- `a.swap(i, j)` is `swap(this: mut<Slice<T>>, first: uint32, second: uint32): void` for an array, list or slice. Evaluation precedes the [two checks](program/checked-program.md#results), so `second()` runs even in `a.swap(bad, second())`. No element needs copy permission.
+- They are operations of the language with the rules of these signatures. So `a.push(a.len())` is accepted as for any method, and `a.push(a.pop() ?? 0)` is ACCESS03: the list can be read until the call begins, and not changed.
 - `pop` does not exist if `T` can be `null`, because the two would be mixed up. In generic code each instance is checked ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)).
-- What is released, and in which order, is in [Resources](../RESOURCES.md#values-with-many-elements). `add`, `reserve` and `resize` do not fail by themselves. A smaller `resize` can fail by the release of an element.
-- A list has one owner and cannot be copied. It is not `Copyable`, because a copy of a list costs a block and a copy of each element. For implicitly copyable elements, [`[...a]`](#11-elements-of-another-list) makes this cost explicit.
+- What is released, and in which order, is in [Resources](../RESOURCES.md#values-with-many-elements). `push`, `reserve` and `resize` do not fail by themselves. A smaller `resize` can fail by the release of an element.
+- A list has one owner and cannot be copied. It is not `Clone`, because a copy of a list costs a block and a copy of each element. For implicitly copyable elements, [`[...a]`](#11-elements-of-another-list) makes this cost explicit.
 - `a[i]` reads the count, checks the index and gives the place of the element, as for an array. It can be read, lent, changed and assigned. `move(a[i])` is refused, because it would leave a hole.
 - A class can contain a list of itself (`children: Node[]`), because the elements are not in the object.
 
@@ -107,9 +112,9 @@ For example a synchronous, nonretaining reader can borrow the live slice for its
 - **Syntax.** An extent follows its element on the same line. All extents after one element are one `ArrayType(element, extents)`. The first is the outermost, so no node has a text with a gap. A literal is an `ArrayLiteral(elements)`. In `new T[4]()` the target of the `Construct` is an `ArrayType` whose extents are parsed in expression grammar. Retain source order and the site of each request. After `new`, `syntax/grammar/lookahead` looks past the name and its type arguments for a bracket.
 - **Name.** The kind `Array` is a library type of the compiler without a name in the catalog. Only brackets lead to it, so no name of a program can hide it.
 - **Types.** `signatures/inputs/type-syntax` makes the type from the last extent to the first. Each extent is a static input of `uint32`, as the argument of `Index<N>` is.
-- **Typing.** `typing/collections/arrays` finds the array that a place asks for and makes the one `Collection` that also serves `Index.from<N>`. `typing/expressions/spine` reads the elements. An element that gives the type is read once, before the bare numbers to its left. These have no effects.
+- **Typing.** `typing/collections/arrays` finds the array that a place asks for and makes the one `Collection`. `typing/expressions/spine` reads the elements. An element that gives the type is read once, before the bare numbers to its left. These have no effects.
 - **Open extent.** `[]` is an `ArrayType` with the leaf `openExtent` in the place of the number. `new T[]()` is refused by the parser. The kind `List` is a library type like `Array`, with one argument and without a name.
-- **Operations of a list.** `typing/rows/offers` finds the operation behind a name, and `typing/resources/resources` checks its inputs, as for every other type of the library ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). The result is a `ResourceCall`. Each `BuiltIn` says how it takes its receiver and its inputs. Lowering makes a `Call` with a `BuiltInTarget` from it, and the first input is a loan of the list. So all rules for calls hold without a second mechanism, and a backend needs one function for each operation. `a[i]` is `Borrow a`, `Call count`, `Bound`, and then the place with an `ElementStep`.
+- **Operations of a list.** `typing/rows/offers` finds the operation behind a name, and `typing/resources/resources` checks its inputs, as for every other type of the library ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). The result is a `ResourceCall`. Each `BuiltIn` says how it takes its receiver and its inputs. Lowering makes a `Call` with a `MachineTarget` from it, and the first input is a loan of the list. So all rules for calls hold without a second mechanism, and a backend needs one function for each operation. `a[i]` is `Borrow a`, `Call count`, `Bound`, and then the place with an `ElementStep`.
 - **What verify needs to know.** `BuiltIn.effect.elements` has five flags. The `misses` flag means a null result reports no element, so `types/relations/keys` excludes nullable elements for `pop`. `adds`: the last input goes into an element of the first one. `takes`: the result is an element that leaves the list. `releases`: elements of the first input are released when the operation has ended. For `adds` the loans of the value join those of the elements, by the rules of a `Write` to an element with an unknown index. For `releases` the loans that a hook uses must hold, and a failure follows FailedEnd of the actual action, as at replacement. For `takes` the result depends on what the loans in the elements depend on. `mixes`: elements change places. Afterwards every element can hold what any of them held, also for indexes that are known, which is more than can happen. A value that must be finished cannot be an element (FINISH02 where the list is made or filled).
 
   For each shortening or removal supply the committed contents, transferred result if present and the residual range of end actions on failure. Check stored dependencies at insertion as for a field write.
@@ -128,31 +133,12 @@ For example a synchronous, nonretaining reader can borrow the live slice for its
 
 ## 8. What a backend does for these types
 
-List and slice methods lower to a `Call` with a `BuiltInTarget`, except for `split` (section 9). Construction, traversal and destructuring have their own operations. Its `type` is the type that the operation works on, and the constant is one of `types/builtins/operations`. The operations of texts are in [part 18](18-text-and-maps.md#6-what-a-backend-does-for-texts).
-
-| Constant | Inputs | Result | What it does |
-| --- | --- | --- | --- |
-| `builtCount` | loan of a list or a slice | `uint32` | the number of elements |
-| `builtAdd` | loan for change, value | | puts the value behind the last element |
-| `builtPop` | loan for change | element or `null` | takes the last element out |
-| `builtInsert` | loan for change, `uint32`, value | | the later elements move up by one, and the value gets the position. `adds` holds. It cannot fail: in front of it lowering writes `Call count` and a `Bound` with comparison `Through` for the position, using the original count (part 0). All inputs have their values then, and the operation has taken none, so the exits of the `Bound` release the value like every other temporary. |
-| `builtAppend` | loan for change, `uint32`, loan for reading of a `Slice<T>` | | copies of all elements behind the last one, for a `T` that is copied implicitly. The extra count is the number of individual elements remaining in the literal, excluding any later spreads (part 0). |
-| `builtAppendOwned` | loan for change, `uint32`, `T[]` or `T[N]` to take | | the same with the elements themselves. The list that is taken has none afterwards. `adds` holds. |
-| `builtRemove` | loan for change, `uint32` | element | takes one out, the later ones move down. Fails with Bounds. |
-| `builtExchange` | loan for change of an array, a list or a slice; `uint32`; `uint32` | | the two elements change places. Fails with Bounds. |
-| `builtReplaceValue` | loan for change of any place, value | what was there | no operation of a list: it replaces the whole of what its first input refers to. `BuiltIn.replaces()` says so, and it is the only one. A target needs no storage for this loan. It reads the place, writes the whole place and gives back what it has read. |
-| `builtClear` | loan for change | | releases from the last to the first. Keep capacity where the target controls it. |
-| `builtReserve` | loan for change, `uint32` | | request room for this number of elements in all |
-| `builtResize` | loan for change, `uint32`, loan for reading or a constant | | releases from the last one down, or adds copies of the third input |
-| `builtPart` | loan for reading of an array, a list or a slice; start; end | loan for reading of a `Slice<T>` | a start and a count in the same elements. Without the end up to the last element, without both everything. |
-| `builtPartToChange` | loan for change of the same, start, end | loan for change of a `Slice<T>` | the same |
-
-- `fails(inputs)` of the constant says for one call whether it can fail. A part with one input cannot. With only a start, fail with `faultBounds` if the start exceeds the count. With both endpoints, first fail with `faultOrder` if the start exceeds the end, then with `faultBounds` if the end exceeds the count. Apply these tests before lending, for both read and change access ([part 0](program/checked-program.md#steps-of-built-in-calls)).
-- A slot or a field with a loan of a `Slice<T>` holds the view itself, never the address of a variable with a view. So `Borrow` of a place whose type is a slice gives the same view again, and a `TargetStep` to a slice does nothing. A `Slice<T>` is never the type of a slot with an owned value.
-- An `ElementStep` below a slice has an index from the start of the slice, which was compared with its count.
-- `clear` and shrinking `resize` detach the removed range. Shorten ends the range last first. On a failing end continue from the saved cursor. Deliver the last failure through FailedEnd.
-- `ArrayBuild` and `AggregateConstant` can have the type of a list. For `ArrayFill` use the [zero rule](program/checked-program.md#results).
-- A [traversal](program/checked-program.md#traversal) of an array, list or slice uses Advance with Element. The delivered relative position proves that particular access. Keep the original backing and slice offset. This does not prove a separate subscript safe. Sequence traversal uses Produce.
+Read the [writer actions](program/writers.md#types-and-instructions)
+and the [checked steps](program/checked-program.md#steps-of-built-in-calls).
+Keep the extent of each fixed array and the source backing of every
+slice. Part 0 owns traversal, release and growth. Reserve requests an
+additional count. A failing clone during growth preserves the live
+prefix. No writer chooses an operation by the member spelling.
 
 ## 9. `split`
 
@@ -167,15 +153,15 @@ Section 2 says what `split` means. No type stands for the pair, so the two resul
 - A type after the pattern is the type of each half. Without it both read, as with `slice`. **Reason:** the place says whether a part can change, and a pattern has no other place for it. A `let` that means "can be changed" would be a second rule. This is the only place where a type after a pattern does not describe the whole right side. A source that can only be read gives no halves that change (ACCESS01), as for a part.
 - `split(at)` stands only there: in a `const` or a `let` of a function, also in parentheses. Anywhere else, also as an argument, in an assignment by pattern and in a constant of a module, it is PATTERN04, whose text proposes the two names. A `let` with `mut<…>` means what it means for a part: a loan never stands for another place later.
 - It takes an array, a list or a slice. The source and `at` are evaluated once. `at` may be the count, so a half can be empty, also both. It fails like `a[i]` if `at` is greater, and then there is no half.
-- While `at` is evaluated, the source is held and not lent: `data.split(data.count / 2)` can read it, also for halves that change. As for an index, `at` cannot replace or move the source or change its number of elements (ACCESS03, or LOAN02 through an arrow or an object that has a loan of the source already), but it can change an element. A source that is a loan already, from a call or a `slice`, is lent from there on. The two loans begin when the operation has succeeded.
-- Both halves are loans with the origin of `data`, also if `data` is itself a slice that a call returned. They end before their backing ends. Across `await` or `yield` apply [all four suspension conditions](09-concurrency.md#5-what-lives-across-a-suspension) to each live half. Preserve the evaluated split position, source and bounds. In `const [low, high] = xs.split(1); await wait(); return high[0];` an owned `xs` in the frame with no conflicting access supplies the backing. A caller's loan of `xs` without retention gives SUSPEND03 at `high[0]`. While a half that can be changed lives, `data` cannot be used at all, not even to read `data.count`. While a half that reads lives, `data` can be read and not changed. A half that was left out ends at once.
+- While `at` is evaluated, the source is held and not lent: `data.split(data.len() / 2)` can read it, also for halves that change. As for an index, `at` cannot replace or move the source or change its number of elements (ACCESS03, or LOAN02 through an arrow or an object that has a loan of the source already), but it can change an element. A source that is a loan already, from a call or a `slice`, is lent from there on. The two loans begin when the operation has succeeded.
+- Both halves are loans with the origin of `data`, also if `data` is itself a slice that a call returned. They end before their backing ends. Across `await` or `yield` apply [all four suspension conditions](09-concurrency.md#5-what-lives-across-a-suspension) to each live half. Preserve the evaluated split position, source and bounds. In `const [low, high] = xs.split(1); await wait(); return high[0];` an owned `xs` in the frame with no conflicting access supplies the backing. A caller's loan of `xs` without retention gives SUSPEND03 at `high[0]`. While a half that can be changed lives, `data` cannot be used at all, not even to read `data.len()`. While a half that reads lives, `data` can be read and not changed. A half that was left out ends at once.
 - The text method `split` stays. It gives a `string[]`, for which the ordinary pattern holds. The type of `data` decides.
 
 **How the stages do it.**
 
 | Stage | Does |
 | --- | --- |
-| typing | the pattern says which call may be a split, and the call is checked as every other one. `typing/rows/offers` has `split` for an array, a list and a slice, with `builtHalves` for reading and `builtHalvesToChange` after conversion for change. Neither reaches core. The statement `Splitting` holds `call`, `first`, `second` and `fails`. The call carries the source, `at` and access. An omitted half has no local. |
+| typing | the pattern says which call may be a split, and the call is checked as every other one. `typing/rows/offers` has `split` for an array, a list and a slice, with `Split` with a read grant for reading and `Split` with an exclusive grant after conversion for change. Neither reaches core. The statement `Splitting` holds `call`, `first`, `second` and `fails`. The call carries the source, `at` and access. An omitted half has no local. |
 | core | `Split { first, second, source, at, fails }` belongs to the operations that fill several slots, beside `Unpack`. `source` is a loan with the access of the halves, which the operation takes. For a place, hold it with `Pin` while evaluating a potentially invalidating `at`, then `Unpin` and `Borrow` just before `Split`. A simple read or literal needs no pin (`lowering/places/pins`). A source already granted as a loan keeps that loan while evaluating `at`. Both slots are temporaries, and a `Write` gives each half to its name, as in every declaration of a loan. So a half that would live too long has the finding of every other loan (ORIGIN02). A half without a name has no `Write`. |
 | verify | below the place of the source, a split has two places, its first and its second half, as a step `half` in `flow/regions`. A half has the depth of its whole, so an element of a half is compared with an element of the whole. Two places are apart if they are in the two halves of the same split, also if they lie in further halves there. A half overlaps with everything else in the source: the whole, an element, a part, and a half of another split. The facts start at the way on which the split succeeded. |
 | program | the loan in each slot refers to the source, as that of a part does |
@@ -189,7 +175,7 @@ Section 2 says what `split` means. No type stands for the pair, so the two resul
 - The verifier does not tell the rounds apart. So a half for change that an object has kept from an earlier round is refused in a few places where it lies beside the new ones.
 - A name of a loan never stands for another place, so a loop splits a new part in each round:
 
-      for (let start: uint32 = 0; start + 4 < data.count; start += 4) {
+      for (let start: uint32 = 0; start + 4 < data.len(); start += 4) {
           let [block, rest]: mut<Slice<int32>> = data.slice(start).split(4);
           fill(block);
           rest[0] = 0;
@@ -235,14 +221,14 @@ sum(...list);        // the array itself, without a copy
     const both = [...move(left), ...move(right)];
     const copy = [...numbers];
 
-- `...source` stands for the elements of an array `T[N]`, a list or a slice, in their order. It can stand at every position of a literal and more than once. Another source, such as a map, a text or a sequence, is LOOP03, whose text proposes a loop with `add`.
+- `...source` stands for the elements of an array `T[N]`, a list or a slice, in their order. It can stand at every position of a literal and more than once. Another source, such as a map, a text or a sequence, is LOOP03, whose text proposes a loop with `push`.
 - **The literal is always a list** `T[]`, whatever the sources are. Where the place asks for a `T[N]` it is BODY02, and CALL06 if a call has to find this `N`. Where it asks for a `Slice<T>`, it is a part of a list that ends with the statement. **Reason:** the length of a fixed array is written or can be counted in the literal, and here it depends on another declaration.
 - **Type.** The type of the elements comes from the place, and otherwise from the elements and the sources together, by the rules of a literal without `...`. Each source has exactly this type of elements: `[...bytes]` is no `int32[]` for a `uint8[]`.
 - **Ownership** is that of [destructuring](20-records-and-patterns.md#7-destructuring). From a new value, such as `move(a)` or the result of a call, the elements move. From a place that exists they are copied if their type is copied implicitly: numbers, texts, records of these. Otherwise it is BODY04, and the text proposes `...move(a)`.
 - **Order.** The parts are evaluated and put into the list from left to right, each when it is its turn. So `[...a, change(a)]` has the elements of `a` from before the call. If a part fails, the list ends with what it has.
 - `[...a]` is the way to copy a list, so there is no `clone`.
 
-**How it is made.** The parser has `Spread` around the element, the node of section 10. `typing/collections/spread` makes a `ListValue` of the elements and the sources. The operand of a source is a `Slice<T>` whose elements are copied, or an owned array or list. `typing/collections/brackets` has it as an element that says something about `T`. Lowering makes an `ArrayBuild` of an empty list, or of the elements before the first `...`, then `builtAppend` or `builtAppendOwned` for each source and `builtAdd` for each element after it, each when its value is there. The [growth rule](program/checked-program.md#capacity-and-cost) covers the extra capacity input, fresh allocation and reuse of the first spread. Core has no new operation. On .NET an append is `Span.CopyTo`, on Mojo `extend`, on JavaScript a loop with `push`, because `push(...a)` fails for a large `a`.
+**How it is made.** The parser has `Spread` around the element, the node of section 10. `typing/collections/spread` makes a `ListValue` of the elements and the sources. The operand of a source is a `Slice<T>` whose elements are copied, or an owned array or list. `typing/collections/brackets` has it as an element that says something about `T`. Lowering makes an `ArrayBuild` of an empty list, or of the elements before the first `...`, then `Append` or `AppendOwned` for each source and `Push` for each element after it, each when its value is there. The [growth rule](program/checked-program.md#capacity-and-cost) covers the extra capacity input, fresh allocation and reuse of the first spread. Core has no new operation. On .NET an append is `Span.CopyTo`, on Mojo `extend`, on JavaScript a loop with `push`, because `push(...a)` fails for a large `a`.
 
 The two constants are operations of core and no members of a list. `a.addAll(b)` is not in the design.
 

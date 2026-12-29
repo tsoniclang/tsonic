@@ -1,3 +1,4 @@
+import { domainUInt32 } from "../../names/declarations/standard.js";
 import { ClassHeader } from "../../signatures/types/publication.js";
 import { issueBODY03 } from "../../diagnostics/codes.js";
 import { Advice } from "../../diagnostics/detail.js";
@@ -7,8 +8,8 @@ import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/cor
 import { Binary, Conditional } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Part } from "../../syntax/nodes/parts.js";
-import { kindArray, kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
-import { compareIdentity, comparePosition, compareText, compareTruth, type CompareSubject } from "../../types/domains/operators.js";
+import { kindVariable, kindChar, kindArray, kindBoolean, kindNever, kindString, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
+import { compareExternal, compareIdentity, compareText, compareTruth, type CompareSubject, type PlainSubject } from "../../types/domains/operators.js";
 import { accepts, joinAbsence } from "../../types/relations/relations.js";
 import { ClassType, ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { Context } from "../context/context.js";
@@ -28,7 +29,6 @@ export function condition(context: Context, operand: TypedExpression, reports: m
     invalidOperand(context, operand, term(context, context.headers.types().existingPrimitive(kindBoolean)), null, reports);
     return false;
 }
-
 
 // The two arms as the choice holds them.
 export class Join implements ImplicitlyCopyable {
@@ -127,12 +127,16 @@ export class ChoiceSite implements ImplicitlyCopyable {
     }
 }
 
-// Only these objects can be told apart.
-function isReference(context: Context, type: TypeId): boolean {
-    const shape = context.headers.types().at(type).shape;
-    if (!is<ClassType>(shape)) return false;
+// Handle identity and native value equality require different operations.
+function classComparison(context: Context, type: TypeId): PlainSubject | null {
+    const types = context.headers.types();
+    const shape = types.at(type).shape;
+    if (!is<ClassType>(shape)) return null;
     const header = context.headers.at(shape.declaration);
-    return is<ClassHeader>(header) && header.compares();
+    if (!is<ClassHeader>(header)) return null;
+    if (header.compares()) return compareIdentity;
+    const rule = header.rule;
+    return rule !== null && rule.equality && !types.open(type) ? compareExternal : null;
 }
 
 // A type parameter whose bound has only numeric types is its own subject.
@@ -146,9 +150,10 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
     const subject = first.same(kindNever) ? second : first;
     const domain = numeric(subject);
     const type = first.same(kindNever) ? right.type : left.type;
-    const identity = isReference(context, type);
-    const open = types.openNumbers(type) !== null;
-    if (!identity && !open && domain === null && !subject.same(kindBoolean) && !subject.same(kindString) && !subject.same(kindPosition)
+    const comparison = classComparison(context, type);
+    const open = subject.same(kindVariable) && types.scalars(type) !== null;
+    if (first.same(kindChar) && second.same(kindChar)) return domainUInt32;
+    if (comparison === null && !open && domain === null && !subject.same(kindBoolean) && !subject.same(kindString)
         && !subject.same(kindNever)) {
         return invalidOperand(context, left, "Scalar", null, reports);
     }
@@ -157,7 +162,6 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
     }
     if (domain !== null) return domain;
     if (open) return type;
-    if (identity) return compareIdentity;
-    if (subject.same(kindPosition)) return comparePosition;
+    if (comparison !== null) return comparison;
     return subject.same(kindString) ? compareText : compareTruth;
 }

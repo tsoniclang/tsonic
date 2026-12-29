@@ -27,13 +27,13 @@ A list has one owner. A function can still read it many times. When the call end
 
 ```ts {file="visits.ts" call='visits()' gives='"1 then 2"'}
 function count(names: string[]): uint32 {
-    return names.count;
+    return names.len();
 }
 
 export function visits(): string {
     let names: string[] = ["Lee"];
     const before = count(names);
-    names.add("Ali");
+    names.push("Ali");
     return `${before} then ${count(names)}`;
 }
 ```
@@ -48,12 +48,12 @@ Moving a list gives the destination ownership. The old name has no value left to
 export function count(): uint32 {
     const waiting: string[] = ["Ira"];
     const seated = move(waiting);
-    return waiting.count;
+    return waiting.len();
 }
 ```
 
 ```errors
-return waiting.count;
+return waiting.len();
        ^ LOCAL01 This binding may be uninitialized or already consumed.
 ```
 
@@ -63,7 +63,7 @@ Read the new owner. The transfer works even with `const` because it never change
 export function count(): uint32 {
     const waiting: string[] = ["Ira"];
     const seated = move(waiting);
-    return seated.count;
+    return seated.len();
 }
 ```
 
@@ -94,7 +94,7 @@ export function count(): uint32 {
     let saved: uint32;
     {
         const batch: int32[] = [3, 9];
-        saved = batch.count;
+        saved = batch.len();
     }
     return saved;
 }

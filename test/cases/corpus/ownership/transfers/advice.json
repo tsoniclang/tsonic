@@ -7,14 +7,6 @@
         "refused": [{ "code": "BODY04", "at": "list", "start": 65, "end": 69, "related": [{ "start": 37, "end": 41, "at": "list" }], "reason": "Write move(…) to give it away. A return does not do that by itself either." }]
       },
       {
-        "name": "shared-local", "library": true,
-        "refused": [{ "code": "BODY04", "at": "all", "start": 118, "end": 121, "related": [{ "start": 72, "end": 75, "at": "all" }], "reason": "Write move(…) to give it away, or copy(…) to keep it. A return does not do that by itself either." }]
-      },
-      {
-        "name": "shared-field", "library": true,
-        "refused": [{ "code": "BODY04", "at": "c.all", "start": 151, "end": 156, "related": [{ "start": 10, "end": 13, "at": "all" }], "reason": "It cannot be given away from here. Write copy(…)." }]
-      },
-      {
         "name": "field", "library": true,
         "refused": [{ "code": "BODY04", "at": "c.all", "start": 101, "end": 106, "related": [{ "start": 10, "end": 13, "at": "all" }], "reason": "It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value." }]
       }

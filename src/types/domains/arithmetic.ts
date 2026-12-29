@@ -1,7 +1,7 @@
-import { domainFloat16, domainFloat32, type NumericDomain } from "../../names/declarations/standard.js";
+import { domainBFloat16, domainFloat16, domainFloat32, type NumericDomain } from "../../names/declarations/standard.js";
 import { floating } from "./domains.js";
-import { type ArithmeticPolicy, type Fault, faultOverflow, faultConversionRange, faultShiftRange,
-    faultZeroDivisor, faultBounds, modeChecked } from "./operators.js";
+import { type Fault, faultConversionRange, faultShiftRange,
+    faultZeroDivisor, faultBounds } from "./operators.js";
 import { type NumericOperator, opAdd, opSubtract, opMultiply, opDivide, opRemainder, opPower, opBitAnd, opBitOr,
     opBitXor, opShiftLeft, opShiftRightUnsigned, opLess, opLessEqual, opGreater, opGreaterEqual, opPositive, opNegate,
     opComplement, shift } from "../../syntax/tokens/operators.js";
@@ -17,14 +17,18 @@ function integer(bits: NumericBits, domain: NumericDomain): Wide {
     return signedInteger(domain) ? signedWide(wideInteger(bits), widthOf(domain)) : wideInteger(bits);
 }
 
-function store(value: Wide, domain: NumericDomain, checked: boolean): NumericBits | null {
-    const width = widthOf(domain);
-    const raw = unsignedWide(value, width);
-    if (checked) {
-        const order = signedInteger(domain) ? compareWide(value, signedWide(raw, width)) : compareWide(value, raw);
-        if (order !== 0) return null;
-    }
-    return wideBits(raw);
+function store(value: Wide, domain: NumericDomain): NumericBits {
+    return wideBits(unsignedWide(value, widthOf(domain)));
+}
+
+function fitted(value: Wide, domain: NumericDomain): NumericBits | null {
+    const bits = store(value, domain);
+    return compareWide(value, integer(bits, domain)) === 0 ? bits : null;
+}
+
+// Static arguments must be representable without reducing the value modulo the destination width.
+export function fitInteger(bits: NumericBits, source: NumericDomain, destination: NumericDomain): NumericBits | null {
+    return fitted(integer(bits, source), destination);
 }
 
 function floatOperation(operator: NumericOperator, left: float64, right: float64): float64 {
@@ -73,27 +77,28 @@ export class Calculation {
         return widthOf(domain) === 16 ? narrow16(bits, domain) : bits;
     }
 
-    convert(this: mut<Calculation>, bits: NumericBits, source: NumericDomain, destination: NumericDomain,
-        mode: ArithmeticPolicy): NumericBits | null {
+    convert(this: mut<Calculation>, bits: NumericBits, source: NumericDomain, destination: NumericDomain): NumericBits | null {
         if (source.same(destination)) return bits;
         if (floating(source)) {
             const value = this.read(bits, source);
             if (floating(destination)) return this.rounded(value, destination);
             const truncated = truncateWide(value);
             if (truncated === null) return this.fail(faultConversionRange);
-            return store(truncated, destination, true) ?? this.fail(faultConversionRange);
+            return fitted(truncated, destination) ?? this.fail(faultConversionRange);
         }
         const value = integer(bits, source);
-        if (!floating(destination)) return store(value, destination, mode.same(modeChecked)) ?? this.fail(faultOverflow);
+        if (!floating(destination)) return store(value, destination);
         const negative = compareWide(value, wideWord(0)) < 0;
         const result = floatBits(negative ? negateWide(value) : value, wideWord(1), false, negative, destination);
-        if (result === null && destination.same(domainFloat16)) return new NumericBits(0, negative ? 0xfc00 : 0x7c00);
-        if (result === null) throw new Error("Fixed integer exceeds float range");
-        return result;
+        if (result !== null) return result;
+        if (destination.same(domainFloat16)) return new NumericBits(0, 0, 0, negative ? 0xfc00 : 0x7c00);
+        if (destination.same(domainBFloat16)) return new NumericBits(0, 0, 0, negative ? 0xff80 : 0x7f80);
+        if (destination.same(domainFloat32)) return new NumericBits(0, 0, 0, negative ? 0xff80_0000 : 0x7f80_0000);
+        throw new Error("Fixed integer exceeds float64 range");
     }
 
     equal(this: mut<Calculation>, left: NumericBits, right: NumericBits, domain: NumericDomain): boolean {
-        if (!floating(domain)) return left.high === right.high && left.low === right.low;
+        if (!floating(domain)) return left.same(right);
         const first = this.read(left, domain);
         return first === this.read(right, domain);
     }
@@ -125,9 +130,9 @@ export class Calculation {
         if (operator.same(opComplement)) return invertWide(left);
         if (second === null) throw new Error("Missing binary operand");
         if (shift(operator)) {
-            if (second.low >= widthOf(domain)) return this.fail(faultShiftRange);
-            if (operator.same(opShiftRightUnsigned)) return shiftRightWide(wideInteger(first), second.low);
-            return operator.same(opShiftLeft) ? shiftLeftWide(left, second.low) : shiftRightWide(left, second.low);
+            if (second.word3 >= widthOf(domain)) return this.fail(faultShiftRange);
+            if (operator.same(opShiftRightUnsigned)) return shiftRightWide(wideInteger(first), second.word3);
+            return operator.same(opShiftLeft) ? shiftLeftWide(left, second.word3) : shiftRightWide(left, second.word3);
         }
         const right = integer(second, domain);
         if (operator.same(opAdd)) return addWide(left, right);
@@ -143,37 +148,29 @@ export class Calculation {
         throw new Error("Expected integer operation");
     }
 
-    // Multiplies as often as the exponent has bits. A factor that does not fit makes the result too large as well, because it is
-    // only formed if it is used.
-    private power(this: mut<Calculation>, domain: NumericDomain, base: NumericBits, exponent: uint32, checked: boolean): NumericBits | null {
-        let result: NumericBits = new NumericBits(0, 1);
+    // Exponentiation by squaring reduces each product to the result width.
+    private power(domain: NumericDomain, base: NumericBits, exponent: uint32): NumericBits {
+        let result: NumericBits = new NumericBits(0, 0, 0, 1);
         let factor: NumericBits = base;
         let rest = exponent;
         while (rest !== 0) {
-            if ((rest & 1) !== 0) {
-                const product = store(multiplyWide(integer(result, domain), integer(factor, domain)), domain, checked);
-                if (product === null) return this.fail(faultOverflow);
-                result = product;
-            }
+            if ((rest & 1) !== 0) result = store(multiplyWide(integer(result, domain), integer(factor, domain)), domain);
             rest = rest >> 1;
             if (rest === 0) break;
-            const square = store(multiplyWide(integer(factor, domain), integer(factor, domain)), domain, checked);
-            if (square === null) return this.fail(faultOverflow);
-            factor = square;
+            factor = store(multiplyWide(integer(factor, domain), integer(factor, domain)), domain);
         }
         return result;
     }
 
-    calculate(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain, mode: ArithmeticPolicy,
+    calculate(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain,
         first: NumericBits, second: NumericBits | null): NumericBits | null {
         if (floating(domain)) {
             const left = this.read(first, domain);
             const right: float64 = second === null ? 0 : this.read(second, domain);
             return this.rounded(floatOperation(operator, left, right), domain);
         }
-        if (operator.same(opPower) && second !== null) return this.power(domain, first, second.low, mode.same(modeChecked));
+        if (operator.same(opPower) && second !== null) return this.power(domain, first, second.word3);
         const result = this.integerOperation(operator, domain, first, second);
-        if (result === null) return null;
-        return store(result, domain, mode.same(modeChecked)) ?? this.fail(faultOverflow);
+        return result === null ? null : store(result, domain);
     }
 }

@@ -17,6 +17,26 @@ export class DeclaredType implements ImplicitlyCopyable {
     }
 }
 
+// The three declarations resolved together for a request for a public graph.
+export class GraphNames implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly result: DeclaredType;
+    readonly reference: DeclaredType;
+    readonly arrow: DeclaredType;
+
+    constructor(site: NodeId, result: DeclaredType, reference: DeclaredType, arrow: DeclaredType) {
+        this.site = site;
+        this.result = result;
+        this.reference = reference;
+        this.arrow = arrow;
+    }
+
+    same(other: GraphNames): boolean {
+        return this.result.owner.same(other.result.owner) && this.reference.owner.same(other.reference.owner)
+            && this.arrow.owner.same(other.arrow.owner);
+    }
+}
+
 export class TypeBinder implements ImplicitlyCopyable {
     readonly declaration: DeclaredType;
     readonly position: uint32;
@@ -111,7 +131,6 @@ export class BinderValue implements ImplicitlyCopyable {
     constructor(site: NodeId) { this.site = site; }
 }
 
-export class Absence implements ImplicitlyCopyable {}
 
 // `import * as n`: a name for a module, not a value.
 export class NamespaceValue implements ImplicitlyCopyable {
@@ -127,7 +146,7 @@ export class NamespaceValue implements ImplicitlyCopyable {
 }
 
 export type SourceValue = Family | ClassValue | ConstantValue;
-export type ValueBinding = SourceValue | CoreDeclaration | Absence | LocalValue | ParameterValue | QuotedValue | BinderValue
+export type ValueBinding = SourceValue | CoreDeclaration | LocalValue | ParameterValue | QuotedValue | BinderValue
     | NamespaceValue;
 
 export function firstSource(value: ValueBinding | null): DeclarationId | null {

@@ -5,10 +5,6 @@
       {
         "name": "copy-the-remaining-arms-of-an-owner", "library": true, "accepted": ["run"],
         "calls": [{ "call": "run", "with": [], "gives": "firstn5box" }]
-      },
-      {
-        "name": "union-copy-excluded-members", "library": true, "accepted": true,
-        "calls": [{ "call": "go", "with": [0], "gives": "x none none ", "evaluation": "CONST03" }, { "call": "go", "with": [1], "gives": "other none none ", "evaluation": "CONST03" }]
       }
     ]
   }]

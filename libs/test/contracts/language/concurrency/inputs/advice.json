@@ -1,0 +1,38 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a function that waits says which input or result does not fit",
+      "cases": [
+        {
+          "name": "text-input",
+          "library": true,
+          "turn": true,
+          "accepted": [
+            "f"
+          ],
+          "calls": [
+            {
+              "call": "f",
+              "with": [
+                "x"
+              ],
+              "gives": 1,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "f",
+              "with": [
+                "é"
+              ],
+              "gives": 0,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

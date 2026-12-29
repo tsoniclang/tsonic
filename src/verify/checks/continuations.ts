@@ -112,7 +112,7 @@ export class Continuations {
     // Both the completed and failed-end paths commit their installation.
     prepare(this: mut<Continuations>, id: OperationId, operation: Operation): void {
         const use = is<Call>(operation) ? elementUse(operation.target) : null;
-        if (!is<Write>(operation) && (use === null || !use.operation.effect.elements.releases)) return;
+        if (!is<Write>(operation) && (use === null || !use.use.releases)) return;
         const phase = is<Write>(operation) ? replacing : shortening;
         const frame = this.frame();
         const start = this.points.point(id.position, phase, frame);

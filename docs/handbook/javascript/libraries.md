@@ -14,13 +14,23 @@ spec: ["lld/13-modules.md", "lld/14-descriptions.md", "lld/16-our-libraries.md"]
 | --- | --- |
 | `npx tsonic build` writes the selected output and stops. | Run the emitted modules with Node. |
 
-Add application dependencies to `package.json`. The following command installs the [Node modules](../libraries/modules.md), the globals and internationalization modules, and the [JSON library](../libraries/json.md).
+Add application dependencies to `package.json`. The following command installs the [Node modules](../libraries/modules.md), the globals package, and the [JSON library](../libraries/json.md).
 
 ```sh
 npm install @tsonic/node-js @tsonic/globals-js @tsonic/json
 ```
 
 The name `js:globals` selects a module of `@tsonic/globals-js`. Install this package even for an application that only imports the console. Choose an explicit import or configure [ambient names](../modules/packages.md#make-names-available-in-every-file).
+
+## Show source lines in stack traces
+
+A compiled library leaves source maps to its caller, so run [`order.mjs`](first-library.md#run-the-caller) with Node's source maps enabled to see the original `.ts` lines in stack traces.
+
+```sh
+node --enable-source-maps order.mjs
+```
+
+To enable maps in JavaScript instead, import `setSourceMapsSupport` from `node:module` and call `setSourceMapsSupport(true, { nodeModules: true })` before loading the library with `await import(...)`.
 
 ## Read a JavaScript package
 
@@ -79,10 +89,10 @@ On JavaScript a bare import of `fs` uses Node's own module and needs its type de
 
 ## Implement a native operation
 
-Export the implementation by name from the corresponding `.mjs` file. Keep the [rules file](../modules/external.md) beside the declaration. For a function with a callback, check whether the callback can throw and whether the operation keeps it beyond the call. Use the [native value representations](limits.md#use-the-javascript-representation) when passing arguments. A mismatch in what the provider exports can give `JS_PROVIDER`.
+Export the implementation by name from the corresponding `.mjs` file. Write the [native attribute](../modules/external.md) immediately before the declaration. For a function with a callback, check whether the callback can throw and whether the operation keeps it beyond the call. Use the [native value representations](limits.md#use-the-javascript-representation) when passing arguments. A mismatch in what the provider exports can give `JS_PROVIDER`.
 
 ## Native values and owners
 
 For a value with public fields, a copy needs only the fields. The native implementation cannot assume that the copy kept a JavaScript prototype. JavaScript calls a static function on the native class with the value as the first input. See the [point example](../modules/external-classes.md#copy-a-value-independently).
 
-An owner needs a `release` rule. On JavaScript, `"platform"` leaves reclamation to the garbage collector. `"finish"` requires explicit completion. JavaScript cannot use this storage to hold a Tsonic value that needs automatic cleanup. It also cannot supply an implicit implementation of `Copyable` for a native owner. Give the class an explicit operation if its implementation can make an independent copy.
+An owner needs a `release` rule. On JavaScript, `"platform"` leaves reclamation to the garbage collector. `"finish"` requires explicit completion. JavaScript cannot use this storage to hold a Tsonic value that needs automatic cleanup. It also cannot supply an implicit implementation of `Clone` for a native owner. Give the class an explicit operation if its implementation can make an independent copy.

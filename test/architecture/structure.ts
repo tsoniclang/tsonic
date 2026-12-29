@@ -5,7 +5,7 @@ import type { Rules } from "./rules.ts";
 // the design of the signatures: files at the same level do not import one another.
 export const frontend: Rules = {
     folders: [
-        "platform", "base", "patterns", "source", "diagnostics", "syntax", "names", "types", "signatures", "flow",
+        "platform", "base", "source", "diagnostics", "syntax", "names", "types", "signatures", "flow",
         "typing", "core", "lowering", "verify", "instances", "evaluate", "program", "project", "public",
     ],
     // The declarations of the platform come from the reviewed bootstrap package.
@@ -37,7 +37,6 @@ export const frontend: Rules = {
         ["AnnotationRole", "signatures/types/requests.ts"],
         ["OriginExtent", "types/rows/origins.ts"],
         ["ResultMode", "types/rows/origins.ts"],
-        ["BuiltIn", "core/operations/call.ts"],
         ["PlainSubject", "types/domains/operators.ts"],
         ["Relation", "types/domains/operators.ts"],
         ["EdgeWay", "core/bodies/edge.ts"],

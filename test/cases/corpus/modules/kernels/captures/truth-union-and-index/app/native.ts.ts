@@ -1,1 +1,0 @@
-export declare function each(f: (i: uint32) => void): void;

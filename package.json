@@ -26,7 +26,6 @@
     "test": "npm run build && node test/owners/build.mjs && tsc --noEmit && node --test --test-concurrency=4 \"test/**/*.test.ts\" \"test/**/*.test.mjs\""
   },
   "devDependencies": {
-    "@types/node": "25.9.1",
     "typescript": "6.0.3"
   }
 }

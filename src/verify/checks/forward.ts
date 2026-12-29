@@ -5,7 +5,6 @@ import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnE
 import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft } from "../../core/bodies/edge.js";
 import { rootScope, type ScopeId } from "../../core/storage/marks.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import type { SlotId } from "../../core/storage/slot.js";
 import { afterLoop, control, Cursor, last, loopBody, type LoopNext, loopStep, propagate, suspends } from "../../core/bodies/walk.js";
 import { chargeFlow } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -315,25 +314,25 @@ export class Forward<K, V> {
         }
         if (jumping) throw new Error("Jump out of a loop that is not open");
         if (!rule.leave(this.facts, rootScope(), way.edge, reports)) return false;
+        if (!this.lose(course, rootScope(), way, rule, reports)) return false;
         const source = this.graph.here;
         this.graph.exit(way.edge);
         if (!way.whole() || !rule.spills(rootScope(), way.edge.operation)) return true;
         this.graph.here = source;
         this.graph.failed(rootScope().position + 1);
         rule.record(this.graph.record(true, way.closing));
-        const failed = way.released().edge;
-        if (!this.lose(course, rootScope(), way.released(), rule, reports)) return false;
-        this.graph.exit(failed);
+        const failed = way.released();
+        if (!this.lose(course, rootScope(), failed, rule, reports)) return false;
+        this.graph.exit(failed.edge);
         return true;
     }
 
-    // The error of a release has taken the place of a return. It stops at a region of this body, and the result does not go with it.
+    // Lose a displaced return after ordinary cleanup where its error stops, including at the root.
     private lose<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, scope: ScopeId, way: Passage,
         rule: mut<R>, reports: mut<Reports>): boolean {
         const edge = way.edge;
         const exit = way.failedEnd ? returnOf(course.body, edge.operation) : null;
-        const slot: SlotId | null = exit === null ? null : exit.value;
-        return slot === null || rule.lose(this.facts, scope, edge, slot, reports);
+        return exit === null || exit.value === null || rule.lose(this.facts, scope, edge, exit.value, reports);
     }
 
     // A release of the scope has failed. The scope is gone, and the error takes the place of the edge.

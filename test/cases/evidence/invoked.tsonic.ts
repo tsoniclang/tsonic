@@ -1,3 +1,4 @@
+import { cloneOf, MachineTarget } from "../../../src/core/operations/machine.js";
 // A search from the one entry that was called. Selection also includes bodies needed to build tables and function
 // values. Only a call or release can visit one of those bodies here.
 import { Id } from "../../../src/base/identity/id.js";
@@ -7,7 +8,7 @@ import type { BodyRows } from "../../../src/core/bodies/body.js";
 import type { Action } from "../../../src/core/bodies/release.js";
 import { endType } from "../../../src/core/bodies/uses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../src/core/operations/build.js";
-import { bodyOfTarget, BuiltInTarget, Call, elementUse, externalOfTarget, SlotTarget, ValueTarget } from "../../../src/core/operations/call.js";
+import { bodyOfTarget, Call, elementUse, externalOfTarget, SlotTarget, ValueTarget } from "../../../src/core/operations/call.js";
 import { Yield } from "../../../src/core/operations/control.js";
 import { CallableConstant, type Constant } from "../../../src/core/storage/constant.js";
 import { type ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
@@ -20,7 +21,7 @@ import type { BodyList } from "../../../src/program/rows/body-list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { written } from "../../../src/program/rows/order.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { Nodes } from "../../../src/program/targets/callers.js";
+import { Nodes } from "../../../src/program/targets/selection/dispatch.js";
 import { Selection } from "../../../src/program/targets/selection/selection.js";
 import type { TypeId } from "../../../src/types/rows/type-rows.js";
 
@@ -56,13 +57,11 @@ class Calls {
         else if (is<SlotTarget>(target)) {
             const type = valueType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0)));
             if (type !== null) this.graph.connect(body, this.nodes.requirement(program.rows.requirementAt(type, target.position)));
-        } else if (is<BuiltInTarget>(target)) {
+        } else if (is<MachineTarget>(target)) {
             const elements = elementUse(target);
-            if (elements !== null && elements.operation.effect.elements.releases) this.graph.connect(body, this.nodes.release(elements.type));
-            if (target.operation.effect.calls) {
-                const last = rows.taken.at(rows.pool.at(call.inputs, call.inputs.count - 1));
-                this.value(body, valueType(program, rows, last));
-            }
+            if (elements !== null && elements.use.releases) this.graph.connect(body, this.nodes.release(elements.type));
+            const clone = cloneOf(target.operation);
+            if (clone !== null) this.graph.connect(body, clone.position);
         }
     }
 

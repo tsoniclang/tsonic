@@ -5,7 +5,7 @@ function read(value: Read | boolean): string {
 }
 function flatten(value: string | (boolean | null) | string | never): string {
     if (value === null) return "-";
-    if (is<string>(value)) return copy(value);
+    if (is<string>(value)) return value.clone();
     return read(value);
 }
 function apply(f: () => string | boolean): string { return flatten(f()); }

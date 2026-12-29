@@ -1,0 +1,59 @@
+{
+  "rule": "JS 3 §2. An address is the original base and key",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "\n        class Box {\n            value: int32 | null;\n            other: int32;\n            constructor() { this.value = 41; this.other = 3; }\n        }\n        function increment(x: mut<int32>, d: int32): void { x += 1; const y = x / d; }\n        function clear(x: mut<int32 | null>): void { x = null; }\n        function project(x: mut<int32>): mut<int32> { return x; }\n        export function change(box: mut<Box>, d: int32): int32 {\n            if (box.value === null) return -1;\n            try { increment(box.value, d); }\n            catch (error) { return box.value ?? -2; }\n            clear(box.value);\n            return 0;\n        }\n        export function staged(box: mut<Box>): int32 {\n            if (box.value === null) return -1;\n            let held: mut<int32> = project(box.value);\n            held += 1;\n            box.other += 1;\n            const result = held;\n            clear(box.value);\n            return result;\n        }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const box = {value:41, other:3};\n        assert.equal(api.change([box], 0, 0), 42);\n        assert.deepEqual(box, {value:42, other:3});\n        assert.equal(api.change([box], 0, 1), 0);\n        assert.deepEqual(box, {value:null, other:3});\n        assert.equal(api.change([box], 0, 0), -1);\n        box.value = 41;\n        assert.equal(api.staged([box], 0), 42);\n        assert.deepEqual(box, {value:null, other:4});\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"change\",\"staged\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "change",
+          "parameters": [
+            "Location",
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "staged",
+          "parameters": [
+            "Location"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

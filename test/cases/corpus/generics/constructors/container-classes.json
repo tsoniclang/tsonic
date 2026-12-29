@@ -4,15 +4,15 @@
     "cases": [
       {
         "name": "list-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 259, "end": 266, "related": [{ "at": "const n: int32 = 1;", "start": 181, "end": 200 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 260, "end": 267, "related": [{ "at": "const n: int32 = 1;", "start": 181, "end": 200 }] }]
       },
       {
         "name": "list-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 325, "end": 347, "related": [{ "at": "const n: int32 = 1;", "start": 247, "end": 266 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 326, "end": 348, "related": [{ "at": "const n: int32 = 1;", "start": 247, "end": 266 }] }]
       },
       {
         "name": "list-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 218, "end": 225, "related": [{ "at": "a: owned<Box<View>>", "start": 181, "end": 200 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 219, "end": 226, "related": [{ "at": "a: owned<Box<View>>", "start": 181, "end": 200 }] }]
       },
       { "name": "list-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<View>", "start": 217, "end": 226 }] },
       {
@@ -25,7 +25,7 @@
       },
       {
         "name": "array-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 228, "end": 235, "related": [{ "at": "a: owned<Box<View>>", "start": 191, "end": 210 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 229, "end": 236, "related": [{ "at": "a: owned<Box<View>>", "start": 191, "end": 210 }] }]
       },
       { "name": "array-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<View>", "start": 227, "end": 236 }] },
       {
@@ -38,7 +38,7 @@
       },
       {
         "name": "optional-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 225, "end": 232, "related": [{ "at": "a: owned<Box<View>>", "start": 188, "end": 207 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 226, "end": 233, "related": [{ "at": "a: owned<Box<View>>", "start": 188, "end": 207 }] }]
       },
       { "name": "optional-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<View>", "start": 224, "end": 233 }] },
       {
@@ -51,61 +51,33 @@
       },
       {
         "name": "union-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 225, "end": 232, "related": [{ "at": "a: owned<Box<View>>", "start": 188, "end": 207 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 226, "end": 233, "related": [{ "at": "a: owned<Box<View>>", "start": 188, "end": 207 }] }]
       },
       { "name": "union-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<View>", "start": 224, "end": 233 }] },
       {
         "name": "record-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 281, "end": 288, "related": [{ "at": "const n: int32 = 1;", "start": 199, "end": 218 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 282, "end": 289, "related": [{ "at": "const n: int32 = 1;", "start": 199, "end": 218 }] }]
       },
       {
         "name": "record-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 347, "end": 369, "related": [{ "at": "const n: int32 = 1;", "start": 265, "end": 284 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 348, "end": 370, "related": [{ "at": "const n: int32 = 1;", "start": 265, "end": 284 }] }]
       },
       {
         "name": "record-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 236, "end": 243, "related": [{ "at": "a: owned<Box<View>>", "start": 199, "end": 218 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 237, "end": 244, "related": [{ "at": "a: owned<Box<View>>", "start": 199, "end": 218 }] }]
       },
       { "name": "record-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<View>", "start": 235, "end": 244 }] },
       {
-        "name": "map-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 289, "end": 296, "related": [{ "at": "const n: int32 = 1;", "start": 208, "end": 227 }] }]
-      },
-      {
-        "name": "map-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 355, "end": 377, "related": [{ "at": "const n: int32 = 1;", "start": 274, "end": 293 }] }]
-      },
-      {
-        "name": "map-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 245, "end": 252, "related": [{ "at": "a: owned<Box<View>>", "start": 208, "end": 227 }] }]
-      },
-      { "name": "map-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<View>", "start": 244, "end": 253 }] },
-      {
-        "name": "list-of-maps-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 296, "end": 303, "related": [{ "at": "const n: int32 = 1;", "start": 212, "end": 231 }] }]
-      },
-      {
-        "name": "list-of-maps-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 362, "end": 384, "related": [{ "at": "const n: int32 = 1;", "start": 278, "end": 297 }] }]
-      },
-      {
-        "name": "list-of-maps-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 249, "end": 256, "related": [{ "at": "a: owned<Box<View>>", "start": 212, "end": 231 }] }]
-      },
-      {
-        "name": "list-of-maps-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<View>", "start": 248, "end": 257 }]
-      },
-      {
         "name": "class-in-a-list-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 357, "end": 364, "related": [{ "at": "const n: int32 = 1;", "start": 264, "end": 283 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 358, "end": 365, "related": [{ "at": "const n: int32 = 1;", "start": 264, "end": 283 }] }]
       },
       {
         "name": "class-in-a-list-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 423, "end": 445, "related": [{ "at": "const n: int32 = 1;", "start": 330, "end": 349 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 424, "end": 446, "related": [{ "at": "const n: int32 = 1;", "start": 330, "end": 349 }] }]
       },
       {
         "name": "class-in-a-list-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 301, "end": 308, "related": [{ "at": "a: owned<Box<View>>", "start": 264, "end": 283 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 302, "end": 309, "related": [{ "at": "a: owned<Box<View>>", "start": 264, "end": 283 }] }]
       },
       {
         "name": "class-in-a-list-two-inputs", "library": true,
@@ -113,28 +85,28 @@
       },
       {
         "name": "alias-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 283, "end": 290, "related": [{ "at": "const n: int32 = 1;", "start": 205, "end": 224 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 284, "end": 291, "related": [{ "at": "const n: int32 = 1;", "start": 205, "end": 224 }] }]
       },
       {
         "name": "alias-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 349, "end": 371, "related": [{ "at": "const n: int32 = 1;", "start": 271, "end": 290 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 350, "end": 372, "related": [{ "at": "const n: int32 = 1;", "start": 271, "end": 290 }] }]
       },
       {
         "name": "alias-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 242, "end": 249, "related": [{ "at": "a: owned<Box<View>>", "start": 205, "end": 224 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 243, "end": 250, "related": [{ "at": "a: owned<Box<View>>", "start": 205, "end": 224 }] }]
       },
       { "name": "alias-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<View>", "start": 241, "end": 250 }] },
       {
         "name": "tree-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 337, "end": 344, "related": [{ "at": "const n: int32 = 1;", "start": 211, "end": 230 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 339, "end": 346, "related": [{ "at": "const n: int32 = 1;", "start": 211, "end": 230 }] }]
       },
       {
         "name": "tree-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 403, "end": 425, "related": [{ "at": "const n: int32 = 1;", "start": 277, "end": 296 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "through<View>(move(a))", "start": 405, "end": 427, "related": [{ "at": "const n: int32 = 1;", "start": 277, "end": 296 }] }]
       },
       {
         "name": "tree-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 248, "end": 255, "related": [{ "at": "a: owned<Box<View>>", "start": 211, "end": 230 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 249, "end": 256, "related": [{ "at": "a: owned<Box<View>>", "start": 211, "end": 230 }] }]
       },
       { "name": "tree-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<View>", "start": 247, "end": 256 }] }
     ]

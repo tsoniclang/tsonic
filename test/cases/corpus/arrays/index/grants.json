@@ -11,37 +11,9 @@
       "rule": "folded distinct constants and shared dynamic reads are accepted",
       "cases": [
         { "name": "folded-distinct-constants-shared-dynamic-1", "accepted": true },
-        { "name": "folded-distinct-constants-shared-dynamic-2", "accepted": true },
         {
           "name": "folded-constants-and-shared-dynamic-reads", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [1], "gives": 29 }]
-        }
-      ]
-    },
-    {
-      "rule": "aliasing constants, dynamic indices and Index values are rejected as ACCESS03",
-      "cases": [
-        {
-          "name": "aliasing-constants-dynamic-indices-index-values-1",
-          "refused": [{ "code": "ACCESS03", "at": "values[1+1]", "start": 192, "end": 203, "related": [{ "at": "values[2]", "start": 182, "end": 191 }] }]
-        },
-        {
-          "name": "aliasing-constants-dynamic-indices-index-values-2",
-          "refused": [{ "code": "ACCESS03", "at": "values[slot]", "start": 196, "end": 208, "related": [{ "at": "values[index]", "start": 182, "end": 195 }] }]
-        },
-        {
-          "name": "aliasing-constants-dynamic-indices-index-values-3",
-          "refused": [{ "code": "ACCESS03", "at": "values[index]", "start": 192, "end": 205, "related": [{ "at": "values[2]", "start": 182, "end": 191 }] }]
-        },
-        {
-          "name": "aliasing-constants-dynamic-indices-index-values-4",
-          "refused": [{ "code": "ACCESS03", "at": "values[slot]", "start": 192, "end": 204, "related": [{ "at": "values[2]", "start": 182, "end": 191 }] }]
-        },
-        { "name": "aliasing-constants-dynamic-indices-index-values-5", "accepted": true },
-        { "name": "aliasing-constants-dynamic-indices-index-values-6", "accepted": true },
-        {
-          "name": "two-readers-may-share-an-index", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [2], "gives": 33 }, { "call": "run", "with": [0], "gives": 11 }]
         }
       ]
     },

@@ -55,11 +55,13 @@ type Pending = Operator | Question;
 
 // What an expression waits for, while the block of an arrow inside of it is read.
 export class Frames {
+    directive: boolean;
     readonly outer: uint32;
     rows: List<Pending>;
 
     constructor(outer: uint32) {
         this.outer = outer;
+        this.directive = false;
         this.rows = createList<Pending>();
     }
 }
@@ -258,7 +260,7 @@ class ExpressionParser {
             this.needOperand = true;
             return this.next();
         }
-        const complete = fieldName(this.scanner, this.events, this.reports);
+        const complete = fieldName(this.scanner, this.events, this.frames.directive, this.reports);
         if (complete === null) return false;
         if (!complete) appendRow<Pending>(this.frames.rows, new Operator(openField, first, start, false));
         this.needOperand = !complete;

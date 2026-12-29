@@ -41,35 +41,75 @@
       "rule": "a method behind an interface can fail and can need a finish",
       "cases": [
         {
-          "name": "behind-interface-1", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return t.area();", "start": 200, "end": 216, "related": [{ "at": "t: owned<T>", "start": 178, "end": 189 }] }, { "code": "FINISH02", "at": "t.area()", "start": 207, "end": 215, "related": [{ "at": "t: owned<T>", "start": 178, "end": 189 }] }]
+            "name": "behind-interface-1",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "behind-interface-1-ordinary",
+            "library": true,
+            "accepted": true
+          },
+          {
+          "name": "behind-interface-1-must-finish", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "e<Shape>(move(v))", "start": 729, "end": 746, "related": [{ "at": "return t.area();", "start": 200, "end": 216 }] }, { "code": "FINISH02", "at": "e<Shape>(move(v))", "start": 729, "end": 746, "related": [{ "at": "t.area()", "start": 207, "end": 215 }] }]
         },
-        { "name": "behind-interface-2", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 3 }] },
-        {
-          "name": "behind-interface-3", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return t.area();", "start": 84, "end": 100, "related": [{ "at": "t: owned<T>", "start": 62, "end": 73 }] }, { "code": "FINISH02", "at": "t.area()", "start": 91, "end": 99, "related": [{ "at": "t: owned<T>", "start": 62, "end": 73 }] }]
+          { "name": "behind-interface-2", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 3 }] },
+          {
+            "name": "behind-interface-3",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "behind-interface-3-ordinary",
+            "library": true,
+            "accepted": true
+          },
+          {
+          "name": "behind-interface-3-must-finish", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "e<Shape>(move(v))", "start": 456, "end": 473, "related": [{ "at": "return t.area();", "start": 84, "end": 100 }] }, { "code": "FINISH02", "at": "e<Shape>(move(v))", "start": 456, "end": 473, "related": [{ "at": "t.area()", "start": 91, "end": 99 }] }]
         },
-        {
-          "name": "behind-interface-4", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "t.area()", "start": 84, "end": 92, "related": [{ "at": "t: owned<T>", "start": 62, "end": 73 }] }, { "code": "FINISH02", "at": "return 1;", "start": 94, "end": 103, "related": [{ "at": "t: owned<T>", "start": 62, "end": 73 }] }]
+          {
+            "name": "behind-interface-4",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "behind-interface-4-ordinary",
+            "library": true,
+            "accepted": true
+          },
+          {
+          "name": "behind-interface-4-must-finish", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "e<Shape>(move(v))", "start": 459, "end": 476, "related": [{ "at": "t.area()", "start": 84, "end": 92 }] }, { "code": "FINISH02", "at": "e<Shape>(move(v))", "start": 459, "end": 476, "related": [{ "at": "return 1;", "start": 94, "end": 103 }] }]
         },
-        {
-          "name": "behind-interface-5", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return 1;", "start": 82, "end": 91, "related": [{ "at": "t: owned<T>", "start": 55, "end": 66 }] }]
+          {
+            "name": "behind-interface-5",
+            "library": true,
+            "accepted": true
+          },
+          {
+            "name": "behind-interface-5-ordinary",
+            "library": true,
+            "accepted": true
+          },
+          {
+          "name": "behind-interface-5-must-finish", "library": true,
+          "refused": [{ "code": "FINISH02", "at": "e<Ticket>(move(v))", "start": 223, "end": 241, "related": [{ "at": "return 1;", "start": 82, "end": 91 }] }]
         },
-        {
+          {
           "name": "behind-interface-6", "library": true,
           "refused": [{ "code": "FINISH02", "at": "move(t)", "start": 83, "end": 90, "related": [{ "at": "S", "start": 116, "end": 117 }, { "at": "hide(new K<int32>())", "start": 223, "end": 243 }] }]
         },
-        {
+          {
           "name": "behind-interface-7", "library": true,
           "refused": [{ "code": "FINISH02", "at": "new K()", "start": 151, "end": 158, "related": [{ "at": "S", "start": 50, "end": 51 }] }]
         },
-        {
+          {
           "name": "behind-interface-8", "library": true,
           "refused": [{ "code": "FINISH02", "at": "new K()", "start": 151, "end": 158, "related": [{ "at": "S", "start": 50, "end": 51 }] }]
         },
-        {
+          {
           "name": "behind-interface-9", "library": true,
           "refused": [{ "code": "FINISH02", "at": "new K()", "start": 169, "end": 176, "related": [{ "at": "S", "start": 50, "end": 51 }] }]
         }

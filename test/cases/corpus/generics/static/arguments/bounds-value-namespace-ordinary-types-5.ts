@@ -1,1 +1,1 @@
-function f<N extends comptime<boolean>&Copyable>():void{}export function main(): void {}
+function f<N extends comptime<boolean>&Clone>():void{}export function main(): void {}

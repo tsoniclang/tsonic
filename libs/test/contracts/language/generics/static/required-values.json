@@ -1,0 +1,40 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "A local size supplies the same evaluated value to types, constructions, patterns and ordinary reads.",
+      "cases": [
+        {
+          "name": "bounds",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "find",
+              "with": [
+                0
+              ],
+              "gives": 1
+            },
+            {
+              "call": "find",
+              "with": [
+                3
+              ],
+              "gives": 8
+            },
+            {
+              "call": "find",
+              "with": [
+                4
+              ],
+              "gives": -1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

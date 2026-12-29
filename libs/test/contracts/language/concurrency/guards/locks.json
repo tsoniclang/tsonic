@@ -1,0 +1,186 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the operations of shared storage",
+      "cases": [
+        {
+          "name": "operations-shared-storage-1",
+          "accepted": true
+        },
+        {
+          "name": "operations-shared-storage-2",
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "s",
+              "start": 156,
+              "end": 157,
+              "related": [
+                {
+                  "at": "s: Arc<P>",
+                  "start": 127,
+                  "end": 136
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "operations-shared-storage-3",
+          "refused": [
+            {
+              "code": "SYN03",
+              "at": ";",
+              "start": 83,
+              "end": 84,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "weak-after-last-owner",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the names of the library in a program",
+      "cases": [
+        {
+          "name": "names-library-program-1",
+          "refused": [
+            {
+              "code": "BIND02",
+              "at": "MutexGuard",
+              "start": 57,
+              "end": 67,
+              "spelling": "MutexGuard"
+            }
+          ]
+        },
+        {
+          "name": "names-library-program-2",
+          "refused": [
+            {
+              "code": "SYN03",
+              "at": ":",
+              "start": 92,
+              "end": 93,
+              "expected": "Assign",
+              "actual": "Colon"
+            }
+          ]
+        },
+        {
+          "name": "names-library-program-3",
+          "refused": [
+            {
+              "code": "BODY05",
+              "at": "move",
+              "start": 84,
+              "end": 88,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "names-library-program-4",
+          "refused": [
+            {
+              "code": "BODY05",
+              "at": "int32",
+              "start": 84,
+              "end": 89,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "names-library-program-5",
+          "refused": [
+            {
+              "code": "BODY05",
+              "at": "checked",
+              "start": 84,
+              "end": 91,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "names-library-program-6",
+          "refused": [
+            {
+              "code": "BODY05",
+              "at": "Error",
+              "start": 84,
+              "end": 89,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "names-library-program-7",
+          "refused": [
+            {
+              "code": "BODY05",
+              "at": "Error",
+              "start": 84,
+              "end": 89,
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "where a lock may be taken",
+      "cases": [
+        {
+          "name": "where-lock-may-taken-5",
+          "refused": [
+            {
+              "code": "SYN03",
+              "at": "g",
+              "start": 83,
+              "end": 84,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "where-lock-may-taken-7",
+          "accepted": true
+        },
+        {
+          "name": "lock-in-async-prefix",
+          "library": true,
+          "turn": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

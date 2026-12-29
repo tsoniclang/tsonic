@@ -1,0 +1,58 @@
+{
+  "rule": "JS 4 §3. Bind each selected instance with its own actuals",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "main.ts": "\n        class Box<T> {\n            item: T;\n            constructor(item: owned<T>) { this.item = move(item); }\n        }\n        class Pair<A, B> {\n            second: B;\n            constructor(second: owned<B>) { this.second = move(second); }\n        }\n        type Twice<F extends typefn<1>, T> = F<F<T>>;\n        type WithText<T> = Pair<string, T>;\n        export function boxed(value: Twice<Box, int32>): int32 { return value.item.item; }\n        export function named(value: Twice<WithText, int32>): int32 { return value.second.second; }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        assert.equal(api.boxed.length, 1);\n        assert.equal(api.boxed({item:{item:42}}), 42);\n        assert.equal(api.named.length, 1);\n        assert.equal(api.named({second:{second:11}}), 11);\n    ",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"boxed\",\"named\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "boxed",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "named",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

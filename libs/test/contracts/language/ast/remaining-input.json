@@ -1,0 +1,25 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "`rest` says that an input of a constructor takes the remaining arguments.",
+      "cases": [
+        {
+          "name": "rest",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

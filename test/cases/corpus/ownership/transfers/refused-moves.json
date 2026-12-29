@@ -8,18 +8,9 @@
           "refused": [{ "code": "CALL02", "at": "move()", "start": 53, "end": 59, "related": [{ "at": "move", "start": 53, "end": 57 }] }]
         },
         {
-          "name": "invalid-move-calls-match-copy-2",
-          "refused": [{ "code": "CALL02", "at": "copy()", "start": 53, "end": 59, "related": [{ "at": "copy", "start": 53, "end": 57 }] }]
-        },
-        {
-          "name": "invalid-move-calls-match-copy-3",
-          "refused": [{ "code": "SIG03", "at": "<int32>", "start": 57, "end": 64, "related": [{ "at": "copy", "start": 53, "end": 57 }] }]
-        },
-        {
           "name": "invalid-move-calls-match-copy-4",
           "refused": [{ "code": "SIG03", "at": "<int32>", "start": 57, "end": 64, "related": [{ "at": "move", "start": 53, "end": 57 }] }]
         },
-        { "name": "invalid-move-calls-match-copy-5", "refused": [{ "code": "BODY05", "at": "copy", "start": 32, "end": 36 }] },
         { "name": "invalid-move-calls-match-copy-6", "refused": [{ "code": "BODY05", "at": "move", "start": 32, "end": 36 }] },
         {
           "name": "invalid-move-calls-match-copy-7",
@@ -35,7 +26,7 @@
         },
         {
           "name": "invalid-move-calls-match-copy-10",
-          "refused": [{ "code": "MOVE01", "at": "copy(owner)", "start": 67, "end": 78, "related": [{ "at": "move", "start": 62, "end": 66 }] }]
+          "refused": [{ "code": "MOVE01", "at": "owner.clone()", "start": 64, "end": 77, "related": [{ "at": "move", "start": 59, "end": 63 }] }]
         },
         {
           "name": "invalid-move-calls-match-copy-11",

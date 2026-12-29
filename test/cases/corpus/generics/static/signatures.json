@@ -44,7 +44,7 @@
       "rule": "named static signature duplicates report both overload names",
       "cases": [{
         "name": "named-static-signature-duplicates-report",
-        "refused": [{ "code": "BIND01", "at": "pick", "start": 142, "end": 146, "related": [{ "at": "pick", "start": 98, "end": 102 }] }]
+        "refused": [{ "code": "BIND01", "at": "pick", "start": 128, "end": 132, "related": [{ "at": "pick", "start": 84, "end": 88 }] }]
       }]
     },
     {
@@ -53,7 +53,7 @@
         { "name": "same-named-value-binds-storage-1", "accepted": true },
         {
           "name": "same-named-value-binds-storage-2",
-          "refused": [{ "code": "BODY02", "at": "this.dim", "start": 177, "end": 185, "related": [{ "at": "Dim<4>", "start": 163, "end": 169 }] }]
+          "refused": [{ "code": "BODY02", "at": "this.dim", "start": 163, "end": 171, "related": [{ "at": "Dim<4>", "start": 149, "end": 155 }] }]
         },
         {
           "name": "observe-the-count-after-storing-and-reading-the-field", "library": true, "accepted": ["run"],
@@ -84,7 +84,7 @@
         },
         {
           "name": "header-can-suspend-for-checked-2",
-          "refused": [{ "code": "CONST02", "at": "extent", "start": 28, "end": 34, "related": [{ "at": "width()", "start": 51, "end": 58 }, { "at": "Board", "start": 165, "end": 170 }, { "at": "size", "start": 206, "end": 210 }, { "at": "base()", "start": 239, "end": 245 }, { "at": "extent", "start": 277, "end": 283 }] }]
+          "refused": [{ "code": "CONST02", "at": "extent", "start": 28, "end": 34, "related": [{ "at": "width()", "start": 51, "end": 58 }, { "at": "Board", "start": 151, "end": 156 }, { "at": "size", "start": 192, "end": 196 }, { "at": "base()", "start": 225, "end": 231 }, { "at": "extent", "start": 263, "end": 269 }] }]
         }
       ]
     },
@@ -107,8 +107,8 @@
       "cases": [{
         "name": "failed-declaration-input-does-not",
         "refused": [
-          { "code": "CONST04", "at": "broken", "start": 113, "end": 119, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "1/0", "start": 126, "end": 129 }] },
-          { "code": "BODY02", "at": "true", "start": 164, "end": 168, "expected": "Int32", "actual": "Boolean", "expectedSource": "int32", "actualSource": "boolean", "related": [{ "at": "int32", "start": 151, "end": 156 }] }
+          { "code": "CONST04", "at": "broken", "start": 99, "end": 105, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "1/0", "start": 112, "end": 115 }] },
+          { "code": "BODY02", "at": "true", "start": 150, "end": 154, "expected": "Int32", "actual": "Boolean", "expectedSource": "int32", "actualSource": "boolean", "related": [{ "at": "int32", "start": 137, "end": 142 }] }
         ]
       }]
     }

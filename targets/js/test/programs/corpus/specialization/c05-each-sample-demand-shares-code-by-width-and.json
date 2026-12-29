@@ -1,0 +1,70 @@
+{
+  "rule": "JS 4 §3. Bind each selected instance with its own actuals",
+  "arguments": [
+    "build"
+  ],
+  "files": {
+    "fixtures.ts": "export class Microphone {\n    count: uint32;\n    constructor() { this.count = 0; }\n    read(this: mut<Microphone>): float32 {\n        this.count += 1;\n        return float32(this.count);\n    }\n}\n\n",
+    "main.ts": "\n            import { Microphone } from \"./fixtures.js\";\n            import { readSamples } from \"./samples.js\";\n            class Samples {\n                first: float32; second: float32; third: float32;\n                constructor(a: float32, b: float32, c: float32) {\n                    this.first = a; this.second = b; this.third = c;\n                }\n            }\n            export function blocks(m: mut<Microphone>): Samples {\n                const a = readSamples<4>(m);\n                const b = readSamples<4>(m);\n                const c = readSamples<8>(m);\n                return new Samples(a[0], b[0], c[0]);\n            }\n            export function large(m: mut<Microphone>): float32 {\n                const a = readSamples<1024>(m);\n                const b = readSamples<1024>(m);\n                return b[0] - a[0];\n            }\n            function ordinary(n: int32): int32 { return n; }\n            export function runtime(n: int32): int32 { return ordinary(4) + ordinary(n); }\n",
+    "run1.mjs": "import assert from \"node:assert/strict\";\nimport * as api from \"./out/@entry\";\n\n        const a = {count:0}, b = {count:0};\n        assert.deepEqual(api.blocks([a], 0), {first:1, second:5, third:9});\n        assert.equal(a.count, 16);\n        assert.equal(api.large([b], 0), 1024);\n        assert.equal(b.count, 2048);\n        assert.equal(api.runtime(7), 11);\n        assert.equal(api.runtime(-6), -2);\n    ",
+    "samples.ts": "import { Microphone } from \"./fixtures.js\";\n\n\nexport function readSamples<N extends comptime<uint32>>(\n    microphone: mut<Microphone>\n): float32[N]             {\n    let samples = new float32[N]()            ;\n    for (let index: uint32 = 0; index < N; index += 1) {\n        samples[index] = microphone.read();\n    }\n    return move(samples);\n}\n",
+    "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"blocks\",\"large\",\"runtime\"]}}},\"source\":\".\",\"output\":\"out\"}"
+  },
+  "runs": [
+    {
+      "arguments": [
+        "run1.mjs"
+      ],
+      "environment": {}
+    }
+  ],
+  "expected": {
+    "result": "accepted",
+    "manifest": {
+      "target": "js",
+      "program": "tsonic-js 0.3.0",
+      "profile": "Node",
+      "start": null,
+      "exports": [
+        {
+          "module": "module0.mjs",
+          "name": "blocks",
+          "parameters": [
+            "Location"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "large",
+          "parameters": [
+            "Location"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        },
+        {
+          "module": "module0.mjs",
+          "name": "runtime",
+          "parameters": [
+            "Direct"
+          ],
+          "result": "Direct",
+          "types": "module0.d.ts",
+          "takeBack": []
+        }
+      ],
+      "bindings": []
+    },
+    "runs": [
+      {
+        "status": 0,
+        "output": "",
+        "error": null
+      }
+    ]
+  }
+}

@@ -145,10 +145,10 @@ export class Kinds {
         const form = syntax.production(bound);
         const source = bindings.sourceType(headOf(syntax, bound));
         const declaration = source === null ? null : syntax.production(typeSource(source).site);
-        // Only the formed type says whether an alias is a record, and whether a union has numeric types only.
+        // Only the formed type says whether an alias is a record, and whether a union consists of scalars.
         if (is<UnionType>(form) || (is<TypeSequence>(form) && form.role.same(sequenceRecord)) || is<TypeAlias>(declaration)
             || (is<Aggregate>(declaration) && declaration.role.same(contractInterface))) this.constrained.insert(owner.position, 0, 0);
-        else if (declaration !== null) return reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
+        else if (is<Primitive>(form) || declaration !== null) return reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
         return true;
     }
 
@@ -176,6 +176,11 @@ export class Kinds {
             const previous = this.first.insert(place.binder.position, role.id.position, head.position);
             if (previous !== null && !reports.report(Finding.plain(issueBIND01,
                 syntax.span(head), syntax.span(new Id<Node>(previous))))) return false;
+            if (role.isNonNull()) {
+                this.constrained.insert(owner.position, 0, 0);
+                types.bounds.declareNonNull(owner, place.position);
+                continue;
+            }
             if (role.isPlain()) {
                 this.constrained.insert(owner.position, 0, 0);
                 types.bounds.declarePlain(owner, place.position);

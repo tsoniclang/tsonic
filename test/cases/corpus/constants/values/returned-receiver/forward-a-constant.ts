@@ -1,4 +1,4 @@
-class Tag implements ImplicitlyCopyable {
+class Tag implements Copy {
     code: uint32;
     constructor(code: uint32) { this.code = code; }
     matches(other: Tag): boolean { return this.code === other.code; }

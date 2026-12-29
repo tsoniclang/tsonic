@@ -7,60 +7,174 @@
           "name": "for-a-type-argument-from-a-local", "library": true,
           "refused": [{ "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "t<33>(true)", "start": 318, "end": 329 }] }]
         },
-        {
+          {
           "name": "for-a-type-argument-from-a-local-that-is-read-too", "library": true,
           "refused": [{ "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "t<33>(true)", "start": 318, "end": 329 }] }]
         },
-        { "name": "for-a-type-argument-with-a-right-width", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-        {
+          { "name": "for-a-type-argument-with-a-right-width", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
+          {
           "name": "for-a-type-argument-that-runs-it", "library": true,
           "refused": [{ "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "t<33>(false)", "start": 318, "end": 330 }] }]
         },
-        {
+          {
           "name": "for-the-size-of-an-array", "library": true,
           "refused": [{ "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "t<33>(true)", "start": 244, "end": 255 }] }]
         },
-        {
-          "name": "for-a-text", "library": true,
-          "refused": [{ "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "text<33>(true)", "start": 290, "end": 304 }] }]
-        },
-        {
-          "name": "for-a-text-with-a-right-width", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [3], "gives": 3, "evaluation": "CODE03" }]
-        },
-        {
-          "name": "for-a-text-that-runs-it", "library": true,
-          "refused": [{ "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "text<33>(true)", "start": 291, "end": 305 }] }]
-        },
-        {
-          "name": "for-two-texts", "library": true,
-          "refused": [{ "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "text<33>(true)", "start": 290, "end": 304 }] }]
-        },
-        {
-          "name": "for-a-local-a-text-and-a-constant", "library": true,
-          "refused": [{ "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "t<33>(true)", "start": 488, "end": 499 }] }]
-        },
-        {
+          {
+            "name": "for-a-text",
+            "library": true,
+            "refused": [
+              {
+                "code": "NUM04",
+                "at": "comptime(N)",
+                "start": 133,
+                "end": 144,
+                "related": [
+                  {
+                    "at": "x",
+                    "start": 128,
+                    "end": 129
+                  },
+                  {
+                    "at": "text<33>(true)",
+                    "start": 353,
+                    "end": 367
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "for-a-text-with-a-right-width",
+            "library": true,
+            "accepted": [
+              "run"
+            ],
+            "calls": [
+              {
+                "call": "run",
+                "with": [
+                  3
+                ],
+                "gives": 3,
+                "evaluation": "CODE03"
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "for-a-text-that-runs-it",
+            "library": true,
+            "refused": [
+              {
+                "code": "NUM04",
+                "at": "comptime(N)",
+                "start": 133,
+                "end": 144,
+                "related": [
+                  {
+                    "at": "x",
+                    "start": 128,
+                    "end": 129
+                  },
+                  {
+                    "at": "text<33>(true)",
+                    "start": 354,
+                    "end": 368
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "for-two-texts",
+            "library": true,
+            "refused": [
+              {
+                "code": "NUM04",
+                "at": "comptime(N)",
+                "start": 133,
+                "end": 144,
+                "related": [
+                  {
+                    "at": "x",
+                    "start": 128,
+                    "end": 129
+                  },
+                  {
+                    "at": "text<33>(true)",
+                    "start": 353,
+                    "end": 367
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
+            "name": "for-a-local-a-text-and-a-constant",
+            "library": true,
+            "refused": [
+              {
+                "code": "NUM04",
+                "at": "comptime(N)",
+                "start": 133,
+                "end": 144,
+                "related": [
+                  {
+                    "at": "x",
+                    "start": 128,
+                    "end": 129
+                  },
+                  {
+                    "at": "t<33>(true)",
+                    "start": 551,
+                    "end": 562
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
           "name": "cleanup-method-for-a-type-argument", "library": true,
           "refused": [{ "code": "DROP03", "at": "{ this.n = this.n / comptime(N); }", "start": 110, "end": 144, "related": [{ "at": "@drop end(this: mut<D<N>>): void { this.…", "start": 77, "end": 144 }] }]
         },
-        {
-          "name": "cleanup-method-for-a-text", "library": true,
-          "refused": [{ "code": "DROP03", "at": "{ this.n = this.n / comptime(N); }", "start": 110, "end": 144, "related": [{ "at": "@drop end(this: mut<D<N>>): void { this.…", "start": 77, "end": 144 }] }]
-        },
-        {
+          {
+            "name": "cleanup-method-for-a-text",
+            "library": true,
+            "refused": [
+              {
+                "code": "DROP03",
+                "at": "{ this.n = this.n / comptime(N); }",
+                "start": 173,
+                "end": 207,
+                "related": [
+                  {
+                    "at": "@drop end(this: mut<D<N>>): void { this.…",
+                    "start": 140,
+                    "end": 207
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
           "name": "for-a-local-and-a-constant-that-run-it", "library": true,
           "refused": [{ "code": "NUM04", "at": "comptime(N)", "start": 70, "end": 81, "related": [{ "at": "x", "start": 65, "end": 66 }, { "at": "t<33>(false)", "start": 357, "end": 369 }] }]
         },
-        {
+          {
           "name": "operand-that-fails-when-it-runs", "library": true,
           "refused": [{ "code": "CONST04", "at": "u<0>(false)", "start": 322, "end": 333, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime(1 / N)", "start": 70, "end": 85 }, { "at": "1 / N", "start": 79, "end": 84 }] }]
         },
-        {
+          {
           "name": "operand-that-fails-for-a-local-and-a-constant", "library": true,
           "refused": [{ "code": "CONST04", "at": "u<0>(true)", "start": 359, "end": 369, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime(1 / N)", "start": 70, "end": 85 }, { "at": "1 / N", "start": 79, "end": 84 }] }]
         },
-        {
+          {
           "name": "operand-that-fails-in-it", "library": true,
           "refused": [{ "code": "CONST04", "at": "u<0>(true)", "start": 322, "end": 332, "actual": "ZeroDivisor", "reason": "Division by zero", "related": [{ "at": "comptime(1 / N)", "start": 70, "end": 85 }, { "at": "1 / N", "start": 79, "end": 84 }] }]
         }
@@ -73,11 +187,32 @@
           "name": "for-a-constant-with-an-operand", "library": true,
           "refused": [{ "code": "NUM04", "at": "comptime(N)", "start": 104, "end": 115, "related": [{ "at": "uint32(1)", "start": 91, "end": 100 }, { "at": "t<33>(true)", "start": 211, "end": 222 }] }]
         },
-        {
-          "name": "for-a-call-in-the-text", "library": true,
-          "refused": [{ "code": "NUM04", "at": "comptime(N)", "start": 104, "end": 115, "related": [{ "at": "uint32(1)", "start": 91, "end": 100 }, { "at": "t<33>(true)", "start": 191, "end": 202 }] }]
-        },
-        {
+          {
+            "name": "for-a-call-in-the-text",
+            "library": true,
+            "refused": [
+              {
+                "code": "NUM04",
+                "at": "comptime(N)",
+                "start": 167,
+                "end": 178,
+                "related": [
+                  {
+                    "at": "uint32(1)",
+                    "start": 154,
+                    "end": 163
+                  },
+                  {
+                    "at": "t<33>(true)",
+                    "start": 254,
+                    "end": 265
+                  }
+                ]
+              }
+            ],
+            "graph": true
+          },
+          {
           "name": "for-an-arrow-in-it", "library": true,
           "refused": [{ "code": "NUM04", "at": "comptime(N)", "start": 93, "end": 104, "related": [{ "at": "uint32(1)", "start": 80, "end": 89 }, { "at": "t<33>(true)", "start": 255, "end": 266 }] }]
         }

@@ -14,6 +14,42 @@ The compiler names intermediate results and makes transfers explicit, as in [A-n
 
 The checker propagates facts for individual places, including a pair where the rule compares two observations. It adds facts until no more follow. It must retain enough information to justify each permission. See [dataflow analysis](https://courses.cs.washington.edu/courses/cse501/15sp/papers/kildall.pdf) and [abstract interpretation](https://www.di.ens.fr/~cousot/COUSOTpapers/POPL77.shtml). A call exposes [effects](https://doi.org/10.1145/73560.73564) that the body must respect, also through recursion. Check generic code under its [bounds](https://doc.rust-lang.org/reference/trait-bounds.html) before forming [closed instances](https://rustc-dev-guide.rust-lang.org/backend/monomorph.html). The eight promises below state the Tsonic obligations.
 
+**Equal treatment of libraries.** Every facility used by a distributed library is available to any author under the same conditions. The compiler, target, launcher and generator use checked declarations and installed metadata. No decision depends on our package names, prefixes, paths or the origin of the author. A new project can supply replaceable defaults. A distribution build can identify its own inputs. Neither establishes a privilege. The release proof covers [renamed libraries](lld/16-our-libraries.md#5-common-source).
+
+## Boundary between compiler and library
+
+Use a primitive only for a representation, proof or instruction which
+ordinary code cannot express. The language surface is the [closed
+catalog](LANGUAGE.md#names-of-the-language). [Part 26](lld/26-public-contracts.md)
+owns the eight public abilities, including their refusals. A package writes
+its algorithms in ets and binds only the necessary machine operations.
+The shared compiler checks those bindings exactly as it checks a stranger's.
+It resolves the package profile before typing a use. Each writer consumes
+the checked result. A name in a project template carries no authority.
+
+These are the exceptions retained beyond the corresponding Rust mechanisms.
+Each row gives the guarantee that would be lost with an ordinary call.
+
+| Feature | Reason |
+| --- | --- |
+| `Error`, throw and catch | One failure route handles source, native and cleanup failures, including uncaught delivery and a single successful claim. |
+| `Task` | Immediate start and ordered early close preserve the work and the failure owed to the caller. |
+| Sequences | Leaving iteration early closes its producer even when close waits or fails. |
+| `@finish` | Reject any exit leaving an explicit completion duty unsettled, whether commit or rollback could have settled it. |
+| `typefn` | Pass and apply a type constructor under its checked kind. |
+| `ast`, `code`, `has` | Observe the checked typed graph, check generated bodies at specialization and narrow open types structurally. |
+| `Plain` | Every bit pattern is valid with no hidden loan or cleanup. It supplies neither copying nor portable file encoding. |
+| `T[]` | Literals, rest and spread need one cross-package owner with ordered transfer and partial construction cleanup. |
+| Slash literals | Check even an unused literal at its source through a selectable compile-time factory. |
+| Kernels | Specialize and check another execution domain including memory, uniformity and argument encoding. |
+| `bfloat16` | Context determines literal typing, with one rounding step and identical compile-time and target conversion. |
+| Selected native files | Select before looking up symbols and prove one portable header including private native state. |
+| `NonNull` | An explicit bound separates a missing element from a present null while leaving all other methods available. |
+| `MustNotSuspend` | Reject every live marked owner at suspension, including during cleanup. A lint cannot enforce this. |
+| Scalar units and unfilled memory | Check constant one-unit conversions early and prove fill before observation. |
+| Native effects | Even bodyless calls require checked retention, callback, thread, failure and safety contracts. |
+| Place transfer | Exchange preserves separate old and new loan origins. A split grants disjoint mutable halves without general alias permission. |
+
 ## Level of the checked program
 
 The shared compiler chooses the meaning and order of operations and proves the obligations of each departure. The target chooses a native representation and executes those answers. A target does not recover a traversal, a place relationship or a cleanup decision from a pattern of smaller operations.
@@ -30,7 +66,9 @@ For a new decision of the design this means:
 2. **One result for every target needs a reason in the language itself.** For example, a map gives its entries in the order in which they were added, because otherwise the same program would write different files on different platforms. That JavaScript does it so is no reason. The rule stands in this specification with its reason, and a new one is a change of the language.
 3. **A target has a form of its own** when the platform has no usable native form. The target design gives the reason and what would remove it. The common compiler still checks ownership, effects and the safety of each suspension independently of the chosen form.
 
-**Patterns.** A pattern `/…/` has the ECMAScript meaning fixed by the language. Each target uses a native engine where it can meet the contract. ([Regular expressions](lld/19-regular-expressions.md))
+**Runtime and library source.** Where a platform operation meets the whole contract, use it directly. Otherwise compile the needed [common source](lld/16-our-libraries.md#5-common-source) with the program to its own target. The runtime and the libraries share one implementation of each algorithm. Each target supplies typed bindings and the mechanical forms its protocols require. The shared compiler [selects the implementations](lld/24-native-targets.md#runtime-providers) and checks that no implementation needs itself, including through implicit cleanup. Ordinary recursion stays legal. An ordered map can use a list, but its list cannot require that map in turn.
+
+**Patterns.** The compiler knows where a literal `/…/` begins and ends. A function that the package names gives it a type and a value. `common:pattern` supplies the ordinary one, with one grammar for all targets. ([Regular expressions](lld/19-regular-expressions.md))
 
 **Platform libraries.** Our libraries `js:` and `node:` provide the JavaScript and Node contracts on every target, including the deliberate differences documented by the reference libraries. They are ordinary libraries, and a program that does not import them pays nothing. ([Our libraries](lld/16-our-libraries.md))
 
@@ -44,7 +82,9 @@ For a new decision of the design this means:
 
 `tsonic build` writes the target files without generating a platform project or manifest, prints the next command as text and stops. The user initializes the platform project, installs and restores dependencies, and invokes the platform tools to compile, bundle, publish and run. Tsonic starts none of those steps and forwards no options. Platform settings belong to the platform manifest. Reading imported types may require `mojo doc`, locked offline `cargo metadata` or `rustdoc`. C# reads existing assembly metadata.
 
-All Tsonic packages come through npm. Platform package managers supply platform libraries. A program can import an installed package directly. The backend reads its types and describes the declarations that have a form in Tsonic. Using a declaration that has no such form gives `LINK10` at the use, with the reason. A small [native file](lld/13-modules.md#4-the-file-of-a-module) can wrap such an operation.
+The shared compiler lives in `tsonic`. The four target compilers live in `tsonic-js`, `tsonic-csharp`, `tsonic-rust` and `tsonic-mojo`. All libraries live in `libs`, including the common runtime source. Repository names do not determine package identity.
+
+All Tsonic packages come through npm. Platform package managers supply platform libraries. A program can import an installed package by name or an ordinary native source file by its explicit relative path. Both use the same target reader. The backend reads its types and describes the declarations that have a form in Tsonic. Using a declaration that has no such form gives `LINK10` at the use, with the reason. A small [native file](lld/13-modules.md#4-the-file-of-a-module) can wrap such an operation.
 
 This is no promise about any particular package or what its code does while loading or running ([part 14, section 12](lld/14-descriptions.md#12-loading-errors-and-measurements)). On JavaScript the reader handles installed npm packages. Names beginning with `node:` always refer to a Tsonic library, normally `@tsonic/node-js`.
 
@@ -70,7 +110,7 @@ This is no promise about any particular package or what its code does while load
 | P5. Order | Compute each selected operand and place once in order. Preserve completed transfers on failure. | `save(load(a),parse(b))` keeps the first result with the caller if parse fails. |
 | P6. Ways out | Each departure runs the right remaining cleanup in order and delivers the right value or error to its recipient. | `try { return open(); } finally { fail(); }` ends the displaced result. |
 | P7. Suspension | Each wait has the live state, backing and rights needed for either resumption or disposal. Transfer a delivered value once. | `const t=work(); await move(t); await move(t)` cannot consume t twice. |
-| P8. Threads | A transfer, lock or callback respects its thread, synchronization, capture and result requirements. | `using g=m.lock(); await tick()` cannot suspend with this synchronous guard. |
+| P8. Threads | A transfer, lock or callback respects its thread, synchronization, capture and result requirements. | `let g =m.lock(); await tick()` cannot suspend with this synchronous guard. |
 
 Before the first stage, the sources are collected:
 
@@ -81,7 +121,7 @@ Before the first stage, the sources are collected:
       -> descriptions       supplied by the target in one answer, for all names that are left
       -> parsed modules     one closed set. The stages below use these trees; nothing is parsed twice.
 
-The modules that a package makes ambient are wanted like imports.
+Automatic imports belong to each package instance. Collect them like explicit imports. The compiler supplies the language modules itself.
 
 The compiler says what it needs, and the caller supplies it. The compiler reads no file, starts no program and calls nobody back. When the check begins, the set of modules is complete. ([Modules](lld/13-modules.md)) A text of `code` adds no module: it becomes a function in the module where the `code` stands.
 
@@ -104,7 +144,6 @@ Each layer owns a stage or a shared representation. Its [modules](lld/README.md#
 | --- | --- | --- |
 | platform | declarations of what the host supplies, and the source that belongs to them | - |
 | base | Id, Arena, Table, List use, text, exact numbers | data structure |
-| patterns | reading a regular expression: characters, flags, properties of Unicode | - |
 | source | files, spans, line positions, the ids of functions without a body and what is stated about them | - |
 | diagnostics | Diagnostic union, collection, order, limits | area of the language |
 | syntax | tokens, scanner, trees, parser | grammar area |
@@ -139,7 +178,7 @@ Beside `src`, in the same repository:
 
 **Identity.** One phantom type for every id, one store for every tree:
 
-    export class Id<K> implements ImplicitlyCopyable { readonly position: uint32; ... }
+    export class Id<K> implements Copy { readonly position: uint32; ... }
     export class Arena<T> {
         add(this: mut<Arena<T>>, row: owned<T>): Id<T>;
         at(id: Id<T>): borrow<T, this>;
@@ -167,7 +206,14 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 
 **A library of a platform** is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
 
-**Names of the language** are in no module. A name is looked up in the file, then in the language, then in the ambient modules of the package. Syntax leads to a role of the language directly and not through a name.
+**Names of the language** have one home each in the compiler's `lang:` modules.
+The [catalog](LANGUAGE.md#names-of-the-language) also supplies two ordinary
+re-export modules, `lang:defaults` and `lang:all`. Look up a written name
+in its lexical scopes, then in declarations and imports of the file, then
+in the [automatic imports](lld/16-our-libraries.md#3-ambient-modules) of the
+package. Only the default list applies when the setting is absent. Syntax
+uses declaration identities independently of this choice. No target
+participates in language name lookup.
 
 ## 4. Typing
 
@@ -211,7 +257,7 @@ The [operation rules](lld/program/checked-program.md#3-operations) define the po
 
 The [block tree](lld/program/checked-program.md#3-operations) determines execution order. The shared walker (`core/bodies/walk`) identifies structured control and its children, including the exhaustion block of `Advance`. All consumers follow that order. A target can express every body without an unstructured jump.
 
-**Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
+**Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` are classes of a library. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
 
 A loan says two things that can differ: what it may **reach**, and what it **excludes** while it lives.
 
@@ -228,20 +274,22 @@ So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused whil
 
 An element or entry is a step of a place. A slice operation lends a part, and a successful `Split` relates the two resulting loans to that particular split. Verify tracks reach and exclusion through these operations and their projected places. It never decides access by a type name. `Pin` allows changes inside its place, so it cannot protect a loop source by itself.
 
-**Iteration.** Lowering uses one `Loop`. For `Indexed` it reads the count once and calls `at` at each index. These calls can fail. For a built-in traversal, [`Advance`](lld/program/checked-program.md#traversal) states the request and the exhaustion block explicitly. The target never infers the traversal from the source type.
+**Iteration.** Lowering uses one Loop. Use Advance for built-in sources
+and ordinary checked calls for a [borrowed cursor](lld/26-public-contracts.md#5-borrowed-iteration).
+Preserve the source backing and the order of item, cursor and source ends.
 
 | Source | Request | Item |
 | --- | --- | --- |
 | Array, list, slice | `Element` supplies a position below the extent fixed at entry. | Read loan of the element |
-| Map or set | `Entry` supplies the position of a live entry in insertion order, skipping removed entries. | Read loans of the key and, for a map, its value |
-| Text | `Scalar` advances by one Unicode scalar. | Owned `uint32` |
+| A class with a cursor, such as a map or a set | A checked call of its `next` | What the cursor lends, such as a record with loans of key and value |
+| Text | `Scalar` advances by one Unicode scalar. | Owned `char` |
 | Sequence or asynchronous sequence | `Produce` requests the next item and can fail. An asynchronous request can also suspend. | An owned value, possibly null |
 
 The position of the current element or entry remains valid through cleanup of the round, independently of native cursor progress. After a produced item, `continue` ends the item and requests the next one. Leaving the loop early ends the item and closes the producer once. Exhaustion and failure consume the producer. See [iteration and delegation](lld/15-iteration-and-async.md).
 
 The loan of an item ends before the loop goes on. The cursor belongs to the loop. A loop over what the function owns can wait inside: the loans of its source and its item are places in the frame, and are made again after a suspension ([part 9](lld/09-concurrency.md#loops-that-wait)).
 
-Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, constructors and field initialization are finished in lowering. A new language feature normally adds syntax, one typing file and one lowering file.
+Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, constructors and field initialization are finished in lowering. A new language feature normally adds syntax, one typing file and one lowering file.
 
 ## 6. Verification
 
@@ -250,7 +298,7 @@ Verification checks every reachable use, transfer, suspension and way out agains
 | Owner | Decides | Codes |
 | --- | --- | --- |
 | `verify/checks/ownership`, a rule | ready, empty, holes, constructor fields | LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05 |
-| `verify/checks/loans`, a rule, with `verify/releases/retention` and `verify/obligations/blame` | overlapping access while a borrow is live; what a result or a stored view may refer to | LOAN02, ACCESS03, ORIGIN02, LOCK02, SUSPEND03 |
+| `verify/checks/loans`, a rule, with `verify/releases/retention` and `verify/obligations/blame` | overlapping access while a borrow is live; what a result or a stored view may refer to | LOAN02, ACCESS03, ORIGIN02, SUSPEND03 |
 | `verify/releases/suspension`, a rule | what may live across await and yield, and what a sequence or a task may do while it is closed | SUSPEND03, CLOSE01 |
 | `verify/releases/release` | the final decision for each Release, and values that must be finished at a way out | FINISH02, MOVE02 |
 | `verify/obligations/unfinished`, `verify/releases/handover` | values that are put where nobody can finish them; hooks that hand their receiver on | FINISH02, FINISH03, ARROW02, DROP03 |
@@ -324,14 +372,14 @@ The target owns the forms of platform names, the location and description of a p
 ## 10. Rules for the code
 
 1. One concept per file, named after it. One feature per file in typing and lowering, one rule per file in verify. A file has at most 600 lines, and preferably no more than 500. This holds for the sources, the tests, the scripts and the files of cases, but not for other data. `test/architecture` checks it. A file that becomes longer has a second subject: that one gets a file of its own, and no file is cut by its number of lines.
-   Each folder has one subject and at most 20 units directly in it, preferably at most 15. A file and companions of the same name such as `x.ts`, `x.mjs`, `x.rules.json` and `x.out` form one unit. Subfolders do not count. A library may have one public entry file per module name. Structure tests list these files by public module name and exclude them from the folder count. Count all implementation units as usual. Divide by subject. Three or more names beginning with the same word take that word as their folder and omit it in the file names. Neither an alphabetic range, a number nor a date identifies a subject. The names `internal`, `misc`, `common` and `helpers` do not identify one either. Only the runner and test tools may use `support`. Tests follow the modules they exercise and none lies directly in `test/`. Avoid a folder for one file unless an import or package requires its name. Normally the path has at most four folders below `src` or `test`.
+   Each folder has one subject and at most 20 units directly in it, preferably at most 15. A file and companions of the same name such as `x.ts`, `x.mjs` and `x.out` form one unit. Subfolders do not count. A library may have one public entry file per module name. Structure tests list these files by public module name and exclude them from the folder count. Count all implementation units as usual. Divide by subject. Three or more names beginning with the same word take that word as their folder and omit it in the file names. Neither an alphabetic range, a number nor a date identifies a subject. The names `internal`, `misc`, `common` and `helpers` do not identify one either. Only the runner and test tools may use `support`. Tests follow the modules they exercise and none lies directly in `test/`. Avoid a folder for one file unless an import or package requires its name. Normally the path has at most four folders below `src` or `test`.
    The index and general chapters in `spec/current/lld` have a limit of 30 direct units. Group parts 27–30 in `target-access/` under the ordinary twenty-unit folder rule. Public library modules keep their import names.
 2. Functions up to about 60 lines and 5 inputs. Only the functions of `index.ts` may have up to 8, because their callers can pass only texts, numbers and truth values. Inputs that belong together become a class with a purpose. No class that collects "everything".
 3. No mode flags that change what a function does. Different work is a different type or function.
 4. If a type can exclude a state, no runtime check for it. An internal `throw` needs a reason that the type system cannot express.
 5. Generic code where the same algorithm serves several types (Arena, Table, drivers). Interfaces where several implementations exist (Rule, Merge). Nowhere else.
 6. Recursion over trees is allowed. Written nesting has a limit that the parser enforces; the limit is the same in every compiler, because each has to accept the same programs. It is the highest value that is safe on Node and on a 1 MB native stack, and it has a test. Lists, modules, forwarding chains, instances and evaluation do not use the host stack. There is one exception: a chain of local constants that a question reads goes one call deep for each constant ([evaluation](lld/07-evaluation.md)). Long left-hand chains (`a + b + c`, `a.b.c`) are walked by one shared spine loop.
-7. No JavaScript-only features. No `Object.freeze`, no `undefined`.
+7. Use only portable language features in the compiler.
 8. Comments say why. Names are whole words.
 
 For example, [coalescing](../../src/lowering/expressions/coalesce.ts) keeps the decision to retain a read loan in `retained`. The operation that moves a present value and widens it belongs to `takePresent`.
@@ -340,9 +388,9 @@ For example, [coalescing](../../src/lowering/expressions/coalesce.ts) keeps the 
 
 Exercise every operation outcome, including an empty action and an absent required answer. Test paired legal and illegal inputs and compare order, ownership and destination traces against independent expectations. Corrupt a candidate state and an emitted destination separately to show that each boundary is checked.
 
-[Part 12](lld/12-cases.md#6-whole-projects) defines the reference and comparison inventory. Neither the compiler nor any backend depends on the reference.
+[Part 12](lld/12-cases.md#6-whole-projects) defines the shared cases and whole projects. Each has one expectation derived from the current language. An earlier compiler can build the first generation but has no authority over the result of a case.
 
-1. Every whole-program case in both repositories has the required language outcome. After name translation, allow only the listed differences on comparable programs. Write an independent expected result for programs outside the reference coverage.
+1. Check every program in the shared and target suites against its independent expectation. Preserve acceptance, diagnostics and their positions, resource limits, calls, failures and effects. A difference requires a correction to the program, its expectation or the implementation under the owning rule.
 2. Compare the cases, recorded projects, handbook and compiler itself. Tsumo’s own tests build it and compare every generated site file with Hugo’s output.
 3. Every rule of the language has an owner and a case.
 4. Generations 1, 2 and 3 of the self build are identical. Generation 0, which the released compiler makes, can differ ([self build](lld/10-self-build.md)).
@@ -351,3 +399,4 @@ Exercise every operation outcome, including an empty action and an absent requir
 7. Specification, guides, READMEs and examples describe this structure. A rule stands on one page of `spec/current`, and other pages and repositories refer to it. A test checks the links.
 8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has an installed library that [imports another one](../../test/cases/corpus/modules/projects/modules.json), in another version than the program does.
 9. The forms of arrays, lists, slices, text and maps are [measured against a program written by hand](lld/12-cases.md#cost-on-each-target) for the platform. This includes a loop over a map from which most entries were removed.
+10. Repeat the library builds and suites on every target with renamed packages and prefixes, using the same unmodified compilers and tools. Require the same results and refusals under [part 16 §5](lld/16-our-libraries.md#5-common-source).

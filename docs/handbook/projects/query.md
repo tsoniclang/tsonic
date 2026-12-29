@@ -45,6 +45,10 @@ The same rule applies to a product already in memory. Writing the comparison in 
 An [ast parameter](../compile-time/expressions.md) gives the compiler the structure of the arrow. A comparison is an `OperationAst`. Its name distinguishes the direction and whether equality counts.
 
 ```ts {file="operator.ts" call="comparison()" gives='"greaterOrEqual"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { ExpressionAst, OperationAst } from "common:ast";
+
 type Product = { name: string, stock: int32, cents: int32 };
 
 function operation(node: ExpressionAst): string {
@@ -70,6 +74,10 @@ export function comparison(): string {
 This project handles the two integer columns `stock` and `cents`. It accepts `>=` and `<=`. If an arrow asks for a different operation, stop with a message during compilation.
 
 ```ts {file="unsupported.ts" refused="CONST04"}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { ExpressionAst, OperationAst } from "common:ast";
+
 function symbol(node: ExpressionAst): string {
     if (is<OperationAst>(node)) {
         if (node.name === "greaterOrEqual") {
@@ -103,6 +111,12 @@ return inspect((amount, limit) => amount > limit);
 Put the next two files under `src` of a [program](../modules/programs.md). The left side must read a field of input 0, the product. The right side must read input 1, the threshold. The checks reject a reversed comparison or a calculation on either input. The translator returns only column names and symbols it recognizes.
 
 ```ts {file="filter.ts" project="query"}
+import { comptime, code } from "lang:comptime";
+import { ast } from "lang:ast";
+import {
+    TypeReference, ExpressionAst, InputRead, FieldRead, OperationAst
+} from "common:ast";
+
 export type Product = { name: string, stock: int32, cents: int32 };
 type Comparison = { column: string, symbol: string };
 type Source = { text: string, types: TypeReference[] };
@@ -125,7 +139,7 @@ function column(node: ExpressionAst): string {
 }
 
 function inspect(node: ExpressionAst): Comparison {
-    if (!is<OperationAst>(node) || node.inputs.count !== 2) {
+    if (!is<OperationAst>(node) || node.inputs.len() !== 2) {
         throw new Error("Expected a comparison");
     }
     if (!input(node.inputs[1], 1)) {
@@ -158,7 +172,7 @@ export function select(
     let matches: string[] = [];
     for (const product of products) {
         if (keep(product, threshold)) {
-            matches.add(product.name);
+            matches.push(product.name);
         }
     }
     const sql =

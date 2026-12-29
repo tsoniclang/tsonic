@@ -48,30 +48,30 @@
       ]
     },
     {
-      "rule": "null, undefined and negation establish both edges by binding, even across shadowing and joins",
+      "rule": "null and negation establish both edges by binding, even across shadowing and joins",
       "cases": [
         {
-          "name": "null-undefined-negation-establish-both-1", "library": true, "accepted": ["get", "main"],
+          "name": "null-negation-establish-both-1", "library": true, "accepted": ["get", "main"],
           "calls": [{ "call": "get", "with": [null], "gives": 0 }, { "call": "get", "with": [4], "gives": 4 }]
         },
         {
-          "name": "null-undefined-negation-establish-both-2", "library": true, "accepted": ["get", "main"],
+          "name": "null-negation-establish-both-2", "library": true, "accepted": ["get", "main"],
           "calls": [{ "call": "get", "with": [null], "gives": 0 }, { "call": "get", "with": [4], "gives": 4 }]
         },
         {
-          "name": "null-undefined-negation-establish-both-3", "library": true, "accepted": ["get", "main"],
+          "name": "null-negation-establish-both-3", "library": true, "accepted": ["get", "main"],
           "calls": [{ "call": "get", "with": [null], "gives": 0 }, { "call": "get", "with": [4], "gives": 4 }]
         },
         {
-          "name": "null-undefined-negation-establish-both-4", "library": true, "accepted": ["get", "main"],
+          "name": "null-negation-establish-both-4", "library": true, "accepted": ["get", "main"],
           "calls": [{ "call": "get", "with": [4, false], "gives": 4 }, { "call": "get", "with": [4, true], "gives": 0 }]
         },
         {
-          "name": "null-undefined-negation-establish-both-5",
+          "name": "null-negation-establish-both-5",
           "refused": [{ "code": "BODY02", "at": "value", "start": 195, "end": 200, "related": [{ "at": "int32", "start": 44, "end": 49 }] }]
         },
         {
-          "name": "null-undefined-negation-establish-both-6",
+          "name": "null-negation-establish-both-6",
           "refused": [{ "code": "BODY02", "at": "value", "start": 154, "end": 159, "related": [{ "at": "int32", "start": 44, "end": 49 }] }]
         }
       ]

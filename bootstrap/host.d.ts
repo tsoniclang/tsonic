@@ -2,6 +2,7 @@
 declare const handle: unique symbol;
 type Handle<Name extends string> = { readonly [handle]: Name };
 export type SourceProject = Handle<"SourceProject">;
+export type SettingsSpan = Handle<"SettingsSpan">;
 export type Program = Handle<"Program">;
 
 export interface SiteRow {
@@ -111,12 +112,19 @@ export function limitEvaluation(project: SourceProject, steps: number, frames: n
 export function addModule(project: SourceProject, instance: string, module: string, bytes: Uint8Array): void;
 export function addForm(project: SourceProject, instance: string, module: string, bytes: Uint8Array): void;
 export function nameModule(project: SourceProject, logical: string, physical: string, diagnostic: string): void;
+export function shareModule(project: SourceProject): void;
 export function addRoot(project: SourceProject, instance: string, module: string): void;
+export function addDriver(project: SourceProject, slot: string, instance: string, module: string, exported: string): void;
 export function reservedLibraryReason(name: string): string | null;
+export function nativeEnding(project: SourceProject, extension: string): void;
 export function mapModule(project: SourceProject, owner: string, specifier: string, instance: string, module: string): void;
+export function settingsSpan(start: number, end: number): SettingsSpan;
+export function useSlash(project: SourceProject, instance: string, specifier: string, exported: string, path: string, moduleSpan: SettingsSpan, nameSpan: SettingsSpan): void;
+export function beginAutoImports(project: SourceProject, instance: string, path: string, start: number, end: number): void;
 export function useAmbient(project: SourceProject, instance: string, specifier: string, path: string, start: number, end: number): void;
 export function restrictModule(project: SourceProject, instance: string, module: string): void;
 export function wantedModules(project: SourceProject): Wanted;
+export function activeModules(project: SourceProject, linux: boolean): Wanted;
 export function spelledMembers(project: SourceProject): readonly string[];
 export function answerMissing(project: SourceProject, instance: string, path: string): void;
 export function answerUnknown(project: SourceProject, instance: string, specifier: string, reason: string): void;
@@ -126,12 +134,11 @@ export function declareItem(project: SourceProject, id: string, name: string, na
 export function declareType(project: SourceProject, id: string, name: string, native: string, head: string): void;
 export function declareMember(project: SourceProject, id: string, native: string, text: string): void;
 export function referTo(project: SourceProject, name: string, id: string): void;
+export function referSource(project: SourceProject, name: string, instance: string, module: string, exported: string): void;
 export function passOn(project: SourceProject, name: string, id: string): void;
 export function omitItem(project: SourceProject, id: string, owner: string | null, name: string, count: number | null, reason: string): void;
 export function omittedInput(project: SourceProject, id: string, position: number, type: string): void;
 export function omittedKind(project: SourceProject, id: string, position: number, name: string): void;
-export function nameItems(project: SourceProject, instance: string, module: string, text: string): void;
-export function nameItem(project: SourceProject, name: string, id: string): void;
 export function stateFact(project: SourceProject, id: string, subject: string, position: number, fact: string, value: string): void;
 export function stateWrites(project: SourceProject, id: string, subject: string, position: number, success: string, error: string): void;
 export function stateCalls(project: SourceProject, id: string, subject: string, position: number, how: string): void;

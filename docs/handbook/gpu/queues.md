@@ -47,19 +47,19 @@ import { Gpu, type Buffer } from "gpu:core";
 export async function onAll(parts: owned<float32[][]>): Task<float32[]> {
     const devices = await Gpu.all();
     let buffers: Buffer<float32>[] = [];
-    for (let i: uint32 = 0; i < devices.count && i < parts.count; i += 1) {
+    for (let i: uint32 = 0; i < devices.len() && i < parts.len(); i += 1) {
         const values = devices[i].buffer<float32>(parts[i].slice(0));
         devices[i].each(values.count, at => {
             const cells = at.cells(values);
             cells.store(at.index, cells.load(at.index) * 2);
         });
-        buffers.add(values);
+        buffers.push(values);
     }
     let result: float32[] = [];
-    for (let i: uint32 = 0; i < buffers.count; i += 1) {
+    for (let i: uint32 = 0; i < buffers.len(); i += 1) {
         const buffer = buffers[i];
         for (const value of await buffer.read()) {
-            result.add(value);
+            result.push(value);
         }
     }
     return move(result);

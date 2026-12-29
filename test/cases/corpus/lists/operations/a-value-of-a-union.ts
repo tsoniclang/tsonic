@@ -1,2 +1,2 @@
 class Item { n: int32; constructor(n: int32) { this.n = n; } }
-export function run(all: mut<(Item | string | int32)[]>): void { all.add(new Item(1)); all.add("x"); all.add(int32(2)); }
+export function run(all: mut<(Item | string | int32)[]>): void { all.push(new Item(1)); all.push("x"); all.push(int32(2)); }

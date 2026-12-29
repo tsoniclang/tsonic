@@ -5,7 +5,7 @@ const values = [
     ["number", "int32", "1", "7", "v"],
     ["text", "string", '"one"', '"the other text is long enough to need storage"', 'v === "one" ? 1 : v === "the other text is long enough to need storage" ? 7 : 0'],
     ["record", "Point", "new Point(1)", "new Point(7)", "v.n",
-        "class Point implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }"],
+        "class Point implements Copy { readonly n: int32; constructor(n: int32) { this.n = n; } }"],
     ["list", "int32[]", "[0, 1]", "[0, 7]", "v[1]"],
     ["union", "int32 | null", "1", "null", "v ?? 7"],
     ["function", "() => int32", "one", "seven", "v()",
@@ -31,7 +31,7 @@ function choices([name, type, first, second, read, declarations = ""]) {
     }
     if (name === "record") {
         declarations += `
-class Box implements ImplicitlyCopyable { readonly point: Point; constructor(point: Point) { this.point = point; } }
+class Box implements Copy { readonly point: Point; constructor(point: Point) { this.point = point; } }
 const box = new Box(new Point(1));`;
         routes.push(["projection", "const p: borrow<Box | null> = flag ? box : null; return p === null ? second : p.point;"]);
     }
@@ -39,7 +39,7 @@ const box = new Box(new Point(1));`;
         `function ${route}(flag: boolean, tag: int32 | null): ${value} { ${body} }`);
     // A literal in the caller needs local storage even when both module texts escape.
     const local = name === "text";
-    if (local) lines.push('function direct(v: string | null): int32 { const s = (v ?? "local").split("?").join(""); return s === "one" ? 1 : s === "local" ? 7 : 0; }');
+    if (local) lines.push('function direct(v: string | null): int32 { const s = v ?? "local"; return s === "one" ? 1 : s === "local" ? 7 : 0; }');
     const source = `import { later } from "./turn";
 ${declarations}
 ${callable ? "" : `const first: ${storage} = ${first};

@@ -55,14 +55,14 @@ function last(context, list, percent) {
     return list.length !== 0 && context.chance(percent) ? list[context.below(list.length)] : null;
 }
 
-// A place in a temporary: an owned object, the value of a `Shared`, a loan, or a loan that a call has given back.
+// A place in a temporary: an owned object, a field, a loan, or a loan that a call has given back.
 function inside(context, into, depth, known) {
     const { below, chance, fresh } = context;
     const kind = below(5), more = chance(30) ? ["field"] : [];
     if (kind < 2) {
         const root = fresh({ handle: kind === 0 });
         into.push({ kind: "call", result: root, inputs: chance(40) ? [value(context, into, depth, known)] : [] });
-        return { root, steps: [kind === 0 ? "field" : "payload", ...more] };
+        return { root, steps: ["field", ...more] };
     }
     if (kind === 2) return { root: below(3), steps: [...more, { index: value(context, into, depth, known) }] };
     const loan = fresh({ loan: true });

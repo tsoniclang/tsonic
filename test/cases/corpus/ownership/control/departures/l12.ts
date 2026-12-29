@@ -1,1 +1,0 @@
-export function run(m: Shared<Mutex<int32>>): void {using a=m.value.lock();using b=m.value.lock();}

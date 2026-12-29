@@ -2,7 +2,7 @@ function work(): int32 {
     let row: int32[] = [1, 2, 3, 4];
     {
         let [a, b]: mut<Slice<int32>> = row.slice(1).split(2);
-        if (a.count !== 2 || b.count !== 1) return 0;
+        if (a.len() !== 2 || b.len() !== 1) return 0;
         a[0] = 7;
         b[0] = 9;
     }

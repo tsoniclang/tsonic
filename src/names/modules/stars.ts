@@ -7,7 +7,7 @@ import { issueLINK11 } from "../../diagnostics/codes.js";
 import { chargeResolution } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { type borrow, Error, type ImplicitlyCopyable, type int32, is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, type int32, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Contract, Link, ModuleConstant, ModuleList, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import { moduleExportList, moduleTypeExport } from "../../syntax/tokens/declaration-roles.js";
@@ -59,6 +59,45 @@ class Offer implements ImplicitlyCopyable {
 }
 
 function compared(left: uint32, right: uint32): int32 { return left < right ? -1 : left === right ? 0 : 1; }
+
+// What a file exports itself, by a declaration or in a list.
+export function explicitExports(file: ParsedFile): TextIndex {
+    let names = new TextIndex(0xffff_ffff);
+    for (let index: uint32 = 0; index < file.rows.childCount(0); index += 1) {
+        const item = file.rows.child(0, index);
+        const data = file.rows.production(item);
+        if (is<Routine>(data)) {
+            if (data.modifiers.exported) names.intern(nameAt(file, item + data.name.offset));
+        } else if (is<TypeAlias>(data)) {
+            if (data.exported) names.intern(nameAt(file, item + data.name.offset));
+        } else if (is<Contract>(data)) {
+            if (data.exported) names.intern(nameAt(file, item + data.header.name.offset));
+        } else if (is<ModuleConstant>(data)) {
+            if (data.exported) constantNames(file, names, item + data.name.offset);
+        } else if (is<ModuleList>(data)) listNames(file, names, item, data);
+    }
+    return move(names);
+}
+
+function constantNames(file: ParsedFile, names: mut<TextIndex>, name: uint32): void {
+    if (!is<Parts>(file.rows.production(name))) {
+        names.intern(nameAt(file, name));
+        return;
+    }
+    const parts = patternNames(file, name);
+    for (let index: uint32 = 0; index < parts.count(); index += 1) names.intern(nameAt(file, file.rows.child(parts.at(index), 0)));
+}
+
+function listNames(file: ParsedFile, names: mut<TextIndex>, item: uint32, data: ModuleList): void {
+    if (!data.role.same(moduleExportList) && !data.role.same(moduleTypeExport)) return;
+    for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
+        const node = file.rows.child(item, data.links.first + slot);
+        const link = file.rows.production(node);
+        if (!is<Link>(link)) throw new Error("Expected a module link");
+        const alias = link.alias;
+        names.intern(nameAt(file, node + (alias === null ? link.name.offset : alias.offset)));
+    }
+}
 
 class Stars {
     private stars: List<Star>;
@@ -132,41 +171,9 @@ class Stars {
         if (prior === null) appendRow(this.offers, new Offer(file, word, file, false, null));
     }
 
-    // What a file exports itself, by a declaration or in a list.
     private read(this: mut<Stars>, file: ParsedFile, position: uint32): void {
-        for (let index: uint32 = 0; index < file.rows.childCount(0); index += 1) {
-            const item = file.rows.child(0, index);
-            const data = file.rows.production(item);
-            if (is<Routine>(data)) {
-                if (data.modifiers.exported) this.name(position, nameAt(file, item + data.name.offset));
-            } else if (is<TypeAlias>(data)) {
-                if (data.exported) this.name(position, nameAt(file, item + data.name.offset));
-            } else if (is<Contract>(data)) {
-                if (data.exported) this.name(position, nameAt(file, item + data.header.name.offset));
-            } else if (is<ModuleConstant>(data)) {
-                if (data.exported) this.constant(file, position, item + data.name.offset);
-            } else if (is<ModuleList>(data)) this.list(file, position, item, data);
-        }
-    }
-
-    private constant(this: mut<Stars>, file: ParsedFile, position: uint32, name: uint32): void {
-        if (!is<Parts>(file.rows.production(name))) {
-            this.name(position, nameAt(file, name));
-            return;
-        }
-        const names = patternNames(file, name);
-        for (let index: uint32 = 0; index < names.count(); index += 1) this.name(position, nameAt(file, file.rows.child(names.at(index), 0)));
-    }
-
-    private list(this: mut<Stars>, file: ParsedFile, position: uint32, item: uint32, data: ModuleList): void {
-        if (!data.role.same(moduleExportList) && !data.role.same(moduleTypeExport)) return;
-        for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
-            const node = file.rows.child(item, data.links.first + slot);
-            const link = file.rows.production(node);
-            if (!is<Link>(link)) throw new Error("Expected a module link");
-            const alias = link.alias;
-            this.name(position, nameAt(file, node + (alias === null ? link.name.offset : alias.offset)));
-        }
+        const names = explicitExports(file);
+        for (let i: uint32 = 0; i < names.count(); i += 1) this.name(position, names.key(i));
     }
 
     // Each name goes from a file to those that have a `*` for it, until nothing new comes. It ends at a file that exports the name itself.

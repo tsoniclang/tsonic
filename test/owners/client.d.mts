@@ -164,6 +164,7 @@ export class Admitted {
     private readonly brand: void; constructor();
     admit(this: mut<Admitted>, input: ProjectInput, last: boolean, problems: mut<Problems>, reports: mut<Reports>): boolean;
     take(this: mut<Admitted>): Items;
+    readonly wrappers: { readonly registration: ModuleKey, readonly start: boolean, readonly launch: string } | null;
     readonly catalog: Catalog;
     readonly paths: ModulePaths;
     readonly roots: ModuleIds;
@@ -189,13 +190,14 @@ export class Bindings {
     parent(id: DeclarationId): DeclarationId | null;
     instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null;
 }
+export function fitInteger(bits: NumericBits, source: NumericDomain, destination: NumericDomain): NumericBits | null;
 export class Calculation {
     private readonly brand: void;
     takeFault(this: mut<Calculation>): Fault | null;
     constructor();
     compare(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain, first: NumericBits, second: NumericBits): boolean;
-    calculate(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain, mode: ArithmeticPolicy, first: NumericBits, second: NumericBits | null): NumericBits | null;
-    convert(this: mut<Calculation>, bits: NumericBits, source: NumericDomain, destination: NumericDomain, mode: ArithmeticPolicy): NumericBits | null;
+    calculate(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain, first: NumericBits, second: NumericBits | null): NumericBits | null;
+    convert(this: mut<Calculation>, bits: NumericBits, source: NumericDomain, destination: NumericDomain): NumericBits | null;
     equal(this: mut<Calculation>, left: NumericBits, right: NumericBits, domain: NumericDomain): boolean;
 }
 export class Charge {
@@ -218,7 +220,12 @@ export class Components {
     end(group: uint32): uint32;
     file(position: uint32): uint32;
 }
-export class CopyRequirement { private constructor(); private readonly brand: void; }
+export class TypeBounds {
+    private constructor();
+    declareTransfer(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32 | null, capability: TransferCapability): void;
+}
+export class TransferCapability { private constructor(); private readonly brand: void; }
+export class CopyRequirement { readonly grant: TransferCapability; private constructor(); private readonly brand: void; }
 export class Counter {
     private readonly brand: void; constructor(dimension: Budget, ceiling: uint32);
     used(): uint32;
@@ -273,9 +280,12 @@ export class NodeId {
     readonly position: uint32;
 }
 export class NumericBits {
-    private readonly brand: void; constructor(high: uint32, low: uint32);
-    readonly low: uint32;
-    readonly high: uint32;
+    private readonly brand: void; constructor(word0: uint32, word1: uint32, word2: uint32, word3: uint32);
+    readonly word0: uint32;
+    readonly word1: uint32;
+    readonly word2: uint32;
+    readonly word3: uint32;
+    same(other: NumericBits): boolean;
 }
 export class NumericDomain {
     private constructor(); private readonly brand: void;
@@ -488,6 +498,8 @@ export class Types {
     kind(id: TypeId): Kind;
     resultType(id: TypeId): TypeId;
     parameterType(id: TypeId, position: uint32): TypeId;
+    readonly bounds: TypeBounds;
+    nominal(this: mut<Types>, owner: DeclarationId, actuals: TypeList, kind: Kind): TypeId;
     nominalOwner(id: TypeId): DeclarationId;
     argument(id: TypeId, position: uint32): TypeId;
     resultBinding(id: owned<TypeId>): borrow<ResultBinding>;
@@ -520,13 +532,12 @@ export class UnitSource {
 }
 export class ValueBinding {
     private constructor(); private readonly brand: void;
-    absence(): boolean;
     slot(): uint32 | null;
     local(): NodeId | null;
     constant(): DeclarationId | null;
 }
 
-export function placeItems(input: ProjectInput, catalog: Catalog, syntax: mut<Syntax>): InputIssue | null;
+export function placeItems(input: ProjectInput, syntax: mut<Syntax>): InputIssue | null;
 export function createProject(application: boolean): SourceProject;
 export function limitSource(project: mut<SourceProject>, modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32): void;
 export function limitAnalysis(project: mut<SourceProject>, depth: uint32, work: uint32, instances: uint32): void;
@@ -534,6 +545,7 @@ export function limitEvaluation(project: mut<SourceProject>, steps: uint32, fram
 export function addModule(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void;
 export function nameModule(project: mut<SourceProject>, logical: string, physical: string, diagnostic: string): void;
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void;
+export function addDriver(project: mut<SourceProject>, slot: string, instance: string, module: string, exported: string): void;
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void;
 export function describeModule(project: mut<SourceProject>, instance: string, module: string, native: string, content: string): void;
 export function declareItem(project: mut<SourceProject>, id: string, name: string, native: string, text: string): void;
@@ -544,8 +556,6 @@ export function passOn(project: mut<SourceProject>, name: string, id: string): v
 export function omitItem(project: mut<SourceProject>, id: string, owner: string | null, name: string, count: uint32 | null, reason: string): void;
 export function omittedInput(project: mut<SourceProject>, id: string, position: uint32, type: string): void;
 export function omittedKind(project: mut<SourceProject>, id: string, position: uint32, name: string): void;
-export function nameItems(project: mut<SourceProject>, instance: string, module: string, text: string): void;
-export function nameItem(project: mut<SourceProject>, name: string, id: string): void;
 export function stateFact(project: mut<SourceProject>, id: string, subject: string, position: uint32, fact: string, value: string): void;
 export function stateWrites(project: mut<SourceProject>, id: string, subject: string, position: uint32, success: string, error: string): void;
 export function stateCalls(project: mut<SourceProject>, id: string, subject: string, position: uint32, how: string): void;
@@ -555,7 +565,8 @@ export function stateText(project: mut<SourceProject>, id: string, position: uin
 export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: string): void;
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
 export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
-export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null;
+export function admitAttributes(bindings: mut<Bindings>, reports: mut<Reports>): boolean;
+export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | null;
 export function supportsPlain(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean;
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean;
 export function comparison(operator: NumericOperator): boolean;
@@ -569,24 +580,14 @@ export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): Par
 export class NumericOperation {
     constructor(operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy);
 }
-export function arithmeticFails(operation: NumericOperation, left: NumericBits | null, right: NumericBits | null): boolean;
-export function unaryFails(operation: NumericOperation, operand: NumericBits | null): boolean;
+export function arithmeticFails(operation: NumericOperation, right: NumericBits | null): boolean;
 export class NumericConversion {
     constructor(from: NumericDomain, to: NumericDomain, policy: ArithmeticPolicy);
 }
 export function conversionFails(conversion: NumericConversion, operand: NumericBits | null): boolean;
-export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;
-export class PatternMistake {
-    private constructor(); private readonly brand: void;
-    readonly start: uint32;
-    readonly end: uint32;
-    readonly reason: string;
-}
-export function readPattern(text: string): PatternMistake | null;
-export function lowerText(text: string): string;
+export function policy(operator: NumericOperator, domain: NumericDomain): ArithmeticPolicy;
 export function identifierPart(scalar: uint32): boolean;
 export function identifierStart(scalar: uint32): boolean;
-export function upperText(text: string): string;
 export function readLiteral(value: mut<Literal>, source: SourceText, begin: uint32, end: uint32): boolean;
 export function shift(operator: NumericOperator): boolean;
 export function tokenName(token: Terminal): TokenKind;

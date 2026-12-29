@@ -35,7 +35,7 @@ test("the names in the brackets stand for the types of the list", () => {
         ["<A>(x) => { const y: T = 3; const z: U = x.name; return x.name; }"],
         ["x => x.name", ["CODE05", "x => x.name"]], ["<A, B>(x) => x.name", ["CODE05", "<A, B>"]], ["<A, A>(x) => x.name", ["CODE05", "<A, A>"]],
         ["<T>(x) => x.name", ["CODE05", "T"]], ["<U>(x) => x.name", ["CODE05", "U"]], ["<User>(x) => x.name", ["CODE05", "User"]],
-        ["<int32>(x) => x.name", ["CODE05", "int32"]], ["<string>(x) => x.name", ["CODE05", "string"]], ["<Index>(x) => x.name", ["CODE05", "Index"]],
+        ["<int32>(x) => x.name", ["CODE05", "int32"]], ["<string>(x) => x.name", ["CODE05", "string"]], ["<Task>(x) => x.name", ["CODE05", "Task"]], ["<Index>(x) => x.name"],
         ["<A>x => x.name", ["CODE02", "x"]], ["<A>{ age } => 'a'", ["CODE02", "{"]], ["<A> => 'a'", ["CODE02", "=>"]],
         ["<A,>(x) => x.name", ["CODE02", ">"]], ["<A extends User>(x) => x.name", ["CODE02", "extends"]],
         ["<A extends int32 | float64>(x) => x.name", ["CODE02", "extends"]],
@@ -46,7 +46,7 @@ test("the names in the brackets stand for the types of the list", () => {
 
 test("a text sees what its file sees, and no request to the compiler", () => {
     const files = {
-        "entry.ts": 'import { Ink, mix as blend } from "./lib.js"; import * as lib from "./lib.js"; ' + numbers + "type Mine = Ink; "
+        "entry.ts": 'import { comptime } from "lang:comptime"; import { Ink, mix as blend } from "./lib.js"; import * as lib from "./lib.js"; ' + numbers + "type Mine = Ink; "
             + "function twice<T>(x: owned<T>): T { return move(x); } function sum(n: int32) { return n + 1; } const list: int32[3] = [1, 2, 3]; export const k = sum(3);",
         "lib.ts": "export class Ink { n: int32; constructor(n: int32) { this.n = n; } } export function mix(n: int32): int32 { return n; } "
             + "export function other(n: int32): int32 { return n; } function hidden(n: int32): int32 { return n; }",
@@ -66,7 +66,7 @@ test("a text sees what its file sees, and no request to the compiler", () => {
 test("a request to the compiler is found under every name", () => {
     const files = {
         "entry.ts": 'import { quote, count } from "./p.js"; import * as p from "./p.js"; ' + place + "type Form = (x: int32) => int32; function ast<T>(x: int32): int32 { return x; }",
-        "p.ts": "export { ast as quote, ast, comptime as count, code as make };",
+        "p.ts": 'export { ast as quote, ast } from "lang:ast"; export { comptime as count, code as make } from "lang:comptime";',
     };
     check(files, [
         ["x => { const t = quote<int32>(); return x; }", ["CODE04", "quote"]], ["x => { const t = p.ast<int32>(); return x; }", ["CODE04", "p.ast"]],
@@ -77,7 +77,7 @@ test("a request to the compiler is found under every name", () => {
 });
 
 test("a name behind new in a text can be a type parameter or a name of the list", () => {
-    const files = "class Point { x: int32; constructor(x: int32) { this.x = x; } } class Vec<N extends comptime<uint32>> { x: int32; constructor(x: int32) { this.x = x; } } "
+    const files = 'import { comptime } from "lang:comptime"; ' + "class Point { x: int32; constructor(x: int32) { this.x = x; } } class Vec<N extends comptime<uint32>> { x: int32; constructor(x: int32) { this.x = x; } } "
         + "interface Adjust { size(): int32; } class Holder<T> { place(): void {} } type Own1 = Point; type Around1 = Vec<3>; type Form = (x: int32) => int32;";
     check(files, [
         ["<A>(x) => new A(x).x"], ["<A>(x) => new T(x).x"], ["<A>(x) => { const p: A = new Point(x); return p.x; }"],
@@ -118,7 +118,7 @@ test("types that only a text writes are checked", () => {
         ["<A, B>(x) => { const y: { p: int32, q: string } = { p: 1, q: 'q' }; }"],
     ]);
     const box = "<T> { readonly value: T; constructor(value: owned<T>) { this.value = move(value); } } ";
-    check("class Around1" + box + place.replace("()", "<F extends typefn<1>>()") + "type Form = (x: Around1<int32>) => int32;", [
+    check('import { typefn } from "lang:comptime"; class Around1' + box + place.replace("()", "<F extends typefn<1>>()") + "type Form = (x: Around1<int32>) => int32;", [
         ["x => x.value"], ["(x: F<int32>) => x.value"], ["(x: F<string>) => 1", ["CODE07", "F<string>"]],
     ]);
 });

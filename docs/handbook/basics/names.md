@@ -153,14 +153,14 @@ export function distance(): Metres {
 }
 ```
 
-The [names supplied by Tsonic](../reference/names.md) are available without imports. A closer declaration with the same spelling can hide one. For example, a function called `checked` behaves like the function you wrote. It gives no special overflow check.
+The [automatic imports](../modules/package-settings.md) of this package make names such as `int32` available throughout its files. A closer declaration with the same spelling can hide one. For example, a function called `checked` behaves like the function you wrote. It gives no special overflow check.
 
 ```ts {file="fees.ts" call="fee(25)" gives="30"}
-function checked(amount: int32): int32 {
+function move(amount: int32): int32 {
     return amount + 5;
 }
 
 export function fee(amount: int32): int32 {
-    return checked(amount);
+    return move(amount);
 }
 ```

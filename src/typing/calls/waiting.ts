@@ -45,6 +45,7 @@ export function waitingArrow(context: Context, node: NodeId): ArrowSite | null {
 
 export function waiting(context: Context, target: PartialCall | Overloads, invocation: Invocation, position: uint32): Waiting | null {
     const syntax = context.bindings.syntax();
+    if (position === 0 && invocation.base !== null) return null;
     // The operator has already put each typed operand on the stack, including a refused destination.
     const operator = invocation.operator;
     if (operator !== null && (position === 0 ? operator.left : operator.right) !== null) return null;

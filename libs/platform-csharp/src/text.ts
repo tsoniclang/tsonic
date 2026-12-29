@@ -1,0 +1,16 @@
+import { Text } from "./native/Text.cs";
+import { attr, native } from "lang:attributes";
+
+// Offsets count native units. An interior offset or the end has no scalar.
+attr(native({ binds: Text.unitLength, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    { text: native({ escapes: "no" }) });
+export declare function unitLength(text: string): uint32;
+attr(native({ binds: Text.scalarAt, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    { text: native({ escapes: "no" }), offset: native({ escapes: "no" }) });
+export declare function scalarAt(text: string, offset: uint32): uint32 | null;
+attr(native({ binds: Text.sliceUnits, thread: "any", requires: "nothing", fails: true, reenters: false }),
+    { text: native({ escapes: "no" }), first: native({ escapes: "no" }), last: native({ escapes: "no" }) });
+export declare function sliceUnits(text: string, first: uint32, last: uint32): string;
+attr(native({ binds: Text.scalarText, thread: "any", requires: "nothing", fails: true, reenters: false }),
+    { code: native({ escapes: "no" }) });
+export declare function scalarText(code: uint32): string;

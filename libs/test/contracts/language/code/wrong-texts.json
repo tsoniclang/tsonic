@@ -1,0 +1,178 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a text of code is one plain arrow",
+      "cases": [
+        {
+          "name": "names-without-parentheses",
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 313,
+              "end": 317,
+              "text": {
+                "at": "x",
+                "start": 3,
+                "end": 4
+              },
+              "related": [],
+              "reason": "Behind the names in < and > the inputs of the arrow stand in parentheses: `<A>(x) => …`."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a text of code has one new name for each type",
+      "cases": [
+        {
+          "name": "no-names",
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 313,
+              "end": 317,
+              "text": {
+                "at": "x => x",
+                "start": 0,
+                "end": 6
+              },
+              "related": [],
+              "reason": "Write one name in < and > for each type that `code` gets."
+            }
+          ]
+        },
+        {
+          "name": "too-many-names",
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 313,
+              "end": 317,
+              "text": {
+                "at": "<A, B>",
+                "start": 0,
+                "end": 6
+              },
+              "related": [],
+              "reason": "Write one name in < and > for each type that `code` gets."
+            }
+          ]
+        },
+        {
+          "name": "one-name-twice",
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 313,
+              "end": 317,
+              "text": {
+                "at": "A",
+                "start": 4,
+                "end": 5
+              },
+              "related": [
+                {
+                  "at": "code",
+                  "start": 313,
+                  "end": 317,
+                  "text": {
+                    "at": "A",
+                    "start": 1,
+                    "end": 2
+                  }
+                }
+              ],
+              "reason": "This name stands twice."
+            }
+          ]
+        },
+        {
+          "name": "a-name-of-the-file",
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 313,
+              "end": 317,
+              "text": {
+                "at": "Pair",
+                "start": 1,
+                "end": 5
+              },
+              "related": [],
+              "reason": "This name has a meaning at this place already."
+            }
+          ]
+        },
+        {
+          "name": "a-type-parameter-around",
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 305,
+              "end": 309,
+              "text": {
+                "at": "A",
+                "start": 1,
+                "end": 2
+              },
+              "related": [
+                {
+                  "at": "A",
+                  "start": 284,
+                  "end": 285
+                }
+              ],
+              "applications": [
+                {
+                  "name": "f<string>",
+                  "at": "f<string>()",
+                  "start": 422,
+                  "end": 433
+                }
+              ],
+              "reason": "This name has a meaning at this place already."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A type parameter in a code string cannot shadow a built-in type",
+      "cases": [
+        {
+          "name": "code-parameter-shadows-string",
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 212,
+              "end": 216,
+              "text": {
+                "at": "string",
+                "start": 1,
+                "end": 7
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

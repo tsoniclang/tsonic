@@ -1,8 +1,11 @@
+import { createText, appendText, finishText } from "../../../src/platform/unicode.js";
+import { wholeEnd } from "../../../src/program/targets/control/releases.js";
+import { chain } from "../../../src/program/reads/chain.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild } from "../../../src/core/operations/build.js";
-import { Protect } from "../../../src/core/operations/control.js";
+import { Await, BreakExit, Choose, Leave, Loop, Protect, ReturnExit, Scope } from "../../../src/core/operations/control.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { type Constant, TextConstant } from "../../../src/core/storage/constant.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
@@ -11,24 +14,29 @@ import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js"
 import type { InterfaceLayout, Requirement } from "../../../src/core/storage/layout.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { selector } from "../../../src/core/storage/place.js";
-import type { LivePlace } from "../../../src/core/bodies/release.js";
+import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
+import { type Action, RunEnd, AfterLoop, type FlagChange, type LivePlace, type SupportId, LoopBody, LoopStep, Next, Possible, type Start, type StartId } from "../../../src/core/bodies/release.js";
 import type { Run } from "../../../src/core/storage/run.js";
 import { localSlot, type Slot, type SlotId, SlotUse } from "../../../src/core/storage/slot.js";
-import type { Borrow } from "../../../src/core/operations/transfer.js";
+import { Borrow } from "../../../src/core/operations/transfer.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { ById, type Choice, select, type Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import { storage, type StorageNeeds, type StorageUses } from "../../../src/program/targets/selection/storage.js";
+import { guard, type LoopGuard } from "../../../src/program/reads/guard.js";
+import { late, nesting, ordered } from "../../../src/program/reads/nesting.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
-import { Callers, Nodes, type Reached } from "../../../src/program/targets/callers.js";
+import { Nodes } from "../../../src/program/targets/selection/dispatch.js";
+import { Callers, type Reached } from "../../../src/program/targets/callers.js";
 import { Frames, makerOf } from "../../../src/program/targets/control/frames.js";
+import { type Immediate, ready, type ReadyTasks } from "../../../src/program/targets/control/ready.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { type Refusal, siteOf, unsupported } from "../../../src/program/targets/refusal.js";
 import { Outside } from "../../../src/program/types/outside.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
-import { SharedOwners } from "../../../src/program/targets/shared-owners.js";
 import { Stays } from "../../../src/program/targets/control/stays.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
 import type { TypeRow } from "../../../src/types/rows/type-rows.js";
@@ -214,8 +222,8 @@ export function selectedEntries(program: Program, only: uint32 | null): Selectio
     return move(selected);
 }
 
-export function owners(program: Program, selected: Selection): SharedOwners { return new SharedOwners(program, selected); }
-export function cross(owners: SharedOwners, type: uint32): boolean { return owners.cross(new Id<TypeRow>(type)); }
+export function owners(_program: Program, selected: Selection): borrow<Outside, selected> { return selected.outside; }
+export function cross(owners: Outside, type: uint32): boolean { return owners.crosses(new Id<TypeRow>(type)); }
 
 // No type has something of the platform.
 export function releases(program: Program, selected: Selection, type: uint32): boolean {
@@ -278,4 +286,236 @@ export function loanOrigin(program: Program, type: uint32, slot: uint32): uint32
     const signature = program.rows.requirements.at(id).signature;
     if (!signature.content.read()) throw new Error("Expected a result loan");
     return program.types.binding(signature.origins).at(0).parameter;
+}
+
+export function listGroups(program: Program, selected: Selection): StorageUses {
+    return storage(program, selected);
+}
+
+export function listGroup(program: Program, selected: Selection, uses: StorageUses, body: uint32, name: string): uint32 {
+    const code: borrow<Verified> = selected.bodies.code(program, body);
+    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+        const slot = new Id<Slot>(i);
+        if (called(code.body.slot(slot), name)) return uses.group(selected.loans.nodes.slot(body, slot));
+    }
+    throw new Error("Expected a named slot");
+}
+
+export function groupNeeds(uses: StorageUses, group: uint32): StorageNeeds | null {
+    return uses.needs(group);
+}
+
+export function driverState(program: Program): string {
+    const result = select(program, createList<Choice>());
+    if (is<SelectionIssue>(result)) return result.reason;
+    if (program.driverRoots.start === null) return "absent";
+    if (result.driver.start === null) return "unused";
+    const start = result.bodies.instance(result.driver.start);
+    return result.needsExecutor(start) ? "cycle" : "selected";
+}
+
+export function chainLength(program: Program, body: uint32, delayed: boolean): uint32 {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    const placement = nesting(code, delayed ? late : ordered);
+    // Follow the written order, independent of the numbering of nested blocks.
+    for (let i: uint32 = 0; i < code.body.root.count; i += 1) {
+        const id = code.body.operation(code.body.root, i);
+        if (!is<Choose>(code.body.row(id).operation)) continue;
+        const found = chain(program, code, placement, id);
+        if (found === null) return 0;
+        let next = id;
+        for (let j: uint32 = 0; j < found.count(); j += 1) {
+            const row = found.at(j);
+            const op = code.body.row(next).operation;
+            if (!is<Choose>(op) || !row.choice.same(next) || !code.reached(row.test)) throw new Error("Wrong test");
+            if (row.body.first !== op.yes.first || row.body.count !== op.yes.count) throw new Error("Wrong arm");
+            if (j + 1 < found.count()) next = code.body.operation(op.no, op.no.count - 1);
+            else if (found.otherwise.first !== op.no.first || found.otherwise.count !== op.no.count) throw new Error("Wrong default");
+        }
+        return found.count();
+    }
+    throw new Error("Missing choice");
+}
+
+export function loopPhase(program: Program, body: uint32, delayed: boolean): string | null {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    const placement = nesting(code, delayed ? late : ordered);
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const loop = code.body.row(id).operation;
+        if (!is<Loop>(loop)) continue;
+        const found = guard(code, placement, id);
+        if (found === null) return null;
+        checkHeader(code, loop, found);
+        return is<LoopBody>(found.phase) ? "body" : "step";
+    }
+    throw new Error("Expected a reached loop");
+}
+
+export function readyTasks(program: Program): ReadyTasks {
+    return ready(program, new BodyList(program));
+}
+
+export function immediateTask(program: Program, tasks: ReadyTasks, body: uint32, index: uint32): Immediate | null {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    let seen: uint32 = 0;
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        if (!is<Await>(code.body.row(id).operation)) {
+            if (tasks.at(body, id) !== null) throw new Error("Proof for a non-await");
+            continue;
+        }
+        if (seen === index) {
+            const answer = tasks.at(body, id);
+            if (answer !== null && !is<Call>(code.body.row(answer.call).operation)) throw new Error("Expected a task call");
+            return answer;
+        }
+        seen += 1;
+    }
+    throw new Error("Expected a reached await");
+}
+
+// Check the two exits a native header would use against the checked routes.
+// Scan the original flag writes directly, independently of the placement index.
+function silent(code: Verified, start: StartId): void {
+    const answer = code.answer(start);
+    if (!is<Possible>(answer)) return;
+    const before = code.start(start);
+    const site = before.site;
+    if (is<Edge>(site) && site.way.same(wayFailed)) return;
+    if (code.route(answer.route).first !== null) throw new Error("A header lost cleanup");
+    for (let i: uint32 = 0; i < code.changeCount(); i += 1) {
+        const at = code.change(new Id<FlagChange>(i)).at;
+        if (is<Id<Start>>(at) && at.same(start)) throw new Error("A header lost a flag write");
+    }
+    const after = code.arrival(answer.route);
+    const waiting = before.waiting;
+    const closing = before.closing;
+    const pending = after.waiting;
+    const close = after.closing;
+    if (waiting === null ? pending !== null : pending === null || !waiting.same(pending)) throw new Error("Changed pending exit");
+    if (closing === null ? close !== null : close === null || !closing.same(close)) throw new Error("Changed close");
+}
+
+function checkHeader(code: Verified, loop: Loop, header: LoopGuard): void {
+    const phase = header.phase;
+    if (is<LoopBody>(phase) && !phase.loop.same(loop.mark)) throw new Error("Wrong body owner");
+    if (is<LoopStep>(phase) && !phase.loop.same(loop.mark)) throw new Error("Wrong step owner");
+    const before = is<LoopBody>(phase);
+    const block = before ? loop.body : loop.step;
+    const at: uint32 = before ? 0 : block.count - 1;
+    if (!code.body.operation(block, at).same(header.scope)) throw new Error("Skipped body or step");
+    const scope = code.body.row(header.scope).operation;
+    const choice = code.body.row(header.choice).operation;
+    const leave = code.body.row(header.exit).operation;
+    if (!is<Scope>(scope) || !is<Choose>(choice) || !is<Leave>(leave)) throw new Error("Missing guard operations");
+    if (!code.body.operation(scope.body, scope.body.count - 1).same(header.choice)) throw new Error("Moved test");
+    if (choice.yes.count !== 0 || choice.no.count !== 1 || !code.body.operation(choice.no, 0).same(header.exit)) {
+        throw new Error("A header discarded an arm");
+    }
+    const reason = leave.exit;
+    if (!is<BreakExit>(reason) || !reason.loop.same(loop.mark)) throw new Error("Wrong break target");
+    const boundaries = code.boundaries(scope.mark);
+    for (let i: uint32 = 0; i < boundaries.count; i += 1) silent(code, code.at(boundaries, i));
+    for (let i: uint32 = 0; i < scope.body.count; i += 1) {
+        const starts = code.starts(code.body.operation(scope.body, i));
+        for (let j: uint32 = 0; j < starts.count; j += 1) silent(code, code.at(starts, j));
+    }
+    for (let arm: uint32 = 0; arm < 2; arm += 1) {
+        const starts = code.starts(arm === 0 ? header.exit : header.scope);
+        for (let j: uint32 = 0; j < starts.count; j += 1) {
+            const start = code.at(starts, j);
+            silent(code, start);
+            const answer = code.answer(start);
+            if (!is<Possible>(answer)) continue;
+            const to = code.route(answer.route).to;
+            if (arm === 0) {
+                if (!is<AfterLoop>(to) || !to.loop.same(loop.mark)) throw new Error("Wrong false exit");
+            } else if (!before) {
+                if (!is<LoopBody>(to) || !to.loop.same(loop.mark)) throw new Error("Step did not reach the next round");
+            } else if (block.count === 1) {
+                if (!is<LoopStep>(to) || !to.loop.same(loop.mark)) throw new Error("Empty round skipped a step");
+            } else if (!is<Next>(to) || !to.operation.same(code.body.operation(block, 1))) throw new Error("Wrong true exit");
+        }
+    }
+}
+
+export function headerCount(program: Program, body: uint32, delayed: boolean): uint32 {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    const placement = nesting(code, delayed ? late : ordered);
+    let count: uint32 = 0;
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        const header = guard(code, placement, id);
+        if (header === null) continue;
+        if (!is<Loop>(op)) throw new Error("Guard on a non-loop");
+        checkHeader(code, op, header);
+        count += 1;
+    }
+    return count;
+}
+
+export function endsOf(program: Program, body: uint32, name: string): string {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    let result = createText();
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const id = new Id<Action>(i);
+        const work = code.action(id).work;
+        const slot = wholeEnd(code, id);
+        if (!is<RunEnd>(work)) {
+            if (slot !== null) throw new Error("Grant on a different action");
+            continue;
+        }
+        const place = code.body.place(code.release(work.step).place);
+        if (!is<Id<Slot>>(place.root)) continue;
+        const shown = code.body.slot(place.root).name;
+        if (shown === null || shown.text === null || shown.text !== name) continue;
+        if (slot !== null && !slot.same(place.root)) throw new Error("Wrong owner");
+        appendText(result, slot === null ? "-" : "+");
+    }
+    return finishText(result);
+}
+
+function grants(code: Verified, id: SupportId, call: boolean): boolean {
+    let current: SupportId | null = id;
+    while (current !== null) {
+        const right = code.support(current);
+        const at = right.grant;
+        if (at !== null) {
+            const producer = code.body.row(at).operation;
+            if (call && is<Call>(producer)) return true;
+            if (!call && is<Borrow>(producer)) {
+                const path = code.body.place(producer.place).steps;
+                for (let i: uint32 = 0; i < path.count; i += 1) {
+                    if (selector(code.body.step(code.body.at(path, i))) !== null) return true;
+                }
+            }
+        }
+        current = right.parent;
+    }
+    return false;
+}
+
+export function returnedPath(program: Program, body: uint32, atWait: boolean): boolean {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const op = code.body.row(id).operation;
+        if (atWait && is<Await>(op)) {
+            const live = code.live(id);
+            for (let j: uint32 = 0; j < live.count; j += 1) {
+                const supports = code.livePlace(code.at(live, j)).supports;
+                for (let k: uint32 = 0; k < supports.count; k += 1) {
+                    if (grants(code, code.at(supports, k), true)) return true;
+                }
+            }
+        } else if (!atWait && is<Leave>(op) && is<ReturnExit>(op.exit)) {
+            const uses = code.uses(id);
+            for (let j: uint32 = 0; j < uses.count; j += 1) {
+                const supports = code.use(code.at(uses, j)).support;
+                for (let k: uint32 = 0; k < supports.count; k += 1) {
+                    if (grants(code, code.at(supports, k), false)) return true;
+                }
+            }
+        }
+    }
+    return false;
 }

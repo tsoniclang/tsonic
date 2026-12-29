@@ -55,24 +55,6 @@
       ]
     },
     {
-      "rule": "At a map a later computed read can end before activation. A live loan or write cannot.",
-      "cases": [
-        { "name": "map-literal", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }] },
-        { "name": "map-read", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
-        { "name": "map-read-through-call", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
-        {
-          "name": "map-change", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "m[2]", "start": 181, "end": 185, "related": [{ "at": "m[2]", "start": 169, "end": 173 }] }]
-        },
-        { "name": "map-itself", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
-        {
-          "name": "map-loan-stays", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "m[2]", "start": 143, "end": 147, "related": [{ "at": "m[2]", "start": 138, "end": 142 }] }]
-        },
-        { "name": "map-read-to-value", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }] }
-      ]
-    },
-    {
       "rule": "At a loan a later computed read can end before activation. A live loan or write cannot.",
       "cases": [
         { "name": "loan-literal", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 5 }] },
@@ -109,28 +91,6 @@
       ]
     },
     {
-      "rule": "At a guard a later computed read can end before activation. A live loan or write cannot.",
-      "cases": [
-        { "name": "guard-literal", "library": true, "accepted": ["run"] },
-        { "name": "guard-read", "library": true, "accepted": ["run"] },
-        { "name": "guard-read-through-call", "library": true, "accepted": ["run"] },
-        {
-          "name": "guard-change", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "g.value", "start": 189, "end": 196, "related": [{ "at": "g.value", "start": 174, "end": 181 }] }]
-        },
-        { "name": "guard-itself", "library": true, "accepted": ["run"] },
-        {
-          "name": "guard-loan-stays", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "g.value", "start": 151, "end": 158, "related": [{ "at": "g.value", "start": 143, "end": 150 }] }]
-        },
-        { "name": "guard-read-to-value", "library": true, "accepted": ["run"] },
-        {
-          "name": "guard-computed-read-output", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [3], "gives": 4, "evaluation": "CONST03" }, { "call": "run", "with": [10], "gives": 11, "evaluation": "CONST03" }]
-        }
-      ]
-    },
-    {
       "rule": "A receiver is held under ordinary, interface, function value and library calls.",
       "cases": [
         { "name": "method-read", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
@@ -160,7 +120,7 @@
         { "name": "list-insert-count", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
         {
           "name": "list-pop-in-add", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "a", "start": 52, "end": 53, "related": [{ "at": "a", "start": 46, "end": 47 }] }]
+          "refused": [{ "code": "ACCESS03", "at": "a", "start": 53, "end": 54, "related": [{ "at": "a", "start": 46, "end": 47 }] }]
         },
         { "name": "slice-end-reads-list", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {

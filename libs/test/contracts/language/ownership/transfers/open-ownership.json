@@ -1,0 +1,105 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the instance decides whether a release can fail",
+      "cases": [
+        {
+          "name": "release-of-unknown-type-1",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "release-of-unknown-type-2",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "}",
+              "start": 212,
+              "end": 213,
+              "related": [
+                {
+                  "at": "t: owned<Tx>",
+                  "start": 169,
+                  "end": 181
+                },
+                {
+                  "at": "f<() => void>(new Arc<() => void>(move(k…",
+                  "start": 298,
+                  "end": 352
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "release-instance-decides-fail-observable",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 3,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                5
+              ],
+              "gives": 5,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "shared storage cannot keep a value that has to be finished",
+      "cases": [
+        {
+          "name": "finish-in-shared-storage-1",
+          "library": true,
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "new Mutex<X>(move(t))",
+              "start": 257,
+              "end": 278,
+              "related": [
+                {
+                  "at": "Tx",
+                  "start": 44,
+                  "end": 46
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "finish-in-shared-storage-7",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "finish-in-shared-storage-8",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "finish-in-shared-storage-9",
+          "library": true,
+          "accepted": []
+        }
+      ]
+    }
+  ]
+}

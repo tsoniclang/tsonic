@@ -3,11 +3,11 @@
     {
       "rule": "move assignment reinstalls and the next plain assignment replaces",
       "cases": [
-        { "name": "move-assignment-reinstalls-next-plain", "accepted": true },
         {
-          "name": "self-move-and-replacement-release-in-order", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 12, "evaluation": "CONST03" }]
-        }
+          "name": "self-move-reinstalls-before-write", "library": true, "boundary": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [], "gives": [3, 1, 4, 2], "evaluation": "CONST03"}]
+        },
+        { "name": "move-assignment-reinstalls-next-plain", "accepted": true }
       ]
     },
     {

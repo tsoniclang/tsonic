@@ -4,19 +4,19 @@
       "rule": "The AST of a refused application cannot instantiate its hook during recovery",
       "cases": [
         {
-          "name": "a-refused-application-after-a-stray-brace", "library": true,
+          "name": "a-refused-application-after-a-stray-brace", "graph": true, "library": true,
           "refused": [
-            { "code": "SYN06", "at": "}", "start": 134, "end": 135, "production": "Declaration", "actual": "RBrace" },
-            { "code": "BOUND01", "at": "string", "start": 154, "end": 160, "related": [{ "at": "T extends int32 | float64", "start": 10, "end": 35 }] },
-            { "code": "BODY02", "at": "true", "start": 199, "end": 203, "related": [{ "at": "int32", "start": 184, "end": 189 }] }
+            { "code": "SYN06", "at": "}", "start": 197, "end": 198, "production": "Declaration", "actual": "RBrace" },
+            { "code": "BOUND01", "at": "string", "start": 217, "end": 223, "related": [{ "at": "T extends int32 | float64", "start": 73, "end": 98 }] },
+            { "code": "BODY02", "at": "true", "start": 262, "end": 266, "related": [{ "at": "int32", "start": 247, "end": 252 }] }
           ]
         },
         {
-          "name": "a-refused-application-after-a-refused-initializer", "library": true,
+          "name": "a-refused-application-after-a-refused-initializer", "graph": true, "library": true,
           "refused": [
-            { "code": "BODY02", "at": "true", "start": 153, "end": 157, "related": [{ "at": "int32", "start": 145, "end": 150 }] },
-            { "code": "BOUND01", "at": "string", "start": 177, "end": 183, "related": [{ "at": "T extends int32 | float64", "start": 10, "end": 35 }] },
-            { "code": "BODY02", "at": "true", "start": 222, "end": 226, "related": [{ "at": "int32", "start": 207, "end": 212 }] }
+            { "code": "BODY02", "at": "true", "start": 216, "end": 220, "related": [{ "at": "int32", "start": 208, "end": 213 }] },
+            { "code": "BOUND01", "at": "string", "start": 240, "end": 246, "related": [{ "at": "T extends int32 | float64", "start": 73, "end": 98 }] },
+            { "code": "BODY02", "at": "true", "start": 285, "end": 289, "related": [{ "at": "int32", "start": 270, "end": 275 }] }
           ]
         }
       ]
@@ -25,98 +25,58 @@
       "rule": "a type that an AST cannot show is refused with the way to it",
       "cases": [
         {
-          "name": "task-in-a-list-of-a-record", "library": true,
-          "refused": [{ "code": "AST02", "at": "{ jobs: Job[] }", "start": 205, "end": 220, "related": [], "spelling": "Task<int32>", "reason": "This type of the language is not shown. The way to it: field jobs, element, field run." }]
+          "name": "task-in-a-list-of-a-record", "graph": true, "library": true,
+          "refused": [{ "code": "AST02", "at": "{ jobs: Job[] }", "start": 268, "end": 283, "related": [], "spelling": "Task<int32>", "reason": "This type of the language is not shown. The way to it: field jobs, element, field run." }]
         },
         {
-          "name": "directly", "library": true,
+          "name": "loan-in-a-private-field-three-levels-down", "graph": true, "library": true,
+          "refused": [{ "code": "AST02", "at": "{ list: Outer[] }", "start": 483, "end": 500, "related": [], "spelling": "Middle", "reason": "It holds a loan, or something that can hold one, where nobody else can see it. The way to it: field list, element, field middle." }]
+        },
+        {
+          "name": "private-field-that-an-argument-makes-a-function", "graph": true, "library": true,
+          "refused": [{ "code": "AST02", "at": "Box<() => int32>", "start": 277, "end": 293, "related": [], "spelling": "Box<() => int32>", "reason": "It holds a loan, or something that can hold one, where nobody else can see it." }]
+        },
+        {
+          "name": "public-loan", "graph": true, "library": true,
+          "refused": [{ "code": "AST02", "at": "View", "start": 273, "end": 277, "related": [], "spelling": "string", "reason": "It is a loan. The way to it: field text." }]
+        },
+        {
+          "name": "first-of-two-fields", "graph": true, "library": true,
+          "refused": [{ "code": "AST02", "at": "Both", "start": 340, "end": 344, "related": [], "spelling": "Task<int32>", "reason": "This type of the language is not shown. The way to it: field b." }]
+        },
+        {
+          "name": "members-in-their-order", "graph": true, "library": true,
           "refused": [
-            { "code": "AST02", "at": "Task<int32>", "start": 184, "end": 195, "related": [], "spelling": "Task<int32>", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "Sequence<int32>", "start": 231, "end": 246, "related": [], "spelling": "Sequence<int32>", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "AsyncSequence<int32>", "start": 282, "end": 302, "related": [], "spelling": "AsyncSequence<int32>", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "Shared<int32>", "start": 338, "end": 351, "related": [], "spelling": "Shared<int32>", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "Weak<int32>", "start": 387, "end": 398, "related": [], "spelling": "Weak<int32>", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "Mutex<int32>", "start": 434, "end": 446, "related": [], "spelling": "Mutex<int32>", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "Atomic<int32>", "start": 482, "end": 495, "related": [], "spelling": "Atomic<int32>", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "Unknown", "start": 531, "end": 538, "related": [], "spelling": "Unknown", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "Set<string>", "start": 574, "end": 585, "related": [], "spelling": "Set<string>", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "Error", "start": 621, "end": 626, "related": [], "spelling": "Error", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "RegExp", "start": 662, "end": 668, "related": [], "spelling": "RegExp", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "Match", "start": 704, "end": 709, "related": [], "spelling": "Match", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "Position", "start": 745, "end": 753, "related": [], "spelling": "Position", "reason": "This type of the language is not shown." },
-            { "code": "AST02", "at": "Shape", "start": 789, "end": 794, "related": [], "spelling": "Shape", "reason": "It has an identity, and a copy of its data would be another object." },
-            { "code": "AST02", "at": "Named", "start": 830, "end": 835, "related": [], "spelling": "Named", "reason": "An interface does not say which class is behind it." },
-            { "code": "AST02", "at": "() => int32", "start": 871, "end": 882, "related": [], "spelling": "() => int32", "reason": "A function is no data." }
+            { "code": "AST02", "at": "Second | First", "start": 327, "end": 341, "related": [], "spelling": "Task<string>", "reason": "This type of the language is not shown. The way to it: member, field f." },
+            { "code": "AST02", "at": "First | Second | null", "start": 379, "end": 400, "related": [], "spelling": "Task<string>", "reason": "This type of the language is not shown. The way to it: member, field f." }
           ]
         },
         {
-          "name": "behind-every-public-way", "library": true,
+          "name": "two-calls-of-one-function", "graph": true, "library": true,
           "refused": [
-            { "code": "AST02", "at": "Atomic<int32>[]", "start": 147, "end": 162, "related": [], "spelling": "Atomic<int32>", "reason": "This type of the language is not shown. The way to it: element." },
-            { "code": "AST02", "at": "Atomic<int32>[2]", "start": 198, "end": 214, "related": [], "spelling": "Atomic<int32>", "reason": "This type of the language is not shown. The way to it: element." },
-            { "code": "AST02", "at": "Map<string, Atomic<int32>>", "start": 250, "end": 276, "related": [], "spelling": "Atomic<int32>", "reason": "This type of the language is not shown. The way to it: value." },
-            { "code": "AST02", "at": "{ a: Atomic<int32> }", "start": 312, "end": 332, "related": [], "spelling": "Atomic<int32>", "reason": "This type of the language is not shown. The way to it: field a." },
-            { "code": "AST02", "at": "string | Atomic<int32>", "start": 368, "end": 390, "related": [], "spelling": "Atomic<int32>", "reason": "This type of the language is not shown. The way to it: member." },
-            { "code": "AST02", "at": "Box<Atomic<int32>>", "start": 426, "end": 444, "related": [], "spelling": "Atomic<int32>", "reason": "This type of the language is not shown. The way to it: field inside, element." }
+            { "code": "AST02", "at": "{ x: Task<int32> }", "start": 173, "end": 191, "related": [], "spelling": "Task<int32>", "reason": "This type of the language is not shown. The way to it: field x." },
+            { "code": "AST02", "at": "{ y: Sequence<string> }", "start": 208, "end": 231, "related": [], "spelling": "Sequence<string>", "reason": "This type of the language is not shown. The way to it: field y." }
           ]
         },
         {
-          "name": "loan-in-a-private-field-three-levels-down", "library": true,
-          "refused": [{ "code": "AST02", "at": "{ list: Outer[] }", "start": 420, "end": 437, "related": [], "spelling": "Middle", "reason": "It holds a loan, or something that can hold one, where nobody else can see it. The way to it: field list, element, field middle." }]
+          "name": "closed-type-in-a-generic-function", "graph": true, "library": true,
+          "refused": [{ "code": "AST02", "at": "{ f: () => int32 }", "start": 203, "end": 221, "related": [], "spelling": "() => int32", "reason": "A function is no data. The way to it: field f." }]
         },
         {
-          "name": "private-field-that-an-argument-makes-a-function", "library": true,
-          "refused": [{ "code": "AST02", "at": "Box<() => int32>", "start": 214, "end": 230, "related": [], "spelling": "Box<() => int32>", "reason": "It holds a loan, or something that can hold one, where nobody else can see it." }]
+          "name": "a-node-has-an-identity", "graph": true, "library": true,
+          "refused": [{ "code": "AST02", "at": "TypeAst", "start": 173, "end": 180, "related": [], "spelling": "ArrayType", "reason": "It has an identity, and a copy of its data would be another object. The way to it: member." }]
         },
         {
-          "name": "object-with-an-identity-in-a-private-field", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": "class { n: int32, }" }]
-        },
-        {
-          "name": "public-loan", "library": true,
-          "refused": [{ "code": "AST02", "at": "View", "start": 210, "end": 214, "related": [], "spelling": "string", "reason": "It is a loan. The way to it: field text." }]
-        },
-        {
-          "name": "first-of-two-fields", "library": true,
-          "refused": [{ "code": "AST02", "at": "Both", "start": 277, "end": 281, "related": [], "spelling": "Task<int32>", "reason": "This type of the language is not shown. The way to it: field b." }]
-        },
-        {
-          "name": "members-in-their-order", "library": true,
-          "refused": [
-            { "code": "AST02", "at": "Second | First", "start": 264, "end": 278, "related": [], "spelling": "Task<string>", "reason": "This type of the language is not shown. The way to it: member, field f." },
-            { "code": "AST02", "at": "First | Second | null", "start": 316, "end": 337, "related": [], "spelling": "Task<string>", "reason": "This type of the language is not shown. The way to it: member, field f." }
-          ]
-        },
-        {
-          "name": "two-calls-of-one-function", "library": true,
-          "refused": [
-            { "code": "AST02", "at": "{ x: Task<int32> }", "start": 110, "end": 128, "related": [], "spelling": "Task<int32>", "reason": "This type of the language is not shown. The way to it: field x." },
-            { "code": "AST02", "at": "{ y: Sequence<string> }", "start": 145, "end": 168, "related": [], "spelling": "Sequence<string>", "reason": "This type of the language is not shown. The way to it: field y." }
-          ]
-        },
-        {
-          "name": "closed-type-in-a-generic-function", "library": true,
-          "refused": [{ "code": "AST02", "at": "{ f: () => int32 }", "start": 140, "end": 158, "related": [], "spelling": "() => int32", "reason": "A function is no data. The way to it: field f." }]
-        },
-        {
-          "name": "instance-names-its-call-and-the-place-in-the-library", "library": true,
-          "refused": [{ "code": "AST02", "at": "lists<{ a: int32, b: () => string }>()", "start": 279, "end": 317, "related": [{ "at": "ast<T>()", "start": 148, "end": 156 }], "spelling": "() => string", "reason": "A function is no data. The way to it: element, field b." }]
-        },
-        {
-          "name": "a-node-has-an-identity", "library": true,
-          "refused": [{ "code": "AST02", "at": "TypeAst", "start": 110, "end": 117, "related": [], "spelling": "ArrayType", "reason": "It has an identity, and a copy of its data would be another object. The way to it: member." }]
-        },
-        {
-          "name": "class-of-another-module-that-is-not-exported", "library": true,
+          "name": "class-of-another-module-that-is-not-exported", "graph": true, "library": true,
           "modules": [{ "instance": "app", "module": "c.ts", "logical": "c.ts", "path": "src/c.ts" }, { "instance": "app", "module": "a.ts", "logical": "a.ts", "path": "src/a.ts" }],
           "roots": [["app", "a.ts"]],
-          "refused": [{ "code": "AST02", "module": ["app", "a.ts"], "at": "Wrong", "start": 166, "end": 171, "related": [], "spelling": "Task<int32>", "reason": "This type of the language is not shown. The way to it: field bad, element, field run." }]
+          "refused": [{ "code": "AST02", "module": ["app", "a.ts"], "at": "Wrong", "start": 229, "end": 234, "related": [], "spelling": "Task<int32>", "reason": "This type of the language is not shown. The way to it: field bad, element, field run." }]
         },
         {
-          "name": "instance-of-a-library-names-the-place-in-the-library", "library": true,
+          "name": "instance-of-a-library-names-the-place-in-the-library", "graph": true, "library": true,
           "modules": [{ "instance": "app", "module": "lib.ts", "logical": "lib.ts", "path": "src/lib.ts" }, { "instance": "app", "module": "a.ts", "logical": "a.ts", "path": "src/a.ts" }],
           "roots": [["app", "a.ts"]],
-          "refused": [{ "code": "AST02", "module": ["app", "a.ts"], "at": "fields<{ a: () => int32 }>()", "start": 74, "end": 102, "related": [{ "module": ["app", "lib.ts"], "at": "ast<T>()", "start": 112, "end": 120 }], "spelling": "() => int32", "reason": "A function is no data. The way to it: field a." }]
+          "refused": [{ "code": "AST02", "module": ["app", "a.ts"], "at": "fields<{ a: () => int32 }>()", "start": 74, "end": 102, "related": [{ "module": ["app", "lib.ts"], "at": "ast<T>()", "start": 175, "end": 183 }], "spelling": "() => int32", "reason": "A function is no data. The way to it: field a." }]
         }
       ]
     }

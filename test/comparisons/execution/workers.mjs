@@ -1,11 +1,21 @@
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 const worker = fileURLToPath(new URL("worker.mjs", import.meta.url));
 const patience = 600_000;
+
+// Only LF terminates a result. U+2028 and U+2029 can occur in a JSON string.
+// If the process exits mid-record, results() reports the missing project.
+export function records(receive) {
+    let pending = "";
+    return chunk => {
+        const lines = (pending + chunk).split("\n");
+        pending = lines.pop();
+        for (const line of lines) receive(JSON.parse(line));
+    };
+}
 
 // One process for these names. It ends early if a project takes too long or ends the process.
 async function start(request, path, found) {
@@ -18,12 +28,10 @@ async function start(request, path, found) {
     };
     wait();
     child.stderr.setEncoding("utf8").on("data", text => { said = (said + text).slice(-4000); });
-    const lines = createInterface({ input: child.stdout });
-    lines.on("line", line => {
+    child.stdout.setEncoding("utf8").on("data", records(row => {
         wait();
-        const row = JSON.parse(line);
         found.set(row.name, row);
-    });
+    }));
     const status = await new Promise((resolve, reject) => child.once("error", reject).once("close", (code, signal) => resolve(code ?? signal)));
     clearTimeout(timer);
     return { status, said };

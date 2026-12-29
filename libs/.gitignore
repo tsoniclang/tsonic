@@ -1,0 +1,6 @@
+.analysis/
+.temp/
+node_modules/
+out/
+bin/
+obj/

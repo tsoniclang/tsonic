@@ -1,0 +1,385 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a guard belongs to its using",
+      "cases": [
+        {
+          "name": "guard-belongs-using-2",
+          "accepted": true
+        },
+        {
+          "name": "guard-belongs-using-3",
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "m",
+              "start": 118,
+              "end": 119,
+              "related": [
+                {
+                  "at": "let a = m.lock();",
+                  "start": 90,
+                  "end": 107
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "guard-belongs-using-4",
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "m",
+              "start": 106,
+              "end": 107,
+              "related": [
+                {
+                  "at": "let a = m.lock();",
+                  "start": 88,
+                  "end": 105
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "guard-belongs-using-5",
+          "accepted": true
+        },
+        {
+          "name": "guard-belongs-using-11",
+          "accepted": true
+        },
+        {
+          "name": "guard-belongs-using-12",
+          "refused": [
+            {
+              "code": "MOVE01",
+              "at": "a.value",
+              "start": 216,
+              "end": 223,
+              "related": [
+                {
+                  "at": "move",
+                  "start": 211,
+                  "end": 215
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "guard-belongs-using-13",
+          "refused": [
+            {
+              "code": "MOVE01",
+              "at": "m.value",
+              "start": 192,
+              "end": 199,
+              "related": [
+                {
+                  "at": "move",
+                  "start": 187,
+                  "end": 191
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "guard-belongs-using-14",
+          "accepted": true
+        },
+        {
+          "name": "guard-belongs-using-15",
+          "accepted": true
+        },
+        {
+          "name": "guard-released-on-return",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 57,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "storage that is shared has nothing to finish and lends nothing",
+      "cases": [
+        {
+          "name": "storage-shared-nothing-finish-lends-1",
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "new Arc<K>(move(k))",
+              "start": 133,
+              "end": 152,
+              "related": [
+                {
+                  "at": "K",
+                  "start": 40,
+                  "end": 41
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-2",
+          "accepted": true
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-3",
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "new V(x, x)",
+              "start": 198,
+              "end": 209,
+              "related": [
+                {
+                  "at": "x: int32",
+                  "start": 159,
+                  "end": 167
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-4",
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "new V(x, x)",
+              "start": 249,
+              "end": 260,
+              "related": [
+                {
+                  "at": "x: int32",
+                  "start": 226,
+                  "end": 234
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-5",
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "new Arc<T>(move(x))",
+              "start": 127,
+              "end": 146,
+              "related": [
+                {
+                  "at": "K",
+                  "start": 40,
+                  "end": 41
+                },
+                {
+                  "at": "f<K>(new K())",
+                  "start": 171,
+                  "end": 184
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-6",
+          "accepted": true
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-7",
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "a.store()",
+              "start": 100,
+              "end": 109,
+              "related": [
+                {
+                  "at": "a.store",
+                  "start": 100,
+                  "end": 107
+                }
+              ]
+            },
+            {
+              "code": "CALL02",
+              "at": "a.load(1)",
+              "start": 111,
+              "end": 120,
+              "related": [
+                {
+                  "at": "a.load",
+                  "start": 111,
+                  "end": 117
+                }
+              ]
+            },
+            {
+              "code": "BODY05",
+              "at": "load",
+              "start": 134,
+              "end": 138,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-8",
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "value",
+              "start": 206,
+              "end": 211,
+              "related": []
+            },
+            {
+              "code": "BODY05",
+              "at": "weak",
+              "start": 215,
+              "end": 219,
+              "related": []
+            },
+            {
+              "code": "FIELD06",
+              "at": "s.value.n",
+              "start": 221,
+              "end": 230,
+              "related": [
+                {
+                  "at": "n",
+                  "start": 84,
+                  "end": 85
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "storage-shared-nothing-finish-lends-9",
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "Weak",
+              "start": 157,
+              "end": 161,
+              "spelling": "Weak"
+            },
+            {
+              "code": "BIND04",
+              "at": "Task",
+              "start": 172,
+              "end": 176,
+              "spelling": "Task"
+            },
+            {
+              "code": "SIG03",
+              "at": "Arc<P, P>",
+              "start": 191,
+              "end": 200,
+              "expected": 1,
+              "actual": 2
+            },
+            {
+              "code": "CALL02",
+              "at": "new Arc<P>()",
+              "start": 212,
+              "end": 224,
+              "related": [
+                {
+                  "at": "Arc<P>",
+                  "start": 216,
+                  "end": 222
+                }
+              ],
+              "expected": 1,
+              "actual": 0
+            }
+          ]
+        },
+        {
+          "name": "upgrade-from-shared-storage",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 34,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what a test says about a payload",
+      "cases": [
+        {
+          "name": "what-test-says-about-payload-1",
+          "accepted": true
+        },
+        {
+          "name": "what-test-says-about-payload-5",
+          "accepted": true
+        },
+        {
+          "name": "what-test-says-about-payload-6",
+          "accepted": true
+        },
+        {
+          "name": "what-test-says-about-payload-7",
+          "accepted": true
+        },
+        {
+          "name": "what-test-says-about-payload-8",
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "n",
+              "start": 233,
+              "end": 234,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "what-test-says-about-payload-9",
+          "accepted": true
+        },
+        {
+          "name": "narrow-a-locked-payload",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 71,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

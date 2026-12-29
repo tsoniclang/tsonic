@@ -17,7 +17,7 @@ import { Call } from "../../../src/core/operations/call.js";
 import { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Block } from "../../../src/core/storage/block.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
-import { Cleanup, type CleanupPart } from "../../../src/core/storage/layout.js";
+import { ClassForm, ClassLayout, PlatformClass, Cleanup, type CleanupPart, Field, FieldDeclaration, FieldPart } from "../../../src/core/storage/layout.js";
 import { rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
 import { Place, type Step, type Taken } from "../../../src/core/storage/place.js";
@@ -29,13 +29,15 @@ import { createList } from "../../../src/platform/list.js";
 import { validateProgram } from "../../../src/program/assembly/validation.js";
 import { External, Overload } from "../../../src/program/rows/boundary.js";
 import type { Program, ProgramRows } from "../../../src/program/rows/program.js";
-import { ExternalRules, Failures, InputRules, OperationRule, OperationSupport, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
+import { ExternalRules, Failures, InputRules, OperationRule, OperationPlatform, OperationSupport, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
+import type { Declaration } from "../../../src/names/declarations/declaration.js";
+import { categoryOwner } from "../../../src/source/facts.js";
 import type { ModuleKey } from "../../../src/source/project.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
-import { kindInt32, kindSequence } from "../../../src/types/domains/domains.js";
+import { kindInt32, kindNominal, kindSequence } from "../../../src/types/domains/domains.js";
 import { Types } from "../../../src/types/formation/formation.js";
 import { mutablePassing, ownedPassing, type TypeId, type TypeRow } from "../../../src/types/rows/type-rows.js";
-import { addRun, ticketBody, ticketFacts, ticketRows, ticketSites, TicketTypes } from "./ticket.tsonic.js";
+import { addRun, ticketBody, ticketFacts, ticketImports, ticketSites, TicketTypes } from "./ticket.tsonic.js";
 
 // The hook calls endTicket(): Sequence<int32> synchronously. No error can
 // escape that call. It is the release of the unstarted sequence that fails.
@@ -49,13 +51,13 @@ function external(types: mut<Types>, rows: mut<ProgramRows>): TypeId {
     const sequence = types.library(kindSequence, args);
     rows.addEvidence(sequence, false, false);
     rows.addCleanup(new Cleanup(sequence, null, new Run<CleanupPart>(0, 0)));
-    const effects = new OperationRule(new Failures(false, false, true), true, false, new OperationSupport(null, null), null);
+    const effects = new OperationRule(new Failures(false, false, true), true, false, new OperationSupport(null, null, null, false), new OperationPlatform(null, null, false, false));
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("endTicket", true, effects, null, move(inputs));
     const signature = new CallSignature(new Run<Input>(0, 0), false, sequence, ownedPassing, types.ownedBinding());
     const application = new Application(null, new Run<TypeRow>(0, 0));
     const source = new Definition(site(18), new Id<ModuleKey>(0), "endTicket");
-    rows.externals.append(new External(source, new Overload(null, 0), application, signature, move(rules)));
+    rows.externals.append(new External(source, new Overload(null, 0, null), application, signature, move(rules)));
     return sequence;
 }
 
@@ -97,10 +99,33 @@ function hookBody(t: TicketTypes, sequence: TypeId): Body {
     return move(body);
 }
 
+// The slot in run holds a program class. Its hook can fail. Its only
+// field is the external Ticket whose platform end must still run once.
+function heldRows(types: mut<Types>, t: TicketTypes, damaged: boolean): ProgramRows {
+    let rows = ticketImports(types, t);
+    const declaration = new Id<Declaration>(1);
+    const ticket = types.nominal(declaration, new IdList<TypeRow>(), kindNominal);
+    rows.addName(new Id<Declaration>(0), "HeldTicket", site(1));
+    rows.addName(declaration, "Ticket", site(20));
+    const native = new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "Ticket");
+    rows.addClass(new ClassLayout(site(20), ticket, "Ticket", native, new Run<Field>(0, 0)));
+    rows.addEvidence(ticket, false, false);
+    rows.addCleanup(new Cleanup(ticket, null, new Run<CleanupPart>(0, 0)));
+    const field = rows.fields.add(new Field(new FieldDeclaration(site(21), false, false), "ticket", ticket, ownedPassing));
+    const form = damaged ? new ClassForm(false, new PlatformClass(categoryOwner, null, null), false, "HeldTicket") : new ClassForm(false, null, false, null);
+    const fields = rows.pool.single(field);
+    rows.addClass(new ClassLayout(site(1), t.ticket, "HeldTicket", form, fields));
+    rows.addEvidence(t.ticket, false, false);
+    const part = rows.parts.add(new FieldPart(0, ticket));
+    const parts = rows.pool.single(part);
+    rows.addCleanup(new Cleanup(t.ticket, new Id<InstanceKey>(1), parts));
+    return move(rows);
+}
+
 export function closeAnswer(damaged: boolean): boolean {
     let types = new Types();
     const t = new TicketTypes(types);
-    let rows = ticketRows(types, t, new Id<InstanceKey>(1));
+    let rows = heldRows(types, t, false);
     const sequence = external(types, rows);
     return validateBody(hookCode(t, sequence, damaged), null);
 }
@@ -132,11 +157,11 @@ function hookCode(t: TicketTypes, sequence: TypeId, damaged: boolean): Verified 
     return new Verified(move(body), move(f));
 }
 
-function hook(types: Types, rows: mut<ProgramRows>, t: TicketTypes, sequence: TypeId): void {
+function hook(types: Types, rows: mut<ProgramRows>, t: TicketTypes, sequence: TypeId, name: string): void {
     const receiver = rows.inputs.add(new Input(t.ticket, mutablePassing));
     const signature = new CallSignature(rows.pool.single(receiver), true, t.nothing, ownedPassing, types.ownedBinding());
     const application = new Application(t.ticket, new Run<TypeRow>(0, 0));
-    const source = new Definition(site(17), new Id<ModuleKey>(0), "drop");
+    const source = new Definition(site(17), new Id<ModuleKey>(0), name);
     rows.instances.append(new Instance(source, application, ordinaryForm, signature, hookCode(t, sequence, false)));
 }
 
@@ -188,15 +213,21 @@ function failingFacts(): Facts {
     return move(f);
 }
 
-export function failingTicketProgram(): Program {
+function candidate(damaged: boolean): Program {
     let types = new Types();
     const t = new TicketTypes(types);
-    let rows = ticketRows(types, t, new Id<InstanceKey>(1));
+    let rows = heldRows(types, t, damaged);
     const sequence = external(types, rows);
     const code = new Verified(ticketBody(), failingFacts());
     addRun(types, t, rows, move(code));
-    hook(types, rows, t, sequence);
-    const program = ticketSites(move(types), move(rows));
+    hook(types, rows, t, sequence, "drop");
+    return ticketSites(move(types), move(rows));
+}
+
+export function acceptsExternalHook(): boolean { return validateProgram(candidate(true)); }
+
+export function failingTicketProgram(): Program {
+    const program = candidate(false);
     if (!validateProgram(program)) throw new Error("Invalid failing Ticket program");
     return move(program);
 }
@@ -247,6 +278,17 @@ function hookTrace(program: Program, code: Verified, id: ActionId): string {
     let output = createText();
     appendText(output, called(program, drop, 0));
     appendText(output, " closeSequence");
+    if (cleanup.parts.count !== 1) throw new Error("Expected one native field");
+    const part = program.part(program.at(cleanup.parts, 0));
+    if (!is<FieldPart>(part) || part.position !== 0) throw new Error("Expected the Ticket field");
+    const layout: borrow<ClassLayout | null> = program.classLayout(part.type);
+    if (layout === null) throw new Error("Expected the native layout");
+    const name = layout.form.external;
+    if (name === null || name !== "Ticket") throw new Error("Expected the native Ticket");
+    const end = program.cleanup(part.type);
+    if (!is<Cleanup>(end)) throw new Error("Expected a native end");
+    if (end.hook !== null || end.parts.count !== 0) throw new Error("Expected the platform end alone");
+    appendText(output, " end");
     return finishText(output);
 }
 

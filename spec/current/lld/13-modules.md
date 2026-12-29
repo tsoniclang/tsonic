@@ -16,7 +16,7 @@ How an import finds its module, and how one program has different files for diff
 | logical path | the path of a file below `src` without the name of a target, for example `text/render.ts` |
 | library name | the text of an import that does not start with `./` or `../` |
 | described module | a module without a file. A target describes it in memory from the library of the platform. |
-| native file | a file in a language of the platform that implements external declarations |
+| native file | a file in a platform language imported by its explicit relative path |
 
 ## 2. Principles
 
@@ -44,8 +44,12 @@ All languages share one folder. The files of a target stand beside the files tha
             markdown.ts         what every target offers
             markdown.js.ts      the code for JavaScript
             markdown.csharp.ts     the code for .NET
-            render.ts           declares a native function
-            render.mjs  render.cs  render.mojo  render.rs
+            render.ts           the common form
+            render.js.ts        imports ./renderer.js
+            renderer.js         JavaScript implementation
+            renderer.d.ts       its TypeScript declarations
+            render.csharp.ts    imports ./native/Tools.cs
+            native/Tools.cs     C# implementation
     out/<target>/               the output of a build, never edited
 
     { "main": "src/main.ts", "targets": ["js", "csharp"] }         tsonic.json
@@ -57,7 +61,7 @@ All languages share one folder. The files of a target stand beside the files tha
 | P3 | Tsonic package versions belong in `package.json` for every target. Platform dependencies belong in `package.json`, `.csproj`, `pixi.toml` or `Cargo.toml` as appropriate. Keep versions out of source files and `tsonic.json`. |
 | P4 | `name.<target>.ts` belongs to a target if `<target>` is in the list. Any other name with a point, such as `name.test.ts`, is an ordinary module. |
 | P5 | The project files of the platforms stand in the root of the package, and each tool reads its own. `tsonic build` writes its generated files only in the selected output directory. The user owns every platform project file. |
-| P6 | A library for several targets shares its Tsonic modules and rules across them. A common module may declare operations with one native implementation for each target. Each target checks the implementation it uses and reports a missing implementation at the declaration. Only an application or a library for one target can have a target-specific Tsonic source file. |
+| P6 | Applications and libraries use the same file selection for each listed target (§4). A library for several targets may supply a file for one of them. Its exports must match the shared form where present (LINK08). The same restrictions on imports of a target-only module apply (LINK09). A target file can implement a shared declaration by importing a native file. Check that file at the import, including for a library. |
 
 **Configuration.** `tsonic.json` in the root of the package. Everything has a default, and the project can change it:
 
@@ -68,9 +72,9 @@ All languages share one folder. The files of a target stand beside the files tha
 | `targets` | required | a list of names, or an object with settings for each target |
 | `source` | `src` | the folder with the sources |
 | `files` | `{path}.{target}` | where the file of a target for a module is. Another choice is `{target}/{path}`: `src/csharp/text/markdown.ts`. |
-| `native` | `{path}` | where a native file is. Another choice is `{target}/{path}`. |
 | `output` | `out/{target}` | where a build writes |
-| `ambient` | none | library modules whose names need no import ([part 16](16-our-libraries.md), section 3) |
+| `autoImport` | `["lang:defaults"]` | modules whose exports are in scope ([part 16](16-our-libraries.md), section 3) |
+| `slash` | omitted | [literal factory](26-public-contracts.md#package-profile-and-slash-literals) of this package |
 | `internal` | none | modules that only the package itself can import |
 
     {
@@ -79,7 +83,7 @@ All languages share one folder. The files of a target stand beside the files tha
     }
 
 - `output` can also be set for one target. What else a target accepts, such as `project`, belongs to its backend.
-- A project has one pattern for `files` and one for `native`. So there is still only one place for each file, and no search.
+- The `files` pattern selects the Tsonic implementation. A native import names its file directly. There is no search by module name.
 - A field or a placeholder that is not known is an error.
 - A relative import always counts from the place where the file is, for every pattern. So Node, TypeScript and Tsonic find the same file.
 - Two paths that lead to files of the same module are the same module: from `src/csharp/text/markdown.ts` the import `../../text/shared.ts` is `text/shared.ts`.
@@ -113,6 +117,10 @@ Only the headers of `p.ts` are used:
 | F5 | LINK08 is looked for when the headers of all files are without a finding. All differences are then reported at once: first those of the headers, then the values of the constants whose types agree. What uses a declaration with a difference is not checked ([part 7](07-evaluation.md), intact declarations), so nothing is reported that only follows from it. |
 | F6 | The file of a target is for this target only, so it can import modules for this target. `p.ts` cannot (LINK09). |
 
+**Public forms of multi-target libraries.** Check every exported type and value of a public shared module, even when no target file replaces it. The boundary can carry language types and the library's own common types, including other libraries’ portable forms. No platform-described type may escape the implementation. Follow aliases, re-exports, signatures, results, public fields, constructors, methods, interface requirements, type arguments, defaults and bounds. A private field or a local variable can use a platform type. A public opaque handle such as Endpoint can have a different representation on each target. Its public surface must still be common. A constructor or projection exposing a native payload belongs inside the platform implementation.
+
+The command marks the public shared sources of libraries listing more than one target. Skip internal modules and target-only files as roots. Follow types reached through them from a public export. At signature comparison walk resolved declarations and types once with the ordinary analysis limits. Report LINK08 at an offending export and point to the native declaration. Apply the same test to a paired common file even if both sides use the same platform type. Do not restrict single-target libraries or application functions. Check explicit and inferred public results at the point the header is complete.
+
 What is compared:
 
 | Export | Has to be the same |
@@ -124,25 +132,58 @@ What is compared:
 | constant | the type and the value. The same for a public constant of a class that is exported |
 | something passed on from another module | the declaration |
 
-- **A class that `p.ts` declares is declared by `p.t.ts` itself**, with the same declared name. Another export name is no difference, and neither is a second one. If the file of the target passes on a class of another module or declares it under another name, that is LINK08 at its export, related to the class in `p.ts`. Interfaces, aliases, functions and constants can come from another module. If `p.ts` passes the class on itself, the last row counts.
+- **A class declared in `p.ts`** keeps its declared name. The selected file can declare it or export the class of another module by name, directly or through a local import. Resolve both facets to that one class. Compare the full form above, also for a re-export. Aliases neither create classes nor change their names. Two distinct declarations of the common form cannot correspond to one target declaration, or one to two. If `p.ts` itself passes on a class, the last row applies. An unexported class mentioned by the public form must still be declared in the selected file.
 - **The order of the public fields and the names of the inputs of each public constructor** are in the AST of a class ([part 22](22-ast.md#2-the-classes)), so a text that a library writes from it depends on them. The order counts without the private fields between them. A difference is LINK08 at the first public field of the file of the target that is not in its place, or at the first input with another name, related to the one that `p.ts` has there. The inputs of functions and methods can have other names, because nothing shows them.
-- **Reason for both:** the place and the name of a class decide its place among the members of a union, and the order of the fields and the names of the inputs decide what a program writes and reads. All of them have one result on every target.
+- **Identity and order.** Record the correspondence once after binding exports, then pair the remaining local types. Use the resolved class declaration everywhere, including through a direct import from its defining module. For [AST ordering](22-ast.md#5-the-order) use the location of its common declaration when paired. Otherwise moving an implementation between modules could change generated code. The field order and constructor input names also affect what a program writes and reads.
+- **Thread capabilities.** Compare transfer and shared access separately by the requirements left on legal arguments. Inference, a checked claim and an author's promise are interchangeable when those requirements agree. An unconditional promise cannot replace a conditional or absent capability, or vice versa (LINK08). See [part 9](09-concurrency.md#class-claims).
 - **Private members can differ**, except for what the table says about loans, `@drop`, `@finish` and threads, because a user can rely on these. So `hidden` in the AST of a class is what the file in force says.
 - What is said here about a class holds also for one that is not exported and stands for one of `p.ts` (F3).
-- **What is stated about a declaration without a body** ([part 14](14-descriptions.md), section 4) belongs to each target. `declare` in `p.ts` says only what its text says, so nothing has to be stated about it, and facts of the target are not compared with it. For such a class, threads and the comparison of two values are not compared, and neither are the threads of a class that contains one.
+- **Opaque declarations.** A portable header owns the conditions for Send
+  and Sync independently, including the absence of either guarantee.
+  Compare the normalized requirements under its declared bounds. Prove
+  every promised case against each selected realization using its private
+  fields, native declarations, pending work, methods and releases. A field
+  with no native proof cannot justify a positive result. Propagate through
+  wrappers and aliases. An internal stronger proof must not change the
+  portable public contract. Use the public conditions for downstream
+  derivation. Compare supported equality by the same public rule. Refuse
+  LINK08 at the differing declaration with the corresponding header and
+  first incompatible member. Keep implementation details such as native
+  symbol spelling local. Run the comparison for all shipped systems before
+  accepting the package.
 - **What only a body shows**, such as that a function cannot fail, is no promise of the module for all targets, because the body of a file that is not in force is not read.
 - **Value of a constant.** Only exported constants are computed, and what they need. A function of `p.ts` cannot run, because its body is not read. An exported constant that calls one is LINK08 at the call in `p.ts`. The function then belongs into a module of its own, which both files import. **Reason:** a program can use the value in a type, so a value that nobody has compared would be a promise without a check.
 
-**Native files.** A module in force can contain external declarations (`declare function`, `declare class`). They are implemented by the native file for the logical module path with the ending of the target: `.mjs`, `.cs`, `.mojo`, `.rs`. The build of the target compiles it into the program. A missing file or a missing function is an error of the target at the declaration.
+**Native sources.** In the selected module import a native file by its relative path including the extension. For example, `abc.csharp.ts` can implement `abc.ts` with
+
+```ts
+import { Tools } from "./native/somewhere.cs";
+export function measure(text: string): int32 { return Tools.Measure(text); }
+```
+
+The C# file can contain just `public static class Tools { public static int Measure(string text) => text.Length; }`. Its name and declarations follow C#. No companion is inferred from the name of the importing module. Use the [ordinary reader](14-descriptions.md#native-source-imports) for both files and installed modules. A finished [archive symbol](14-descriptions.md#linking-a-symbol-from-an-archive) has no source to read and needs a declaration and rules.
 
 | Case | for all | for one target |
 | --- | --- | --- |
 | same code everywhere | `path.ts` | |
 | own code on one target | `sort.ts` | `sort.csharp.ts` |
 | own code on every target | `markdown.ts` with declarations | `markdown.js.ts`, `markdown.csharp.ts` |
-| native code on every target | `render.ts` with declarations | `render.mjs`, `render.cs` |
+| native code on every target | `render.ts` with declarations | `render.js.ts` imports `./renderer.js`, `render.csharp.ts` imports `./native/Tools.cs` |
 
-There is no fifth case, and no list of replacements in a configuration file.
+Select the module before resolving the implementations of its declarations. A project file supplies no list of source replacements.
+
+**Package archives.** Declare the archive paths once in the library's own `tsonic.json`. Use a package-local key so two libraries can each call their own archive `math`, and one library can bind more than one archive without merging them. No caller repeats the table.
+
+```json
+{
+    "targets": ["rust", "csharp", "mojo"],
+    "archives": {
+        "math": {"linux": "lib/linux/libmath.a", "macos": "lib/macos/libmath.a"}
+    }
+}
+```
+
+Only an operation of the declaring package can reference that table. Require a nonempty key and at least one supported system with a package-relative path for each entry. An active use requires the selected system and architecture. Resolve against the actual installed package instance. The [shared command](21-command.md#6-collecting) checks the selected file.
 
 **Editors and tools of the platforms:**
 
@@ -159,9 +200,9 @@ The user creates the platform project. `tsonic new` writes only `tsonic.json`, t
 
 | Rule | |
 | --- | --- |
-| N1 | A path starts with `./` or `../`. `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. If there is one, the command says to write its path. The output always has the form that its platform needs. Our own code writes `.js`. |
+| N1 | A path starts with `./` or `../`. An explicit path with the selected target's native extension requests that file. For JavaScript, report LINK02 naming both paths if a written `./a.js` has both a native file and a Tsonic module `a.ts`. If the native file is absent, apply the source rule. Under that rule `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. If there is one, the command says to write its path. The output always has the form that its platform needs. Our own code writes `.js`. |
 | N2 | A path stays inside its package. |
-| N3 | The language has no module and is never imported. Its names are always there (section 6). |
+| N3 | Only the language supplies `lang:` modules. Ordinary explicit and automatic imports select the names in scope (section 6). |
 | N4 | Every other text is a library name, also `a/b` without `./`. Apart from the names reserved by the language in section 6, it can have any form on every target, for example `x/y`, `@x/y` or `x:y`, because an installed library can have a name of any form (section 6). What no library has is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. The compiler prescribes or forbids no platform form. |
 | N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. A named type-only import or re-export of a name that supplies only a value gives LINK05 at the requested name. There is no `import a from`. If a library exports something without a name, as a module of JavaScript with a default export, its target gives it a name ([part 14](14-descriptions.md), section 7). |
 | N5a | `export * from "./a.ts"` passes on all names, see [below](#passing-on-all-names). |
@@ -216,7 +257,7 @@ The work is one unit for each name that goes from one file to another. A file wi
 - **Parameters.** A class constant can read a static parameter of its class, also through another class constant. A constant with such a dependency is associated with the class application. A constant without one is shared by all applications and retains its ordinary module value. An ordinary type parameter alone supplies no value. Static functions keep their existing scope.
 - **Where the application comes from.** In an `implements` clause, field, constructor, instance method or another associated constant, `Ring.size` uses that application of `Ring`. This includes a written parameter or result type. In an unrelated declaration or a static function there is no current application. Report CONST03 at the use of a dependent constant and relate its declaration. Check access first. A closed receiver supplies the application for a call of an instance method. No new syntax for a qualified value is implied.
 - **Export.** It is seen with the class and has no export of its own. If the class is exported, a public one counts as an exported constant in a file for all targets (F1 to F5).
-- **A class without a body** (`declare class`) has none. TypeScript does not permit a value there. A property of a class of a platform is a method that reads it ([part 14](14-descriptions.md), section 7), and a value that a library knows can stand in a class of its own.
+- **A class without a body** (`declare class`) has no Tsonic constant. The reader may describe a [fixed native value](14-descriptions.md#fixed-native-values) such as `FileMode.Create`. This is a read of a runtime value. A platform property can run code and retains its method form.
 - **The AST of a class** ([part 22](22-ast.md)) does not show it, as it does not show static functions.
 
 **How it is made.** The grammar gives a `ModuleConstant` as a member of the class, with the mark `restricted` for `private`. It is a declaration whose parent is the class. `names/bindings/members` puts it with the static functions. `names` reads `Math.PI` as it reads `n.read` behind an `import * as`: a member whose base is the name of a class and whose name is a constant of it is one name with a point, and `Bindings` answers for it with a `ConstantValue`. A local with the name of the class hides it, as before. For a dependent constant, retain the declaration and its owning application as [a static input](05-generics.md#class-sizes). Only the independent case gets a module slot. In `Program.constants()` it has its module, its class and the name `PI`. For a constant that stands in the module itself the class is null. So a target can give it a name that people recognise, such as `Math_PI`, and two constants of one module with the same name stay apart.
@@ -256,11 +297,12 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 - **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
 - The rule is the same for all targets. The answer can differ, because the installed libraries differ. **One name has one meaning:** a target says which names are its own, and none of them belongs to a library of ours. For every other name the import is LINK07 with what has to be installed. So `node:fs` is the library that covers `node:` on every target, JavaScript included, and `"fs"` is Node's own module, on JavaScript only.
 
-**The language.** Its names can be used in every file of every package on every target, without an import. [LANGUAGE.md](../LANGUAGE.md#names-of-the-language) has the list.
+**The language.** [LANGUAGE.md](../LANGUAGE.md#names-of-the-language) defines the home of each name and the two re-export lists. Only the compiler can supply a `lang:` module. Resolve the exact specifier in the language catalog before asking for a library. An unknown `lang:` module gives LINK07 at the request. Reject a package claim, route or outside description for this prefix. Never ask the filesystem, the package manager or a target to satisfy it.
 
-- **What belongs here:** what a feature of the language needs, and the basic types that must have the full speed of the platform. Nothing else. `Map` and `Set` are here for the second reason.
-- **There is no module for them, and no option that chooses them.** **Reason:** nobody should have to import a part of the language, and a second way to the same names has no use. The source of the language inside of the compiler, for `Indexed` ([part 15](15-iteration-and-async.md)) and `ast` ([part 22](22-ast.md)), is not one either: no program, target or library can name, import, choose or replace it, and it adds no name that the list does not have.
-- They have a low rank: a name that the file declares or imports comes first, so a class of a program can be called `Task`. A module can pass a name of the language on, also with another name: `export { Task as LanguageTask, move }`. It stays the same declaration, for types and for values. A file that needs both names imports it from there.
+- Treat the catalog as modules of exported bindings. The entry for a name points to the existing core identity or to the public primitive or syntax contract it denotes. Resolve explicit imports, type-only imports, aliases, namespace members, re-exports and [automatic imports](16-our-libraries.md#3-ambient-modules) through the same links as for other modules. A re-export preserves the type and value facets supplied by the edge. A package cannot alter the catalog.
+- Establish the complete catalog once, independently of which names a file can see. A written name has no fallback to the catalog. Bind by identity in every position, including decorators, directives, access modes, capability bounds and generated text. A type-only link cannot grant a value operation. The private source resolves its own dependencies independently of the consumer's settings.
+- Build one export list per requested language module in the order of the specifiers. Its key has an empty instance and the specifier as module. These internal lists follow the forms, before the private definitions. They enter ordinary link and star resolution, with no runtime module, charged user source or filesystem request. Each listed name resolves to its catalog identity. An omitted package list supplies one edge to `lang:defaults`. Explicit lists including empty ones replace it.
+- A file may use `import { Task as LanguageTask } from "lang:basics"` alongside a class `Task` of its own. Both names keep their own meanings.
 - Syntax leads to the roles of the language directly, and a written name goes the ordinary way. In a file with a class `int32`, the brackets in `int32[3]` still make an array, and its elements are the class of the file. A message says "built-in `Task`" where a file has its own.
 
 An import without an owner is LINK07 with the reason, for example "no installed library has `node:fs`".
@@ -284,6 +326,40 @@ No particular package is promised to work. What a package does when loaded or ca
 **No library is special.** Those that we write follow the same rules and have no other rights. A target contains no library of its own ([part 16](16-our-libraries.md)). Declare Tsonic dependencies in `package.json`.
 
 ## 7. Collecting
+
+**Relative native imports.** Normalize the explicit path against the directory of the physical importer inside the same source root. Reject a path leaving that root, including through a link. Key the request by installation and normalized root-relative path with its extension. Different spellings of the same path share one request. The same relative spelling in two directories can denote two files. Complete source selection and the system choice below before opening any requested native file. An unused import under a fixed system choice cannot require the file, its declarations or its tools. Report a missing active file at the import. A present JavaScript file without its declarations cannot fall back to Tsonic source.
+
+**System choice.** A library may give an ordinary zero-input Boolean declaration the [runtime role](16-our-libraries.md#5-common-source) `target.linux`. Import it by the ordinary rules. For a system-specific build the constant is true for Linux and false for macOS. Use the selected target system, never the operating system of the compiling process. Check the declaration before relying on its result. No identifier is reserved.
+
+For an `if` with a known system condition, determine active uses before asking for target names and members. A named import alone does not ask the target for the named operation. Resolve every active use, including an explicit re-export, normally. Keep source module discovery and syntax checking. A local function with the same spelling and a runtime condition receive the ordinary checks of both arms.
+
+Portable output supports both systems. Check each arm for its applicable systems and retain the runtime system decision. Prevent eager loading of a missing native symbol on an inapplicable system. A compile-time use with different answers requires separate specialization for the two cases. If the target cannot represent both, diagnose the affected use instead of choosing the build machine's answer.
+
+**The last question before native descriptions.** Collect the source
+graph, including all named imports, re-exports and inline directives.
+Make a single prebinding pass over the resolved source headers, before
+opening the first native file. Bind the canonical directive and admit
+the selected-system contract by the same validator used by part 14.
+Use a supplied native fact only if already available and consistent.
+Never request an inactive symbol to establish the condition. Retain the
+admitted declaration id and system mask for final binding. Refuse a
+later inconsistent description. A source-only directive works without a
+reader having guessed its role. Unknown edges remain active.
+
+`activeModules(project, linux)` returns the remaining `wantedModules`
+with the union of actual requests for the selected system. Apply its
+mask to namespace members, individual exports and branches inside
+unused functions. A name used only on an excluded path needs no native
+description. A genuinely unused native import with no restricting
+path is still checked. A second active use, re-export, type dependency
+or request from another module wins over a discarded use. A missing
+active file or symbol gives the ordinary diagnostic before selection.
+
+Resolve the role by its named item in the actual source instance and the declaration it identifies. A direct call must have no explicit type arguments or inputs and denote the unique declared Boolean operation. Follow named imports with their local aliases and respect shadowing. Do not specialize a competing or unresolved binding. Still check the declaration and its complete rules through part 14. Every selected occurrence has the same Boolean value for this program. For a direct test, including logical negation, keep the chosen statement in its scope. Keep the original diagnostic spans and all syntax findings. Exclude the other arm from use, member and binding requests together. Keep ordinary Tsonic imports and every explicit re-export. Rebuild the outstanding name and member sets once from the selected program. An import needed by more than one file remains active if any file needs it.
+
+Apply the same system choice to a native source import. For example, an import of `kevent` used only by a Darwin branch does not open the Darwin file on Linux. Keep an explicit re-export or another active use. Collect the active names of one file together.
+
+For `if (thread && !linux()) darwin()`, Linux must still evaluate the left operand once and then skip the body. The same holds for a left operand with a call, move or failure. Short-circuit from a fixed left test before requesting any names used only on the right. Preserve an unknown test when a fixed right operand determines the arm. Only a selected unconditional return or throw can discard the remaining statements of its block by this rule. For example, `if (linux()) throw new Error("Darwin only")` leaves the subsequent Darwin call out of a Linux build. Do not drop the guard or change how surrounding cleanup runs.
 
 A stage before the check. The compiler says what it needs, and the caller supplies it.
 
@@ -334,18 +410,17 @@ The user installs Tsonic packages through npm and prepares the platform dependen
 | csharp | `npm install` and `dotnet restore` | C# source files in `out/csharp` | `dotnet publish` with NativeAOT for an application or `dotnet build` for a managed library |
 | mojo | `npm install` and `pixi install` | Mojo modules in `out/mojo` | `mojo build` |
 | rust | `npm install` and `cargo fetch` | modules in `out/rust` named as the program or library by the root `Cargo.toml` | `cargo build` |
-
 | Rule | |
 | --- | --- |
-| B1 | No Tsonic command emits a platform project file. No Tsonic command initializes, restores, builds, publishes or runs a platform project or forwards options to its tools. Both `check` and `build` inspect installed dependencies and imported declarations. Only `emit` inspects reached native files. A library without entries skips `emit`. Type inspection alone may invoke `mojo doc`, locked offline `cargo metadata` or `rustdoc` under [part 14](14-descriptions.md). |
+| B1 | No Tsonic command emits a platform project file. No Tsonic command initializes, restores, builds, publishes or runs a platform project or forwards options to its tools. Both `check` and `build` inspect installed dependencies and imported declarations. Inspect imported native source declarations during collection. Link reached implementations in `emit`. A library without entries skips `emit`. Type inspection alone may use the C# compiler, `mojo doc`, locked offline `cargo metadata` or `rustdoc` under [part 14](14-descriptions.md). |
 | B2 | Native files stay in place for step 2 and any inspection under B1. They are not copied or changed. The output refers to them. |
 | B3 | Settings of a platform stay in its project file. There is no field in `tsonic.json` for them. |
 | B4 | The output is complete: step 2 needs no part of Tsonic except the runtime that the output refers to. |
 | B5 | What the check accepted, step 2 has to accept, if the native files of the project are correct and step 2 uses the libraries and options of step 1. Otherwise an error in a file of the output is a defect of the backend or of a description. |
 | B6 | For JavaScript, `package.json` and `node_modules` stand in the root beside `tsonic.json`. The output in `out/js` and the native files belong to that one package, so an import of a library is found from there. No folder below the root has a `package.json`. |
 | B7 | A build for one target reads no project file of another target and needs none of its tools. It checks the package for this target only. Whether all targets of P1 fit is the result of one build for each. |
-| B8 | The user supplies the SDK project and restored dependencies. Inspect current metadata of imported assemblies. Compile local C# and generated sources together without requiring a prebuilt local assembly. Diagnose missing restore data and missing or stale assemblies with the affected input and corrective command specified by the C# writer in chapter 07. At publish check the identities and contents of every checked reference again and stop on any change. |
-| B9 | For JavaScript, the output imports a native file of the package itself by its path from the output. A native file of an installed library is imported by the name of its npm package and its path in it: `@tsonic/node-js/src/process.mjs`. So the output finds it wherever npm has put the library, also when the program is installed as a package of its own. The build asks Node for exactly this text from the folder of the output, with the lookup of an `import` and its default conditions, and compares the real paths. Types beside the file and the options of the process that builds have no influence, and no code of a package runs. If Node finds another file or none, because the library lies inside of another library or its `exports` leave the file out or lead elsewhere, the path is used. Such an output works where it was built. |
+| B8 | The user supplies the SDK project and restored dependencies. Inspect current metadata of imported assemblies. Compile local C# and generated sources together without requiring a prebuilt local assembly. Diagnose missing restore data and missing or stale assemblies with the affected input and corrective command specified by the C# writer in chapter 07. The manifest records the identity and digest of every checked reference. |
+| B9 | For JavaScript, the output imports a native file of the package itself by its path from the output. A native file of an installed library is imported by the name of its npm package and its path in it: `@tsonic/node-js/src/process.js`. So the output finds it wherever npm has put the library, also when the program is installed as a package of its own. The build asks Node for exactly this text from the folder of the output, with the lookup of an `import` and its default conditions, and compares the real paths. Types beside the file and the options of the process that builds have no influence, and no code of a package runs. If Node finds another file or none, because the library lies inside of another library or its `exports` leave the file out or lead elsewhere, the path is used. Such an output works where it was built. |
 
 **The compiler on each platform.** Each backend combines the same frontend and commands with one code generator and a reader for its platform. A build for several targets invokes the backends separately. The [npm installation section](21-command.md#12-installation-with-npm) defines package names, platform selection, the order of calls and error handling. `tsonic build` takes its targets from the project.
 
@@ -359,14 +434,16 @@ For .NET the user creates the application or library project and includes the ge
 | --- | --- | --- |
 | project/project | the project of a caller: its rows and the state of collecting | checking a row |
 | project/collection | the stage: admission, closure, state, the outcome that it ends with | the names of a request |
+| project/system | select the checked source query and active conditional uses before native descriptions | reading the host OS or describing a native member |
 | project/wanted | requests: modules that are missing, with the names used; candidates for ambient modules; spelled members | finding them |
 | project/places | the place of a finding, in a source or in the settings of a package | the text of the settings |
 | names/modules/namespaces | `import * as`: names behind a point, and what is wrong with one that the module does not give | a value for a module |
 | names/bindings/ambient | the ambient modules of each package, and what one can offer for a name | looking into a module |
-| names/modules/ambient-names | a name that a file, its imports and the language do not explain | the order of the look-up |
+| names/modules/ambient-names | a name that a file and its explicit imports do not explain | the order of the look-up |
 | names/declarations/outline | which imports of a file for all targets a header uses | resolving a name |
+| signatures/relations/portable | Check every common export for a portable signature | Choosing replacements |
 | signatures/relations/form | compares a file of a target with the file for all targets | choosing the file, values |
-| signatures/relations/counterpart | the type in the file of the target that corresponds to a type of the other file | what has to be the same |
+| signatures/relations/counterpart | compare types using the binding correspondence | pairing names |
 | program/evaluation/fixed-values | whether two computed constants are the same | computing them |
 
 In the tree `n.File` in the place of a type or after `new` is one name with a point, because nothing else can stand there. `n.read` in an expression stays a member, because a local `n` can hide the module. `names` decides and records at the member which declaration it denotes. The later stages ask one function of `Bindings` whether a node is a name, and do not look at the form.
@@ -424,19 +501,19 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 
 **Choices:** one compiler per target, with a common launcher and separate tools for building the generated code; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
 
-The settings are in `tsonic.json`; Tsonic packages come from npm on every target; a program can import a platform library or package directly and use a native wrapper where needed. What either does while loaded or called is outside the promises of the language ([part 14](14-descriptions.md), section 12); the names of the language are always there and have no module; there is no standard library, only `node:` and `js:` as ordinary libraries; a project can make any module ambient; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
+The settings are in `tsonic.json`; Tsonic packages come from npm on every target; a program can import a platform library or package directly and use a native wrapper where needed. What either does while loaded or called is outside the promises of the language ([part 14](14-descriptions.md), section 12); language names have homes in `lang:` modules; there is no standard library, only `node:` and `js:` as ordinary libraries; each package chooses its automatic imports; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
 
 A target accepts every form of name that is natural on its platform (N4), except those of [section 6](#6-finding-a-library-name) that a library of ours covers.
 
 The three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; a shared library can implement its declarations in each native language; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
 
-Applications and libraries for one target may use target-specific Tsonic files. P6 permits native implementations beside the shared modules of a library for several targets.
+A package can vary a Tsonic implementation per target while keeping one checked module identity and public form. A selected implementation may import a native file under P6.
 
 ## 11. The first build
 
 The compiler 0.2.0 that is released builds the first generation, and it does not know the new form. So the source of the frontend and of the backend keeps to what both compilers read, until the next release takes the place of 0.2.0:
 
-1. The source takes the names of the language from `platform/core` and never from a module of the language.
+1. The self-building subset takes its names through `platform/core` so the seed and the compiler can resolve the same source.
 2. For 0.2.0, `platform/core` passes on the modules that 0.2.0 has for them. For the new compiler it is a module that passes the names on. Both come from one list. There is no rule for it in the compiler.
 3. What 0.2.0 does not compile can use everything at once: the command line, our libraries, the reader for npm and Tsumo.
 4. The old compiler builds the frontend and the backend without the command line. These build the command line. The result builds everything again, and the last two results must be equal. No step needs a part that is built later. This is done at every checkpoint, not only at the end.

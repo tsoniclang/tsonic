@@ -1,1 +1,1 @@
-class Other<T> implements Copyable{v:T;constructor(v:T){this.v=copy(v);}}export function main(): void {}
+class Other<T> implements Clone{v:T;constructor(v:T){this.v=v.clone();}}export function main(): void {}

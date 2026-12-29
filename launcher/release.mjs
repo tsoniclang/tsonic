@@ -24,7 +24,27 @@ export function stageBackend(folder, target, version) {
     const optionalDependencies = Object.fromEntries(hosts.map(host => [data.name + "-" + suffix(host), version]));
     mkdirSync(folder);
     for (const name of ["program.mjs", "LICENSE"]) copyFileSync(join(import.meta.dirname, name), join(folder, name));
-    write(folder, { ...data, type: "module", exports: "./program.mjs", files: ["program.mjs"], optionalDependencies });
+    const dependencies = { [commonPackage]: version };
+    const runtime = {
+        package: commonPackage, platform: platformPackage(target),
+        failure: { module: "common:failure", factory: "makeReport" },
+    };
+    if (target === "csharp") {
+        runtime.events = { module: "common:events/program", eventOwner: "eventOwner", offer: "offer" };
+    }
+    if (target !== "js") {
+        runtime.broker = {
+            module: "common:executor/broker", readyWhile: "readyWhile", handle: "handle", wake: "wake",
+            wait: "wait", cancel: "cancel", shutdown: "shutdown", idle: "idle",
+        };
+    }
+    if (target === "rust" || target === "mojo") {
+        runtime.executor = {
+            module: "common:executor/loop", enter: "enter", stop: "stop", port: "port", post: "post", run: "run",
+            current: "current", subscribe: "subscribe", cancel: "cancel", microtask: "microtask", uncaught: "uncaught", worker: "worker",
+        };
+    }
+    write(folder, { ...data, tsonic: { target, runtime }, type: "module", exports: "./program.mjs", files: ["program.mjs"], dependencies, optionalDependencies });
 }
 
 // The caller supplies a fresh installation tree with its executable, runtime and notices.
@@ -52,8 +72,8 @@ export function files(directory) {
         .map(entry => relative(directory, join(entry.parentPath, entry.name)));
 }
 
-// Runtime sources must match the snapshot. A reader is generated separately
-// during each build. Only its declared outputs enter the package.
+// Runtime sources must match the snapshot. Only declared build outputs
+// join them in the package.
 export function runtimeSources(key, source, input) {
     assert.ok(key === "rust" || key === "csharp");
     const rust = key === "rust";
@@ -83,7 +103,7 @@ export function runtimeSources(key, source, input) {
             if (/^reader\/[\w.-]+\.cs$/.test(file)) names.push(file);
             else assert.ok(names.includes(file), file);
         }
-        names.push(list);
+        names.push(list, "inspection/Fields.dll");
     }
     assert.equal(new Set(names).size, names.length, key);
     for (const file of names) assert.ok(readFileSync(join(input, file)).length, file);
@@ -214,8 +234,87 @@ export function verifyDistribution(binary, files) {
 }
 
 // The release inventory and both offline installations use the same package names.
+export function providerSuffix(key) {
+    assert.ok(targets.has(key), "Unknown target " + key);
+    return key === "js" ? "js" : "native";
+}
+
+export const platformPackage = key => "@tsonic/platform-" + key;
+const platformPackages = [...targets.keys()].map(platformPackage);
+export const servicePackage = "@tsonic/service";
+export const serviceTargets = ["csharp", "mojo"];
+export const commonPackage = "@tsonic/common";
+export const runtimePackages = [commonPackage, ...platformPackages, servicePackage];
+
+const requiredFiles = new Map([
+    [commonPackage, ["RFC7932-NOTICE.txt"]],
+    [servicePackage, ["lib/linux", "lib/macos"]],
+    ["@tsonic/node-js", ["node-types"]],
+]);
+
+function runtimeEdges(name, version) {
+    if (name === commonPackage) return Object.fromEntries(platformPackages.map(key => [key, version]));
+    if (serviceTargets.some(key => platformPackage(key) === name)) return { [servicePackage]: version };
+    return {};
+}
+
+export function checkLibrary(path, manifest, settings, version) {
+    const name = path.slice("libs/".length);
+    assert.equal(path, "libs/" + name);
+    assert.equal(manifest.name, "@tsonic/" + name);
+    assert.equal(manifest.version, version);
+    const provider = /^(globals|node)-(js|native)$/.exec(name);
+    if (provider) {
+        assert.equal(settings.name, provider[1] === "node" ? "node:" : "js:");
+        const expected = [...targets.keys()].filter(key => providerSuffix(key) === provider[2]);
+        const given = Array.isArray(settings.targets) ? settings.targets : Object.keys(settings.targets);
+        assert.deepEqual(given.toSorted(), expected.sort(), path);
+    }
+    const supplied = runtimePackages.includes(manifest.name);
+    if (supplied) {
+        const common = manifest.name === commonPackage;
+        const service = manifest.name === servicePackage;
+        assert.equal(settings.name, common ? "common:" : service ? "service:" : "platform:");
+        const expected = common ? [...targets.keys()] : service ? [...serviceTargets] : [name.slice("platform-".length)];
+        const given = Array.isArray(settings.targets) ? settings.targets : Object.keys(settings.targets);
+        assert.deepEqual(given.toSorted(), expected.sort(), path);
+        assert.deepEqual(settings.ambient ?? [], [], path);
+    }
+    const shipped = new Set(libraries(targets.keys()).map(folder => "@tsonic/" + folder.slice("libs/".length)));
+    for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
+        for (const [dep, pin] of Object.entries(manifest[field] ?? {})) {
+            assert.ok(shipped.has(dep) && dep !== manifest.name, path + " asks for " + dep);
+            assert.equal(pin, version, dep);
+        }
+    }
+    if (supplied) {
+        assert.deepEqual(manifest.dependencies ?? {}, runtimeEdges(manifest.name, version), path);
+        assert.deepEqual(manifest.peerDependencies ?? {}, {}, path);
+        assert.deepEqual(manifest.optionalDependencies ?? {}, {}, path);
+    }
+    if (provider) {
+        assert.equal(manifest.dependencies?.[commonPackage], version, path);
+        for (const supplier of [...platformPackages, servicePackage]) {
+            assert.equal(manifest.dependencies?.[supplier], undefined, path + " " + supplier);
+        }
+    }
+    for (const field of ["bundledDependencies", "bundleDependencies", "overrides", "workspaces"]) {
+        assert.ok(!Object.hasOwn(manifest, field), path + " declares " + field);
+    }
+    assert.ok(manifest.files.includes("src") && manifest.files.includes("tsonic.json"), path);
+    assert.equal(new Set(manifest.files).size, manifest.files.length, path);
+    const extra = requiredFiles.get(manifest.name) ?? [];
+    for (const file of extra) assert.ok(manifest.files.includes(file), path + " needs " + file);
+    for (const file of manifest.files) {
+        assert.ok(["src", "tsonic.json", "pixi.toml", "Cargo.toml", name + ".csproj"].includes(file)
+            || extra.includes(file) || (provider && file === "docs/differences.md"), path + " has unexpected file " + file);
+    }
+}
+
 export function libraries(keys) {
-    return [...keys].flatMap(key => ["node-" + key, "globals-" + key])
+    const providers = new Set([...keys].map(providerSuffix));
+    return [servicePackage, ...platformPackages, commonPackage].map(name => "libs/" + name.slice("@tsonic/".length))
+        .concat([...providers].flatMap(suffix => ["libs/node-" + suffix, "libs/globals-" + suffix]))
         .concat("libs/json", "libs/simd", "libs/gpu", "libs/memory", "libs/pointers");
 }
 

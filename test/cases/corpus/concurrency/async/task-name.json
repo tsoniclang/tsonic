@@ -1,6 +1,6 @@
 {
   "rules": [{
-    "rule": "Promise as a type name resolves to Task after declarations and imports",
+    "rule": "Task is the only language spelling and a user can declare or import WorkJob",
     "cases": [
       { "name": "both-directions", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 6, "evaluation": "CONST03" }] },
       {
@@ -20,10 +20,10 @@
       {
         "name": "type-only-with-one-argument", "library": true,
         "refused": [
-          { "code": "BIND04", "at": "Promise", "start": 40, "end": 47, "spelling": "Promise", "reason": "Promise means the type Task here. Use an async function to create a task and await to read its result." },
-          { "code": "BIND04", "at": "Promise", "start": 93, "end": 100, "spelling": "Promise", "reason": "Promise means the type Task here. Use an async function to create a task and await to read its result." },
-          { "code": "SIG03", "at": "Promise", "start": 134, "end": 141, "expected": 1, "actual": 0 },
-          { "code": "SIG03", "at": "Promise<int32, string>", "start": 175, "end": 197, "expected": 1, "actual": 2 }
+          { "code": "BIND04", "at": "WorkJob", "start": 40, "end": 47, "spelling": "WorkJob" },
+          { "code": "BIND04", "at": "WorkJob", "start": 93, "end": 100, "spelling": "WorkJob" },
+          { "code": "BIND02", "at": "WorkJob", "start": 134, "end": 141, "spelling": "WorkJob" },
+          { "code": "BIND02", "at": "WorkJob", "start": 175, "end": 182, "spelling": "WorkJob" }
         ]
       }
     ]

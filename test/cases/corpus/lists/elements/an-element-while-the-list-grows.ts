@@ -1,1 +1,1 @@
-export function run(a: mut<string[]>): boolean { const first: borrow<string> = a[0]; a.add("x"); return first === "y"; }
+export function run(a: mut<string[]>): boolean { const first: borrow<string> = a[0]; a.push("x"); return first === "y"; }

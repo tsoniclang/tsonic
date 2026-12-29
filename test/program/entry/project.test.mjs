@@ -20,6 +20,8 @@ function check(files, { application = false, roots = ["entry.ts"], instances = 1
     api.limitSource(project, 10, 1000000, 100000, diagnostics);
     api.limitAnalysis(project, 128, work, instances);
     api.limitEvaluation(project, steps, 128, 100000);
+    api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+    api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     for (const [path, text] of Object.entries(files)) api.addModule(project, "app", path, Buffer.from(text));
     for (const path of roots) api.addRoot(project, "app", path);
     return api.checkSource(project);
@@ -178,7 +180,7 @@ test("materializing a call result respects the loan and copy modes", () => {
     const change = "function change(x:mut<int32>):mut<int32>{return x;}";
     const run = body => check({ "entry.ts": read + change + "export function run(x:mut<int32>):int32{" + body + "}" });
     accepted(run("return read(x);"));
-    accepted(run("return copy(change(x));"));
+    accepted(run("return change(x).clone();"));
     accepted(run("const k=change(x);return k;"));
     assert.deepEqual(run("return change(x);").diagnostics.map(d => d.code), ["LOAN01"]);
     assert.deepEqual(run("const k=change(x);k+=1;return k;").diagnostics.map(d => d.code), ["LOCAL02"]);
@@ -217,10 +219,10 @@ test("a numeric operation needs an error path past an unfinished owner only if i
         "export function f(n:int32,m:int32):void{const two=2;let b=n;const tx=new Tx();" +
         statement + ";move(tx).commit();}" });
     for (const statement of [
-        "b=n/2", "b=n%2", "b=n/two", "b=n/(two-1)", "b=n<<3", "b=checked(n/2)", "b=int32(1.5)",
-        "b/=2", "b%=two", "b=checked(-two)", "b=checked(two+two)",
+        "b=n/2", "b=n%2", "b=n/two", "b=n/(two-1)", "b=n<<3", "b=int32(1.5)",
+        "b/=2", "b%=two", "b=-two", "b=two+two", "b=-n", "b=n+two",
     ]) accepted(run(statement));
-    for (const statement of ["b=n/m", "b=n%0", "b/=m", "b=n/b", "b=checked(-n)", "b=checked(n+two)"]) {
+    for (const statement of ["b=n/m", "b=n%0", "b/=m", "b=n/b", "b=n%m", "b=n<<uint32(m)"]) {
         assert.deepEqual(run(statement).diagnostics.map(d => d.code), ["FINISH02"], statement);
     }
 });

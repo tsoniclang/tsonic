@@ -1,4 +1,5 @@
 // The files that a target makes. Nothing is written here.
+import { Archives } from "../package/archives";
 import { cleaned, joined, staysInside } from "../settings/paths";
 
 export class CopiedFile {
@@ -34,6 +35,7 @@ export class Refusal {
 }
 
 export class Output {
+    private archives: Archives;
     files: Map<string, Contents>;
     // The folders of the files.
     private folders: Set<string>;
@@ -45,13 +47,23 @@ export class Output {
     // What to do after the build.
     lines: string[];
 
-    constructor() {
+    constructor(archives: owned<Archives>) {
+        this.archives = move(archives);
         this.files = new Map<string, Contents>();
         this.folders = new Set<string>();
         this.refusals = [];
         this.failure = null;
         this.used = new Set<string>();
         this.lines = [];
+    }
+
+    archive(this: mut<Output>, instance: string, key: string, system: string, symbol: string): string | null {
+        try {
+            return this.archives.resolve(instance, key, system, symbol, this.used);
+        } catch (error) {
+            this.refuse("FILE06", `${instance} ${key} ${system} ${symbol}: ${error.message}`);
+            return null;
+        }
     }
 
     text(this: mut<Output>, path: string, content: string): void { this.add(path, content); }

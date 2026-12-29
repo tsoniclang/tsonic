@@ -1,5 +1,6 @@
 // Whether a type constructor accepts what `typefn<[A, B]>` permits, and whether the arguments of `F<X>` fulfil its entries.
-import { issueBOUND01, issueKIND02 } from "../../diagnostics/codes.js";
+import type { DiagnosticCode } from "../../diagnostics/detail.js";
+import { issueBOUND01, issueKIND02, issueSEND01 } from "../../diagnostics/codes.js";
 import { chargeConformance } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -20,13 +21,13 @@ import { meetsShape } from "./shape-bounds.js";
 
 const asksMore = "It does not take every type that can be given to it here. Its bound asks for more.";
 
-// Whether the type fulfils all bounds of its parameter. Also false if the work is refused.
-function fulfils(bindings: Bindings, headers: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): boolean {
-    if (!permitsValue(headers.types(), filled.parameter, filled.actual, reports, site)) return false;
+// The first missing capability, also checked for arguments to a type constructor.
+function unmet(bindings: Bindings, headers: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): DiagnosticCode | null {
+    if (!permitsValue(headers.types(), filled.parameter, filled.actual, reports, site)) return issueBOUND01;
     const input = new ThreadInput(filled.actual, site);
-    return headers.permitsThreads(bindings.syntax(), filled.parameter, input, reports)
-        && headers.missing(filled, site, reports) === null && !reports.stopped()
-        && meetsShape(bindings, headers, filled, site, reports);
+    if (!headers.permitsThreads(bindings.syntax(), filled.parameter, input, reports)) return issueSEND01;
+    if (headers.missing(filled, site, reports) !== null || reports.stopped()) return issueBOUND01;
+    return meetsShape(bindings, headers, filled, site, reports) ? null : issueBOUND01;
 }
 
 // A type constructor that is given for a type parameter.
@@ -63,7 +64,7 @@ function misfit(bindings: Bindings, headers: mut<Headers>, use: GivenConstructor
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const position = parameter === null ? slot : headers.types().bounds.entry(owner, parameter.position, slot);
         const filled = new Filled(new Variable(owner, position, false), hidden.at(slot), scope, null);
-        if (fulfils(bindings, headers, filled, site, reports)) continue;
+        if (unmet(bindings, headers, filled, site, reports) === null) continue;
         if (reports.stopped()) return null;
         const bound = headers.missing(filled, site, reports);
         return bound ?? bindings.syntax().child(list, parameter === null ? slot : parameter.position);
@@ -95,9 +96,10 @@ function checkUse(bindings: Bindings, headers: mut<Headers>, use: ConstructorUse
         if (actual === null || headers.types().kind(actual).same(kindWildcard) || headers.types().kind(actual).same(kindVoid)) continue;
         const position = headers.types().bounds.entry(owner, use.parameter.position, slot);
         const filled = new Filled(new Variable(owner, position, false), actual, null, null);
-        if (fulfils(bindings, headers, filled, syntax.span(node), reports)) continue;
+        const code = unmet(bindings, headers, filled, syntax.span(node), reports);
+        if (code === null) continue;
         if (reports.stopped()
-            || !reports.report(Finding.plain(issueBOUND01, syntax.span(node), syntax.span(syntax.child(list, slot))))) return false;
+            || !reports.report(Finding.plain(code, syntax.span(node), syntax.span(syntax.child(list, slot))))) return false;
     }
     return true;
 }

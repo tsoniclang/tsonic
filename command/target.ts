@@ -12,8 +12,8 @@ export interface Target {
     name(): string;
     // The program and its version, for example `tsonic-js 0.3.0`.
     program(): string;
-    // The end of the names of native files, for example `.mjs`.
-    ending(): string;
+    // The extension of an ordinary native source import.
+    sourceEnding(): string;
     // Bytes in the form that the frontend reads.
     input(content: owned<uint8[]>): InputBytes;
     // Reads the settings of this target, and names functions for callers in the language of the platform.

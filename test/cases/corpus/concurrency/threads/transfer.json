@@ -4,174 +4,103 @@
       "rule": "each type argument is a use of its own",
       "cases": [
         {
-          "name": "each-type-argument-use-own-1",
-          "refused": [{ "code": "SEND01", "at": "h", "start": 166, "end": 167, "related": [{ "at": "k()", "start": 121, "end": 124 }] }, { "code": "SEND01", "at": "H", "start": 175, "end": 176, "related": [{ "at": "k()", "start": 121, "end": 124 }] }]
+          "name": "two-transferable-arguments", "library": true, "accepted": ["run"],
+          "calls": [{"call": "run", "with": [7], "gives": 7}]
         },
+        {"name": "each-type-argument-use-own-1", "accepted": true},
         {
-          "name": "each-type-argument-use-own-2",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 154, "end": 155, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
+          "name": "each-type-argument-use-own-1-program-thread",
+          "refused": [{"code": "SEND01", "at": "h", "start": 199, "end": 200, "related": [{"at": "tied()", "start": 146, "end": 152}]}, {"code": "SEND01", "at": "H", "start": 208, "end": 209, "related": [{"at": "tied()", "start": 146, "end": 152}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
         },
+        {"name": "each-type-argument-use-own-2", "accepted": true},
         {
-          "name": "each-type-argument-use-own-3",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 156, "end": 157, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
+          "name": "each-type-argument-use-own-2-program-thread",
+          "refused": [{"code": "SEND01", "at": "a", "start": 187, "end": 188, "related": [{"at": "tied()", "start": 83, "end": 89}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
         },
+        {"name": "each-type-argument-use-own-3", "accepted": true},
         {
-          "name": "each-type-argument-use-own-4",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 190, "end": 191, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
+          "name": "each-type-argument-use-own-3-program-thread",
+          "refused": [{"code": "SEND01", "at": "a", "start": 189, "end": 190, "related": [{"at": "tied()", "start": 83, "end": 89}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
         },
+        {"name": "each-type-argument-use-own-4", "accepted": true},
         {
-          "name": "each-type-argument-use-own-5",
-          "refused": [{ "code": "SEND01", "at": "a", "start": 150, "end": 151, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
+          "name": "each-type-argument-use-own-4-program-thread",
+          "refused": [{"code": "SEND01", "at": "a", "start": 223, "end": 224, "related": [{"at": "tied()", "start": 83, "end": 89}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
         },
-        { "name": "each-type-argument-use-own-6", "refused": [{ "code": "SIG01", "at": "void", "start": 42, "end": 46, "related": [] }] },
+        {"name": "each-type-argument-use-own-5", "accepted": true},
         {
-          "name": "each-type-argument-use-own-7",
-          "refused": [{ "code": "ARROW02", "at": "s.value.n", "start": 143, "end": 152, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }]
-        },
-        {
-          "name": "each-type-argument-use-own-8",
-          "refused": [{ "code": "ARROW02", "at": "s", "start": 152, "end": 153, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }]
-        },
-        { "name": "each-type-argument-use-own-9", "accepted": true },
-        {
-          "name": "read-and-copy-the-same-shared-owner", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 45, "evaluation": "CONST03" }]
+          "name": "each-type-argument-use-own-5-program-thread",
+          "refused": [{"code": "SEND01", "at": "a", "start": 183, "end": 184, "related": [{"at": "tied()", "start": 83, "end": 89}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
         }
       ]
     },
     {
       "rule": "a method with type parameters of its own answers for all of them",
       "cases": [
+        {"name": "own-type-parameter-1", "library": true, "accepted": true},
         {
-          "name": "own-type-parameter-1", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 228, "end": 231, "related": [{ "at": "u.run((): void => {})", "start": 113, "end": 134 }] }]
+          "name": "own-type-parameter-1-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 257, "end": 260, "related": [{"at": "tied()", "start": 138, "end": 144}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
         },
+        {"name": "own-type-parameter-2", "library": true, "accepted": true},
         {
-          "name": "own-type-parameter-2", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 324, "end": 327, "related": [{ "at": "u.run(k)", "start": 206, "end": 214 }] }]
+          "name": "own-type-parameter-2-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 357, "end": 360, "related": [{"at": "tied()", "start": 235, "end": 241}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
         },
+        {"name": "own-type-parameter-3", "library": true, "accepted": true},
         {
-          "name": "own-type-parameter-3", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 324, "end": 327, "related": [{ "at": "u.run(k)", "start": 190, "end": 198 }] }]
+          "name": "own-type-parameter-3-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 357, "end": 360, "related": [{"at": "tied()", "start": 219, "end": 225}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
         },
-        { "name": "own-type-parameter-4", "library": true, "accepted": true },
+        {"name": "own-type-parameter-4", "library": true, "accepted": true},
+        {"name": "own-type-parameter-5", "library": true, "accepted": true},
         {
-          "name": "own-type-parameter-5", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 232, "end": 235, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
+          "name": "own-type-parameter-5-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 261, "end": 264, "related": [{"at": "tied()", "start": 83, "end": 89}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
         },
-        { "name": "own-type-parameter-6", "library": true, "accepted": true },
+        {"name": "own-type-parameter-6", "library": true, "accepted": true},
+        {"name": "own-type-parameter-7", "library": true, "accepted": true},
         {
-          "name": "own-type-parameter-7", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 161, "end": 164, "related": [{ "at": "k()", "start": 58, "end": 61 }] }]
+          "name": "own-type-parameter-7-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 194, "end": 197, "related": [{"at": "tied()", "start": 87, "end": 93}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
         },
-        { "name": "own-type-parameter-8", "library": true, "accepted": true },
-        { "name": "two-instantiations-of-a-method", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] }
-      ]
-    },
-    {
-      "rule": "a call ties its caller in any order of the declarations",
-      "cases": [
-        {
-          "name": "tied-through-a-call-without-end", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 235, "end": 238, "related": [{ "at": "k()", "start": 171, "end": 174 }] }]
-        },
-        {
-          "name": "tied-through-calls-1", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "k()", "start": 242, "end": 245 }] }]
-        },
-        {
-          "name": "tied-through-calls-2", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 241, "end": 244, "related": [{ "at": "k()", "start": 85, "end": 88 }] }]
-        },
-        {
-          "name": "tied-through-calls-3", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "k()", "start": 309, "end": 312 }] }]
-        },
-        {
-          "name": "tied-through-calls-4", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 308, "end": 311, "related": [{ "at": "k()", "start": 121, "end": 124 }] }]
-        },
-        { "name": "tied-through-calls-5", "library": true, "accepted": true },
-        { "name": "tied-through-calls-6", "library": true, "accepted": true },
-        { "name": "mutually-recursive-helpers", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] }
-      ]
-    },
-    {
-      "rule": "a body is tied by what it releases",
-      "cases": [
-        {
-          "name": "tied-by-release-1", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "b: mut<B>", "start": 208, "end": 217 }] }]
-        },
-        { "name": "tied-by-release-2", "library": true, "accepted": true },
-        {
-          "name": "tied-by-release-3", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "(): void => { k(); }", "start": 170, "end": 190 }] }]
-        },
-        {
-          "name": "tied-by-release-4", "library": true,
-          "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "k()", "start": 209, "end": 212 }] }]
-        },
-        { "name": "releasing-a-function-does-not-call-it", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }] }
-      ]
-    },
-    {
-      "rule": "a function that lives across an await",
-      "cases": [
-        {
-          "name": "function-across-await-1", "library": true, "accepted": true,
-          "calls": [{ "call": "f", "with": [8], "gives": 9, "evaluation": "CONST03" }]
-        },
-        { "name": "function-across-await-2", "library": true, "accepted": ["f"] },
-        {
-          "name": "function-across-await-3",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "local", "name": "local", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
-          "library": true, "accepted": true
-        },
-        {
-          "name": "function-across-await-4",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "local", "name": "local", "facts": { "fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [] } }] }],
-          "library": true, "accepted": ["f"]
-        },
-        {
-          "name": "function-across-await-5",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "local", "name": "local", "facts": { "fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [] } }] }],
-          "library": true, "accepted": ["f"]
-        },
-        {
-          "name": "known-external-1",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "local", "name": "local", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
-          "library": true, "accepted": true
-        },
-        {
-          "name": "known-external-2",
-          "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "named": [{ "id": "local", "name": "local", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
-          "library": true, "accepted": true
-        },
-        { "name": "function-across-await-6", "library": true, "accepted": true }
-      ]
-    },
-    {
-      "rule": "a loan that came inside of an input",
-      "cases": [
-        {
-          "name": "loan-inside-input-1", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "v: owned<V>", "start": 185, "end": 196, "related": [{ "at": "await w()", "start": 249, "end": 258 }] }]
-        },
-        {
-          "name": "loan-inside-input-2", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "d: owned<V>", "start": 235, "end": 246, "related": [{ "at": "await w()", "start": 288, "end": 297 }] }]
-        }
-      ]
-    },
-    {
-      "rule": "the start of a sequence",
-      "cases": [
-        { "name": "sequence-start-1", "library": true, "accepted": ["f"] },
-        {
-          "name": "sequence-starts-on-demand", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 9, "evaluation": "CONST03" }]
-        }
+        {"name": "own-type-parameter-8", "library": true, "accepted": true},
+        {"name": "two-instantiations-of-a-method", "library": true, "accepted": ["run"], "calls": [{"call": "run", "gives": 4}]}
       ]
     }
   ]

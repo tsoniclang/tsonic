@@ -37,6 +37,8 @@ export function quota(): int32 {
 An array size or a static argument asks for its value at compile time. You can leave out `comptime`. The call that gives `count` its value runs once while the compiler works. Every read of `count` uses the answer.
 
 ```ts {file="call.ts" call='seats()' gives='8'}
+import { comptime } from "lang:comptime";
+
 function twice(n: int32): int32 { return n * 2; }
 function size<N extends comptime<uint32>>(): uint32 { return N; }
 
@@ -51,6 +53,8 @@ Here `count` is an `int32`. Its value fits `uint32`, the type that `size` requir
 In a construction you can write the calculation between the brackets. A type or a static argument needs a literal or a name. You can use a field of a constant, such as `int32[page.w]`.
 
 ```ts {file="rows.ts" call='width()' gives='8'}
+import { comptime } from "lang:comptime";
+
 function twice(n: uint32): uint32 { return n * 2; }
 
 function columns<N extends comptime<uint32>>(): uint32 {
@@ -63,7 +67,7 @@ function columns<N extends comptime<uint32>>(): uint32 {
 export function width(): uint32 { return columns<4>(); }
 ```
 
-The size must make sense even on a path the program skips. In `if (N === 0) { return 0; }` followed by `new int32[checked(N - 1)]()`, the subtraction still fails for zero. Without `checked`, subtraction on `uint32` wraps. Zero minus one asks for 4,294,967,295 elements. Put the test in the size itself, as in `new int32[N === 0 ? 0 : N - 1]()`. The compiler then evaluates only the selected arm.
+Size expressions use the arithmetic of their type. When `N` is zero, `N - 1` on `uint32` wraps to 4,294,967,295. Put the test in the size itself, as in `new int32[N === 0 ? 0 : N - 1]()`. Only the selected arm is evaluated.
 
 A function call used only as an ordinary index or shift count still runs with the program. Write [comptime](comptime.md) there to require an answer earlier.
 
@@ -72,6 +76,8 @@ A function call used only as an ordinary index or shift count still runs with th
 The compiler checks both branches and evaluates the one that the condition selects. The following size is four. The call that throws is never reached.
 
 ```ts {file="selected.ts" call='seats()' gives='4'}
+import { comptime } from "lang:comptime";
+
 function capacity(): uint32 { throw new Error("No room"); }
 function size<N extends comptime<uint32>>(): uint32 { return N; }
 
@@ -86,6 +92,8 @@ export function seats(): uint32 {
 A [static parameter](../generics/values.md) becomes known once the arguments to the generic function are fixed. The request can use that parameter.
 
 ```ts {file="scale.ts" call='areas()' gives='"9 and 25"'}
+import { comptime } from "lang:comptime";
+
 function square(side: uint32): uint32 { return side * side; }
 
 function area<N extends comptime<uint32>>(): uint32 {
@@ -104,6 +112,8 @@ A test around a request cannot change the actual value being supplied. Here the 
 When a recursive call counts down from a static parameter `N`, use `const next = N === 0 ? 0 : N - 1;` for its next argument so that the compiler stops forming new instances at zero.
 
 ```ts {file="outside.ts" refused="CONST03"}
+import { comptime } from "lang:comptime";
+
 function square(n: uint32): uint32 { return n * n; }
 
 export function area(): uint32 {
@@ -121,6 +131,8 @@ return comptime(square(length));
 Make the test part of the request. The square operation now runs only for a present length. The answer also supplies a static argument without relying on facts from the surrounding body.
 
 ```ts {file="inside.ts" call='area()' gives='0'}
+import { comptime } from "lang:comptime";
+
 function square(n: uint32): uint32 { return n * n; }
 function size<N extends comptime<uint32>>(): uint32 { return N; }
 
@@ -139,6 +151,8 @@ The two limits belong to the type. The constructor checks the number
 against both limits. A value equal to either limit also fails.
 
 ```ts {file="seats.ts" call="total()" gives="40"}
+import { comptime } from "lang:comptime";
+
 class Between<Low extends comptime<int32>, High extends comptime<int32>> {
     readonly value: int32;
 
@@ -162,6 +176,8 @@ the number is outside the limits. Ask for the value at compile time
 to report a bad constant during compilation.
 
 ```ts {file="limits.ts" refused="CONST04"}
+import { comptime } from "lang:comptime";
+
 class Between<Low extends comptime<int32>, High extends comptime<int32>> {
     readonly value: int32;
 

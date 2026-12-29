@@ -7,13 +7,13 @@
           "name": "no-thread", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "requires": "nothing", "inputs": [{}] } }] }],
-          "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "files.size" }
+          "refused": [{"code": "LINK10", "at": "size(\"a\")", "start": 66, "end": 75, "spelling": "size", "reason": "the native declaration does not state a calling thread"}]
         },
         {
           "name": "no-condition", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],
           "maps": [["app", "files", ["sys", "files"]]], "library": true,
           "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "inputs": [{}] } }] }],
-          "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "files.size" }
+          "refused": [{"code": "LINK10", "at": "size(\"a\")", "start": 66, "end": 75, "spelling": "size", "reason": "the native declaration does not state its caller obligations"}]
         },
         {
           "name": "no-place-of-a-loan", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],

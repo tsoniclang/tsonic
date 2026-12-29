@@ -1,0 +1,161 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "shared ownership needs an explicit retain",
+      "cases": [
+        {
+          "name": "shared-ownership-needs-explicit-retain",
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "s",
+              "start": 139,
+              "end": 140,
+              "related": [
+                {
+                  "at": "s",
+                  "start": 112,
+                  "end": 113
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a mutable loan cannot replace a shared payload",
+      "cases": [
+        {
+          "name": "mutable-loan-cannot-replace-shared",
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "value",
+              "start": 69,
+              "end": 74,
+              "related": [
+                {
+                  "at": "s",
+                  "start": 67,
+                  "end": 68
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "mandatory completion cannot be left to the last strong owner",
+      "cases": [
+        {
+          "name": "mandatory-completion-cannot-be-left",
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "new Arc<Ticket>(new Ticket())",
+              "start": 126,
+              "end": 155,
+              "related": [
+                {
+                  "at": "Ticket",
+                  "start": 46,
+                  "end": 52
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a guard cannot escape through its payload",
+      "cases": [
+        {
+          "name": "guard-cannot-escape-through-payload",
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "m",
+              "start": 81,
+              "end": 82
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a generic identity cannot extend guarded storage into the caller",
+      "cases": [
+        {
+          "name": "generic-identity-cannot-extend-guarded",
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "id(a.value)",
+              "start": 181,
+              "end": 192,
+              "related": [
+                {
+                  "at": "let a=m.lock();",
+                  "start": 158,
+                  "end": 173
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "replacement cannot keep guarded storage beyond unlock",
+      "cases": [
+        {
+          "name": "replacement-cannot-keep-guarded-storage",
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "new Editor(a.value)",
+              "start": 232,
+              "end": 251,
+              "related": [
+                {
+                  "at": "let a=m.lock();",
+                  "start": 202,
+                  "end": 217
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "checking a nonthrowing drop loop requires no termination proof",
+      "cases": [
+        {
+          "name": "checking-nonthrowing-drop-loop-requires",
+          "accepted": true
+        },
+        {
+          "name": "drop-loop-rechecks-flag",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 7,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

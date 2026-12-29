@@ -1,0 +1,31 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "`yield*` passes on all items of another sequence",
+      "cases": [
+        {
+          "name": "a-lock-is-held",
+          "library": true,
+          "refused": [
+            {
+              "code": "SUSPEND03",
+              "at": "yield* inner();",
+              "start": 177,
+              "end": 192,
+              "related": [
+                {
+                  "at": "let held = lock.lock();",
+                  "start": 153,
+                  "end": 176
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

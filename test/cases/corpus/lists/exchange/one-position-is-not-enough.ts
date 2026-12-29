@@ -1,1 +1,1 @@
-export function run(): int32 { let a: int32[] = [1]; a.exchange(0); return 0; }
+export function run(): int32 { let a: int32[] = [1]; a.swap(0); return 0; }

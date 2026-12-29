@@ -11,17 +11,12 @@
         { "name": "list-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {
           "name": "list-lent", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 250, "end": 255, "related": [{ "at": "const n:int32=7;", "start": 210, "end": 226 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 251, "end": 256, "related": [{ "at": "const n:int32=7;", "start": 211, "end": 227 }] }]
         },
         { "name": "element-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {
           "name": "element-lent", "library": true,
           "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 253, "end": 258, "related": [{ "at": "const n:int32=7;", "start": 213, "end": 229 }] }]
-        },
-        { "name": "map-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
-        {
-          "name": "map-lent", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 290, "end": 295, "related": [{ "at": "const n:int32=7;", "start": 250, "end": 266 }] }]
         },
         { "name": "array-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {
@@ -36,7 +31,7 @@
         { "name": "three-wrappers-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {
           "name": "three-wrappers-lent", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 458, "end": 463, "related": [{ "at": "const n:int32=7;", "start": 417, "end": 433 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 459, "end": 464, "related": [{ "at": "const n:int32=7;", "start": 418, "end": 434 }] }]
         },
         {
           "name": "wrappers-in-reverse-source-order-independent", "library": true, "accepted": ["run"],
@@ -44,36 +39,32 @@
         },
         {
           "name": "wrappers-in-reverse-source-order-lent", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 458, "end": 463, "related": [{ "at": "const n:int32=7;", "start": 417, "end": 433 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 459, "end": 464, "related": [{ "at": "const n:int32=7;", "start": 418, "end": 434 }] }]
         },
         { "name": "function-value-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {
           "name": "function-value-lent", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 376, "end": 381, "related": [{ "at": "const n:int32=7;", "start": 279, "end": 295 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 377, "end": 382, "related": [{ "at": "const n:int32=7;", "start": 280, "end": 296 }] }]
         },
         { "name": "closure-wrapper-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {
           "name": "closure-wrapper-lent", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 332, "end": 337, "related": [{ "at": "const n:int32=7;", "start": 290, "end": 306 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 333, "end": 338, "related": [{ "at": "const n:int32=7;", "start": 291, "end": 307 }] }]
         },
         { "name": "interface-method-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {
           "name": "interface-method-lent", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 343, "end": 348, "related": [{ "at": "const n:int32=7;", "start": 298, "end": 314 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 344, "end": 349, "related": [{ "at": "const n:int32=7;", "start": 299, "end": 315 }] }]
         },
         { "name": "generic-method-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {
           "name": "generic-method-lent", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 216, "end": 221, "related": [{ "at": "const n:int32=7;", "start": 165, "end": 181 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 217, "end": 222, "related": [{ "at": "const n:int32=7;", "start": 166, "end": 182 }] }]
         },
         { "name": "generic-function-independent", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {
           "name": "generic-function-lent", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 166, "end": 171, "related": [{ "at": "const n:int32=7;", "start": 114, "end": 130 }] }]
-        },
-        {
-          "name": "shared-owner-moved-into-callback", "library": true, "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 7, "evaluation": "CONST03" }]
+          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 167, "end": 172, "related": [{ "at": "const n:int32=7;", "start": 115, "end": 131 }] }]
         },
         {
           "name": "a-borrowed-closure-can-be-called-immediately", "library": true, "accepted": ["run"],
@@ -91,15 +82,15 @@
         },
         {
           "name": "written-view-in-list", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(v)", "start": 115, "end": 122, "related": [{ "at": "v:owned<View>", "start": 89, "end": 102 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "move(v)", "start": 116, "end": 123, "related": [{ "at": "v:owned<View>", "start": 89, "end": 102 }] }]
         },
         {
           "name": "view-hidden-by-a-type-parameter", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "new View(n)", "start": 195, "end": 206, "related": [{ "at": "const n:int32=7;", "start": 167, "end": 183 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new View(n)", "start": 196, "end": 207, "related": [{ "at": "const n:int32=7;", "start": 168, "end": 184 }] }]
         },
         {
           "name": "a-local-cannot-be-kept-by-the-body", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 244, "end": 249, "related": [{ "at": "const n:int32=7;", "start": 223, "end": 239 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 245, "end": 250, "related": [{ "at": "const n:int32=7;", "start": 224, "end": 240 }] }]
         },
         {
           "name": "a-reference-owner-still-keeps-the-view", "library": true,
@@ -107,7 +98,7 @@
         },
         {
           "name": "cannot-hide-retention-behind-an-origin", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "put", "start": 368, "end": 371, "related": [{ "at": "f:owned<Callback>", "start": 209, "end": 226 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "put", "start": 369, "end": 372, "related": [{ "at": "f:owned<Callback>", "start": 210, "end": 227 }] }]
         }
       ]
     },
@@ -120,7 +111,7 @@
         },
         {
           "name": "across-wait-lent", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 428, "end": 433, "related": [{ "at": "const n:int32=7;", "start": 393, "end": 409 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 429, "end": 434, "related": [{ "at": "const n:int32=7;", "start": 394, "end": 410 }] }]
         },
         {
           "name": "stored-before-wait-independent", "library": true, "accepted": ["run"],
@@ -128,7 +119,7 @@
         },
         {
           "name": "stored-before-wait-lent", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 428, "end": 433, "related": [{ "at": "const n:int32=7;", "start": 393, "end": 409 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 429, "end": 434, "related": [{ "at": "const n:int32=7;", "start": 394, "end": 410 }] }]
         },
         {
           "name": "sequence-independent", "library": true, "accepted": ["run"],
@@ -136,7 +127,7 @@
         },
         {
           "name": "sequence-lent", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 363, "end": 368, "related": [{ "at": "const n:int32=7;", "start": 311, "end": 327 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "()=>n", "start": 364, "end": 369, "related": [{ "at": "const n:int32=7;", "start": 312, "end": 328 }] }]
         }
       ]
     },
@@ -187,7 +178,7 @@
         },
         {
           "name": "keeps-it-in-an-object-with-identity", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "Sink", "start": 273, "end": 277, "related": [{ "at": "f: owned<() => int32>", "start": 352, "end": 373 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "Sink", "start": 274, "end": 278, "related": [{ "at": "f: owned<() => int32>", "start": 353, "end": 374 }] }]
         },
         { "name": "result-names-it-and-nobody-keeps-it", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         { "name": "keeps-what-the-result-does-not-name", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
@@ -212,7 +203,7 @@
         { "name": "from-one-input-to-another", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
         {
           "name": "from-one-input-with-a-loan-to-another", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "b", "start": 331, "end": 332, "related": [{ "at": "const n: int32 = 2;", "start": 252, "end": 271 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "b", "start": 333, "end": 334, "related": [{ "at": "const n: int32 = 2;", "start": 254, "end": 273 }] }]
         }
       ]
     }

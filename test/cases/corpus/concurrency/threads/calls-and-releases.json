@@ -1,0 +1,96 @@
+{
+  "rules": [
+    {
+      "rule": "a call ties its caller in any order of the declarations",
+      "cases": [
+        {"name": "tied-through-a-call-without-end", "library": true, "accepted": true},
+        {
+          "name": "tied-through-a-call-without-end-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 268, "end": 271, "related": [{"at": "tied()", "start": 196, "end": 202}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
+        },
+        {"name": "tied-through-calls-1", "library": true, "accepted": true},
+        {
+          "name": "tied-through-calls-1-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 113, "end": 116, "related": [{"at": "tied()", "start": 267, "end": 273}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
+        },
+        {"name": "tied-through-calls-2", "library": true, "accepted": true},
+        {
+          "name": "tied-through-calls-2-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 274, "end": 277, "related": [{"at": "tied()", "start": 110, "end": 116}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
+        },
+        {"name": "tied-through-calls-3", "library": true, "accepted": true},
+        {
+          "name": "tied-through-calls-3-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 113, "end": 116, "related": [{"at": "tied()", "start": 334, "end": 340}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
+        },
+        {"name": "tied-through-calls-4", "library": true, "accepted": true},
+        {
+          "name": "tied-through-calls-4-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 341, "end": 344, "related": [{"at": "tied()", "start": 146, "end": 152}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
+        },
+        {"name": "tied-through-calls-5", "library": true, "accepted": true},
+        {"name": "tied-through-calls-6", "library": true, "accepted": true},
+        {"name": "mutually-recursive-helpers", "library": true, "accepted": ["run"], "calls": [{"call": "run", "gives": 2}]}
+      ]
+    },
+    {
+      "rule": "a body is tied by what it releases",
+      "cases": [
+        {"name": "tied-by-release-1", "library": true, "accepted": true},
+        {
+          "name": "tied-by-release-1-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 194, "end": 197, "related": [{"at": "tied()", "start": 98, "end": 104}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
+        },
+        {"name": "tied-by-release-2", "library": true, "accepted": true},
+        {"name": "tied-by-release-3", "library": true, "accepted": true},
+        {
+          "name": "tied-by-release-3-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 113, "end": 116, "related": [{"at": "tied()", "start": 209, "end": 215}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
+        },
+        {"name": "tied-by-release-4", "library": true, "accepted": true},
+        {
+          "name": "tied-by-release-4-program-thread",
+          "library": true,
+          "refused": [{"code": "SEND01", "at": "own", "start": 113, "end": 116, "related": [{"at": "tied()", "start": 234, "end": 240}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts"}],
+          "maps": [["app", "tied", ["thread", "native"]]],
+          "libraries": [{"instance": "thread", "module": "native", "native": "Native", "content": "1", "items": [{"id": "tied", "name": "tied", "text": "export declare function tied(): void;", "facts": {"fails": false, "thread": "program", "requires": "nothing", "inputs": []}}]}]
+        },
+        {
+          "name": "releasing-a-function-does-not-call-it",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 9}]
+        }
+      ]
+    }
+  ]
+}

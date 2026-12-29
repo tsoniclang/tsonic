@@ -30,7 +30,6 @@
           "calls": [{ "call": "run", "with": [1], "gives": 2 }, { "call": "run", "with": [-1], "gives": 11 }]
         },
         { "name": "a-record", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [1], "gives": 0 }] },
-        { "name": "a-map", "library": true, "accepted": ["run"] },
         { "name": "the-result-of-an-arrow", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [2], "gives": 0 }] },
         {
           "name": "a-wider-type-from-a-sibling", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [1], "gives": 3 }]

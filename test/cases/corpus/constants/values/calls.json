@@ -139,10 +139,6 @@
           "refused": [{ "code": "CONST04", "at": "out", "start": 6, "end": 9, "actual": "ShiftRange", "related": [{ "at": "shift(32)", "start": 10, "end": 19 }, { "at": "1<<n", "start": 58, "end": 62 }] }]
         },
         {
-          "name": "reached-arithmetic-failure-preserves-caller-3",
-          "refused": [{ "code": "CONST04", "at": "out", "start": 6, "end": 9, "actual": "Overflow", "related": [{ "at": "f(127)", "start": 10, "end": 16 }, { "at": "n+1", "start": 56, "end": 59 }] }]
-        },
-        {
           "name": "reached-arithmetic-failure-preserves-caller-4", "library": true, "accepted": ["f", "main", "readOut"],
           "calls": [{ "call": "readOut", "gives": -128 }, { "call": "f", "with": [1], "gives": 2 }]
         },

@@ -1,8 +1,8 @@
-class Packet<T extends Sendable & Shareable> {
+class Packet<T extends Send & Sync> {
     item: T;
     constructor(value: owned<T>) { this.item = move(value); }
 }
-function pack<T extends int32 | float64>(x: T): Packet<T> { return new Packet<T>(copy(x)); }
+function pack<T extends int32 | float64>(x: T): Packet<T> { return new Packet<T>(x.clone()); }
 function capture<T extends int32 | float64>(x: T): () => T { return move(() => x); }
 export function run(n: int32): int32 {
     const packet = pack(n);

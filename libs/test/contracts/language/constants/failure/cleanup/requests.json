@@ -1,0 +1,365 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a cleanup method answers its requests for each of its types, wherever a value of the class ends",
+      "cases": [
+        {
+          "name": "private-cleanup-two-owners",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 13,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 44,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "array",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 44,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "map",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "union",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "optional",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "record",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "shared",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "closure",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 64,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "argument",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "field-of-a-type",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "result-of-a-task",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "across-a-suspension",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 94,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "interface",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 54,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the requests of a cleanup method can need others",
+      "cases": [
+        {
+          "name": "nested",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "other-class",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 62,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "class-that-only-the-method-makes",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 82,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "for-a-type",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "type-tests",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4242,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "finish-method",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "field-of-a-class-with-finish",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 65,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a cleanup method that is not reached asks for nothing",
+      "cases": [
+        {
+          "name": "branch-that-is-left-out",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 6,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "local-without-a-value",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a value that is computed while compiling ends like any other",
+      "cases": [
+        {
+          "name": "in-a-request",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "in-a-constant",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "in-a-generic-function",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "without-type-parameters",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "field-in-a-list",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

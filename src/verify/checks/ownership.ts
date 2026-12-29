@@ -11,7 +11,7 @@ import { type OperationInputs, resultOf, returnedTo, partSlots } from "../../cor
 import { rootScope, type ScopeId } from "../../core/storage/marks.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { Parts } from "../../core/operations/parts.js";
-import { ArmStep, FieldStep, type Place, type PlaceId, type Taken, type Step } from "../../core/storage/place.js";
+import type { Place, PlaceId, Taken } from "../../core/storage/place.js";
 import type { Run } from "../../core/storage/run.js";
 import { isResult, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { Borrow, Move, Write } from "../../core/operations/transfer.js";
@@ -72,10 +72,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private stored: OperationId | null;
     private writers: Uint32Vector;
 
-    constructor(course: Course, fallible: mut<Fallible>, conditions: Conditions, fillers: Fillers) {
+    constructor(course: Course, fallible: mut<Fallible>, conditions: Conditions, fillers: Fillers, request: Span | null) {
         const body: borrow<Body> = course.body;
         this.body = body;
-        this.records = new Records(body, course.evidence, course.judges());
+        this.records = new Records(body, course.evidence, course.judges(), request);
         this.fallible = fallible;
         this.standing = new Standing(body, this.records.scopes);
         this.conditions = conditions;
@@ -161,7 +161,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const outstanding: Taken | null = is<Await>(row) ? row.task
             : is<Yield | Advance>(row) ? this.deliver(row, operation) : null;
         if (is<Id<Slot>>(outstanding) && this.fallible.slot(outstanding)) {
-            this.fallible.note(null, operation, this.records.recording.point);
+            const reason = this.fallible.reasons.type(this.body.rows.slots.at(outstanding).type);
+            this.fallible.note(null, operation, this.records.recording.point, reason);
         }
         return true;
     }
@@ -216,22 +217,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private moveOut(this: mut<Ownership>, held: mut<Holdings>, row: Move, operation: OperationId): void {
         const target = this.records.subjects.target(row.place);
         if (target === null) throw new Error("A constant is moved");
-        if (!target.whole && !this.payload(row.place)) throw new Error("A value is moved out of a place that does not own it");
+        if (!target.whole && !this.records.subjects.payload(row.place)) throw new Error("A value is moved out of a place that does not own it");
         const subject = target.subject;
         // A move that is refused leaves everything as it was. The value can be put in order afterwards.
         if (!this.lacking && !this.refused) this.clear(held, subject, operation);
-    }
-
-    // Whether the place is a union with a state, seen as one of its arms.
-    private payload(id: PlaceId): boolean {
-        const steps = this.body.rows.places.at(id).steps;
-        let arm = false;
-        for (let position: uint32 = 0; position < steps.count; position += 1) {
-            const step: Step = this.body.rows.steps.at(this.body.rows.pool.at(steps, position));
-            if (is<ArmStep>(step)) arm = true;
-            else if (arm || !is<FieldStep>(step)) return false;
-        }
-        return arm;
     }
 
     // Everything on the way to the place has to be there, and for a read also the place and its parts.
@@ -306,29 +295,35 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.supersede(new Replacement(operation, releases, before, target.subject));
     }
 
-    // The store is refused as it was reached here. It can be right for a type that does not take one of the ways.
+    // An instance may avoid a refused store in the covering walk. In
+    // verification it has no replacement edge for the loan walk to follow.
     private presume(this: mut<Ownership>, row: Write, operation: OperationId): void {
-        if (!this.fallible.type(this.body.rows.places.at(row.place).type)) return;
-        if (this.records.judges) this.fallible.note(null, operation, this.records.recording.point);
-        else this.spillAt(operation);
+        if (this.records.judges) return;
+        const type = this.body.rows.places.at(row.place).type;
+        if (!this.fallible.type(type)) return;
+        const reason = this.fallible.reasons.type(type);
+        this.spillAt(operation, reason);
     }
 
     private supersede(this: mut<Ownership>, entry: Replacement): void {
         this.records.note(entry);
         if (entry.releases.same(noReleases())) return;
-        if (this.fallible.list(this.records, entry.releases)) this.spillAt(entry.operation);
+        const reason = this.fallible.list(this.records, entry.releases);
+        if (reason !== 0) this.spillAt(entry.operation, reason);
     }
 
     // Elements of a list are released when the operation is complete otherwise.
     private shorten(this: mut<Ownership>, row: Call, operation: OperationId): void {
         const target = elementUse(row.target);
-        if (target === null || !target.operation.effect.elements.releases) return;
+        if (target === null || !target.use.releases) return;
         const type = this.records.evidence.element(target.type);
-        if (type !== null && this.fallible.type(type)) this.spillAt(operation);
+        if (type === null || !this.fallible.type(type)) return;
+        const reason = this.fallible.reasons.type(type);
+        this.spillAt(operation, reason);
     }
 
-    private spillAt(this: mut<Ownership>, operation: OperationId): void {
-        this.fallible.note(null, operation, this.records.recording.point);
+    private spillAt(this: mut<Ownership>, operation: OperationId, reason: uint32): void {
+        this.fallible.note(null, operation, this.records.recording.point, reason);
         this.records.spilled = this.records.span(operation);
         this.spilling = true;
     }
@@ -446,7 +441,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (result !== null && this.body.rows.slots.at(result).scope.same(scope)) this.complete(held, result, edge.operation);
         if (scope.same(rootScope())) {
             keepCaptures(this.records, this.body, held, edge);
-            this.escapes.leave(edge, this.records.recording.failedEnd, this.records.recording.closing, this.records.recording.point);
+            this.escapes.leave(edge, this.records.recording.failedEnd, this.records.recording.closing, this.records.recording.point, null);
         }
         let call = new Request(scope, edge, reports, this.records.recording.failedEnd);
         const own = this.standing.departing(this.records, held, call);
@@ -461,11 +456,13 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // Notes that a release can fail while no error is on its way.
     private spill(this: mut<Ownership>, scope: ScopeId, edge: Edge, releases: ListId): void {
         this.spilling = false;
-        if (!this.fallible.any || !this.fallible.list(this.records, releases)) return;
+        if (!this.fallible.any) return;
+        const reason = this.fallible.list(this.records, releases);
+        if (reason === 0) return;
         this.fallible.departure(scope, edge.operation);
         if (!edge.way.same(wayCompleted) && !edge.way.same(wayLeft) && !edge.way.same(wayClosed)) return;
-        this.fallible.note(scope, edge.operation, this.records.recording.point);
-        if (scope.same(rootScope())) this.escapes.leave(edge, true, this.records.recording.closing, this.records.recording.point);
+        this.fallible.note(scope, edge.operation, this.records.recording.point, reason);
+        if (scope.same(rootScope())) this.escapes.leave(edge, true, this.records.recording.closing, this.records.recording.point, reason);
         this.records.spilled = edge.way.same(wayCompleted)
             ? this.records.evidence.span(this.records.scopes.closing(this.body, scope)) : this.records.span(edge.operation);
         this.spilling = true;

@@ -1,12 +1,76 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { isBuiltin } from "node:module";
+import { basename, join } from "node:path";
 import test from "node:test";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
+import ts from "typescript";
+import { separateProject } from "./inventory.ts";
 import { kept, pin, unpack } from "../../bootstrap/archive.mjs";
+import { packageFiles } from "../../bootstrap/tar.mjs";
+
+// Include every kind of npm dependency, even when npm omits it on this host.
+function checkDependencies(manifest, expected, file) {
+    const fields = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies",
+        "bundleDependencies", "bundledDependencies", "overrides", "workspaces"];
+    const actual = Object.fromEntries(fields.filter(key => Object.hasOwn(manifest, key)).map(key => [key, manifest[key]]));
+    assert.deepEqual(actual, expected, file);
+}
+
+function manifests(cwd) {
+    return globSync("**/{package.json,package-lock.json,npm-shrinkwrap.json}", {
+        cwd, exclude: ["dist", "node_modules"],
+    }).filter(file => !separateProject(file)).sort();
+}
+
+test("only independent project roots leave the shared manifest inventory", async () => {
+    await mkdir(".temp", { recursive: true });
+    const root = await mkdtemp(".temp/manifests-");
+    const shared = ["libs-extra", "src/libs", "targets/jsx", "targets/new", "test/targets/js"];
+    for (const folder of [...shared, "libs/common", "targets/js", "targets/rust/test"]) {
+        await mkdir(join(root, folder), { recursive: true });
+        await writeFile(join(root, folder, "package.json"), "{}");
+    }
+    assert.deepEqual(manifests(root), shared.map(folder => join(folder, "package.json")));
+});
+
+test("the shared compiler, launcher and build tools account for every npm dependency", async () => {
+    const json = file => JSON.parse(readFileSync(file, "utf8"));
+    assert.deepEqual(manifests(process.cwd()), ["launcher/package.json", "package-lock.json", "package.json"]);
+    checkDependencies(json("launcher/package.json"), {}, "launcher");
+    assert.equal(pin.package, "@tsonic/javascript");
+    const archive = await readFile(process.env.TSONIC_BOOTSTRAP ?? kept);
+    const files = packageFiles(gunzipSync(archive, { maxOutputLength: pin.tarBytes }), pin.modules, pin.files);
+    checkDependencies(JSON.parse(files.get("package/package.json")), {}, pin.package);
+
+    const tools = { typescript: "6.0.3" };
+    const lock = json("package-lock.json");
+    assert.equal(lock.lockfileVersion, 3);
+    checkDependencies(json("package.json"), { devDependencies: tools }, "package.json");
+    checkDependencies(lock.packages[""], { devDependencies: tools }, "package-lock.json");
+    const paths = Object.keys(tools).map(name => "node_modules/" + name);
+    assert.deepEqual(Object.keys(lock.packages).sort(), ["", ...paths.sort()]);
+    for (const [name, version] of Object.entries(tools)) {
+        const entry = lock.packages["node_modules/" + name];
+        assert.equal(entry.dev, true, name);
+        assert.equal(entry.name ?? name, name);
+        assert.equal(entry.version, version, name);
+        assert.equal(entry.resolved, `https://registry.npmjs.org/${name}/-/${basename(name)}-${version}.tgz`);
+        checkDependencies(entry, {}, name);
+    }
+
+    // A hoisted package can resolve even when it is absent from this project's lock.
+    for (const file of globSync("{bootstrap,launcher,scripts}/**/*.{js,mjs,cjs,ts,mts,cts}")) {
+        const { importedFiles } = ts.preProcessFile(readFileSync(file, "utf8"), true, true);
+        for (const { fileName } of importedFiles) {
+            if (isBuiltin(fileName) || (/^\.\.?\//.test(fileName) && !fileName.split("/").includes("node_modules"))) continue;
+            assert.ok(file.startsWith("scripts/") && fileName === "typescript", file + " imports " + fileName);
+        }
+    }
+});
 
 test("a bootstrap failure never extracts files or changes the acquisition source", async t => {
     await mkdir(".temp", {recursive:true});

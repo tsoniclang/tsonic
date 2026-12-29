@@ -1,11 +1,13 @@
 // An invented target for the cases. It knows no platform: it takes the bytes of the frontend from the backend that runs it.
 import type { InputBytes } from "@platform/input";
-import { rowAt, rowCount } from "@platform/list";
+import { createList, rowAt, rowCount } from "@platform/list";
 import type { ModuleRow } from "@public/program";
+import { type Choice, select, Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { programModules } from "@index";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { shown } from "../package/sources";
 import { Output } from "../output/output";
 import { Answer, OmittedInput, OmittedType } from "../project/answer";
 import { Plan } from "../project/plan";
@@ -19,32 +21,40 @@ const library = "lib@1";
 export class Invented<Backend extends Target> implements Target {
     private readonly backend: Backend;
     private flag: boolean;
+    private suffix: string;
     private unavailable: boolean;
-    // Whether the output links to the native files of each package that has the module `native.ts`.
+    // Link each installation that supplied an explicitly imported file once.
+    private linked: Set<string>;
     private links: boolean;
     // The path of one more file, right or wrong.
     private more: string | null;
     // The path of a file that the target says it has read.
     private reads: string | null;
+    private requests: string[];
     // How often the target was asked for descriptions.
     private asked: uint32;
 
     constructor(backend: owned<Backend>) {
         this.backend = move(backend);
         this.flag = false;
+        this.suffix = ".native";
         this.unavailable = false;
         this.links = false;
+        this.linked = new Set<string>();
         this.more = null;
         this.reads = null;
+        this.requests = [];
         this.asked = 0;
     }
 
     name(): string { return "x"; }
     program(): string { return "tsonic-x 1.0.0"; }
-    ending(): string { return ".native"; }
+    sourceEnding(): string { return this.suffix; }
     input(content: owned<uint8[]>): InputBytes { return this.backend.input(move(content)); }
 
     configure(this: mut<Invented<Backend>>, own: mut<Fields>, plan: mut<Plan>): void {
+        const suffix = own.text("suffix");
+        if (suffix !== null) this.suffix = suffix.text;
         const unavailable = own.truth("unavailable");
         this.unavailable = unavailable !== null && unavailable.value;
         const flag = own.truth("flag");
@@ -55,6 +65,11 @@ export class Invented<Backend extends Target> implements Target {
         if (more !== null) this.more = more.text;
         const reads = own.text("reads");
         if (reads !== null) this.reads = reads.text;
+        for (const request of own.texts("archives")) this.requests.add(request.text);
+        const system = own.text("system");
+        if (system !== null) plan.system(system.text);
+        const wrapper = own.text("driver");
+        if (wrapper !== null) plan.driver(wrapper.text, "launch", "reports:driver", "startLoop");
         readExports(own, plan);
         const entry = own.text("entry");
         if (entry !== null) plan.entry(entry, "go");
@@ -75,11 +90,25 @@ export class Invented<Backend extends Target> implements Target {
     // The library `lib:math` has `twice`, `choose`, which is left out for a text, and `never`, which cannot be used.
     describe(this: mut<Invented<Backend>>, question: Question, answer: mut<Answer>): void {
         this.asked += 1;
-        if (this.unavailable) return answer.refuse("X03", "The platform x cannot describe this package.");
+        if (this.unavailable) {
+            const reason = question.library ? "The platform x cannot describe this source library."
+                : "The platform x cannot describe this package.";
+            return answer.refuse("X03", reason);
+        }
         let known = false;
         let row: uint32 = 0;
         for (const use of question.uses) {
-            if (use.specifier === "lib:math") {
+            const path = use.source;
+            if (path !== null) {
+                const name = readFileSync(path, "utf8").trim();
+                if (this.links) this.linked.add(use.instance);
+                const instance = `file@${use.instance}`;
+                const id = `${instance}/${use.specifier}`;
+                answer.module(instance, use.specifier, shown(path), name);
+                answer.item(id, name, name, `export declare function ${name}(): int32;`);
+                operation(answer, id);
+                answer.found(row, instance, use.specifier);
+            } else if (use.specifier === "lib:math") {
                 if (!known) math(answer);
                 known = true;
                 answer.found(row, library, "math");
@@ -89,6 +118,19 @@ export class Invented<Backend extends Target> implements Target {
     }
 
     emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
+        if (plan.drivers.count !== 0) {
+            const selected = select(program, createList<Choice>());
+            if (!is<Selection>(selected)) {
+                output.fail(selected.reason);
+                return;
+            }
+            output.text("driver.txt", selected.driver.start === null ? "unused" : "selected");
+        }
+        for (const request of this.requests) {
+            const parts = request.split(" ");
+            const file = output.archive(parts[0], parts[1], parts[2], parts[3]);
+            if (file === null) return;
+        }
         const rows = programModules(program);
         let lines: string[] = [];
         for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
@@ -100,12 +142,8 @@ export class Invented<Backend extends Target> implements Target {
                 return;
             }
             if (row.module === "refused.ts") output.refuseAt(row.instance, row.module, 7, "X01", "The platform x cannot build this.");
-            if (row.module === "native.ts") {
-                const native = plan.native(row.instance, row.module) ?? "";
-                if (this.links) output.link(`native/${row.instance}`, row.instance);
-                if (!existsSync(native)) output.refuseAt(row.instance, row.module, 0, "X02", "The native file is missing.");
-            }
         }
+        for (const instance of this.linked) output.link(`native/${instance}`, instance);
         for (const entry of plan.entries) lines.add(`entry ${entry.module} ${entry.name}`);
         lines.add(`flag ${this.flag}`);
         lines.add(`asked ${this.asked}`);
@@ -169,4 +207,6 @@ function math(answer: mut<Answer>): void {
     pair.add(inputOf(null, "function"));
     answer.omitCall("pick.pair", null, "pick", pair, "A function cannot pick.");
     answer.omit("never", null, "never", "It has no form in Tsonic.");
+    answer.type("NativeThing", "NativeThing", "NativeThing", "export declare class NativeThing implements ImplicitlyCopyable");
+    answer.fact("NativeThing", "whole", 0, "category", "handle");
 }

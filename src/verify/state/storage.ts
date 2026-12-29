@@ -43,6 +43,7 @@ export class Storage {
     private slots: Uint32Vector;
     // The names of shared fields.
     private names: TextIndex;
+    private jobs: RegionId | null;
     // An explicit comparison may observe a prefix of a recursive path.
     private readonly tested: uint32;
 
@@ -70,6 +71,7 @@ export class Storage {
             if (count > tested) tested = count;
         }
         this.tested = tested;
+        this.jobs = null;
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
             this.plain.append(slot.content.owned() && evidence.loanCount(slot.type) === 0 ? 1 : 0);
@@ -103,6 +105,19 @@ export class Storage {
         return this.refer(region, slot.type);
     }
 
+    // One cell in the group holds the union of the job loans on this path.
+    // It belongs to the body, outside all loop and branch scopes. It is
+    // distinct from the receiver loan and cannot be read through the token.
+    joined(this: mut<Storage>, token: SlotId): RegionId {
+        if (this.jobs !== null) return this.jobs;
+        const root = this.slot(token);
+        const cell = this.regions.field(root, 0);
+        this.jobs = cell;
+        return this.keep(cell, null, 0, false);
+    }
+
+    untilJoin(cell: RegionId): boolean { return this.jobs !== null && cell.same(this.jobs); }
+
     // The region holds a loan of a value of this type.
     private refer(this: mut<Storage>, region: RegionId, type: TypeId): RegionId {
         this.lent.replace(region.position, type.position + 1);
@@ -130,7 +145,7 @@ export class Storage {
 
     private typeAt(position: uint32): TypeId { return new Id<TypeRow>(position); }
 
-    // Whether the place is in an object with identity, in shared storage or behind a guard.
+    // Whether the place is in an object with identity or in shared storage.
     stays(region: RegionId): boolean { return this.lasting.at(region.position) !== 0; }
 
     // The same for what is in the region. Its type is the one that has the step, if that is known.
@@ -183,16 +198,6 @@ export class Storage {
         const inner = this.regions.inner(base, type === null ? 0 : type.position + 1);
         const lasting = this.stays(base) || placing === null || placing.lasts;
         return this.keep(inner, type, 0, lasting);
-    }
-
-    // A Shared or guard payload is a real field even when the handle
-    // exposes no declared fields. An imprecise base keeps its holder.
-    payload(this: mut<Storage>, region: RegionId, type: TypeId): RegionId {
-        if (this.loose(region)) return this.inner(region, type);
-        const holder: uint32 = this.exact(region) ? 0 : this.inside(region, false);
-        const lasting = this.staysIn(region, this.typeOf(region));
-        const field = this.regions.field(region, 0);
-        return this.keep(field, type, holder, lasting);
     }
 
     // `owned` is false if the field is a loan of a value of this type.
@@ -302,6 +307,22 @@ export class Storage {
         return holder === 0 ? null : new Id<Region>(holder - 1);
     }
 
+    // The promise applies to the whole field and every part stored in it.
+    // A dereference leaves the field and refers to separate storage.
+    noSource(region: RegionId): boolean {
+        let current = region;
+        while (true) {
+            const row = this.regions.at(current);
+            const parent = row.parent;
+            if (parent === null || row.refers()) return false;
+            if (row.field()) {
+                const type = row.member === 0 ? this.typeOf(parent) : this.typeAt(row.member - 1);
+                if (type !== null && row.label < this.evidence.fieldCount(type) && this.evidence.noSource(type, row.label)) return true;
+            }
+            current = parent;
+        }
+    }
+
     // Whether a loan that the caller has put into the cell allows a change.
     lends(cell: RegionId): boolean {
         const row = this.regions.at(cell);
@@ -318,6 +339,7 @@ export class Storage {
 
     // Whether only an instance knows the loans that the caller has put into the cell.
     unsaid(cell: RegionId): boolean {
+        if (this.untilJoin(cell)) return true;
         const type = this.typeOf(cell);
         return type !== null && this.evidence.openLoans(type);
     }

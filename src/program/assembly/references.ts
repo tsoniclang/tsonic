@@ -1,16 +1,17 @@
+import { widthOf } from "../../types/domains/numbers.js";
+import { scalarValue } from "../../types/domains/value.js";
 import { Id } from "../../base/identity/id.js";
 import { fits } from "../../base/order/range.js";
 import type { Body } from "../../core/bodies/body.js";
 import type { ClosureBuild } from "../../core/operations/build.js";
-import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant,
-    PatternConstant, ScalarConstant, storedType, TextConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, ScalarConstant, storedType,
+    TextConstant } from "../../core/storage/constant.js";
 import type { InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
 import type { ClassLayout, Field, InterfaceLayout } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
-import { kindAbsence, kindArray, kindBoolean, kindCallable, kindIndex, kindList, kindRegExp, kindString, kindUInt32, kindUnion,
-    numeric } from "../../types/domains/domains.js";
+import { kindChar, kindAbsence, kindArray, kindBoolean, kindCallable, kindList, kindString, kindUnion, numeric } from "../../types/domains/domains.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
 import { activeType } from "../types/type-contents.js";
@@ -56,6 +57,7 @@ export function validClosure(program: Program, owner: InstanceId, body: Body, op
     if (op.body.position >= program.closures()) return false;
     const closure = program.closure(op.body);
     const inner: borrow<Body> = closure.code.body;
+    if (!closure.type.same(body.slot(op.result).type)) return false;
     if (!closure.owner.same(owner) || !matchesCallable(program, body.slot(op.result).type, closure.signature)) return false;
     if (op.captures.count !== inner.captures.count) return false;
     for (let i: uint32 = 0; i < op.captures.count; i += 1) {
@@ -100,14 +102,16 @@ export function validConstant(program: Program, value: Constant, id: ConstantId)
     if (type === null || type.position >= program.types.count()) return false;
     const kind = program.types.kind(type);
     if (is<ScalarConstant>(value)) {
-        if (kind.same(kindIndex)) {
-            const size = program.types.size(program.types.extent(type));
-            return size !== null && value.value.kind.same(kindUInt32) && value.value.bits.high === 0 && value.value.bits.low < size;
+        const domain = numeric(kind);
+        const width: uint32 = domain === null ? (kind.same(kindBoolean) ? 1 : 32) : widthOf(domain);
+        if (!value.value.bits.fits(width)) return false;
+        if (kind.same(kindChar)) {
+            const bits = value.value.bits;
+            return value.value.kind.same(kindChar) && scalarValue(bits.word3);
         }
         return (kind.same(kindBoolean) || numeric(kind) !== null) && kind.same(value.value.kind);
     }
     if (is<AbsentConstant>(value)) return kind.same(kindAbsence);
-    if (is<PatternConstant>(value)) return kind.same(kindRegExp);
     if (is<AggregateConstant>(value)) return validAggregate(program, value, id);
     if (is<FilledConstant>(value)) return kind.same(kindArray);
     if (!is<CallableConstant>(value)) return false;
@@ -132,6 +136,10 @@ export function validDeclarations(program: Program): boolean {
     for (let i: uint32 = 0; i < program.rows.classes.count(); i += 1) {
         const row = program.rows.classes.at(new Id<ClassLayout>(i));
         if (!program.validOrigin(row.origin) || row.type.position >= program.types.count()) return false;
+        if (row.form.category !== null) {
+            const end = program.rows.cleanup(row.type);
+            if (end !== null && end.hook !== null) return false;
+        }
     }
     for (let i: uint32 = 0; i < program.rows.interfaces.count(); i += 1) {
         const row = program.rows.interfaces.at(new Id<InterfaceLayout>(i));

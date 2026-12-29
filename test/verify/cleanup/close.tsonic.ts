@@ -1,7 +1,7 @@
 import { Id } from "../../../src/base/identity/id.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import { PairIndex } from "../../../src/base/identity/pair-index.js";
-import { type Action, Always, Lose, RunEnd, Select, type Frame, FailedEnd, Finalizer, Handler, Closer, Possible, type Start } from "../../../src/core/bodies/release.js";
+import { type Action, Always, type Flag, Install, Lose, RunEnd, Select, type Frame, FailedEnd, Finalizer, Handler, Closer, Possible, ResumeWaiting, type Start } from "../../../src/core/bodies/release.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { ClosingBody, Raising, Returning, Value } from "../../../src/core/bodies/ways.js";
@@ -168,4 +168,69 @@ export function nestedFailure(program: Program, expected: uint32): string {
         if (is<Closer>(saved.to) && is<ClosingBody>(why) && why.error !== null && restored === null) return "closer";
     }
     return "missing";
+}
+
+// A throw from the inner finalizer displaces a return. The outer
+// finalizer then resumes the throw, including the fallible iterator end.
+export function resumedFailure(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const answer = code.answer(new Id<Start>(i));
+        if (!is<Possible>(answer)) continue;
+        const to = code.route(answer.route).to;
+        if (!is<ResumeWaiting>(to)) continue;
+        const pending = code.waiting(to.waiting);
+        if (!is<Raising>(pending.reason)) continue;
+        const restored = code.arrival(answer.route);
+        if (restored.waiting !== null || restored.closing !== null) return false;
+        const end = code.route(pending.resume).first;
+        if (end === null || !is<Possible>(code.action(end).failure)) continue;
+        for (let j: uint32 = 0; j < code.startCount(); j += 1) {
+            const start = code.start(new Id<Start>(j));
+            const site = start.site;
+            if (is<FailedEnd>(site) && site.action.same(end)) return start.waiting === null && start.closing === null;
+        }
+    }
+    return false;
+}
+
+// The iterator fails before the root is crossed. The earlier local has
+// one ordinary end there, followed by loss of the undelivered result.
+export function orderedLoss(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
+        const start = new Id<Start>(i);
+        if (!is<FailedEnd>(code.start(start).site)) continue;
+        const answer = code.answer(start);
+        if (!is<Possible>(answer)) continue;
+        const first = code.route(answer.route).first;
+        if (first === null) continue;
+        const end = code.action(first);
+        if (end.scope.position !== 0 || !is<RunEnd>(end.work) || end.then === null) continue;
+        const last = code.action(end.then);
+        if (last.scope.position !== 0 || last.then !== null) continue;
+        const work = last.work;
+        if (is<Lose>(work)) return true;
+        if (is<Select>(work) && work.yes !== null && is<Lose>(code.action(work.yes).work)) return true;
+    }
+    return false;
+}
+
+// One presence bit, set both when the aggregate arrives and when its
+// innermost field is replaced. The intervening conditional move clears it.
+export function nestedInstall(program: Program): boolean {
+    const code: borrow<Verified> = program.instance(program.entry(0).instance).code;
+    if (code.flagCount() !== 1) return false;
+    const flag = code.flag(new Id<Flag>(0));
+    if (flag.start) return false;
+    let installs: uint32 = 0;
+    let moves: uint32 = 0;
+    for (let i: uint32 = 0; i < flag.changes.count; i += 1) {
+        const change = code.change(code.at(flag.changes, i));
+        const at = change.at;
+        if (is<Id<Start>>(at)) {
+            if (!change.value) moves += 1;
+        } else if (is<Install>(code.action(at).work) && change.value) installs += 1;
+    }
+    return installs === 2 && moves === 1;
 }

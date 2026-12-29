@@ -132,6 +132,8 @@ export function chosen(): string { return describe(new Meter()); }
 A claim can also name a [static argument](values.md) or a [type constructor](type-constructors.md) directly. The compiler never has to invert a calculation to find them.
 
 ```ts {file="size.ts" call='sides()' gives='3'}
+import { comptime } from "lang:comptime";
+
 interface Sized<N extends comptime<uint32>> { name(): string; }
 
 class Triangle implements Sized<3> {
@@ -150,6 +152,8 @@ export function sides(): uint32 { return count(new Triangle()); }
 Here the claim names `Box` directly. It gives `F` without asking the compiler to work backwards from a field of type `Box<int32>`.
 
 ```ts {file="maker.ts" call='label()' gives='"box"'}
+import { typefn } from "lang:comptime";
+
 type Box<T> = { item: T };
 interface Maker<F extends typefn<1>> { name(): string; }
 

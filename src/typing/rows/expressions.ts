@@ -1,4 +1,4 @@
-import type { PatternText } from "../../patterns/pattern.js";
+import type { OrderChoice } from "../../types/builtins/orders.js";
 import type { Id } from "../../base/identity/id.js";
 import type { RegionId } from "../../flow/regions.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -48,6 +48,11 @@ export class Required implements ImplicitlyCopyable {
         this.operand = operand;
         this.made = made;
     }
+}
+
+export class IdentityRead implements ImplicitlyCopyable {
+    readonly subject: TypeId;
+    constructor(subject: TypeId) { this.subject = subject; }
 }
 
 export class StaticRead implements ImplicitlyCopyable {
@@ -147,7 +152,10 @@ export class RecordPart implements ImplicitlyCopyable {
     readonly place: uint32 | null;
     readonly type: TypeId;
 
-    constructor(value: ExpressionId, place: uint32 | null, type: TypeId) {
+    readonly access: PassingMode;
+
+    constructor(value: ExpressionId, place: uint32 | null, type: TypeId, access: PassingMode) {
+        this.access = access;
         this.value = value;
         this.place = place;
         this.type = type;
@@ -181,31 +189,6 @@ export class RecordSource implements ImplicitlyCopyable {
         this.first = first;
         this.count = count;
         this.leaves = leaves;
-    }
-}
-
-// A field of a source, and the field of the record that it becomes, if it is taken.
-export class SourceField implements ImplicitlyCopyable {
-    readonly type: TypeId;
-    readonly place: uint32 | null;
-    readonly to: TypeId;
-
-    constructor(type: TypeId, place: uint32 | null, to: TypeId) {
-        this.type = type;
-        this.place = place;
-        this.to = to;
-    }
-}
-
-export class IndexFrom implements ImplicitlyCopyable {
-    readonly conversion: Conversion;
-    readonly extent: TypeId;
-    readonly finite: TypeId;
-
-    constructor(conversion: Conversion, extent: TypeId, finite: TypeId) {
-        this.conversion = conversion;
-        this.extent = extent;
-        this.finite = finite;
     }
 }
 
@@ -442,12 +425,10 @@ export class OpenCalculation implements ImplicitlyCopyable {
 export class UnaryCalculation implements ImplicitlyCopyable {
     readonly operation: NumericOperation;
     readonly operand: ExpressionId;
-    readonly fails: boolean;
 
-    constructor(operation: NumericOperation, operand: ExpressionId, fails: boolean) {
+    constructor(operation: NumericOperation, operand: ExpressionId) {
         this.operation = operation;
         this.operand = operand;
-        this.fails = fails;
     }
 }
 
@@ -532,13 +513,14 @@ export class Arrival implements ImplicitlyCopyable {
     }
 }
 
-// `type` is what the operation works on, for example `Shared<Item>`. A receiver is the first input.
+// `type` is what the operation works on, for example `Item[]`. A receiver is the first input.
 export class ResourceCall implements ImplicitlyCopyable {
     readonly operation: BuiltIn;
     readonly type: TypeId;
     readonly first: uint32;
     readonly count: uint32;
     readonly input: Arrival | null;
+    orders: OrderChoice | null;
 
     constructor(operation: BuiltIn, type: TypeId, first: uint32, count: uint32, input: Arrival | null) {
         this.operation = operation;
@@ -546,17 +528,7 @@ export class ResourceCall implements ImplicitlyCopyable {
         this.first = first;
         this.count = count;
         this.input = input;
-    }
-}
-
-// The value inside of a `Shared` or of what a guard protects.
-export class Payload implements ImplicitlyCopyable {
-    readonly base: ExpressionId;
-    readonly rights: Rights;
-
-    constructor(base: ExpressionId, rights: Rights) {
-        this.base = base;
-        this.rights = rights;
+        this.orders = null;
     }
 }
 
@@ -567,18 +539,22 @@ export class Awaiting implements ImplicitlyCopyable {
 }
 
 export class ErrorValue implements ImplicitlyCopyable {
-    readonly text: ExpressionId;
+    readonly source: ExpressionId;
+    readonly native: boolean;
 
-    constructor(text: ExpressionId) { this.text = text; }
+    constructor(source: ExpressionId, native: boolean) {
+        this.source = source;
+        this.native = native;
+    }
 }
 
 export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | OpenNumber | string | PatternText | StaticRead | Required | ModuleRead | QuotedRead | Read | Building | Projection | DefaultObject | Transfer
-    | Element | ArrayValue | ListValue | ListSource | RecordValue | RecordSource | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
-    | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
+export type Meaning = Scalar | OpenNumber | string | IdentityRead | StaticRead | Required | ModuleRead | QuotedRead | Read | Building | Projection | DefaultObject | Transfer
+    | Element | ArrayValue | ListValue | ListSource | RecordValue | RecordSource | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
+    | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {
     readonly node: NodeId;

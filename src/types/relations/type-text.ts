@@ -4,8 +4,8 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../platform/list.js";
 import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
-import { kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindNominal, kindStaticValue,
-    kindString, kindRecord, kindUnion, kindVariable, kindVoid, kindEntry } from "../domains/domains.js";
+import { kindChar, kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindNominal, kindStaticValue,
+    kindString, kindRecord, kindUnion, kindVariable, kindVoid } from "../domains/domains.js";
 import type { Types } from "../formation/formation.js";
 import { whole } from "../domains/integers.js";
 import { typeName } from "../rows/type-names.js";
@@ -134,7 +134,10 @@ export class TypeWriter<S extends TypeSource> {
             if (position !== 0) this.text(", ");
             this.text(source.types().fieldName(type, position));
             this.text(": ");
+            const access = source.types().fieldAccess(type, position);
+            if (!access.owned()) this.text(access.mutable() ? "mut<" : "borrow<");
             this.type(source, source.types().argument(type, position));
+            if (!access.owned()) this.text(">");
         }
         this.text(" }");
     }
@@ -155,7 +158,7 @@ export class TypeWriter<S extends TypeSource> {
         let element = type;
         while (types.kind(element).same(kindArray) || types.kind(element).same(kindList)) element = types.argument(element, 0);
         const kind = types.kind(element);
-        const grouped = kind.same(kindCallable) || kind.same(kindUnion);
+        const grouped = kind.same(kindCallable) || kind.same(kindUnion) || types.at(element).contract !== null;
         if (grouped) this.text("(");
         this.type(source, element);
         if (grouped) this.text(")");
@@ -174,6 +177,18 @@ export class TypeWriter<S extends TypeSource> {
             return;
         }
         this.left -= 1;
+        const contract = source.types().at(type).contract;
+        if (contract !== null) {
+            const callable = source.types().kind(contract.base).same(kindCallable);
+            if (contract.once) this.text("once<");
+            else if (callable) this.text("(");
+            this.type(source, contract.base);
+            if (contract.once) this.text(">");
+            else if (callable) this.text(")");
+            if (contract.sends) this.text(" & Send");
+            if (contract.shares) this.text(" & Sync");
+            return;
+        }
         const shape = source.types().at(type).shape;
         if (is<ConstructorType>(shape)) {
             this.text(source.nameOf(shape.declaration));
@@ -199,10 +214,10 @@ export class TypeWriter<S extends TypeSource> {
         }
         else if (kind.same(kindStaticValue)) this.value(source.types().staticValue(type));
         else if (kind.same(kindBoolean)) this.text("boolean");
+        else if (kind.same(kindChar)) this.text("char");
         else if (kind.same(kindString)) this.text("string");
         else if (kind.same(kindAbsence)) this.text("null");
         else if (kind.same(kindNever)) this.text("never");
-        else if (kind.same(kindEntry)) this.text("entry");
         else if (kind.same(kindVoid)) this.text("void");
         else if (kind.same(kindVariable)) this.text(source.nameOfParameter(source.types().variable(type)));
         else this.text(typeName(kind));

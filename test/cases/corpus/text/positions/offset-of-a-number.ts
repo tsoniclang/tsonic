@@ -1,1 +1,0 @@
-export function run(x: string): uint32 { return x.offset16(1); }

@@ -1,14 +1,19 @@
+import type { Driver, EntryPoints } from "./driver.js";
+import { PackedStorage, type AddressDemand } from "./packed.js";
+import type { PackedPlacement } from "../../core/storage/packed.js";
+import type { ThreadPromise } from "../../types/formation/bounds.js";
 import { Attributes } from "./attributes.js";
 import { Kernels } from "./kernels.js";
 import { Arena } from "../../base/identity/arena.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
+import { kindNominal } from "../../types/domains/domains.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
 import { Table } from "../../base/identity/table.js";
 import type { ChangedElement, Constant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { Closure, Instance } from "../../core/bodies/function.js";
-import { type ClassLayout, type Cleanup, type CleanupPart, type EndKind, type Field, type InterfaceLayout, laidOut, NoEnd, Storage, type RecordLayout, type Requirement } from "../../core/storage/layout.js";
+import { type ClassForm, type ClassLayout, type Cleanup, type CleanupPart, type EndKind, type Field, type InterfaceLayout, laidOut, NoEnd, Storage, type RecordLayout, type Requirement } from "../../core/storage/layout.js";
 import type { Run } from "../../core/storage/run.js";
 import type { Input } from "../../core/storage/signature.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
@@ -23,11 +28,13 @@ import type { ModuleId, ModuleKey } from "../../source/project.js";
 import type { Node } from "../../syntax/nodes/node.js";
 import { Descriptions } from "../../types/rows/described.js";
 import type { Types } from "../../types/formation/formation.js";
-import { explicitCopy, offersCopy } from "../../types/relations/relations.js";
+import { explicitCopy, implicitCopy, offersCopy } from "../../types/relations/relations.js";
 import { type Entry, type ExportedAlias, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
 export class ProgramRows {
+    plainJob: InstanceId | null;
+    freshJob: InstanceId | null;
     // The 0.2 bootstrap requires a place in the receiver for a missing row.
     private readonly absent: null;
     modules: Table<ModuleKey, Module>;
@@ -52,6 +59,8 @@ export class ProgramRows {
     descriptions: Descriptions;
     // What the `ast` parameters of its instances stand for.
     private roots: PairIndex;
+    private forms: Arena<ClassForm>;
+    private formOf: PairIndex;
     private classOf: PairIndex;
     private recordOf: PairIndex;
     private interfaceOf: PairIndex;
@@ -66,6 +75,8 @@ export class ProgramRows {
     private declarations: List<Origin | null>;
 
     constructor() {
+        this.plainJob = null;
+        this.freshJob = null;
         this.absent = null;
         this.modules = new Table<ModuleKey, Module>();
         this.instances = new Table<InstanceKey, Instance>();
@@ -88,6 +99,8 @@ export class ProgramRows {
         this.pool = new Pool();
         this.descriptions = new Descriptions();
         this.roots = new PairIndex();
+        this.forms = new Arena<ClassForm>();
+        this.formOf = new PairIndex();
         this.classOf = new PairIndex();
         this.recordOf = new PairIndex();
         this.interfaceOf = new PairIndex();
@@ -101,6 +114,15 @@ export class ProgramRows {
 
     addLibraryRoot(this: mut<ProgramRows>, id: ModuleId): void { this.roots.insert(id.position, 0, 0); }
     libraryRoot(id: ModuleId): boolean { return this.roots.lookup(id.position, 0) !== null; }
+
+    classDeclaration(owner: DeclarationId): ClassForm | null {
+        const position = this.formOf.lookup(owner.position, 0);
+        return position === null ? null : this.forms.at(new Id<ClassForm>(position));
+    }
+
+    addForm(this: mut<ProgramRows>, owner: DeclarationId, form: ClassForm): void {
+        this.formOf.insert(owner.position, 0, this.forms.add(form).position);
+    }
 
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
         this.classOf.insert(layout.type.position, 0, this.classes.add(layout).position);
@@ -226,6 +248,7 @@ export class ProgramRows {
 export class Program {
     kernels: Kernels;
     attributes: Attributes;
+    placements: PackedStorage;
     readonly types: Types;
     readonly rows: ProgramRows;
     private readonly sites: Table<Node, Site>;
@@ -233,17 +256,26 @@ export class Program {
     private readonly lines: List<Lines>;
     // The function that runs, or null for a library.
     readonly main: InstanceId | null;
+    readonly driverRoots: Driver;
 
     constructor(types: owned<Types>, rows: owned<ProgramRows>, sites: owned<Table<Node, Site>>, lines: owned<List<Lines>>,
-        main: InstanceId | null) {
+        entry: EntryPoints) {
         this.kernels = new Kernels();
         this.attributes = new Attributes();
+        this.placements = new PackedStorage();
         this.types = move(types);
         this.rows = move(rows);
         this.sites = move(sites);
         this.lines = move(lines);
-        this.main = main;
+        this.main = entry.main;
+        this.driverRoots = entry.driver;
     }
+
+    packed(type: TypeId): borrow<PackedPlacement | null, this> {
+        return this.placements.packed(type);
+    }
+    addressCount(body: uint32): uint32 { return this.placements.addressCount(body); }
+    address(body: uint32, index: uint32): AddressDemand { return this.placements.address(body, index); }
 
     at<T>(run: Run<T>, position: uint32): Id<T> { return this.rows.pool.at(run, position); }
     entry(position: uint32): Entry { return this.rows.entries.at(new Id<Entry>(position)); }
@@ -271,6 +303,11 @@ export class Program {
     deliveries(): uint32 { return this.rows.deliveries.count(); }
     externals(): uint32 { return this.rows.externals.count(); }
 
+    classForm(type: TypeId): ClassForm | null {
+        if (!this.types.kind(type).same(kindNominal)) return null;
+        return this.rows.classDeclaration(this.types.nominalOwner(type));
+    }
+
     classLayout(type: TypeId): borrow<ClassLayout | null, this> { return this.rows.classLayout(type); }
     recordLayout(type: TypeId): borrow<RecordLayout | null, this> { return this.rows.recordLayout(type); }
     interfaceLayout(type: TypeId): borrow<InterfaceLayout | null, this> { return this.rows.interfaceLayout(type); }
@@ -278,10 +315,29 @@ export class Program {
     requirementAt(type: TypeId, position: uint32): Id<Requirement> { return this.rows.requirementAt(type, position); }
     name(id: DeclarationId): borrow<string, this> { return this.rows.nameOfDeclaration(id); }
 
+    threadBound(type: TypeId): boolean {
+        return this.types.kind(type).same(kindNominal) && this.types.bounds.threadBoundClass(this.types.nominalOwner(type));
+    }
+
+    callableOnce(type: TypeId): boolean { return this.types.callableOnce(type); }
+
+    threadQualified(type: TypeId, capability: ThreadCapability): boolean { return this.types.threadQualified(type, capability); }
+
+    threadPromise(type: TypeId, capability: ThreadCapability): borrow<ThreadPromise | null, this> {
+        const owner = this.types.kind(type).same(kindNominal) ? this.types.nominalOwner(type) : null;
+        return this.types.bounds.promise(owner, capability);
+    }
+
     sendable(type: TypeId): boolean { return this.rows.requested(type, sendable); }
     shareable(type: TypeId): boolean { return this.rows.requested(type, shareable); }
 
-    // Whether `copy(x)` is allowed for a value of this closed type.
+    // Only an implicit copy can duplicate the representation without calling a body.
+    implicit(type: TypeId): boolean {
+        if (laidOut(this.types.kind(type))) return this.rows.implicit(type);
+        return offersCopy(this.types, type, implicitCopy);
+    }
+
+    // Whether an explicit copy is allowed for a value of this closed type.
     copies(type: TypeId): boolean {
         if (laidOut(this.types.kind(type))) return this.rows.layoutCopies(type);
         return offersCopy(this.types, type, explicitCopy);

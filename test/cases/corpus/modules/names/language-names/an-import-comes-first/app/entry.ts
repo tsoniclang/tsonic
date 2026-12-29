@@ -1,2 +1,2 @@
-import { copy } from "./own.js";
-export function run(): int32 { return copy(); }
+import { clone } from "./own.js";
+export function run(): int32 { return clone(); }

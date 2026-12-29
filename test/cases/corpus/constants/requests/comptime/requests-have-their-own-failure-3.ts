@@ -1,1 +1,0 @@
-const bad=comptime(checked(int8(127)+1));export function main(): void {}

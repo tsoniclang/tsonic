@@ -98,7 +98,7 @@ function operationHandlers(client, draft, known, body, block) {
         test: row => { writePlace(client, draft, known, row.from); client.tests(draft, row.to); },
         begin: row => client.begin(draft, row.to),
         complete: row => client.complete(draft, row.to),
-        sum: row => client.sum(draft, row.to, row.left, row.right, row.checked ?? false),
+        arithmetic: row => client.arithmetic(draft, row.to, row.left, row.right, row.divide ?? false),
         call: row => { passInputs(client, draft, row.inputs); client.callInstance(draft, row.to ?? null, row.instance); },
         value: row => { passInputs(client, draft, row.inputs); client.callValue(draft, row.to ?? null, row.callee, row.known ?? null); },
         // Each capture is the slot with its value and the place where that came from.
@@ -119,8 +119,6 @@ function operationHandlers(client, draft, known, body, block) {
             client.protect(draft, first, handler, last);
         },
         outside: row => { passInputs(client, draft, row.inputs); client.callExternal(draft, row.to ?? null, row.external); },
-        lock: row => { passInputs(client, draft, row.inputs); client.callBuiltIn(draft, row.to, true); },
-        share: row => { passInputs(client, draft, row.inputs); client.callBuiltIn(draft, row.to, false); },
         unpack: row => { for (const part of row.parts) client.part(draft, part); client.unpack(draft, row.from); },
         divide: row => {
             for (const [position, slot] of row.named) client.named(draft, position, slot);
@@ -208,7 +206,7 @@ function value(ctx, into, view, type) {
     const from = known.length === 0 ? null : ctx.pick(known);
     if (type === 0 && ctx.chance(40)) into.push({ kind: "set", to });
     else if (type === 0 && from !== null && ctx.chance(60)) into.push({ kind: "copy", to, from });
-    else if (type === 0 && ctx.chance(30)) into.push({ kind: "sum", to, left: value(ctx, into, view, 0), right: value(ctx, into, view, 0), checked: ctx.chance(50) });
+    else if (type === 0 && ctx.chance(30)) into.push({ kind: "arithmetic", to, left: value(ctx, into, view, 0), right: value(ctx, into, view, 0), divide: ctx.chance(50) });
     else if (from !== null && movable(ctx, from) && ctx.chance(45)) into.push({ kind: "move", to, from });
     else if (ctx.chance(12) && view.depth > 0) {
         const inside = { ...view, depth: view.depth - 1 };

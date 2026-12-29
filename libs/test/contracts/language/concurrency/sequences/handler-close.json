@@ -1,0 +1,130 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "closing a sequence skips a handler and runs the remaining finalizers and releases in order",
+      "cases": [
+        {
+          "name": "close-and-throw-yield-first",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false,
+                false
+              ],
+              "gives": 13,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                false
+              ],
+              "gives": 123,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false,
+                true
+              ],
+              "gives": 13,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "close-and-throw-failure-first",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                false,
+                false
+              ],
+              "gives": 13,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                true,
+                false
+              ],
+              "gives": 123,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                false,
+                true
+              ],
+              "gives": 13,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a sequence owns the input before entry and releases the handler owner on every path after entry",
+      "cases": [
+        {
+          "name": "close-in-catch-with-owner",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 3,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 13,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 413,
+              "evaluation": "CONST03"
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 4153,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

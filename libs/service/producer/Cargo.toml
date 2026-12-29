@@ -1,0 +1,13 @@
+[package]
+name = "tsonic_host"
+version = "0.3.0"
+edition = "2024"
+
+[lib]
+path = "out/rust/lib.rs"
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+libc = "0.2"
+tsonic_runtime = { path = "node_modules/@tsonic/rust/runtime" }
+platform_rust = { path = "node_modules/@tsonic/platform-rust" }

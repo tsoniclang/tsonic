@@ -4,7 +4,7 @@
     "cases": [
       { "name": "any-number-of-elements", "library": true, "accepted": ["run"] },
       { "name": "an-argument-and-a-field-of-a-new-object", "library": true, "accepted": ["run"] },
-      { "name": "without-a-place-it-is-an-array", "library": true, "refused": [{ "code": "FIELD04", "at": "add", "start": 48, "end": 51 }] },
+      { "name": "without-a-place-it-is-an-array", "library": true, "refused": [{ "code": "FIELD04", "at": "push", "start": 48, "end": 52 }] },
       { "name": "a-list-or-null", "library": true, "accepted": ["run"] },
       { "name": "an-array-or-a-list-is-an-array", "library": true, "accepted": ["run"] },
       {
@@ -13,7 +13,7 @@
       },
       {
         "name": "a-value-is-moved-in", "library": true,
-        "refused": [{ "code": "BODY04", "at": "b", "start": 153, "end": 154, "related": [{ "at": "b: owned<Item>", "start": 99, "end": 113 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }]
+        "refused": [{ "code": "BODY04", "at": "b", "start": 153, "end": 154, "related": [{ "at": "b: owned<Item>", "start": 99, "end": 113 }], "expected": "Copy", "actual": "Nominal" }]
       },
       {
         "name": "there-is-no-new", "library": true,

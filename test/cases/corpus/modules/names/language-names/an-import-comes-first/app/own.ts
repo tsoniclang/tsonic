@@ -1,2 +1,2 @@
-import { copy } from "./last.js";
-export { copy };
+import { clone } from "./last.js";
+export { clone };

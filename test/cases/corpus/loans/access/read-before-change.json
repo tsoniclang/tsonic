@@ -9,7 +9,6 @@
       { "name": "array-replace-and-read", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 37 }] },
       { "name": "list-replace-and-read", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 37 }] },
       { "name": "slice-replace-and-read", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 37 }] },
-      { "name": "map-replace-and-read", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 37 }] },
       { "name": "constant-replace", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 27 }] },
       { "name": "ordinary-replacement-of-two-owners", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 35 }] }
     ]

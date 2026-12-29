@@ -2,13 +2,13 @@ import { Id } from "../../base/identity/id.js";
 import { Call } from "../../core/operations/call.js";
 import { Write } from "../../core/operations/transfer.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import { Slot, type SlotId } from "../../core/storage/slot.js";
+import { CaptureSlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { issueACCESS03, issueLOAN02 } from "../../diagnostics/codes.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
-import { rowAt, rowCount } from "../../platform/list.js";
+import { rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { calleeOf, inputOf } from "../effects/course.js";
-import { filledAt, spanOf } from "../obligations/blame.js";
+import { declared, filledAt, spanOf } from "../obligations/blame.js";
 import { returnOf } from "../state/returns.js";
 import type { Evidence } from "../state/evidence.js";
 import type { Ledger } from "../places/access.js";
@@ -18,6 +18,29 @@ import { basis } from "../places/overlap.js";
 import type { Entry, Reach } from "../state/entries.js";
 import { Cells } from "../state/inside.js";
 import type { Lending, SupportId } from "../state/supports.js";
+
+// A successful launch keeps its job loans even if a subsequent operation
+// fails. Only the captured environment survives local cleanup until join.
+export function launched(ledger: mut<Ledger>, held: mut<Lending>, loans: List<SupportId>, operation: OperationId): Misuse | null {
+    if (rowCount(loans) === 0 || ledger.body.inputs.count !== 1) return null;
+    const token = ledger.body.rows.pool.at(ledger.body.inputs, 0);
+    const cell = ledger.storage.joined(token);
+    let all = ledger.supportOf(held, cell);
+    for (let i: uint32 = 0; i < rowCount(loans); i += 1) {
+        const support = rowAt(loans, i);
+        const count = ledger.supports.entryCount(support);
+        ledger.work += count;
+        for (let j: uint32 = 0; j < count; j += 1) {
+            const origin = ledger.rootOf(ledger.supports.entryAt(support, j).region);
+            if (is<CaptureSlot>(ledger.body.rows.slots.at(origin).role)) continue;
+            const site = spanOf(ledger, operation);
+            return Misuse.plain(issueLOAN02, site, declared(ledger, origin, site));
+        }
+        all = ledger.supports.union(all, support);
+    }
+    ledger.store(held, cell, all);
+    return null;
+}
 
 // A returned grant is witnessed by the actual operand of the promised
 // result position. A direct grant names its own place.

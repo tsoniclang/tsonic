@@ -1,0 +1,116 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "checked fails if the result does not fit",
+      "cases": [
+        {
+          "name": "checked-power-with-a-count-at-run-time",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                2,
+                10
+              ],
+              "gives": 1024
+            },
+            {
+              "call": "run",
+              "with": [
+                2,
+                30
+              ],
+              "gives": 1073741824
+            },
+            {
+              "call": "run",
+              "with": [
+                -2,
+                31
+              ],
+              "gives": -2147483648
+            },
+            {
+              "call": "run",
+              "with": [
+                0,
+                0
+              ],
+              "gives": 1
+            },
+            {
+              "call": "run",
+              "with": [
+                2,
+                31
+              ],
+              "gives": 17
+            },
+            {
+              "call": "run",
+              "with": [
+                65536,
+                2
+              ],
+              "gives": 17
+            },
+            {
+              "call": "run",
+              "with": [
+                -1,
+                4294967295
+              ],
+              "gives": -1
+            }
+          ]
+        },
+        {
+          "name": "fits",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": -2147483648
+            }
+          ]
+        },
+        {
+          "name": "last-square-is-not-formed",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 1073741824
+            }
+          ]
+        },
+        {
+          "name": "zero",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

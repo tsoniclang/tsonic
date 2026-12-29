@@ -1,0 +1,25 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "The call begins to change the place only when the value is there, so the value can read it.",
+      "cases": [
+        {
+          "name": "map-replace-and-read",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 37
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -2,18 +2,17 @@ import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { zeros, type Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
-import { Action, type ActionId, ByFlag, EndRemaining, Install, Lose, Range, RemainingParts, type RemainingPartsId, RunEnd, Select,
-    type Work, FlagChange, Possible } from "../../../core/bodies/release.js";
+import { Action, type ActionId, ByFlag, EndRemaining, Install, Lose, RemainingParts, type RemainingPartsId, RunEnd, Select, type Work,
+    FlagChange, Possible } from "../../../core/bodies/release.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { Value } from "../../../core/bodies/ways.js";
-import { Call, BuiltInTarget } from "../../../core/operations/call.js";
-import { builtPut } from "../../../types/builtins/operations.js";
 import { Cleanup } from "../../../core/storage/layout.js";
 import { Place, type PlaceId } from "../../../core/storage/place.js";
 import { invalidRange, is, type mut, type uint32 } from "../../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import { TypeRow, type TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
+import type { Selection } from "../selection/selection.js";
 
 export type Retained = TypeId | PlaceId | RemainingPartsId | ActionId;
 
@@ -28,6 +27,15 @@ function domain(id: Retained): uint32 {
     if (is<Id<TypeRow>>(id)) return 0;
     if (is<Id<Place>>(id)) return 1;
     return is<Id<RemainingParts>>(id) ? 2 : 3;
+}
+
+// Only an end with a type-level effect lost from this selection can be shortened.
+function ended(code: Verified, work: Work): TypeId | null {
+    if (is<RunEnd>(work)) return code.facts.releases.at(work.step).type;
+    if (is<EndRemaining>(work)) return code.body.slot(code.remaining(work.parts).source).type;
+    if (!is<Lose>(work)) return null;
+    const result = work.result;
+    return is<Value>(result) && result.mode.owned() ? result.type : null;
 }
 
 class Storage {
@@ -46,33 +54,24 @@ class Storage {
 
     has(id: Retained): boolean { return this.keys.lookup(domain(id), position(id)) !== null; }
 
-    needed(program: Program, code: Verified, id: ActionId, work: Work): boolean {
+    needed(program: Program, code: Verified, id: ActionId, work: Work, omitted: boolean): boolean {
         if (is<Install>(work)) return true;
         if (is<RunEnd>(work)) {
             const step = code.facts.releases.at(work.step);
             if (this.has(id) || this.has(step.type) || this.has(step.place)) return true;
-            if (step.plain) return false;
+            if (step.plain || omitted) return false;
             const supplier = code.end(step.place);
             return supplier === null || supplier.closure !== null;
         }
         if (is<EndRemaining>(work)) {
             const parts = code.remaining(work.parts);
-            const live = parts.live;
-            // A hit installs the new entry even if the old value has no native end.
-            if (is<Range>(live)) {
-                const op = code.body.row(live.bounds).operation;
-                if (is<Call>(op)) {
-                    const target = op.target;
-                    if (is<BuiltInTarget>(target) && target.operation.same(builtPut)) return true;
-                }
-            }
             const type = code.body.slot(parts.source).type;
-            return this.has(id) || this.has(work.parts) || this.has(type) || is<Cleanup>(program.cleanup(type));
+            return this.has(id) || this.has(work.parts) || this.has(type) || (!omitted && is<Cleanup>(program.cleanup(type)));
         }
         if (!is<Lose>(work)) return false;
         const result = work.result;
         return is<Value>(result) && result.mode.owned()
-            && (this.has(id) || this.has(result.type) || is<Cleanup>(program.cleanup(result.type)));
+            && (this.has(id) || this.has(result.type) || (!omitted && is<Cleanup>(program.cleanup(result.type))));
     }
 }
 
@@ -84,7 +83,7 @@ export class Actions {
     private failing: Uint32Vector;
     private n: uint32;
 
-    constructor(program: Program, code: Verified, kept: List<Retained>) {
+    constructor(program: Program, code: Verified, kept: List<Retained>, selected: Selection | null) {
         const n = code.facts.actions.count();
         this.n = n;
         this.needed = zeros(n + n + code.facts.flags.count());
@@ -94,8 +93,11 @@ export class Actions {
         for (let i: uint32 = 0; i < n; i += 1) {
             const id = new Id<Action>(i);
             const action = code.facts.actions.at(id);
-            if (is<Possible>(action.failure)) this.failing.replace(i, 1);
-            if (this.fails(id) || storage.needed(program, code, id, action.work)) this.needed.replace(i, 1);
+            const type = selected === null ? null : ended(code, action.work);
+            const omitted = selected !== null && type !== null && selected.contents.visible(type) && !selected.ends.visible(type);
+            const total = selected !== null && type !== null && selected.contents.throws(type) && !selected.ends.throws(type);
+            if (is<Possible>(action.failure) && !total) this.failing.replace(i, 1);
+            if (this.fails(id) || storage.needed(program, code, id, action.work, omitted)) this.needed.replace(i, 1);
             this.connect(graph, code, id);
         }
         for (let i: uint32 = 0; i < code.facts.changes.count(); i += 1) {

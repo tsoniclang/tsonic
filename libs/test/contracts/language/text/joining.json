@@ -1,0 +1,28 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "Extending a text keeps the prefix and evaluates every later part before the write",
+      "cases": [
+        {
+          "name": "extension-reads-its-own-text",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "ab"
+              ],
+              "gives": "abab-abab"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

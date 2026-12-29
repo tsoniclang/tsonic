@@ -9,7 +9,9 @@ function observed(text, inspect = api.closeEffects) {
     api.limitSource(project, 10, 10000, 10000, 100);
     api.limitAnalysis(project, 512, 500000000, 100000);
     api.limitEvaluation(project, 10000000, 256, 33554432);
-    api.addModule(project, "app", "entry", Buffer.from(text));
+    api.addModule(project, "app", "entry", Buffer.from(text + `
+        import { drop, finish } from "lang:classes";
+        import { Sequence, AsyncSequence } from "lang:sequences";`));
     api.nameModule(project, "entry.ts", "entry.ts", "entry.ts");
     api.addRoot(project, "app", "entry");
     const result = api.checkSource(project);
@@ -155,4 +157,86 @@ export function f(c: boolean): void {
         "a = null; if (c) move(a); a = new K();",
         "a = new K(); if (c) move(a);",
     ]) assert.equal(observed(head + tail + "}", () => true), true, tail);
+});
+
+test("a failed iterator end on a resumed throw has no displaced return", () => {
+    const text = `
+function* items(): Sequence<int32> {
+    try { yield 1; } finally { throw new Error("close"); }
+}
+function check(n: int32): void { if (n > 9) throw new Error("check"); }
+export function run(n: int32): int32 {
+    try {
+        for (const item of items()) {
+            try { try { return item; } finally { check(n); } }
+            finally { check(4); }
+        }
+    } catch {}
+    return 3;
+}`;
+    assert.equal(observed(text, api.resumedFailure), true);
+});
+
+test("a stored task owes its pending close or unread value, never a stored execution error", () => {
+    const pending = `
+async function tick(): Task<void> {}
+async function pending(): Task<void> { try { await tick(); } finally { throw new Error("close"); } }
+class Item { constructor() {} @drop end(this: mut<Item>): void { const t = pending(); } }
+`;
+    function result(type, body) {
+        return observed(pending + `
+async function make(): Task<${type}> { ${body} }
+export function run(): void { const t = make(); }`);
+    }
+    assert.equal(result("int32", 'throw new Error("execution");'), "quiet");
+    assert.equal(result("int32", "return 1;"), "quiet");
+    assert.equal(result("Item", "return new Item();"), "fails");
+    assert.equal(result("Item[]", "return [new Item()];"), "fails");
+    assert.equal(result("Task<void>", "return pending();"), "fails");
+    assert.equal(observed(pending + "export function run(): void { const t = pending(); }"), "fails");
+});
+
+test("an inner close failure ends earlier root owners before losing a return", () => {
+    for (const code of [
+        "{ const it = start(); try { return new K(); } finally {} }",
+        "try {} finally { const it = start(); return new K(); }"
+    ]) {
+        assert.equal(observed(`
+class K { constructor() {} @drop end(this: mut<K>): void {} }
+export function run(start: () => Sequence<int32>): K {
+    const first = new K();
+    ${code}
+}`, api.orderedLoss), true, code);
+    }
+});
+
+test("installing a whole owner sets a nested field flag before a conditional move", () => {
+    assert.equal(observed(`
+class K { constructor() {} @drop end(this: mut<K>): void {} }
+class Has { k: K; constructor(k: owned<K>) { this.k = move(k); } }
+class Outer { h: Has; constructor(h: owned<Has>) { this.h = move(h); } }
+function take(k: owned<K>): void {}
+function look(k: K): void {}
+export function run(c: boolean): void {
+    let o = new Outer(new Has(new K()));
+    if (c) take(move(o.h.k));
+    o.h.k = new K();
+    if (!c) look(o.h.k);
+}`, api.nestedInstall), true);
+});
+
+test("a producer's failing finally follows the pending transfer at the consumer end", () => {
+    const producer = `
+class Ticket { constructor() {} @drop end(this: mut<Ticket>): void {} }
+function* items(): Sequence<int32> { try { yield 1; } finally { throw new Error("close"); } }
+`;
+    const loop = "for (const item of items())";
+    assert.equal(observed(producer + `export function run(): Ticket {
+        ${loop} return new Ticket();
+        return new Ticket();
+    }`, api.rootLoss), true);
+    assert.equal(observed(producer + `export function run(): void { ${loop} throw new Error("body"); }`), "fails");
+    assert.equal(observed(producer + `export function run(): void {
+        outer: ${loop} for (const other of items()) break outer;
+    }`, api.uniqueEnds), true);
 });

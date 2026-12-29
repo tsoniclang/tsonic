@@ -7,6 +7,7 @@ import { Advance, Await, Choose, Leave, ReturnExit, Loop, Protect, Scope, Yield 
 import { Inputs, SlotInput, resultOf } from "../../core/bodies/inputs.js";
 import type { ScopeId } from "../../core/storage/marks.js";
 import type { Operation, OperationId, OperationRow } from "../../core/operations/operation.js";
+import { StartChanges } from "../rows/outline.js";
 import { type Action, FirstStore, RunEnd, Possible, Replace } from "../../core/bodies/release.js";
 import { type Slot, type SlotId, SlotUse, temporarySlot, resultSlot } from "../../core/storage/slot.js";
 import { Pin, Unpin, Write } from "../../core/operations/transfer.js";
@@ -386,10 +387,12 @@ class EarlyReads implements ReadRule {
 }
 
 export class Nesting {
+    readonly changes: StartChanges;
     private readonly answers: Results;
     private readonly access: SlotAccess;
 
     constructor(code: Verified, reads: Reads) {
+        this.changes = new StartChanges(code);
         let rule: ReadRule = reads.delayed ? new LateReads(code) : new EarlyReads();
         let output = new Results();
         this.access = new SlotAccess(code);

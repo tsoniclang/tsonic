@@ -11,11 +11,12 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { kindNever, kindNominal, kindRecord } from "../../types/domains/domains.js";
 import { accepts, implicitCopy, supportsCopy } from "../../types/relations/relations.js";
-import { readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { stored } from "./arrays.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { type ExpressionId, Faulty, RecordPart, RecordSource, SourceField, type TypedExpression } from "../rows/expressions.js";
+import { SourceField } from "../rows/field-rows.js";
+import { type ExpressionId, Faulty, RecordPart, RecordSource, type TypedExpression } from "../rows/expressions.js";
 import { Destination, term } from "../places/findings.js";
 import { fieldCount, fieldType, lends, publicName, separable } from "../places/pattern-sources.js";
 import { uncertain } from "../branches/releases.js";
@@ -108,7 +109,7 @@ export class SourcePart {
             return false;
         }
         if (lent && !supportsCopy(types, field.type, implicitCopy, reports, site)) {
-            const detail = new Advice(issueBODY04.diagnostic, "ImplicitlyCopyable", term(context, field.type), ownerNeeded(name));
+            const detail = new Advice(issueBODY04.diagnostic, "Copy", term(context, field.type), ownerNeeded(name));
             if (!reports.stopped()) reports.report(Finding.advised(detail, site, null));
             return false;
         }
@@ -145,6 +146,6 @@ export class SourcePart {
         const first = rows.sourceFields(this.rows);
         const source = new RecordSource(value, lent, first, rowCount(this.rows), this.leaves);
         const id = rows.expression(row.node, row.type, source);
-        return new RecordPart(id, null, row.type);
+        return new RecordPart(id, null, row.type, ownedPassing);
     }
 }

@@ -1,5 +1,5 @@
 function put<T>(to: mut<T[]>, t: owned<T>): void {
-  to.add(move(t));
+  to.push(move(t));
 }
 export function run(n: int32): int32 {
   let items: int32[] = [n];

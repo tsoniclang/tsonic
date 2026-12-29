@@ -1,1 +1,1 @@
-function count(value:uint32 | undefined):uint32{return value ?? 4;}export function main(): void {}
+function count(value:uint32 | null):uint32{return value ?? 4;}export function main(): void {}

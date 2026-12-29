@@ -1,0 +1,246 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "`a.replaceAll(b, c)` puts `c` in the place of every `b`, from left to right. `$` has no meaning.",
+      "cases": [
+        {
+          "name": "every-occurrence",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a-b-c",
+                "-",
+                "+"
+              ],
+              "gives": "a+b+c"
+            },
+            {
+              "call": "run",
+              "with": [
+                "aaaa",
+                "aa",
+                "b"
+              ],
+              "gives": "bb"
+            },
+            {
+              "call": "run",
+              "with": [
+                "aaa",
+                "aa",
+                "a"
+              ],
+              "gives": "aa"
+            },
+            {
+              "call": "run",
+              "with": [
+                "abc",
+                "x",
+                "y"
+              ],
+              "gives": "abc"
+            },
+            {
+              "call": "run",
+              "with": [
+                "",
+                "x",
+                "y"
+              ],
+              "gives": ""
+            },
+            {
+              "call": "run",
+              "with": [
+                "xx",
+                "x",
+                ""
+              ],
+              "gives": ""
+            },
+            {
+              "call": "run",
+              "with": [
+                "a.b",
+                ".",
+                "$&$1$$"
+              ],
+              "gives": "a$&$1$$b"
+            },
+            {
+              "call": "run",
+              "with": [
+                "ab",
+                "ab",
+                "abab"
+              ],
+              "gives": "abab"
+            },
+            {
+              "call": "run",
+              "with": [
+                "a😀b😀",
+                "😀",
+                "é"
+              ],
+              "gives": "aébé"
+            },
+            {
+              "call": "run",
+              "with": [
+                "ab",
+                "",
+                "c"
+              ],
+              "throws": "The separator is empty"
+            }
+          ]
+        },
+        {
+          "name": "constants",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "1-2-3"
+              ],
+              "gives": "1231$&2$&3"
+            }
+          ]
+        },
+        {
+          "name": "a-pattern-beside-a-text",
+          "library": true,
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "in-the-compiler",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "a_b"
+            }
+          ]
+        },
+        {
+          "name": "it-can-be-caught",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a"
+              ],
+              "gives": "xb"
+            },
+            {
+              "call": "run",
+              "with": [
+                ""
+              ],
+              "gives": "none"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "After a text it takes a text.",
+      "cases": [
+        {
+          "name": "a-function-after-a-text",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "(m) => \"b\"",
+              "start": 108,
+              "end": 118,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-number",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "5",
+              "start": 103,
+              "end": 104,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-number-as-the-new-text",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "5",
+              "start": 108,
+              "end": 109,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "one-input",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "a.replaceAll(\"a\")",
+              "start": 90,
+              "end": 107,
+              "related": [
+                {
+                  "at": "a.replaceAll",
+                  "start": 90,
+                  "end": 102
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "replace-takes-a-pattern",
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "\"a\"",
+              "start": 97,
+              "end": 100,
+              "related": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

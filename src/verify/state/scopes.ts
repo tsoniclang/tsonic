@@ -31,7 +31,7 @@ export class Scopes {
     // The result is an object that this body builds.
     builds: boolean;
 
-    constructor(body: Body, subjects: Subjects) {
+    constructor(body: Body, subjects: Subjects, consuming: boolean) {
         const scopes = body.rows.scopes.count();
         this.slots = new IdList<Subject>();
         this.ends = zeros(scopes);
@@ -64,7 +64,7 @@ export class Scopes {
                 const subject = this.slots.at(at);
                 this.ranks.replace(subject.position, at - start);
                 if (subjects.duty(subject).same(dutyNothing)) continue;
-                if (!is<CaptureSlot>(body.rows.slots.at(new Id<Slot>(subject.position)).role)) this.owners.append(subject);
+                if (consuming || !is<CaptureSlot>(body.rows.slots.at(new Id<Slot>(subject.position)).role)) this.owners.append(subject);
             }
             this.ownerEnds.append(this.owners.count());
         }

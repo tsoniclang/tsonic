@@ -14,15 +14,17 @@ export const domainInt8 = new NumericDomain(0);
 export const domainInt16 = new NumericDomain(1);
 export const domainInt32 = new NumericDomain(2);
 export const domainInt64 = new NumericDomain(3);
-export const domainUInt8 = new NumericDomain(4);
-export const domainUInt16 = new NumericDomain(5);
-export const domainUInt32 = new NumericDomain(6);
-export const domainUInt64 = new NumericDomain(7);
-export const domainFloat16 = new NumericDomain(8);
-export const domainBFloat16 = new NumericDomain(9);
-export const domainFloat32 = new NumericDomain(10);
-export const domainFloat64 = new NumericDomain(11);
-export const numericTypes: uint32 = 12;
+export const domainInt128 = new NumericDomain(4);
+export const domainUInt8 = new NumericDomain(5);
+export const domainUInt16 = new NumericDomain(6);
+export const domainUInt32 = new NumericDomain(7);
+export const domainUInt64 = new NumericDomain(8);
+export const domainUInt128 = new NumericDomain(9);
+export const domainFloat16 = new NumericDomain(10);
+export const domainBFloat16 = new NumericDomain(11);
+export const domainFloat32 = new NumericDomain(12);
+export const domainFloat64 = new NumericDomain(13);
+export const numericTypes: uint32 = 14;
 
 export function domainAt(position: uint32): NumericDomain {
     if (position >= numericTypes) throw new Error("Expected a numeric type");
@@ -40,10 +42,12 @@ function spellingOf(domain: NumericDomain): NumericSpelling {
     if (domain.same(domainInt16)) return new NumericSpelling("int16", "Int16");
     if (domain.same(domainInt32)) return new NumericSpelling("int32", "Int32");
     if (domain.same(domainInt64)) return new NumericSpelling("int64", "Int64");
+    if (domain.same(domainInt128)) return new NumericSpelling("int128", "Int128");
     if (domain.same(domainUInt8)) return new NumericSpelling("uint8", "UInt8");
     if (domain.same(domainUInt16)) return new NumericSpelling("uint16", "UInt16");
     if (domain.same(domainUInt32)) return new NumericSpelling("uint32", "UInt32");
     if (domain.same(domainUInt64)) return new NumericSpelling("uint64", "UInt64");
+    if (domain.same(domainUInt128)) return new NumericSpelling("uint128", "UInt128");
     if (domain.same(domainFloat16)) return new NumericSpelling("float16", "Float16");
     if (domain.same(domainBFloat16)) return new NumericSpelling("bfloat16", "BFloat16");
     if (domain.same(domainFloat32)) return new NumericSpelling("float32", "Float32");
@@ -62,30 +66,57 @@ export class Library implements ImplicitlyCopyable {
 }
 
 // An array and a list have no names of their own. Only the brackets of a type write them.
-export const libraryArray = new Library(12);
-export const libraryList = new Library(13);
+export const libraryArray = new Library(14);
+export const libraryList = new Library(15);
 // A part of an array or a list. No value has this type, only a loan does.
-export const librarySlice = new Library(14);
-export const libraryIndex = new Library(15);
-export const libraryShared = new Library(16);
-export const libraryWeak = new Library(17);
-export const libraryAtomic = new Library(18);
-export const libraryMutex = new Library(19);
-export const libraryGuard = new Library(20);
-export const libraryTask = new Library(21);
-export const librarySequence = new Library(22);
-export const libraryAsyncSequence = new Library(23);
-export const libraryError = new Library(24);
-export const libraryMap = new Library(25);
-export const librarySet = new Library(26);
-// A place in a text.
-export const libraryPosition = new Library(27);
-export const libraryRegExp = new Library(28);
-// What a pattern has found in a text.
-export const libraryMatch = new Library(29);
-// A value of a library whose type the library does not say.
-export const libraryUnknown = new Library(30);
-export const standardTypes: uint32 = 31;
+export const librarySlice = new Library(16);
+export const libraryTask = new Library(17);
+export const librarySequence = new Library(18);
+export const libraryAsyncSequence = new Library(19);
+export const libraryError = new Library(20);
+export const libraryBlock = new Library(21);
+export const libraryUnsafeCell = new Library(22);
+export const libraryWord = new Library(23);
+
+// Carrier operations have one declaration each, shared by aliases and re-exports.
+export class Primitive implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly carrier: Library;
+    readonly count: uint32;
+    readonly raw: boolean;
+
+    constructor(name: string, carrier: Library, count: uint32, raw: boolean) {
+        this.name = name;
+        this.carrier = carrier;
+        this.count = count;
+        this.raw = raw;
+    }
+
+    same(other: Primitive): boolean { return this.name === other.name; }
+}
+
+export const primAllocate = new Primitive("allocate", libraryBlock, 1, false);
+export const primCapacity = new Primitive("capacity", libraryBlock, 1, false);
+export const primPut = new Primitive("put", libraryBlock, 3, true);
+export const primRead = new Primitive("read", libraryBlock, 2, true);
+export const primEdit = new Primitive("edit", libraryBlock, 2, true);
+export const primTake = new Primitive("take", libraryBlock, 2, true);
+export const primEnd = new Primitive("end", libraryBlock, 2, true);
+export const primTransfer = new Primitive("transfer", libraryBlock, 5, true);
+export const primSlide = new Primitive("slide", libraryBlock, 4, true);
+export const primFree = new Primitive("free", libraryBlock, 1, true);
+export const primEnclose = new Primitive("enclose", libraryUnsafeCell, 1, false);
+export const primOpen = new Primitive("open", libraryUnsafeCell, 1, false);
+export const primExclusive = new Primitive("exclusive", libraryUnsafeCell, 1, false);
+export const primAccess = new Primitive("access", libraryUnsafeCell, 1, true);
+export const primInspect = new Primitive("inspect", libraryUnsafeCell, 1, true);
+export const primInit = new Primitive("init", libraryWord, 1, false);
+export const primLoad = new Primitive("load", libraryWord, 1, false);
+export const primStore = new Primitive("store", libraryWord, 2, false);
+export const primExchange = new Primitive("exchange", libraryWord, 2, false);
+export const primCompareExchange = new Primitive("compareExchange", libraryWord, 3, false);
+export const primFetchAdd = new Primitive("fetchAdd", libraryWord, 2, false);
+export const standardTypes: uint32 = 24;
 
 export function libraryAt(position: uint32): Library {
     if (position < numericTypes || position >= standardTypes) throw new Error("Expected a library type");
@@ -107,22 +138,13 @@ function libraryInfo(family: Library): LibraryInfo {
     if (family.same(libraryArray)) return new LibraryInfo("Array", true, 2);
     if (family.same(libraryList)) return new LibraryInfo("List", true, 1);
     if (family.same(librarySlice)) return new LibraryInfo("Slice", false, 1);
-    if (family.same(libraryIndex)) return new LibraryInfo("Index", true, 1);
-    if (family.same(libraryShared)) return new LibraryInfo("Shared", true, 1);
-    if (family.same(libraryWeak)) return new LibraryInfo("Weak", false, 1);
-    if (family.same(libraryAtomic)) return new LibraryInfo("Atomic", true, 1);
-    if (family.same(libraryMutex)) return new LibraryInfo("Mutex", true, 1);
-    if (family.same(libraryGuard)) return new LibraryInfo("Guard", false, 1);
     if (family.same(libraryTask)) return new LibraryInfo("Task", false, 1);
     if (family.same(librarySequence)) return new LibraryInfo("Sequence", false, 1);
     if (family.same(libraryAsyncSequence)) return new LibraryInfo("AsyncSequence", false, 1);
     if (family.same(libraryError)) return new LibraryInfo("Error", true, 0);
-    if (family.same(libraryMap)) return new LibraryInfo("Map", true, 2);
-    if (family.same(librarySet)) return new LibraryInfo("Set", true, 1);
-    if (family.same(libraryPosition)) return new LibraryInfo("Position", false, 0);
-    if (family.same(libraryRegExp)) return new LibraryInfo("RegExp", true, 0);
-    if (family.same(libraryMatch)) return new LibraryInfo("Match", false, 0);
-    if (family.same(libraryUnknown)) return new LibraryInfo("Unknown", false, 0);
+    if (family.same(libraryBlock)) return new LibraryInfo("Block", false, 1);
+    if (family.same(libraryUnsafeCell)) return new LibraryInfo("UnsafeCell", false, 1);
+    if (family.same(libraryWord)) return new LibraryInfo("Word", false, 1);
     throw new Error("Expected a library type");
 }
 
@@ -144,8 +166,8 @@ export class ThreadCapability implements ImplicitlyCopyable {
     }
 }
 
-export const sendable = new ThreadCapability("Sendable", true);
-export const shareable = new ThreadCapability("Shareable", false);
+export const sendable = new ThreadCapability("Send", true);
+export const shareable = new ThreadCapability("Sync", false);
 
 export class TransferCapability implements ImplicitlyCopyable {
     readonly name: TransferName;
@@ -153,10 +175,8 @@ export class TransferCapability implements ImplicitlyCopyable {
     constructor(name: TransferName) { this.name = name; }
 
     same(other: TransferCapability): boolean { return this.name === other.name; }
-    moveOnly(): boolean { return this.same(movable); }
     implicit(): boolean { return this.same(implicitlyCopyable); }
 }
 
-export const movable = new TransferCapability("Movable");
-export const copyable = new TransferCapability("Copyable");
-export const implicitlyCopyable = new TransferCapability("ImplicitlyCopyable");
+export const copyable = new TransferCapability("Clone");
+export const implicitlyCopyable = new TransferCapability("Copy");

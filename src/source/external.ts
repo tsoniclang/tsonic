@@ -1,17 +1,61 @@
+import { AboveMinimum, type Condition, None } from "./conditions.js";
 // The one contract of an external operation, made from what is stated about it. Every stage reads this and no statement.
 import type { Id } from "../base/identity/id.js";
 import { type borrow, is, move, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import { AboveMinimum, type AllowedValue, type Condition, type Write, Writes } from "./facts.js";
+export { type BoundedInput, boundFresh, boundReceiver } from "./facts.js";
+import type { Item } from "./items.js";
+import { AnyThread, Ends, Fails, Reenters, Requires, RuntimeRole, subjectWhole } from "./facts.js";
+import { type CallbackExecutor, type BoundedInput, type AllowedValue, type Write, Writes } from "./facts.js";
+
+// A system decision may remove an import before the reader runs. Require the
+// full non-failing, unconditional contract at that point and at final admission.
+export function systemContract(item: Item): boolean {
+    let role = false;
+    let pure = false;
+    let independent = false;
+    let safe = false;
+    let direct = false;
+    for (let i: uint32 = 0; i < item.count(); i += 1) {
+        const row = item.at(i);
+        if (!row.subject.same(subjectWhole)) return false;
+        const fact = row.fact;
+        if (is<RuntimeRole>(fact)) role = fact.key === "target.linux";
+        else if (is<Fails>(fact) && fact.name === "fails") pure = !fact.possible;
+        else if (is<Reenters>(fact)) direct = !fact.possible;
+        else if (is<AnyThread>(fact)) independent = true;
+        else if (is<Requires>(fact)) safe = is<None>(fact.evidence);
+        else if (!is<Ends>(fact) || !fact.possible) return false;
+    }
+    return role && pure && independent && safe && direct;
+}
 
 // What becomes of an input: whether the operation keeps it, and whether it gets a copy.
 export class Passing implements ImplicitlyCopyable {
+    readonly executor: CallbackExecutor | null;
     readonly retained: boolean;
     readonly plain: boolean;
 
-    constructor(retained: boolean, plain: boolean) {
+    readonly byteCount: uint32 | null;
+
+    readonly bound: BoundedInput | null;
+
+    constructor(retained: boolean, plain: boolean, byteCount: uint32 | null, bound: BoundedInput | null, executor: CallbackExecutor | null) {
+        this.executor = executor;
+        this.bound = bound;
+        this.byteCount = byteCount;
         this.retained = retained;
         this.plain = plain;
+    }
+}
+
+export class CallTiming implements ImplicitlyCopyable {
+    readonly later: boolean;
+    readonly overlapping: boolean;
+
+    constructor(later: boolean, overlapping: boolean) {
+        this.later = later;
+        this.overlapping = overlapping;
     }
 }
 
@@ -27,17 +71,23 @@ export class CallRule implements ImplicitlyCopyable {
     readonly refusal: string | null;
 
     readonly kernel: boolean;
+    readonly foreign: boolean;
 
-    constructor(stated: boolean, later: boolean, overlapping: boolean, refusal: string | null, kernel: boolean) {
+    constructor(stated: boolean, timing: CallTiming, refusal: string | null, kernel: boolean, foreign: boolean) {
+        this.foreign = foreign;
         this.kernel = kernel;
         this.stated = stated;
-        this.later = later;
-        this.overlapping = overlapping;
+        this.later = timing.later;
+        this.overlapping = timing.overlapping;
         this.refusal = refusal;
     }
 }
 
 export class ParameterRule {
+    readonly executor: CallbackExecutor | null;
+    readonly bound: BoundedInput | null;
+    // The uint64 count input for a call-local byte range, or null for all other inputs.
+    readonly byteCount: uint32 | null;
     readonly normal: Write;
     readonly failure: Write;
     readonly retained: boolean;
@@ -48,7 +98,16 @@ export class ParameterRule {
     // Null if every value is allowed.
     private readonly values: List<AllowedValue> | null;
 
+    sameExecutor(other: ParameterRule): boolean {
+        const a = this.executor;
+        const b = other.executor;
+        return a === null ? b === null : b !== null && a.fresh === b.fresh;
+    }
+
     constructor(writes: Writes, passing: Passing, condition: Condition, calls: CallRule, values: owned<List<AllowedValue> | null>) {
+        this.byteCount = passing.byteCount;
+        this.bound = passing.bound;
+        this.executor = passing.executor;
         this.normal = writes.success;
         this.failure = writes.error;
         this.retained = passing.retained;
@@ -73,7 +132,7 @@ export class ParameterRule {
             for (let slot: uint32 = 0; slot < rowCount(this.values); slot += 1) appendRow(rows, rowAt(this.values, slot));
             values = move(rows);
         }
-        return new ParameterRule(new Writes(this.normal, this.failure), new Passing(this.retained, this.plain), this.condition, this.calls, move(values));
+        return new ParameterRule(new Writes(this.normal, this.failure), new Passing(this.retained, this.plain, this.byteCount, this.bound, this.executor), this.condition, this.calls, move(values));
     }
 }
 
@@ -92,11 +151,23 @@ export class DeviceOperation implements ImplicitlyCopyable {
     readonly role: string | null;
     readonly feature: string | null;
     readonly place: boolean;
+    readonly body: string | null;
 
-    constructor(role: string | null, feature: string | null, place: boolean) {
+    constructor(role: string | null, feature: string | null, place: boolean, body: string | null) {
         this.role = role;
         this.feature = feature;
         this.place = place;
+        this.body = body;
+    }
+}
+
+export class ForeignLink implements ImplicitlyCopyable {
+    readonly symbol: string;
+    readonly archive: string;
+
+    constructor(symbol: string, archive: string) {
+        this.symbol = symbol;
+        this.archive = archive;
     }
 }
 
@@ -104,7 +175,12 @@ export class OperationSupport implements ImplicitlyCopyable {
     readonly condition: string | null;
     readonly unsupported: string | null;
 
-    constructor(condition: string | null, unsupported: string | null) {
+    readonly foreign: ForeignLink | null;
+    readonly fixed: boolean;
+
+    constructor(condition: string | null, unsupported: string | null, foreign: ForeignLink | null, fixed: boolean) {
+        this.fixed = fixed;
+        this.foreign = foreign;
         this.condition = condition;
         this.unsupported = unsupported;
     }
@@ -123,6 +199,20 @@ export class Failures implements ImplicitlyCopyable {
     }
 }
 
+export class OperationPlatform implements ImplicitlyCopyable {
+    readonly device: DeviceOperation | null;
+    readonly runtime: string | null;
+    readonly noResultCalls: boolean;
+    readonly needsExecutor: boolean;
+
+    constructor(device: DeviceOperation | null, runtime: string | null, noResultCalls: boolean, needsExecutor: boolean) {
+        this.device = device;
+        this.runtime = runtime;
+        this.noResultCalls = noResultCalls;
+        this.needsExecutor = needsExecutor;
+    }
+}
+
 export class OperationRule implements ImplicitlyCopyable {
     readonly mayFail: boolean;
     readonly executionMayFail: boolean;
@@ -138,9 +228,19 @@ export class OperationRule implements ImplicitlyCopyable {
     readonly unsupported: string | null;
 
     readonly device: DeviceOperation | null;
+    readonly runtime: string | null;
+    readonly foreign: ForeignLink | null;
+    readonly fixed: boolean;
+    readonly noResultCalls: boolean;
+    readonly needsExecutor: boolean;
 
-    constructor(failures: Failures, ends: boolean | null, independent: boolean, support: OperationSupport, device: DeviceOperation | null) {
-        this.device = device;
+    constructor(failures: Failures, ends: boolean | null, independent: boolean, support: OperationSupport, platform: OperationPlatform) {
+        this.runtime = platform.runtime;
+        this.foreign = support.foreign;
+        this.fixed = support.fixed;
+        this.noResultCalls = platform.noResultCalls;
+        this.needsExecutor = platform.needsExecutor;
+        this.device = platform.device;
         this.mayFail = failures.entry;
         this.executionMayFail = failures.execution ?? true;
         this.closeMayFail = failures.close ?? true;
@@ -153,7 +253,9 @@ export class OperationRule implements ImplicitlyCopyable {
 
     applied(ends: boolean | null, reason: string | null, work: boolean): OperationRule {
         const failure = new Failures(this.mayFail, work && this.executionMayFail, work && this.closeMayFail);
-        return new OperationRule(failure, ends, this.independent, new OperationSupport(this.condition, reason), this.device);
+        const support = new OperationSupport(this.condition, reason, this.foreign, this.fixed);
+        const platform = new OperationPlatform(this.device, this.runtime, this.noResultCalls, this.needsExecutor);
+        return new OperationRule(failure, ends, this.independent, support, platform);
     }
 }
 
@@ -186,7 +288,7 @@ export class InputRules {
             const row: PlaceRule = rowAt(this.places, index);
             if (row.number === number) return row.calls;
         }
-        return new CallRule(false, false, false, "nothing says how a function that its result gets is called", false);
+        return new CallRule(false, new CallTiming(false, false), "nothing says how a function that its result gets is called", false, false);
     }
 
     copied(): InputRules {
@@ -227,9 +329,13 @@ export class ExternalRules {
     copied(): ExternalRules { return this.applied(this.effects); }
 
     // The same contract with other effects.
-    applied(effects: OperationRule): ExternalRules {
+    applied(effects: OperationRule): ExternalRules { return this.copyWith(this.id, effects); }
+
+    linked(id: string): ExternalRules { return this.copyWith(id, this.effects); }
+
+    private copyWith(id: string, effects: OperationRule): ExternalRules {
         const receiver = this.receiver === null ? null : this.receiver.copied();
-        return new ExternalRules(this.id, this.described, effects, move(receiver), this.inputs.copied());
+        return new ExternalRules(id, this.described, effects, move(receiver), this.inputs.copied());
     }
 
     parameterCount(): uint32 { return rowCount(this.inputs.parameters); }
@@ -242,9 +348,12 @@ export class ExternalRules {
 
     parameter(slot: owned<uint32>): borrow<ParameterRule> { return rowAt(this.inputs.parameters, slot); }
 
-    // Some input takes only certain values, which a function type cannot say.
+    // A function type cannot state a value restriction or a transfer to another thread.
     limited(): boolean {
-        for (let slot: uint32 = 0; slot < this.parameterCount(); slot += 1) if (rowAt(this.inputs.parameters, slot).limited()) return true;
+        for (let slot: uint32 = 0; slot < this.parameterCount(); slot += 1) {
+            const rule = this.parameter(slot);
+            if (rule.limited() || rule.bound !== null || rule.executor !== null || rule.calls.foreign) return true;
+        }
         return false;
     }
 }

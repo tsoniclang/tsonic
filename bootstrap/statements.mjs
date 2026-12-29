@@ -4,21 +4,30 @@
 const word = value => typeof value === "boolean" ? value ? "yes" : "no" : value;
 const condition = value => typeof value === "string" ? [value, null] : ["text", value.text];
 
-const wholeFacts = ["fails", "failslater", "failsclose", "ends", "reenters", "device", "encoded", "deviceRole", "devicePlace", "deviceFeature", "category", "identity", "release", "sendable", "shareable"];
+const wholeFacts = ["fails", "failslater", "failsclose", "ends", "reenters", "executor", "device", "encoded", "deviceRole", "devicePlace", "deviceBody", "deviceFeature", "runtime", "callsThroughResult", "fixed", "category", "identity", "equality", "release", "sendable", "shareable"];
 
 function* statementsOf(id, { inputs = [], result = [], types = [], receiver, ...whole }) {
+    if (whole.foreign !== undefined) {
+        const { symbol, archive, ...other } = whole.foreign;
+        yield ["stateFact", id, "whole", 0, "foreignSymbol", symbol ?? ""];
+        yield ["stateFact", id, "whole", 0, "foreignArchive", archive ?? ""];
+        for (const key of Object.keys(other)) yield ["stateFact", id, "whole", 0, "foreign." + key, ""];
+    }
     for (const site of whole.markerSite ?? []) yield ["stateFact", id, "whole", 0, "markerSite", site];
     for (const field of whole.markerNamed ?? []) yield ["stateFact", id, "whole", 0, "markerNamed", field];
     if (whole.markerRepeatable !== undefined) yield ["stateFact", id, "whole", 0, "markerRepeatable", word(whole.markerRepeatable)];
     for (const name of wholeFacts) if (whole[name] !== undefined) yield ["stateFact", id, "whole", 0, name, word(whole[name])];
-    for (const [i, { takes }] of types.entries()) if (takes !== undefined) yield ["stateFact", id, "type", i, "takes", takes];
+    for (const [i, type] of types.entries()) {
+        for (const key of ["takes", "storage"]) if (type[key] !== undefined) yield ["stateFact", id, "type", i, key, type[key]];
+    }
     if (whole.requires !== undefined) yield ["stateRequires", id, "whole", 0, ...condition(whole.requires)];
     if (whole.thread !== undefined) yield ["stateThread", id, ...typeof whole.thread === "string" ? [whole.thread, 0] : ["input", whole.thread.input]];
     for (const [subject, position, input] of [...receiver === undefined ? [] : [["receiver", 0, receiver]], ...inputs.map((input, i) => ["input", i, input]),
         ...result.map((place, i) => ["result", i, place])]) {
-        for (const name of ["keeps", "escapes", "accepts"]) {
+        for (const name of ["keeps", "escapes", "accepts", "region", "executor"]) {
             if (input[name] !== undefined) yield ["stateFact", id, subject, position, name, word(input[name])];
         }
+        if (input.byteCount !== undefined) yield ["stateFact", id, subject, position, "byteCount", String(input.byteCount)];
         if (input.writes !== undefined) yield ["stateWrites", id, subject, position, ...input.writes];
         if (input.requires !== undefined) yield ["stateRequires", id, subject, position, ...condition(input.requires)];
         for (const how of input.calls?.length === 0 ? ["never"] : input.calls ?? []) yield ["stateCalls", id, subject, position, how];
@@ -38,13 +47,6 @@ export function state(api, project, rows) {
     }
 }
 export function stateFacts(api, project, id, facts) { state(api, project, statementsOf(id, facts)); }
-
-// The functions of a file that have no body: `named` has the id, the name and the facts of each.
-export function nameAll(api, project, { instance, module }, text, named) {
-    api.nameItems(project, instance, module, text);
-    for (const { id, name } of named) api.nameItem(project, name, id);
-    for (const { id, facts } of named) stateFacts(api, project, id, facts);
-}
 
 // The text that the compiler makes of a library. An item with `members` is the head of a type.
 export function textOf(items) {
@@ -147,6 +149,54 @@ export function namedOf(prefix, text, operations) {
     });
 }
 
+// Convert the catalog's ordered input rows at the declaration that owns them.
+// The current compiler receives exactly this text, with no second facts input.
+function literal(value) {
+    if (Array.isArray(value)) return "[" + value.map(literal).join(", ") + "]";
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    return "{ " + Object.entries(value).filter(([, item]) => item !== undefined).map(([key, item]) => key + ": " + literal(item)).join(", ") + " }";
+}
+
+function attribute({ facts, parameters, members = [] }) {
+    const fields = [];
+    for (const member of members) {
+        const parts = attribute(member);
+        fields.push(member.name + ": " + (parts.length === 1 ? parts[0] : "[" + parts.join(", ") + "]"));
+    }
+    const args = [];
+    if (facts) {
+        const { inputs = [], ...whole } = facts;
+        for (const key of ["receiver", "result", "types"]) {
+            if (whole[key] && !Object.keys(whole[key]).length) delete whole[key];
+        }
+        for (const [i, input] of inputs.entries()) {
+            if (!input || !Object.keys(input).length) continue;
+            fields.push(parameters[i].name + ": native(" + literal(input) + ")");
+        }
+        args.push("native(" + literal(whole) + ")");
+    }
+    if (fields.length) args.push("{ " + fields.join(", ") + " }");
+    return args;
+}
+
+export function inlineDeclarations(module) {
+    const { source, text, operations } = module;
+    let declarations = module.declarations;
+    if (operations) {
+        const { named } = namesOf(module);
+        declarations = operations.map(({ start }, i) => ({
+            start, facts: named[i].facts, parameters: declarationAt(text, start).inputs,
+        }));
+    }
+    let output = text.includes('"lang:attributes"') ? "" : 'import { attr, native } from "lang:attributes";\n';
+    let start = 0;
+    for (const declaration of declarations) {
+        output += text.slice(start, declaration.start) + "attr(" + attribute(declaration).join(", ") + ");\n";
+        start = declaration.start;
+    }
+    return { source, text: output + text.slice(start) };
+}
+
 // The same for a module in the files of 0.2.0: the names with facts, and the text for which these were written. An id is the
 // source and the name.
 export function namesOf({ source, text, operations }) {
@@ -155,5 +205,5 @@ export function namesOf({ source, text, operations }) {
         parameters: parameters.map(row => ({ normal: row.normalWrite, failure: row.failureWrite, retained: row.retained,
             callback: row.callback, condition: row.condition, obligation: row.obligation })),
     }));
-    return { said: text, named: namedOf(source + "#", text, rows) };
+    return { named: namedOf(source + "#", text, rows) };
 }

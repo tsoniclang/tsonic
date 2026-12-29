@@ -10,16 +10,11 @@ A signed 32-bit integer ranges from −2147483648 through 2147483647. A function
 
 Here the [rules for the input](external.md) give this requirement a name, `"minimum"`. Even a direct call with a small number needs an acknowledgement.
 
-```json {file="src/length.rules.json" project="direct"}
-{
-    "magnitude": {
-        "thread": "any", "requires": "nothing",
-        "inputs": [{ "requires": "minimum" }]
-    }
-}
-```
-
 ```ts {file="length.ts" project="direct" refused="UNSAFE01"}
+import { attr, native } from "lang:attributes";
+attr(native({ thread: "any", requires: "nothing" }), {
+    n: native({ requires: "minimum" })
+});
 declare function magnitude(n: int32): int32;
 
 export function length(): int32 {
@@ -38,20 +33,13 @@ return magnitude(-4);
 Return `null` for the one number the implementation cannot handle. After the check, write `unsafe` around a short [arrow](../functions/arrows.md) that calls the external operation. The caller of `length` now needs no special knowledge about `magnitude`.
 
 ```ts {file="length.ts" project="checked" call="[length(-4), length(-2147483648)]" gives="[4, null]"}
+import { unsafe } from "lang:unsafe";
+
 declare function magnitude(n: int32): int32;
 
 export function length(n: int32): int32 | null {
     if (n === -2147483648) { return null; }
     return unsafe(() => magnitude(n));
-}
-```
-
-```json {file="src/length.rules.json" project="checked"}
-{
-    "magnitude": {
-        "thread": "any", "requires": "nothing",
-        "inputs": [{ "requires": "minimum" }]
-    }
 }
 ```
 
@@ -94,16 +82,9 @@ The `if` statement performs the check. `unsafe` acknowledges the condition and g
 
 The compiler rejects a call when it can see the forbidden value even inside `unsafe`.
 
-```json {file="src/length.rules.json" project="bad"}
-{
-    "magnitude": {
-        "thread": "any", "requires": "nothing",
-        "inputs": [{ "requires": "minimum" }]
-    }
-}
-```
-
 ```ts {file="length.ts" project="bad" refused="UNSAFE03"}
+import { unsafe } from "lang:unsafe";
+
 declare function magnitude(n: int32): int32;
 
 export function length(): int32 {
@@ -123,17 +104,6 @@ Keep the guard even when examples with small inputs work. Acknowledgement applie
 
 Some conditions have no built-in name. Write the exact requirement in `text`. The wrapper below checks both ends of a range before handing the values to a native operation. A caller that supplies the wrong order gets a useful error.
 
-```json {file="src/clip.rules.json" project="range"}
-{
-    "clip": {
-        "thread": "any",
-        "requires": {
-            "text": "The lower bound must not exceed the upper bound."
-        }
-    }
-}
-```
-
 ```js {file="src/clip.mjs" project="range" target="js"}
 export function clip(value, low, high) {
     return Math.min(high, Math.max(low, value));
@@ -151,7 +121,7 @@ def clip(value: Int32, low: Int32, high: Int32) -> Int32:
     return min(high, max(low, value))
 ```
 
-On C# put the native file, `clip.ts` and its rules under `src/chapter/`.
+On C# put the native file, and `clip.ts` under `src/chapter/`.
 The class is then `chapter_clip` and its method can be called `clip`.
 On Rust keep the files in `src`.
 
@@ -174,6 +144,8 @@ pub fn clip(value: i32, low: i32, high: i32) -> i32 {
 ```
 
 ```ts {file="clip.ts" project="range" call="[bounded(18, 0, 10), bounded(8, 9, 1)]" gives='["10", "Reversed limits"]'}
+import { unsafe } from "lang:unsafe";
+
 declare function clip(value: int32, low: int32, high: int32): int32;
 
 function checkedClip(value: int32, low: int32, high: int32): int32 {
@@ -196,15 +168,16 @@ The compiler cannot prove the English sentence. Anyone changing the implementati
 
 ## Require a condition on a function with a body
 
-A function with a Tsonic body can put a condition in the rules file
-beside its source. For example, if the function is in `queue.ts`,
-write this in `queue.rules.json`.
+Place the condition before the function in `queue.ts`. A method receives its condition through the member map on the class.
 
-```json
-{
-    "enqueue": { "requires": { "text": "The queue is open." } },
-    "Queue.put": { "requires": { "text": "The queue is open." } }
-}
+```ts sketch
+import { attr, native } from "lang:attributes";
+
+attr(native({ requires: { text: "The queue is open." } }));
+export function enqueue(): void {}
+
+attr({ put: native({ requires: { text: "The queue is open." } }) });
+export class Queue { put(): void {} }
 ```
 
 The only rule allowed on a body is a text condition. The same rule works

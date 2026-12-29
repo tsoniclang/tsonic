@@ -1,0 +1,126 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "module constants evaluate Index.from bounds and Index<0> as boolean type tests",
+      "cases": [
+        {
+          "name": "module-constants-evaluate-index-from",
+          "library": true,
+          "accepted": [
+            "main",
+            "readZero",
+            "readThree",
+            "readFour",
+            "readEmpty"
+          ],
+          "calls": [
+            {
+              "call": "readZero",
+              "gives": true
+            },
+            {
+              "call": "readThree",
+              "gives": true
+            },
+            {
+              "call": "readFour",
+              "gives": false
+            },
+            {
+              "call": "readEmpty",
+              "gives": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a type test uses the Index arm rather than an equal uint32 payload in a union",
+      "cases": [
+        {
+          "name": "type-test-uses-index-arm",
+          "library": true,
+          "accepted": [
+            "main",
+            "readLower",
+            "readExact"
+          ],
+          "calls": [
+            {
+              "call": "readLower",
+              "gives": false
+            },
+            {
+              "call": "readExact",
+              "gives": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "module width and a closed generic extent require evaluation of Index values",
+      "cases": [
+        {
+          "name": "module-width-closed-generic-extent",
+          "library": true,
+          "accepted": [
+            "main",
+            "readWide",
+            "readGeneric",
+            "readEmpty"
+          ],
+          "calls": [
+            {
+              "call": "readWide",
+              "gives": true
+            },
+            {
+              "call": "readGeneric",
+              "gives": true
+            },
+            {
+              "call": "readEmpty",
+              "gives": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a runtime parameter inside an explicit comptime request is rejected with CONST03",
+      "cases": [
+        {
+          "name": "runtime-parameter-inside-explicit-comptime",
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "comptime(is<Index<4>>(tryIndex<4>(value)…",
+              "start": 218,
+              "end": 260,
+              "related": [
+                {
+                  "at": "value",
+                  "start": 252,
+                  "end": 257
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "only initialized active payloads leave a required evaluation",
+      "cases": [
+        {
+          "name": "only-initialized-active-payloads-leave",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

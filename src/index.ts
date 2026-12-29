@@ -1,3 +1,4 @@
+import { Required } from "./source/conditions.js";
 // Everything that JavaScript can call. A project is written from top to bottom: a function that adds to a module or to a
 // description adds to the last one. A statement names its declaration by id, so its order does not matter.
 import { Diagnostics } from "./diagnostics/diagnostics.js";
@@ -8,19 +9,24 @@ import { appendRow, type List } from "./platform/list.js";
 import { Program } from "./program/rows/program.js";
 import { checkProject } from "./project/check.js";
 import { itemMember, itemType, itemWhole } from "./source/items.js";
-import { AmbientInput, DescribedInput, ItemInput, OmissionInput, OmittedRow, ReferenceInput, Refusal, StatementInput } from "./project/input-data.js";
+import { AmbientInput, DescribedInput, ItemInput, OmissionInput, OmittedRow, ReferenceInput, Refusal, SettingsSpan, SlashInput, StatementInput } from "./project/input-data.js";
 import { SourceProject } from "./project/project.js";
 import { Check } from "./public/check.js";
 import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "./public/program.js";
 import { Wanted } from "./public/wanted.js";
 import { Route } from "./source/catalog.js";
-import { AllowedNumber, AllowedText, AllowedTruth, callTimeNamed, type Fact, factNamed, requiresNamed, Statement, type Subject,
+import { AllowedNumber, AllowedText, AllowedTruth, callTimeNamed, type Fact, factNamed, Requires, requiresNamed, Statement, type Subject,
     subjectInput, subjectNamed, subjectWhole, threadNamed, writesNamed } from "./source/facts.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
-import { libraryReservation, ModuleKey, SourcePaths } from "./source/project.js";
+import { DriverInput, libraryReservation, ModuleKey, SourcePaths } from "./source/project.js";
 
 export function createProject(application: boolean): SourceProject {
     return new SourceProject(application);
+}
+
+// An explicit relative import with this ending goes to the platform reader.
+export function nativeEnding(project: mut<SourceProject>, extension: string): void {
+    project.input.nativeEnding(extension);
 }
 
 export function limitSource(project: mut<SourceProject>, modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32): void {
@@ -51,8 +57,19 @@ export function nameModule(project: mut<SourceProject>, logical: string, physica
     input.paths = new SourcePaths(logical, physical, diagnostic);
 }
 
+// The preceding source or form supplies a public contract shared across targets.
+export function shareModule(project: mut<SourceProject>): void {
+    let input = project.input.lastModule();
+    input.shared = true;
+}
+
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void {
     project.input.root(new ModuleKey(instance, module, 0));
+}
+
+// Driver inputs do not add user-visible entries.
+export function addDriver(project: mut<SourceProject>, slot: string, instance: string, module: string, exported: string): void {
+    project.input.driver(new DriverInput(slot, new ModuleKey(instance, module, 0), exported));
 }
 
 export function reservedLibraryReason(name: string): string | null { return libraryReservation(name); }
@@ -60,6 +77,18 @@ export function reservedLibraryReason(name: string): string | null { return libr
 // In the package `owner` the specifier means this module.
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void {
     project.input.mapping(new Route(owner, specifier, new ModuleKey(instance, module, 0)));
+}
+
+export function settingsSpan(start: uint32, end: uint32): SettingsSpan { return new SettingsSpan(start, end); }
+
+export function useSlash(project: mut<SourceProject>, instance: string, specifier: string, exported: string, path: string,
+    moduleSpan: SettingsSpan, nameSpan: SettingsSpan): void {
+    project.input.slash(new SlashInput(new ModuleKey(instance, path, 0), specifier, exported, moduleSpan, nameSpan));
+}
+
+// The presence of an explicit list distinguishes no imports from the package default.
+export function beginAutoImports(project: mut<SourceProject>, instance: string, path: string, start: uint32, end: uint32): void {
+    project.input.ambient(new AmbientInput(new ModuleKey(instance, path, 0), null, start, end));
 }
 
 // Every file of the package can use the exports of this module without an import. The place is in the settings of the package.
@@ -75,6 +104,8 @@ export function restrictModule(project: mut<SourceProject>, instance: string, mo
 
 // The modules that are missing. The caller adds or refuses each of them and asks again.
 export function wantedModules(project: mut<SourceProject>): Wanted { return new Wanted(project.wanted()); }
+
+export function activeModules(project: mut<SourceProject>, linux: boolean): Wanted { return new Wanted(project.active(linux)); }
 
 // Every name behind a point in the sources that were found so far.
 export function spelledMembers(project: mut<SourceProject>): List<string> { return project.spelled(); }
@@ -118,13 +149,19 @@ export function declareMember(project: mut<SourceProject>, id: string, native: s
 // In this module the name is the type with this id.
 export function referTo(project: mut<SourceProject>, name: string, id: string): void {
     let module = project.input.lastDescribed();
-    appendRow(module.references, new ReferenceInput(name, id, false));
+    appendRow(module.references, ReferenceInput.declaration(name, id, false));
+}
+
+// Import an exported type of a project source under a local name.
+export function referSource(project: mut<SourceProject>, name: string, instance: string, module: string, exported: string): void {
+    let description = project.input.lastDescribed();
+    appendRow(description.references, ReferenceInput.source(name, new ModuleKey(instance, module, 0), exported));
 }
 
 // This module exports the declaration with this id under this name.
 export function passOn(project: mut<SourceProject>, name: string, id: string): void {
     let module = project.input.lastDescribed();
-    appendRow(module.references, new ReferenceInput(name, id, true));
+    appendRow(module.references, ReferenceInput.declaration(name, id, true));
 }
 
 export function omitItem(project: mut<SourceProject>, id: string, owner: string | null, name: string, count: uint32 | null,
@@ -139,16 +176,6 @@ export function omittedInput(project: mut<SourceProject>, id: string, position: 
 
 export function omittedKind(project: mut<SourceProject>, id: string, position: uint32, name: string): void {
     project.input.know(new OmittedRow(id, position, name, false));
-}
-
-// The next names are those of functions without a body in this file, which has exactly this text.
-export function nameItems(project: mut<SourceProject>, instance: string, module: string, text: string): void {
-    project.input.describe(new DescribedInput(new ModuleKey(instance, module, 0), null, text));
-}
-
-export function nameItem(project: mut<SourceProject>, name: string, id: string): void {
-    let module = project.input.lastDescribed();
-    appendRow(module.items, new ItemInput(id, name, name, "", itemWhole));
 }
 
 // Something that is not known has no row, and the check refuses it.
@@ -176,7 +203,8 @@ export function stateCalls(project: mut<SourceProject>, id: string, subject: str
 
 export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string,
     text: string | null): void {
-    state(project, id, "requires", stated(subjectNamed(subject), position, requiresNamed(condition, text)));
+    const rule = condition === "required" && text === null ? new Requires(new Required()) : requiresNamed(condition, text);
+    state(project, id, "requires", stated(subjectNamed(subject), position, rule));
 }
 
 export function stateThread(project: mut<SourceProject>, id: string, place: string, position: uint32): void {

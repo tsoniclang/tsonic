@@ -37,7 +37,7 @@ A stable path has a root (local, input or receiver) and a sequence of fields or 
 
 Keep the storage type of the last step and the type of its current view. A test leaves the storage type alone. When one arm remains, an operation on that payload follows an `ArmStep`. A remaining union of multiple arms still uses the union storage. For a replacement, select against the storage type. For a call requesting mutable access, the offered place must have the exact requested storage type or a single proved arm with a replaceable payload of that type. Absence has no such payload ([part 2](02-functions.md)). A variable holding an integer alone cannot back a mutable loan of a nullable integer (ACCESS02).
 
-A typed test records the subject id, matching and remaining types and each active arm of the match. The intrinsic comes from the resolved core declaration. Use `types/relations/patterns.partition` and `partitionAbsence`, including a match that is certain or impossible. A pattern can have several alternatives. `null` and `undefined` are the same absence. Strict equality with absence, in either order, uses the same partition. Negation exchanges the edges. The typed tree carries the result of the selection into lowering.
+A typed test records the subject id, matching and remaining types and each active arm of the match. The intrinsic comes from the resolved core declaration. Use `types/relations/patterns.partition` and `partitionAbsence`, including a match that is certain or impossible. A pattern can have several alternatives. `null` alone denotes absence. Strict equality with absence, in either order, uses the same partition. Negation exchanges the edges. The typed tree carries the result of the selection into lowering.
 
 ## 4. Facts over control
 
@@ -58,7 +58,7 @@ For `Test`, prepare a place once, including any computed root. Read the tag with
 
 After substitution allow a single remaining payload. Use the checked conversion of part 0 and preserve any nullable outer layer.
 
-When a transfer selects a place, apply only the projections written after the choice to each arm. With no projection, transfer from the storage of that arm and widen its value to the result type of the choice before the join. For example, `copy(b ? 1 : null)` needs the same two union arms as `b ? 1 : null`. A nested choice forms its own result first.
+When a transfer selects a place, apply only the projections written after the choice to each arm. With no projection, transfer from the storage of that arm and widen its value to the result type of the choice before the join. For example, `(b ? 1 : null).clone()` needs the same two union arms as `b ? 1 : null`. A nested choice forms its own result first.
 
 For `left ?? right`, evaluate the left once, test for presence and select the present value or evaluate the right. The right runs only on absence. When the left has a known scalar or text, its presence is known too, even if its type allows absence. Use this fact in the shared proof of conditions. The test still evaluates the left. Install each result with its selected grant and any widening before leaving the arm. If the test already holds a read loan of exactly the result type, the present arm can pass that loan directly. For example, `x ?? y` on two optional integers can keep the read loan of the whole optional integer. This avoids a chain of loans of payloads wrapped back into the same union. A fault or a return follows the existing edge rules. The same mechanism serves named places and computed values.
 

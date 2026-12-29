@@ -1,33 +1,26 @@
 import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
-import { is, move, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Contract, ModuleConstant, Routine } from "../../syntax/nodes/declaration.js";
 import type { NameId, NodeId } from "../../syntax/nodes/node.js";
 import { PartName } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { CoreCatalog, CoreDeclaration, taskAlias, typeRole, valueRole } from "../declarations/core.js";
-import { type DeclarationId, definitionName, exported, spelling } from "../declarations/declaration.js";
+import { type CoreCatalog, typeRole, valueRole } from "../declarations/core.js";
+import { type DeclarationId, exported } from "../declarations/declaration.js";
 import { ClassValue, ConstantValue, DeclaredType, Families, Family, firstSource, Targets,
-    type SourceValue, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
+    type SourceValue } from "../declarations/symbol.js";
 
 // Project name ids already distinguish identical spellings in different modules.
 export class Heads {
     readonly core: CoreCatalog;
     families: Families;
-    // `Indexed`, if the project has the source of the language.
-    indexed: DeclaredType | null;
-    // `FunctionAst`, if the project has the source of the language.
-    arrow: DeclaredType | null;
     private types: Table<string, DeclaredType | null>;
     private values: Table<string, SourceValue | null>;
     private published: Table<string, SourceValue | null>;
 
-    constructor(syntax: Syntax) {
-        this.core = new CoreCatalog();
+    constructor(syntax: Syntax, core: owned<CoreCatalog>) {
+        this.core = move(core);
         this.families = new Families();
-        this.indexed = null;
-        this.arrow = null;
         this.types = new Table<string, DeclaredType | null>();
         this.values = new Table<string, SourceValue | null>();
         this.published = new Table<string, SourceValue | null>();
@@ -55,44 +48,11 @@ export class Heads {
         return null;
     }
 
-    // The language's own meaning of a name. Its source has what the compiler does not have by itself.
-    language(syntax: Syntax, name: string): Targets | null {
+    // Links carry the catalog identity. The ast signatures belong to a graph
+    // request and can disappear if the program only passes the name on.
+    language(name: string): Targets | null {
         const binding = this.core.lookup(name);
-        const type = binding === null ? null : typeRole(binding);
-        const value = binding === null ? null : valueRole(binding);
-        const file = syntax.language();
-        const key = file === null ? null : syntax.file(file).findName(name);
-        if (key === null) return binding === null ? null : new Targets(type, value);
-        const written = this.direct(syntax, key, true);
-        if (binding === null && written.type === null && written.value === null) return null;
-        return new Targets(type ?? written.type, value ?? written.value);
-    }
-
-    // The names that `language` knows, each once.
-    languageNames(syntax: Syntax): List<string> {
-        let names = createList<string>();
-        for (let word: uint32 = 0; word < this.core.count(); word += 1) appendRow(names, this.core.at(word).name);
-        appendRow(names, taskAlias);
-        const file = syntax.language();
-        const first = file === null ? syntax.definitionCount() : syntax.firstDefinition(file);
-        for (let index = first; index < syntax.definitionCount(); index += 1) {
-            const node = syntax.definition(index);
-            if (syntax.containingDeclaration(index) !== null || !exported(syntax, node)) continue;
-            const name = spelling(syntax, definitionName(syntax, node));
-            // Several functions with one name stand together.
-            if (this.core.lookup(name) === null && rowAt(names, rowCount(names) - 1) !== name) appendRow(names, name);
-        }
-        return move(names);
-    }
-
-    // Whether a name leads to a declaration in the source of the language.
-    ofLanguage(syntax: Syntax, type: TypeTarget | null, value: ValueBinding | null): boolean {
-        const file = syntax.language();
-        if (file === null) return false;
-        // What such a parameter reads is a class of that source.
-        if (is<CoreDeclaration>(type)) return type.isQuotedAccess();
-        const owner = is<DeclaredType>(type) ? type.owner : firstSource(value);
-        return owner !== null && owner.position >= syntax.firstDefinition(file) && owner.position < syntax.firstDefinition(file + 1);
+        return binding === null ? null : new Targets(typeRole(binding), valueRole(binding));
     }
 
     declare(this: mut<Heads>, syntax: Syntax, name: NameId, id: DeclarationId): DeclarationId | null {

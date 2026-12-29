@@ -1,0 +1,83 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the place in a pattern",
+      "cases": [
+        {
+          "name": "behind-other-characters",
+          "library": true,
+          "refused": [
+            {
+              "code": "REG01",
+              "at": "(",
+              "start": 57,
+              "end": 58,
+              "related": [],
+              "reason": "This group has no end"
+            }
+          ]
+        },
+        {
+          "name": "in-a-set",
+          "library": true,
+          "refused": [
+            {
+              "code": "REG01",
+              "at": "€-é",
+              "start": 61,
+              "end": 64,
+              "related": [],
+              "reason": "The smaller character of a range comes first"
+            }
+          ]
+        },
+        {
+          "name": "a-flag",
+          "library": true,
+          "refused": [
+            {
+              "code": "REG02",
+              "at": "g",
+              "start": 55,
+              "end": 56,
+              "related": [],
+              "reason": "There is no flag g. Use findAll or replaceAll"
+            }
+          ]
+        },
+        {
+          "name": "no-ascii-flag",
+          "library": true,
+          "refused": [
+            {
+              "code": "REG02",
+              "at": "ä",
+              "start": 55,
+              "end": 56,
+              "related": [],
+              "reason": "The flags are i, m and s"
+            }
+          ]
+        },
+        {
+          "name": "a-group-without-a-name",
+          "library": true,
+          "refused": [
+            {
+              "code": "REG01",
+              "at": "😀",
+              "start": 63,
+              "end": 65,
+              "related": [],
+              "reason": "This is no name of a group"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "literal": "common:pattern"
+}

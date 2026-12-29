@@ -1,0 +1,30 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a retaining callback is rejected at conversion through throw after storing",
+      "cases": [
+        {
+          "name": "retaining-callback-rejected-at-conversion-more-more-more-more-more-more-more-more-more-more-more",
+          "refused": [
+            {
+              "code": "ORIGIN02",
+              "at": "fail",
+              "start": 658,
+              "end": 662,
+              "related": [
+                {
+                  "at": "v:owned<View>",
+                  "start": 454,
+                  "end": 467
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

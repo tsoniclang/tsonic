@@ -1,0 +1,296 @@
+[
+    {
+        "entry": "values/packed.ts",
+        "expect": "pass",
+        "timeoutMs": 10000,
+        "files": {
+            "all": {
+                "headers.ts": "values/headers.ts"
+            }
+        }
+    },
+    {
+        "entry": "values/layout.ts",
+        "expect": "pass",
+        "timeoutMs": 10000,
+        "js": "LINK07",
+        "files": {
+            "all": {
+                "headers.ts": "values/headers.ts"
+            }
+        },
+        "jsMessage": "The library @tsonic/pointers@0.3.0 is not made for js."
+    },
+    {
+        "entry": "values/wide.ts",
+        "expect": "pass",
+        "timeoutMs": 10000
+    },
+    {
+        "entry": "values/words.ts",
+        "expect": "pass",
+        "timeoutMs": 10000,
+        "js": "LINK07",
+        "jsMessage": "The library @tsonic/pointers@0.3.0 is not made for js."
+    },
+    {
+        "entry": "values/mapped.ts",
+        "expect": "pass",
+        "timeoutMs": 10000,
+        "js": "LINK07",
+        "files": {
+            "rust": {
+                "address.ts": "values/address/rust.ts",
+                "address.rs": "values/address/address.rs"
+            },
+            "csharp": {
+                "address.ts": "values/address/csharp.ts",
+                "Address.cs": "values/address/Address.cs"
+            },
+            "mojo": {
+                "address.ts": "values/address/mojo.ts",
+                "address.mojo": "values/address/address.mojo",
+                "__init__.mojo": "values/address/__init__.mojo"
+            },
+            "js": {
+                "address.ts": "values/address/js.ts"
+            }
+        },
+        "jsMessage": "The library @tsonic/pointers@0.3.0 is not made for js."
+    },
+    {
+        "entry": "values/binding.ts",
+        "expect": "pass",
+        "timeoutMs": 10000,
+        "files": {
+            "rust": {
+                "pairs.ts": "values/pairs/rust.ts",
+                "count.rs": "values/pairs/count.rs"
+            },
+            "csharp": {
+                "pairs.ts": "values/pairs/csharp.ts",
+                "Counts.cs": "values/pairs/Counts.cs"
+            },
+            "mojo": {
+                "pairs.ts": "values/pairs/mojo.ts",
+                "count.mojo": "values/pairs/count.mojo",
+                "__init__.mojo": "values/pairs/__init__.mojo"
+            },
+            "js": {
+                "pairs.ts": "values/pairs/js.ts",
+                "count.js": "values/pairs/count.js",
+                "count.d.ts": "values/pairs/count.d.ts"
+            }
+        }
+    },
+    {
+        "entry": "threads/atomic-workers.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/publication.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/mutex-workers.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/broadcast.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/scoped-condition.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/channel-async.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/channel-blocking.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/channel-worker.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/channel-drops.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/scope-failures.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/slot-lifetimes.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/slot-release.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER",
+        "stdout": "retired\n"
+    },
+    {
+        "entry": "threads/slot-once.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/forwarded.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/reached-spawn.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/reached-pooled.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/unreached.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "common/thread-jobs.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "threads/not-sendable.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/channel-local-only.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/slot-local-only.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "threads/condition-loan.ts",
+        "expect": "LOAN02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/pool.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/scope.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/share.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/shape.ts",
+        "expect": "SEND01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/mobile.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "refusals/field.ts",
+        "expect": "CAP03",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/external.ts",
+        "expect": "CAP03",
+        "timeoutMs": 15000,
+        "hint": "Write implements Unsafe<Send> for a native guarantee."
+    },
+    {
+        "entry": "refusals/claims.ts",
+        "expect": "pass",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/guard.ts",
+        "expect": "SUSPEND03",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/loan.ts",
+        "expect": "ATTR02",
+        "timeoutMs": 15000,
+        "files": {
+            "all": {
+                "headers.ts": "values/headers.ts"
+            }
+        }
+    },
+    {
+        "entry": "refusals/record.ts",
+        "expect": "ATTR02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/atomic.ts",
+        "expect": "RESOURCE01",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/fence.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    },
+    {
+        "entry": "refusals/group.ts",
+        "expect": "ORIGIN02",
+        "timeoutMs": 15000
+    },
+    {
+        "entry": "refusals/job.ts",
+        "expect": "pass",
+        "timeoutMs": 15000,
+        "js": "JS_PROVIDER"
+    }
+]

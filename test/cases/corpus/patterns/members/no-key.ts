@@ -1,1 +1,0 @@
-export function run(): void { const m = new Map<RegExp, int32>(); }

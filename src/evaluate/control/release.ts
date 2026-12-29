@@ -1,6 +1,8 @@
 import type { Verified } from "../../core/bodies/verified.js";
 import { Value } from "../../core/bodies/ways.js";
 import { Write } from "../../core/operations/transfer.js";
+import { freeBlock, violation } from "../operations/storage.js";
+import { Block, UnsafeCell } from "../../types/rows/carrier.js";
 import { shrink } from "../operations/lists.js";
 import { codeOf, ownedCapture } from "../state/frame.js";
 import type { ClosureKey, InstanceId } from "../../core/storage/key.js";
@@ -15,7 +17,7 @@ import { Captures, Discarding, Draining, Elements, Held, Installing, Selected, S
 import { hook } from "./call.js";
 import { owned, put, resolve, slotCell, slotPlace } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
-import { NeededInstance } from "../state/outcome.js";
+import { type Escaped, NeededInstance } from "../state/outcome.js";
 import type { Source } from "../state/source.js";
 import { type Cell, CellPlace, emptied, FunctionValue, ObjectMark, ShownValue } from "../state/value.js";
 
@@ -54,8 +56,27 @@ function hidden(machine: mut<Machine>, source: Source, discarding: Discarding): 
 
 // Null, or the hook that is not ready.
 function begin(machine: mut<Machine>, source: Source, account: mut<Account>,
-    discarding: Discarding): NeededInstance | null {
-    if (cellOf(machine, discarding).value === null) throw new Error("The value is released twice");
+    discarding: Discarding): NeededInstance | Escaped | null {
+    const value = cellOf(machine, discarding).value;
+    if (value === null) throw new Error("The value is released twice");
+    if (is<Id<ObjectMark>>(value)) {
+        const allocation = machine.memory.allocation(value);
+        if (allocation !== null && allocation.type.same(discarding.type)) {
+            if (is<Block>(allocation.kind)) {
+                const reason = freeBlock(machine.memory, account, value);
+                if (reason !== null) return violation(machine, source, reason);
+            } else if (is<UnsafeCell>(allocation.kind)) {
+                if (allocation.retired) return violation(machine, source, "The interior cell was already opened");
+                machine.memory.retire(value);
+                finish(machine, discarding);
+                const element = source.types().argument(discarding.type, 0);
+                machine.push(new Discarding(new CellPlace(value, 0), element, 0));
+                return null;
+            }
+            finish(machine, discarding);
+            return null;
+        }
+    }
     const shape = source.types().at(discarding.type).shape;
     if (is<Signature>(shape) || is<InterfaceType>(shape)) {
         hidden(machine, source, discarding);
@@ -100,7 +121,7 @@ function part(machine: mut<Machine>, account: mut<Account>, discarding: Discardi
 
 // The hook of a value, or its next part.
 export function discard(machine: mut<Machine>, source: Source, account: mut<Account>,
-    discarding: Discarding): NeededInstance | null {
+    discarding: Discarding): NeededInstance | Escaped | null {
     if (discarding.position === 0) return begin(machine, source, account, discarding);
     const cleanup = source.cleanup(discarding.type);
     if (cleanup === null) throw new Error("The type has no cleanup");
@@ -113,7 +134,7 @@ export function discard(machine: mut<Machine>, source: Source, account: mut<Acco
     return null;
 }
 
-// An element that was never written is zero and owns nothing. Neither does the place of an entry that was removed.
+// An element that was never written is zero and owns nothing.
 export function element(machine: mut<Machine>, account: mut<Account>, elements: Elements): void {
     if (elements.left === 0) {
         machine.pop();

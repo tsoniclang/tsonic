@@ -12,9 +12,9 @@ import { type borrow, Error, type ImplicitlyCopyable, type int32, is, move, type
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { Calculation } from "../../types/domains/arithmetic.js";
-import { type Kind, kindAbsence, kindArray, kindBoolean, kindFloat16, kindBFloat16, kindFloat32, kindFloat64, kindInt16, kindInt32, kindInt64, kindInt8, kindList,
-    kindMap, kindNominal, kindRecord, kindStaticValue, kindString, kindUInt16, kindUInt32, kindUInt64, kindUInt8, kindUnion,
-    numeric } from "../../types/domains/domains.js";
+import { type Kind, kindAbsence, kindArray, kindBoolean, kindChar, kindFloat16, kindBFloat16, kindFloat32, kindFloat64, kindInt16,
+    kindInt32, kindInt64, kindInt128, kindInt8, kindList, kindNominal, kindRecord, kindStaticValue, kindString, kindUInt16, kindUInt32, kindUInt64, kindUInt128,
+    kindUInt8, kindUnion, numeric } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { orderOf, relationLess } from "../../types/domains/operators.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -32,12 +32,15 @@ function basicRank(kind: Kind): uint32 | null {
     if (kind.same(kindUInt32)) return 6;
     if (kind.same(kindInt64)) return 7;
     if (kind.same(kindUInt64)) return 8;
-    if (kind.same(kindFloat16)) return 9;
-    if (kind.same(kindBFloat16)) return 10;
-    if (kind.same(kindFloat32)) return 11;
-    if (kind.same(kindFloat64)) return 12;
-    if (kind.same(kindString)) return 13;
-    return kind.same(kindAbsence) ? 14 : null;
+    if (kind.same(kindInt128)) return 9;
+    if (kind.same(kindUInt128)) return 10;
+    if (kind.same(kindFloat16)) return 11;
+    if (kind.same(kindBFloat16)) return 12;
+    if (kind.same(kindFloat32)) return 13;
+    if (kind.same(kindFloat64)) return 14;
+    if (kind.same(kindChar)) return 15;
+    if (kind.same(kindString)) return 16;
+    return kind.same(kindAbsence) ? 17 : null;
 }
 
 export function basic(kind: Kind): boolean { return basicRank(kind) !== null; }
@@ -47,10 +50,9 @@ function rankOf(kind: Kind): uint32 | null {
     if (basic(kind)) return 0;
     if (kind.same(kindArray)) return 1;
     if (kind.same(kindList)) return 2;
-    if (kind.same(kindMap)) return 3;
-    if (kind.same(kindRecord)) return 4;
-    if (kind.same(kindNominal)) return 5;
-    return kind.same(kindUnion) ? 6 : null;
+    if (kind.same(kindRecord)) return 3;
+    if (kind.same(kindNominal)) return 4;
+    return kind.same(kindUnion) ? 5 : null;
 }
 
 // Whether the kind has a place in the order.
@@ -284,7 +286,7 @@ export class DescribedOrder {
         const left = types.staticValue(step.left);
         const right = types.staticValue(step.right);
         const domain = numeric(left.kind);
-        if (domain === null) return new Verdict(direction(left.bits.low, right.bits.low));
+        if (domain === null) return new Verdict(direction(left.bits.word3, right.bits.word3));
         return new Verdict(this.calculation.compare(orderOf(relationLess), domain, left.bits, right.bits) ? -1 : 1);
     }
 
@@ -293,11 +295,11 @@ export class DescribedOrder {
         const right = types.nominalOwner(step.right);
         if (left.same(right)) return 0;
         const syntax = this.bindings.syntax();
-        const one = this.bindings.nameNode(left);
-        const other = this.bindings.nameNode(right);
+        const one = this.bindings.orderingName(left);
+        const other = this.bindings.orderingName(right);
         const instance = compareScalars(syntax.span(one).key().instance, syntax.span(other).key().instance);
         if (instance !== 0) return instance;
-        // The file for one target has another name than the file for all of them, but the same logical path.
+        // Order by the common logical path, even when the selected file re-exports the class.
         const module = compareScalars(syntax.fileOf(one).parsed.unit().logicalPath(), syntax.fileOf(other).parsed.unit().logicalPath());
         return module !== 0 ? module : compareScalars(spelling(syntax, one), spelling(syntax, other));
     }

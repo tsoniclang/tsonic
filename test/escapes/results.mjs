@@ -1,12 +1,13 @@
+import { counterLog, startLog } from "../support/owners.mjs";
+
 // Results that nobody gets, one after the other in one body. Each return has a release that fails, and its error leads to the next
 // one: in a handler, in a finalizer, behind a region, or after the rounds of a loop. The model says what happens.
 const head = fixture => `
 async function tick(): Task<void> { }
 ${fixture?.start ?? 'async function start(): Task<void> { try { await tick(); } finally { throw new Error("close"); } }'}
-class Log { n: Atomic<int64>; constructor() { this.n = new Atomic<int64>(0); } }
-type Logs = Shared<Log>;
-function mark(l: Logs, d: int64): void { l.value.n.store((l.value.n.load() * 10 + d) % 1000000007); }
-class R { l: Logs; d: int64; constructor(l: Logs, d: int64) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { mark(this.l, this.d); } }
+${counterLog("int64")}
+function mark(l: Logs, d: int64): void { recordCount(l.value.n, (countOf(l.value.n) * 10 + d) % 1000000007); }
+class R { l: Logs; d: int64; constructor(l: Logs, d: int64) { this.l = l.clone(); this.d = d; } @drop end(this: mut<R>): void { mark(this.l, this.d); } }
 function take(r: owned<R>): void { }
 class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }
 function see(b: Bad): void { }
@@ -62,7 +63,7 @@ function text(chain, leave, beside, end, fixture) {
     });
     return `${head(fixture)}function pass(t: owned<${fixture?.type ?? "Task<void>"}>, r: owned<R>): R { return move(r); }
 function f(l: Logs, n: int32): R { ${body} }
-export function run(n: int32): string { const l = new Shared<Log>(new Log()); let code: int32 = 0; try { const r = f(l, n); mark(l, 0); } catch { code = 1; } return \`\${l.value.n.load()} \${code}\`; }`;
+export function run(n: int32): string { ${startLog("l")} let code: int32 = 0; try { const r = f(l, n); mark(l, 0); } catch { code = 1; } return \`\${countOf(l.value.n)} \${code}\`; }`;
 }
 
 // One of `every`, from `from` on: `{ name, text }`. The input of `run` is 0 or 1.

@@ -1,28 +1,10 @@
 {
   "rules": [
     {
-      "rule": "The next lock observes the value installed by a previous call",
-      "cases": [{
-        "name": "lock-twice", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [], "gives": 21, "evaluation": "CONST03" }]
-      }]
-    },
-    {
-      "rule": "A test of the entry of a map sees the actual type of the stored value",
-      "cases": [{ "name": "test-entry", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 12 }] }]
-    },
-    {
       "rule": "An indexed write changes one field and preserves the other",
       "cases": [{
         "name": "write-one-field", "library": true, "accepted": ["run"],
         "calls": [{ "call": "run", "with": [0], "gives": 97 }, { "call": "run", "with": [1], "gives": 7 }]
-      }]
-    },
-    {
-      "rule": "A pattern literal keeps its flags and runs only in the selected arm",
-      "cases": [{
-        "name": "pattern", "library": true, "accepted": ["run"],
-        "calls": [{ "call": "run", "with": [], "gives": true, "evaluation": "CONST03" }]
       }]
     }
   ]

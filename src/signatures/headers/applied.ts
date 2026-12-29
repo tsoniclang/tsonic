@@ -69,6 +69,7 @@ function refusedCallback(bindings: Bindings, headers: mut<Headers>, operation: A
         const reason = refusedInput(bindings, headers, value, headers.rules(id).parameter(slot).calls, reports);
         if (reason !== null || reports.stopped()) return reason;
     }
+    if (headers.rules(id).effects.noResultCalls) return null;
     for (let index: uint32 = 0; index < headers.placeCount(id); index += 1) {
         const place = headers.place(id, index);
         const type = operation.actuals.project(headers, place.type, site, reports);

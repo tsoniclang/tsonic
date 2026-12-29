@@ -110,10 +110,18 @@ function methodText(m) {
         const signature = (m.owner ? body(m) : free(m)).split(" { ")[0];
         return signature + " { " + query + " }";
     }
+    // These stage probes require a bound project. A rejected graph returns its syntax for the public diagnostics.
+    if (!m.owner && m.name === "admitAttributes") {
+        return free(m).replace("return " + call(m) + ";", "const requests = requestsOf(bindings, reports);"
+            + " return requests !== null && admitNative(bindings, requests.early, reports);");
+    }
+    if (!m.owner && m.name === "bindProject") {
+        return free(m).replace("return " + call(m) + ";", "const bound = " + call(m) + ";"
+            + ' if (is<Syntax>(bound)) throw new Error("Graph binding failed"); return move(bound);');
+    }
     if (!m.owner) return free(m);
     if (m.owner === "ValueBinding") {
         const query = {
-            absence: "is<Absence>(view)",
             slot: "is<ParameterValue>(view) ? view.slot : null",
             local: "is<LocalValue>(view) ? view.site : null",
             constant: "is<ConstantValue>(view) ? view.owner : null",
@@ -127,8 +135,8 @@ function methodText(m) {
             + " return new Stop(null, move(failure)); }";
     }
     if (m.owner === "Reports" && m.name === "rejection") {
-        return body(m).replace("return view.rejection(lines)", "const ambients = createList<AmbientInput>();"
-            + " const places = new Places(lines, ambients); return Check.rejected(view.rejection(places))");
+        return body(m).replace("return view.rejection(lines)", "const input = new ProjectInput(false);"
+            + " const places = new Places(lines, input); return Check.rejected(view.rejection(places))");
     }
     if (m.owner === "Finding") {
         return body(m)
@@ -163,12 +171,14 @@ function methodText(m) {
 export async function probes() {
     const methods = [], fields = {};
     const lines = ['import { is, move, type int32, type uint32, type float64, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
-    lines.push('import { Error, invalidRange } from "@platform/core";',
+    lines.push('import { requestsOf } from "@program/assembly/requests";',
+        'import { admitNative } from "@program/assembly/native";',
+        'import { Error, invalidRange } from "@platform/core";',
         'import type { Literal as SyntaxLiteral } from "@syntax/tokens/leaves";',
         ...nodeKinds.map(({ name, file }) => `import type { ${name} as Node${name} } from "@${file}";`));
     const values = new Set([
         "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
-        "issueBIND01", "Id", "IdList", "Span", "Location", "Places", "Units", "createList",
+        "issueBIND01", "Id", "IdList", "Span", "Location", "ProjectInput", "Places", "Units", "createList",
         "ConstantAnswer", "Scalar", "Pending", "NeedHeader", "NeedConstant",
     ]);
     const declarations = new Set(["client.d.mts"]);

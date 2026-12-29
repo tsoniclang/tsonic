@@ -1,0 +1,31 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "An older loan for change of a held place ends",
+      "cases": [
+        {
+          "name": "a-list-in-a-map",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "more",
+              "start": 205,
+              "end": 209,
+              "related": [
+                {
+                  "at": "let more = (): uint32 => { m.clear(); re…",
+                  "start": 123,
+                  "end": 173
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

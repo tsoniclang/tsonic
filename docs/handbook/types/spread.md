@@ -51,7 +51,7 @@ export function nights(): int32 {
 
 ```errors
 const changed = { nights: 3, ...booking };
-                                ^ RECORD01 "nights" The fields of a literal are not those of the expected record. The finding names the field that is missing or too much.
+                                ^ RECORD01 "nights" The record has a missing, extra or repeated field. To omit a field from an owned source, write const { extra, ...others } = move(a) and spread others.
 ```
 
 The name in the message is the one that occurs twice. Write `{ ...booking, nights: 3 }`. If two sources supply the same name, a final written field can replace both.
@@ -102,10 +102,10 @@ function pay(cart: Cart): Cart {
 
 ```errors
 return { ...cart, paid: true };
-            ^ BODY04 expected ImplicitlyCopyable found string[] This place needs a value of its own, and a value of this type is not copied by itself. The field items is not copied by itself. Write ...move(…) to take the value apart, or give the field its own value after the ... here.
+            ^ BODY04 expected Copy found string[] This place needs a value of its own, and a value of this type is not copied by itself. The field items is not copied by itself. Write ...move(…) to take the value apart, or give the field its own value after the ... here.
 ```
 
-A list cannot be copied with `copy`. To keep the original cart, build a new list from its strings. Replacing `items` keeps the spread from trying to copy the list itself.
+A list cannot be copied with `clone`. To keep the original cart, build a new list from its strings. Replacing `items` keeps the spread from trying to copy the list itself.
 
 ```ts {file="receipt.ts" call="receipt()" gives='"2 paid, 3 in cart"'}
 type Cart = { items: string[], paid: boolean };
@@ -117,8 +117,8 @@ function pay(cart: Cart): Cart {
 export function receipt(): string {
     let cart: Cart = { items: ["tea", "milk"], paid: false };
     const sale = pay(cart);
-    cart.items.add("sugar");
-    return `${sale.items.count} paid, ${cart.items.count} in cart`;
+    cart.items.push("sugar");
+    return `${sale.items.len()} paid, ${cart.items.len()} in cart`;
 }
 ```
 
@@ -130,7 +130,7 @@ type Cart = { items: string[], paid: boolean };
 export function paidCount(): uint32 {
     const cart: Cart = { items: ["tea", "milk"], paid: false };
     const paid = { ...move(cart), paid: true };
-    return paid.items.count;
+    return paid.items.len();
 }
 ```
 

@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { hosts, machine, select, suffix, targets } from "../../launcher/program.mjs";
-import { pack, runtimeSources, stageBackend, stageBinary } from "../../launcher/release.mjs";
+import { hosts, machine, runtimeFor, select, suffix, targets } from "../../launcher/program.mjs";
+import { checkLibrary, libraries, packageNames, pack, runtimePackages, runtimeSources, stageBackend, stageBinary } from "../../launcher/release.mjs";
 
 const work = realpathSync(mkdtempSync(join(tmpdir(), "tsonic launcher ")));
 after(() => rmSync(work, { recursive: true }));
@@ -15,6 +15,84 @@ const version = JSON.parse(read(join(launcher, "package.json"))).version;
 const host = machine(), archive = pack(launcher, work);
 const npm = (cwd, command, ...args) => execFileSync("npm",
     [command, "--ignore-scripts", "--offline", "--no-audit", "--no-fund", ...args], { cwd, encoding: "utf8" });
+
+test("native providers are staged once per release and cover all three targets", () => {
+    const names = packageNames(hosts);
+    assert.equal(names.length, 28);
+    assert.equal(new Set(names).size, names.length);
+    assert.equal(packageNames([host]).length, 24);
+    assert.deepEqual(libraries(["rust", "mojo", "csharp"]), libraries(["mojo"]));
+    for (const family of ["node", "globals"]) {
+        const path = "libs/" + family + "-native";
+        const dependencies = { "@tsonic/common": version };
+        const manifest = { name: "@tsonic/" + family + "-native", version, dependencies, files: ["src", "tsonic.json"] };
+        const settings = { name: family === "node" ? "node:" : "js:", targets: ["mojo", "rust", "csharp"] };
+        assert.ok(libraries(["rust"]).includes(path));
+        assert.ok(!libraries(["js"]).includes(path));
+        assert.ok(libraries(["js"]).includes("libs/" + family + "-js"));
+        checkLibrary(path, manifest, settings, version);
+        const bad = changes => checkLibrary(path, { ...manifest, ...changes }, settings, version);
+        assert.throws(() => bad({ dependencies: {} }));
+        assert.throws(() => bad({ dependencies: { ...dependencies, "@tsonic/platform-rust": version } }));
+        assert.throws(() => bad({ dependencies: { ...dependencies, "@tsonic/platform-js": version } }));
+        assert.throws(() => bad({ dependencies: { other: version } }), /asks for/);
+        assert.throws(() => bad({ files: [...manifest.files, "../other"] }), /unexpected file/);
+        assert.throws(() => checkLibrary(path, manifest, { ...settings, targets: ["rust", "mojo"] }, version));
+        assert.throws(() => checkLibrary(path, manifest, { ...settings, targets: ["rust", "mojo", "rust"] }, version));
+    }
+});
+
+test("the service ships both systems once, and only node-js supplies Node declarations", () => {
+    const files = ["src", "tsonic.json", "lib/linux", "lib/macos"];
+    const service = { name: "@tsonic/service", version, files };
+    const settings = { name: "service:", targets: ["mojo", "csharp"] };
+    const check = (edits = {}, fields = {}) => checkLibrary("libs/service", { ...service, ...edits }, { ...settings, ...fields }, version);
+    check();
+    for (const path of files) assert.throws(() => check({ files: files.filter(item => item !== path) }));
+    assert.throws(() => check({ files: [...files, "selection"] }));
+    assert.throws(() => check({ dependencies: { "@tsonic/common": version } }));
+    assert.throws(() => check({}, { targets: ["mojo"] }));
+    const provider = { name: "@tsonic/node-js", version, dependencies: { "@tsonic/common": version } };
+    const node = list => checkLibrary("libs/node-js", { ...provider, files: list }, { name: "node:", targets: ["js"] }, version);
+    node(["src", "tsonic.json", "node-types"]);
+    assert.throws(() => node(["src", "tsonic.json"]), /node-types/);
+    assert.throws(() => node(["src", "tsonic.json", "node-types", "lib/linux"]));
+});
+
+test("runtime dependencies are private and selected by target", () => {
+    const suppliers = [...targets.keys()].map(key => "@tsonic/platform-" + key);
+    assert.deepEqual(runtimePackages, ["@tsonic/common", ...suppliers, "@tsonic/service"]);
+    const dependencies = Object.fromEntries(suppliers.map(name => [name, version]));
+    const manifest = { name: "@tsonic/common", version, dependencies, files: ["src", "tsonic.json", "RFC7932-NOTICE.txt"] };
+    const settings = { name: "common:", targets: [...targets.keys()] };
+    checkLibrary("libs/common", manifest, settings, version);
+    assert.throws(() => checkLibrary("libs/common", { ...manifest, files: manifest.files.slice(0, 2) }, settings, version), /NOTICE/);
+    for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+        const back = { ...manifest, [field]: { "@tsonic/platform-rust": version } };
+        assert.throws(() => checkLibrary("libs/common", back, settings, version));
+    }
+    assert.throws(() => checkLibrary("libs/common", { ...manifest, files: [...manifest.files, "contracts"] }, settings, version));
+    assert.throws(() => checkLibrary("libs/common", manifest, { ...settings, name: "platform:" }, version));
+    for (const key of targets.keys()) {
+        const path = "libs/platform-" + key;
+        const service = key === "csharp" || key === "mojo";
+        const edge = { "@tsonic/service": version };
+        const supplier = { name: "@tsonic/platform-" + key, version, files: ["src", "tsonic.json"], dependencies: service ? edge : {} };
+        assert.throws(() => checkLibrary(path, { ...supplier, dependencies: service ? {} : edge }, { name: "platform:", targets: [key] }, version));
+        const check = fields => checkLibrary(path, supplier, { name: "platform:", targets: [key], ...fields }, version);
+        check({});
+        assert.throws(() => check({ name: "node:" }));
+        assert.throws(() => check({ targets: settings.targets }));
+        assert.throws(() => check({ ambient: ["fs"] }));
+        assert.throws(() => checkLibrary(path, { ...supplier, dependencies: { "@tsonic/common": version } }, { name: "platform:", targets: [key] }, version));
+        for (const target of targets.keys()) {
+            const order = libraries([target]);
+            assert.equal(order.filter(p => p === "libs/service").length, 1);
+            if (service) assert.ok(order.indexOf("libs/service") < order.indexOf(path));
+            assert.ok(order.includes(path) && order.indexOf(path) < order.indexOf("libs/common"));
+        }
+    }
+});
 
 // A local compiler reports every invocation and can fail or wait for a signal.
 function compiler(key, row) {
@@ -52,12 +130,28 @@ function packages(key) {
 }
 
 const js = packages("js"), mojo = packages("mojo");
+function runtimeArchive(name) {
+    const folder = join(work, name.split("/")[1]);
+    mkdirSync(folder);
+    const suppliers = [...targets.keys()].map(key => "@tsonic/platform-" + key);
+    const needsService = ["@tsonic/platform-csharp", "@tsonic/platform-mojo"].includes(name);
+    const dependencies = name === "@tsonic/common" ? Object.fromEntries(suppliers.map(key => [key, version]))
+        : needsService ? { "@tsonic/service": version } : {};
+    if (suppliers.includes(name)) {
+        const key = name.slice("@tsonic/platform-".length);
+        writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ name: "platform:", targets: [key] }));
+    }
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ name, version, dependencies }));
+    return [name, "file:" + pack(folder, work)];
+}
+
+const overrides = Object.fromEntries(runtimePackages.map(runtimeArchive));
 function project(...packages) {
     const folder = mkdtempSync(join(work, "example "));
     const dependencies = { tsonic: "file:" + archive };
     for (const pkg of packages) dependencies[pkg.name] = "file:" + pkg.backend;
     const optionalDependencies = Object.fromEntries(packages.flatMap(pkg => pkg.binaries));
-    writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, dependencies, optionalDependencies }));
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, dependencies, optionalDependencies, overrides }));
     npm(folder, "install");
     for (const pkg of packages) {
         for (const [name] of pkg.binaries) {
@@ -88,6 +182,26 @@ function reports(result) {
     assert.equal(result.status, 0, result.stderr);
     return result.stdout.trimEnd().split("\n").map(line => JSON.parse(line));
 }
+
+test("C# archives require the prepared SDK inspector alongside its source", () => {
+    const source = mkdtempSync(join(work, "csharp source "));
+    const input = mkdtempSync(join(work, "csharp install "));
+    for (const folder of [join(source, "src/runtime"), input]) {
+        mkdirSync(join(folder, "inspection"), { recursive: true });
+        writeFileSync(join(folder, "inspection/Fields.cs"), "class Fields {}");
+    }
+    const reader = ["reader/Bridge.cs", "reader/Exports.cs"];
+    mkdirSync(join(input, "reader"));
+    for (const file of reader) writeFileSync(join(input, file), "// generated");
+    writeFileSync(join(input, "reader/files.txt"), reader.join("\n"));
+    const inspector = "inspection/Fields.dll";
+    const check = () => runtimeSources("csharp", source, input);
+    assert.throws(check, { code: "ENOENT", path: join(input, inspector) });
+    writeFileSync(join(input, inspector), "");
+    assert.throws(check, /inspection\/Fields\.dll/);
+    writeFileSync(join(input, inspector), "prepared");
+    assert.deepEqual(check().sort(), ["inspection/Fields.cs", inspector, ...reader, "reader/files.txt"]);
+});
 
 test("Rust archives require the exact root staged by the target and only the declared files", () => {
     const source = mkdtempSync(join(work, "rust source "));
@@ -223,12 +337,103 @@ test("invalid settings stop dispatch and preserve the places of fields and array
     }
 });
 
+test("runtime packages and the matching supplier come from the installed wrapper", () => {
+    const folder = mkdtempSync(join(work, "renamed "));
+    const name = "@example/library";
+    const platform = "some-provider";
+    const data = {
+        name: "compiler", version, dependencies: { [name]: version },
+        tsonic: { target: "mojo", runtime: { package: name, platform } },
+    };
+    const runtime = join(folder, "node_modules", name);
+    const supplier = join(runtime, "node_modules", platform);
+    mkdirSync(supplier, { recursive: true });
+    writeFileSync(join(runtime, "package.json"), JSON.stringify({ name, version, dependencies: { [platform]: version } }));
+    writeFileSync(join(supplier, "package.json"), JSON.stringify({ name: platform, version }));
+    const settings = targets => writeFileSync(join(supplier, "tsonic.json"), JSON.stringify({ name: "service:", targets }));
+    const resolve = () => runtimeFor({ folder, data }, "mojo");
+    settings({ mojo: {} });
+    assert.equal(resolve().folder, runtime);
+    assert.throws(() => runtimeFor({ folder, data }, "rust"), /declare its runtime/);
+    for (const keys of [["rust"], ["mojo", "js"], []]) {
+        settings(keys);
+        assert.throws(resolve, /library for mojo alone/);
+    }
+    settings(["mojo"]);
+    data.tsonic.runtime.platform = "../other";
+    assert.throws(resolve, /direct runtime dependency/);
+    data.tsonic.runtime.platform = platform;
+    data.dependencies = {};
+    assert.throws(resolve, /direct runtime dependency/);
+});
+
+test("a mismatched supplier or a second physical runtime stops the build before emission", () => {
+    const cwd = project(js, mojo);
+    configure(cwd, ["js", "mojo"]);
+    const root = join(cwd, "node_modules/@tsonic");
+    const path = join(root, "platform-mojo/package.json");
+    const original = read(path);
+    writeFileSync(path, JSON.stringify({ ...JSON.parse(original), version: "0.1.0" }));
+    assert.match(run(cwd, ["build"]).stderr, /requires @tsonic\/platform-mojo at exactly/);
+    writeFileSync(path, original);
+    const second = join(root, "mojo/node_modules/@tsonic/common");
+    mkdirSync(second, { recursive: true });
+    writeFileSync(join(second, "package.json"), read(join(root, "common/package.json")));
+    assert.match(run(cwd, ["build"]).stderr, /Two installed instances of @tsonic\/common/);
+    assert.equal(existsSync(join(cwd, "js.out")), false);
+    assert.equal(existsSync(join(cwd, "mojo.out")), false);
+});
+
+test("two selected suppliers must resolve a finished library to the same installation", () => {
+    const cwd = project(mojo, js);
+    configure(cwd, ["mojo", "js"]);
+    const root = join(cwd, "node_modules/@tsonic");
+    const owner = join(root, "platform-js");
+    const path = join(owner, "package.json");
+    const manifest = JSON.parse(read(path));
+    manifest.dependencies = { "@tsonic/service": version };
+    writeFileSync(path, JSON.stringify(manifest));
+    const second = join(owner, "node_modules/@tsonic/service");
+    mkdirSync(second, { recursive: true });
+    writeFileSync(join(second, "package.json"), read(join(root, "service/package.json")));
+    assert.match(run(cwd, ["build"]).stderr, /Two installed instances of @tsonic\/service/);
+    assert.equal(existsSync(join(cwd, "mojo.out")), false);
+});
+
+test("a selected platform cannot depend back on common", () => {
+    const cwd = project(mojo);
+    configure(cwd, ["mojo"]);
+    const path = join(cwd, "node_modules/@tsonic/platform-mojo/package.json");
+    const manifest = JSON.parse(read(path));
+    manifest.dependencies = { "@tsonic/common": version };
+    writeFileSync(path, JSON.stringify(manifest));
+    assert.match(run(cwd, ["build"]).stderr, /platform-mojo must not depend on @tsonic\/common/);
+    assert.equal(existsSync(join(cwd, "mojo.out")), false);
+});
+
 test("one table sets dependency versions, host filters and selection errors", () => {
     for (const [key, name] of targets) {
         const folder = join(work, "meta-" + key);
         stageBackend(folder, key, version);
         const data = JSON.parse(read(join(folder, "package.json")));
         assert.deepEqual(data.optionalDependencies, Object.fromEntries(hosts.map(row => [name + "-" + suffix(row), version])));
+        assert.deepEqual(data.dependencies, { "@tsonic/common": version });
+        assert.equal(data.tsonic.target, key);
+        assert.equal(data.tsonic.runtime.package, "@tsonic/common");
+        assert.equal(data.tsonic.runtime.platform, "@tsonic/platform-" + key);
+        assert.deepEqual(data.tsonic.runtime.failure, { module: "common:failure", factory: "makeReport" });
+        assert.deepEqual(data.tsonic.runtime.events, key === "csharp" ? {
+            module: "common:events/program", eventOwner: "eventOwner", offer: "offer"
+        } : undefined);
+        assert.equal(data.tsonic.runtime.wait, undefined);
+        assert.deepEqual(data.tsonic.runtime.executor, key === "rust" || key === "mojo" ? {
+            module: "common:executor/loop", enter: "enter", stop: "stop", port: "port", post: "post", run: "run",
+            current: "current", subscribe: "subscribe", cancel: "cancel", microtask: "microtask", uncaught: "uncaught", worker: "worker"
+        } : undefined);
+        assert.deepEqual(data.tsonic.runtime.broker, key === "js" ? undefined : {
+            module: "common:executor/broker", readyWhile: "readyWhile", handle: "handle", wake: "wake",
+            wait: "wait", cancel: "cancel", shutdown: "shutdown", idle: "idle"
+        });
     }
     for (const row of hosts) assert.equal(select(row.os, row.cpu, row.libc), row);
     assert.deepEqual(hosts.map(suffix), ["linux-x64", "darwin-arm64"]);

@@ -25,7 +25,7 @@ export function discovered(project: SourceProject) {
     const closure = new Closure();
     const syntax = discovery.close(admitted.catalog, admitted.paths, closure, admitted.take(), reports);
     assert.ok(syntax);
-    assert.equal(placeItems(project.input, admitted.catalog, syntax), null);
+    assert.equal(placeItems(project.input, syntax), null);
     return { closure, syntax, reports };
 }
 

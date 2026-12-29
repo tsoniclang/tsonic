@@ -106,7 +106,7 @@ export function byteCount(): uint32 {
         const file = join(folder, "order.txt");
         writeFileSync(file, "café");
         const bytes = readFileSync(file);
-        return bytes.count;
+        return bytes.len();
     } finally {
         let cleanup = new RmOptions();
         cleanup.recursive = true;

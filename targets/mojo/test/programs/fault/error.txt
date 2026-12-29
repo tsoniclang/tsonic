@@ -1,0 +1,2 @@
+Error: Division by zero
+    at main.ts:3:56

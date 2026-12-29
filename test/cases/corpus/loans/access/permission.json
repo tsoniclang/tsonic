@@ -105,9 +105,10 @@
           "refused": [{ "code": "ACCESS02", "at": "x", "start": 95, "end": 96, "related": [{ "at": "x:mut<int32|null>", "start": 15, "end": 32 }] }]
         },
         { "name": "writable-grant-never-widens-storage-11", "accepted": true },
+        { "name": "writable-grant-never-widens-storage-12", "accepted": true },
         {
-          "name": "writable-grant-never-widens-storage-12",
-          "refused": [{ "code": "ACCESS01", "at": "x", "start": 143, "end": 144, "related": [{ "at": "value:mut<int32>", "start": 17, "end": 33 }] }]
+          "name": "no-retry-after-eligible-loan-conflict",
+          "refused": [{ "code": "LOAN02", "at": "p", "start": 201, "end": 202, "related": [{ "at": "const p: borrow<int32> = x;", "start": 154, "end": 181 }] }]
         },
         {
           "name": "update-the-original-places-without-a-temporary", "library": true, "accepted": ["run"],

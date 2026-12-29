@@ -29,7 +29,7 @@ test("every exponent across all four binary formats matches independently rounde
             const expected = exponent < minimum ? 0n : exponent < 1 - bias
                 ? 1n << BigInt(exponent - minimum) : BigInt(exponent + bias) << BigInt(fraction);
             assert.ok(encoded);
-            assert.equal((BigInt(encoded.high) << 32n) | BigInt(encoded.low), expected, "fraction " + fraction + " exponent " + exponent);
+            assert.equal((BigInt(encoded.word2) << 32n) | BigInt(encoded.word3), expected, "fraction " + fraction + " exponent " + exponent);
         }
     }
 });
@@ -46,7 +46,7 @@ test("binary halfway points crossing binades, subnormal carry and finite overflo
             assert.ok(value);
             const encoded = encodeLiteral(value, false, domainFloat64);
             const expected = adjustment < 0n ? (upper ?? 0x7ff0_0000_0000_0000n) - 1n : upper;
-            assert.equal(encoded === null ? null : BigInt(encoded.high) << 32n | BigInt(encoded.low), expected);
+            assert.equal(encoded === null ? null : BigInt(encoded.word2) << 32n | BigInt(encoded.word3), expected);
         }
     }
 });

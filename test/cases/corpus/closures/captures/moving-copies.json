@@ -24,6 +24,16 @@
     {
       "rule": "A copy that the arrow changes belongs to the arrow. The place that is copied cannot be behind a loan.",
       "cases": [
+        { "name": "inner-changing-copy-plain-local", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 45453 }] },
+        { "name": "inner-changing-copy-moving-local", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 45453 }] },
+        {
+          "name": "inner-changing-copy-plain-input", "library": true,
+          "refused": [{ "code": "ARROW02", "at": "s", "start": 117, "end": 118, "related": [{ "at": "s: mut<int32>", "start": 20, "end": 33 }] }]
+        },
+        {
+          "name": "inner-changing-copy-moving-input", "library": true,
+          "refused": [{ "code": "ARROW02", "at": "s", "start": 122, "end": 123, "related": [{ "at": "s: mut<int32>", "start": 20, "end": 33 }] }]
+        },
         { "name": "changed-copy", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 240 }] },
         { "name": "changed-field", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 21 }] },
         {
@@ -49,11 +59,11 @@
         },
         {
           "name": "class-that-is-only-copyable", "library": true,
-          "refused": [{ "code": "LOCAL01", "at": "c", "start": 201, "end": 202, "related": [{ "at": "c", "start": 147, "end": 148 }] }]
+          "refused": [{ "code": "LOCAL01", "at": "c", "start": 198, "end": 199, "related": [{ "at": "c", "start": 144, "end": 145 }] }]
         },
         {
           "name": "loan-in-a-copy", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "g", "start": 256, "end": 257, "related": [{ "at": "const g = move(() => look(v));", "start": 211, "end": 241 }] }]
+          "refused": [{ "code": "LOAN02", "at": "g", "start": 242, "end": 243, "related": [{ "at": "const g = move(() => look(v));", "start": 197, "end": 227 }] }]
         }
       ]
     },

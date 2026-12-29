@@ -11,7 +11,7 @@ import { Frames, frameBody, makerOf } from "../../../src/program/targets/control
 import { Stays } from "../../../src/program/targets/control/stays.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
 import { Call } from "../../../src/core/operations/call.js";
-import { project, type Retained } from "../../../src/program/targets/control/releases.js";
+import { project, wholeEnd, type Retained } from "../../../src/program/targets/control/releases.js";
 import { Place } from "../../../src/core/storage/place.js";
 import { Pool } from "../../../src/core/storage/pool.js";
 import { Run } from "../../../src/core/storage/run.js";
@@ -106,6 +106,10 @@ export function recipients(mode: string, body: uint32): string {
         for (let i: uint32 = 0; i < code.facts.actions.count(); i += 1) appendRow<Retained>(kept, new Id<Action>(i));
     }
     const p = project(program, bodies, body, kept);
+    for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
+        const id = new Id<Action>(i);
+        if (p.fails(id) && wholeEnd(code, id) !== null) return "fallible grant";
+    }
     const root: borrow<Region | null> = p.region(rootScope());
     if (root === null) return "missing root";
     let report = createText();
@@ -156,7 +160,8 @@ export function storage(mode: string): boolean {
     if (mode === "action" || mode === "all") appendRow<Retained>(kept, a);
     if (mode === "type" || mode === "all") appendRow<Retained>(kept, type);
     if (mode === "place" || mode === "all") appendRow<Retained>(kept, place);
-    const actions = new Actions(program, code, kept);
+    if (wholeEnd(code, a) !== null || wholeEnd(code, pick) !== null) return false;
+    const actions = new Actions(program, code, kept, null);
     const flags = new Flags(code, actions);
     const needed = mode !== "none";
     if (actions.work(a) !== needed || actions.work(pick) !== needed) return false;
@@ -182,7 +187,7 @@ export function afterClear(old: boolean): boolean {
     const never = facts.actions.at(new Id<Action>(0)).failure;
     facts.actions.add(new Action(scope, new Select(f, new Id<Action>(0), null), null, never, empty));
     const code = new Verified(ticketBody(), move(facts));
-    const flags = new Flags(code, new Actions(program, code, createList<Retained>()));
+    const flags = new Flags(code, new Actions(program, code, createList<Retained>(), null));
     const changes = flags.changes(at);
     let presence = old;
     let result = true;

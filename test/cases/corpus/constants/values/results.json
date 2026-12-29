@@ -69,7 +69,7 @@
         { "name": "literal-operand-15", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "gives": 4 }] },
         {
           "name": "literal-operand-16", "library": true,
-          "refused": [{ "code": "BODY02", "at": "copy(1) + 1", "start": 48, "end": 59, "related": [{ "at": "uint32", "start": 39, "end": 45 }] }]
+          "refused": [{ "code": "BODY02", "at": "(1).clone() + 1", "start": 48, "end": 63, "related": [{ "at": "uint32", "start": 39, "end": 45 }] }]
         },
         {
           "name": "literal-operand-17", "library": true,
@@ -90,23 +90,19 @@
         { "name": "literal-operand-22", "library": true, "accepted": ["f"], "calls": [{ "call": "f", "with": [5], "gives": 8 }] },
         {
           "name": "literal-operand-23", "library": true,
-          "refused": [{ "code": "BODY03", "at": "copy(2)", "start": 50, "end": 57, "related": [{ "at": "x", "start": 46, "end": 47 }] }]
+          "refused": [{ "code": "BODY03", "at": "(2).clone()", "start": 50, "end": 61, "related": [{ "at": "x", "start": 46, "end": 47 }] }]
         },
         {
           "name": "literal-operand-24", "library": true,
-          "refused": [{ "code": "BODY03", "at": "copy(2)", "start": 51, "end": 58, "related": [{ "at": "x", "start": 47, "end": 48 }] }]
+          "refused": [{ "code": "BODY03", "at": "(2).clone()", "start": 51, "end": 62, "related": [{ "at": "x", "start": 47, "end": 48 }] }]
         },
         {
           "name": "literal-operand-25", "library": true,
-          "refused": [{ "code": "BODY02", "at": "copy(2)", "start": 37, "end": 44, "related": [{ "at": "uint32", "start": 21, "end": 27 }] }]
+          "refused": [{ "code": "BODY02", "at": "(2).clone()", "start": 37, "end": 48, "related": [{ "at": "uint32", "start": 21, "end": 27 }] }]
         },
         {
           "name": "literal-operand-26", "library": true,
           "refused": [{ "code": "BODY02", "at": "(1 + 2) * comptime(3)", "start": 37, "end": 58, "related": [{ "at": "uint32", "start": 21, "end": 27 }] }]
-        },
-        {
-          "name": "literal-operand-27", "library": true,
-          "refused": [{ "code": "NUM03", "at": "checked(1)", "start": 37, "end": 47, "related": [] }]
         },
         {
           "name": "literal-operand-28", "library": true,

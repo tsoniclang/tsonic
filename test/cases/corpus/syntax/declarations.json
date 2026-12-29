@@ -40,10 +40,6 @@
       ]
     },
     {
-      "rule": "A trailing comma in the type arguments has no effect on the parameters of the map.",
-      "cases": [{ "name": "trailing-comma-in-map-type", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 8 }] }]
-    },
-    {
       "rule": "A contextual name inside a failed list stays part of that declaration. Recovery still checks the next type alias.",
       "cases": [
         {
@@ -53,10 +49,6 @@
         {
           "name": "input-called-async", "library": true,
           "refused": [{ "code": "SYN03", "at": "int32", "start": 16, "end": 21, "expected": "Colon" }, { "code": "SYN03", "at": "uint32", "start": 59, "end": 65, "expected": "Assign" }]
-        },
-        {
-          "name": "argument-called-type", "library": true,
-          "refused": [{ "code": "SYN03", "at": ",", "start": 18, "end": 19, "expected": "Type" }, { "code": "SYN03", "at": "uint32", "start": 40, "end": 46, "expected": "Assign" }]
         },
         {
           "name": "parameter-called-async", "library": true,
@@ -130,8 +122,8 @@
       "rule": "A function without a body names its result.",
       "cases": [{
         "name": "external-without-a-result", "library": true,
-        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "entry.ts", "named": [{ "id": "size", "name": "size", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }],
-        "roots": [["app", "entry"]], "refused": [{ "code": "RESULT01", "at": "size", "start": 24, "end": 28 }]
+        "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "entry.ts" }],
+        "roots": [["app", "entry"]], "refused": [{ "code": "RESULT01", "at": "size", "start": 140, "end": 144 }]
       }]
     },
     {

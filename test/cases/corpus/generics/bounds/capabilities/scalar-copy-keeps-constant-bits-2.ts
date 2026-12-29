@@ -1,1 +1,1 @@
-export function main():void{const width:uint32=7;let n:uint8=1;n<<=copy(width);}
+export function main():void{const width:uint32=7;let n:uint8=1;n<<=width.clone();}

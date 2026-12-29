@@ -1,0 +1,11 @@
+'hello'
+"it's"
+'a\nb'
+Uint8Array(3) [ 0, 10, 255 ]
+Uint8Array(0) []
+[ 1.5, 2, 3.25 ]
+'abc'... 3 more characters
+Uint8Array(3) [ 0, 10, ... 1 more item ]
+[ 1_000, 2_000.5 ]
+colors
+layout

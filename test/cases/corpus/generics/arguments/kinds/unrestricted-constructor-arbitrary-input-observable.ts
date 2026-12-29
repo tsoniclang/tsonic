@@ -1,6 +1,6 @@
 type Apply<F extends typefn<1>, T> = F<T>;
 interface Drawable { draw(): int32; }
-class Pixel implements ImplicitlyCopyable, Drawable {
+class Pixel implements Copy, Drawable {
     v: int32;
     constructor(v: int32) { this.v = v; }
     draw(): int32 { return this.v; }

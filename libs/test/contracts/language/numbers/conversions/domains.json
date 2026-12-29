@@ -1,0 +1,149 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "changing signedness at 64 bits checks the represented value or wraps, never rounds",
+      "cases": [
+        {
+          "name": "changing-signedness-at-64-bits-1",
+          "library": true,
+          "accepted": [
+            "main",
+            "readSigned",
+            "readUnsigned",
+            "readWrappedSigned",
+            "readWrappedUnsigned"
+          ],
+          "calls": [
+            {
+              "call": "readSigned",
+              "gives": {
+                "integer": "9223372036854775807"
+              }
+            },
+            {
+              "call": "readUnsigned",
+              "gives": {
+                "integer": "9223372036854775807"
+              }
+            },
+            {
+              "call": "readWrappedSigned",
+              "gives": {
+                "integer": "-9223372036854775808"
+              }
+            },
+            {
+              "call": "readWrappedUnsigned",
+              "gives": {
+                "integer": "18446744073709551615"
+              }
+            }
+          ]
+        },
+        {
+          "name": "changing-signedness-at-64-bits-2",
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "result",
+              "start": 48,
+              "end": 54,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "toInt64(uint64(9223372036854775808)",
+                  "start": 55,
+                  "end": 90
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "changing-signedness-at-64-bits-3",
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "result",
+              "start": 49,
+              "end": 55,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "toUint64(int64(-1)",
+                  "start": 56,
+                  "end": 74
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "checked left shift faults on a lost signed product, not on a negative input",
+      "cases": [
+        {
+          "name": "checked-left-shift-faults-on-1",
+          "library": true,
+          "accepted": [
+            "main",
+            "readPositive",
+            "readNegative"
+          ],
+          "calls": [
+            {
+              "call": "readPositive",
+              "gives": 126
+            },
+            {
+              "call": "readNegative",
+              "gives": -128
+            }
+          ]
+        },
+        {
+          "name": "checked-left-shift-faults-on-2",
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "result",
+              "start": 50,
+              "end": 56,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "int8(64), 1",
+                  "start": 67,
+                  "end": 78
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "checked-left-shift-faults-on-3",
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "result",
+              "start": 50,
+              "end": 56,
+              "actual": "Overflow",
+              "related": [
+                {
+                  "at": "int8(-65), 1",
+                  "start": 67,
+                  "end": 79
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

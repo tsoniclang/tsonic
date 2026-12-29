@@ -107,7 +107,7 @@ export function load(index: uint32): string {
 
 ```errors
 throw error;
-      ^ BODY04 expected ImplicitlyCopyable found Error This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+      ^ BODY04 expected Copy found Error This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 Use `throw move(error)` to pass the same error on. The handler that throws it cannot catch it again. Here the caller gets both the original message and a count of the failed attempts.

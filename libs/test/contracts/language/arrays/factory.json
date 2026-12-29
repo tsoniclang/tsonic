@@ -1,0 +1,288 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "the selected factory returns the exact bounded index or absence, even for a known miss",
+      "cases": [
+        {
+          "name": "selected-factory-returns-exact-bounded",
+          "accepted": true
+        },
+        {
+          "name": "a-generic-index-selects-the-bounded-cell",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 12
+            },
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": -1
+            },
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the actual value receiver selects a factory, including through grouping; parameter shadowing wins",
+      "cases": [
+        {
+          "name": "actual-value-receiver-selects-factory",
+          "accepted": true
+        },
+        {
+          "name": "bound-of-the-factory",
+          "library": true,
+          "accepted": [
+            "inside",
+            "none"
+          ],
+          "calls": [
+            {
+              "call": "inside",
+              "with": [
+                3
+              ],
+              "gives": true
+            },
+            {
+              "call": "inside",
+              "with": [
+                4
+              ],
+              "gives": false
+            },
+            {
+              "call": "none",
+              "with": [
+                0
+              ],
+              "gives": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a checked factory holds only its actual read input against other live accesses",
+      "cases": [
+        {
+          "name": "checked-factory-holds-only-actual-1",
+          "accepted": true
+        },
+        {
+          "name": "checked-factory-holds-only-actual-2",
+          "accepted": []
+        },
+        {
+          "name": "checked-factory-holds-actual-read-only",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 63
+            },
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 67
+            },
+            {
+              "call": "run",
+              "with": [
+                2
+              ],
+              "gives": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an ordinary integer, or a different bound cannot stand in for Index.from",
+      "cases": [
+        {
+          "name": "ordinary-integer-different-bound-missing-1",
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "Index.from<3>(input)",
+              "start": 86,
+              "end": 106,
+              "related": [
+                {
+                  "at": "Index<4>|null",
+                  "start": 65,
+                  "end": 78
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ordinary-integer-different-bound-missing-2",
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "Index.from<4>(input)",
+              "start": 81,
+              "end": 101,
+              "related": [
+                {
+                  "at": "Index<4>",
+                  "start": 65,
+                  "end": 73
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ordinary-integer-different-bound-missing-3",
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "input",
+              "start": 99,
+              "end": 104,
+              "related": [
+                {
+                  "at": "Index.from",
+                  "start": 85,
+                  "end": 95
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ordinary-integer-different-bound-missing-4",
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "Index.from<4>(input,input)",
+              "start": 86,
+              "end": 112,
+              "related": [
+                {
+                  "at": "Index.from",
+                  "start": 86,
+                  "end": 96
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ordinary-integer-different-bound-missing-5",
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "Index.from<4>()",
+              "start": 86,
+              "end": 101,
+              "related": [
+                {
+                  "at": "Index.from",
+                  "start": 86,
+                  "end": 96
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "ordinary-integer-different-bound-missing-6",
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "<4,5>",
+              "start": 96,
+              "end": 101
+            }
+          ]
+        },
+        {
+          "name": "ordinary-integer-different-bound-missing-7",
+          "refused": [
+            {
+              "code": "SIG03",
+              "at": "Index.from",
+              "start": 86,
+              "end": 96
+            }
+          ]
+        },
+        {
+          "name": "ordinary-integer-different-bound-missing-8",
+          "refused": [
+            {
+              "code": "CONST03",
+              "at": "input",
+              "start": 97,
+              "end": 102,
+              "reason": "A parameter gets its value when the program runs.",
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "ordinary-integer-different-bound-missing-9",
+          "refused": [
+            {
+              "code": "CALL05",
+              "at": "Index",
+              "start": 90,
+              "end": 95
+            }
+          ]
+        },
+        {
+          "name": "ordinary-integer-different-bound-missing-10",
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "input",
+              "start": 81,
+              "end": 86,
+              "related": [
+                {
+                  "at": "Index<4>",
+                  "start": 65,
+                  "end": 73
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

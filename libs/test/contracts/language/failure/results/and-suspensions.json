@@ -1,0 +1,54 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "a task that fails releases what it has, and its caller goes on in the handler",
+      "cases": [
+        {
+          "name": "before-the-first-suspension",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 123,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "after-a-suspension",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 123,
+              "evaluation": "CONST03"
+            }
+          ]
+        },
+        {
+          "name": "the-handler-throws-again",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 123,
+              "evaluation": "CONST03"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,8 +1,8 @@
 // The value of an exported constant is part of the form of a module.
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
-import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, PatternConstant,
-    ScalarConstant, StaticConstant, TextConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant,
+    ScalarConstant, TypeKeyConstant, StaticConstant, TextConstant } from "../../core/storage/constant.js";
 import type { ExternalId, InstanceId } from "../../core/storage/key.js";
 import { InstanceKey } from "../../core/storage/key.js";
 import { issueLINK08 } from "../../diagnostics/codes.js";
@@ -15,7 +15,7 @@ import { ConstantValue } from "../../names/declarations/symbol.js";
 import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { ConstantHeader } from "../../signatures/types/publication.js";
-import { Comparison, Counterparts, Sides } from "../../signatures/relations/counterpart.js";
+import { Comparison, Sides } from "../../signatures/relations/counterpart.js";
 import type { Span } from "../../source/span.js";
 import { ModuleConstant } from "../../syntax/nodes/declaration.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
@@ -58,13 +58,12 @@ class FixedValues {
     private row(this: mut<FixedValues>, known: Known, left: Constant, right: Constant, site: Span, reports: mut<Reports>): boolean {
         const rows: borrow<ProgramRows> = known.rows;
         if (is<ScalarConstant>(left)) {
-            return is<ScalarConstant>(right) && left.value.kind.same(right.value.kind) && left.value.bits.low === right.value.bits.low
-                && left.value.bits.high === right.value.bits.high;
+            return is<ScalarConstant>(right) && left.value.kind.same(right.value.kind) && left.value.bits.same(right.value.bits);
         }
         if (is<TextConstant>(left)) return is<TextConstant>(right) && left.value === right.value;
-        if (is<PatternConstant>(left)) return is<PatternConstant>(right) && left.value.same(right.value);
         if (is<AbsentConstant>(left)) return is<AbsentConstant>(right);
         if (is<CallableConstant>(left)) return is<CallableConstant>(right) && sameTarget(left.target, right.target);
+        if (is<TypeKeyConstant>(left)) return is<TypeKeyConstant>(right) && left.subject.same(right.subject);
         if (is<StaticConstant>(left)) return is<StaticConstant>(right) && left.term.same(right.term);
         if (is<OpenNumber>(left)) return is<OpenNumber>(right) && left.same(right);
         if (is<AggregateConstant>(left)) {
@@ -123,7 +122,7 @@ class FixedValues {
             const data = syntax.production(bindings.definition(id));
             if (owner === null || !is<ModuleConstant>(data) || data.restricted || !syntax.outlined(bindings.definition(id))) continue;
             const name = bindings.nameNode(id);
-            const target = sides.counterparts.of(owner);
+            const target = sides.bindings.counterpart(owner);
             const other = target === null ? null : bindings.staticMember(target, name);
             const left = valueOf(sides.headers, values, id);
             const right = other === null ? null : valueOf(sides.headers, values, other);
@@ -145,8 +144,7 @@ function valueOf(headers: Headers, values: Values, id: DeclarationId): ConstantI
 export function compareValues(bindings: Bindings, headers: Headers, rows: ProgramRows, values: Values, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     if (syntax.modules === syntax.formEnd()) return true;
-    const counterparts = new Counterparts(bindings);
-    const sides = new Sides(bindings, headers, counterparts);
+    const sides = new Sides(bindings, headers);
     const known = new Known(rows, sides);
     let fixed = new FixedValues();
     for (let form = syntax.modules; form < syntax.formEnd(); form += 1) {

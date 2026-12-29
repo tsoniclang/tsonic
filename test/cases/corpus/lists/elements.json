@@ -8,10 +8,6 @@
           "name": "the-index-is-a-number", "library": true,
           "refused": [{ "code": "INDEX02", "at": "i", "start": 70, "end": 71, "related": [{ "at": "a", "start": 68, "end": 69 }], "expected": "UInt32", "actual": "Int32" }, { "code": "INDEX02", "at": "j", "start": 77, "end": 78, "related": [{ "at": "a", "start": 75, "end": 76 }], "expected": "UInt32", "actual": "Int64" }]
         },
-        {
-          "name": "an-index-type-says-nothing-about-a-list", "library": true,
-          "refused": [{ "code": "INDEX02", "at": "i", "start": 63, "end": 64, "related": [{ "at": "a", "start": 61, "end": 62 }], "expected": "UInt32", "actual": "Index" }]
-        },
         { "name": "a-large-number-is-not-known-to-be-wrong", "library": true, "accepted": ["run"] },
         {
           "name": "it-is-not-moved-out", "library": true,
@@ -19,7 +15,7 @@
         },
         {
           "name": "an-owner-is-not-copied-by-itself", "library": true,
-          "refused": [{ "code": "BODY04", "at": "a[0]", "start": 109, "end": 113, "related": [{ "at": "a", "start": 109, "end": 110 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }]
+          "refused": [{ "code": "BODY04", "at": "a[0]", "start": 109, "end": 113, "related": [{ "at": "a", "start": 109, "end": 110 }], "expected": "Copy", "actual": "Nominal" }]
         },
         {
           "name": "a-parameter-for-reading-is-not-changed", "library": true,
@@ -48,7 +44,7 @@
         { "name": "a-choice-of-two-lists", "library": true, "accepted": ["run"] },
         {
           "name": "an-element-while-the-list-grows", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "first", "start": 104, "end": 109, "related": [{ "at": "const first: borrow<string> = a[0];", "start": 49, "end": 84 }] }]
+          "refused": [{ "code": "LOAN02", "at": "first", "start": 105, "end": 110, "related": [{ "at": "const first: borrow<string> = a[0];", "start": 49, "end": 84 }] }]
         },
         { "name": "an-element-while-the-list-is-only-read", "library": true, "accepted": ["run"] },
         {
@@ -63,7 +59,7 @@
         },
         {
           "name": "a-fact-about-an-element-ends", "library": true,
-          "refused": [{ "code": "BODY02", "at": "a[0]", "start": 93, "end": 97, "related": [{ "at": "int32", "start": 47, "end": 52 }], "expected": "Int32", "actual": "Union" }]
+          "refused": [{ "code": "BODY02", "at": "a[0]", "start": 94, "end": 98, "related": [{ "at": "int32", "start": 47, "end": 52 }], "expected": "Int32", "actual": "Union" }]
         }
       ]
     }

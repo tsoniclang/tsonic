@@ -2,8 +2,8 @@ import { Edge, wayEnded } from "../../core/bodies/edge.js";
 import { CaptureSlot } from "../../core/storage/slot.js";
 import type { Id } from "../../base/identity/id.js";
 import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../../core/operations/build.js";
-import { BuiltInTarget, Call } from "../../core/operations/call.js";
-import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
+import { Call } from "../../core/operations/call.js";
+import { Arithmetic, Bound, Compare, Convert, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
 import { Background, Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield, Produce } from "../../core/operations/control.js";
 import type { ModuleConstantKey } from "../../core/storage/key.js";
 import type { Operation, OperationId } from "../../core/operations/operation.js";
@@ -14,21 +14,22 @@ import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../core/operations/tra
 import type { Verified } from "../../core/bodies/verified.js";
 import { Replace } from "../../core/bodies/release.js";
 import { Error, is, type mut } from "../../platform/core.js";
-import { familyList, familyMap, familyText } from "../../types/builtins/operations.js";
-import { hasEntries } from "../../types/domains/domains.js";
-import { type Fault, platformPower } from "../../types/domains/operators.js";
+import { compareExternal, type Fault, PlainSubject, platformPower } from "../../types/domains/operators.js";
 import type { Account } from "../state/account.js";
-import { Captures, Discarding, Draining, Elements, Selected, Steps } from "../state/activity.js";
+import { Captures, Growth, Discarding, Draining, Elements, Selected, Steps } from "../state/activity.js";
 import { build, outside } from "../operations/build.js";
-import { call, neededByCall, request } from "./call.js";
+import { call, grow, neededByCall, request } from "./call.js";
 import { compute } from "../operations/compute.js";
 import { control, deliver, fail } from "./control.js";
 import { codeOf } from "../state/frame.js";
+import { Atomic, type MachineOp, Interior, ListAction, MachineTarget, ReplaceValue, ScalarUnit, SliceAction, Storage } from "../../core/operations/machine.js";
+import { atomic } from "../operations/atomics.js";
+import { interior } from "../operations/interior.js";
+import { storage } from "../operations/storage.js";
 import { ListCall } from "../operations/lists.js";
-import { TextCall } from "../operations/texts.js";
-import { otherMember } from "../state/location.js";
+import { scalarUnit } from "../operations/scalars.js";
+import { Instruction, otherMember } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
-import { MapCall } from "../operations/maps.js";
 import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused } from "../state/outcome.js";
 import { capture, discard, element, release } from "./release.js";
 import { advance, divide } from "../operations/parts.js";
@@ -66,7 +67,6 @@ function needed(machine: mut<Machine>, source: Source, code: Verified,
         return other === null ? null : new Prohibited(machine.keepTrail(source), false, other);
     }
     if (is<Test>(operation)) return unready(machine, source, code, operation.place);
-    if (is<Find>(operation)) return unready(machine, source, code, operation.map) ?? unready(machine, source, code, operation.key);
     if (is<Choose>(operation)) return unready(machine, source, code, operation.test);
     if (is<Unary>(operation)) return unready(machine, source, code, operation.operand);
     if (is<Not>(operation)) return unready(machine, source, code, operation.operand);
@@ -78,7 +78,11 @@ function needed(machine: mut<Machine>, source: Source, code: Verified,
         if (platformPower(operation.operator, operation.domain)) return new Prohibited(machine.keepTrail(source), false, null);
         return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);
     }
-    if (is<Compare>(operation)) return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);
+    if (is<Compare>(operation)) {
+        const subject = operation.subject;
+        if (is<PlainSubject>(subject) && subject.same(compareExternal)) return new Prohibited(machine.keepTrail(source), false, null);
+        return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);
+    }
     return null;
 }
 
@@ -101,12 +105,34 @@ function simple(machine: mut<Machine>, source: Source, account: mut<Account>, co
         return null;
     }
     if (is<Arithmetic>(operation) || is<Unary>(operation) || is<Compare>(operation) || is<Not>(operation)
-        || is<Convert>(operation) || is<Bound>(operation) || is<Test>(operation) || is<Find>(operation)) {
+        || is<Convert>(operation) || is<Bound>(operation) || is<Test>(operation)) {
         return compute(machine, source, code, operation);
     }
     if (is<Parts>(operation)) return divide(machine, source, account, code, operation);
     if (is<Pin>(operation) || is<Unpin>(operation)) return null;
     throw new Error("Unexpected operation");
+}
+
+function list(machine: mut<Machine>, source: Source, account: mut<Account>, site: Instruction, action: ListAction | SliceAction): void {
+    const result = new ListCall(source, site, action).run(machine, source, account);
+    if (is<Growth>(result)) grow(machine, source, account, result);
+    else if (result !== null) fail(machine, source, account, site.id, result);
+}
+
+function instruction(machine: mut<Machine>, source: Source, account: mut<Account>, site: Instruction, op: MachineOp): Outcome | null {
+    if (is<Storage>(op)) return storage(machine, source, account, site, op.action);
+    if (is<Interior>(op)) return interior(machine, source, account, site, op.action);
+    if (is<Atomic>(op)) return atomic(machine, source, account, site, op);
+    if (is<ListAction>(op) || is<SliceAction>(op)) list(machine, source, account, site, op);
+    else if (is<ScalarUnit>(op)) {
+        const fault = scalarUnit(machine, source, site, op.action);
+        if (fault !== null) fail(machine, source, account, site.id, fault);
+        else machine.advance(source);
+    } else if (is<ReplaceValue>(op)) {
+        replace(machine, source, account, site.code, site.call);
+        machine.advance(source);
+    } else return call(machine, source, account, site.code, site.call);
+    return null;
 }
 
 function operate(machine: mut<Machine>, source: Source, account: mut<Account>, id: OperationId): Outcome | null {
@@ -118,28 +144,11 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
     if (!account.takeSteps(1)) return null;
     if (is<Call>(operation)) {
         const target = operation.target;
-        if (!is<BuiltInTarget>(target)) return call(machine, source, account, code, operation);
-        const family = target.operation.family;
-        if (family.same(familyText)) {
-            const fault = new TextCall(code, operation, target).run(machine, source, account);
-            if (fault === null) machine.advance(source);
-            else fail(machine, source, account, id, fault);
-            return null;
+        if (is<MachineTarget>(target)) {
+            const site = new Instruction(code, id, operation, target.type);
+            return instruction(machine, source, account, site, target.operation);
         }
-        // Maps and sets share count, clear and reserve with lists. Replacing a place works on every type.
-        if (family.same(familyMap) || (family.same(familyList) && hasEntries(source.types().kind(target.type)))) {
-            if (new MapCall(code, operation, target, id).run(machine, source, account)) machine.advance(source);
-            return null;
-        }
-        if (target.operation.replaces()) {
-            replace(machine, source, account, code, operation);
-            machine.advance(source);
-            return null;
-        }
-        if (!family.same(familyList)) return call(machine, source, account, code, operation);
-        const fault = new ListCall(source, code, operation, target, id).run(machine, source, account);
-        if (fault !== null) fail(machine, source, account, id, fault);
-        return null;
+        return call(machine, source, account, code, operation);
     }
     if (is<Scope>(operation) || is<Choose>(operation) || is<Loop>(operation) || is<Protect>(operation)
         || is<Leave>(operation)) {

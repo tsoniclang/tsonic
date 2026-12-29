@@ -20,8 +20,8 @@ const condition = (own, value) => {
 const chosen = (own, body) => own.slice(1).map(arm => `if (${condition([arm], "v")}) return ${body(arm)};`).join(" ") + ` return ${body(own[0])};`;
 const made = own => own.slice(1).map(arm => `if (kind === ${arm}) return ${arms[arm].value};`).join(" ") + ` return ${arms[own[0]].value};`;
 
-const common = "class A implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }\n"
-    + "class B implements ImplicitlyCopyable { readonly m: int32; constructor(m: int32) { this.m = m; } }\n"
+const common = "class A implements Copy { readonly n: int32; constructor(n: int32) { this.n = n; } }\n"
+    + "class B implements Copy { readonly m: int32; constructor(m: int32) { this.m = m; } }\n"
     + unions.map((own, name) => `type U${name} = ${typed(own)};
 class Hold${name} { readonly held: U${name}; constructor(held: U${name}) { this.held = held; } }
 function make${name}(kind: int32): U${name} { ${made(own)} }

@@ -477,11 +477,10 @@ policy.
 
 ### Native Semantics and Best-Effort JS Surfaces
 
-- Source `null` and `undefined` denote one native absence state in generated
-  C# and Rust, including JS and Node surfaces. Use native nullable storage or
-  `Option<T>`; never manufacture separate null/undefined tags, nested options,
-  wrappers or allocation merely to reproduce JavaScript's platform distinction.
-  Normalize the relationship once in target type policy; preserve exact source
+- Source `null` denotes one absence state on C# and Rust, including the
+  JS and Node surfaces. Use native nullable storage or `Option<T>`. Normalize
+  platform absence once in target type policy. Do not add a tag, nested
+  option, wrapper or allocation for a JavaScript distinction. Preserve source
   checker evidence and native API/data-model distinctions such as a missing
   dictionary entry versus an explicit JSON-null value. Zero, false and empty
   strings are present values. Construction, comparison, narrowing, generic

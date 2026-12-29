@@ -102,9 +102,9 @@ $ check
 import { mode } from "./native";
 export function main(): void { mode("\u0022\u005c\u002f\u0008\u000c\u000a\u000d\u0009"); }
 -- src/native.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }), { name: native({ values: ["\"\\/\b\f\n\r\t"] }) });
 export declare function mode(name: string): void;
--- src/native.rules.json
-{ "mode": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "values": ["\"\\\/\b\f\n\r\t"] }] } }
 -- src/native.native
 code
 $ check
@@ -115,7 +115,7 @@ import { mode } from "./native";
 export function main(): void { mode("x"); }
 $ check
 ! src/main.ts:2:37 EXTERNAL03 This input needs a value from its list that is known without running a function.
-!   related src/native.ts:1:30
+!   related src/native.ts:3:30
 = 1
 
 == an unknown escape and a non-hexadecimal digit in the name
@@ -212,7 +212,7 @@ $ check
     "files": "{path}",
     "native": "{path}.{other}",
     "output": "src",
-    "ambient": ["a", 1, "a"],
+    "autoImport": ["a", 1, "a"],
     "color": "red",
     "targets": ["x", "x", "X", 3]
 }
@@ -220,10 +220,10 @@ $ check
 ! tsonic.json:2:13 SET03 Names that begin with tsonic belong to no library.
 ! tsonic.json:3:13 SET03 The field main is the path of a file in the folder of the sources that ends in .ts.
 ! tsonic.json:5:5 SET03 The field files is a path with the placeholders that it allows.
-! tsonic.json:6:5 SET03 The field native is a path with the placeholders that it allows.
+! tsonic.json:6:5 SET02 The field native is not known.
 ! tsonic.json:7:5 SET03 The field output is a folder that is apart from the package itself and its sources.
-! tsonic.json:8:22 SET03 Only texts that are not empty can stand here.
-! tsonic.json:8:25 SET03 The module a is there twice.
+! tsonic.json:8:25 SET03 Only texts that are not empty can stand here.
+! tsonic.json:8:28 SET03 The module a is there twice.
 ! tsonic.json:9:5 SET02 The field color is not known.
 ! tsonic.json:10:22 SET03 The target x is there twice.
 ! tsonic.json:10:27 SET03 The name of a target has small letters, digits and -, and begins with a letter.
@@ -295,7 +295,7 @@ $ check
     "files": "../{target}/{path}",
     "native": "{target}",
     "output": "../out",
-    "ambient": [{}, ""],
+    "autoImport": [{}, ""],
     "targets": []
 }
 $ check
@@ -303,10 +303,10 @@ $ check
 ! tsonic.json:3:13 SET03 The field main is the path of a file in the folder of the sources that ends in .ts.
 ! tsonic.json:4:15 SET03 The field source is a folder inside of the package.
 ! tsonic.json:5:5 SET03 The field files is a path with the placeholders that it allows.
-! tsonic.json:6:5 SET03 The field native is a path with the placeholders that it allows.
+! tsonic.json:6:5 SET02 The field native is not known.
 ! tsonic.json:7:5 SET03 The field output is a path with the placeholders that it allows.
-! tsonic.json:8:17 SET03 Only texts that are not empty can stand here.
-! tsonic.json:8:21 SET03 Only texts that are not empty can stand here.
+! tsonic.json:8:20 SET03 Only texts that are not empty can stand here.
+! tsonic.json:8:24 SET03 Only texts that are not empty can stand here.
 ! tsonic.json:9:5 SET03 A package has at least one target.
 = 1
 

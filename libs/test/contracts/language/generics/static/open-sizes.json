@@ -1,0 +1,40 @@
+{
+  "autoImport": [
+    "lang:all"
+  ],
+  "rules": [
+    {
+      "rule": "One named calculation retains its identity in its declaring body and is evaluated separately for each application.",
+      "cases": [
+        {
+          "name": "through-an-arrow",
+          "library": true,
+          "accepted": true,
+          "calls": [
+            {
+              "call": "read",
+              "with": [
+                0
+              ],
+              "gives": 4
+            },
+            {
+              "call": "read",
+              "with": [
+                3
+              ],
+              "gives": 4
+            },
+            {
+              "call": "read",
+              "with": [
+                4
+              ],
+              "gives": -1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

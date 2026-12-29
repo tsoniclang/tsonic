@@ -1,0 +1,46 @@
+{
+  "rules": [
+    {
+      "rule": "Cleanup visits each owner in order and resumes a suspended release after a nested failure",
+      "cases": [
+        {
+          "name": "a-failing-finalizer-runs-a-second-chain",
+          "boundary": true,
+          "turn": true,
+          "source": [
+            "import { record as note, notes } from \"./boundary\";",
+            "import { later } from \"./turn\";",
+            "class Mark {",
+            "    n: int32;",
+            "    constructor(n: int32) { this.n = n; }",
+            "    @drop end(this: mut<Mark>): void {",
+            "        note(this.n);",
+            "        if (this.n === 1) { const pending = fail(); }",
+            "    }",
+            "}",
+            "@reference class Link {",
+            "    next: Link | null; mark: Mark;",
+            "    constructor(n: int32, next: owned<Link | null>) { this.next = move(next); this.mark = new Mark(n); }",
+            "}",
+            "async function fail(): Task<void> {",
+            "    try { await later(); }",
+            "    finally {",
+            "        { const inner = new Link(4, new Link(5, null)); }",
+            "        note(6);",
+            "        throw new Error(\"nested\");",
+            "    }",
+            "}",
+            "export function run(): int32[] {",
+            "    try { const outer = new Link(1, new Link(2, new Link(3, null))); }",
+            "    catch (e) { if (e.message === \"nested\") note(7); }",
+            "    return notes();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [1, 4, 5, 6, 2, 3, 7] }]
+        }
+      ]
+    }
+  ]
+}

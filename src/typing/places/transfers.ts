@@ -14,15 +14,15 @@ import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read,
-    type Meaning, ModuleRead, Shown, Transfer, ValueCall, View, type TypedExpression, ResourceCall } from "../rows/expressions.js";
+import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Present, Projection, Read, type Meaning,
+    ModuleRead, Shown, Transfer, ValueCall, View, type TypedExpression, ResourceCall } from "../rows/expressions.js";
 import { term } from "./findings.js";
 import { calledSignature, mayLend, rights } from "./places.js";
 
 const onlyMove = "Write move(…) to give it away. A return does not do that by itself either.";
-const moveOrCopy = "Write move(…) to give it away, or copy(…) to keep it. A return does not do that by itself either.";
-const onlyCopy = "It cannot be given away from here. Write copy(…).";
-const openType = "T can be a type that is not copied. Write <T extends Copyable> and copy(…), lend it with borrow<T>, or take it as owned<T>.";
+const moveOrCopy = "Write move(…) to give it away, or value.clone() to keep it. A return does not do that by itself either.";
+const onlyCopy = "It cannot be given away from here. Write value.clone().";
+const openType = "T can be a type that is not copied. Write <T extends Clone> and value.clone(), lend it with borrow<T>, or take it as owned<T>.";
 const made = "The value is made here, and only a place that exists longer can be lent. Give the value itself.";
 const maybePlace = "A place that may be missing cannot be lent for change. Give the test and the place in two functions, or give the position of the item or null.";
 const neither = "It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value.";
@@ -70,6 +70,16 @@ export class Explicit implements ImplicitlyCopyable {
     }
 }
 
+// The invocation itself takes the owner. A producer that already returns an owner needs no second move.
+export function takeCallee(context: Context, rows: mut<TypedRows>, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    const value: TypedExpression = rows.expressions.at(id);
+    const form = value.meaning;
+    if (is<Present>(form)) {
+        if (form.temporary) return id;
+    } else if (!is<Read | Element | Projection | View>(form) && rights(context, rows, value).content.owned()) return id;
+    return new Explicit(value.node, value.node, value.node, true).select(context, rows, id, reports);
+}
+
 // What to write if a value is used where one of its own is needed.
 function handing(context: Context, value: TypedExpression, movable: boolean, reports: mut<Reports>): string {
     const site = context.bindings.syntax().span(value.node);
@@ -86,7 +96,7 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
     const access = rights(context, rows, value);
     if (is<Present>(form)) {
         if (form.temporary) return true;
-    } else if (access.content.owned() && !is<Read | Element | Projection | View | Payload>(form)) return true;
+    } else if (access.content.owned() && !is<Read | Element | Projection | View>(form)) return true;
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const site = syntax.span(value.node);
@@ -99,7 +109,7 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
     if (reports.stopped()) return false;
     const advice = handing(context, value, access.movable, reports);
     if (reports.stopped()) return false;
-    const detail = new Advice(issueBODY04.diagnostic, "ImplicitlyCopyable", term(context, value.type), advice);
+    const detail = new Advice(issueBODY04.diagnostic, "Copy", term(context, value.type), advice);
     reports.report(Finding.advised(detail, site, syntax.span(access.site)));
     return false;
 }
@@ -111,7 +121,7 @@ function within(form: Meaning): ExpressionId | null {
     if (is<Element>(form)) return form.base;
     if (is<Projection>(form)) return form.base;
     if (is<View>(form)) return form.base;
-    return is<Payload>(form) ? form.base : null;
+    return null;
 }
 
 // A written `null` can be lent for reading. Nobody owns it, and it is there as long as the program.
@@ -186,6 +196,21 @@ function bare(rows: TypedRows, value: TypedExpression): TypedExpression {
     return is<Shown>(form) ? rows.expressions.at(form.source) : value;
 }
 
+// No grant or flow change. An overload trial and the selected call use the same place test.
+function exactPlace(context: Context, value: TypedExpression, type: TypeId): boolean {
+    if (!value.type.same(type)) return false;
+    const meaning = value.meaning;
+    if (!is<View>(meaning)) return true;
+    // A type parameter can be a tagged union or absence even on a narrowed path.
+    const types = context.headers.types();
+    return meaning.payload && !types.kind(value.type).same(kindAbsence) && !types.arbitrary(value.type);
+}
+
+export function writableInput(context: Context, rows: TypedRows, value: TypedExpression, type: TypeId): boolean {
+    if (context.headers.types().kind(value.type).same(kindNever)) return true;
+    return exactPlace(context, value, type) && (rights(context, rows, value).writable || is<ArrowValue>(value.meaning));
+}
+
 export class Grant implements ImplicitlyCopyable {
     readonly mode: PassingMode;
     readonly type: TypeId;
@@ -251,23 +276,19 @@ export class Grant implements ImplicitlyCopyable {
         const meaning = value.meaning;
         const parameter = this.parameter;
         const related = parameter === null ? null : syntax.span(parameter);
-        const kind = context.headers.types().kind(value.type);
-        // A type parameter can be a union with a tag of its own, or absence.
-        const divided = kind.same(kindAbsence) || context.headers.types().arbitrary(value.type);
-        const view = is<View>(meaning) && (!meaning.payload || divided);
-        if (this.mode.mutable() && access.writable && (!value.type.same(this.type) || view)) {
+        if (this.mode.mutable() && access.writable && !exactPlace(context, value, this.type)) {
             reports.report(Finding.plain(issueACCESS02, site, related));
             return false;
         }
         if (!this.argument) {
             if (this.mode.mutable() ? access.writable
-                : is<Read | Projection | Element | Building | View | Present | Payload>(meaning) || writtenNull(meaning)
+                : is<Read | Projection | Element | Building | View | Present>(meaning) || writtenNull(meaning)
                     || !access.content.owned()) return true;
             reports.report(Finding.hinted(issueLOAN01, site, null, writtenNull(meaning) ? maybePlace : made));
             return false;
         }
         if (this.mode.read()) return true;
-        if (value.type.same(this.type) && (access.writable || is<ArrowValue>(meaning))) return true;
+        if (writableInput(context, rows, value, this.type)) return true;
         const issue = access.writable ? issueACCESS02 : issueACCESS01;
         reports.report(Finding.plain(issue, site, related));
         return false;

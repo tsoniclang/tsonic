@@ -1,1 +1,1 @@
-export class A implements Copyable { constructor() {} }
+export class A implements Clone { constructor() {} }

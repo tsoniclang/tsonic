@@ -4,10 +4,6 @@
       "rule": "A type parameter of a class, an interface or an alias can have a default, which stands for an argument that is left out.",
       "cases": [
         {
-          "name": "a-bad-domain-leaves-the-next-default-independent", "library": true,
-          "refused": [{ "code": "KIND01", "at": "comptime<Unknown>", "start": 18, "end": 35 }, { "code": "KIND03", "at": "2", "start": 75, "end": 76, "related": [{ "at": "M extends comptime<boolean> = 2", "start": 45, "end": 76 }] }]
-        },
-        {
           "name": "a-literal-default-also-needs-a-valid-domain", "library": true,
           "refused": [{ "code": "KIND01", "at": "comptime<string>", "start": 18, "end": 34 }]
         },
@@ -21,7 +17,6 @@
         { "name": "number", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 352 }] },
         { "name": "constant-behind-its-use", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "in-a-test", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 4 }] },
-        { "name": "in-types-of-the-language", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 3 }] },
         { "name": "result-of-a-static-function", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 0 }] },
         { "name": "in-the-compiler", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }] },
         { "name": "numeric-bound-in-an-alias", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 14 }] }
@@ -131,8 +126,8 @@
           "refused": [
             { "code": "BOUND01", "at": "{ y: int32 }", "start": 134, "end": 146, "related": [{ "at": "T extends { x: int32 } = { y: int32 }", "start": 109, "end": 146 }] },
             { "code": "BOUND01", "at": "uint8", "start": 228, "end": 233, "related": [{ "at": "T extends int32 | float64 = uint8", "start": 200, "end": 233 }] },
-            { "code": "BOUND01", "at": "T", "start": 398, "end": 399, "related": [{ "at": "U extends Copyable = T", "start": 377, "end": 399 }] },
-            { "code": "BOUND01", "at": "T", "start": 477, "end": 478, "related": [{ "at": "U extends Sendable = T", "start": 456, "end": 478 }] }
+            { "code": "BOUND01", "at": "T", "start": 395, "end": 396, "related": [{ "at": "U extends Clone = T", "start": 377, "end": 396 }] },
+            { "code": "SEND01", "at": "T", "start": 470, "end": 471, "related": [{ "at": "U extends Send = T", "start": 453, "end": 471 }] }
           ]
         },
         {
@@ -144,10 +139,6 @@
     {
       "rule": "What a default has inside is known where it is left out.",
       "cases": [
-        {
-          "name": "loan-in-a-default", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "n.items[0]", "start": 501, "end": 511, "related": [{ "at": "const n = g(t);", "start": 469, "end": 484 }] }, { "code": "LOAN02", "at": "n.items[0].item.text", "start": 501, "end": 521, "related": [{ "at": "const n = g(t);", "start": 469, "end": 484 }] }]
-        },
         { "name": "list-of-the-parameter", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
         { "name": "function-in-a-default", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 56 }] },
         {
