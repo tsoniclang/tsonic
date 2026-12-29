@@ -4,7 +4,7 @@ import type { Body } from "@core/bodies/body";
 import type { ClosureKey } from "@core/storage/key";
 import type { Slot } from "@core/storage/slot";
 import type { borrow, mut, uint32 } from "@platform/core";
-import type { ExecutorDemand } from "./executor.js";
+import type { Selection } from "@program/targets/selection/selection";
 import type { DemandIndex } from "@program/rows/demand";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindList } from "@types/domains/domains";
@@ -30,7 +30,7 @@ export class Steps {
     private numbers: Uint32Vector;
     private last: uint32;
 
-    constructor(program: Program, releasing: Releasing, demand: DemandIndex, needs: ExecutorDemand) {
+    constructor(program: Program, releasing: Releasing, selection: Selection) {
         this.numbers = zeros(program.types.count());
         this.last = 0;
         let marks = zeros(program.types.count());
@@ -41,7 +41,7 @@ export class Steps {
             }
         }
         // Each of the two rules can give the other one something to do.
-        while (around(program, releasing, demand, needs, marks) || beside(program, releasing, marks)) {}
+        while (around(program, releasing, selection, marks) || beside(program, releasing, marks)) {}
         for (let position: uint32 = 0; position < marks.count(); position += 1) {
             if (marks.at(position) === 0) {
                 continue;
@@ -63,13 +63,7 @@ export class Steps {
 }
 
 // Marks the containers of values that the runtime cannot release by a call, and these values. Gives whether there was one.
-function around(
-    program: Program,
-    releasing: Releasing,
-    demand: DemandIndex,
-    needs: ExecutorDemand,
-    marks: mut<Uint32Vector>,
-): boolean {
+function around(program: Program, releasing: Releasing, selection: Selection, marks: mut<Uint32Vector>): boolean {
     let found = false;
     for (let position: uint32 = 0; position < program.types.count(); position += 1) {
         const type = new Id<TypeRow>(position);
@@ -87,8 +81,8 @@ function around(
         }
         if (
             marks.at(inside.position) === 0 &&
-            !needs.release(inside) &&
-            releaseMethod(program, releasing, demand, inside)
+            !selection.needsExecutorRelease(inside) &&
+            releaseMethod(program, releasing, selection.index, inside)
         ) {
             continue;
         }

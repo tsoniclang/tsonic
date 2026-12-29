@@ -1,4 +1,3 @@
-import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { Id } from "@base/identity/id";
 import type { Instance } from "@core/bodies/function";
 import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "@core/storage/key";
@@ -10,7 +9,6 @@ import type { OutputOrder } from "./exports.js";
 import type { Layout } from "../layout/layout.js";
 import { homeOf, HostInstances } from "./kernels.js";
 import { concat } from "../platform/format.js";
-import { type Driver, entryDriver } from "./driver.js";
 import { ElementCalls } from "./elements.js";
 import { Callables } from "./callables.js";
 import { ClosureNames } from "./closures.js";
@@ -29,10 +27,6 @@ export class OutputNames {
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;
     readonly structs: origins<OutputStructs, order>;
-    readonly report: InstanceId | null;
-    readonly idle: InstanceId | null;
-    readonly driver: Driver | null;
-    readonly executor: borrow<ExecutorPlan | null, executor>;
     readonly constructors: Constructors;
     readonly methods: Methods;
     readonly closures: ClosureNames;
@@ -51,13 +45,7 @@ export class OutputNames {
         layout: Layout,
         functions: owned<FunctionLinks>,
         entries: List<Entry>,
-        report: InstanceId | null,
-        executor: ExecutorPlan | null,
-        idle: InstanceId | null,
     ) {
-        this.report = report;
-        this.idle = idle;
-        this.executor = executor;
         this.instances = createList<string | null>();
         this.constants = createList<string | null>();
         let names = new TakenNames();
@@ -97,22 +85,6 @@ export class OutputNames {
         this.callables = new Callables(program, order, layout.bodies);
         this.variants = new HostInstances(program, order.selection.kernels);
         this.frames = new FrameNames(program, order, layout, names, this.variants);
-        if (functions.mixed) {
-            for (let i: uint32 = 0; i < this.frames.count(); i += 1) {
-                const row = this.frames.row(i);
-                functions.reserveTask(row.body, row.result);
-            }
-            for (let i: uint32 = 0; i < functions.workers.count(); i += 1) {
-                const result = functions.workers.at(i);
-                functions.reserveTask(this.frames.count() + i, result);
-            }
-        }
-        const driving = executor !== null && order.selection.index.body(order.selection.bodies.instance(executor.run));
-        const driver = driving && layout.executor.previous() ? entryDriver(program, names, functions.mixed) : null;
-        if (driver !== null && driver.waiting) {
-            functions.reserveEntry();
-        }
-        this.driver = driver;
         this.functions = move(functions);
         this.structs = move(structs);
         this.hosts = createList<string>();

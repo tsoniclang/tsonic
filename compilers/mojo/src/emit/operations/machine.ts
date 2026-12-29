@@ -18,6 +18,7 @@ import {
     Interior,
     ListAction,
     type MachineTarget,
+    Message,
     NativeError,
     Open,
     Put,
@@ -55,7 +56,7 @@ import { intrinsicUInt8, intrinsicUInt16, intrinsicUInt32 } from "../../tree/int
 import { operatorGreater } from "../../tree/operator.js";
 import { If, Raise, type Statement } from "../../tree/statement.js";
 import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
-import { binary, type ExpressionId, integer, invoke1, method0, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke1, member, method0, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { released } from "../releases/ending.js";
@@ -221,6 +222,10 @@ export function machineCall(
     }
     if (is<ErrorAction>(row)) {
         const value = input(frame, source, call, 0);
+        if (is<Message>(row.action)) {
+            const message = member(frame.link.tree, value, "text");
+            return method0(frame.link.tree, message, "copy");
+        }
         const place = frame.link.place(source.code.body.row(id).origin);
         return runtimeCall2(
             frame.link,

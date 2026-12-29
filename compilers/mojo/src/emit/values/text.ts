@@ -19,7 +19,7 @@ import { runtimeCall } from "../adapters/apply.js";
 import { binary, type ExpressionId, invoke, invoke1, text, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { typed } from "./number.js";
-import { input, seen, variableOf } from "../slots/operand.js";
+import { seen, variableOf } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 
 // Null for a text. It is the only constant that does not name its type.

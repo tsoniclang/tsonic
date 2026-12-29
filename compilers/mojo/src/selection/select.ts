@@ -109,21 +109,6 @@ export function selectLinks(program: Program, order: OutputOrder, supplied: Supp
         const found = supply.at(position);
         const effects = program.external(id).rules.effects;
         if (effects.foreign !== null || effects.runtime !== null) {
-            const role = effects.runtime;
-            const driver = order.selection.driver;
-            const selected = driver.host !== null || driver.claim !== null;
-            if (
-                !selected &&
-                role !== null &&
-                (role === "failure.host" || role === "failure.detail" || role === "failure.claim") &&
-                order.selection.providers.count() === 0
-            ) {
-                return new Refusal(
-                    "MOJO_LINK",
-                    "A host failure needs the selected report factory",
-                    siteOf(program, use.origin),
-                );
-            }
             if (found !== null) {
                 return new Refusal("MOJO_LINK", concat("Two links for ", rules), siteOf(program, use.origin));
             }

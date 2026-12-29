@@ -144,10 +144,6 @@ function valueOf(
         const place = placeOf(frame, source, id, operation.fails);
         return convert(frame.link, operation, value, place);
     }
-    if (device && operation.fails) {
-        return deviceNumber(frame, source, id, operation);
-    }
     const value = operand(frame, source, operation.operand);
-    const place = placeOf(frame, source, id, operation.fails);
-    return single(frame.link, operation, value, place);
+    return single(frame.link, operation, value);
 }

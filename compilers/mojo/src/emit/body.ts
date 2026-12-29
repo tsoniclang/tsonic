@@ -755,7 +755,7 @@ export class Writer {
         const part = headPart(this.frame, "closing");
         this.frame.when(part, closing);
         if (waits) {
-            wait(this.frame, source, number, discard, is<Await>(operation));
+            wait(this.frame, number, discard);
         }
         if (this.plan.testsAfter(this.source, id)) {
             this.resume.write(this.frame, 0);

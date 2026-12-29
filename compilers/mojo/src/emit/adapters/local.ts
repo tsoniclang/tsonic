@@ -1,12 +1,9 @@
-import { startBackground } from "./background.js";
-import { nativeTask } from "./publication.js";
 import { delivery, worker } from "./worker.js";
-import { subscribe } from "./subscription.js";
 // Lowering §22.2. Typed platform routines for closed runtime operations.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { Error, type mut, type uint32 } from "@platform/core";
+import { type mut, type uint32 } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure, runtimeMakefailure, runtimeStartthread } from "../../runtime/catalog.js";
@@ -38,7 +35,7 @@ import {
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { inputForm, loopParameter, valueType } from "../types/typing.js";
+import { inputForm, valueType } from "../types/typing.js";
 import { runtimeCall2 } from "./apply.js";
 
 function specialized(link: mut<Link>, module: string, name: string, element: Id<Type>): ExpressionId {
@@ -114,20 +111,13 @@ function pointer(
 }
 
 function needsPlace(role: string): boolean {
-    return (
-        role === "pointer.heapAllocate" ||
-        role === "task.suspend" ||
-        role === "task.spawn" ||
-        role === "thread.spawn" ||
-        role === "thread.join"
-    );
+    return role === "pointer.heapAllocate" || role === "thread.spawn" || role === "thread.join";
 }
 
 function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
     const signature = link.program.external(id).signature;
     let parameters = new IdList<Parameter>();
     let names = new IdList<Expression>();
-    const loop = link.names.functions.needs(id).looped ? loopParameter(link, parameters) : null;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = link.program.input(link.program.at(signature.inputs, i));
         const form = inputForm(link, input.type, input.content);
@@ -135,7 +125,7 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         parameters.append(link.tree.parameters.add(new Parameter(form.convention, name, form.type)));
         names.append(reference(link.tree, name));
     }
-    const fails = needsPlace(role) || role === "task.background";
+    const fails = needsPlace(role);
     if (needsPlace(role)) {
         const place = link.tree.bindings.add(new Binding("place"));
         const location = link.plain(intrinsicStaticString);
@@ -167,16 +157,6 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         } else {
             body.append(link.tree.addStatement(new Return(result)));
         }
-    } else if (role === "task.spawn" && loop !== null) {
-        const work = worker(link, id, names);
-        const task = nativeTask(link, loop, signature.result, work, names.at(signature.inputs.count));
-        body.append(link.tree.addStatement(new Return(task)));
-    } else if (role === "task.background" && loop !== null) {
-        const moved = take(link.tree, names.at(0));
-        const stop = startBackground(link, loop, moved, signature.result);
-        body.append(link.tree.addStatement(new Return(stop)));
-    } else if (role === "task.suspend" && loop !== null) {
-        subscribe(link, loop, names, names.at(signature.inputs.count), body);
     } else {
         pointer(link, id, role, names, body);
     }
@@ -191,23 +171,11 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
 
 export function localCall(
     link: mut<Link>,
-    loop: ExpressionId | null,
     id: ExternalId,
     role: string,
     given: IdList<Expression>,
     place: ExpressionId,
 ): ExpressionId {
-    if (role === "loop.idle") {
-        const idle = link.names.idle;
-        if (idle === null || loop === null) {
-            throw new Error("A selected idle call needs its broker and executor");
-        }
-        const name = link.instance(idle);
-        const target = reference(link.tree, name);
-        return link.layout.looped(link.layout.bodies.instance(idle))
-            ? invoke1(link.tree, target, loop)
-            : invoke0(link.tree, target);
-    }
     if (role === "diagnostics.stack") {
         const error = link.tree.expressions.add(intrinsicError);
         const message = text(link.tree, "");
@@ -227,12 +195,6 @@ export function localCall(
     }
     const callee = reference(link.tree, new Id<Binding>(position));
     let inputs = new IdList<Expression>();
-    if (link.names.functions.needs(id).looped) {
-        if (loop === null) {
-            throw new Error("Missing loop for a platform operation");
-        }
-        inputs.append(loop);
-    }
     for (let i: uint32 = 0; i < given.count(); i += 1) {
         inputs.append(given.at(i));
     }

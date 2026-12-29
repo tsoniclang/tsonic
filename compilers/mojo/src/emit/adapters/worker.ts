@@ -6,12 +6,12 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeLoop, runtimeOutcome, runtimeTransfer } from "../../runtime/catalog.js";
+import { runtimeOutcome, runtimeTransfer } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Invoke, receiver, Reference } from "../../tree/expression.js";
 import { copyNever, ElementTrait, FunctionItem, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, Handler, Protect, Return, type Statement, Variable } from "../../tree/statement.js";
+import { Evaluate, Handler, Protect, Return, type Statement } from "../../tree/statement.js";
 import { conventionEnd, conventionOwn, Outcome, Parameter, type Type } from "../../tree/type.js";
 import {
     type ExpressionId,
@@ -145,21 +145,12 @@ function perform(
 
 function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: ExternalId): Method {
     let body = new IdList<Statement>();
-    let loop: ExpressionId | null = null;
     if (link.layout.valueLooped(operation)) {
-        if (!link.layout.executor.previous()) {
-            throw new Error("A fresh worker is missing its checked launch");
-        }
-        const name = link.tree.bindings.add(new Binding("worker_loop"));
-        const type = link.runtimeType(runtimeLoop);
-        const maker = typeValue(link.tree, type);
-        const fresh = invoke0(link.tree, maker);
-        add(link, body, new Variable(name, type, fresh));
-        loop = reference(link.tree, name);
+        throw new Error("A fresh worker is missing its checked launch");
     }
     const name = link.runtime(runtimeOutcome);
     const report = typeOf1(link, name, result);
-    const invoke = perform(link, operation, loop, report, id);
+    const invoke = perform(link, operation, null, report, id);
     add(link, body, invoke);
     const empty = link.tree.parameters.run(new IdList<Parameter>());
     const block = link.tree.block(body);

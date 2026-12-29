@@ -17,11 +17,9 @@ export function raises(code: Verified): boolean {
 // Only an actual binding narrows an external call's entry failure bound.
 // The effect of awaiting its result is a separate checked operation.
 export class NativeCalls {
-    looped: Uint32Vector;
     nonraising: Uint32Vector;
 
     constructor(count: uint32) {
-        this.looped = zeros(count);
         this.nonraising = zeros(count);
     }
 

@@ -4,11 +4,10 @@ import { positionType } from "../values/position.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "@core/operations/call";
+import { type Call, SlotTarget, ValueTarget } from "@core/operations/call";
 import type { ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { builtErrorText } from "@types/builtins/operations";
 import { runtimeLendmut } from "../../runtime/catalog.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Assign } from "../../tree/statement.js";
@@ -21,7 +20,7 @@ import { giveFrame } from "../frame/placement.js";
 import type { Frame } from "../frame/frame.js";
 import { libraryCall } from "../adapters/library.js";
 import type { Link } from "../frame/link.js";
-import { finish, input, passed, variableOf } from "../slots/operand.js";
+import { finish, passed, variableOf } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 import { valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
@@ -138,17 +137,9 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
 }
 
 export function call(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call): void {
-    const target = operation.target;
+    const target = source.layout.demand.target(source.body, id, operation);
     if (is<MachineTarget>(target)) {
         const value = machineCall(frame, source, id, operation, target);
-        return finish(frame, source, variables, id, value);
-    }
-    if (is<BuiltInTarget>(target)) {
-        if (!target.operation.same(builtErrorText)) {
-            throw new Error("Expected an error message");
-        }
-        const error = input(frame, source, operation, 0);
-        const value = member(frame.link.tree, error, "text");
         return finish(frame, source, variables, id, value);
     }
     if (frame.link.gpu.device !== null) {

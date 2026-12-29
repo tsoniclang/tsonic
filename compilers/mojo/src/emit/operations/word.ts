@@ -3,6 +3,7 @@ import { IdList } from "@base/identity/list";
 import type { Call } from "@core/operations/call";
 import { type Atomic, CompareExchange, Exchange, Init, Load, Store, validWord } from "@core/operations/machine";
 import { Error, is, type mut, type uint32 } from "@platform/core";
+import { MemoryOrder } from "@types/builtins/orders";
 import { kindBoolean } from "@types/domains/domains";
 import type { Carrier } from "@types/rows/carrier";
 import {
@@ -49,13 +50,13 @@ export function wordName(op: Atomic): RuntimeName {
 function ordered(link: mut<Link>, op: Atomic): ExpressionId {
     const binding = link.runtime(wordName(op));
     const success = op.order;
-    if (success === null) {
+    if (!is<MemoryOrder>(success)) {
         throw new Error("An atomic access needs an order");
     }
     let params = new IdList<Type>();
     params.append(link.plain(new CountName(success.code)));
     const failure = op.failure;
-    if (failure !== null) {
+    if (is<MemoryOrder>(failure)) {
         params.append(link.plain(new CountName(failure.code)));
     }
     const types = link.tree.types.run(params);

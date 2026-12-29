@@ -24,7 +24,6 @@ import {
     runtimeAsyncSequence,
     runtimeBox,
     runtimeKeep,
-    runtimeLoop,
     RuntimeName,
     runtimeReturned,
     runtimeSpace,
@@ -87,11 +86,6 @@ export function typeOf2(link: mut<Link>, name: TypeName, first: Id<Type>, second
 function runtime1(link: mut<Link>, name: RuntimeName, first: Id<Type>): Id<Type> {
     const binding = link.runtime(name);
     return typeOf1(link, binding, first);
-}
-
-function runtime2(link: mut<Link>, name: RuntimeName, first: Id<Type>, second: Id<Type>): Id<Type> {
-    const binding = link.runtime(name);
-    return typeOf2(link, binding, first, second);
 }
 
 // The type of a variable that is empty on some ways: one that knows whether something is in it, or one for which the plan knows it.
@@ -269,10 +263,6 @@ function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
 
 function resource(link: mut<Link>, kind: Kind, inside: Id<Type>): Id<Type> {
     if (kind.same(kindTask)) {
-        if (link.names.functions.mixed) {
-            const name = link.common("SubscriptionTask");
-            return link.plain(name);
-        }
         return runtime1(link, runtimeTask, inside);
     }
     if (kind.same(kindAsyncSequence)) {
@@ -365,10 +355,10 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
 
 export function loopInput(link: mut<Link>): SignatureInput {
     const executor = link.layout.selected.driver.executor;
-    if (executor !== null) {
-        return new SignatureInput(conventionRead, valueType(link, executor));
+    if (executor === null) {
+        throw new Error("A selected executor loan needs its closed type");
     }
-    return new SignatureInput(conventionChange, link.runtimeType(runtimeLoop));
+    return new SignatureInput(conventionRead, valueType(link, executor));
 }
 
 // Null for a function that gives nothing.
