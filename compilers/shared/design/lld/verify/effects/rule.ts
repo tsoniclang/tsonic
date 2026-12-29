@@ -37,6 +37,7 @@ export interface Rule<K, V> {
         reports: mut<Reports>,
     ): boolean;
     record(this: mut<this>, recording: Recording): void;
+    /** [lld] Visit each handler or finalizer entry, including normal fallthrough into a finalizer. */
     arrive(
         this: mut<this>,
         facts: mut<Facts<K, V>>,
