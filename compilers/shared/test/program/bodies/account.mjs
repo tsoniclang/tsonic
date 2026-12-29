@@ -1,3 +1,6 @@
+import assert from "node:assert/strict";
+import { execution } from "./execution.mjs";
+
 // Shared design, body-examples §4. This fixture is also the size input for the writers.
 export const account = `class Account {
     balance: int32;
@@ -44,3 +47,60 @@ export function main(): void {
     }
 }
 `;
+
+// The observed comparison on the first name must be the null test alone.
+// Each reader gets its own copy, including on the empty and wrapping paths.
+const cases = {
+    sum: [
+        [[], ["exhausted"], 0],
+        [
+            [1, -2, 3],
+            ["observe 1", "greater true", "observe -2", "greater false", "observe 3", "greater true", "exhausted"],
+            4,
+        ],
+        [
+            [2147483647, 1],
+            ["observe 2147483647", "greater true", "observe 1", "greater true", "exhausted"],
+            -2147483648,
+        ],
+    ],
+    longest: [
+        [[], ["exhausted"], null],
+        [
+            ["a", "bcd", "ef"],
+            [
+                "observe a",
+                "absent true",
+                "observe bcd",
+                "absent false",
+                "equal true",
+                "observe ef",
+                "absent false",
+                "equal false",
+                "exhausted",
+            ],
+            "bcd",
+        ],
+        [
+            ["z", "longer"],
+            ["observe z", "absent true", "observe longer", "absent false", "equal false", "exhausted"],
+            "z",
+        ],
+    ],
+};
+
+export function compareAccount(api, assembly, selection, id, name) {
+    const proof = execution(api, assembly, null);
+    const selected = execution(api, assembly, selection);
+    for (const [input, log, returned] of cases[name]) {
+        function trace(runtime) {
+            const script = { inputs: [input.slice()], log: [], comparisons: true };
+            const result = runtime.run(id, script);
+            assert.deepEqual(script.inputs, [input], "borrowed list changed");
+            return { log: script.log, result };
+        }
+        const expected = { log, result: { returned } };
+        assert.deepEqual(trace(proof), expected, "verified " + name);
+        assert.deepEqual(trace(selected), expected, "selected " + name);
+    }
+}
