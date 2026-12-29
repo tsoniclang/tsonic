@@ -34,6 +34,7 @@ import {
     DeclaredType,
     Family,
     NamespaceValue,
+    NativeValue,
     firstSource,
     type InputSource,
     type StaticInput,
@@ -208,7 +209,15 @@ export class Bindings {
         return this.providers.count() !== 0;
     }
     importedValue(site: NodeId): ValueBinding | null {
-        return this.symbols.importedValue(nameId(this.tree, site));
+        const value = this.symbols.importedValue(nameId(this.tree, site));
+        // Only binds comes here. Follow the declared export through local aliases and re-exports.
+        const source = firstSource(value);
+        if (source === null) {
+            return value;
+        }
+        const name = this.nameNode(source);
+        const shape = this.tree.items.nativeExport(this.tree.fileOf(name).position, spelling(this.tree, name));
+        return shape === null ? value : new NativeValue(shape);
     }
     nativeReference(id: DeclarationId): NodeId | null {
         const site = this.providers.lookup(id.position, 0);
