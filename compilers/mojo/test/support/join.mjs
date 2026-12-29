@@ -632,7 +632,7 @@ function placeOutput(folder, i, files) {
     for (const file of files) {
         const own = file.path.startsWith("tsonic_program/")
             ? file.path.replace("tsonic_program", "case_" + i)
-            : /^tsonic_(?:types|frames)\.mojo$/.test(file.path)
+            : /^tsonic_(?:types|frames|constants)\.mojo$/.test(file.path)
               ? file.path.replace("tsonic", "case_" + i)
               : null;
         if (own !== null) {
@@ -641,7 +641,7 @@ function placeOutput(folder, i, files) {
                 own,
                 file.text
                     .replaceAll(/^from tsonic_program\./gm, "from case_" + i + ".")
-                    .replaceAll(/^from tsonic_(types|frames) import/gm, "from case_" + i + "_$1 import"),
+                    .replaceAll(/^from tsonic_(types|frames|constants) import/gm, "from case_" + i + "_$1 import"),
             );
         }
     }

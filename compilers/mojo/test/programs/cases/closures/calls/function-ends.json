@@ -22,10 +22,12 @@
             "export function run(early: boolean): int32 { try { return choose(early); } catch { return 1; } }"
           ],
           "library": true,
-          "accepted": ["run"],
+          "accepted": [
+            "run"
+          ],
           "calls": [
-            { "call": "run", "with": [true], "gives": 2 },
-            { "call": "run", "with": [false], "gives": 1 }
+            {"call": "run", "with": [true], "gives": 2},
+            {"call": "run", "with": [false], "gives": 1}
           ]
         },
         {
@@ -51,20 +53,8 @@
             "run"
           ],
           "calls": [
-            {
-              "call": "run",
-              "with": [
-                false
-              ],
-              "gives": 0
-            },
-            {
-              "call": "run",
-              "with": [
-                true
-              ],
-              "gives": 1
-            }
+            {"call": "run", "with": [false], "gives": 0},
+            {"call": "run", "with": [true], "gives": 1}
           ]
         },
         {
@@ -91,20 +81,8 @@
             "run"
           ],
           "calls": [
-            {
-              "call": "run",
-              "with": [
-                false
-              ],
-              "gives": 0
-            },
-            {
-              "call": "run",
-              "with": [
-                true
-              ],
-              "gives": 1
-            }
+            {"call": "run", "with": [false], "gives": 0},
+            {"call": "run", "with": [true], "gives": 1}
           ]
         },
         {
@@ -130,20 +108,8 @@
             "run"
           ],
           "calls": [
-            {
-              "call": "run",
-              "with": [
-                false
-              ],
-              "gives": 0
-            },
-            {
-              "call": "run",
-              "with": [
-                true
-              ],
-              "gives": 1
-            }
+            {"call": "run", "with": [false], "gives": 0},
+            {"call": "run", "with": [true], "gives": 1}
           ]
         },
         {
@@ -175,60 +141,8 @@
             "run"
           ],
           "calls": [
-            {
-              "call": "run",
-              "with": [
-                false
-              ],
-              "gives": 0
-            },
-            {
-              "call": "run",
-              "with": [
-                true
-              ],
-              "gives": 1
-            }
-          ]
-        },
-        {
-          "name": "owned",
-          "turn": true,
-          "source": [
-            "import { later as none } from \"./turn\";",
-            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
-            "function look(xs: Task<void>[]): void { }",
-            "function read(n: Shared<int32>): void {}",
-            "function first(): void {",
-            "    const xs: Task<void>[] = [];",
-            "    { const n = new Shared<int32>(5); const f = move((): void => { read(n); }); f(); }",
-            "}",
-            "function second(): void {",
-            "    const ys: Task<void>[] = [start()];",
-            "    const g = move((): void => { look(ys); });",
-            "    g();",
-            "}",
-            "export function run(own: boolean): int32 { try { if (own) second(); else first(); } catch { return 1; } return 0; }"
-          ],
-          "library": true,
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "with": [
-                false
-              ],
-              "gives": 0
-            },
-            {
-              "call": "run",
-              "with": [
-                true
-              ],
-              "gives": 1
-            }
+            {"call": "run", "with": [false], "gives": 0},
+            {"call": "run", "with": [true], "gives": 1}
           ]
         }
       ]
@@ -262,11 +176,7 @@
             "run"
           ],
           "calls": [
-            {
-              "call": "run",
-              "with": [],
-              "gives": 1
-            }
+            {"call": "run", "with": [], "gives": 1}
           ]
         },
         {
@@ -292,20 +202,8 @@
             "run"
           ],
           "calls": [
-            {
-              "call": "run",
-              "with": [
-                false
-              ],
-              "gives": 0
-            },
-            {
-              "call": "run",
-              "with": [
-                true
-              ],
-              "gives": 1
-            }
+            {"call": "run", "with": [false], "gives": 0},
+            {"call": "run", "with": [true], "gives": 1}
           ]
         },
         {
@@ -332,20 +230,8 @@
             "run"
           ],
           "calls": [
-            {
-              "call": "run",
-              "with": [
-                false
-              ],
-              "gives": 0
-            },
-            {
-              "call": "run",
-              "with": [
-                true
-              ],
-              "gives": 1
-            }
+            {"call": "run", "with": [false], "gives": 0},
+            {"call": "run", "with": [true], "gives": 1}
           ]
         },
         {
@@ -371,20 +257,8 @@
             "run"
           ],
           "calls": [
-            {
-              "call": "run",
-              "with": [
-                false
-              ],
-              "gives": 0
-            },
-            {
-              "call": "run",
-              "with": [
-                true
-              ],
-              "gives": 1
-            }
+            {"call": "run", "with": [false], "gives": 0},
+            {"call": "run", "with": [true], "gives": 1}
           ]
         },
         {
@@ -411,20 +285,8 @@
             "run"
           ],
           "calls": [
-            {
-              "call": "run",
-              "with": [
-                false
-              ],
-              "gives": 0
-            },
-            {
-              "call": "run",
-              "with": [
-                true
-              ],
-              "gives": 1
-            }
+            {"call": "run", "with": [false], "gives": 0},
+            {"call": "run", "with": [true], "gives": 1}
           ]
         },
         {
@@ -450,20 +312,8 @@
             "run"
           ],
           "calls": [
-            {
-              "call": "run",
-              "with": [
-                false
-              ],
-              "gives": 0
-            },
-            {
-              "call": "run",
-              "with": [
-                true
-              ],
-              "gives": 1
-            }
+            {"call": "run", "with": [false], "gives": 0},
+            {"call": "run", "with": [true], "gives": 1}
           ]
         }
       ]

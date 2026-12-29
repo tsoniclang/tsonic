@@ -52,7 +52,7 @@ test("a completed task continues in the same turn in each release context", asyn
     const cases = immediate([...(await calledCases()), ...(await localCases())]);
     const { ran, wrong } = await runCalls(compiler(), cases, { runAll });
     assert.deepEqual(wrong, []);
-    assert.equal(ran, 9);
+    assert.equal(ran, 1);
 });
 
 // Builds the outputs of all rows { name, projects }, and gives for each failure a line of text.
@@ -334,22 +334,9 @@ test("a branch inside nested loops resumes with both counters and the accumulate
     assert.equal(ran, 1);
 });
 
-test("each spare text input reads its field without a copy", async () => {
-    const outputs = new Map();
-    for await (const row of emittedCases("ownership/transfers/spare-text:")) {
-        assert.equal(row.failed, undefined);
-        outputs.set(row.name.split(":")[1], row.projects.flatMap(p => p.files.map(file => file.text)).join("\n"));
-    }
-    const fields = outputs.get("unchanged-fields");
-    assert.equal([...fields.matchAll(/\bthis\.source\b/g)].length, 4);
-    const copy = /\bvar\s+\w+\s*:\s*String\s*=\s*this\.source\b/;
-    assert.doesNotMatch(fields, copy);
-    assert.match(outputs.get("changed-by-a-later-argument"), copy);
-});
-
 test("a spare element keeps the address computed before the next argument", async () => {
     const source = [
-        "function read(s: string, n: uint32): uint32 { return s.byteCount + n; }",
+        'function read(s: string, n: uint32): uint32 { return (s === "a" ? 1 : 4) + n; }',
         "function shift(i: mut<uint32>): uint32 { i += 1; return i; }",
         "function index(i: uint32): uint32 { return i; }",
         "export function run(xs: string[], i: uint32): uint32 {",

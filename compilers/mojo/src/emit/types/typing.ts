@@ -357,10 +357,7 @@ export function whichType(link: mut<Link>, number: uint32): Id<Type> {
 
 // The loop of the thread as an input.
 export function loopParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>): ExpressionId {
-    const binding = link.tree.bindings.add(new Binding("loop"));
-    const form = loopInput(link);
-    inputs.append(link.tree.parameters.add(new Parameter(form.convention, binding, form.type)));
-    return reference(link.tree, binding);
+    return frameParameter(link, inputs, true);
 }
 
 // The frame protocols keep the same arity for an empty input and an executor loan.
@@ -390,12 +387,10 @@ export function closeLoan(link: Link, body: uint32): boolean {
 }
 
 export function frameParameter(link: mut<Link>, inputs: mut<IdList<Parameter>>, loan: boolean): ExpressionId {
-    if (loan) {
-        return loopParameter(link, inputs);
-    }
-    const binding = link.tree.bindings.add(new Binding("_loop"));
-    const type = link.plain(intrinsicNoneType);
-    inputs.append(link.tree.parameters.add(new Parameter(conventionRead, binding, type)));
+    // A protocol's keyword is part of its signature even for the empty argument.
+    const binding = link.tree.bindings.add(new Binding("loop"));
+    const form = frameInput(link, loan);
+    inputs.append(link.tree.parameters.add(new Parameter(form.convention, binding, form.type)));
     return reference(link.tree, binding);
 }
 

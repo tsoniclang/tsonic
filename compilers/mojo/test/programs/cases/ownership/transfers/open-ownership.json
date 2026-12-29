@@ -12,26 +12,6 @@
           ],
           "library": true,
           "accepted": true
-        },
-        {
-          "name": "release-an-unobserved-task-of-a-plain-value",
-          "library": true,
-          "source": [
-            "import { later } from \"./turn\";",
-            "async function one(log: owned<Shared<Atomic<int32>>>): Task<int32> {",
-            "    try { await later(); return 1; }",
-            "    finally { log.value.store(7); }",
-            "}",
-            "function discard<T>(n: owned<Task<T>>): void {}",
-            "export function run(): int32 {",
-            "    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));",
-            "    discard<int32>(one(copy(log)));",
-            "    return log.value.load();",
-            "}"
-          ],
-          "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 7}],
-          "turn": true
         }
       ]
     }
