@@ -271,13 +271,15 @@ export function declared(mode: uint32): boolean {
     const slot = builder.local(type, ownedPassing, new SlotName("kept", at(2)), proof, true, statement);
     const local = builder.binding(slot);
     const constant = new Id<Constant>(0);
-    if (mode === 1) {
+    if (mode === 1 || mode === 5) {
         const value = builder.expression(at(2), type);
         builder.point(new Observe());
         builder.endExpression(value, new Literal(constant));
         const install = builder.point(new Install());
-        const place = builder.place(slot);
-        builder.append(block, at(2), new Write(place, constant, null), install);
+        if (mode === 1) {
+            const place = builder.place(slot);
+            builder.append(block, at(2), new Write(place, constant, null), install);
+        }
         const input = new Child(value, ownedPassing, install, null);
         builder.endStatement(statement, new Declare<Child>(local, input, install));
     } else {
@@ -343,6 +345,15 @@ export function declared(mode: uint32): boolean {
     }
     const first = rowAt(sequence.children, 0);
     const declaration: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, first.position).kind;
+    if (mode === 5) {
+        return (
+            is<Evaluate<Child>>(declaration) &&
+            declaration.value.expression.owner.serial === tree.owner.serial &&
+            rowCount(tree.expressions) === 1 &&
+            rowCount(tree.bindings) === 0 &&
+            result.slotCount() === 0
+        );
+    }
     const survivor = rowAt(tree.bindings, 0);
     const origin = survivor.declaration;
     const name = survivor.name;

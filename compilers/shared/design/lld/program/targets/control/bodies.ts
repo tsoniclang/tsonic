@@ -366,12 +366,14 @@ export class Lifetime implements ImplicitlyCopyable {
 /** [lld] State the representation obligations of a binding. The native layout remains a writer decision. */
 export class Storage {
     /** [lld]
-     * Require an address of this binding for a whole loan kept across
-     * another use, saved, returned, captured by reference, compared for
-     * identity or passed for replacement. Preserve a lent item's identity
-     * independently of the collection. An immediate read, a local update,
-     * an unchanged traversal or a suspension alone needs no address.
-     * Track backing storage and suspension separately.
+     * Require the address of this binding exactly when a loan of the binding
+     * itself is stored, returned, captured by reference, held across another
+     * use or supplied to a mutable input. Preserve identity when a loan is
+     * retained for comparison or as the source of another loan. An immediate
+     * read, suspension or a loan of a projected element alone does not require
+     * the address of the containing binding. Preserve the actual loan and its
+     * backing in support, including for an implicitly copied traversal item.
+     * Only sharedCell requires aliases to share a mutable cell.
      */
     readonly addressRequired: boolean;
     /** [lld] Aliases must observe the same mutable cell. Capturing a value alone does not require one. */

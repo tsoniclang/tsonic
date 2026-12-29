@@ -1,4 +1,4 @@
-import type { Specialization } from "./occurrences.js";
+import { Specialization } from "./occurrences.js";
 import type { borrow, mut } from "../platform/core.js";
 import type { BodyRows } from "../core/bodies/body.js";
 import { Child, ExpressionRow, type Pause, Site, StatementRow } from "../core/bodies/links.js";
@@ -131,7 +131,13 @@ function pattern(ids: Occurrences, value: Destructure<Child>): Destructure<Child
             ),
         );
     }
-    return new Destructure<Child>(ids.child(value.source), move(parts), ids.point(value.complete));
+    return new Destructure<Child>(
+        ids.child(value.source),
+        move(parts),
+        ids.point(value.complete),
+        binding(ids, value.count),
+        binding(ids, value.skipped),
+    );
 }
 
 function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): StatementKind<Child, Pause, Point> {
@@ -143,6 +149,11 @@ function statement(ids: Occurrences, id: StatementRef, extra: mut<Additions>): S
         return new Evaluate<Child>(ids.child(value.value));
     }
     if (is<Declare<Child>>(value)) {
+        const change: borrow<Specialization | Renumbering> = ids.change;
+        const initial = value.initial;
+        if (initial !== null && is<Renumbering>(change) && !change.retained().binding(value.binding)) {
+            return new Evaluate<Child>(ids.child(initial));
+        }
         return new Declare<Child>(ids.binding(value.binding), optional(ids, value.initial), ids.point(value.complete));
     }
     if (is<Destructure<Child>>(value)) {
@@ -325,6 +336,22 @@ class Additions {
     }
 }
 
+function labels(ids: Occurrences, keys: uint32, constants: List<ConstantId> | null): List<ConstantId> | null {
+    if (constants === null) {
+        return null;
+    }
+    if (keys === 0 || keys !== rowCount(constants)) {
+        throw new Error("Invalid arm constant count");
+    }
+    const change: borrow<Specialization | Renumbering> = ids.change;
+    let result = createList<ConstantId>();
+    for (let i: uint32 = 0; i < keys; i += 1) {
+        const id = rowAt(constants, i);
+        appendRow(result, is<Specialization>(change) ? change.map.constant(id) : id);
+    }
+    return move(result);
+}
+
 function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra: mut<Additions>): Choose<Child> {
     let arms = createList<Arm<Child>>();
     const change: borrow<Specialization | Renumbering> = ids.change;
@@ -343,7 +370,7 @@ function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra:
                 next === null
                     ? extra.empty(ids.statement(id).owner, rowAt(ids.source.statements, id.position).site.origin)
                     : ids.statement(next);
-            appendRow(arms, new Arm<Child>(move(keys), checked, body));
+            appendRow(arms, new Arm<Child>(move(keys), checked, body, labels(ids, rowCount(arm.keys), arm.constants)));
         }
         return new Choose<Child>(ids.child(value.subject), move(arms), selected(ids, cases.miss));
     }
@@ -353,7 +380,15 @@ function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra:
         for (let j: uint32 = 0; j < rowCount(arm.keys); j += 1) {
             appendRow(keys, ids.child(rowAt(arm.keys, j)));
         }
-        appendRow(arms, new Arm<Child>(move(keys), optional(ids, arm.guard), ids.statement(arm.body)));
+        appendRow(
+            arms,
+            new Arm<Child>(
+                move(keys),
+                optional(ids, arm.guard),
+                ids.statement(arm.body),
+                labels(ids, rowCount(arm.keys), arm.constants),
+            ),
+        );
     }
     return new Choose<Child>(ids.child(value.subject), move(arms), selected(ids, value.miss));
 }
