@@ -152,6 +152,51 @@ export const traversals = [
     },
 ];
 
+export function cursorDecisions(api) {
+    for (const { source } of traversals.filter(example => example.protocol === "cursor")) {
+        const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
+        const result = api.checkSource(build(api, project));
+        assert.deepEqual(result.diagnostics, []);
+        const selection = api.textSelection(result.assembly, "run");
+        const body = api.textBody(selection, "run", null);
+        const loop = body.rows.statements.find(row => api.variantStatement(row.kind) === "Traversal").kind.value;
+        const { advance } = loop.protocol.value;
+        assert.deepEqual(advance.handoff, loop.request);
+        assert.ok(advance.decision);
+        assert.deepEqual(advance.decision.node.value, advance.expression);
+        const call = api.textExpression(body, advance.expression);
+        const event = call.events[advance.decision.phase];
+        assert.deepEqual(event.point, advance.decision);
+        assert.equal(api.phaseName(event.phase), "Test");
+        assert.ok(event.reachable);
+        const outcomes = api.eventAt(event, 0);
+        assert.equal(api.variantOutcome(outcomes.yes), "Path");
+        assert.equal(api.variantOutcome(outcomes.no), "Path");
+        assert.notDeepEqual(advance.decision, loop.exhausted);
+        assert.notDeepEqual(advance.decision, loop.deliver.point);
+    }
+
+    // for await uses the producer protocol. Its request carries exhaustion directly.
+    const source = `
+        async function* values(): AsyncSequence<int32> { yield 1; }
+        export async function run(): Task<int32> {
+            for await (const item of values()) { return item; }
+            return 0;
+        }
+    `;
+    const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
+    const checked = api.checkSource(build(api, project));
+    assert.deepEqual(checked.diagnostics, []);
+    const body = api.textBody(api.textSelection(checked.assembly, "run"), "run", null);
+    const row = body.rows.statements.find(row => api.variantStatement(row.kind) === "Traversal");
+    const loop = row.kind.value;
+    assert.equal(api.variantProtocol(loop.protocol), "Producer");
+    assert.ok(loop.waiting);
+    const request = row.events[loop.request.phase];
+    assert.deepEqual(request.point, loop.request);
+    assert.ok(api.eventAt(request, 0).exhausted);
+}
+
 export function checkTraversal(api, { name, source, protocol, access, unchanged, requiresBacking }) {
     const project = projectOf({ library: true, source, ambient: { app: ["lang:all"] } });
     const result = api.checkSource(build(api, project));
