@@ -9,8 +9,11 @@ import { cell } from "../../layout/loans/forms.js";
 import { replaceable } from "../../layout/model/shape.js";
 import { Binding as Native } from "../../tree/binding.js";
 import { Element, type Expression } from "../../tree/expression.js";
+import { Constant, Variable } from "../../tree/statement.js";
+import type { Frame } from "./frame.js";
+import type { Stored } from "../values/place.js";
 import { keywordThis } from "../../tree/literal.js";
-import { type ExpressionId, integer, reference } from "./expression.js";
+import { type ExpressionId, integer, reference, list } from "./expression.js";
 import type { Link } from "./link.js";
 import type { Source } from "./source.js";
 
@@ -146,4 +149,29 @@ export class Homes {
 export function retained(): List<BindingRef> {
     // GC owns all JS backing storage. Observable work stays in the projection.
     return createList<BindingRef>();
+}
+
+export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored | null): void {
+    const local = binding(source.body, id);
+    const name = frame.homes.name(id);
+    if (cell(local)) {
+        let items = new IdList<Expression>();
+        if (input !== null) {
+            items.append(input.value);
+        }
+        const box = list(frame.link.tree, items);
+        frame.statement(new Constant(name, box));
+        return;
+    }
+    if (input === null) {
+        frame.statement(new Variable(name, null));
+        return;
+    }
+    frame.statement(local.mutable ? new Variable(name, input.value) : new Constant(name, input.value));
+    const key = frame.homes.key(id);
+    const given = input.key;
+    if (key !== null && given !== null) {
+        const second = frame.homes.keyName(id);
+        frame.statement(local.mutable ? new Variable(second, given) : new Constant(second, given));
+    }
 }

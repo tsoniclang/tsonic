@@ -20,7 +20,7 @@ import {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import { type BindingRef, type StatementRef, Leave } from "@core/bodies/structure";
+import { type StatementRef, Leave } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Event, Location, ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
@@ -60,7 +60,7 @@ import { applyChanges, initialize } from "../cleanup/ends.js";
 import { complete, onExit, quiet } from "../cleanup/entries.js";
 import { bounds, transferUse, writeUse } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
-import { binding } from "../frame/bindings.js";
+import { binding, declare } from "../frame/bindings.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import {
     binary,
@@ -551,31 +551,6 @@ function leave(frame: mut<Frame>, source: Source, id: StatementRef): void {
             frame.link.report(checkDelivery(source.program, source.layout, outcomes, event.site));
             onExit(frame, source, outcomes.left);
         }
-    }
-}
-
-export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored | null): void {
-    const local = binding(source.body, id);
-    const name = frame.homes.name(id);
-    if (cell(local)) {
-        let items = new IdList<Expression>();
-        if (input !== null) {
-            items.append(input.value);
-        }
-        const box = list(frame.link.tree, items);
-        frame.statement(new Constant(name, box));
-        return;
-    }
-    if (input === null) {
-        frame.statement(new Variable(name, null));
-        return;
-    }
-    frame.statement(local.mutable ? new Variable(name, input.value) : new Constant(name, input.value));
-    const key = frame.homes.key(id);
-    const given = input.key;
-    if (key !== null && given !== null) {
-        const second = frame.homes.keyName(id);
-        frame.statement(local.mutable ? new Variable(second, given) : new Constant(second, given));
     }
 }
 

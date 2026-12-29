@@ -1,4 +1,4 @@
-import { type Cleanup, NoWork } from "@program/targets/control/cleanup";
+import { type Work, Action, Install, StepRef, type Cleanup, NoWork } from "@program/targets/control/cleanup";
 import { type Departure, EntryKey, type Outcome, Path } from "@program/targets/control/events";
 import { Point, StatementRef } from "@core/bodies/structure";
 import { Error, type borrow, is, type uint32 } from "@platform/core";
@@ -146,14 +146,18 @@ function nativeTransfer(cleanup: Cleanup, rows: List<Outcomes>): boolean {
         return false;
     }
     const type = rowAt(rows, 0).delivered;
+    const replaces = rowAt(rows, 0).replacement !== null;
     for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
         const row = rowAt(rows, i);
         const delivered = row.delivered;
         if (type === null ? delivered !== null : delivered === null || !type.same(delivered)) {
             return false;
         }
+        const installation = row.replacement;
+        if (installation === null ? replaces : !replaces || !directInstall(cleanup, installation)) {
+            return false;
+        }
         if (
-            row.replacement !== null ||
             !silent(cleanup, row.completed) ||
             !silent(cleanup, row.failed) ||
             !silent(cleanup, row.left) ||
@@ -183,4 +187,25 @@ export function outcomesAt(event: Event, active: Context, cleanup: Cleanup): bor
         return rowAt(variants, 0);
     }
     throw new Error("Missing selected departure for this waiting and closing context");
+}
+
+export function directInstall(cleanup: Cleanup, key: EntryKey): boolean {
+    const entry = rowAt(cleanup.entries, key.position);
+    const start = entry.start;
+    if (
+        !is<StepRef>(start) ||
+        rowCount(entry.sample) !== 0 ||
+        rowCount(entry.changes) !== 0 ||
+        is<EntryKey>(entry.success) ||
+        entry.onFailure !== null
+    ) {
+        return false;
+    }
+    const plan = rowAt(cleanup.generals, start.plan.position);
+    const step = rowAt(plan.steps, start.position);
+    if (!is<Action>(step) || rowCount(step.before) !== 0 || step.success !== null || step.failure !== null) {
+        return false;
+    }
+    const work: borrow<Work> = step.work;
+    return is<Install>(work) && work.entry.owner.serial === key.owner.serial && work.entry.position === key.position;
 }

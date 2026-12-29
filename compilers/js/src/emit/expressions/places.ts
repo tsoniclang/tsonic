@@ -1,7 +1,7 @@
+import { declare } from "../frame/bindings.js";
 import { type borrow, Error, is, type mut } from "@platform/core";
 import { CopyValue, Lend, type Location, SelectOnly, type Use } from "@program/targets/control/events";
 import { replaceable } from "../../layout/model/shape.js";
-import { Constant } from "../../tree/statement.js";
 import { copied } from "../adapters/helper.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -37,18 +37,13 @@ export function save(frame: mut<Frame>, source: Source, use: Use, value: Stored)
     if (id === null) {
         return value;
     }
-    const base = frame.homes.base(id);
-    const baseName = frame.homes.name(id);
-    frame.statement(new Constant(baseName, value.value));
-    const key = value.key;
-    if (key === null) {
-        return new Stored(base, null);
+    declare(frame, source, id, value);
+    if (value.key === null) {
+        return new Stored(frame.homes.value(id), null);
     }
     const slot = frame.homes.key(id);
     if (slot === null) {
         throw new Error("Selected saved location lost its key");
     }
-    const slotName = frame.homes.keyName(id);
-    frame.statement(new Constant(slotName, key));
-    return new Stored(base, slot);
+    return new Stored(frame.homes.base(id), slot);
 }

@@ -21,7 +21,8 @@ import type { Source } from "../frame/source.js";
 import { Stored } from "../values/place.js";
 import { countOf } from "../values/slice.js";
 import { usedLabel } from "./exits.js";
-import { declare, writeStatement } from "./statement.js";
+import { declare } from "../frame/bindings.js";
+import { writeStatement } from "./statement.js";
 
 export type Walk = Traversal<Use, Suspension, ItemDelivery>;
 
@@ -44,7 +45,7 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
         !local.mutable &&
         !cell(local) &&
         (!is<CopyValue>(loop.deliver.access) || same(source.layout, local.type));
-    const sequence = direct ? collection.value : frame.keep(collection.value, "items");
+    const sequence = direct || is<Cursor<Use>>(protocol) ? collection.value : frame.keep(collection.value, "items");
     const explicit = loop.close !== null && is<Cursor<Use>>(protocol);
     if (explicit) {
         frame.enter();
