@@ -276,6 +276,7 @@ For example, a file reader with a direct error exit can use this form.
   The callback carries a Tsonic failure through `Result<T, tsonic_runtime::Failure>`.
   For an incompatible native error see part 6A §8.
 - Pass a callback failure unchanged where required. Use the exact call rule for the allowed lifetime and overlap.
+- For a callback with a selected caller executor input, use the executor declared by the native call. A callback retained beyond that call captures its own clone and lends it on each invocation. During-only callbacks borrow directly. Receiver and fresh job inputs keep their own executor conventions.
 - Move an owned callback into `Held` once. The native closure may call it repeatedly as allowed. Its last owner ends it on drop and reports a failed end to the loop. For `accepts: native` the native caller receives the failure.
 - A panic in the crate while a function of the program is running ends at the `native` around the outer call. A function of the program itself never panics.
 
