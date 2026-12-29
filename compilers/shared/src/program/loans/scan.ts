@@ -47,9 +47,16 @@ import type {
 } from "../../core/operations/control.js";
 import { partSlots, resultOf } from "../../core/bodies/inputs.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey } from "../../core/storage/key.js";
-import { type Cleanup, type CleanupPart, ElementsPart, FieldPart, partType } from "../../core/storage/layout.js";
+import {
+    type Cleanup,
+    type CleanupPart,
+    ElementsPart,
+    type Field,
+    FieldPart,
+    partType,
+} from "../../core/storage/layout.js";
 import type { Operation } from "../../core/operations/operation.js";
-import type { Parts, Unpack, UnpackList } from "../../core/operations/parts.js";
+import { type Parts, Unpack, type UnpackList } from "../../core/operations/parts.js";
 import type { Operand, Taken } from "../../core/storage/place.js";
 import { type Action, EndRemaining, Lose, Range, RunEnd } from "../../core/bodies/release.js";
 import { Value } from "../../core/bodies/ways.js";
@@ -233,6 +240,22 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
     }
 }
 
+// Unpack gives each field its own slot in layout order, even when the pattern omits its name.
+// A loan held by a field moves unchanged. It does not borrow the dismantled record.
+function scanUnpack(table: mut<LoanTable>, at: LoanBody, unpack: Unpack): void {
+    const fields = at.program.rows.fieldsOf(at.type(unpack.value));
+    if (fields === null || fields.count !== unpack.parts.count) {
+        throw new Error("A value is taken apart with other fields");
+    }
+    for (let position: uint32 = 0; position < fields.count; position += 1) {
+        const into = at.loan(at.body.rows.pool.at<Slot>(unpack.parts, position));
+        if (into !== null) {
+            const field = at.program.rows.pool.at<Field>(fields, position);
+            table.same(at.nodes.field(field), into);
+        }
+    }
+}
+
 // Each half is a part of the source.
 function scanSplit(table: mut<LoanTable>, at: LoanBody, split: Split): void {
     const source = at.nodes.slot(at.number, split.source);
@@ -301,6 +324,8 @@ function scanOperation(table: mut<LoanTable>, at: LoanBody, operation: Operation
         scanCall(table, at, operation, outside);
     } else if (is<Widen>(operation)) {
         table.same(at.loan(operation.value), at.loan(operation.result));
+    } else if (is<Unpack>(operation)) {
+        scanUnpack(table, at, operation);
     } else if (is<Split>(operation)) {
         scanSplit(table, at, operation);
     } else if (is<ClosureBuild>(operation)) {
@@ -336,7 +361,6 @@ function withoutLoan(
         | ArrayFill
         | Join
         | Quoted
-        | Unpack
         | UnpackList
         | Scope
         | Choose
