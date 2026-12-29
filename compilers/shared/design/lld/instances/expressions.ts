@@ -12,6 +12,11 @@
  * write, preserving predicate order and absence. A folded choice has
  * only its selected result. Never retain a skipped installation.
  * Keep the operation's exact phase through substitution and compaction.
+ * Relocate Call.bounds independently of handoff and invoke. Preserve
+ * Scalar.compute for direct operations. An open calculation closed to
+ * arithmetic or a cast keeps the computation on its operand take. When
+ * an invocation becomes arithmetic, its former invoke names compute.
+ * The earlier handoff of the arguments remains distinct.
  */
 
 import type { BodyRows } from "../core/bodies/body.js";

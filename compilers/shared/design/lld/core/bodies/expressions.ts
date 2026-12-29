@@ -137,7 +137,7 @@ export class TypeTest<U> {
     }
 }
 
-/** [lld] Apply the selected conversion at this use. */
+/** [lld] The operand handoff is the conversion itself, including its failure outcome. */
 export class Cast<U> {
     /** [lld] Source with its original support. */
     readonly value: origins<U, value>;
@@ -159,8 +159,10 @@ export class Scalar<U> {
     readonly operation: NumericOperation;
     /** [lld] Second operand for a binary operation. */
     readonly right: origins<U | null, right>;
+    /** [lld] Actual computation, including failure of an operator closed from a call. */
+    readonly compute: Point;
 
-    constructor(left: owned<U>, operation: NumericOperation, right: owned<U | null>) {
+    constructor(left: owned<U>, operation: NumericOperation, right: owned<U | null>, compute: Point) {
         design();
     }
 }
@@ -391,10 +393,11 @@ export class FunctionValue<U> {
 
 /** [lld] The transfer of prepared arguments precedes invocation on the same call. */
 export class CallPoints implements ImplicitlyCopyable {
+    readonly bounds: Point | null;
     readonly handoff: Point;
     readonly invoke: Point;
 
-    constructor(handoff: Point, invoke: Point) {
+    constructor(handoff: Point, invoke: Point, bounds: Point | null) {
         design();
     }
 }
@@ -409,6 +412,8 @@ export class Call<U, C> {
     readonly receiver: origins<U | null, receiver>;
     /** [lld] One child per formal after rest gathering or forwarding. */
     readonly inputs: List<U>;
+    /** [lld] Pre-handoff index check of this call, null when none. Failure keeps the inputs with the caller. */
+    readonly bounds: Point | null;
     /** [lld] Last caller responsibility before entering the callee. */
     readonly handoff: Point;
     /** [lld] Call point whose failure follows handoff. */

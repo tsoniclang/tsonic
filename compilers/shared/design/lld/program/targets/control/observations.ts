@@ -151,7 +151,10 @@ export class Observations {
 
     /** [lld]
      * Resolve access once per incoming edge from PointUses. SelectOnly performs
-     * no load. Respect a verified take, loan, move or copy. Without a separate
+     * no load. Publish the validated Child.convert in this selected owner.
+     * Keep the original observation, place and supports through conversion.
+     * Neither an input save nor the later handoff identifies its conversion.
+     * Respect a verified take, loan, move or copy. Without a separate
      * take, a fresh owned result, including delivery on resumption, transfers
      * by MoveValue when the closed type has no implicit copy. A place read
      * needs proof of its access. Include transfers at acquisition before
