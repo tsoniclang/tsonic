@@ -128,28 +128,73 @@ export function entryReachability(api) {
 }
 
 export async function presentConversions(api) {
+    function operand(body, use, expected) {
+        const row = api.textExpression(body, use.expression);
+        assert.equal(api.variantExpression(row.kind), expected);
+        return row;
+    }
     for (const n of [6, 7]) {
         const file = new URL("../../cases/corpus/interfaces/choices/choice-parameter-" + n + ".ts", import.meta.url);
         const source = await readFile(file, "utf8");
         const selected = selection(api, { library: true, source }, "f");
         const body = api.textBody(selected, "f", null);
-        function operand(use, expected) {
-            const row = api.textExpression(body, use.expression);
-            assert.equal(api.variantExpression(row.kind), expected);
-            return row.kind.value;
-        }
+        const read = (use, expected) => operand(body, use, expected).kind.value;
         const block = api.textStatement(body, body.root).kind.value;
         const returned = api.textStatement(body, block.children[0]).kind.value;
-        const call = operand(returned.value, "Call");
-        const choice = operand(call.inputs[0], "Conditional");
-        const test = operand(choice.test, "TypeTest");
-        const yes = operand(choice.yes, "Cast");
-        const no = operand(choice.no, "Cast");
+        const call = read(returned.value, "Call");
+        const choice = read(call.inputs[0], "Conditional");
+        const test = read(choice.test, "TypeTest");
+        const yes = read(choice.yes, "Cast");
+        const no = read(choice.no, "Cast");
         assert.ok(yes.delivery !== null && no.delivery !== null);
-        const projection = operand(yes.value, "Projection");
-        const saved = operand(projection.base, "Read");
+        const projection = read(yes.value, "Projection");
+        const saved = read(projection.base, "Read");
         assert.equal(saved.root.value.position, test.value.save.position);
-        operand(test.value, n === 6 ? "Call" : "Conditional");
+        read(test.value, n === 6 ? "Call" : "Conditional");
+    }
+    for (const [result, fallback, widens] of [
+        ["A", "new A()", false],
+        ["A | null", "null", false],
+        ["A | B | null", "new B()", true],
+        ["A | B", "new B()", true],
+    ]) {
+        const source = `
+            class A { x: int32; constructor() { this.x = 5; } }
+            class B { y: int32; constructor() { this.y = 7; } }
+            function first(on: boolean): A | null { return on ? new A() : null; }
+            function second(): ${result} { return ${fallback}; }
+            export function choose(on: boolean): ${result} {
+                const value = first(on) ?? second();
+                return move(value);
+            }
+        `;
+        const selected = selection(api, { library: true, source }, "choose");
+        const body = api.textBody(selected, "choose", null);
+        const block = api.textStatement(body, body.root).kind.value;
+        const local = api.textStatement(body, block.children[0]).kind.value;
+        const read = (use, expected) => operand(body, use, expected);
+        if (!widens) {
+            const plain = read(local.initial, "Coalesce");
+            const left = read(plain.kind.value.left, "Call");
+            const fallback = read(plain.kind.value.fallback, "Call");
+            assert.equal(left.type.position === plain.type.position, result === "A | null");
+            assert.equal(fallback.type.position, plain.type.position);
+            continue;
+        }
+        const join = read(local.initial, "Conditional");
+        const choice = join.kind.value;
+        const test = read(choice.test, "TypeTest").kind.value;
+        const left = read(test.value, "Call");
+        const cast = read(choice.yes, "Cast");
+        const projection = read(cast.kind.value.value, "Projection").kind.value;
+        assert.equal(api.variantPart(projection.part), "ArmValue");
+        const saved = read(projection.base, "Read").kind.value;
+        assert.deepEqual(saved.root.value, test.value.save);
+        const right = read(choice.no, "Call");
+        assert.notEqual(left.type.position, join.type.position);
+        assert.equal(cast.type.position, join.type.position);
+        assert.equal(right.type.position, join.type.position);
+        assert.equal(api.textBinding(body, local.binding.position).type.position, join.type.position);
     }
 }
 
@@ -230,6 +275,50 @@ export function closureUses(api) {
             code,
         );
     }
+}
+
+// A second supplier of the same type is reached only from outer.
+// Its executor must not leak into a concrete synchronous call in run.
+export function closureExecutors(api) {
+    const actual = [];
+    const expected = [];
+    for (const mode of ["alone", "outer", "wait"]) {
+        const wait = mode === "wait";
+        const outer = mode === "outer";
+        for (const mixed of [false, true]) {
+            const source = `
+                import { later } from "./turn";
+                import { attr, native } from "lang:attributes";
+                attr(native({ fails: false, reenters: false, executor: "caller", thread: "program", requires: "nothing" }));
+                declare function tick(): int32;
+                function use(f: () => int32): int32 { return f(); }
+                export ${wait ? "async " : ""}function run(n: owned<int32>): ${wait ? "Task<int32>" : "int32"} {
+                    const g = move((): int32 => n);
+                    ${wait ? "await later();" : ""}
+                    return g() + ${mixed ? "use(g)" : "1"};
+                }
+                ${outer ? "export function outer(): int32 { const h = (): int32 => tick(); return use(h) + run(42); }" : ""}
+            `;
+            const selected = selection(api, { library: true, source, turn: true }, outer ? "outer" : "run");
+            const body = api.textBody(selected, "run", null);
+            const expression = use => api.textExpression(body, use.expression).kind.value;
+            const children = api.textStatement(body, body.root).kind.value.children;
+            const returned = api.textStatement(body, children.at(-1)).kind.value;
+            const call = expression(expression(returned.value).left);
+            const binding = api.textBinding(body, expression(call.callee).root.value.position);
+            assert.equal(binding.name, "g");
+            assert.equal(binding.storage.directCallOnly, !mixed);
+            assert.equal(binding.storage.suspended, wait);
+            assert.equal(api.variantTarget(call.target.target), "Callable");
+            assert.notEqual(call.target.target.value.known, null);
+            const caller = body.signature.implicit.some(input => api.variantPurpose(input.purpose) === "Executor");
+            const invoke = call.target.requiresExecutor;
+            actual.push({ mode, mixed, caller, invoke });
+            const uniform = mixed && (outer || wait);
+            expected.push({ mode, mixed, caller: wait || uniform, invoke: uniform });
+        }
+    }
+    assert.deepEqual(actual, expected);
 }
 
 export function inputReplacement(api) {

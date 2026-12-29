@@ -56,7 +56,7 @@ import {
     sameNode,
 } from "../../../core/bodies/structure.js";
 import { PointUses } from "../../../core/bodies/uses.js";
-import { Use as ProofUse, useEnd, usePut, useRead, useTake, type Verified } from "../../../core/bodies/verified.js";
+import { Use, slotOf, useEnd, usePut, useRead, useTake, type Verified } from "../../../core/bodies/verified.js";
 import { ClosureBuild, Widen } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
@@ -119,19 +119,17 @@ import {
     SelectOnly,
     Simultaneous,
     Support,
-    Use,
+    Use as ChildUse,
     UsePoints,
     ValueDelivery,
 } from "./events.js";
 import {
     borrowedCopy,
     requiresSave,
-    directCalls,
     directSubjects,
     endedSlot,
     jointActivation,
     modeOf,
-    slotOf,
     stableRead,
     unchangedSource,
     wholeBacking,
@@ -383,7 +381,7 @@ function storageFacts(
         }
     }
     for (let i: uint32 = 0; i < code.useCount(); i += 1) {
-        const key = new Id<ProofUse>(i);
+        const key = new Id<Use>(i);
         const use = code.use(key);
         // Include saved selectors and dependent backings in the same demand count.
         // A later end has a use of its own, even when it runs on a failed exit.
@@ -581,7 +579,7 @@ function readObservations(
         return move(saves);
     }
     for (let i: uint32 = 0; i < code.useCount(); i += 1) {
-        const use = code.use(new Id<ProofUse>(i));
+        const use = code.use(new Id<Use>(i));
         const site = use.site;
         if (!use.action.same(useRead) || !is<Id<OperationRow>>(site)) {
             continue;
@@ -847,7 +845,6 @@ export class Observations {
 
     bindings(storage: StorageUses, kernels: KernelLinks): List<Binding> {
         let result = createList<Binding>();
-        const direct = directCalls(this.code, this.makers);
         for (let i: uint32 = 0; i < this.homes.slots.count(); i += 1) {
             const slot = new Id<Slot>(this.homes.slots.at(i));
             const row = this.code.body.slot(slot);
@@ -866,7 +863,7 @@ export class Observations {
                 state.partial,
                 state.suspended,
                 state.escapes,
-                direct.at(slot.position) !== 0,
+                this.selected.dispatch.directCallOnly(this.number, slot),
             );
             const required = new Storage(
                 sharing,
@@ -947,7 +944,7 @@ export class Observations {
         return new ExpressionRef(this.owner, id.position);
     }
 
-    private finalUse(key: Id<ProofUse>): boolean {
+    private finalUse(key: Id<Use>): boolean {
         const use = this.code.use(key);
         const site = use.site;
         if (!is<Id<OperationRow>>(site) || use.until.count !== 0) {
@@ -1102,7 +1099,7 @@ export class Observations {
         return null;
     }
 
-    private saved(ref: ExpressionRef, use: ProofUse, home: BindingRef | null): BindingRef | null {
+    private saved(ref: ExpressionRef, use: Use, home: BindingRef | null): BindingRef | null {
         const site = use.site;
         const slot = use.subject;
         if (!is<Id<OperationRow>>(site) || !is<Id<Slot>>(slot)) {
@@ -1153,7 +1150,7 @@ export class Observations {
             : null;
     }
 
-    private activation(child: Child, use: ProofUse): Activation {
+    private activation(child: Child, use: Use): Activation {
         const subject = use.subject;
         const site = use.site;
         const parent = this.points.parent(child.expression);
@@ -1200,7 +1197,7 @@ export class Observations {
         return new Immediate();
     }
 
-    use(child: Child): Use {
+    use(child: Child): ChildUse {
         const ref = child.expression;
         const keys = this.points.takes(ref);
         const place = this.points.place(ref);
@@ -1312,7 +1309,7 @@ export class Observations {
             backing === null ? null : this.location(backing),
         );
         const input = new Operand(this.local(ref), action, mode, last);
-        return new Use(input, times, move(locations), move(activation));
+        return new ChildUse(input, times, move(locations), move(activation));
     }
 
     item(deliver: Point): ItemDelivery {

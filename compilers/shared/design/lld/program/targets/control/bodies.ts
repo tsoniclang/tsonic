@@ -261,7 +261,12 @@ export class Invocation {
     readonly signature: CallSignature | TypeId;
     /** [lld] Whether this call may fail locally. */
     readonly fails: boolean;
-    /** [lld] Supply the implicit executor to this call, independently of task retention and readiness. */
+    /** [lld]
+     * Supply the implicit executor to this entry, independently of task
+     * retention and readiness. For a function value use the callable
+     * type unless the callee is a directCallOnly local closure. Keep
+     * that concrete entry even when its home survives a suspension.
+     */
     readonly requiresExecutor: boolean;
     /** [lld] Whether this operation has explicit acknowledgement. */
     readonly acknowledged: boolean;
@@ -273,6 +278,11 @@ export class Invocation {
      * This includes a call requiring the executor with no proof of immediate
      * completion. A forwarding return or background handoff also needs no
      * separate admission at the call. Its own operation determines delivery.
+     * If admission after a successful invocation is refused, finish the
+     * refused registration's cleanup once and store the final error as
+     * the task's failed result. Continue the caller normally. This is
+     * independent of Invocation.fails. A forwarder preserves that result
+     * without retrying admission. The observing wait receives ErrorDelivery.
      */
     readonly retainsTask: boolean;
     /** [lld]

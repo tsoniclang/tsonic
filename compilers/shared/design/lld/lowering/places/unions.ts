@@ -29,6 +29,15 @@ export function widen(
     design();
 }
 
+/** [lld]
+ * Convert a completed branch operand at its own use. When a Widen
+ * is necessary, bind it to the Cast of that operand at Convert. Keep
+ * the original access and support. A missing result has no conversion.
+ */
+export function widenArm(frame: mut<Frame>, row: TypedExpression, to: TypeId, value: Taken | null): Taken | null {
+    design();
+}
+
 /** [lld] Keep the selected type set and the observed subject of this type test. */
 export function test(
     frame: mut<Frame>,
