@@ -422,6 +422,36 @@ export function main(): int32 { const p = new P(); const y: x.Kind = x.make().ne
     assert.deepEqual(api.spelledMembers(project), ["make", "next", "size"]);
 });
 
+test("a bound class asks for uncalled members before the reader builds its description", () => {
+    const project = start(`import { Group as NativeGroup } from "./scope.rs";
+        import { attr, native } from "lang:attributes";
+        class Local { ignore(): void {} }
+        interface Other { unrelated(): void; }
+        attr(native({ binds: NativeGroup, category: "owner", release: "platform" }), {
+            constructor: native({ thread: "any", requires: "nothing" }),
+            spawn: native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+            create: native({ thread: "any", requires: "nothing" })
+        });
+        export declare class Group {
+            constructor();
+            spawn(): void;
+            static create(): void;
+        }`);
+    api.nativeEnding(project, ".rs");
+    api.wantedModules(project);
+    const members = api.spelledMembers(project);
+    assert.deepEqual(members, ["constructor", "create", "spawn"]);
+    api.mapModule(project, "app", "./scope.rs", "host", "scope");
+    api.describeModule(project, "host", "scope", "scope.rs", "1");
+    api.declareBinding(project, "group", null, "Group", "class", 0);
+    for (const name of members) {
+        const kind = name === "constructor" ? "constructor" : name === "create" ? "static" : "method";
+        api.declareBinding(project, name, "Group", name, kind, 0);
+    }
+    const result = api.checkSource(project);
+    assert.ok(result.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+});
+
 test("a name behind a local that hides the module is asked for, but is no finding", () => {
     const project = start(`import * as x from "x:x"; class P { readonly size: int32; constructor() { this.size = 1; } }
 export function main(): int32 { x.go(); return inner(new P()); }
