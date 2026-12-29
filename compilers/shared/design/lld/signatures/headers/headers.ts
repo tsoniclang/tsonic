@@ -18,9 +18,12 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { Types } from "../../types/formation/formation.js";
 import { NeedConstant, type HeaderId, type HeaderState, type PrerequisiteAnswer } from "../inputs/inputs.js";
 import { ReturnSource } from "../types/results.js";
+import type { Substitutions } from "../../types/relations/substitution.js";
 import { SignatureFormation } from "../types/annotations.js";
 
 export class InspectedHeaders {
+    // [lld] Retain the checked projections only for an inspection.
+    substitutions: Substitutions | null;
     rows: Declarations | null;
     constructor() {
         design();

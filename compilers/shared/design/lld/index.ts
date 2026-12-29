@@ -369,6 +369,11 @@ export function inspectionContexts(view: InspectionView, node: uint32): List<Con
     design();
 }
 
+// [lld] Apply the receiver arguments to a declared member using the signature owner's cache.
+export function inspectionMemberType(view: mut<InspectionView>, receiver: uint32, template: uint32): uint32 | null {
+    design();
+}
+
 export function inspectionType(view: InspectionView, type: uint32): TypeInfoRow | null {
     design();
 }

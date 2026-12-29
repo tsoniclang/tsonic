@@ -233,6 +233,25 @@ lifetime queries through every built package root.
    never silently truncate the requested full text. Identity comparisons
    always use handles. Distinct declarations can print identically.
 
+## Members of an applied type
+
+Keep the type of a declaration open. For a field, constructor or method
+read through a receiver, use that receiver's arguments to project the
+original member type. For example, the declaration of Box<T>.get can
+return T while the member read on Box<int32> returns int32. The signature
+and the type of the same member use the same projection. Preserve the
+declaration identity, order, access and the method's own type parameters.
+
+After checking, transfer the type table from a successful program to the
+private inspection and retain the original signature substitutions there.
+A rejected check keeps its existing evidence. A member query may intern a
+projection in this private table. Use the type owner's substitution cache
+keyed by receiver environment and template. Form only requested members
+and apply the project's admitted analysis limits to the projection.
+Return Unavailable for an incomplete projection. Do not publish trial
+results, change the outcome, rerun selection or alter a writer's program.
+The host maps checked identities and never substitutes a type by spelling.
+
 ## Acceptance
 
 - Parse `/*a*/ const s = "😀"; //b` with CRLF and a missing closing
@@ -244,6 +263,9 @@ lifetime queries through every built package root.
   them. Check a generic identity call on two types, an overloaded member,
   an indirect call, an interface requirement and a rejected candidate.
   Compare answers with the actual committed body and diagnostics.
+  Query members on two applications of one class, including nested
+  generic fields and a method without a call. Check that the original
+  declarations and an earlier receiver retain their own answers.
 - Query after a failed check, pass a handle from a different revision,
   read past the end and attempt to alter returned host records. The next
   valid read must return the original result.

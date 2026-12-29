@@ -4,6 +4,7 @@ import * as api from "@tsonic/mojo";
 import { linkBoundary } from "../support/boundary.mjs";
 import { engine, runAll } from "../support/adapter.mjs";
 import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "../support/build.mjs";
+import { runInstalledCases } from "./installed/programs.mjs";
 import { buildInstalled, emitInstalled, fixture, generated, installed } from "../command/installed.mjs";
 import { compileFolder, write } from "../support/program.mjs";
 
@@ -133,24 +134,6 @@ export function run(): int32 {
     assert.deepEqual(counts, { programs: 1, refused: 0, calls: 1 });
 });
 
-// Exercise holders from the installed common library under the real driver.
-// Keep the same typed calls, answers, optimization and ownership checks.
-async function installedCalls({ name, source, calls }) {
-    const checks = calls.map(({ call, with: args = [], gives }) => {
-        const invoke = call + "(" + args.map(value => JSON.stringify(value)).join(", ") + ")";
-        return `if (${invoke} !== ${JSON.stringify(gives)}) { throw new Error("${call} returned the wrong value"); }`;
-    });
-    const main = source + "\nexport function main(): void {\n" + checks.join("\n") + "\n}\n";
-    const output = await emitInstalled(name, { "main.ts": main });
-    for (const options of [["-O3"], memoryCheck()]) {
-        const app = await buildInstalled(output, options);
-        const result = limited(app, [], {}, options);
-        assert.equal(result.code, 0, result.errors);
-        assert.equal(result.out, "");
-        assert.equal(result.errors, "");
-    }
-}
-
 test("a retained field end consumes the previous entry before installing its replacement", async () => {
     const cases = [
         {
@@ -178,7 +161,7 @@ export function run(): string {
             calls: [{ call: "run", gives: "new" }],
         },
     ];
-    await installedCalls(cases[0]);
+    await runInstalledCases(cases[0].name, cases);
 });
 
 test("a direct call reads the function only when it needs an environment", () => {
@@ -473,7 +456,7 @@ export function run(other: boolean, stop: boolean): int32 {
             ].map(([other, stop, gives]) => ({ call: "run", with: [other, stop], gives })),
         },
     ];
-    await installedCalls(cases[0]);
+    await runInstalledCases(cases[0].name, cases);
 });
 
 test("a recursive relay keeps the same consumer and closes every entered level", async () => {
@@ -504,7 +487,7 @@ export function run(stop: int32): int32 {
             ],
         },
     ];
-    await installedCalls(cases[0]);
+    await runInstalledCases(cases[0].name, cases);
 });
 
 test("a consumer separates a failed visit from close and resumes the checked exit", async () => {
