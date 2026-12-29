@@ -1,3 +1,4 @@
+import { unionInput } from "../values/union.js";
 import { is, type mut } from "@platform/core";
 import { kindArray, kindList } from "@types/domains/domains";
 import { MoveValue, type Use } from "@program/targets/control/events";
@@ -22,12 +23,15 @@ export function installField(
 ): void {
     const type = reading.body.binding(receiver).type;
     const base = frame.local(receiver);
+    const source = reading.body.expression(field.value.expression).type;
+    const element = frame.link.program.types.argument(type, 0);
+    const item = unionInput(frame, source, element, true, value);
     if (frame.link.program.types.kind(type).same(kindList)) {
-        const added = method1(frame.link.tree, base, "append", value);
+        const added = method1(frame.link.tree, base, "append", item);
         frame.statement(new Evaluate(added, true));
     } else {
         const target = projectField(frame, type, field.position, base);
-        frame.statement(new Assign(target, value));
+        frame.statement(new Assign(target, item));
     }
     complete(reading, frame, field.install);
 }

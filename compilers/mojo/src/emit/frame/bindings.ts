@@ -34,11 +34,20 @@ export function homes(link: mut<Link>, body: SelectedBody): List<Home> {
         const id = new BindingRef(body.owner, position);
         const row = binding(body, id);
         const rights: borrow<Storage> = row.storage;
-        const field: uint32 | null = suspended && rights.suspended ? position : null;
+        const register =
+            suspended &&
+            !rights.sharedCell &&
+            !row.mode.mutable() &&
+            scalar(link.program.types.kind(row.type)) &&
+            entryRegister(body, position);
+        const field: uint32 | null = suspended && (rights.suspended || register) ? position : null;
         const release = row.mode.owned() && link.layout.releasing.has(row.type);
         const guarded =
             (field !== null || rights.conditional) &&
-            (release || !row.mode.owned() || rights.sharedCell || !scalar(link.program.types.kind(row.type)));
+            (release ||
+                (!row.mode.owned() && !register) ||
+                rights.sharedCell ||
+                !scalar(link.program.types.kind(row.type)));
         let form = contentType(link, row.type, row.mode);
         if (rights.sharedCell) {
             const box = link.runtime(runtimeBox);
@@ -61,4 +70,18 @@ export function retained(body: SelectedBody, storage: List<Home>): List<BindingR
         }
     }
     return move(ids);
+}
+
+function entryRegister(body: SelectedBody, position: uint32): boolean {
+    for (let i: uint32 = 0; i < rowCount(body.signature.parameters); i += 1) {
+        if (rowAt(body.signature.parameters, i).position === position) {
+            return true;
+        }
+    }
+    for (let i: uint32 = 0; i < rowCount(body.signature.captures); i += 1) {
+        if (rowAt(body.signature.captures, i).position === position) {
+            return true;
+        }
+    }
+    return false;
 }

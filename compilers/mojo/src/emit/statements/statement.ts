@@ -1,11 +1,5 @@
-import { counted, viewed } from "../adapters/view.js";
-import { Binding } from "../../tree/binding.js";
-import { scalar } from "../../layout/union.js";
-import { Ordinary, Task, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
-import { valueType } from "../types/typing.js";
-import { kindNever, kindVoid } from "@types/domains/domains";
-import { lexicalEnds, beginIntervals, endIntervals } from "../cleanup/ordered.js";
 import {
+    Impossible,
     Outcomes,
     ReturnResult,
     type Outcome,
@@ -16,6 +10,15 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
+import { ReturnSlot, holding, heldAs, type Frame } from "../frame/frame.js";
+import { returnScalar, follow, checkAt, complete, leaving, openLoop, finishLoop, loopJump } from "./exits.js";
+import { kindSlice, kindNever, kindVoid } from "@types/domains/domains";
+import { counted, viewed } from "../adapters/view.js";
+import { Binding } from "../../tree/binding.js";
+import { scalar } from "../../layout/union.js";
+import { Ordinary, Task, ConstructorBody, type Invocation } from "@program/targets/control/bodies";
+import { valueType } from "../types/typing.js";
+import { lexicalEnds, beginIntervals, endIntervals } from "../cleanup/ordered.js";
 import {
     runtimeUnreached,
     runtimeTailof,
@@ -37,11 +40,9 @@ import {
 } from "../../tree/statement.js";
 import { invoke0, reference, method0, type ExpressionId, integer, binary, unary, truth } from "../frame/expression.js";
 import { plainType } from "../../layout/shape.js";
-import { holding, heldAs, type Frame } from "../frame/frame.js";
 import { armOut } from "../values/arm.js";
 import { enterCleanup, enterScope } from "../cleanup/entries.js";
 import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } from "@core/bodies/expressions";
-import { follow, checkAt, complete, leaving, openLoop, finishLoop, loopJump } from "./exits.js";
 import { writeExpression, required, writeUse } from "../expressions/expression.js";
 import { Error, type borrow, is, type uint32, type mut } from "@platform/core";
 import { atEntry, freshPrefix, finishStep, offer } from "../suspension/resume.js";
@@ -366,7 +367,8 @@ function writeUpdate(reading: Reading, frame: mut<Frame>, id: StatementRef, node
 
 function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Split<Use>): void {
     const source = required(reading, frame, node.source);
-    const base = frame.temporary(source, true);
+    const type = reading.body.expression(node.source.expression).type;
+    const base = frame.temporary(source, !reading.program.types.kind(type).same(kindSlice));
     const at = required(reading, frame, node.at);
     const point = frame.temporary(at, false);
     if (frame.link.inDevice()) {
@@ -386,7 +388,12 @@ function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node
     const test = required(reading, frame, node.test);
     const other = node.no;
     const yesLive = reading.body.statement(node.yes).reachable;
-    const noLive = other === null || reading.body.statement(other).reachable;
+    let noLive = other === null || reading.body.statement(other).reachable;
+    const decision = node.test.decision;
+    if (other === null && decision !== null) {
+        const branch: borrow<Outcome | null> = outcomesAt(eventAt(reading.body, decision), frame.context).no;
+        noLive = branch === null || !is<Impossible>(branch);
+    }
     if (!yesLive || !noLive) {
         frame.statement(new Discard(test, false));
         if (yesLive) {
@@ -469,10 +476,19 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
 }
 
 function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Loop<Use>): void {
-    freshPrefix(frame);
     const initial = node.initial;
     if (initial !== null) {
+        const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(initial).kind;
+        const local = is<Declare<Use>>(kind) && rowAt(frame.storage, kind.binding.position).field === null;
+        if (local) {
+            freshPrefix(frame);
+        }
         writeStatement(reading, frame, initial);
+        if (!local) {
+            freshPrefix(frame);
+        }
+    } else {
+        freshPrefix(frame);
     }
     openLoop(frame, id);
     const step = node.step;
@@ -489,7 +505,7 @@ function writeLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: 
         const body = frame.end();
         frame.statement(new While(null, body));
     } else {
-        const start = truth(frame.link.tree, true);
+        const start = frame.body.canSuspend ? atEntry(frame) : truth(frame.link.tree, true);
         const first = frame.temporary(start, false);
         frame.begin();
         const again = unary(frame.link.tree, operatorNot, first);
@@ -529,18 +545,19 @@ function writeTraversal(
     complete(reading, frame, node.onBreak);
 }
 
-// Mojo 1.3 can crash lowering an early return through finally containing a Never call.
-// For a sole scalar return the continuation can read the saved result directly.
-function returnSlot(reading: Reading, frame: mut<Frame>, body: StatementRef): ExpressionId | null {
+// Mojo 1.3 can crash lowering a return through a throwing finally.
+// End a terminal scalar suite locally and deliver its result beyond finally.
+function returnSlot(reading: Reading, frame: mut<Frame>, id: StatementRef, body: StatementRef): ReturnSlot | null {
     const result = reading.body.signature.result;
     if (!is<Ordinary>(reading.body.form) || !result.mode.owned() || !scalar(reading.program.types.kind(result.type))) {
         return null;
     }
     const suite: borrow<StatementKind<Use, Suspension, ItemDelivery>> = reading.body.statement(body).kind;
-    if (!is<Sequence>(suite) || rowCount(suite.children) !== 1) {
+    if (!is<Sequence>(suite) || rowCount(suite.children) === 0) {
         return null;
     }
-    const statement = reading.body.statement(rowAt(suite.children, 0));
+    const count = rowCount(suite.children);
+    const statement = reading.body.statement(rowAt(suite.children, count - 1));
     const last: borrow<StatementKind<Use, Suspension, ItemDelivery>> = statement.kind;
     if (!statement.reachable || !is<ReturnValue<Use>>(last)) {
         return null;
@@ -555,7 +572,7 @@ function returnSlot(reading: Reading, frame: mut<Frame>, body: StatementRef): Ex
     const name = frame.link.tree.bindings.add(new Binding(null));
     const type = valueType(frame.link, result.type);
     frame.statement(new Variable(name, type, null));
-    return reference(frame.link.tree, name);
+    return new ReturnSlot(reference(frame.link.tree, name), count === 1 ? null : id);
 }
 
 function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
@@ -569,9 +586,19 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
         return;
     }
     const outer = frame.pendingReturn;
-    const slot = finishes && !catches ? returnSlot(reading, frame, node.body) : null;
-    frame.pendingReturn = slot;
-    const code = inside(reading, frame, node.body);
+    const slot = finishes && !catches ? returnSlot(reading, frame, id, node.body) : null;
+    frame.pendingReturn = slot ?? outer;
+    let code: Block;
+    if (slot !== null && slot.boundary !== null) {
+        frame.begin();
+        openLoop(frame, id);
+        const body = inside(reading, frame, node.body);
+        frame.statement(new While(null, body));
+        finishLoop(frame);
+        code = frame.end();
+    } else {
+        code = inside(reading, frame, node.body);
+    }
     frame.pendingReturn = outer;
     let handler: Handler | null = null;
     if (choice !== null && catches) {
@@ -605,7 +632,7 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
     }
     frame.statement(new Protect(code, handler, final));
     if (slot !== null) {
-        frame.statement(new Return(slot));
+        returnScalar(frame, slot.value);
     }
     if (stops) {
         // Only a native suspension can skip the terminal suite. It already returned.

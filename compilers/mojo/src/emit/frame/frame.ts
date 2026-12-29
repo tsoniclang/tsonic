@@ -61,7 +61,8 @@ export class Frame {
     samples: List<Snapshot>;
     loops: List<LoopBoundary>;
     loop: ExpressionId | null;
-    pendingReturn: ExpressionId | null;
+    pendingReturn: ReturnSlot | null;
+    aliasesUsed: Uint32Vector;
     environment: ExpressionId | null;
     private segments: Uint32Vector;
     private resumes: Uint32Vector;
@@ -81,11 +82,13 @@ export class Frame {
     bind(this: mut<Frame>, id: BindingRef, value: ExpressionId): void {
         this.body.binding(id);
         this.aliases.replace(id.position, value.position + 1);
+        this.aliasesUsed.replace(id.position, 0);
     }
     home(this: mut<Frame>, id: BindingRef): ExpressionId {
         this.body.binding(id);
         const alias = this.aliases.at(id.position);
         if (alias !== 0) {
+            this.aliasesUsed.replace(id.position, 1);
             return new Id<Expression>(alias - 1);
         }
         const field = rowAt(this.storage, id.position).field;
@@ -123,6 +126,7 @@ export class Frame {
         this.context = 0;
         this.names = zeros(rowCount(body.bindings));
         this.aliases = zeros(rowCount(body.bindings));
+        this.aliasesUsed = zeros(rowCount(body.bindings));
         this.statements = new IdList<Statement>();
         this.prefix = new IdList<Statement>();
         this.starts = new Uint32Vector(0xffff_ffff);
@@ -303,5 +307,14 @@ export class LoopBoundary {
         this.loop = loop;
         this.signal = signal;
         this.crossings = createList<Crossing>();
+    }
+}
+
+export class ReturnSlot implements ImplicitlyCopyable {
+    readonly value: ExpressionId;
+    readonly boundary: StatementRef | null;
+    constructor(value: ExpressionId, boundary: StatementRef | null) {
+        this.value = value;
+        this.boundary = boundary;
     }
 }

@@ -1,3 +1,4 @@
+import { captureName } from "./environment.js";
 import { flagField } from "../cleanup/entries.js";
 import {
     truth,
@@ -190,6 +191,21 @@ function wrapper(reading: Reading, frame: mut<Frame>, inputs: Run<Parameter>, lo
     for (let i: uint32 = 0; i < rowCount(frame.storage); i += 1) {
         const field = rowAt(frame.storage, i);
         if (frame.fields.at(i) === 0 || field.type === null || field.field === null) {
+            continue;
+        }
+        const environment = frame.environment;
+        let captured = false;
+        if (environment !== null && !field.guarded) {
+            for (let j: uint32 = 0; j < rowCount(sig.captures); j += 1) {
+                if (rowAt(sig.captures, j).position === i) {
+                    const input = member(frame.link.tree, environment, captureName(j));
+                    args.append(named(frame.link.tree, fieldName(field.field), input));
+                    captured = true;
+                    break;
+                }
+            }
+        }
+        if (captured) {
             continue;
         }
         const source = inputFor(sig, i);

@@ -1,3 +1,5 @@
+import { heldRead, holding, type Frame } from "../frame/frame.js";
+import { followed } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
 import { fieldChoice, insertField } from "./fields.js";
 import { rowAt, rowCount } from "@platform/list";
@@ -34,7 +36,6 @@ import {
 import type { Link } from "../frame/link.js";
 import { nativeChoice, recordChoice, testChoice } from "./choice.js";
 import { loanType, valueType } from "../types/typing.js";
-import type { Frame } from "../frame/frame.js";
 import type { Cast, TypeTest } from "@core/bodies/expressions";
 import type { Use } from "@program/targets/control/events";
 import type { TypeId } from "@types/rows/type-rows";
@@ -96,10 +97,7 @@ export function widen(
         return value;
     }
     if (frame.link.program.types.kind(result).same(kindUnion)) {
-        if (!node.value.mode.owned()) {
-            return widenLoan(frame.link, from, result, value);
-        }
-        return widenValue(frame.link, from, result, value);
+        return unionInput(frame, from, result, node.value.mode.owned(), value);
     }
     if (frame.link.program.types.kind(from).same(kindUnion)) {
         return armOut(frame.link, from, result, value);
@@ -189,4 +187,25 @@ function noLoan(link: mut<Link>, to: TypeId, wanted: LoanForm): ExpressionId {
     const callee = typeValue(link.tree, type);
     const zero = integer(link.tree, 0);
     return wanted.same(loanWide) ? invoke1(link.tree, callee, zero) : invoke2(link.tree, callee, zero, zero);
+}
+
+export function unionInput(
+    frame: mut<Frame>,
+    source: TypeId,
+    target: TypeId,
+    owned: boolean,
+    value: ExpressionId,
+): ExpressionId {
+    if (source.same(target) || !frame.link.program.types.kind(target).same(kindUnion)) {
+        return value;
+    }
+    if (owned) {
+        return widenValue(frame.link, source, target, value);
+    }
+    let arm = value;
+    if (!loanForm(frame.link.program, source, false).whole) {
+        const place = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
+        arm = holding(frame.link, place, heldRead);
+    }
+    return widenLoan(frame.link, source, target, arm);
 }

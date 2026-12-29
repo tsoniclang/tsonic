@@ -105,7 +105,7 @@ export function arrive(
             pending.mode.owned() && followed(frame.link.tree, value) ? movedOut(frame.link, type, value) : value;
         const slot = frame.pendingReturn;
         if (slot !== null && is<FinalizeAt>(arrival)) {
-            frame.statement(new Assign(slot, given));
+            returnScalar(frame, given);
         } else if (needsFrame(reading.body)) {
             finishStep(frame, given);
         } else if (is<Task>(reading.body.form)) {
@@ -407,5 +407,18 @@ export function finishLoop(frame: mut<Frame>): void {
         loopJump(frame, edge.loop, edge.again);
         const forward = frame.end();
         frame.statement(new If(test, forward, null));
+    }
+}
+
+export function returnScalar(frame: mut<Frame>, value: ExpressionId): void {
+    const slot = frame.pendingReturn;
+    if (slot === null) {
+        frame.statement(new Return(value));
+        return;
+    }
+    frame.statement(new Assign(slot.value, value));
+    const boundary = slot.boundary;
+    if (boundary !== null) {
+        loopJump(frame, boundary, false);
     }
 }

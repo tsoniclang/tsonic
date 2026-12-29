@@ -79,7 +79,8 @@ export function request(
         writeStatement(reading, frame, loop.body);
         complete(reading, frame, loop.onContinue);
         const body = frame.end();
-        frame.statement(new For(name, source, body));
+        const binder = direct && frame.aliasesUsed.at(loop.item.position) === 0 ? null : name;
+        frame.statement(new For(binder, source, body));
     } else {
         // The cursor was installed at source.save. The advance call names
         // that binding and performs its own receiver observation.

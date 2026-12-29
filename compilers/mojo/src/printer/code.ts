@@ -498,9 +498,14 @@ export class Code {
         }
         if (is<For>(row)) {
             const mark = this.text.names.enter();
-            this.declare(row.binding);
+            const binding = row.binding;
             this.text.out.text("for ");
-            this.name(row.binding);
+            if (binding === null) {
+                this.text.out.text("_");
+            } else {
+                this.declare(binding);
+                this.name(binding);
+            }
             this.text.out.text(" in ");
             this.expression(row.view, choiceStrength);
             this.text.out.text(":");

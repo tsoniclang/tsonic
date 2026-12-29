@@ -96,6 +96,11 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
     if (environment !== null) {
         for (let i: uint32 = 0; i < rowCount(sig.captures); i += 1) {
             const capture = rowAt(sig.captures, i);
+            const home = rowAt(frame.storage, capture.position);
+            if (home.field !== null && !home.guarded) {
+                frame.fields.replace(capture.position, 1);
+                continue;
+            }
             const field = member(frame.link.tree, environment, captureName(i));
             const row = reading.body.binding(capture);
             const closure = reading.body.id;

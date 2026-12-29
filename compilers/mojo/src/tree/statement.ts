@@ -72,11 +72,11 @@ export class If implements ImplicitlyCopyable {
 
 // A read round with a binding supplied by the collection.
 export class For implements ImplicitlyCopyable {
-    readonly binding: Id<Binding>;
+    readonly binding: Id<Binding> | null;
     readonly view: Id<Expression>;
     readonly body: Block;
 
-    constructor(binding: Id<Binding>, view: Id<Expression>, body: Block) {
+    constructor(binding: Id<Binding> | null, view: Id<Expression>, body: Block) {
         this.binding = binding;
         this.view = view;
         this.body = body;

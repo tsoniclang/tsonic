@@ -1,3 +1,5 @@
+import { CallSignature } from "@core/storage/signature";
+import { unionInput, test, widen } from "../values/union.js";
 import { typedAs, single, convert, arithmetic, relation, operands } from "../values/number.js";
 import { valueType, contentType } from "../types/typing.js";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -80,7 +82,6 @@ import { armOut } from "../values/arm.js";
 import { filled } from "../values/array.js";
 import { constantOperand } from "../values/constant.js";
 import { showPart, join } from "../values/text.js";
-import { test, widen } from "../values/union.js";
 import { view } from "../values/view.js";
 import { installField, appendRange, installGroup } from "./construction.js";
 import { observe, save, projectField } from "./places.js";
@@ -570,8 +571,18 @@ function writeCall(
     if (receiver !== null) {
         args.append(required(reading, frame, receiver));
     }
+    const signature = node.target.signature;
     for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
-        args.append(required(reading, frame, rowAt(node.inputs, i)));
+        const input = rowAt(node.inputs, i);
+        const value = required(reading, frame, input);
+        if (is<CallSignature>(signature)) {
+            const offset = signature.receiver ? i + 1 : i;
+            const formal = reading.program.input(reading.program.at(signature.inputs, offset));
+            const actual = reading.body.expression(input.expression).type;
+            args.append(unionInput(frame, actual, formal.type, formal.content.owned(), value));
+        } else {
+            args.append(value);
+        }
     }
     const target = prepareCall(callable, frame, expr, node, args);
     const prepared = new PreparedCall(target, callable, expr.site, deviceText(reading, node));
