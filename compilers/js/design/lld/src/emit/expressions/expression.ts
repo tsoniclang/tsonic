@@ -34,7 +34,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
     design();
 }
 
-/** [lld] Visit the expression once at this child position. Observe with the supplied access and activation, preserving selectors, saves and handoff. SelectOnly never fetches the occupant. */
+/** [lld] Visit the expression once at this child position. Observe with the supplied access and activation, preserving selectors, saves and handoff. Materialize before any change or non-silent completion of the observation. SelectOnly never fetches the occupant. */
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
     design();
 }
@@ -104,7 +104,7 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
     design();
 }
 
-/** [lld] Bind the receiver and visit parts in order. Use a literal when all installations can stay in order with their checks and cleanup. Otherwise write explicit installations. */
+/** [lld] Write an ordinary dense list literal for representation-preserving items when every part is a plain inline read or literal with silent observation and installation. Spread only a dense list with AppendRange.whole and no growth grant. Other ranges use the actual source and remaining count. */
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): Stored {
     design();
 }
@@ -151,7 +151,12 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     design();
 }
 
-/** [lld] Leave a result inline through silent success. Evaluate into a temporary before a required success action or inside a protected call when failure needs work. */
-function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored): Stored {
+/** [lld] Collect only the operation prefix after handoff. Protect it and the operation together. An effect-only result needs no assignment. Leave a result inline through silent success. Evaluate into a temporary before a required success action or inside a protected call when failure needs work. */
+function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored, effect: boolean): Stored {
+    design();
+}
+
+/** [lld] Finish the same child use in recursive expressions and in the iterative left spine of a scalar. */
+function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
     design();
 }

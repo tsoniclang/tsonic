@@ -1,5 +1,6 @@
+import type { ClassLayout } from "@core/storage/layout";
 import type { SelectedKernels } from "@program/targets/selection/demand";
-import { Host } from "@program/targets/control/bodies";
+import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "@core/storage/key";
 import { appendRow, createList, editRow, type List, replaceRow, rowAt, rowCount } from "@platform/list";
@@ -50,7 +51,9 @@ class Home implements ImplicitlyCopyable {
     readonly name: string | null;
     readonly publicEntry: boolean;
 
-    constructor(module: ModuleId, name: string | null, publicEntry: boolean) {
+    readonly local: string;
+    constructor(module: ModuleId, name: string | null, publicEntry: boolean, local: string) {
+        this.local = local;
         this.publicEntry = publicEntry;
         this.module = module;
         this.name = name;
@@ -103,10 +106,22 @@ export class Links {
             appendRow(this.exported, createList<ExportLink>());
         }
         for (let position: uint32 = 0; position < program.instances(); position += 1) {
-            appendRow(this.instances, new Home(program.instance(instanceAt(position)).module, null, false));
+            const row = program.instance(instanceAt(position));
+            let local = row.name;
+            if (request.selection.facts.index.body(position)) {
+                const body = request.selection.body(position, new Host());
+                if (is<ConstructorBody>(body.form)) {
+                    const owner: borrow<ClassLayout | null> = program.classLayout(body.signature.result.type);
+                    if (owner !== null) {
+                        local = owner.name;
+                    }
+                }
+            }
+            appendRow(this.instances, new Home(row.module, null, false, local));
         }
         for (let position: uint32 = 0; position < program.constants(); position += 1) {
-            appendRow(this.constants, new Home(program.constant(constantAt(position)).module, null, false));
+            const constant = program.constant(constantAt(position));
+            appendRow(this.constants, new Home(constant.module, null, false, constant.name));
         }
         for (let position: uint32 = 0; position < rowCount(publications); position += 1) {
             this.publish(rowAt(publications, position));
@@ -124,7 +139,7 @@ export class Links {
             }
             const row = program.instance(id);
             const name = this.free(row.module, row.name);
-            appendRow(this.variants, new Home(row.module, name, false));
+            appendRow(this.variants, new Home(row.module, name, false, row.name));
         }
         this.linkConstants(program, request);
     }
@@ -136,7 +151,7 @@ export class Links {
         const home = rowAt(this.instances, row.instance.position);
         const module = home.module;
         const name = home.name === null && module.same(row.root) ? row.name : home.name;
-        replaceRow(this.instances, row.instance.position, new Home(module, name, true));
+        replaceRow(this.instances, row.instance.position, new Home(module, name, true, home.local));
     }
 
     private linkInstances(this: mut<Links>, program: Program, request: JavaScriptRequest): void {
@@ -156,10 +171,11 @@ export class Links {
             }
             const module = home.module;
             const published = home.publicEntry;
+            const local = home.local;
             const id = instanceAt(position);
-            const name = this.free(module, program.instance(id).name);
+            const name = this.free(module, local);
             this.add(module, new ExportLink(id, name));
-            replaceRow(this.instances, position, new Home(module, name, published));
+            replaceRow(this.instances, position, new Home(module, name, published, local));
         }
     }
 
@@ -172,7 +188,7 @@ export class Links {
             const module = rowAt(this.constants, position).module;
             const name = this.free(module, constantName(program, id));
             this.add(module, new ExportLink(id, name));
-            replaceRow(this.constants, position, new Home(module, name, false));
+            replaceRow(this.constants, position, new Home(module, name, false, name));
         }
     }
 
@@ -204,6 +220,10 @@ export class Links {
             throw new Error("Missing link to driver start");
         }
         return new ImportLink(this.modules.path(home.module), name);
+    }
+
+    localName(id: InstanceId): string {
+        return rowAt(this.instances, id.position).local;
     }
 
     published(id: InstanceId): boolean {

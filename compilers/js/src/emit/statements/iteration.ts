@@ -7,16 +7,16 @@ import { CopyValue, type ItemDelivery, type Suspension, type Use } from "@progra
 import { ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { Binding } from "../../tree/binding.js";
 import { Element, type Expression } from "../../tree/expression.js";
-import { operatorAdd, operatorLess, operatorNot } from "../../tree/operator.js";
+import { operatorEqual, operatorAdd, operatorLess } from "../../tree/operator.js";
 import { Break, Finalized, ForOf, If, Protect, Repeat } from "../../tree/statement.js";
 import { cell } from "../../layout/loans/forms.js";
 import { copied, same } from "../adapters/helper.js";
 import { applyChanges } from "../cleanup/ends.js";
-import { onExit } from "../cleanup/entries.js";
+import { complete, onExit } from "../cleanup/entries.js";
 import { writeUse } from "../expressions/expression.js";
 import { named } from "../frame/bindings.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { binary, type ExpressionId, integer, invokeMember, member, reference, unary } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invokeMember, member, nothing, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Stored } from "../values/place.js";
@@ -51,13 +51,13 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
         frame.enter();
     }
     frame.enter();
-    applyChanges(frame, eventAt(source.body, loop.request).changes);
+    complete(frame, source, loop.request);
     let index: Id<Binding> | null = null;
     let iterator: Id<Binding> | null = null;
     let test: ExpressionId | null = null;
     if (direct) {
         iterator = named(frame.link, frame.homes.base(loop.item));
-        applyChanges(frame, eventAt(source.body, loop.deliver.point).changes);
+        complete(frame, source, loop.deliver.point);
     } else if (is<Elements>(protocol)) {
         const native = protocol.index;
         const binding =
@@ -86,7 +86,8 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     } else if (is<Cursor<Use>>(protocol)) {
         const next = writeUse(frame, source, protocol.advance);
         const item = frame.keep(next.value, "next");
-        const done = unary(frame.link.tree, operatorNot, item);
+        const empty = nothing(frame.link.tree);
+        const done = binary(frame.link.tree, operatorEqual, item, empty);
         frame.enter();
         frame.statement(new Break(null));
         const items = frame.leave();
@@ -104,7 +105,7 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
         deliver(frame, source, loop, new Stored(value, null));
     }
     writeStatement(frame, source, loop.body);
-    applyChanges(frame, eventAt(source.body, loop.onContinue).changes);
+    complete(frame, source, loop.onContinue);
     const body = frame.leave();
     const block = frame.link.tree.block(body);
     const name = usedLabel(frame, target);
@@ -123,7 +124,7 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
         const finalizer = frame.link.tree.block(ends);
         frame.statement(new Protect(main, new Finalized(finalizer)));
     }
-    applyChanges(frame, eventAt(source.body, loop.onBreak).changes);
+    complete(frame, source, loop.onBreak);
 }
 
 export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: Stored): void {
@@ -132,7 +133,7 @@ export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: St
         ? new Stored(copied(frame.link, source.layout, type, value.value), null)
         : value;
     declare(frame, source, loop.item, item);
-    applyChanges(frame, eventAt(source.body, loop.deliver.point).changes);
+    complete(frame, source, loop.deliver.point);
 }
 
 export function exhaust(frame: mut<Frame>, source: Source, loop: Walk): void {

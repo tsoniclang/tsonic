@@ -33,7 +33,10 @@ const support = new Map([
             `
 function open(path: string): File {
     if (path === "") { throw new Error("open"); }
-    return new File(path === "close" ? 2 : 1);
+    if (path === "read") return new File(3);
+    if (path === "check") return new File(4);
+    if (path === "write") return new File(5);
+    return new File(path === "close" ? 1 : 6);
 }
 function read(f: File): void { if (f.n === 3) { throw new Error("read"); } }
 function check(f: File): void { if (f.n === 4) { throw new Error("check"); } }

@@ -10,6 +10,7 @@ import type { Stored } from "../values/place.js";
 /** [lld] The selected traversal with its named request and exact access at delivery. */
 export type Walk = Traversal<Use, Suspension, ItemDelivery>;
 /** [lld] Use native iteration for compatible stable elements, scalars or producers. Otherwise emit the selected request and caller-supplied advance child at its loop position. */
+/** [lld] A cursor ends on null only. Preserve false, zero and empty strings as delivered values. */
 export function request(frame: mut<Frame>, source: Source, loop: Walk, collection: Stored): void {
     design();
 }

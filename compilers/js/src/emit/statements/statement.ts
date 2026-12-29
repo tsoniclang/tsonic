@@ -20,7 +20,7 @@ import {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import { type BindingRef, type StatementRef, Leave, type Point } from "@core/bodies/structure";
+import { type BindingRef, type StatementRef, Leave } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Event, Location, ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
@@ -57,7 +57,7 @@ import {
     Variable,
 } from "../../tree/statement.js";
 import { applyChanges, initialize } from "../cleanup/ends.js";
-import { onExit } from "../cleanup/entries.js";
+import { complete, onExit, quiet } from "../cleanup/entries.js";
 import { bounds, writeUse } from "../expressions/expression.js";
 import { selectPlace } from "../expressions/places.js";
 import { binding, named } from "../frame/bindings.js";
@@ -96,7 +96,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
 
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     initialize(frame, source, node.scope);
-    changes(frame, source, node.enter);
+    complete(frame, source, node.enter);
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const child = rowAt(node.children, i);
         writeStatement(frame, source, child);
@@ -119,7 +119,7 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
     const initial: borrow<Use | null> = node.initial;
     const input = initial === null ? null : writeUse(frame, source, initial);
     declare(frame, source, node.binding, input);
-    changes(frame, source, node.complete);
+    complete(frame, source, node.complete);
 }
 
 export function writeDestructure(frame: mut<Frame>, source: Source, id: StatementRef, node: Destructure<Use>): void {
@@ -146,7 +146,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
             slot === null ||
             frame.homes.key(slot) !== null ||
             source.body.binding(slot).mutable ||
-            rowCount(eventAt(source.body, part.acquire).changes) !== 0
+            !quiet(frame, source, part.acquire)
         ) {
             native = false;
             break;
@@ -187,7 +187,7 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
                 const hole = interval(frame, from, i, i + 1);
                 unused.append(frame.link.tree.expressions.add(new Spread(hole)));
             }
-            changes(frame, source, part.acquire);
+            complete(frame, source, part.acquire);
         }
         if (skipped !== null) {
             if (tail) {
@@ -198,14 +198,14 @@ export function writeDestructure(frame: mut<Frame>, source: Source, id: Statemen
             declare(frame, source, skipped, new Stored(items, null));
         }
     }
-    changes(frame, source, node.complete);
+    complete(frame, source, node.complete);
 }
 
 export function writePatternCheck(frame: mut<Frame>, source: Source, id: StatementRef, node: PatternCheck<Use>): void {
     const limit = writeUse(frame, source, node.limit);
     frame.effect(limit.value);
     bounds(frame, source, node.check);
-    changes(frame, source, node.check);
+    complete(frame, source, node.check);
 }
 
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {
@@ -219,8 +219,8 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     const old = content(frame.link.tree, destination);
     const test = condition.presence ? present(frame.link.tree, old) : old;
     const branch = condition.when ? test : unary(frame.link.tree, operatorNot, test);
-    changes(frame, source, condition.old);
-    changes(frame, source, condition.decision);
+    complete(frame, source, condition.old);
+    complete(frame, source, condition.decision);
     frame.enter();
     const value = writeUse(frame, source, node.value);
     replace(frame, source, node, destination, value);
@@ -233,7 +233,7 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
     const target = selectedAddress(frame, source, node.place);
     const before = content(frame.link.tree, target);
     frame.enter();
-    changes(frame, source, node.old);
+    complete(frame, source, node.old);
     const input = writeUse(frame, source, node.right);
     const right = frame.leave();
     const old = right.count() === 0 ? before : frame.keep(before, "old");
@@ -257,10 +257,10 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
     bounds(frame, source, node.begin);
     const first = whole.before(frame, at);
     declare(frame, source, node.left, new Stored(first, null));
-    changes(frame, source, node.begin);
+    complete(frame, source, node.begin);
     const second = whole.after(frame, at, null);
     declare(frame, source, node.right, new Stored(second, null));
-    changes(frame, source, node.end);
+    complete(frame, source, node.end);
 }
 
 export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef, node: Branch<Use>): void {
@@ -321,7 +321,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     } else {
         writeStatement(frame, source, node.body);
     }
-    changes(frame, source, node.onContinue);
+    complete(frame, source, node.onContinue);
     if (step !== null) {
         writeStatement(frame, source, step);
     }
@@ -332,7 +332,7 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     const code = frame.link.tree.block(items);
     const loop = usedLabel(frame, id);
     frame.statement(new Repeat(loop, null, null, code, null));
-    changes(frame, source, node.onBreak);
+    complete(frame, source, node.onBreak);
 }
 
 export function writeTraversal(
@@ -373,7 +373,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     } else {
         frame.statement(new Group(null, body));
     }
-    changes(frame, source, node.after);
+    complete(frame, source, node.after);
 }
 
 export function writeReturnValue(frame: mut<Frame>, source: Source, id: StatementRef, node: ReturnValue<Use>): void {
@@ -433,7 +433,7 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
     const event = eventAt(source.body, waiting.point);
     const answer = outcomesAt(event, frame.context, source.cleanup);
     frame.link.report(checkDelivery(source.program, source.layout, answer, event.site));
-    changes(frame, source, node.transfer);
+    complete(frame, source, node.transfer);
     suspend(frame, source, waiting);
     const offer = frame.link.tree.expressions.add(new YieldValue(value.value, node.delegated));
     frame.enter();
@@ -532,15 +532,6 @@ export function block(frame: mut<Frame>, source: Source, id: StatementRef): Bloc
     writeStatement(frame, source, id);
     const items = frame.leave();
     return frame.link.tree.block(items);
-}
-
-function changes(frame: mut<Frame>, source: Source, point: Point): void {
-    const event = eventAt(source.body, point);
-    if (event.reachable) {
-        applyChanges(frame, event.changes);
-        const exits = outcomesAt(event, frame.context, source.cleanup);
-        onExit(frame, source, exits.completed);
-    }
 }
 
 function leave(frame: mut<Frame>, source: Source, id: StatementRef): void {

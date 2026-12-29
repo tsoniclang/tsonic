@@ -8,7 +8,14 @@ import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { operatorEqual, operatorNotEqual } from "../../tree/operator.js";
 import { Binary, Element, type Expression, Reference } from "../../tree/expression.js";
-import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
+import {
+    type Keyword,
+    FloatLiteral,
+    IntegerLiteral,
+    TextLiteral,
+    TruthLiteral,
+    WideLiteral,
+} from "../../tree/literal.js";
 import { Caught, Constant, Evaluate, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
@@ -102,6 +109,7 @@ export class Frame {
             return this.link.settled(row.binding);
         }
         return (
+            is<Keyword>(row) ||
             is<IntegerLiteral>(row) ||
             is<TextLiteral>(row) ||
             is<TruthLiteral>(row) ||

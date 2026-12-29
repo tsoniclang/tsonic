@@ -1,3 +1,6 @@
+import { kindVoid } from "@types/domains/domains";
+import { keywordEmpty } from "../../tree/literal.js";
+import { SelectOnly } from "@program/targets/control/events";
 import { checkDelivery } from "../../selection/async.js";
 import type { Fault } from "@types/domains/operators";
 import {
@@ -55,7 +58,7 @@ import {
 } from "../../tree/operator.js";
 import { Constant, Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
 import { applyChanges } from "../cleanup/ends.js";
-import { onExit, protectedWork } from "../cleanup/entries.js";
+import { complete, quiet, onExit, protectedWork } from "../cleanup/entries.js";
 import { releaser } from "../cleanup/release.js";
 import { named } from "../frame/bindings.js";
 import { eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
@@ -71,7 +74,7 @@ import { buildView } from "../values/view.js";
 import { checkBound } from "./bounds.js";
 import { handoff, invoke } from "./calls.js";
 import { closure } from "./closures.js";
-import { rangeInput, denseRange, appendRange, installField, installGroup } from "./construction.js";
+import { appendRange, installField, installGroup } from "./construction.js";
 import { observe, save } from "./places.js";
 
 export function writeExpression(frame: mut<Frame>, source: Source, id: ExpressionRef): Stored {
@@ -85,13 +88,18 @@ export function writeExpression(frame: mut<Frame>, source: Source, id: Expressio
 
 export function writeUse(frame: mut<Frame>, source: Source, use: Use): Stored {
     const value = writeExpression(frame, source, use.expression);
+    return observedUse(frame, source, use, value);
+}
+
+function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
     const observed = observe(frame, source, use, value);
     const saved = save(frame, source, use, observed);
-    const event = eventAt(source.body, use.observe);
-    if (event.reachable) {
-        applyChanges(frame, event.changes);
+    if (quiet(frame, source, use.observe)) {
+        return saved;
     }
-    return saved;
+    const ready = is<SelectOnly>(use.access) ? saved : held(frame, saved);
+    complete(frame, source, use.observe);
+    return ready;
 }
 
 export function writeLiteral(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Literal): Stored {
@@ -226,9 +234,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
         if (!is<Scalar<Use>>(parent)) {
             throw new Error("Invalid scalar parent");
         }
-        const observed = observe(frame, source, parent.left, left);
-        left = save(frame, source, parent.left, observed);
-        applyChanges(frame, eventAt(source.body, parent.left.observe).changes);
+        left = observedUse(frame, source, parent.left, left);
     }
 }
 
@@ -287,7 +293,12 @@ export function writeCoalesce(frame: mut<Frame>, source: Source, id: ExpressionR
 export function writeConstruct(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Construct<Use>): Stored {
     const type = source.body.expression(id).type;
     const shape = source.layout.shapes.at(type);
-    if (is<ListShape>(shape) && !shape.packed && same(source.layout, shape.element) && directList(source, node)) {
+    if (
+        is<ListShape>(shape) &&
+        !shape.packed &&
+        same(source.layout, shape.element) &&
+        directList(frame, source, node)
+    ) {
         return literalList(frame, source, node);
     }
     const receiver = frame.homes.base(node.receiver);
@@ -320,7 +331,7 @@ export function writeConstruct(frame: mut<Frame>, source: Source, id: Expression
             installField(frame, source, receiver, part, input);
         }
     }
-    applyChanges(frame, eventAt(source.body, node.complete).changes);
+    complete(frame, source, node.complete);
     return new Stored(receiver, null);
 }
 
@@ -396,8 +407,10 @@ export function writeCall(
     }
     handoff(frame, source, node, args);
     const event = eventAt(source.body, node.invoke);
+    const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
+    frame.enter();
     const value = invoke(frame, source, node, args, kernel);
-    return delivery(frame, source, event, value);
+    return delivery(frame, source, event, value, effect);
 }
 
 export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Start<Use>): Stored {
@@ -421,10 +434,17 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     const waiting: borrow<Suspension> = node.waiting;
     const position = activeCase(frame, source, waiting);
     suspend(frame, source, waiting);
+    const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
+    frame.enter();
     const value = unary(frame.link.tree, operatorAwait, promise);
-    const result = delivery(frame, source, eventAt(source.body, waiting.point), new Stored(value, null));
-    const saved = held(frame, result);
+    const result = delivery(frame, source, eventAt(source.body, waiting.point), new Stored(value, null), effect);
+    frame.enter();
     resume(frame, source, waiting, rowAt(waiting.cases, position));
+    const after = frame.leave();
+    const saved = after.count() === 0 ? result : held(frame, result);
+    for (let i: uint32 = 0; i < after.count(); i += 1) {
+        frame.include(after.at(i));
+    }
     return saved;
 }
 
@@ -578,8 +598,12 @@ function shortcut(frame: mut<Frame>, source: Source, left: Use, right: Use, deci
     return result;
 }
 
-function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored): Stored {
+function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored, effect: boolean): Stored {
+    let items = frame.leave();
     if (!event.reachable) {
+        for (let i: uint32 = 0; i < items.count(); i += 1) {
+            frame.include(items.at(i));
+        }
         return value;
     }
     const outcomes = outcomesAt(event, frame.context, source.cleanup);
@@ -587,11 +611,19 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
     const failed: borrow<Outcome | null> = outcomes.failed;
     let result = value;
     if (is<Path>(failed) && !silentTransfer(source.cleanup, failed.transfer)) {
-        result = temporary(frame, value.key !== null);
-        let items = new IdList<Statement>();
-        assign(frame, items, result, value);
+        if (effect) {
+            items.append(frame.link.tree.addStatement(new Evaluate(value.value)));
+            result = new Stored(frame.link.tree.expressions.add(keywordEmpty), null);
+        } else {
+            result = temporary(frame, value.key !== null);
+            assign(frame, items, result, value);
+        }
         const block = frame.link.tree.block(items);
         protectedWork(frame, source, block, failed.transfer, null);
+    } else {
+        for (let i: uint32 = 0; i < items.count(); i += 1) {
+            frame.include(items.at(i));
+        }
     }
     if (rowCount(event.changes) !== 0 || !silent(source.cleanup, outcomes.completed)) {
         result = held(frame, result);
@@ -602,8 +634,8 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
 }
 
 // A JS literal evaluates these operands in order without any prefix statements.
-function directList(source: Source, node: Construct<Use>): boolean {
-    if (rowCount(eventAt(source.body, node.complete).changes) !== 0) {
+function directList(frame: Frame, source: Source, node: Construct<Use>): boolean {
+    if (!quiet(frame, source, node.complete)) {
         return false;
     }
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
@@ -613,27 +645,24 @@ function directList(source: Source, node: Construct<Use>): boolean {
         }
         const point = is<AppendRange<Use>>(part) ? part.install : part.install;
         const event = eventAt(source.body, point);
-        if (rowCount(event.changes) !== 0 || event.giveTo !== null) {
+        if (!quiet(frame, source, point) || event.giveTo !== null) {
             return false;
         }
         if (is<AppendRange<Use>>(part)) {
-            if (!denseRange(source, part) || !simpleItem(source, rangeInput(source, part))) {
+            const shape = source.layout.shapes.at(source.body.expression(part.source.expression).type);
+            if (!part.whole || !is<ListShape>(shape) || shape.packed || !simpleItem(frame, source, part.source)) {
                 return false;
             }
-        } else if (!simpleItem(source, part.value)) {
+        } else if (!simpleItem(frame, source, part.value)) {
             return false;
         }
     }
     return true;
 }
 
-function simpleItem(source: Source, use: Use): boolean {
+function simpleItem(frame: Frame, source: Source, use: Use): boolean {
     const row = source.body.expression(use.expression);
-    return (
-        use.save === null &&
-        rowCount(eventAt(source.body, use.observe).changes) === 0 &&
-        (is<Read>(row.kind) || is<Literal>(row.kind))
-    );
+    return use.save === null && quiet(frame, source, use.observe) && (is<Read>(row.kind) || is<Literal>(row.kind));
 }
 
 function literalList(frame: mut<Frame>, source: Source, node: Construct<Use>): Stored {
@@ -641,8 +670,7 @@ function literalList(frame: mut<Frame>, source: Source, node: Construct<Use>): S
     for (let i: uint32 = 0; i < rowCount(node.parts); i += 1) {
         const part = rowAt(node.parts, i);
         if (is<AppendRange<Use>>(part)) {
-            const input = rangeInput(source, part);
-            const value = writeUse(frame, source, input);
+            const value = writeUse(frame, source, part.source);
             items.append(frame.link.tree.expressions.add(new Spread(value.value)));
         } else if (!is<FieldGroup<Use>>(part)) {
             items.append(writeUse(frame, source, part.value).value);

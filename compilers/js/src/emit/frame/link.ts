@@ -388,8 +388,8 @@ export class Link {
             return known;
         }
         const link = this.links.host(this.id, id.position);
-        const row = program.instance(id);
-        const binding = this.use(row.name, link);
+        const local = this.links.localName(id);
+        const binding = this.use(local, link);
         this.instances.add(id.position, binding);
         return binding;
     }

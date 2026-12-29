@@ -1,3 +1,4 @@
+import type { Point } from "@core/bodies/structure";
 /** [lld] Select native protected regions by their supplied entries. For shared work emit one lexical copy per distinct native context. */
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -31,5 +32,15 @@ export function protectedWork(
     failure: Departure,
     install: Block | null,
 ): void {
+    design();
+}
+
+/** [lld] Apply the named completion's changes and successful departure at the construct, after evaluating its inputs. */
+export function complete(frame: mut<Frame>, source: Source, point: Point): void {
+    design();
+}
+
+/** [lld] An expression can remain inline through completion only if no changes or explicit successful transfer will precede it. */
+export function quiet(frame: Frame, source: Source, point: Point): boolean {
     design();
 }

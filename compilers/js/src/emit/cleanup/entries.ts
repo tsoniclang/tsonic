@@ -1,4 +1,5 @@
-import { silentTransfer } from "../frame/events.js";
+import type { Point } from "@core/bodies/structure";
+import { eventAt, outcomesAt, silent, silentTransfer } from "../frame/events.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, popRow, rowAt, rowCount } from "@platform/list";
@@ -105,4 +106,22 @@ export function enterCleanup(
         const next = entry.success;
         key = is<EntryKey>(next) ? next : null;
     }
+}
+
+export function complete(frame: mut<Frame>, source: Source, point: Point): void {
+    const event = eventAt(source.body, point);
+    if (event.reachable) {
+        applyChanges(frame, event.changes);
+        const exits = outcomesAt(event, frame.context, source.cleanup);
+        onExit(frame, source, exits.completed);
+    }
+}
+
+export function quiet(frame: Frame, source: Source, point: Point): boolean {
+    const event = eventAt(source.body, point);
+    if (!event.reachable) {
+        return true;
+    }
+    const exits = outcomesAt(event, frame.context, source.cleanup);
+    return rowCount(event.changes) === 0 && silent(source.cleanup, exits.completed);
 }
