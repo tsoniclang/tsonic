@@ -10,13 +10,10 @@ import {
     Select,
     type Waiting,
 } from "@core/bodies/release";
-import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import type { PlaceId } from "@core/storage/place";
-import { Detached, type Expression } from "../../tree/expression.js";
-import type { Program } from "@program/rows/program";
+import { Load, Method, type Expression } from "../../tree/expression.js";
 import { Begin } from "@core/operations/build";
-import { FieldStep } from "@core/storage/place";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Returning, Value } from "@core/bodies/ways";
@@ -139,45 +136,15 @@ export function keptStorage(code: Verified, frame: Frame, tree: Tree): List<Reta
     return move(kept);
 }
 
-export function guardedFields(program: Program, layout: Layout, type: TypeId): uint32 {
-    const fields = program.fieldsOf(type);
-    if (fields === null) {
-        return 0;
-    }
-    for (let i: uint32 = 0; i < fields.count; i += 1) {
-        const field = program.field(program.at(fields, i));
-        if (field.content.owned() && !layout.bitwise(field.type) && !layout.releasing.has(field.type)) {
-            return fields.count;
-        }
-    }
-    return 0;
+// The checked route grants one read, edit or move of an occupied slot.
+// Take clears the duty before an end that can fail or reenter user code.
+export function occupied(tree: mut<Tree>, variable: Id<Expression>, write: boolean): Id<Expression> {
+    const loan = tree.expressions.add(new Method(variable, write ? "as_mut" : "as_ref"));
+    const reference = tree.expressions.add(new Method(loan, "unwrap"));
+    return tree.expressions.add(new Load(reference, true));
 }
 
-export function detached(
-    tree: mut<Tree>,
-    frame: Frame,
-    code: Verified,
-    place: PlaceId,
-    value: Id<Expression>,
-): Id<Expression> {
-    const path = code.body.place(place);
-    const root = path.root;
-    if (!is<Id<Slot>>(root)) {
-        return value;
-    }
-    const binding = frame.name(root);
-    if (tree.bindings.at(binding).guarded === 0) {
-        return value;
-    }
-    if (path.steps.count === 0) {
-        return tree.expressions.add(new Detached(binding, null, value));
-    }
-    if (path.steps.count !== 1) {
-        return value;
-    }
-    const step = code.body.step(code.body.at(path.steps, 0));
-    if (!is<FieldStep>(step)) {
-        return value;
-    }
-    return tree.expressions.add(new Detached(binding, step.position, value));
+export function removeValue(tree: mut<Tree>, variable: Id<Expression>): Id<Expression> {
+    const value = tree.expressions.add(new Method(variable, "take"));
+    return tree.expressions.add(new Method(value, "unwrap"));
 }

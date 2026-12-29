@@ -1,8 +1,10 @@
+import type { ClosureCase } from "./expression.js";
+import { Queues } from "./work.js";
 import type { DriverCalls } from "./driver.js";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { StoredField, Supplier, ThreadBound, PublicName, Item, TraitMethod, Variant } from "./item.js";
+import type { StoredField, Supplier, PublicName, Item, TraitMethod, Variant } from "./item.js";
 
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
@@ -14,7 +16,6 @@ import {
     Address,
     Variable,
     Load,
-    VerifiedAccess,
     type Expression,
     type Mapping,
     type TemplatePart,
@@ -63,6 +64,7 @@ import type { Parameter, Type } from "./type.js";
 export class Tree {
     driver: DriverCalls | null;
     unicodeModule: boolean;
+    childBoundary: boolean;
     usesAlloc: boolean;
     usage: Usage;
     activeArm: Id<Expression> | null;
@@ -76,13 +78,14 @@ export class Tree {
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
     initializers: Rows<Initializer>;
+    queues: Queues;
     types: Rows<Type>;
     typeIndex: PairIndex;
     parameters: Rows<Parameter>;
     private statements: Rows<Statement>;
     items: Rows<Item>;
-    predicates: Rows<ThreadBound>;
     suppliers: Rows<Supplier>;
+    closures: Rows<ClosureCase>;
     destinations: Rows<Destination>;
     methods: Rows<TraitMethod>;
     variants: Rows<Variant>;
@@ -510,7 +513,7 @@ export class Tree {
     private elements: Uint32Vector;
 
     bindElement(this: mut<Tree>, at: Id<Binding>): void {
-        const item = this.bindings.add(new Binding(0, null, false, null));
+        const item = this.bindings.add(new Binding(null, null, false, null));
         this.markReference(item);
         this.elements.extend(at.position + 1);
         this.elements.replace(at.position, item.position + 1);
@@ -544,6 +547,7 @@ export class Tree {
     constructor() {
         this.driver = null;
         this.unicodeModule = false;
+        this.childBoundary = false;
         this.usesAlloc = false;
         this.usage = new Usage();
         this.activeArm = null;
@@ -580,13 +584,14 @@ export class Tree {
         this.bindings = new Rows<Binding>();
         this.initializers = new Rows<Initializer>();
         this.expressions = new Rows<Expression>();
+        this.queues = new Queues();
         this.types = new Rows<Type>();
         this.typeIndex = new PairIndex();
         this.parameters = new Rows<Parameter>();
         this.statements = new Rows<Statement>();
         this.items = new Rows<Item>();
-        this.predicates = new Rows<ThreadBound>();
         this.suppliers = new Rows<Supplier>();
+        this.closures = new Rows<ClosureCase>();
         this.destinations = new Rows<Destination>();
         this.methods = new Rows<TraitMethod>();
         this.variants = new Rows<Variant>();
@@ -595,11 +600,6 @@ export class Tree {
         this.templateParts = new Rows<TemplatePart>();
         this.arms = new Rows<MatchArm>();
         this.tags = new Rows<VariantPath>();
-    }
-
-    verified(this: mut<Tree>, expression: Expression): Id<Expression> {
-        const id = this.expressions.add(expression);
-        return this.expressions.add(new VerifiedAccess(id));
     }
 
     // Catch bindings are unique in this module. Waiting numbers are local to a body.

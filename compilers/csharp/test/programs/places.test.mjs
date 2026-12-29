@@ -220,7 +220,8 @@ test("only the outer slice write is unchecked and a failed index or value leaves
     mkdirSync(join(cwd, "src"));
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
-    const source = `import { unsafe } from "lang:unsafe";
+    const source = `
+import { unsafe } from "lang:unsafe";
 function update(a: mut<Slice<string>>, b: uint32[], i: uint32, c: string[], j: uint32): boolean {
     try {
         unsafe(() => a[b[i]] = c[j]);

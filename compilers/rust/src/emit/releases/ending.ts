@@ -1,3 +1,4 @@
+import { joinParts, separatePart } from "../values/build.js";
 import {
     type ActionId,
     ByFlag,
@@ -60,15 +61,7 @@ import type { Block } from "../../tree/block.js";
 import { Forms } from "../types/typing.js";
 import { initializer } from "../types/packing.js";
 import { identity } from "../../layout/class.js";
-import {
-    Address,
-    Builtin,
-    Detached,
-    type Expression,
-    Initializer,
-    Method,
-    ObjectValue,
-} from "../../tree/expression.js";
+import { Address, Builtin, type Expression, Initializer, Method, ObjectValue } from "../../tree/expression.js";
 import {
     Branch,
     CatchError,
@@ -76,7 +69,6 @@ import {
     End,
     Endings,
     Hold,
-    Initialize,
     Evaluate,
     Finish,
     Return,
@@ -90,7 +82,7 @@ import { Arms, save } from "../control/finalizer.js";
 import type { Frame } from "../frame/frame.js";
 import { transfer, written } from "../operations/transfer.js";
 import { taken } from "../slots/operand.js";
-import { detached } from "../slots/space.js";
+import { removeValue } from "../slots/space.js";
 import { Access, place } from "../values/place.js";
 import { Flags } from "./flags.js";
 import { releasedInputs } from "./release.js";
@@ -110,7 +102,7 @@ class Held implements ImplicitlyCopyable {
 }
 
 function hold(tree: mut<Tree>, out: mut<IdList<Statement>>, name: string, value: Id<Expression>): Id<Expression> {
-    const local = tree.bindings.add(new Binding(0, name, false, null));
+    const local = tree.bindings.add(new Binding(null, name, false, null));
     out.append(tree.addStatement(new Hold(local, value)));
     return tree.read(local);
 }
@@ -527,10 +519,6 @@ export class Ending {
         if (answer === null) {
             throw new Error("Missing checked result");
         }
-        const binding = this.frame.name(value.slot);
-        if (receiver && tree.bindings.at(binding).guarded !== 0) {
-            return tree.expressions.add(new Detached(binding, null, answer));
-        }
         if (!this.frame.pending(this.code, value.slot)) {
             return answer;
         }
@@ -618,8 +606,8 @@ export class Ending {
                     }
                     const held = at.held;
                     if (held !== null && held.write.same(work.write)) {
-                        const target = tree.dereference(held.address);
-                        out.append(tree.addStatement(new Initialize(target, held.value)));
+                        // The exclusive place already holds the incoming owner.
+                        // Visibility and order flags change here on either route.
                         continue;
                     }
                     this.install(tree, work, out);
@@ -664,16 +652,23 @@ export class Ending {
             throw new Error("IfReady requires pending offer");
         }
         const held = at.held;
-        const owner =
-            held !== null && held.end.same(id)
-                ? tree.verified(new Method(held.address, "read"))
-                : this.owner(tree, release);
+        const owner = held !== null && held.end.same(id) ? this.displace(tree, held) : this.owner(tree, release);
         // A plain end can still need the iterative release of recursive storage.
         if (!this.frame.layout.releasing.has(release.type)) {
             out.append(tree.addStatement(new Destroy(owner, true, false)));
         } else {
             this.end(tree, id, owner, at, out);
         }
+    }
+
+    // A projected destination is exclusively borrowed from evaluation
+    // to install. Keep it initialized while ending the displaced value.
+    private displace(tree: mut<Tree>, held: Held): Id<Expression> {
+        let args = new IdList<Expression>();
+        args.append(held.address);
+        args.append(held.value);
+        const inputs = tree.expressions.run(args);
+        return tree.expressions.add(new Builtin("core::mem::replace", inputs, false));
     }
 
     private owner(tree: mut<Tree>, release: Release): Id<Expression> {
@@ -698,9 +693,19 @@ export class Ending {
         if (!this.frame.building(root) && !tree.bindings.at(this.frame.name(root)).manual) {
             return value;
         }
-        const address = tree.expressions.add(new Address(value, false, false));
-        const read = tree.verified(new Method(address, "read"));
-        return detached(tree, this.frame, code, release.place, read);
+        const name = this.frame.name(root);
+        if (tree.bindings.at(name).parts !== null) {
+            const forms = new Forms(this.program, this.frame.layout);
+            const type = code.body.slot(root).type;
+            return path.steps.count === 0
+                ? joinParts(tree, forms, name, type, true)
+                : separatePart(tree, forms, type, value);
+        }
+        if (path.steps.count !== 0) {
+            return value;
+        }
+        const source = tree.read(name);
+        return removeValue(tree, source);
     }
 
     private endType(id: ActionId): TypeId {

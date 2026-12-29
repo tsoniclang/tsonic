@@ -1,13 +1,11 @@
 # What a list needs beside the functions of Mojo.
 
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import bitcast
 from std.sys.info import bit_width_of
 from std.os import abort
-from std.traits import is_trivially_movable
 
 from .fault import Failure, bounds
 from .place import Change, Read, endvalue, exchangeplace, forget, takefrom
-from .slice import viewarray
 
 
 def numerictable[D: DType](digits: StaticString) -> List[Scalar[D]]:
@@ -107,22 +105,11 @@ def appendlist[T: Movable](mut list: List[T], room: UInt32, var other: List[T]):
 
 def appendarray[T: Movable, count: Int](mut list: List[T], room: UInt32, var other: Array[T, count]):
     spreadroom(list, room, count)
-    appendmoved(list, viewarray(other))
-    forget(other^)
 
+    def transfer(var item: T) {mut}:
+        list.append(item^)
 
-# The caller reserved the tail. Nothing can fail between growing and initializing it.
-def appendmoved[T: Movable](mut list: List[T], view: Span[T, Change]):
-    if len(view) == 0:
-        return
-    comptime if conforms_to(T, Deinitable & Movable):
-        comptime if is_trivially_movable[T]:
-            var start = len(list)
-            list.resize(unsafe_uninit_length=start + len(view))
-            unsafe_memcpy(dest=list.unsafe_ptr().unsafe_offset(start), src=view.unsafe_ptr(), count=len(view))
-            return
-    for i in range(len(view)):
-        list.append(takefrom(view[i]))
+    other^.deinit_with(transfer)
 
 
 # Taking an array or a list apart. The places of what these functions give are empty, so the owner has to end in `forget` or

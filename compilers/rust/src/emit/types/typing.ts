@@ -28,7 +28,7 @@ import { readPassing, type PassingMode, type TypeId } from "@types/rows/type-row
 
 import { nativeOwner, pointerClass } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
-import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
+import { absence, loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
 
 import { representation } from "../../layout/carrier.js";
 import { scalarType } from "../../layout/shape.js";
@@ -134,12 +134,15 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     if (kind.same(kindCallable)) {
         const path = arrowPath(id);
         tree.usage.name(path);
-        return new Type(path, null, null, null);
+        let arrow = new Type(path, null, null, null);
+        arrow.lifetime = forms.layout.environments.borrows(id);
+        return arrow;
     }
     if (tagged(program, id)) {
         const path = unionPath(id);
         tree.usage.name(path);
-        const choice = new Type(path, null, null, null);
+        let choice = new Type(path, null, null, null);
+        choice.lifetime = forms.layout.carriesLoan(id);
         if (!nullable(program, id)) {
             return choice;
         }
@@ -162,7 +165,8 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         return new Type(wrapper, inside, null, null);
     }
     if (program.fieldsOf(id) !== null || program.classLayout(id) !== null) {
-        const item = new Type(forms.layout.structs.path(id), null, null, null);
+        let item = new Type(forms.layout.structs.path(id), null, null, null);
+        item.lifetime = forms.layout.carriesLoan(id);
         return nativeOwner(program, id) ? new Type("tsonic_runtime::Native", tree.types.add(item), null, null) : item;
     }
     if (!kind.same(kindList) && !kind.same(kindArray) && !kind.same(kindSlice)) {
@@ -185,26 +189,39 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     return new Type("Vec", item, null, null);
 }
 
-export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, input: boolean): Type | null {
+export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode, bound: boolean): Type | null {
+    let type = representationOf(tree, forms, id, mode);
+    if (type !== null) {
+        type.bound = bound;
+    }
+    return type;
+}
+
+function representationOf(tree: mut<Tree>, forms: Forms, id: TypeId, mode: PassingMode): Type | null {
     if (mode.read() && forms.program.types.kind(id).same(kindUnion)) {
         const only = optionalPayload(forms.program, id);
         if (only === null) {
             tree.usage.name(loanPath(id));
         }
-        const payload = only === null ? new Type(loanPath(id), null, null, null) : lentArm(tree, forms, only);
+        let payload = only === null ? new Type(loanPath(id), null, null, null) : lentArm(tree, forms, only);
+        if (payload !== null && only === null) {
+            payload.lifetime = carriesAddress(forms, id);
+        }
         if (payload === null || !nullable(forms.program, id)) {
             return payload;
         }
         return new Type("Option", tree.types.add(payload), null, null);
     }
     if (mode.read() && forms.layout.sliced(id)) {
-        return new Type(readPath(id), null, null, null);
+        let view = new Type(readPath(id), null, null, null);
+        view.lifetime = true;
+        return view;
     }
     if (mode.read() && forms.program.types.kind(id).same(kindInterface)) {
         const name = viewPath(id);
-        const object = input ? concat("(dyn ", concat(name, " + 'static)")) : concat("dyn ", name);
+        const object = concat("(dyn ", concat(name, " + 'static)"));
         const inner = tree.types.add(new Type(object, null, null, null));
-        return new Type(input ? "&" : "*const", inner, null, null);
+        return new Type("&", inner, null, null);
     }
     const storage = valueRow(tree, forms, id);
     if (storage === null) {
@@ -216,16 +233,36 @@ export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Pas
     }
     const inner = value.inner;
     const row = value.name === "tsonic_runtime::Native" && inner !== null ? inner : storage;
-    if (input) {
-        return new Type(mode.mutable() ? "&mut" : "&", row, null, null);
-    }
-    return new Type(mode.mutable() ? "*mut" : "*const", row, null, null);
+    return new Type(mode.mutable() ? "&mut" : "&", row, null, null);
 }
 
-// NonNull gives Option the null niche, including for trait objects.
+// Option<&T> retains the null niche, including for trait objects.
+// A read union carries a reference to the value of its active payload.
+// A union of scalar values has no borrowed storage to protect.
+export function carriesAddress(forms: Forms, id: TypeId): boolean {
+    if (forms.layout.sliced(id)) {
+        return true;
+    }
+    if (!forms.program.types.kind(id).same(kindUnion)) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < forms.program.types.memberCount(id); i += 1) {
+        const part = forms.program.types.member(id, i);
+        if (absence(forms.program, part)) {
+            continue;
+        }
+        if (forms.layout.sliced(part) || pointer(forms.program, part, readPassing, forms.layout)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
     if (forms.layout.sliced(id)) {
-        return new Type(readPath(id), null, null, null);
+        let view = new Type(readPath(id), null, null, null);
+        view.lifetime = true;
+        return view;
     }
     if (!pointer(forms.program, id, readPassing, forms.layout)) {
         return valueType(tree, forms, id);
@@ -236,7 +273,7 @@ export function lentArm(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null 
     if (payload === null) {
         return null;
     }
-    return new Type("core::ptr::NonNull", tree.types.add(payload), null, null);
+    return new Type("&", tree.types.add(payload), null, null);
 }
 
 // Selection has validated the grammar. Preserve the syntax in

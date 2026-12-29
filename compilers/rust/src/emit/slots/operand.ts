@@ -1,3 +1,4 @@
+import { joinParts } from "../values/build.js";
 import { Forms } from "../types/typing.js";
 import { Id } from "@base/identity/id";
 import { Access, place } from "../values/place.js";
@@ -6,7 +7,8 @@ import type { Constant } from "@core/storage/constant";
 import type { Operand, Taken } from "@core/storage/place";
 import { is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { Method, type Expression } from "../../tree/expression.js";
+import { removeValue } from "./space.js";
+import type { Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { constant } from "../values/constant.js";
@@ -16,9 +18,19 @@ export function taken(tree: mut<Tree>, frame: Frame, program: Program, value: Ta
         return constant(tree, new Forms(program, frame.layout), value);
     }
     const name = frame.name(value);
+    if (tree.bindings.at(name).parts !== null) {
+        const forms = new Forms(program, frame.layout);
+        return joinParts(
+            tree,
+            forms,
+            name,
+            frame.layout.selection.bodies.code(program, frame.uses.body).body.slot(value).type,
+            true,
+        );
+    }
     const variable = tree.read(name);
     if (tree.bindings.at(name).manual) {
-        return tree.verified(new Method(variable, "read"));
+        return removeValue(tree, variable);
     }
     return variable;
 }

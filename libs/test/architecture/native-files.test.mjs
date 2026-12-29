@@ -157,9 +157,9 @@ const approved = [
     ],
     [
         "platform/mojo/src/native/hash.mojo",
-        34,
-        "25e03c300f0f80c707d1e57db067fcd2a2b111cad13d05aabfa75063d5b1f28d",
-        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt.",
+        41,
+        "ec7d45bd482a5c6c8edd1fc32e51c22435581472fb361b117cb09b70a230b068",
+        "Claude and Ada, 29 December 2026, Milo part-285, replies 571 and 573, A-2961. Bounded standard file read for the process seed.",
     ],
     [
         "platform/mojo/src/native/interop.mojo",

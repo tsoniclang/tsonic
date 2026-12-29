@@ -1,16 +1,14 @@
-import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Arithmetic, Bound, through } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
-import type { ElementStep } from "@core/storage/place";
 import type { Origin } from "@core/storage/origin";
 import { appendRow, rowCount } from "@platform/list";
 import { Error, is, type mut, type uint32 } from "@platform/core";
-import { kindBoolean, kindChar } from "@types/domains/domains";
+import { kindArray, kindBoolean, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Block } from "../../tree/block.js";
 import { Choice, type Expression } from "../../tree/expression.js";
-import { intrinsicBool } from "../../tree/intrinsic.js";
+import { intrinsicBool, intrinsicOptional } from "../../tree/intrinsic.js";
 import { operatorEqual, operatorLess, operatorLessEqual, operatorNot } from "../../tree/operator.js";
 import { Assign, Evaluate, If, type Statement } from "../../tree/statement.js";
 import {
@@ -22,7 +20,7 @@ import {
     invoke3,
     load,
     method0,
-    method1,
+    named,
     reference,
     truth,
     typeValue,
@@ -31,7 +29,11 @@ import {
 import { type Frame, heldChange, heldRead, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
-import { storeType, valueType } from "../types/typing.js";
+import { valueType } from "../types/typing.js";
+import { absence, scalar } from "../../layout/union.js";
+import { absent } from "../../tree/literal.js";
+import { missingValue } from "../values/arm.js";
+import { objectValue } from "../values/constant.js";
 import { arithmetic } from "../values/number.js";
 
 // A source node has one number throughout the program, including across modules and queue submissions.
@@ -86,52 +88,87 @@ export function deviceBound(
     frame.statement(new If(invalid, failure, null));
 }
 
-// Storage for a real loan or write. Only the failed path initializes it and uses its address.
+// Make an initialized Plain value without invoking the program's constructors.
+function deviceZero(link: mut<Link>, type: TypeId): ExpressionId {
+    const kind = link.program.types.kind(type);
+    const form = valueType(link, type);
+    const constructor = typeValue(link.tree, form);
+    if (scalar(kind)) {
+        const value = kind.same(kindBoolean) ? truth(link.tree, false) : integer(link.tree, 0);
+        return invoke1(link.tree, constructor, value);
+    }
+    if (kind.same(kindArray)) {
+        const size = link.program.types.size(link.program.types.extent(type));
+        if (size === null) {
+            throw new Error("A device array without a fixed extent");
+        }
+        if (size === 0) {
+            return invoke0(link.tree, constructor);
+        }
+        const item = link.program.types.argument(type, 0);
+        const zero = deviceZero(link, item);
+        const fill = named(link.tree, "fill", zero);
+        return invoke1(link.tree, constructor, fill);
+    }
+    if (absence(link.program, type)) {
+        return link.tree.expressions.add(absent);
+    }
+    if (kind.same(kindUnion)) {
+        for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
+            if (absence(link.program, link.program.types.member(type, i))) {
+                return missingValue(link, type);
+            }
+        }
+        throw new Error("The device union lacks a specified zero");
+    }
+    const layout = link.program.classLayout(type);
+    if (layout !== null && (layout.form.external !== null || layout.form.encoded)) {
+        throw new Error("The native device type lacks a specified zero");
+    }
+    const fields = link.program.fieldsOf(type);
+    if (fields === null) {
+        throw new Error("A Plain aggregate must have a field layout");
+    }
+    let parts = new IdList<Expression>();
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const child = link.program.field(link.program.at(fields, i)).type;
+        const zero = deviceZero(link, child);
+        parts.append(zero);
+    }
+    return objectValue(link, type, parts);
+}
+
+// Only the failing branch fills this home. The choice forms just the selected address.
 function scratch(frame: mut<Frame>, type: TypeId, test: ExpressionId): ExpressionId {
     const form = valueType(frame.link, type);
-    const binding = frame.link.library("std.memory", "MaybeUninit");
-    const box = frame.link.typeOf1(binding, form);
-    const constructor = typeValue(frame.link.tree, box);
-    const space = storeType(frame.link, form, false);
+    const space = frame.link.typeOf1(intrinsicOptional, form);
     const home = typeValue(frame.link.tree, space);
     const empty = invoke0(frame.link.tree, home);
     const storage = frame.keep(empty, space);
-    const zeros = method0(frame.link.tree, constructor, "zeroed");
-    // Device scratch holds only plain values with a valid zero representation.
-    const value = method0(frame.link.tree, zeros, "unsafe_assume_init");
-    const fill = method1(frame.link.tree, storage, "fill", value);
+    const value = deviceZero(frame.link, type);
+    const fill = invoke1(frame.link.tree, home, value);
     const invalid = unary(frame.link.tree, operatorNot, test);
-    const failure = block(frame.link, new Evaluate(fill, true));
+    const failure = block(frame.link, new Assign(storage, fill));
     frame.statement(new If(invalid, failure, null));
-    return method0(frame.link.tree, storage, "at");
+    return method0(frame.link.tree, storage, "value");
 }
 
-export function deviceElement(
+// A failed read supplies a value without forming either address.
+export function deviceRead(frame: mut<Frame>, type: TypeId, value: ExpressionId, test: ExpressionId): ExpressionId {
+    const zero = deviceZero(frame.link, type);
+    const selected = frame.link.tree.expressions.add(new Choice(test, value, zero));
+    const form = valueType(frame.link, type);
+    return frame.keep(selected, form);
+}
+
+export function deviceLoan(
     frame: mut<Frame>,
-    step: ElementStep,
+    type: TypeId,
     element: ExpressionId,
+    test: ExpressionId,
     change: boolean,
 ): ExpressionId {
-    const device = frame.link.gpu.device;
-    if (device === null || step.bound === null) {
-        return element;
-    }
-    const saved = frame.link.gpu.bounds.lookup(device, step.bound);
-    if (saved === null) {
-        return element;
-    }
-    const test = new Id<Expression>(saved);
-    const kind = frame.link.program.types.kind(step.type);
-    // A scalar read is its own loan. Do not take either address, even transiently.
-    if (!change && (kind.numeric() || kind.same(kindChar) || kind.same(kindBoolean))) {
-        const form = valueType(frame.link, step.type);
-        const constructor = typeValue(frame.link.tree, form);
-        const zero = kind.same(kindBoolean) ? truth(frame.link.tree, false) : integer(frame.link.tree, 0);
-        const empty = invoke1(frame.link.tree, constructor, zero);
-        const value = frame.link.tree.expressions.add(new Choice(test, element, empty));
-        return frame.keep(value, form);
-    }
-    const empty = scratch(frame, step.type, test);
+    const empty = scratch(frame, type, test);
     const held = change ? heldChange : heldRead;
     const address = holding(frame.link, element, held);
     const fallback = holding(frame.link, empty, held);

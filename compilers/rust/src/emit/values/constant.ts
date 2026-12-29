@@ -170,10 +170,7 @@ export function globals(tree: mut<Tree>, forms: Forms): Refusal | null {
         }
         const row = forms.program.constant(subject);
         const type = valueType(tree, forms, row.type);
-        if (
-            type === null ||
-            store(tree, forms, row.value, new Storage(subject.position, type, forms.layout.fixed(row.type))) === null
-        ) {
+        if (type === null || store(tree, forms, row.value, new Storage(subject.position, type)) === null) {
             return internal("module constant", siteOf(forms.program, row.origin));
         }
     }
@@ -183,11 +180,9 @@ export function globals(tree: mut<Tree>, forms: Forms): Refusal | null {
 class Storage {
     readonly index: uint32;
     readonly type: Type;
-    readonly fixed: boolean;
-    constructor(index: uint32, type: Type, fixed: boolean) {
+    constructor(index: uint32, type: Type) {
         this.index = index;
         this.type = type;
-        this.fixed = fixed;
     }
 }
 
@@ -210,7 +205,7 @@ function store(tree: mut<Tree>, forms: Forms, id: ConstantId, slot: Storage): St
             lazy = true;
         }
     }
-    const item = new StaticValue(slot.index, slot.type, value, lazy, slot.fixed);
+    const item = new StaticValue(slot.index, slot.type, value, lazy);
     tree.items.add(item);
     return item;
 }
@@ -230,14 +225,14 @@ export function stable(tree: mut<Tree>, forms: Forms, id: ConstantId): Id<Expres
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
         if (is<StaticValue>(item) && item.index === id.position) {
-            return tree.expressions.add(new Global(id.position, true, item.lazy, item.fixed));
+            return tree.expressions.add(new Global(id.position, true, item.lazy));
         }
     }
-    const item = store(tree, forms, id, new Storage(id.position, type, stored !== null && forms.layout.fixed(stored)));
+    const item = store(tree, forms, id, new Storage(id.position, type));
     if (item === null) {
         return null;
     }
-    return tree.expressions.add(new Global(id.position, true, item.lazy, item.fixed));
+    return tree.expressions.add(new Global(id.position, true, item.lazy));
 }
 
 function constantType(row: Constant): TypeId | null {

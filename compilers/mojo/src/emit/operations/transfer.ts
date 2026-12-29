@@ -21,7 +21,7 @@ import { occupied } from "../slots/access.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { Argument, assign, forStorage, give, lendInput, taken, whole } from "../slots/operand.js";
 import { updatePart } from "../values/packed.js";
-import { lentSpot, placeSpot, placeUntil, Spot } from "../values/place.js";
+import { lentSpot, placeSpot, placeUntil, projection, Spot } from "../values/place.js";
 import type { Source } from "../frame/source.js";
 import { contentType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
@@ -128,8 +128,18 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
         const late = frame.late || literal(frame.link.tree, value);
         return give(frame, source, variables, root, new Result(value, late));
     }
-    const target = placeSpot(frame, source, operation.place);
+    const destination = projection(frame, source, operation.place, place.steps.count);
+    const target = destination.spot;
     const value = forStorage(frame, source, new Argument(operation.value, target.type, target.content), null);
+    if (destination.valid !== null) {
+        // A failed device bound suppresses only the store. Its right operand still runs once.
+        const type = contentType(frame.link, target.type, target.content);
+        const saved = frame.keep(value, type);
+        const start = frame.written();
+        put(frame, target, saved);
+        const statements = frame.cut(start);
+        return frame.when(destination.valid, statements);
+    }
     if (target.packed !== null) {
         return put(frame, target, value);
     }

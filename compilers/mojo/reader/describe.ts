@@ -4,7 +4,7 @@
 import { Bindings } from "./bindings";
 import { ConditionEvidence, evidence } from "./conditions";
 import { dirname } from "node:path";
-import { DocFunction, DocInput, DocModule, DocParameter, DocStruct, documentOf } from "./document";
+import { DocFunction, DocInput, DocModule, DocParameter, DocStruct, documentOf, SourceDocuments } from "./document";
 import { find, Installation } from "./find";
 import { Omission, wholeNumbers } from "./forms";
 import { freeName, functionId, has, modulePath } from "./homes";
@@ -263,6 +263,7 @@ function retain(
 export class Descriptions {
     private folder: string;
     private folders: string[];
+    private sources: SourceDocuments;
     private libraries: Map<string, Library | NotFound>;
     readonly installation: Installation;
     modules: Map<string, DescribedModule>;
@@ -271,6 +272,7 @@ export class Descriptions {
         this.folder = folder;
         this.installation = new Installation(folder, inputs);
         this.folders = searched(folder);
+        this.sources = new SourceDocuments(folder, runtime());
         this.libraries = new Map<string, Library | NotFound>();
         this.modules = new Map<string, DescribedModule>();
     }
@@ -300,10 +302,7 @@ export class Descriptions {
             const own = found.name === "std" ? pinned : this.installation.version(found.name);
             try {
                 const identity = new PackageIdentity(found.name, own, contentOf(found.path));
-                this.libraries.set(
-                    found.path,
-                    new Library(identity, documentOf(this.folder, found.path, "", false, "")),
-                );
+                this.libraries.set(found.path, new Library(identity, documentOf(this.folder, found.path)));
                 reader.packages.push(identity);
             } catch (error) {
                 this.libraries.set(found.path, unreadable(found.path, error.message));
@@ -369,11 +368,10 @@ export class Descriptions {
         if (this.modules.containsKey(module)) {
             return new NotFound(`${specifier} and ${this.modules[module].specifier} name the same Mojo module`, false);
         }
-        reader.inputs.push(path);
         const instance = `file@${owner}`;
         try {
             const identity = new PackageIdentity(instance, "", contentOf(path));
-            const file = documentOf(this.folder, path, runtime(), false, module);
+            const file = this.sources.source(path, module, names, reader.inputs);
             if (file.len() !== 1) {
                 return new NotFound(`Mojo did not describe ${specifier} as a module`, false);
             }

@@ -2,7 +2,6 @@
 from std.sys import exit
 from std.math import isfinite
 from tsonic_runtime.number_text import textof32, textof64
-from tsonic_runtime.text import digits, join, piece, truth
 
 struct Report:
     var checks: Int
@@ -15,11 +14,11 @@ struct Report:
         if self.wrong < 40: print("wrong:", found, "for", expected)
 
 def check[D: DType](mut r: Report):
-    for value in [Scalar[D].min, Scalar[D].min + 1, Scalar[D].max, Scalar[D].max - 1, 0, 1, 7]: r.same(join(digits(value)), String(value))
+    for value in [Scalar[D].min, Scalar[D].min + 1, Scalar[D].max, Scalar[D].max - 1, 0, 1, 7]: r.same(String("=", value), "=" + String(value))
     var power = Scalar[D](1)
     while power <= Scalar[D].max / 10:
         power *= 10
-        for value in [power - 1, power, power + 1, 0 - power, 1 - power, 0 - power - 1]: r.same(join(digits(value)), String(value))
+        for value in [power - 1, power, power + 1, 0 - power, 1 - power, 0 - power - 1]: r.same(String("=", value), "=" + String(value))
 
 def floats(mut r: Report) raises:
     for row in [("0.1", "0.1"), ("1e-6", "0.000001"), ("1e-7", "1e-7"), ("1.5e-7", "1.5e-7"), ("1e20", "100000000000000000000"), ("1e21", "1e+21"),
@@ -52,18 +51,18 @@ def main() raises:
     var empty = String("")
     var wide = String("ä€𝄞")
     var long = String("0123456789abcdef") * 1000
-    r.same(join(piece(empty)), "")
-    r.same(join(piece(empty), piece(empty)), "")
-    r.same(join(piece(wide), piece("|"), piece(empty), piece(wide)), "ä€𝄞|ä€𝄞")
-    r.same(join(piece(long), digits(Int32(-12)), piece(long)), long + "-12" + long)
-    r.same(join(truth(True), piece(" "), truth(False)), "true false")
+    r.same(String(empty), "")
+    r.same(String(empty, empty), "")
+    r.same(String(wide, "|", empty, wide), "ä€𝄞|ä€𝄞")
+    r.same(String(long, Int32(-12), long), long + "-12" + long)
+    r.same(String("true" if True else "false", " ", "true" if False else "false"), "true false")
     # A part of a text that was made for the call only.
-    r.same(join(piece(join(piece(wide), digits(UInt8(5)))), piece(String("x") * 100)), "ä€𝄞5" + String("x") * 100)
+    r.same(String(String(wide, UInt8(5)), String("x") * 100), "ä€𝄞5" + String("x") * 100)
     # A result can be the part of the next one.
     var text = String("")
     var expected = String("")
     for i in range(300):
-        var next = join(piece(text), digits(Int32(i)), piece(","))
+        var next = String(text, Int32(i), ",")
         text = next^
         expected += String(i) + ","
     r.same(text, expected)

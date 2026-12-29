@@ -1,8 +1,12 @@
 /** [lld]
  * Owns: Schedule open bodies and their proofs by declaration, including recursive groups
+ * Each nonempty proof group reserves the plain launch wrapper in its own instance table when the project
+ * supplies wrappers. Specialization relocates that call like every other application. Selection decides
+ * whether the job needs a fresh executor.
  * Excludes: Forming a substitution
  */
 
+import type { DriverSource } from "../../source/project.js";
 import { design } from "../../design.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Requests } from "./requests.js";
@@ -82,7 +86,7 @@ export class Proof {
 export class Templates {
     sources: Sources;
 
-    constructor() {
+    constructor(driver: DriverSource | null) {
         design();
     }
 

@@ -159,7 +159,7 @@ export function main(): void { if (Tools.Read() !== 2) throw new Error("portable
     );
     run("dotnet", ["restore", file, "--source", feed]);
     run(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"]);
-    run("dotnet", ["build", file, "-c", "Release", "--no-restore"]);
+    run("dotnet", ["build", file, "-c", "Release", "--no-restore", ...sdkTargets(cwd)]);
     const { references, runtimeId } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
     const compile = hash("node_modules/portable/bin/Release/net11.0/Probe.dll");
     const deployed = hash(`bin/Release/net11.0/${rid}/Probe.dll`);

@@ -1,6 +1,7 @@
-# Numbers as text. Whole numbers as text are `digits` in `text`.
+# Floating point numbers in the source notation.
 
 from std.memory import bitcast
+from .fault import unreached
 
 # A shortest Float64 needs at most 17 significant digits. Leave room for the sign, point,
 # leading or trailing zeros in fixed notation, or a signed exponent of up to three digits.
@@ -19,7 +20,10 @@ struct DecimalBuffer(Movable):
 
     def text(self) -> String:
         # The initialized prefix contains only ASCII digits and punctuation.
-        return String(StringSpan(unsafe_from_utf8=Span(self.bytes)[:self.count]))
+        try:
+            return String(from_utf8=Span(self.bytes)[:self.count])
+        except:
+            unreached()
 
 
 def textof32(value: Float32) -> String:

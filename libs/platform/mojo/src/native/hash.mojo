@@ -1,13 +1,20 @@
-from std.ffi import _Global, external_call
+from std.ffi import _Global
 from tsonic_runtime.fault import Failure
 
 
 def _seed() -> Optional[UInt64]:
-    var key: UInt64 = 0
-    # getentropy fills exactly eight writable bytes or reports failure.
-    if external_call["getentropy", Int32](Pointer(to=key), Int(8)) != 0:
+    try:
+        var source = open("/dev/urandom", "r")
+        var data = source.read_bytes(8)
+        source^.close()
+        if len(data) != 8:
+            return None
+        var key: UInt64 = 0
+        comptime for i in range(8):
+            key |= UInt64(data[i]) << UInt64(8 * i)
+        return key
+    except:
         return None
-    return key
 
 
 comptime _Seed = _Global["tsonic.platform.hash.seed", _seed]

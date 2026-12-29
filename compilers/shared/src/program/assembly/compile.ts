@@ -167,7 +167,7 @@ function build(
     rows: mut<ProgramRows>,
     reports: mut<Reports>,
 ): Start | Bodies {
-    let bodies = new Bodies();
+    let bodies = new Bodies(roots.wrappers);
     if (reports.inspecting) {
         bodies.observe();
     }

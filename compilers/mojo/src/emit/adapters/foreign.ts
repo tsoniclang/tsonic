@@ -6,7 +6,14 @@ import { boundReceiver } from "@source/external";
 import { kindSequence, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeFromnative } from "../../runtime/catalog.js";
-import { ArchiveLink, convertInt, convertNothing, convertUInt, RuntimeLink } from "../../selection/links.js";
+import {
+    ArchiveLink,
+    convertInt,
+    convertNothing,
+    convertTransfer,
+    convertUInt,
+    RuntimeLink,
+} from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Invoke, Member, Specialize } from "../../tree/expression.js";
 import { intrinsicInt, intrinsicStringSpan, intrinsicUInt } from "../../tree/intrinsic.js";
@@ -127,11 +134,11 @@ function calling(
             continue;
         }
         const grant = rule.bound;
-        if (grant !== null && grant.same(boundReceiver)) {
+        const conversion = link.names.functions.conversion(row, position);
+        if ((grant !== null && grant.same(boundReceiver)) || conversion === convertTransfer) {
             inputs.append(boundedWorker(link, id, type, value, position));
             continue;
         }
-        const conversion = link.names.functions.conversion(row, position);
         const edge = link.names.functions.wrapper(id, position);
         if (edge === null) {
             inputs.append(converted(link, conversion, value, type));

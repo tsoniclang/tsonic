@@ -1,4 +1,4 @@
-import type { MachineElement, Growth } from "./instruction.js";
+import { machinePremise, type MachineElement, type Growth } from "./instruction.js";
 import type { MachineOp } from "@core/operations/machine";
 import type { Arity, ArrowForm, Parameter, Type } from "./type.js";
 import type { RoutineName } from "./routine.js";
@@ -10,6 +10,7 @@ import type { Run } from "./run.js";
 import type { Id } from "@base/identity/id";
 export class Instruction implements ImplicitlyCopyable {
     readonly operation: MachineOp;
+    readonly premise: string | null;
     readonly inputs: Run<Expression>;
     readonly element: MachineElement;
     readonly place: string;
@@ -22,6 +23,7 @@ export class Instruction implements ImplicitlyCopyable {
         place: string,
         growth: Growth | null,
     ) {
+        this.premise = machinePremise(operation);
         this.operation = operation;
         this.inputs = inputs;
         this.element = element;
@@ -54,12 +56,10 @@ export class Negated implements ImplicitlyCopyable {
     }
 }
 export class Invoke implements ImplicitlyCopyable {
-    readonly contract: boolean;
     readonly item: RoutineName;
     readonly fails: boolean;
     readonly inputs: Run<Expression>;
-    constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean, contract: boolean) {
-        this.contract = contract;
+    constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean) {
         this.fails = fails;
         this.item = item;
         this.inputs = inputs;
@@ -283,20 +283,10 @@ export class Global implements ImplicitlyCopyable {
     readonly index: uint32;
     readonly local: boolean;
     readonly lazy: boolean;
-    readonly fixed: boolean;
-    constructor(index: uint32, local: boolean, lazy: boolean, fixed: boolean) {
+    constructor(index: uint32, local: boolean, lazy: boolean) {
         this.lazy = lazy;
-        this.fixed = fixed;
         this.local = local;
         this.index = index;
-    }
-}
-
-// The emitter has selected an operation with a Rust safety precondition.
-export class VerifiedAccess implements ImplicitlyCopyable {
-    readonly value: Id<Expression>;
-    constructor(value: Id<Expression>) {
-        this.value = value;
     }
 }
 
@@ -315,8 +305,9 @@ export type Expression =
     | Instruction
     | ByteStep
     | RuntimeOperation
-    | VerifiedAccess
-    | Detached
+    | Separated
+    | Joined
+    | Part
     | Callback
     | Converted
     | Tuple
@@ -535,21 +526,26 @@ export class Captured implements ImplicitlyCopyable {
     readonly entry: FunctionValue;
     readonly name: string;
     readonly object: Id<Expression>;
-    readonly local: Id<Binding> | null;
-    readonly recursive: boolean;
+    readonly local: boolean;
 
-    constructor(
-        entry: FunctionValue,
-        name: string,
-        object: Id<Expression>,
-        local: Id<Binding> | null,
-        recursive: boolean,
-    ) {
-        this.recursive = recursive;
+    constructor(entry: FunctionValue, name: string, object: Id<Expression>, local: boolean) {
         this.entry = entry;
         this.name = name;
         this.object = object;
         this.local = local;
+    }
+}
+
+export class ClosureCase implements ImplicitlyCopyable {
+    readonly entry: FunctionValue;
+    readonly name: string;
+    readonly local: boolean;
+    readonly borrowed: boolean;
+    constructor(entry: FunctionValue, name: string, local: boolean, borrowed: boolean) {
+        this.entry = entry;
+        this.name = name;
+        this.local = local;
+        this.borrowed = borrowed;
     }
 }
 
@@ -657,13 +653,37 @@ export class Callback implements ImplicitlyCopyable {
     }
 }
 
-export class Detached implements ImplicitlyCopyable {
+// During construction the fields are separately owned until the first
+// checked use of the complete value. A join consumes each field once.
+export class Joined implements ImplicitlyCopyable {
     readonly owner: Id<Binding>;
-    readonly position: uint32 | null;
     readonly value: Id<Expression>;
-    constructor(owner: Id<Binding>, position: uint32 | null, value: Id<Expression>) {
+    readonly consume: boolean;
+    constructor(owner: Id<Binding>, value: Id<Expression>, consume: boolean) {
         this.owner = owner;
-        this.position = position;
         this.value = value;
+        this.consume = consume;
+    }
+}
+
+export class Part implements ImplicitlyCopyable {
+    readonly owner: Id<Binding>;
+    readonly local: Id<Binding>;
+    readonly name: string;
+    readonly write: boolean;
+    constructor(owner: Id<Binding>, local: Id<Binding>, name: string, write: boolean) {
+        this.owner = owner;
+        this.local = local;
+        this.name = name;
+        this.write = write;
+    }
+}
+
+export class Separated implements ImplicitlyCopyable {
+    readonly part: Part;
+    readonly fields: Run<Initializer>;
+    constructor(part: Part, fields: Run<Initializer>) {
+        this.part = part;
+        this.fields = fields;
     }
 }

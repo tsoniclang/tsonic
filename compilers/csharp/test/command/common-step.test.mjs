@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
-import { build, moduleSource, project } from "../support/project.mjs";
+import { build, moduleSource, project, sdkTargets } from "../support/project.mjs";
 
 test("fixed enum members, scalar widths and written parameter markers", () => {
     const cwd = project({ main: "src/main.ts", targets: ["csharp"], autoImport: ["lang:defaults", "lang:attributes"] });
@@ -55,7 +55,7 @@ export function main(): void {
     assert.match(code, /DescriptionAttribute\("initial"\)\] int /);
     assert.match(code, /DescriptionAttribute\("argument"\)\] int /);
     assert.doesNotMatch(code, /FileMode\.Create\(/);
-    execFileSync("dotnet", ["run", "-c", "Release", "--no-restore", "--disable-build-servers"], {
+    execFileSync("dotnet", ["run", "-c", "Release", "--no-restore", "--disable-build-servers", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
     });

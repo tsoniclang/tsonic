@@ -66,7 +66,7 @@ export function bindArm(
     if (last === first) {
         return next;
     }
-    const binding = tree.bindings.add(new Binding(0, "payload", false, null));
+    const binding = tree.bindings.add(new Binding(null, "payload", false, null));
     const owner = tree.place(name, true, true);
     let hold = new Hold(binding, owner);
     hold.variant = tag(tree, new Forms(ending.program, frame.layout), code.body.slot(root).type, arm.type, false);

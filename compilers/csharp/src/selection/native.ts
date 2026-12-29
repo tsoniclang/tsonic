@@ -98,6 +98,17 @@ function productCall(program: Program, row: External): boolean {
     return false;
 }
 
+function sourceMember(row: External, link: Supplier): string | null {
+    if (row.signature.receiver) {
+        return link.signature === null ? className(row.name) : link.name;
+    }
+    if (row.constructs() || link.signature === null) {
+        return link.name;
+    }
+    const home = qualified(link.owner);
+    return home === null ? null : "global::" + home + "." + link.name;
+}
+
 function sourceAdapter(
     program: Program,
     layout: mut<Layout>,
@@ -191,13 +202,9 @@ function sourceAdapter(
         arrayArguments(layout.shapes, row, element, args);
     }
     const target = width !== null ? result.type.keyword : result.native;
-    let member = method && link.signature === null ? className(row.name) : link.name;
-    if (!construct && !method && link.signature !== null) {
-        const home = qualified(link.owner);
-        if (home === null) {
-            return null;
-        }
-        member = "global::" + home + "." + member;
+    const member = sourceMember(row, link);
+    if (member === null) {
+        return null;
     }
     const name = construct ? "new " + target : args.method(member);
     let adapter = new Adapter(id, name, result, row.rules.effects.mayFail, row.rules.effects.executionMayFail);

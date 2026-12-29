@@ -1,3 +1,4 @@
+import { occupied } from "../slots/space.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -93,7 +94,7 @@ function scalarFills(
             throw new Error("Expected a straight list suffix");
         }
         next.replace(before.step.position, row.step.position + 1);
-        saved.replace(row.step.position, tree.bindings.add(new Binding(0, null, false, null)).position + 1);
+        saved.replace(row.step.position, tree.bindings.add(new Binding(null, null, false, null)).position + 1);
     }
 }
 
@@ -137,7 +138,7 @@ export class Prefixes {
                 }
                 let marker: uint32 = 1;
                 if (choice) {
-                    const name = tree.bindings.add(new Binding(0, null, false, null));
+                    const name = tree.bindings.add(new Binding(null, null, false, null));
                     const type = new Type("u32", null, null, null);
                     out.append(tree.addStatement(new Declare(new Parameter(name, type))));
                     marker = name.position + 2;
@@ -282,10 +283,10 @@ function grow(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, a
         throw new Error("Missing prefix destination");
     }
     const name = frame.name(value);
-    // Grow swaps the two values. A manual slot changes through its pointer.
+    // Grow swaps the two values. A live slot keeps its occupancy through the exchange.
     const manual = tree.bindings.at(name).manual;
     const incoming = tree.place(name, !manual, false);
-    const suffix = manual ? tree.dereference(incoming) : incoming;
+    const suffix = manual ? occupied(tree, incoming, true) : incoming;
     const old = tree.expressions.add(new Address(target, true, true));
     const next = tree.expressions.add(new Address(suffix, true, true));
     const type = code.body.slot(value).type;
