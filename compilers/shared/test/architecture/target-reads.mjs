@@ -461,6 +461,11 @@ function commandPath(file) {
 }
 
 function moduleName(checker, specifier) {
+    // The installed build entry resolves outside src. Keep its boundary when
+    // the checkout dependency is installed as well as when it is absent.
+    if (specifier.text === "@tsonic/host/build") {
+        return "tsonic/host/build";
+    }
     const declaration = checker.getSymbolAtLocation(specifier)?.valueDeclaration;
     if (declaration) {
         const file = canonical(declaration.getSourceFile().fileName);
@@ -543,6 +548,12 @@ function nativeSource(node, specifier, root) {
     return extname(file) === suffix && !isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep);
 }
 
+// Only static imports in Node build scripts can read the build interface.
+// No such names are part of a target's program or command inputs.
+const buildHelpers = words(
+    "build compilerEntries formats importPlatform loadCompiler portable state targetInputs targetSources verify",
+);
+
 function checkImport(node, checker, fail, file, root) {
     const specifier = specifierOf(node);
     if (!specifier) {
@@ -568,6 +579,15 @@ function checkImport(node, checker, fail, file, root) {
     }
     for (const name of names) {
         if (modules.get(path)?.has(name)) {
+            continue;
+        }
+        if (
+            ts.isImportDeclaration(node) &&
+            file.startsWith("build/") &&
+            file.endsWith(".mjs") &&
+            specifier.text === "@tsonic/host/build" &&
+            buildHelpers.has(name)
+        ) {
             continue;
         }
         if (ts.isImportDeclaration(node) && file.startsWith("command/")) {

@@ -242,13 +242,13 @@ test("the backend gets members, plain data and its optional fields", () => {
     ]);
 });
 
-test("functions of files get no link, and a repeated link is left to the backend", () => {
+test("the provider id survives an authored binding site, and a repeated link is left to the backend", () => {
     const modules = sample("export declare function f(): string;", ["f"]);
     assert.deepEqual(
         linked(modules, sites => {
             sites[0].instance = "project";
         }).calls,
-        [],
+        [["f", "function", "sample", "named", "f", "text 0"]],
     );
     assert.deepEqual(
         linked(modules, sites => {

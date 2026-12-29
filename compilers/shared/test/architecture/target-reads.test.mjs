@@ -686,3 +686,15 @@ test("a writer can read the owning action and role but cannot ask a different ca
         assert.throws(() => check(reader.replace(field, wrong)), diagnosis);
     }
 });
+
+test("the static compiler build inputs stay outside writers and commands", () => {
+    const read = (name, code) => checkTargetReads(new Map([[name, code]]));
+    const valid = 'import { compilerEntries, state, loadCompiler } from "@tsonic/host/build";';
+    read("build/command.mjs", valid);
+    for (const file of ["command/reader.mjs", "src/emit.ts", "build/emit.ts"]) {
+        assert.throws(() => read(file, valid), /unlisted/);
+    }
+    assert.throws(() => read("build/a.mjs", valid.replace("state,", "compileClient,")), /unlisted/);
+    assert.throws(() => read("build/a.mjs", valid.replace("import", "export")), /unlisted/);
+    assert.throws(() => read("build/a.mjs", 'import("@tsonic/host/build");'), /named imports required/);
+});

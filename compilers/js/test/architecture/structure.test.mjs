@@ -39,7 +39,6 @@ const program = [
     "@core/",
     "@types/",
     "@names/declarations/standard",
-    "@patterns/pattern",
     "@source/project",
     "@source/external",
     "@source/facts",
@@ -52,7 +51,7 @@ const backend = {
         if (source.startsWith("runtime/")) {
             return target.startsWith("@base/") || target === "@platform/core";
         }
-        if (target === "@patterns/characters") {
+        if (target === "@syntax/tokens/characters") {
             return source.startsWith("printer/");
         }
         const printing = /^(tree|printer)\//.test(source);
@@ -105,7 +104,7 @@ test("the rules refuse a later folder and a stage of the frontend that a program
         ["selection/a.ts", "../emit/body.js"],
         ["printer/a.ts", "../layout/layout.js"],
         ["tree/a.ts", "@core/bodies/body"],
-        ["tree/a.ts", "@patterns/characters"],
+        ["tree/a.ts", "@syntax/tokens/characters"],
         ["runtime/a.ts", "@platform/list"],
         ["emit/a.ts", "@typing/bodies/check"],
         ["emit/a.ts", "@names/resolution/scopes"],

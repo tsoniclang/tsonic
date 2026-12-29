@@ -4,7 +4,7 @@ import type { Join } from "@core/operations/build";
 import { type Constant, ScalarConstant } from "@core/storage/constant";
 import type { Taken } from "@core/storage/place";
 import { domainFloat16, domainBFloat16, domainFloat32 } from "@names/declarations/standard";
-import { floating } from "@types/domains/domains";
+import { floating, kindChar } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { is, type mut, type uint32 } from "@platform/core";
 import { formString, NumberShape, wide } from "../../layout/model/shape.js";
@@ -17,8 +17,9 @@ import {
 } from "../../runtime/catalog.js";
 import { assign } from "../slots/result.js";
 import { Choice, type Expression } from "../../tree/expression.js";
+import { intrinsicFromCodePoint } from "../../tree/intrinsic.js";
 import { operatorAdd, operatorGreater } from "../../tree/operator.js";
-import { binary, type ExpressionId, integer, invokeMember, text } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, intrinsic1, invokeMember, text } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { incoming } from "./place.js";
 import { type Source } from "../frame/source.js";
@@ -48,7 +49,7 @@ function partType(source: Source, value: Taken): TypeId | null {
     return is<ScalarConstant>(constant) ? constant.type : null;
 }
 
-// The runtime function that writes a part, or null if `+` writes it as the language does.
+// Only floating formats need a runtime formatter.
 function shown(source: Source, type: TypeId | null): RuntimeFunction | null {
     const shape = type === null ? null : source.layout.shapes.at(type);
     if (!is<NumberShape>(shape) || !floating(shape.domain)) {
@@ -70,10 +71,18 @@ export function joined(frame: mut<Frame>, source: Source, operation: Join): Expr
     for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
         const value = source.code.body.taken(source.code.body.at(operation.parts, position));
         const type = partType(source, value);
-        const show = shown(source, type);
         const given = incoming(frame, source, value, false).value;
-        parts.append(show === null ? given : frame.link.invoke1(show, given));
-        if (position < 2 && (type === null || show !== null || source.layout.shapes.form(type).same(formString))) {
+        const characterPart = type !== null && source.program.types.kind(type).same(kindChar);
+        const show = shown(source, type);
+        if (characterPart) {
+            parts.append(intrinsic1(frame.link.tree, intrinsicFromCodePoint, given));
+        } else {
+            parts.append(show === null ? given : frame.link.invoke1(show, given));
+        }
+        if (
+            position < 2 &&
+            (type === null || characterPart || show !== null || source.layout.shapes.form(type).same(formString))
+        ) {
             texts = true;
         }
     }

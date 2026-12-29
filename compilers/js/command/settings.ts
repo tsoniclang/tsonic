@@ -5,6 +5,13 @@ import { readExports } from "@command/settings/exports";
 
 // Reads the fields. The result says whether the output can start threads.
 export function configure(own: mut<Fields>, plan: mut<Plan>): boolean {
+    const wrapper = "@tsonic/javascript";
+    plan.driver(wrapper, "launch", "common:executor/driver", "launch");
+    plan.driver(wrapper, "executor", "common:executor/driver", "Executor");
+    plan.driver(wrapper, "install", "common:tasks/install", "install");
+    plan.driver(wrapper, "uncaught", "common:tasks", "uncaught");
+    plan.driver(wrapper, "host", "common:host-failure", "raise");
+    plan.driver(wrapper, "claim", "common:host-failure", "claim");
     readExports(own, plan);
     const worker = own.truth("worker");
     return worker !== null && worker.value;

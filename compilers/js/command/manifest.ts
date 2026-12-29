@@ -13,18 +13,20 @@ export function manifestText(project: JavaScriptProject, program: string): strin
         let receivers: string[] = [];
         for (let i: uint32 = 0; i < rowCount(row.takeBack); i += 1) {
             const receiver = rowAt(row.takeBack, i);
-            receivers.add(
+            receivers.push(
                 `{ "entry": ${receiver.entry}, "parameter": ${receiver.parameter}, "path": ${texts(receiver.path)} }`,
             );
         }
-        exports.add(
+        exports.push(
             `{ "module": ${quoted(row.module)}${types}, "name": ${quoted(row.name)}, "parameters": ${texts(row.parameters)}, "result": ${quoted(row.result)}, "takeBack": ${listed(receivers)} }`,
         );
     }
     let bindings: string[] = [];
     for (let position: uint32 = 0; position < rowCount(project.bindings); position += 1) {
         const row: borrow<JavaScriptBinding> = rowAt(project.bindings, position);
-        bindings.add(`{ "id": ${quoted(row.id)}, "name": ${quoted(row.name)}, "specifier": ${quoted(row.specifier)} }`);
+        bindings.push(
+            `{ "id": ${quoted(row.id)}, "name": ${quoted(row.name)}, "specifier": ${quoted(row.specifier)} }`,
+        );
     }
     const launcher = project.launcher;
     const start = launcher === null ? "null" : quoted(launcher);

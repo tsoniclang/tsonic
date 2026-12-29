@@ -5,9 +5,12 @@ import { mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { receipt } from "./integrity.mjs";
 import { compile } from "./compiler.mjs";
+import { compilerEntries } from "./load.mjs";
 
 export { formats, selfBuildSources, targetInputs, targetSources } from "./target-sources.mjs";
-export { loadCompiler } from "./load.mjs";
+export { state } from "./statements.mjs";
+export { importPlatform } from "./runtime.mjs";
+export { compilerEntries, loadCompiler } from "./load.mjs";
 export { verify } from "./integrity.mjs";
 export { compile } from "./compiler.mjs";
 export { compileClient } from "./client.mjs";
@@ -26,13 +29,8 @@ async function index(staging, entries, target) {
         known.set(name, parameters ? parameters.split(",").length : 0);
     }
     const lines = [];
-    for (const { module, name, parameters, result } of entries) {
-        if (
-            result !== "Direct" ||
-            parameters.some(p => p !== "Direct") ||
-            known.get(name) !== parameters.length ||
-            !/^module[0-9]+\.mjs$/.test(module)
-        ) {
+    for (const { module, name, parameters } of compilerEntries(entries)) {
+        if (known.get(name) !== parameters.length) {
             throw Error("Unexpected compiler entry " + name);
         }
         known.delete(name);

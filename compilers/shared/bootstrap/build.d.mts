@@ -41,18 +41,16 @@ export function targetSources(
 ): Promise<void>;
 export function targetInputs(root: string | URL, seed?: boolean): Required<Pick<Inputs, "extend" | "contracts">>;
 export function frontend(read?: (path: string) => Promise<Uint8Array>): Promise<Sources>;
-export function compile(
-    directory: string,
-    temp: string,
-    options?: Inputs,
-): Promise<
-    readonly {
-        name: string;
-        module: string;
-        parameters: string[];
-        result: string;
-    }[]
->;
+export function compile(directory: string, temp: string, options?: Inputs): Promise<readonly CompilerEntry[]>;
+export interface CompilerEntry {
+    name: string;
+    module: string;
+    parameters: string[];
+    result: string;
+}
+export function compilerEntries(rows: unknown, locations?: boolean): readonly CompilerEntry[];
+export function importPlatform(directory: string): Promise<Record<string, (...args: never[]) => unknown>>;
+export function state(api: object, project: object, rows: readonly (readonly unknown[])[]): void;
 export function build(
     options?: Inputs & {
         types?: URL;
@@ -65,4 +63,7 @@ export function compileClient(
     client: string,
     options?: { contracts?: Contract[]; roots?: string[] },
 ): Promise<Record<string, (...args: never[]) => unknown>>;
-export function loadCompiler(directory: string): Promise<Record<string, (...args: never[]) => unknown>>;
+export function loadCompiler(
+    directory: string,
+    field?: "entries" | "exports",
+): Promise<Record<string, (...args: never[]) => unknown>>;

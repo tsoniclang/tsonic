@@ -21,6 +21,14 @@ export async function runtime(archive) {
         await writeFile(join(directory, path), bytes, { flag: "wx" });
         files.set(path, bytes);
     }
+    const platform = await importPlatform(directory);
+    const artifact = "sha256:" + approved.files["platform.mjs"];
+    const dependencyClosure = "sha256:" + closure;
+    const witness = [process.version, process.platform, process.arch, dependencyClosure].join("/");
+    return { files, artifact, dependencyClosure, witness, platform, contracts: approved.contracts };
+}
+
+export async function importPlatform(directory) {
     const child = spawnSync(process.execPath, ["--input-type=module", "-e", 'import "./platform.mjs";'], {
         cwd: directory,
         env: {},
@@ -30,9 +38,5 @@ export async function runtime(archive) {
     if (child.error || child.status !== 0 || child.stdout || child.stderr) {
         throw child.error ?? Error("Platform import failed " + child.stderr + child.stdout);
     }
-    const platform = await import(pathToFileURL(join(directory, "platform.mjs")));
-    const artifact = "sha256:" + approved.files["platform.mjs"];
-    const dependencyClosure = "sha256:" + closure;
-    const witness = [process.version, process.platform, process.arch, dependencyClosure].join("/");
-    return { files, artifact, dependencyClosure, witness, platform, contracts: approved.contracts };
+    return import(pathToFileURL(join(directory, "platform.mjs")));
 }
