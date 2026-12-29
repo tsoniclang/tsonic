@@ -36,7 +36,7 @@ import { storePlace, replace as replaceValue } from "./stores.js";
 import { request, exhaust, close, deliver, retainLocal, traversalElement, traversalSource } from "./iteration.js";
 import { operation } from "../values/number.js";
 import { protectedStarts, suffix } from "../cleanup/ordered.js";
-import { depart, leaving, overriding, loopExit } from "./exits.js";
+import { depart, leaving, overriding, nativeFinally, writeResumed, loopExit } from "./exits.js";
 import { Type } from "../../tree/type.js";
 import { FieldAccess, Reference, Syntax, AsyncReader } from "../../tree/expression.js";
 import {
@@ -183,7 +183,7 @@ export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRe
     const exit = eventAt(source.body, node.fallthrough);
     if (exit.reachable) {
         if (exit.resumesWaiting) {
-            completeAt(frame, source, node.fallthrough);
+            writeResumed(frame, source, id, exit);
         } else {
             const choices = outcomesAt(exit, frame.context, source.cleanup);
             const result: borrow<Outcome | null> = choices.completed;
@@ -701,11 +701,14 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     } else if (!live && !finish) {
         writeStatement(frame, source, node.body);
     } else {
+        const finalizer = last === null || !finish ? null : nativeFinally(frame, source, last);
         const body = child(frame, source, node.body);
         const error = handler === null || !live ? null : handler.error;
         const fault = error === null ? null : frame.homes.local(error);
         const caught = handler === null || !live ? null : child(frame, source, handler.body);
-        const finalizer = last === null || !finish ? null : child(frame, source, last);
+        if (last !== null) {
+            frame.waiting.remove(last.position);
+        }
         frame.emit(new Try(body, fault, caught, finalizer));
     }
     completeAt(frame, source, node.after);

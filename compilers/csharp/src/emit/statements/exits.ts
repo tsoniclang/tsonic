@@ -1,7 +1,7 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import { distinct } from "../../tree/item.js";
 import { rowAt, rowCount, type List } from "@platform/list";
-import { type StatementRef, Leave } from "@core/bodies/structure";
+import { type StatementRef, Acquire, Leave } from "@core/bodies/structure";
 import { Sequence, type StatementKind, type Protected } from "@core/bodies/statements";
 import {
     type Use,
@@ -24,7 +24,7 @@ import { type Event, type Outcome, Path } from "@program/targets/control/events"
 import { Finish, ReturnResult, Raise, Closing } from "@program/targets/control/events";
 import { Return, Raise as Throw, Yield } from "../../tree/statement.js";
 import { Reference } from "../../tree/expression.js";
-import { enterCleanup } from "../cleanup/entries.js";
+import { completeAt, enterCleanup } from "../cleanup/entries.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { type Departure, Transfer } from "@program/targets/control/events";
@@ -68,13 +68,16 @@ export function leaving(
     mode: string,
 ): WrittenExit {
     const events: borrow<List<Event>> = source.body.statement(id).events;
+    const prefix = frame.routine.child();
+    frame.routine.enter(prefix);
     for (let i: uint32 = 0; i < rowCount(events); i += 1) {
         const event = rowAt(events, i);
+        if (event.reachable && is<Acquire>(event.phase)) {
+            completeAt(frame, source, event.point);
+        }
         if (event.reachable && is<Leave>(event.phase)) {
             const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context, source.cleanup).left;
             if (is<Path>(outcome)) {
-                const prefix = frame.routine.child();
-                frame.routine.enter(prefix);
                 enterCleanup(frame, source, outcome.transfer, null);
                 frame.routine.leave();
                 const destination = outcome.transfer.arrival;
@@ -95,6 +98,8 @@ export function leaving(
             }
         }
     }
+    frame.routine.leave();
+    frame.routine.appendPrefix(prefix);
     return new WrittenExit(payload, false);
 }
 
@@ -122,7 +127,12 @@ export function overriding(frame: mut<Frame>, source: Source, node: Protected, l
     if (join.jumped) {
         frame.emit(new Label(join.label));
     }
+    const selector = join.selector;
+    if (selector !== null) {
+        frame.waiting.set(last.position, selector);
+    }
     const block = child(frame, source, last);
+    frame.waiting.remove(last.position);
     frame.emit(new BlockStatement(block));
     if (eventAt(source.body, sequence.fallthrough).reachable) {
         finishJoin(frame, source, join, entry, fault);
@@ -342,4 +352,67 @@ export function loopExit(frame: mut<Frame>, loop: StatementRef, breaking: boolea
         return breaking ? new Break(label) : new Continue(label, false);
     }
     throw new Error("Loop exit outside its target");
+}
+
+export function nativeFinally(frame: mut<Frame>, source: Source, last: StatementRef): uint32 {
+    const block = child(frame, source, last);
+    const selector: uint32 | null = frame.waiting.get(last.position);
+    if (selector !== null) {
+        const initial = frame.add(new Syntax(["0U"], []));
+        frame.emit(new Declare(selector, initial, false));
+    }
+    return block;
+}
+
+export function selectNative(frame: mut<Frame>, departure: Departure): void {
+    if (frame.waiting.len() === 0) {
+        return;
+    }
+    for (let i: uint32 = 0; i <= rowCount(departure.continuation); i += 1) {
+        const destination = i === 0 ? departure.arrival : rowAt(departure.continuation, i - 1);
+        if (is<FinalizeAt>(destination)) {
+            const selector: uint32 | null = frame.waiting.get(destination.body.position);
+            if (selector !== null) {
+                const home = frame.add(new Reference(selector));
+                const index = frame.add(new Syntax([`${destination.context}U`], []));
+                frame.emit(new Assign(home, index, "="));
+            }
+        }
+    }
+}
+
+export function writeResumed(frame: mut<Frame>, source: Source, last: StatementRef, event: Event): void {
+    const groups = source.cleanup.nativeGroups(event);
+    if (rowCount(groups) === 1) {
+        completeAt(frame, source, event.point);
+        return;
+    }
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        const done: borrow<Outcome | null> = event.at(group.representative).completed;
+        if (!is<Path>(done)) {
+            continue;
+        }
+        const block = frame.routine.child();
+        frame.routine.enter(block);
+        enterCleanup(frame, source, done.transfer, null);
+        frame.routine.leave();
+        if (frame.routine.blocks[block].nodes.len() === 0) {
+            continue;
+        }
+        if (!frame.waiting.containsKey(last.position)) {
+            const allocated = frame.temporary(new Type("uint"), "pending");
+            frame.waiting.set(last.position, allocated);
+        }
+        const selector: uint32 = frame.waiting[last.position];
+        let choices: string[] = [];
+        for (let j: uint32 = 0; j < rowCount(group.indices); j += 1) {
+            const index = rowAt(group.indices, j);
+            const context = waiting(event, index);
+            choices.push(`${context.entry}U`);
+        }
+        const home = frame.add(new Reference(selector));
+        const matches = frame.add(new Syntax(["", " is " + choices.join(" or ")], [home]));
+        frame.emit(new If(matches, block, null));
+    }
 }

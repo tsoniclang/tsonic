@@ -37,6 +37,7 @@ export class Frame {
     switches: uint32[];
     protectedScopes: Set<uint32>;
     joins: FinalizerJoin[];
+    waiting: Map<uint32, uint32>;
 
     emit(this: mut<Frame>, item: owned<Statement>): void {
         this.requests.runtime.statement(item);
@@ -77,6 +78,7 @@ export class Frame {
         this.switches = [];
         this.protectedScopes = new Set<uint32>();
         this.joins = [];
+        this.waiting = new Map<uint32, uint32>();
     }
 
     value(this: mut<Frame>, expression: owned<Expression>, site: Line): uint32 {

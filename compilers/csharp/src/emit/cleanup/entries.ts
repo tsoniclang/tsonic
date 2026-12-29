@@ -1,3 +1,4 @@
+import { selectNative } from "../statements/exits.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { type Outcome, Path, Outcomes } from "@program/targets/control/events";
 import type { Point } from "@core/bodies/structure";
@@ -28,6 +29,9 @@ export function enterCleanup(
     start: Departure | EntryKey,
     installation: uint32 | null,
 ): void {
+    if (is<Departure>(start)) {
+        selectNative(frame, start);
+    }
     const first = source.cleanup.first(is<Departure>(start) ? start.entry : start);
     if (is<Arrive>(first)) {
         return;
