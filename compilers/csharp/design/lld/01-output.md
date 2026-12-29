@@ -190,7 +190,6 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         Binding.cs
         Block.cs
         Capacity.cs
-        Endpoint.cs
         Foreign.cs
         Handles.cs
         Interior.cs

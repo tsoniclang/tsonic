@@ -496,7 +496,7 @@ Require zero forbidden sites in ordinary templates and generated output.
 The core decision for [part 10](10-target-access.md#approval-boundary) is restricted to a separate compiler
 projection for explicit raw storage. At its exact path check the entire
 generated unit including operation order, signatures and bodies. Admit
-only the selected offset, copy, load and store templates
+only the selected copy, load and store templates
 and the one pin extraction in the memory contract. For the latter require
 a reached pointer.address and a physical use. Exercise read and writable
 suffixes, an empty view, overlapping origins at the same position,
@@ -540,7 +540,9 @@ of libs, globals-native and node-native. Resolve the same provider roots
 as the project checks. Record each pending line with its relative file,
 full trimmed source and multiplicity in test/architecture/pending.json.
 A line cannot move between files. Reject a new, changed or stale site.
-Keep the separate initial inventory of the three SafeHandle operations
+The C# platform owns descriptor access in native/Io.cs. No ordinary
+runtime or generated file may call a SafeHandle operation. Keep the
+separate inventory of the three SafeHandle operations
 DangerousAddRef, DangerousGetHandle and DangerousRelease in
 test/architecture/pending-handles.json. Count them independently of
 the older checks, even on a line containing another forbidden use.
