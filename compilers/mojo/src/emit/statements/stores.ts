@@ -30,7 +30,7 @@ import type { Reading } from "../frame/source.js";
 import { entryBlock } from "../cleanup/entries.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { complete } from "./exits.js";
-import type { InstallValue } from "@program/targets/control/cleanup";
+import { type Work, type Entry, type InstallValue, StepRef, Guarded, Install } from "@program/targets/control/cleanup";
 
 export class Installation implements ImplicitlyCopyable {
     readonly place: ExpressionId;
@@ -117,7 +117,9 @@ function replaceAt(
             }
             const input = work.source;
             if (input === null) {
-                given = frame.temporary(value, false);
+                if (!immediateInstall(reading, rowAt(reading.cleanup.entries, entry.position))) {
+                    given = frame.temporary(value, false);
+                }
             } else if (is<BindingRef>(input)) {
                 const type = reading.body.binding(input).type;
                 if (reading.body.binding(input).mode.owned() && frame.link.layout.releasing.has(type)) {
@@ -220,4 +222,17 @@ export function splitOwner(
     const dynamic = reading.program.types.kind(type).same(kindList);
     const empty = runtimeCall(frame.link, dynamic ? runtimeSpentlist : runtimeForget, moved);
     frame.statement(new Evaluate(empty, true));
+}
+
+function immediateInstall(reading: Reading, entry: Entry): boolean {
+    const start = entry.start;
+    if (!is<StepRef>(start) || rowCount(entry.sample) !== 0 || rowCount(entry.changes) !== 0) {
+        return false;
+    }
+    const step = rowAt(rowAt(reading.cleanup.generals, start.plan.position).steps, start.position);
+    if (is<Guarded>(step) || rowCount(step.before) !== 0 || step.failure !== null) {
+        return false;
+    }
+    const work: borrow<Work> = step.work;
+    return is<Install>(work) && work.entry.position === entry.key.position;
 }

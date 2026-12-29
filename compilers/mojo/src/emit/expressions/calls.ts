@@ -23,10 +23,10 @@ import { rowCount, rowAt } from "@platform/list";
 import { prepareLibrary } from "../adapters/library.js";
 import { deviceCall } from "../adapters/device.js";
 import { machineCall } from "../operations/machine.js";
-import { valueType } from "../types/typing.js";
+import { cellInput, valueType } from "../types/typing.js";
 import { callResult, complete } from "../statements/exits.js";
 import { viewCall } from "../values/view.js";
-import type { Frame } from "../frame/frame.js";
+import { heldRead, holding, type Frame } from "../frame/frame.js";
 import { IdList } from "@base/identity/list";
 import type { Expression } from "../../tree/expression.js";
 
@@ -169,4 +169,27 @@ function activate(reading: Reading, frame: mut<Frame>, input: Use): void {
     if (right !== null && !is<Immediate>(right)) {
         complete(reading, frame, input.handoff);
     }
+}
+
+export function callInput(
+    reading: Reading,
+    frame: mut<Frame>,
+    call: Call<Use, Invocation>,
+    input: Use,
+    value: ExpressionId,
+): ExpressionId {
+    const target: borrow<Target> = call.target.target;
+    if (is<Device>(call.target.domain) || is<MachineTarget>(target) || is<Id<ExternalKey>>(target)) {
+        return value;
+    }
+    const receiver: borrow<Use | null> = call.receiver;
+    if (
+        receiver !== null &&
+        receiver.expression.position === input.expression.position &&
+        (is<DispatchSlot>(target) || (is<Id<InstanceKey>>(target) && frame.link.names.methods.name(target) !== null))
+    ) {
+        return value;
+    }
+    const type = reading.body.expression(input.expression).type;
+    return cellInput(frame.link, type, input.mode) ? holding(frame.link, value, heldRead) : value;
 }

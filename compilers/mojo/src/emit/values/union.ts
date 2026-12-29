@@ -1,3 +1,16 @@
+import { Binding } from "../../tree/binding.js";
+import {
+    reference,
+    binary,
+    integer,
+    invoke1,
+    invoke2,
+    member,
+    method0,
+    truth,
+    typeValue,
+    type ExpressionId,
+} from "../frame/expression.js";
 import { type borrow, is, type uint32, Error, type mut } from "@platform/core";
 import { BindingRef } from "@core/bodies/structure";
 import { Read, type ExpressionKind, type Cast, type TypeTest } from "@core/bodies/expressions";
@@ -21,22 +34,11 @@ import {
     runtimeWidearm,
     runtimeWidemaybe,
 } from "../../runtime/catalog.js";
-import { Evaluate } from "../../tree/statement.js";
+import { Evaluate, Variable } from "../../tree/statement.js";
 import { absent } from "../../tree/literal.js";
 import { operatorEqual, operatorIs, operatorIsNot, operatorOr } from "../../tree/operator.js";
 import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { armOut, inUnion, typedNumber, widenValue } from "./arm.js";
-import {
-    binary,
-    integer,
-    invoke1,
-    invoke2,
-    member,
-    method0,
-    truth,
-    typeValue,
-    type ExpressionId,
-} from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { nativeChoice, recordChoice, testChoice } from "./choice.js";
 import { loanType, valueType } from "../types/typing.js";
@@ -222,7 +224,13 @@ export function unionInput(
             return member(frame.link.tree, value, itemName(optional));
         }
         if (fieldChoice(frame.link, target)) {
-            const input = followed(frame.link.tree, value) ? value : frame.temporary(value, false);
+            if (followed(frame.link.tree, value)) {
+                return readFields(frame.link, source, target, value);
+            }
+            const form = loanType(frame.link, source, false);
+            const name = frame.link.tree.bindings.add(new Binding(null));
+            frame.statement(new Variable(name, form, value));
+            const input = reference(frame.link.tree, name);
             return readFields(frame.link, source, target, input);
         }
     }

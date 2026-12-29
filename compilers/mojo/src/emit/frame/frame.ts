@@ -90,7 +90,7 @@ export class Frame {
     private statements: IdList<Statement>;
     private prefix: IdList<Statement>;
     private scopes: Uint32Vector;
-    private declarations: List<IdList<Statement>>;
+    private declarations: List<List<LocalDeclaration>>;
     private starts: Uint32Vector;
     private destinations: PairIndex;
     private nodes: PairIndex;
@@ -195,7 +195,7 @@ export class Frame {
         this.statements = new IdList<Statement>();
         this.prefix = new IdList<Statement>();
         this.scopes = zeros(body.canSuspend ? rowCount(cleanup.regions) : 0);
-        this.declarations = createList<IdList<Statement>>();
+        this.declarations = createList<List<LocalDeclaration>>();
         this.starts = new Uint32Vector(0xffff_ffff);
         this.destinations = new PairIndex();
         this.nodes = new PairIndex();
@@ -222,7 +222,7 @@ export class Frame {
         if (this.body.canSuspend && binding.declaration !== null) {
             const depth = this.scopes.at(binding.scope.position);
             if (depth !== 0) {
-                editRow(this.declarations, depth - 1).append(statement);
+                appendRow(editRow(this.declarations, depth - 1), new LocalDeclaration(id, statement));
                 return;
             }
         }
@@ -295,7 +295,7 @@ export class Frame {
     }
     begin(this: mut<Frame>): void {
         if (this.body.canSuspend) {
-            appendRow(this.declarations, new IdList<Statement>());
+            appendRow(this.declarations, createList<LocalDeclaration>());
         }
         this.segments.append(this.statements.count());
         this.resumes.append(0);
@@ -314,8 +314,12 @@ export class Frame {
         }
         if (this.body.canSuspend) {
             const declarations = popRow(this.declarations);
-            for (let i: uint32 = 0; i < declarations.count(); i += 1) {
-                items.append(declarations.at(i));
+            for (let i: uint32 = 0; i < rowCount(declarations); i += 1) {
+                const local = rowAt(declarations, i);
+                items.append(local.statement);
+                // Another route through the same finally emits a different native block.
+                this.outer.replace(local.binding.position, 0);
+                this.names.replace(local.binding.position, 0);
             }
         }
         for (let i = start; i < this.statements.count(); i += 1) {
@@ -456,5 +460,14 @@ export class RemovedRange implements ImplicitlyCopyable {
     constructor(at: Point, action: ExpressionId) {
         this.at = at;
         this.action = action;
+    }
+}
+
+class LocalDeclaration implements ImplicitlyCopyable {
+    readonly binding: BindingRef;
+    readonly statement: Id<Statement>;
+    constructor(binding: BindingRef, statement: Id<Statement>) {
+        this.binding = binding;
+        this.statement = statement;
     }
 }

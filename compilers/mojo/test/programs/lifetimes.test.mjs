@@ -112,9 +112,34 @@ export async function run(early: boolean): Task<int32> {
                 { call: "run", with: [false], gives: 9 },
             ],
         },
+        {
+            name: "a finally local belongs to every emitted exit",
+            source: `class Guard {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+async function make(): Task<int32> { return 9; }
+export async function run(early: boolean): Task<int32> {
+    let result: int32 = 0;
+    const task = make();
+    try {
+        result = await move(task);
+    } finally {
+        if (!early) {
+            let g = new Guard(2);
+            result += g.n;
+        }
+    }
+    return result;
+}`,
+            calls: [
+                { call: "run", with: [true], gives: 9 },
+                { call: "run", with: [false], gives: 11 },
+            ],
+        },
     ];
     const { counts } = await runSet(engine(), cases, { runAll });
-    assert.deepEqual(counts, { programs: 1, refused: 0, calls: 2 });
+    assert.deepEqual(counts, { programs: 2, refused: 0, calls: 4 });
 });
 
 test("storage replacement through a mutable input frees the previous list", async () => {

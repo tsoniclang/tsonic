@@ -17,7 +17,7 @@ import { type ExpressionKind, Read, SharedField } from "@core/bodies/expressions
 import type { Invocation } from "@program/targets/control/bodies";
 import { loanForm, loanValue } from "../../layout/loan.js";
 import { kindUnion, kindArray, kindList } from "@types/domains/domains";
-import { copiedArm, armOut } from "../values/arm.js";
+import { widenValue, copiedArm, armOut } from "../values/arm.js";
 import type { Reading } from "../frame/source.js";
 import { rowAt, rowCount } from "@platform/list";
 import type { TypeId } from "@types/rows/type-rows";
@@ -88,14 +88,7 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
         return onward(frame.link, type, value);
     }
     if (is<MoveValue>(access)) {
-        const root = node.place.root;
-        if (is<BindingRef>(root) && rowCount(node.place.path) === 0) {
-            if (frame.kept(root)) {
-                const home = frame.home(root);
-                return method0(frame.link.tree, home, "take");
-            }
-        }
-        return movedOut(frame.link, type, value);
+        return takeOwner(reading, frame, use, value);
     }
     if (reading.program.types.kind(type).same(kindUnion) && readCarrier(reading, use)) {
         const form = loanForm(reading.program, type, false);
@@ -244,6 +237,23 @@ export function reserveHome(frame: mut<Frame>, root: BindingRef): void {
 }
 
 export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    const owner = backingOwner(reading, use);
+    if (owner === null) {
+        return use.save === null ? value : frame.temporary(value, false);
+    }
+    const type = reading.body.expression(use.expression).type;
+    const target = reading.body.binding(owner).type;
+    const place =
+        !type.same(target) && reading.program.types.kind(target).same(kindUnion)
+            ? widenValue(frame.link, type, target, value)
+            : value;
+    return save(reading, frame, owner, place);
+}
+
+export function backingOwner(reading: Reading, use: Use): BindingRef | null {
+    if (use.mode.owned() || !(is<CopyValue>(use.access) || is<MoveValue>(use.access))) {
+        return null;
+    }
     const backing: borrow<Location | null> = use.wholeBacking;
     const saved = use.save;
     if (
@@ -253,7 +263,20 @@ export function loanBacking(reading: Reading, frame: mut<Frame>, use: Use, value
         rowCount(backing.path) === 0 &&
         reading.body.binding(backing.root).mode.owned()
     ) {
-        return save(reading, frame, backing.root, value);
+        return backing.root;
     }
-    return saved === null ? value : frame.temporary(value, false);
+    return null;
+}
+
+export function takeOwner(reading: Reading, frame: mut<Frame>, use: Use, value: ExpressionId): ExpressionId {
+    const node = reading.body.expression(use.expression);
+    const place: borrow<Location | null> = node.place;
+    if (place !== null && rowCount(place.path) === 0) {
+        const root = place.root;
+        if (is<BindingRef>(root) && frame.kept(root)) {
+            const home = frame.home(root);
+            return method0(frame.link.tree, home, "take");
+        }
+    }
+    return movedOut(frame.link, node.type, value);
 }

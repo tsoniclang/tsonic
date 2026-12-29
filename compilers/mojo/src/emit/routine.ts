@@ -17,7 +17,7 @@ import { Binding } from "../tree/binding.js";
 import { conventionRead, Outcome, Parameter } from "../tree/type.js";
 import { load, method0, member, reference, type ExpressionId } from "./frame/expression.js";
 import { capturedInput, captureName } from "./types/environment.js";
-import { whichType, inputForm, loopParameter, resultType } from "./types/typing.js";
+import { whichType, cellInput, inputForm, loopParameter, resultType } from "./types/typing.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { BindingRef } from "@core/bodies/structure";
@@ -170,7 +170,8 @@ function parameter(reading: Reading, frame: mut<Frame>, id: BindingRef, inputs: 
         const incoming = movedOut(frame.link, row.type, value);
         save(reading, frame, id, incoming);
     } else if (local) {
-        frame.bind(id, value);
+        const place = cellInput(frame.link, row.type, row.mode) ? load(frame.link.tree, value, false) : value;
+        frame.bind(id, place);
     }
     return value;
 }

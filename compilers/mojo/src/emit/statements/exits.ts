@@ -1,6 +1,6 @@
 import { type TypeId, ownedPassing, readPassing, mutablePassing } from "@types/rows/type-rows";
 import { valueType, contentType } from "../types/typing.js";
-import { Check, Install, Leave, type Point, ExpressionRef, type StatementRef } from "@core/bodies/structure";
+import { type Point, ExpressionRef, type StatementRef } from "@core/bodies/structure";
 import {
     Impossible,
     FinalizeAt,
@@ -39,7 +39,7 @@ import {
 import { method0, integer, binary, reference, take, type ExpressionId } from "../frame/expression.js";
 import { preserve } from "../values/guard.js";
 import { LoopBoundary, Crossing, heldAs, exposed, holding, type Frame } from "../frame/frame.js";
-import { appendRow, editRow, popRow, type List, rowAt, rowCount } from "@platform/list";
+import { appendRow, editRow, popRow, rowAt, rowCount } from "@platform/list";
 import {
     If,
     Inferred,
@@ -184,55 +184,55 @@ export function complete(reading: Reading, frame: mut<Frame>, point: Point): voi
     }
 }
 
-export function leaving(reading: Reading, frame: mut<Frame>, id: StatementRef, value: ExpressionId | null): boolean {
-    const events: borrow<List<Event>> = reading.body.statement(id).events;
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        if (!is<Leave>(event.phase)) {
-            continue;
-        }
-        if (!event.reachable) {
-            return true;
-        }
-        const answers = outcomesAt(event, frame.contextAt(event));
-        const transfer: borrow<Outcome | null> = answers.left === null ? answers.completed : answers.left;
-        if (transfer !== null) {
-            handled(reading, frame, event, answers.left === null ? signalCompleted : signalLeft, disposition(transfer));
-        }
-        if (transfer !== null && is<Path>(transfer)) {
-            const payload = transfer.transfer.pending.payload;
-            if (payload !== null && value !== null) {
-                if (
-                    frame.route !== null &&
-                    (frame.kept(payload) || rowAt(frame.storage, payload.position).field !== null)
-                ) {
-                    save(reading, frame, payload, value);
+export function leaving(
+    reading: Reading,
+    frame: mut<Frame>,
+    leave: Point,
+    installation: Point | null,
+    value: ExpressionId | null,
+): boolean {
+    const event = eventAt(reading.body, leave);
+    if (!event.reachable) {
+        return true;
+    }
+    const answers = outcomesAt(event, frame.contextAt(event));
+    const transfer: borrow<Outcome | null> = answers.left === null ? answers.completed : answers.left;
+    if (transfer !== null) {
+        handled(reading, frame, event, answers.left === null ? signalCompleted : signalLeft, disposition(transfer));
+    }
+    if (transfer !== null && is<Path>(transfer)) {
+        const payload = transfer.transfer.pending.payload;
+        if (payload !== null && value !== null) {
+            if (
+                frame.route !== null &&
+                (frame.kept(payload) || rowAt(frame.storage, payload.position).field !== null)
+            ) {
+                save(reading, frame, payload, value);
+            } else {
+                const direct = passThrough(reading, frame, transfer.transfer);
+                const mode = transfer.transfer.pending.mode;
+                if (direct) {
+                    frame.bind(payload, value);
+                } else if (mode.owned()) {
+                    const name = frame.link.tree.bindings.add(new Binding(null));
+                    const form = contentType(frame.link, reading.body.binding(payload).type, mode);
+                    frame.statement(new Variable(name, form, value));
+                    const held = reference(frame.link.tree, name);
+                    frame.bind(payload, held);
                 } else {
-                    const direct = passThrough(reading, frame, transfer.transfer);
-                    const mode = transfer.transfer.pending.mode;
-                    if (direct) {
-                        frame.bind(payload, value);
-                    } else if (mode.owned()) {
-                        const name = frame.link.tree.bindings.add(new Binding(null));
-                        const form = contentType(frame.link, reading.body.binding(payload).type, mode);
-                        frame.statement(new Variable(name, form, value));
-                        const held = reference(frame.link.tree, name);
-                        frame.bind(payload, held);
-                    } else {
-                        const held = frame.temporary(value, true);
-                        frame.bind(payload, held);
-                    }
+                    const held = frame.temporary(value, true);
+                    frame.bind(payload, held);
                 }
             }
-            for (let j: uint32 = 0; j < i; j += 1) {
-                const prior = rowAt(events, j);
-                if (is<Install>(prior.phase)) {
-                    complete(reading, frame, prior.point);
-                }
-            }
-            depart(reading, frame, transfer.transfer, null, null);
-            return true;
         }
+        if (installation !== null) {
+            complete(reading, frame, installation);
+        }
+        depart(reading, frame, transfer.transfer, null, null);
+        return true;
+    }
+    if (installation !== null) {
+        complete(reading, frame, installation);
     }
     return false;
 }
@@ -284,15 +284,8 @@ export function callResult(
     const returns = !kind.same(kindVoid) && !kind.same(kindNever);
     const event = eventAt(reading.body, point);
     const outcomes = outcomesAt(event, frame.contextAt(event));
-    let faultAt = point;
-    if (is<MachineTarget>(target) && outcomes.failed === null) {
-        for (let i: uint32 = 0; i < rowCount(expression.events); i += 1) {
-            const prior = rowAt(expression.events, i);
-            if (prior.reachable && is<Check>(prior.phase) && prior.at(frame.contextAt(prior)).failed !== null) {
-                faultAt = prior.point;
-            }
-        }
-    }
+    const bounds = call.bounds;
+    const faultAt = bounds !== null && outcomes.failed === null ? bounds : point;
     const fault = eventAt(reading.body, faultAt);
     const failure: borrow<Outcome | null> = fault.at(frame.contextAt(fault)).failed;
     let result = value;
@@ -333,6 +326,9 @@ export function callResult(
             frame.statement(new Evaluate(value, true));
             result = null;
         }
+    }
+    if (bounds !== null) {
+        complete(reading, frame, bounds);
     }
     const replacement = outcomes.replacement;
     if (

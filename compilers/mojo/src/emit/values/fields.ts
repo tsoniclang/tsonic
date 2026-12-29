@@ -6,7 +6,7 @@ import { loanForm } from "../../layout/loan.js";
 import { absence, armTag, tagged } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
 import { type Expression, Load } from "../../tree/expression.js";
-import { intrinsicPointer } from "../../tree/intrinsic.js";
+import { intrinsicOptional, intrinsicPointer } from "../../tree/intrinsic.js";
 import { absent } from "../../tree/literal.js";
 import type { Type } from "../../tree/type.js";
 import { type ExpressionId, integer, invoke, invoke1, member, method0, named, typeValue } from "../frame/expression.js";
@@ -101,7 +101,9 @@ export function insertField(
 ): ExpressionId {
     const form = read ? loanType(link, union, false) : valueType(link, union);
     let value = item;
-    if (!read && link.layout.boxes.has(arm)) {
+    if (read && !loanForm(link.program, arm, false).whole) {
+        value = readItem(link, arm, item);
+    } else if (!read && link.layout.boxes.has(arm)) {
         const type = boxedType(link, union, arm);
         const make = typeValue(link.tree, type);
         value = invoke1(link.tree, make, item);
@@ -129,4 +131,11 @@ export function readFields(link: mut<Link>, from: TypeId, to: TypeId, value: Exp
     const form = loanType(link, to, false);
     const make = typeValue(link.tree, form);
     return invoke(link.tree, make, inputs);
+}
+
+function readItem(link: mut<Link>, arm: TypeId, value: ExpressionId): ExpressionId {
+    const pointer = loanType(link, arm, false);
+    const form = link.typeOf1(intrinsicOptional, pointer);
+    const make = typeValue(link.tree, form);
+    return invoke1(link.tree, make, value);
 }

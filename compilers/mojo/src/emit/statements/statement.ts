@@ -112,7 +112,7 @@ import { plainType } from "../../layout/shape.js";
 import { armOut } from "../values/arm.js";
 import { enterCleanup, enterScope } from "../cleanup/entries.js";
 import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } from "@core/bodies/expressions";
-import { writeExpression, required, writeUse } from "../expressions/expression.js";
+import { writeKeys, writeExpression, required, writeUse } from "../expressions/expression.js";
 import { Error, type borrow, is, type uint32, type mut } from "@platform/core";
 import { outcomesAt, eventAt } from "../frame/events.js";
 import { operatorOr, operatorEqual, operatorIsNot, operatorNot } from "../../tree/operator.js";
@@ -518,50 +518,60 @@ function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node
         labelChain(reading, frame, id, value, 0);
         return;
     }
-    const initial = truth(frame.link.tree, false);
-    const matched = frame.temporary(initial, false);
-    for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
-        const arm = rowAt(node.arms, i);
-        const available = unary(frame.link.tree, operatorNot, matched);
-        frame.begin();
-        const empty = truth(frame.link.tree, rowCount(arm.keys) === 0);
-        const found = frame.temporary(empty, false);
-        for (let k: uint32 = 0; k < rowCount(arm.keys); k += 1) {
-            const input = rowAt(arm.keys, k);
-            if (!reading.body.expression(input.expression).reachable) {
-                continue;
-            }
-            const checking = unary(frame.link.tree, operatorNot, found);
-            frame.begin();
-            const key = required(reading, frame, input);
-            frame.statement(new Assign(found, key));
-            decide(reading, frame, input.decision);
-            const compare = frame.end();
-            frame.statement(new If(checking, compare, null));
+    runtimeChain(reading, frame, node, 0);
+}
+
+function runtimeChain(reading: Reading, frame: mut<Frame>, node: Choose<Use>, at: uint32): void {
+    if (at === rowCount(node.arms)) {
+        if (node.miss !== null) {
+            writeStatement(reading, frame, node.miss);
         }
-        const check: borrow<Use | null> = arm.guard;
-        if (check !== null && reading.body.expression(check.expression).reachable) {
-            frame.begin();
-            const answer = required(reading, frame, check);
-            frame.statement(new Assign(found, answer));
-            decide(reading, frame, check.decision);
-            const guard = frame.end();
-            frame.statement(new If(found, guard, null));
-        }
-        frame.begin();
-        const selected = truth(frame.link.tree, true);
-        frame.statement(new Assign(matched, selected));
-        writeStatement(reading, frame, arm.body);
-        const code = frame.end();
-        frame.statement(new If(found, code, null));
-        const probe = frame.end();
-        frame.statement(new If(available, probe, null));
+        return;
     }
-    const miss = node.miss;
-    if (miss !== null) {
-        const otherwise = unary(frame.link.tree, operatorNot, matched);
-        const code = inside(reading, frame, miss);
-        frame.statement(new If(otherwise, code, null));
+    const arm = rowAt(node.arms, at);
+    const count = rowCount(arm.keys);
+    let decision = arm.decision;
+    let hit = truth(frame.link.tree, count === 0);
+    if (count === 1 && decision === null) {
+        const key = rowAt(arm.keys, 0);
+        if (!reading.body.expression(key.expression).reachable) {
+            return;
+        }
+        decision = key.decision;
+        hit = required(reading, frame, key);
+    } else if (count !== 0) {
+        hit = frame.temporary(hit, false);
+        writeKeys(reading, frame, arm.keys, 0, hit);
+    }
+    decide(reading, frame, decision);
+    const guard: borrow<Use | null> = arm.guard;
+    let accept = hit;
+    if (guard !== null && reading.body.expression(guard.expression).reachable) {
+        hit = frame.temporary(hit, false);
+        const no = truth(frame.link.tree, false);
+        accept = frame.temporary(no, false);
+        frame.begin();
+        const value = required(reading, frame, guard);
+        frame.statement(new Assign(accept, value));
+        decide(reading, frame, guard.decision);
+        const test = frame.end();
+        frame.statement(new If(hit, test, null));
+    }
+    const yes = inside(reading, frame, arm.body);
+    frame.begin();
+    runtimeChain(reading, frame, node, at + 1);
+    const no = frame.end();
+    frame.statement(new If(accept, yes, no.count === 0 ? null : no));
+    if (guard !== null && guard.decision !== null) {
+        frame.begin();
+        complete(reading, frame, guard.decision);
+        const join = frame.end();
+        if (join.count !== 0) {
+            frame.statement(new If(hit, join, null));
+        }
+    }
+    if (decision !== null) {
+        complete(reading, frame, decision);
     }
 }
 
@@ -762,7 +772,7 @@ function writeReturnValue(reading: Reading, frame: mut<Frame>, id: StatementRef,
             value = holding(frame.link, given, held);
         }
     }
-    if (!leaving(reading, frame, id, value)) {
+    if (!leaving(reading, frame, node.leave, node.install, value)) {
         if (needsFrame(reading.body)) {
             finishStep(frame, value);
         } else {
@@ -773,25 +783,25 @@ function writeReturnValue(reading: Reading, frame: mut<Frame>, id: StatementRef,
 
 function writeThrowValue(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ThrowValue<Use>): void {
     const failure = required(reading, frame, node.error);
-    if (!leaving(reading, frame, id, failure)) {
+    if (!leaving(reading, frame, node.leave, null, failure)) {
         frame.statement(new Raise(failure));
     }
 }
 
 function writeBreakLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: BreakLoop): void {
-    if (!leaving(reading, frame, id, null)) {
+    if (!leaving(reading, frame, node.leave, null, null)) {
         loopJump(frame, node.loop, false);
     }
 }
 
 function writeContinueLoop(reading: Reading, frame: mut<Frame>, id: StatementRef, node: ContinueLoop): void {
-    if (!leaving(reading, frame, id, null)) {
+    if (!leaving(reading, frame, node.leave, null, null)) {
         loopJump(frame, node.loop, true);
     }
 }
 
 function writeCloseBody(reading: Reading, frame: mut<Frame>, id: StatementRef, node: CloseBody): void {
-    if (!leaving(reading, frame, id, null)) {
+    if (!leaving(reading, frame, node.leave, null, null)) {
         if (needsFrame(reading.body)) {
             finishStep(frame, null);
         } else {

@@ -316,7 +316,7 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
     }
     const change = content.mutable();
     const form = loanForm(link.program, type, change);
-    if (form.whole || (!change && link.layout.loans.cell(type))) {
+    if (form.whole || cellInput(link, type, content)) {
         // §30.4.1. A copy of the view is a read. Its referent stays with the caller.
         const view =
             !change &&
@@ -417,4 +417,14 @@ function placedType(link: mut<Link>, position: uint32, binding: Id<Binding>, uno
     }
     const run = link.tree.types.run(inputs);
     return link.tree.types.add(new Type(binding, run));
+}
+
+export function cellInput(link: Link, type: TypeId, content: PassingMode): boolean {
+    return (
+        !content.owned() &&
+        !content.mutable() &&
+        link.layout.loans.cell(type) &&
+        !loanForm(link.program, type, false).whole &&
+        !(link.inDevice() && link.gpu.registerRead(type, content))
+    );
 }

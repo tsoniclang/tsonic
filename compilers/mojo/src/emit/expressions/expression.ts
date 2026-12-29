@@ -1,5 +1,15 @@
-import { type Point, BindingRef, type ExpressionRef } from "@core/bodies/structure";
-import { loanBacking, savedOperand, reserveBackings, readCarrier, observe, save, projectField } from "./places.js";
+import { samePoint, type Point, BindingRef, type ExpressionRef } from "@core/bodies/structure";
+import {
+    takeOwner,
+    loanBacking,
+    backingOwner,
+    savedOperand,
+    reserveBackings,
+    readCarrier,
+    observe,
+    save,
+    projectField,
+} from "./places.js";
 import { checkedOperation, complete, checkAt } from "../statements/exits.js";
 import { decide } from "../frame/signals.js";
 import { kindUnion, kindString, floating, kindArray, kindList, kindVoid } from "@types/domains/domains";
@@ -31,8 +41,6 @@ import { typedAs, single, convert, arithmetic, relation, operands } from "../val
 import { valueType, contentType } from "../types/typing.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import {
-    type Event,
-    BoundCheck,
     MoveValue,
     Path,
     SelectOnly,
@@ -41,12 +49,11 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
-import type { Fault } from "@types/domains/operators";
 import { exposed, heldAs, holding, type Frame } from "../frame/frame.js";
 import { activeCase, awaitTask } from "../suspension/resume.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { deviceLoan, deviceRead, division } from "../adapters/checks.js";
-import { PreparedCall, prepareCall, handoff, invoke } from "./calls.js";
+import { callInput, PreparedCall, prepareCall, handoff, invoke } from "./calls.js";
 import { Device, type Target, type Submissions, Forward, type Invocation } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceKey, ClosureKey } from "@core/storage/key";
@@ -118,6 +125,9 @@ function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: bool
         const form = reading.program.types.kind(node.type);
         if (form.same(kindList) || form.same(kindArray)) {
             complete(reading, frame, use.observe);
+            if (use.convert !== null) {
+                complete(reading, frame, use.convert);
+            }
             return consumes ? movedOut(frame.link, node.type, value) : value;
         }
     }
@@ -146,11 +156,18 @@ function receiveUse(reading: Reading, frame: mut<Frame>, use: Use, inspect: bool
         if (is<Call<Use, Invocation>>(kind)) {
             complete(reading, frame, kind.invoke);
         }
-        if (consumes && reading.body.binding(saved).mode.owned()) {
-            result = movedOut(frame.link, node.type, result);
+        if (consumes && storage.mode.owned()) {
+            result = movedOut(frame.link, storage.type, result);
         }
     }
+    const installation = is<Literal>(kind) ? kind.install : is<FunctionValue<Use>>(kind) ? kind.complete : null;
+    if (installation !== null && !samePoint(installation, use.observe)) {
+        complete(reading, frame, installation);
+    }
     complete(reading, frame, use.observe);
+    if (use.convert !== null) {
+        complete(reading, frame, use.convert);
+    }
     return result;
 }
 
@@ -330,7 +347,11 @@ function writeProjection(
             }
             return frame.link.layout.boxes.has(part.type) ? method0(frame.link.tree, arm, moving ? "take" : "at") : arm;
         }
-        return armOut(frame.link, type, part.type, base);
+        const selected = is<SelectOnly>(node.base.access) || is<Lend>(node.base.access);
+        const moving = use !== null && is<MoveValue>(use.access);
+        const owner =
+            moving && selected && fieldChoice(frame.link, type) ? takeOwner(reading, frame, node.base, base) : base;
+        return armOut(frame.link, type, part.type, owner);
     }
     if (is<Element<Use>>(part)) {
         const selector = required(reading, frame, part.selector);
@@ -364,59 +385,51 @@ function writeTypeTest(
 function writeCast(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Cast<Use>): ExpressionId | null {
     const value = required(reading, frame, node.value);
     const expression = reading.body.expression(id);
+    const point = node.value.handoff;
     const conversion = node.numeric;
+    let result = value;
     if (conversion !== null) {
-        const point = numericEvent(reading, id);
-        const where = point === null ? null : frame.link.place(eventAt(reading.body, point).site);
+        const event = eventAt(reading.body, point);
+        const where = event.check === null ? null : frame.link.place(event.site);
         const converted = convert(frame.link, conversion, value, where);
-        return point === null
-            ? converted
-            : checkedOperation(reading, frame, eventAt(reading.body, point), converted, expression.type);
+        result = checkedOperation(reading, frame, event, converted, expression.type);
+    } else {
+        const delivery = node.delivery;
+        result = delivery === null ? widen(reading, frame, node, value, expression.type) : view(frame, delivery, value);
     }
-    const delivery = node.delivery;
-    if (delivery !== null) {
-        return view(frame, delivery, value);
-    }
-    return widen(reading, frame, node, value, expression.type);
+    complete(reading, frame, point);
+    return result;
 }
 
 function writeScalar(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Scalar<Use>): ExpressionId | null {
     const left = required(reading, frame, node.left);
     const other: borrow<Use | null> = node.right;
+    const event = eventAt(reading.body, node.compute);
+    const type = reading.body.expression(id).type;
+    let value = left;
     if (other === null) {
-        return single(frame.link, node.operation, left);
-    }
-    const right = required(reading, frame, other);
-    const point = numericEvent(reading, id);
-    const place = point === null ? null : frame.link.place(eventAt(reading.body, point).site);
-    if (frame.link.inDevice() && point !== null) {
+        value = single(frame.link, node.operation, left);
+    } else {
+        const right = required(reading, frame, other);
+        const checked = event.check !== null;
+        const device = frame.link.inDevice() && checked;
         const operator = node.operation.operator;
         const site = reading.body.expression(id).site;
-        if (!floating(node.operation.domain) && (operator.same(opDivide) || operator.same(opRemainder))) {
-            const result = division(frame, node.operation, left, right, site);
-            return checkedOperation(
-                reading,
-                frame,
-                eventAt(reading.body, point),
-                result,
-                reading.body.expression(id).type,
-            );
-        }
-        if (operator.same(opShiftLeft) || operator.same(opShiftRight) || operator.same(opShiftRightUnsigned)) {
-            const result = deviceNumber(frame, node.operation, left, right, site);
-            return checkedOperation(
-                reading,
-                frame,
-                eventAt(reading.body, point),
-                result,
-                reading.body.expression(id).type,
-            );
+        if (device && !floating(node.operation.domain) && (operator.same(opDivide) || operator.same(opRemainder))) {
+            value = division(frame, node.operation, left, right, site);
+        } else if (
+            device &&
+            (operator.same(opShiftLeft) || operator.same(opShiftRight) || operator.same(opShiftRightUnsigned))
+        ) {
+            value = deviceNumber(frame, node.operation, left, right, site);
+        } else {
+            const place = checked ? frame.link.place(event.site) : null;
+            value = arithmetic(frame.link, node.operation, left, right, place);
         }
     }
-    const answer = arithmetic(frame.link, node.operation, left, right, place);
-    return point === null
-        ? answer
-        : checkedOperation(reading, frame, eventAt(reading.body, point), answer, reading.body.expression(id).type);
+    const result = checkedOperation(reading, frame, event, value, type);
+    complete(reading, frame, node.compute);
+    return result;
 }
 
 function writeNegate(reading: Reading, frame: mut<Frame>, id: ExpressionRef, node: Negate<Use>): ExpressionId | null {
@@ -791,7 +804,8 @@ function writeCall(
     let args = new IdList<Expression>();
     const callable = callee === null ? null : required(reading, frame, callee);
     if (receiver !== null) {
-        args.append(required(reading, frame, receiver));
+        const value = required(reading, frame, receiver);
+        args.append(callInput(reading, frame, node, receiver, value));
     }
     const signature = node.target.signature;
     for (let i: uint32 = 0; i < rowCount(node.inputs); i += 1) {
@@ -800,7 +814,7 @@ function writeCall(
         if (is<CallSignature>(signature)) {
             const offset = signature.receiver && receiver !== null ? i + 1 : i;
             const formal = reading.program.input(reading.program.at(signature.inputs, offset));
-            const saved = input.save;
+            const saved = input.save === null ? backingOwner(reading, input) : input.save;
             const savedSum =
                 saved !== null &&
                 reading.body.binding(saved).mode.owned() &&
@@ -813,9 +827,10 @@ function writeCall(
             const owner = savedSum || (input.place !== null && !readCarrier(reading, input));
             const operand =
                 loan && owner && fieldChoice(frame.link, actual) ? method0(frame.link.tree, value, "lent") : value;
-            args.append(unionInput(frame, actual, formal.type, formal.content.owned(), operand));
+            const delivered = unionInput(frame, actual, formal.type, formal.content.owned(), operand);
+            args.append(actual.same(formal.type) ? callInput(reading, frame, node, input, delivered) : delivered);
         } else {
-            args.append(value);
+            args.append(callInput(reading, frame, node, input, value));
         }
     }
     const target = prepareCall(callable, frame, expr, node, args);
@@ -923,16 +938,29 @@ function branchValue(reading: Reading, frame: mut<Frame>, join: Join, use: Use, 
     return frame.end();
 }
 
-function numericEvent(reading: Reading, id: ExpressionRef): Point | null {
-    const events: borrow<List<Event>> = reading.body.expression(id).events;
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        const check: borrow<Fault | BoundCheck | null> = event.check;
-        if (event.reachable && check !== null && !is<BoundCheck>(check)) {
-            return event.point;
+export function writeKeys(reading: Reading, frame: mut<Frame>, keys: List<Use>, at: uint32, found: ExpressionId): void {
+    if (at >= rowCount(keys)) {
+        return;
+    }
+    const key = rowAt(keys, at);
+    if (!reading.body.expression(key.expression).reachable) {
+        return;
+    }
+    const hit = required(reading, frame, key);
+    frame.statement(new Assign(found, hit));
+    decide(reading, frame, key.decision);
+    if (at + 1 < rowCount(keys)) {
+        const miss = unary(frame.link.tree, operatorNot, found);
+        frame.begin();
+        writeKeys(reading, frame, keys, at + 1, found);
+        const rest = frame.end();
+        if (rest.count !== 0) {
+            frame.statement(new If(miss, rest, null));
         }
     }
-    return null;
+    if (key.decision !== null) {
+        complete(reading, frame, key.decision);
+    }
 }
 
 function arrayLiteral(reading: Reading, frame: mut<Frame>, node: Construct<Use>, type: TypeId): ExpressionId | null {

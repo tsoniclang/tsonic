@@ -4,6 +4,7 @@ import { storageType, type Home } from "../frame/bindings.js";
 import { captureName } from "./environment.js";
 import { flagField } from "../cleanup/entries.js";
 import {
+    load,
     truth,
     method0,
     invoke3,
@@ -56,7 +57,7 @@ import { ending } from "../releases/ending.js";
 import { sourceRoutine } from "../routine.js";
 import { writeStatement } from "../statements/statement.js";
 import { initialClose } from "../suspension/resume.js";
-import { closeLoan, frameInput, frameType, frameParameter, valueType } from "./typing.js";
+import { cellInput, closeLoan, frameInput, frameType, frameParameter, valueType } from "./typing.js";
 import type { Link } from "../frame/link.js";
 import { Routine } from "../../tree/routine.js";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
@@ -334,8 +335,14 @@ function wrapperInput(reading: Reading, frame: mut<Frame>, source: BindingRef, i
     const name = frame.name(source);
     const value = reference(frame.link.tree, name);
     const row = reading.body.binding(id);
+    const input = reading.body.binding(source);
+    const pointer = cellInput(frame.link, input.type, input.mode);
     if (source.position !== id.position) {
-        return plainType(reading.program, row.type) ? value : method0(frame.link.tree, value, "copy");
+        const place = pointer ? load(frame.link.tree, value, false) : value;
+        return plainType(reading.program, row.type) ? place : method0(frame.link.tree, place, "copy");
+    }
+    if (pointer) {
+        return value;
     }
     if (!row.mode.owned()) {
         const held = heldAs(frame.link, row.type, row.mode);

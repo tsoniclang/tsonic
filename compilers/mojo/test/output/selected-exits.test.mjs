@@ -190,3 +190,27 @@ export function main(): void {
 }`,
     );
 });
+
+test("grouped runtime keys join once and skip later alternatives on a hit", () => {
+    check(
+        "grouped-shapes",
+        `
+type A = { a: int32 };
+type B = { b: int32 };
+type C = { c: int32 };
+function select(x: A | B | C): int32 {
+    switch (x) {
+        case has<A>:
+        case has<B>: return 5;
+        default: return 6;
+    }
+}
+export function main(): void {
+    const a: A = { a: 1 };
+    const b: B = { b: 2 };
+    const c: C = { c: 3 };
+    if (select(a) !== 5 || select(b) !== 5 || select(c) !== 6) throw new Error("key");
+}
+`,
+    );
+});
