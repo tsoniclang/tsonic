@@ -1,3 +1,4 @@
+import type { ExpressionId } from "../frame/expression.js";
 import type { Point } from "@core/bodies/structure";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -27,6 +28,11 @@ export function protectedOperation(
     value: Stored,
     effect: boolean,
 ): Stored {
+    design();
+}
+
+/** [lld] Read a native branch or operand result. Follow its selected field companion or returned key, otherwise use the expression itself. */
+export function load(frame: mut<Frame>, value: Stored): ExpressionId {
     design();
 }
 
