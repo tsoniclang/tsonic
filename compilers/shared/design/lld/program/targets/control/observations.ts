@@ -177,6 +177,9 @@ export class Observations {
      * including every earlier operand. A block change, suspension or
      * intervening effect requires the observed binding. Uninterrupted
      * copies and borrows need no snapshot.
+     * When alternative arms supply a single operand that survives a
+     * suspension, save the actual joined slot. The separate sources
+     * supporting a loan do not identify the reference held across the wait.
      * When the child creates an owned temporary and lends that whole
      * value, name the newly filled backing as its save, even for immediate
      * handoff. The loan needs that home before it can be activated.
