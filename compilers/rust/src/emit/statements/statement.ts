@@ -546,6 +546,13 @@ function writeTraversal(
         cursor = frame.fresh();
         const wrapped = frame.expression(new Optional(source));
         frame.statement(new Hold(cursor, wrapped));
+        const saved = node.source.save;
+        if (saved !== null) {
+            // Each successful request replaces the continuation owned by this binding.
+            const owner = frame.name(saved);
+            const rest = frame.tree.read(cursor);
+            frame.tree.substitute(owner, rest);
+        }
     }
     frame.openLoop(id.position, true);
     frame.begin();

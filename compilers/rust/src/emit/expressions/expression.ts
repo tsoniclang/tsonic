@@ -21,7 +21,7 @@ import type { List } from "@platform/list";
 import type { Event as SharedEvent } from "@program/targets/control/events";
 import type { Outcome } from "@program/targets/control/events";
 import { ReserveList, PushItem } from "../../tree/statement.js";
-import { Variable, Optional } from "../../tree/expression.js";
+import { Variable, Optional, Address } from "../../tree/expression.js";
 import { convertUnion, deliverUnion, readMember, storedView, test, widen } from "../values/union.js";
 import { view } from "../values/view.js";
 import { zeroArray } from "../values/array.js";
@@ -170,7 +170,17 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
             actual = frame.expression(new Optional(null));
         }
     }
-    const delivered = temporary === null ? actual : save(frame, temporary, actual);
+    let delivered = temporary === null ? actual : save(frame, temporary, actual);
+    if (temporary !== null && is<Lend>(use.access) && is<Immediate>(use.activation)) {
+        const home = page.body.binding(temporary);
+        if (home.mode.owned() && pointer(page.program, home.type, use.mode, page.layout)) {
+            if (use.mode.mutable()) {
+                const name = frame.name(temporary);
+                frame.tree.markWrite(name);
+            }
+            delivered = frame.expression(new Address(delivered, use.mode.mutable(), true));
+        }
+    }
     if (use.observe.phase !== use.handoff.phase) {
         proceed(frame, page, use.handoff);
     }

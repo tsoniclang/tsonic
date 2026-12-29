@@ -13,7 +13,7 @@ import { sendable, shareable } from "@names/declarations/standard";
 import { Environments, functionStorage } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
 
-import { kindSlice, kindTask, steps, kindInterface, kindCallable } from "@types/domains/domains";
+import { kindAsyncSequence, kindSlice, kindTask, steps, kindInterface, kindCallable } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Program } from "@program/rows/program";
@@ -103,17 +103,21 @@ export class Layout {
         return this.releasing.has(type) && this.selection.facts.index.release(type);
     }
 
-    // Drop borrows the receiver. No part can require a move from it, and
-    // no reference may depend on extending a checked loan until unwinding.
     releaseExecutor(type: TypeId): string | null {
         const id = this.selection.facts.driver.executor;
-        return id !== null && this.selection.facts.needsExecutorRelease(type) ? this.structs.path(id) : null;
+        if (id === null || !this.selection.facts.needsExecutorRelease(type)) {
+            return null;
+        }
+        // The factory moves the executor into the producer before its first request.
+        return this.program.types.kind(type).same(kindAsyncSequence) ? null : this.structs.path(id);
     }
 
     requirementExecutor(key: Id<Requirement>): boolean {
         return this.selection.facts.driver.executor !== null && this.selection.facts.needsExecutorRequirement(key);
     }
 
+    // Drop borrows the receiver. No part can require a move from it, and
+    // no reference may depend on extending a checked loan until unwinding.
     drops(program: Program, type: TypeId): boolean {
         if (this.releaseExecutor(type) !== null) {
             return false;
@@ -152,6 +156,7 @@ export class Layout {
     plainMethod(program: Program, key: Id<Requirement>): boolean {
         return !this.selection.facts.failures.requirement(key);
     }
+    private readonly program: borrow<Program, program>;
     readonly selection: borrow<Selection, selection>;
     readonly structs: borrow<StructNames, context>;
     readonly routines: borrow<RoutineNames, context>;
@@ -247,6 +252,7 @@ export class Layout {
         this.local = move(local);
         this.releasing = new Releasing(program, selection.facts, native);
         this.environments = new Environments(program, selection);
+        this.program = program;
         this.selection = selection;
         this.lifetimes = zeros(program.types.count());
         this.storedAddresses(program);

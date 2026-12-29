@@ -211,6 +211,10 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         return selectedPlace;
     }
     if (is<Lend>(use.access)) {
+        const saved = use.save;
+        if (saved !== null && page.body.binding(saved).mode.owned()) {
+            return selectedPlace;
+        }
         if (!is<Immediate>(use.activation) || frame.tree.isReference(selectedPlace)) {
             return selectedPlace;
         }

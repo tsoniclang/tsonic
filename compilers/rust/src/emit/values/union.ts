@@ -184,13 +184,17 @@ export function deliverUnion(
     if (!page.program.types.kind(wanted).same(kindUnion) || use.mode.mutable()) {
         return value;
     }
-    const type = page.body.expression(use.expression).type;
     const saved = use.save;
     const actual = frame.tree.expressions.at(value);
-    const loan =
-        saved !== null && is<Variable>(actual) && actual.name.same(frame.name(saved))
-            ? page.body.binding(saved).mode.read()
-            : storedView(page, use);
+    let type = page.body.expression(use.expression).type;
+    let loan = false;
+    if (saved !== null && is<Variable>(actual) && actual.name.same(frame.name(saved))) {
+        const binding = page.body.binding(saved);
+        type = binding.type;
+        loan = binding.mode.read();
+    } else {
+        loan = storedView(page, use);
+    }
     const read = use.mode.read();
     if (type.same(wanted) && loan === read) {
         return value;

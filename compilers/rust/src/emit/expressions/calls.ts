@@ -19,7 +19,15 @@ import { is, Error, type uint32 } from "@platform/core";
 import { type InstanceKey, type ExternalKey, type ClosureKey, type ClosureId } from "@core/storage/key";
 import { MachineTarget, ListAction, listPush, listInsert } from "@core/operations/machine";
 import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
-import { Lend, Immediate, MoveValue, CopyValue, Simultaneous, type Activation } from "@program/targets/control/events";
+import {
+    Lend,
+    Immediate,
+    Deferred,
+    MoveValue,
+    CopyValue,
+    Simultaneous,
+    type Activation,
+} from "@program/targets/control/events";
 import { Invoke, Indirect, Dispatch, Builtin, Address, Launch, Truth } from "../../tree/expression.js";
 import { arrowPath, externalName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
@@ -51,10 +59,15 @@ export function prepareCall(
         values.append(operand(frame, page, receiver));
     }
     let holdsOwner = receiver !== null && is<MoveValue>(receiver.access) && receiver.save !== null;
+    let through: uint32 | null = null;
+    if (receiver !== null && is<Deferred>(receiver.activation)) {
+        through = receiver.activation.child.position;
+    }
     for (let i: uint32 = 0; i < rowCount(call.inputs); i += 1) {
         const use = rowAt(call.inputs, i);
         const value = operand(frame, page, use);
-        if (holdsOwner && use.save === null && use.place === null && !use.mode.mutable()) {
+        const laterValue = through !== null && (!is<Lend>(use.access) || is<Immediate>(use.activation));
+        if (use.save === null && (laterValue || (holdsOwner && use.place === null && !use.mode.mutable()))) {
             const name = frame.fresh();
             frame.statement(new Hold(name, value));
             const observed = frame.tree.read(name);
@@ -64,6 +77,12 @@ export function prepareCall(
         }
         if (is<MoveValue>(use.access) && use.save !== null) {
             holdsOwner = true;
+        }
+        if (through !== null && through === use.expression.position) {
+            through = null;
+        }
+        if (is<Deferred>(use.activation)) {
+            through = use.activation.child.position;
         }
     }
     return dest;

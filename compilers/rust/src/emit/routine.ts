@@ -1,6 +1,5 @@
 import { lends } from "../layout/origins.js";
 import { pointer, viewAddress } from "../layout/loan.js";
-import { ConstructorBody } from "@program/targets/control/bodies";
 import type { RoutineName } from "../tree/routine.js";
 import type { Source } from "./frame/source.js";
 import type { borrow } from "@platform/core";
@@ -102,9 +101,10 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     }
     const name: RoutineName | string = is<Id<InstanceKey>>(id) ? page.layout.routines.at(id) : closureName(id);
     let item = new Routine(name, frame.tree.parameters.run(inputs), output, block, effects);
-    const form = body.form;
-    const owner = is<ConstructorBody>(form) ? form.receiver : signature.receiver;
-    item.ownerBorrowed = owner !== null && page.layout.lifetime(body.binding(owner).type);
+    if (is<Id<InstanceKey>>(id) && item.item.owner !== null) {
+        const owner = page.program.instance(id).application.owner;
+        item.ownerBorrowed = owner !== null && page.layout.lifetime(owner);
+    }
     item.hasExecutor = hasExecutor;
     return item;
 }

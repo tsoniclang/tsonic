@@ -145,7 +145,11 @@ export class Frame {
         this.environment = null;
         this.blocks.append(0);
         for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
-            const scope = rowAt(body.bindings, i).scope.position;
+            const binding = rowAt(body.bindings, i);
+            if (binding.declaration === null) {
+                continue;
+            }
+            const scope = binding.scope.position;
             this.boundScopes.extend(scope + 1);
             this.boundScopes.replace(scope, 1);
         }
