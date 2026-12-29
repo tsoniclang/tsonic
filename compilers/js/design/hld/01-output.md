@@ -22,7 +22,7 @@ A path identifies one module and the files directly in its folder. A layer is th
 | `runtime/text` | floating spelling for Join | `runtime`, `runtime/numbers` | `text.mjs` | 2 | `test/runtime/text` |
 | `runtime/sharing` | width-specific operations on local and shared Word storage | `runtime` | `atomic.mjs`, `place.mjs` | 5 | `test/runtime/sharing` |
 | `runtime/numbers` | target rounding, exponentiation and 128-bit storage | — | `power.mjs`, `round.mjs`, `wide.mjs` | 2 | `test/runtime/numbers`, `test/runtime/wide.test.mjs` |
-| `runtime/async` | library conversions, iteration and promise observation | `runtime` | `iterable.mjs`, `library.mjs`, `suspension.mjs` | 5 | `test/runtime/async` |
+| `runtime/async` | library conversions, iteration and promise observation | `runtime` | `entry.mjs`, `iterable.mjs`, `library.mjs`, `suspension.mjs` | 5 | `test/runtime/async` |
 | `src/runtime` | the runtime dependency closure | — | `catalog.ts`, `files.ts` | 1 | `test/runtime` |
 | `src/printer` | rendering JavaScript and recording source positions | — | `module.ts`, `words.ts`, `writer.ts` | 1, 9 | `test/output/printer` |
 | `src/layout/model` | shapes and places of closed values | — | `input.ts`, `place.ts`, `shape.ts`, `union.ts`, `view.ts` | 2 | `test/output/layout/model` |
@@ -72,7 +72,7 @@ Each file has at most 1,050 lines, preferably 500. Each folder has at most 20 di
 | `build` | `build/build.mjs`, `build/check-dist.mjs`, `build/command-package.mjs`, `build/first-command.mjs`, `build/load-compiler.mjs`, `build/project.mjs`, `build/target.mjs`, `build/target.d.ts` |
 | `build/compiler` | `build/compiler/build-frontend.mjs`, `build/compiler/check-frontend.mjs`, `build/compiler/compiler-project.mjs`, `build/compiler/generate.mjs` |
 | `build/platform` | `build/platform/files.mjs`, `build/platform/inputs.mjs`, `build/platform/verify.mjs` |
-| `runtime/async` | `runtime/async/iterable.mjs`, `runtime/async/library.mjs`, `runtime/async/suspension.mjs` |
+| `runtime/async` | `runtime/async/entry.mjs`, `runtime/async/iterable.mjs`, `runtime/async/library.mjs`, `runtime/async/suspension.mjs` |
 | `runtime/collections` | `runtime/collections/array.mjs`, `runtime/collections/block.mjs`, `runtime/collections/bytes.mjs`, `runtime/collections/slice.mjs` |
 | `runtime/numbers` | `runtime/numbers/power.mjs`, `runtime/numbers/round.mjs`, `runtime/numbers/wide.mjs` |
 | `runtime/sharing` | `runtime/sharing/atomic.mjs`, `runtime/sharing/place.mjs` |
@@ -266,6 +266,7 @@ Real `.mjs` files with their own tests, copied into the output if they are used.
 | bytes.mjs | a list of `uint8` as `{ data, count }`: `makeBytes(data)`, `addByte`, `popByte`, `removeByte`, `insertByte`, `appendBytes`, `clearBytes`, `dropBytes(list, count)` for the first bytes, `reserveBytes`, `resizeBytes`, and for a library `copyPart(data, start, end)` and `bytesFrom(data)`, and `copyNumbers(data, start, end)` and `bytesOfNumbers(list)` where it has a list of a type parameter. For a native file `plainBytes(data)`, `takeBytes(data)` and `viewOf(data, start, end)`, which copy nothing. | |
 | slice.mjs | `checkPart(count, from, to, …)`, `exchange(data, start, count, first, second, …)`: two elements of a part change places, `elementsOf(part)`: an array with them, which is the array itself if the part has all of them, `joinPart(part, separator)`, `partOf(data)`: the part with all elements | fault |
 | text.mjs | `showDouble`, `showSingle`, `showHalf` and `showBFloat` spell floating values for Join. | round |
+| entry.mjs | Supply the caller executor for a loaded library through the platform Executor. | — |
 | library.mjs | Capture malformed host text, preserve thrown values, attach release work and adapt native promises and iterators. | fault |
 | suspension.mjs | Bridge one registration to the selected executor and make its stop function available to close. | library |
 | iterable.mjs | `asyncItems` and `itemsOf` convert changed items. `guardInputs` carries the generated unopened end or provider return and the first transfer. | library |
