@@ -7,7 +7,9 @@ import { design } from "../../../design.js";
 import { Id } from "../../../base/identity/id.js";
 import type { Body } from "../../../core/bodies/body.js";
 import { type Constant } from "../../../core/storage/constant.js";
-import { type ExternalId } from "../../../core/storage/key.js";
+import type { ValueTarget } from "../../../core/operations/call.js";
+import type { SlotId } from "../../../core/storage/slot.js";
+import { type ClosureId, type ExternalId } from "../../../core/storage/key.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import type { Taken } from "../../../core/storage/place.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../../platform/core.js";
@@ -49,6 +51,26 @@ export class Dispatch {
     readonly nodes: Nodes;
 
     constructor(program: Program, bodies: BodyList, selected: DemandIndex | null) {
+        design();
+    }
+
+    /** [lld]
+     * Index each selected local with one closure construction and at least
+     * one reached invocation. Require every use to call it, directly or
+     * through a whole load into an unnamed slot used solely as a callee.
+     * Passing, returning, capturing or storing the value bars direct calls.
+     * Preserve cleanup and capture duties. Storage publishes this decision.
+     */
+    directCallOnly(body: uint32, slot: SlotId): boolean {
+        design();
+    }
+
+    /** [lld]
+     * Resolve the actual callee slot through that same index. Return the
+     * known closure only for a direct-call binding or its proven callee
+     * load. Otherwise demand and publication use the callable type.
+     */
+    directClosure(body: uint32, target: ValueTarget): ClosureId | null {
         design();
     }
 

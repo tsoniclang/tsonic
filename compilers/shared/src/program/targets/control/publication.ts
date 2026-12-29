@@ -722,21 +722,17 @@ function executor(view: Observations, call: Call): boolean {
         return false;
     }
     const target = call.target;
-    const id: BodyId | ExternalId | EvaluationTarget | null = is<ValueTarget>(target)
-        ? target.known
-        : is<Id<InstanceKey> | Id<ExternalKey>>(target)
-          ? target
-          : null;
-    if (is<Id<InstanceKey>>(id)) {
-        return view.selected.needsExecutor(view.selected.bodies.instance(id));
+    if (is<Id<InstanceKey>>(target)) {
+        return view.selected.needsExecutor(view.selected.bodies.instance(target));
     }
-    if (is<Id<ClosureKey>>(id)) {
-        return view.selected.needsExecutor(view.selected.bodies.closure(id));
-    }
-    if (is<Id<ExternalKey>>(id)) {
-        return view.program.external(id).rules.effects.needsExecutor;
+    if (is<Id<ExternalKey>>(target)) {
+        return view.program.external(target).rules.effects.needsExecutor;
     }
     if (is<ValueTarget>(target)) {
+        const closure = view.selected.dispatch.directClosure(view.number, target);
+        if (closure !== null) {
+            return view.selected.needsExecutor(view.selected.bodies.closure(closure));
+        }
         const type = valueType(view.program, view.code.body, target.callee);
         return type !== null && view.selected.needsExecutorValue(type);
     }
