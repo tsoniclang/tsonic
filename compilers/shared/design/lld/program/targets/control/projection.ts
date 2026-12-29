@@ -5,10 +5,9 @@
 
 import { design } from "../../../design.js";
 import type { BindingRef } from "../../../core/bodies/structure.js";
-import type { uint32 } from "../../../platform/core.js";
+import type { owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Cleanup } from "./cleanup.js";
-import type { Departures } from "./departures.js";
 
 /** [lld]
  * One private plan for this selected body. Keep the verified work, its scope
@@ -16,33 +15,8 @@ import type { Departures } from "./departures.js";
  * Retain no operations, proof arena, borrowed selection or projected result.
  */
 export class CleanupPlan {
-    /** [lld] Reject a dangling key, cycle, lost duty, unmatched install or incompatible successor before publication. */
-    readonly valid: boolean;
-
-    /** [lld]
-     * Reserve an entry per departure and crossed scope. Cut each route at
-     * ScopeExit.first and after. Include replacement, shortening and close work
-     * before the first crossing even when there is no crossing. A replacement
-     * gets a separate general plan and entry, independent of the enclosing
-     * lexical exit and the destination owner's exit. The entry owns a single
-     * installation. Both the successful and failed old end lead to it before
-     * any handler can observe the destination.
-     *
-     * Emit changes exactly once at event completion, transfer, entry or action.
-     * Sample entry guards before changes. Test each unless against its group's
-     * pre-change state. Clear the consumed duty before calling an end. Skipping
-     * an end skips its own changes. End live parts in the checked order, a
-     * shortened interval descending after publishing the new length, and an
-     * unaccepted offer in its own frame. End displaced payloads at their
-     * verified boundary, preserving an enclosing transfer on a locally caught
-     * failure. A later escaping failure replaces the pending error.
-     *
-     * Bind equal suffixes once within the scope. Require equal live parts,
-     * ownership, sites, snapshots, changes, normal and failed successors and
-     * surviving context. Keep distinct incoming reasons and payloads as data.
-     * Prove Ordered while binding the work and again after projection, using the same rule.
-     */
-    constructor(exits: Departures, bindingCount: uint32) {
+    /** [lld] Take the checked unfiltered duties, including guard dependencies, without retaining Departures. */
+    constructor(all: owned<Cleanup>, bindingCount: uint32) {
         design();
     }
 

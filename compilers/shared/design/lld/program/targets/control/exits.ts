@@ -11,12 +11,12 @@ import { type uint32 } from "../../../platform/core.js";
 import { type List } from "../../../platform/list.js";
 import { type TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
-import type { Selection } from "../selection/selection.js";
+import type { Facts } from "../selection/facts.js";
 
 export type Retained = TypeId | PlaceId | RemainingPartsId | ActionId;
 
 export class Actions {
-    constructor(program: Program, code: Verified, kept: List<Retained>, selected: Selection | null) {
+    constructor(program: Program, code: Verified, kept: List<Retained>, selected: Facts | null) {
         design();
     }
 
