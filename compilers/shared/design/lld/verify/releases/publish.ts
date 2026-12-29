@@ -34,6 +34,8 @@ export class Publication {
     }
 
     /** [lld]
+     * Record the guard use for every transfer sharing an end, including
+     * those that reuse its previously allocated action.
      * Bind the fieldless receiver that the root statement opens at body entry.
      * For each completed direct receiver write take the proof from its own
      * settled point. Preserve the conditional case under that same start when

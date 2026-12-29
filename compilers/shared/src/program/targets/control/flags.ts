@@ -130,7 +130,7 @@ export class Flags {
             const id = new Id<FlagChange>(i);
             const change = code.change(id);
             const at = change.at;
-            if (!is<Id<Start>>(at) || !actions.reads(change.flag.position)) {
+            if (!is<Id<Start>>(at) || !code.observed(id) || !actions.reads(change.flag.position)) {
                 continue;
             }
             if ((change.unless !== null) === guarded) {
@@ -143,7 +143,7 @@ export class Flags {
             for (let j: uint32 = 0; j < run.count; j += 1) {
                 const id = code.at(run, j);
                 const change = code.change(id);
-                if (!actions.reads(change.flag.position)) {
+                if (!code.observed(id) || !actions.reads(change.flag.position)) {
                     continue;
                 }
                 if ((change.unless !== null) === guarded) {
