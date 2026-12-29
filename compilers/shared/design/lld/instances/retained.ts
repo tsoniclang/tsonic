@@ -3,7 +3,8 @@
  * Excludes: Answering a test, traversing syntax, proving a path or closing a type
  *
  * Read each old Link once with Kept. Bind each choice directly to its tested Child.decision on the evaluating
- * child. Distinguish each key and guard by its point, even with a shared subject. Walk the named
+ * child. A conditional Store owns its own decision on the statement. Visit the selected place unconditionally
+ * and its replacement only on a possible write. Distinguish each key and guard by its point, even with a shared subject. Walk the named
  * children from the root with a work list. Loop references, declaration backlinks and use points are references,
  * never extra visits. Retain the root sequence, required empty blocks and operands with no operations. Skip a
  * discarded subtree before collecting any of its constants, types, closures or layout requirements.
@@ -112,7 +113,7 @@ export class Retained {
         design();
     }
 
-    /** [lld] Lookup by the exact decision point. Null leaves the dynamic choice in the structure. */
+    /** [lld] Lookup by the exact expression or statement decision point. Null leaves the dynamic choice intact. */
     choice(test: Point): boolean | null {
         design();
     }
