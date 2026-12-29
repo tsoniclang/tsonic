@@ -27,8 +27,12 @@ import { type Location, type Use, BoundCheck } from "@program/targets/control/ev
 
 export function selectPlace(frame: mut<Frame>, source: Source, place: Location, root: uint32): uint32 {
     let value = root;
+    const origin = place.root;
+    let owner = is<BindingRef>(origin) ? source.body.binding(origin).type : source.program.constant(origin).type;
     for (let i: uint32 = 0; i < rowCount(place.path); i += 1) {
-        value = projection(frame, source, rowAt(place.path, i), value);
+        const part = rowAt(place.path, i);
+        value = projection(frame, source, part, value, owner);
+        owner = part.type;
     }
     return value;
 }

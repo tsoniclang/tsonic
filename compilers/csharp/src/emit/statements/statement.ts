@@ -1,3 +1,4 @@
+import { protectedValue } from "../expressions/calls.js";
 import { discard } from "../frame/frame.js";
 import { kindNever, kindVoid } from "@types/domains/domains";
 import { emitOffer } from "../suspension/close.js";
@@ -427,8 +428,9 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
         return;
     }
     const value = operation(frame, node.operation, left, right);
-    completeAt(frame, source, node.compute);
-    replaceValue(frame, source, node, target, value);
+    const checked = protectedValue(frame, source, eventAt(source.body, node.compute), value, "");
+    const result = finishValue(frame, source, node.compute, checked, "");
+    replaceValue(frame, source, node, target, result);
     frame.type = previous;
 }
 

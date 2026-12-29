@@ -12,6 +12,7 @@ import {
     impossibleSignal,
     nativeSignal,
     writtenSignal,
+    signalCompleted,
     signalYes,
     signalNo,
 } from "@program/targets/control/bodies";
@@ -76,6 +77,15 @@ export function decisionAt(frame: mut<Frame>, source: Source, point: Point | nul
         const event = eventAt(source.body, point);
         nativeAt(frame, source, event, signalYes);
         nativeAt(frame, source, event, signalNo);
+        if (event.reachable) {
+            const groups = source.cleanup.nativeGroups(event);
+            for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+                const group = rowAt(groups, i);
+                if (is<Impossible>(event.at(group.representative).completed)) {
+                    frame.emission.handle(event, group, signalCompleted, impossibleSignal);
+                }
+            }
+        }
     }
 }
 

@@ -93,7 +93,7 @@ export function adapter(api) {
             if (type.instance === "driver" && type.source === "executor.ts" && type.name === "Executor") {
                 api.supplySourceClass(options, type.id, "CaseExecutor");
             } else if (called && type.instance === "app" && type.source === "native.ts" && type.name === "Cell") {
-                api.supplySourceClass(options, type.id, "CaseProvider.Cell");
+                api.supplySourceClass(options, type.id, "Tsonic.Generated.CaseProvider.Cell");
             }
         }
         for (const site of api.externals(program)) {

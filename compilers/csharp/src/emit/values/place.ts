@@ -1,3 +1,5 @@
+import { fieldStorage } from "../types/struct.js";
+import { fieldAt } from "../../layout/class.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { elementOf } from "./array.js";
 import { FieldPath, SavedIndex, ArmPath } from "@program/targets/control/events";
@@ -13,10 +15,16 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import type { Component } from "@program/targets/control/events";
 
-export function projection(frame: mut<Frame>, source: Source, part: Component, receiver: uint32): uint32 {
+export function projection(
+    frame: mut<Frame>,
+    source: Source,
+    part: Component,
+    receiver: uint32,
+    owner: TypeId,
+): uint32 {
     if (is<FieldPath>(part)) {
         const field = part.index;
-        const target = armType(source.layout.shapes, part.type);
+        const target = fieldStorage(source.layout, fieldAt(source.program, owner, field));
         frame.type = target;
         return fieldOf(frame, receiver, field);
     }

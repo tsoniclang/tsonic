@@ -7,7 +7,7 @@ import { completeAt, completedAt } from "../cleanup/entries.js";
 import { Id } from "@base/identity/id";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import { MachineTarget, ReplaceValue } from "@core/operations/machine";
-import { Host, type Target } from "@program/targets/control/bodies";
+import { Host, type Target, Callable, signalFailed } from "@program/targets/control/bodies";
 import { storedInput } from "../../layout/loan.js";
 import { listHome } from "../frame/bindings.js";
 import { fieldOf, armOf, sharedField } from "../values/place.js";
@@ -34,7 +34,7 @@ import { location, measured } from "./places.js";
 import { CopyValue, BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
 import { Field, FieldGroup, Initializer, AppendRange, SharedField, Element, ArmValue } from "@core/bodies/expressions";
 import { mark } from "../frame/frame.js";
-import { eventAt, decisionAt } from "../frame/events.js";
+import { eventAt, decisionAt, nativeAt } from "../frame/events.js";
 import { constantOperand, zeroArray } from "../values/constant.js";
 import { binaryNumber, unaryNumber, conversion } from "../values/number.js";
 import { unionRead, test, widenValue, deliverValue, coalesce } from "../values/union.js";
@@ -291,6 +291,8 @@ export function writeProjection(
                 ? measured(frame, source, check.length, receiver)
                 : extentOf(frame, receiver);
             checkBound(frame, source, event, index, length);
+        } else {
+            nativeAt(frame, source, event, signalFailed);
         }
         return elementOf(frame, receiver, index, false, writable);
     }
@@ -316,7 +318,9 @@ export function writeCast(frame: mut<Frame>, source: Source, id: ExpressionRef, 
         !armType(source.layout.shapes, source.body.expression(node.value.expression).type).view;
     const value = loan ? writeStoredLoan(frame, source, node.value) : writeUse(frame, source, node.value);
     if (node.numeric !== null) {
-        return conversion(frame, source, node, value);
+        const converted = conversion(frame, source, node, value);
+        const checked = protectedValue(frame, source, eventAt(source.body, node.value.handoff), converted, "");
+        return finishValue(frame, source, node.value.handoff, checked, "");
     }
     if (node.delivery !== null) {
         return view(frame, source, node, value);
@@ -750,11 +754,28 @@ export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use,
     if (use.mode.owned()) {
         return writeInto(frame, source, use, type);
     }
-    if (is<Id<InstanceKey> | Id<ClosureKey>>(target)) {
+    const callee: borrow<Use | null> = node.callee;
+    let direct = false;
+    if (callee !== null) {
+        const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(
+            callee.expression,
+        ).kind;
+        if (is<Read>(kind) && is<BindingRef>(kind.root)) {
+            direct = source.body.binding(kind.root).storage.directCallOnly;
+        }
+    }
+    const formalTarget = is<Callable>(target)
+        ? direct
+            ? target.known
+            : null
+        : is<Id<InstanceKey> | Id<ClosureKey>>(target)
+          ? target
+          : null;
+    if (is<Id<InstanceKey> | Id<ClosureKey>>(formalTarget)) {
         const selection: borrow<Selection> = source.layout.shapes.selected;
-        const number = is<Id<InstanceKey>>(target)
-            ? selection.facts.bodies.instance(target)
-            : selection.facts.bodies.closure(target);
+        const number = is<Id<InstanceKey>>(formalTarget)
+            ? selection.facts.bodies.instance(formalTarget)
+            : selection.facts.bodies.closure(formalTarget);
         const body = selection.body(number, new Host());
         const id = rowAt(body.signature.parameters, index);
         const input = body.binding(id);

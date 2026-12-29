@@ -15,7 +15,7 @@ const profile = out =>
 // Share only identical runtime closures. Each case has a child namespace.
 // Rewrite generated declarations and qualifications, never source literals.
 function scoped(text, space, local = space, sites = false) {
-    const scopes = /"(?:[^"\\]|\\.)*"|(?:namespace |global::)Tsonic\.(Runtime|Generated)\b/g;
+    const scopes = /"(?:[^"\\]|\\.)*"|(?:namespace |global::)@?Tsonic\.@?(Runtime|Generated)\b/g;
     return text.replace(scopes, (token, kind, position) => {
         if (!kind) {
             return token;
