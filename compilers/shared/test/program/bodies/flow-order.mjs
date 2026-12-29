@@ -102,7 +102,7 @@ export async function compareWaitingReturns(api) {
         return first.yes !== null && first.no !== null;
     });
     assert.ok(decision);
-    const shared = [{ representative: 0, indices: [0, 1, 2] }];
+    const shared = [{ point: start.point, representative: 0, indices: [0, 1, 2] }];
     assert.deepEqual(api.nativeGroups(cleanup, start), shared);
     // A return keeps the result while a throw keeps the pending error.
     // The old job has moved and the fresh one is present on all three paths.
@@ -110,12 +110,12 @@ export async function compareWaitingReturns(api) {
     assert.deepEqual(body.signature.parameters.map(conditional), [false, false, true, true, false, false]);
     const payloads = shared[0].indices.map(i => api.eventAt(start, i).context.waiting[0].pending.payload);
     assert.deepEqual(payloads.map(conditional), [true, true, true]);
-    assert.deepEqual(api.nativeGroups(cleanup, decision), shared);
+    assert.deepEqual(api.nativeGroups(cleanup, decision), [{ ...shared[0], point: decision.point }]);
     assert.equal(finish.resumesWaiting, true);
     const endings = api.nativeGroups(cleanup, finish);
     assert.deepEqual(
         endings,
-        [0, 1, 2].map(i => ({ representative: i, indices: [i] })),
+        [0, 1, 2].map(i => ({ point: finish.point, representative: i, indices: [i] })),
     );
     // A changed destination still distinguishes equal projected entry work.
     const changed = structuredClone(decision);
