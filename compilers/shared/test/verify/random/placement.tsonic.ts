@@ -497,7 +497,7 @@ function suffix(facts: mut<Facts>, owner: PlaceId, backing: PlaceId): ActionId {
     const finish = facts.releases.add(new Release(owner, typeAt(0), always, false));
     const end = facts.actions.add(new Action(scope, new RunEnd(finish), null, none, flags));
     const choice = facts.actions.add(new Action(scope, new Select(flag, null, null), end, none, flags));
-    const details = new SupportDetails(null, new Run<Step, VerifiedPool>(0, 0), false);
+    const details = new SupportDetails(null, new Run<Step, VerifiedPool>(0, 0), false, false);
     const support = facts.supports.add(new Support(owner, backing, mutablePassing, details, null));
     const access = new UseDetails(
         new None(),
