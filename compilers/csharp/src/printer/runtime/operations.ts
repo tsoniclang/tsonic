@@ -1,12 +1,3 @@
-import {
-    roleMemoryArray,
-    roleMemoryList,
-    roleTaskSuspend,
-    roleTaskUncaught,
-    roleTargetLinux,
-    roleFailureClaim,
-    roleFailureHost,
-} from "@source/facts";
 import type { Adapter } from "../../tree/binding.js";
 import { printPointer } from "../pointer.js";
 import { typeName } from "../types.js";
@@ -45,26 +36,25 @@ function hostFailure(lines: mut<string[]>, row: Adapter): void {
 }
 
 function body(lines: mut<string[]>, row: Adapter): void {
-    const role = row.role;
-    if (roleMemoryList.same(role) || roleMemoryArray.same(role)) {
+    if (row.operation === "ListCreate" || row.operation === "ArrayCreate") {
         const extent = row.result.extent;
-        if (roleMemoryArray.same(role) && extent === null) {
+        if (row.operation === "ArrayCreate" && extent === null) {
             throw new Error("Missing closed array extent");
         }
         const size = extent === null ? "a0" : `${extent}U`;
         lines.push(`        return ${row.result.type.keyword}.Create(${size});`);
-    } else if (roleFailureHost.same(role)) {
+    } else if (row.operation === "HostFault") {
         hostFailure(lines, row);
-    } else if (roleFailureClaim.same(role)) {
+    } else if (row.operation === "ClaimFault") {
         lines.push("        ref bool offered = ref a0.Exception.Offered;");
         lines.push("        if (offered) { return false; }");
         lines.push("        offered = true;");
         lines.push("        return true;");
-    } else if (roleTaskSuspend.same(role)) {
+    } else if (row.operation === "Suspend") {
         suspend(lines, row);
-    } else if (roleTaskUncaught.same(role)) {
+    } else if (row.operation === "Report") {
         lines.push("        global::Tsonic.Runtime.Loop.Current.Report(a0.Exception);");
-    } else if (roleTargetLinux.same(role)) {
+    } else if (row.operation === "IsLinux") {
         lines.push("        return global::System.OperatingSystem.IsLinux();");
     } else {
         printPointer(lines, row);

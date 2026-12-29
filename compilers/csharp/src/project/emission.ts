@@ -48,6 +48,7 @@ export class Exported implements ImplicitlyCopyable {
     readonly name: string;
     readonly method: string;
     readonly owner: string;
+    readonly executor: string;
     readonly waits: boolean;
     readonly fails: boolean;
     constructor(item: Publication, owner: string) {
@@ -56,6 +57,7 @@ export class Exported implements ImplicitlyCopyable {
         this.name = item.method;
         this.method = item.native;
         this.owner = owner;
+        this.executor = item.executor;
         this.waits = item.waits;
         this.fails = item.fails;
     }
@@ -64,7 +66,6 @@ export class Exported implements ImplicitlyCopyable {
 export class CSharpProject {
     readonly bindings: Link[];
     adapters: Adapter[];
-    host: string | null;
     types: PublicType[];
     exports: Exported[];
     files: CSharpFile[];
@@ -72,7 +73,6 @@ export class CSharpProject {
     constructor(runtime: owned<string[]>, bindings: owned<Link[]>) {
         this.bindings = move(bindings);
         this.types = [];
-        this.host = null;
         this.adapters = [];
         this.exports = [];
         this.files = [];
@@ -128,7 +128,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (missing !== null) {
         return refused(missing);
     }
-    const inputs = executorInputs(program, selected, layout, tree);
+    const inputs = executorInputs(program, selected, layout, tree, exports);
     if (inputs !== null) {
         return refused(inputs);
     }
@@ -149,9 +149,6 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     used.include(tree, types);
     if (selection.main !== null && selected.failures.body(selection.main)) {
         used.faults = true;
-    }
-    if (layout.hosted.len() !== 0) {
-        used.tasks = true;
     }
     if (layout.widths.contains(0)) {
         used.collections = true;
@@ -190,8 +187,8 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     writeParts(program, options, project, parts);
     writeTypes(project, layout, types, used.pointerIdentity);
     if (selection.main === null && !options.internalOnly) {
-        const api = library(symbols, space, exports, layout.hosted, new Notices(tree, types));
-        publish(project, space, exports, layout.hosted, api);
+        const api = library(symbols, space, exports, new Notices(tree, types));
+        publish(project, space, exports, api);
     }
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
@@ -205,7 +202,7 @@ function writeTypes(project: mut<CSharpProject>, layout: Layout, types: Struct[]
     if (!layout.rawAddress && types.len() === 0 && layout.widths.len() === 0) {
         return;
     }
-    const source = printTypes(types, layout.widths, layout.rawAddress, layout.shapes.table.addressed, compare);
+    const source = printTypes(types, layout.widths, layout.rawAddress, layout.shapes.table.addressed.origin, compare);
     const header = programScope(project.runtime.len() !== 0);
     project.files.push(new CSharpFile("generated/Types0.cs", header + source));
 }
@@ -240,18 +237,7 @@ function bridges(project: mut<CSharpProject>, symbols: Symbols, tree: Tree): voi
     }
 }
 
-function publish(
-    project: mut<CSharpProject>,
-    space: string,
-    exports: Publication[],
-    hosted: Set<uint32>,
-    api: string,
-): void {
-    if (hosted.len() !== 0) {
-        project.host = space + ".Host";
-        project.runtime.push("async/Host.cs");
-        project.runtime.push("async/Publication.cs");
-    }
+function publish(project: mut<CSharpProject>, space: string, exports: Publication[], api: string): void {
     let seen = new Set<string>();
     for (const item of exports) {
         for (const type of item.types) {

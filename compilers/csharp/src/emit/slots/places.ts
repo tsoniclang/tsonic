@@ -59,7 +59,7 @@ function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression):
     } else if (is<Binary | NumericCall>(value)) {
         read(last, index, value.left);
         read(last, index, value.right);
-    } else if (is<Cast | Negated | MachineUnit>(value)) {
+    } else if (is<Cast | Negated>(value)) {
         read(last, index, value.value);
     } else if (is<ArmTest | Widening>(value)) {
         read(last, index, value.source);
@@ -69,7 +69,7 @@ function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression):
         for (const capture of value.captures) {
             last.set(capture.source, index);
         }
-    } else if (is<Invoke | CollectionCall | TextCall>(value)) {
+    } else if (is<Invoke | CollectionCall | TextCall | MachineUnit>(value)) {
         if (is<CollectionCall>(value) && value.slot !== null) {
             last.set(value.slot, index);
         }

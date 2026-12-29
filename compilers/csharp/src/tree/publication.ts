@@ -14,6 +14,7 @@ export class Publication {
     readonly root: PublicRoot;
     readonly method: string;
     native: string;
+    executor: string;
     readonly owner: string;
     readonly id: uint32;
     readonly result: Transport;
@@ -30,6 +31,7 @@ export class Publication {
         this.root = root;
         this.method = method;
         this.native = method;
+        this.executor = "";
         this.owner = owner;
         this.id = id;
         this.result = result;

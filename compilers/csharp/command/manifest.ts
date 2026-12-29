@@ -16,7 +16,7 @@ export function manifestText(project: CSharpProject, refs: References, program: 
     let entries: string[] = [];
     for (const row of project.exports) {
         entries.push(
-            `{"instance":${quoted(row.instance)},"module":${quoted(row.module)},"name":${quoted(row.name)},"type":${quoted(row.owner)},"method":${quoted(row.method)},"waits":${row.waits},"fails":${row.fails}}`,
+            `{"instance":${quoted(row.instance)},"module":${quoted(row.module)},"name":${quoted(row.name)},"type":${quoted(row.owner)},"method":${quoted(row.method)},"executor":${row.executor.isEmpty() ? "null" : quoted(row.executor)},"waits":${row.waits},"fails":${row.fails}}`,
         );
     }
     let types: string[] = [];
@@ -53,13 +53,11 @@ export function manifestText(project: CSharpProject, refs: References, program: 
     if (sdk === null) {
         throw new Error("Missing SDK evaluation");
     }
-    const host = project.host;
     return `{
   "target": "csharp",
   "program": ${quoted(program)},
   "profile": ${quoted(targetFramework)},
   "start": ${entries.len() === 0 ? quoted("generated/Start.cs") : "null"},
-  "host": ${host === null ? "null" : quoted(host)},
   "types": ${listed(types)},
   "exports": ${listed(entries)},
   "framework": { "target": ${quoted(targetFramework)}, "sdk": ${quoted(sdkVersion)}, "referencePack": ${quoted(referenceVersion)} },

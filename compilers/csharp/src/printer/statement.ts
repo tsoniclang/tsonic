@@ -1,6 +1,6 @@
 import { retainedPlace } from "./loan.js";
 import type { Routine } from "../tree/routine.js";
-import { Aggregate, DefaultValue } from "../tree/expression.js";
+import { Aggregate, DefaultValue, MachineUnit } from "../tree/expression.js";
 import { type Symbols, typeName } from "./types.js";
 import { Invoke, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
 import {
@@ -42,7 +42,7 @@ import {
     type Statement,
     type Condition,
 } from "../tree/statement.js";
-import { expression, invocation, operand } from "./code.js";
+import { expression, invocation, operand, machine } from "./code.js";
 
 export function label(value: Label): string {
     return `L${value.number}_${value.part.suffix}`;
@@ -56,6 +56,13 @@ function collect(symbols: Symbols, call: string, enabled: boolean): string {
 
 function release(symbols: Symbols, value: ReleaseValue): string {
     const place = operand(symbols, value.place);
+    if (value.block) {
+        return place + ".Free();";
+    }
+    const retire = value.retire;
+    if (retire !== null) {
+        return collect(symbols, `${place}.Retire(M0.R${retire}.End);`, value.collect);
+    }
     const policy = value.policy;
     if (policy !== null) {
         return collect(symbols, `M0.R${policy}.End(ref ${place});`, value.collect);
@@ -408,9 +415,11 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
         const source: borrow<Expression> = value.value;
         const next = is<Invoke>(source)
             ? invocation(symbols, source, "loan")
-            : is<Reference>(source)
-              ? retainedPlace(symbols, source)
-              : `${symbols.support("Loan")}.Snapshot(${expression(symbols, source, site)})`;
+            : is<MachineUnit>(source)
+              ? machine(symbols, source, site, true)
+              : is<Reference>(source)
+                ? retainedPlace(symbols, source)
+                : `${symbols.support("Loan")}.Snapshot(${expression(symbols, source, site)})`;
         if (target.address) {
             return `${operand(symbols, target)} = ${next};`;
         }

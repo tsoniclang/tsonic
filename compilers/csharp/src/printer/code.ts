@@ -1,6 +1,6 @@
-import { ListAction } from "@core/operations/machine";
+import { withCaller } from "./runtime/executor.js";
 import { Indexed, listAction, sliceAction } from "./indexed.js";
-import { unitCall } from "./machine.js";
+import { machineCall } from "./machine.js";
 import { MachineUnit } from "../tree/expression.js";
 import { retainedPlace } from "./loan.js";
 import { type Symbols, typeName } from "./types.js";
@@ -194,9 +194,18 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
     return value.address && entry !== "loan" ? call + ".Value" : call;
 }
 
+export function machine(symbols: Symbols, value: MachineUnit, site: string, kept: boolean): string {
+    let args: string[] = [];
+    const field = kept && value.method.owner === "Interior" && value.method.name === "Value";
+    for (const arg of value.arguments) {
+        args.push(field && is<Reference>(arg) ? retainedPlace(symbols, arg) : operand(symbols, arg));
+    }
+    return machineCall(value, args, site, kept);
+}
+
 export function expression(symbols: Symbols, value: Expression, site: string): string {
     if (is<MachineUnit>(value)) {
-        return unitCall(value.target, operand(symbols, value.value), site);
+        return machine(symbols, value, site, false);
     }
     if (is<View>(value)) {
         const source = symbols.slots[value.source];
@@ -380,8 +389,6 @@ function runtimeExpression(symbols: Symbols, call: TextCall, site: string): stri
                     ? `${symbols.support("Text")}.Part.Brain((${text}).Bits)`
                     : `${symbols.support("Text")}.Part.Of(${text})`,
             );
-        } else if (i === 0 && call.byRef) {
-            parts.push("ref " + text);
         } else {
             parts.push(text);
         }
@@ -530,7 +537,21 @@ function collection(symbols: Symbols, value: CollectionCall, site: string): stri
         for (const input of inputs) {
             args.push(input);
         }
-        if (is<ListAction>(op)) {
+        if (op.name !== "ReadPart" && op.name !== "Part") {
+            const id = op.clone;
+            if (id !== null) {
+                const name = symbols.method(id);
+                const caller = symbols.executor.methods.contains(id);
+                const member = symbols.members.contains(id);
+                if (member || caller) {
+                    const prefix = caller ? "" : "static ";
+                    const target = member ? "seed." : "M0.";
+                    const args = withCaller(caller, member ? "" : "in seed");
+                    layout.clone = `${prefix}(in ${value.cloneInput} seed) => ${target}${name}(${args})`;
+                } else {
+                    layout.clone = "M0." + name;
+                }
+            }
             return listAction(op, layout, args, site);
         }
         return sliceAction(op, layout, args, site);

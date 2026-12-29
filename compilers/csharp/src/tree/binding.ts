@@ -1,4 +1,3 @@
-import type { RuntimeRole } from "@source/facts";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Type } from "./type.js";
 
@@ -73,7 +72,7 @@ export class DelegateCall {
 }
 
 export class Adapter {
-    role: RuntimeRole | null;
+    operation: string;
     executor: string;
     impossible: boolean;
     products: Transport[][];
@@ -108,7 +107,7 @@ export class Adapter {
         this.packCount = 0;
         this.outputs = [];
         this.impossible = false;
-        this.role = null;
+        this.operation = "";
         this.executor = "";
         this.products = [];
         this.delegates = [];

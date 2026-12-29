@@ -1,15 +1,11 @@
-import {
-    MachineTarget,
-    ErrorAction,
-    ListAction,
-    SliceAction,
-    ReplaceValue,
-    ScalarUnit,
-} from "@core/operations/machine";
+import { MachineTarget, ListAction, SliceAction } from "@core/operations/machine";
 import type { Shapes } from "../../layout/size.js";
 import { loan, lend, carried } from "../../layout/loan.js";
 import { listCall } from "./list.js";
-import { storage } from "../../layout/shape.js";
+import { machineMethod } from "../../selection/machine.js";
+import { rolePointer } from "@source/facts";
+import { kindBoolean } from "@types/domains/domains";
+import { carrierValue, storage } from "../../layout/shape.js";
 import { Id } from "@base/identity/id";
 import type { Body } from "@core/bodies/body";
 import type { Routine } from "../../tree/routine.js";
@@ -22,7 +18,7 @@ import { SlotTarget, ValueTarget, type Target, type Call } from "@core/operation
 import type { InstanceKey, ExternalKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import { mode } from "../slots/variable.js";
-import { Reference, Invoke, MachineUnit, TextCall } from "../../tree/expression.js";
+import { Reference, Invoke, MachineUnit } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { argumentValue, whole } from "../slots/operand.js";
 
@@ -31,8 +27,9 @@ export function call(
     rows: Body,
     operation: Call,
     target: Target,
-    routine: Routine,
+    routine: mut<Routine>,
     choices: Alternatives,
+    test: boolean,
 ): Assign | null {
     const program: borrow<Program> = shapes.program;
     if (is<MachineTarget>(target)) {
@@ -40,15 +37,7 @@ export function call(
         if (is<ListAction | SliceAction>(op)) {
             return listCall(shapes, rows, operation, op);
         }
-        if (is<ReplaceValue>(op)) {
-            return exchange(shapes, rows, operation, routine);
-        }
-        const result = operation.result;
-        if (result === null || !is<ScalarUnit | ErrorAction>(op)) {
-            return null;
-        }
-        const input = whole(shapes, rows.taken(rows.at(operation.inputs, 0)));
-        return input === null ? null : new Assign(result.position, new MachineUnit(target, move(input)));
+        return instruction(shapes, rows, operation, target, routine, test);
     }
     if (is<ValueTarget>(target)) {
         return valueCall(shapes, rows, operation, target, choices);
@@ -81,6 +70,59 @@ export function call(
     }
     const signature = program.instance(target).signature;
     return invokeCall(shapes, rows, operation, signature, new Invoke(target.position));
+}
+
+function instruction(
+    shapes: Shapes,
+    rows: Body,
+    operation: Call,
+    target: MachineTarget,
+    routine: mut<Routine>,
+    test: boolean,
+): Assign | null {
+    const method = machineMethod(target.operation);
+    const program: borrow<Program> = shapes.program;
+    const carrier = program.types.carrier(target.type);
+    const owner = carrier === null ? null : carrierValue(shapes, carrier);
+    if (carrier !== null && owner === null) {
+        return null;
+    }
+    let code = new MachineUnit(method, owner === null ? "" : owner.keyword, owner === null ? "" : owner.viewItem, test);
+    if (carrier !== null) {
+        const element = carrier.element;
+        if (method.owner === "Word") {
+            const layout = program.classLayout(element);
+            code.booleanWord = program.types.kind(element).same(kindBoolean);
+            code.pointerWord = layout !== null && rolePointer.same(layout.form.runtime);
+        }
+        if (method.name === "End" && (shapes.selected.hasDuty(element) || storage(shapes, element))) {
+            code.release = element.position;
+            routine.endPolicies.push(element.position);
+        }
+    }
+    for (let i: uint32 = 0; i < operation.inputs.count; i += 1) {
+        let value = whole(shapes, rows.taken(rows.at(operation.inputs, i)));
+        if (value === null) {
+            return null;
+        }
+        const consumes =
+            (method.name === "Put" && i === 2) || (method.owner === "Interior" && method.name === "Create" && i === 0);
+        if (consumes && carrier !== null && is<Reference>(value) && storage(shapes, carrier.element)) {
+            value.take = true;
+        }
+        if (method.owner === "Place" && i === 1 && is<Reference>(value) && storage(shapes, target.type)) {
+            value.take = true;
+        }
+        code.arguments.push(move(value));
+    }
+    const result = operation.result;
+    let assign = new Assign(result === null ? null : result.position, move(code));
+    if (result !== null) {
+        const slot = rows.slot(result);
+        assign.bind = !slot.content.owned() && !carried(program, slot.type, slot.content.read());
+        assign.install = slot.content.owned() && storage(shapes, slot.type);
+    }
+    return move(assign);
 }
 
 function invokeCall(
@@ -125,29 +167,5 @@ function invokeCall(
     let assign = new Assign(result === null ? null : result.position, move(invoke));
     assign.bind = bind;
     assign.install = signature.content.owned() && storage(shapes, signature.result);
-    return move(assign);
-}
-
-function exchange(shapes: Shapes, rows: Body, call: Call, routine: Routine): Assign | null {
-    const result = call.result;
-    if (result === null || call.inputs.count !== 2) {
-        return null;
-    }
-    const destination = whole(shapes, rows.taken(rows.at(call.inputs, 0)));
-    let next = whole(shapes, rows.taken(rows.at(call.inputs, 1)));
-    if (!is<Reference>(destination) || next === null) {
-        return null;
-    }
-    const managed = routine.slots[result.position].type.storage();
-    if (managed && is<Reference>(next)) {
-        next.take = true;
-    }
-    let value = new TextCall("Exchange");
-    value.owner = "Place";
-    value.byRef = true;
-    value.arguments.push(move(destination));
-    value.arguments.push(move(next));
-    let assign = new Assign(result.position, move(value));
-    assign.install = managed;
     return move(assign);
 }

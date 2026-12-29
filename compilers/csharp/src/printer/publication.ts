@@ -145,13 +145,28 @@ class Output {
     }
 }
 
-function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted: boolean, index: uint32): void {
+function method(symbols: Symbols, output: mut<Output>, row: Publication, index: uint32): void {
     let plan = new Arguments();
+    if (!row.executor.isEmpty()) {
+        let name = "__executor";
+        let names = new Set<string>();
+        for (const label of row.parameters) {
+            names.insert(label);
+        }
+        while (names.contains(name)) {
+            name += "_";
+        }
+        plan.publicInputs.push(row.executor + " " + name);
+        plan.forward.push(name);
+        plan.inputs.push(row.executor + " __executor");
+        plan.args.push("__executor");
+    }
+    const offset = plan.publicInputs.len();
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {
         plan.add(row.inputs[i], row.waits && !row.inlineTask, row.parameters[i]);
         const marker = output.notices.parameters.get(`${row.id}/${i}`);
         if (marker !== null) {
-            plan.publicInputs[i] = marker + plan.publicInputs[i];
+            plan.publicInputs[offset + i] = marker + plan.publicInputs[offset + i];
         }
     }
     const prefix = plan.waits ? "async " : "";
@@ -162,9 +177,6 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted:
     );
     output.calls.push(`    internal static ${prefix}${result} ${target}(${plan.inputs.join(", ")})`);
     output.calls.push("    {");
-    if (hosted) {
-        output.calls.push("        global::Tsonic.Runtime.Loop.Current.CheckContext();");
-    }
     for (const lease of plan.leases) {
         output.calls.push(lease);
     }
@@ -221,21 +233,8 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted:
     output.calls.push("    }");
 }
 
-export function library(
-    symbols: Symbols,
-    namespaceName: string,
-    rows: Publication[],
-    hosted: Set<uint32>,
-    notices: Notices,
-): string {
+export function library(symbols: Symbols, namespaceName: string, rows: Publication[], notices: Notices): string {
     let output = new Output(namespaceName, symbols.runtime, notices);
-    if (hosted.len() !== 0) {
-        output.api.push("public static class Host {");
-        output.api.push(
-            `    public static void Run(global::System.Func<${tasks}> entry) => global::Tsonic.Runtime.Host.Run(entry);`,
-        );
-        output.api.push("}");
-    }
     let handles = new Set<uint32>();
     for (const row of rows) {
         handle(output.api, handles, row.result, notices);
@@ -259,7 +258,7 @@ export function library(
             if (notice !== null && !notice.isEmpty()) {
                 output.api.push("    " + notice);
             }
-            method(symbols, output, item, hosted.contains(item.id), i);
+            method(symbols, output, item, i);
         }
         output.api.push("}");
     }

@@ -6,6 +6,7 @@ import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
 import type { Refusal } from "@program/targets/refusal";
 import type { Layout } from "../../layout/layout.js";
+import type { Publication } from "../../tree/publication.js";
 import type { Tree } from "../../tree/tree.js";
 import { internal } from "../diagnostic.js";
 
@@ -14,6 +15,7 @@ export function executorInputs(
     selected: Selection,
     layout: mut<Layout>,
     tree: mut<Tree>,
+    exports: mut<Publication[]>,
 ): Refusal | null {
     const id = selected.driver.executor;
     if (id === null) {
@@ -22,6 +24,11 @@ export function executorInputs(
     const type = layout.select(program, id);
     if (type === null) {
         return internal("selected executor type", null);
+    }
+    for (let i: uint32 = 0; i < exports.len(); i += 1) {
+        if (selected.needsExecutor(exports[i].id)) {
+            exports[i].executor = type.keyword;
+        }
     }
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         if (selected.needsExecutor(tree.methods[i].method)) {

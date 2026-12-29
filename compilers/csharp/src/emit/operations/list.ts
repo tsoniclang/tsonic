@@ -1,4 +1,5 @@
 import type { Shapes } from "../../layout/size.js";
+import { indexedMethod } from "../../selection/machine.js";
 import { loan } from "../../layout/loan.js";
 import { optionalTags } from "../values/union.js";
 import { Id } from "@base/identity/id";
@@ -43,7 +44,7 @@ export function listCall(shapes: Shapes, rows: Body, row: Call, op: ListAction |
     }
     if (
         type.policy !== null &&
-        (is<Resize>(action) || (action !== null && listAppend.same(action))) &&
+        ((is<Resize>(action) && action.clone === null) || (action !== null && listAppend.same(action))) &&
         movableOnly(shapes, program.types.argument(rows.slot(source).type, 0))
     ) {
         return null;
@@ -69,16 +70,21 @@ export function listCall(shapes: Shapes, rows: Body, row: Call, op: ListAction |
     const seed = is<Resize>(action) ? rows.taken(rows.at(row.inputs, 2)) : null;
     const borrowed =
         seed !== null && is<Id<Slot>>(seed) && loan(program, rows.slot(seed).type, rows.slot(seed).content.read());
-    let call = new CollectionCall(source.position, "", borrowed ? "ResizeOwned" : discarded ? "DiscardAt" : "");
-    if (!borrowed && !discarded) {
-        call.indexed = op;
+    const clone = is<Resize>(action) ? action.clone : null;
+    const temporary = borrowed && clone === null;
+    let call = new CollectionCall(source.position, "", temporary ? "ResizeOwned" : discarded ? "DiscardAt" : "");
+    if (!temporary && !discarded) {
+        call.indexed = indexedMethod(op);
+    }
+    if (clone !== null) {
+        call.cloneInput = type.viewItem;
     }
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
         let value = whole(shapes, rows.taken(rows.at(row.inputs, i)));
         if (value === null) {
             return null;
         }
-        if (borrowed && i === 2 && is<Reference>(value)) {
+        if (temporary && i === 2 && is<Reference>(value)) {
             value.materialize = program.types.argument(rows.slot(source).type, 0).position;
         }
         const takes =

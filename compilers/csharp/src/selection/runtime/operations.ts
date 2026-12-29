@@ -48,28 +48,47 @@ function resume(program: Program, layout: mut<Layout>, register: TypeId, row: mu
     return true;
 }
 
-function pointer(role: RuntimeRole): boolean {
-    return (
-        rolePointerAddress.same(role) ||
-        rolePointerCopyPrefix.same(role) ||
-        rolePointerOffset.same(role) ||
-        rolePointerRead.same(role) ||
-        rolePointerWrite.same(role) ||
-        rolePointerCast.same(role)
-    );
-}
-
-function supports(role: RuntimeRole): boolean {
-    return (
-        roleMemoryList.same(role) ||
-        roleMemoryArray.same(role) ||
-        roleFailureClaim.same(role) ||
-        roleFailureHost.same(role) ||
-        roleTaskSuspend.same(role) ||
-        roleTaskUncaught.same(role) ||
-        roleTargetLinux.same(role) ||
-        pointer(role)
-    );
+function runtimeMethod(role: RuntimeRole): string | null {
+    if (roleMemoryArray.same(role)) {
+        return "ArrayCreate";
+    }
+    if (roleMemoryList.same(role)) {
+        return "ListCreate";
+    }
+    if (roleFailureHost.same(role)) {
+        return "HostFault";
+    }
+    if (roleFailureClaim.same(role)) {
+        return "ClaimFault";
+    }
+    if (roleTaskSuspend.same(role)) {
+        return "Suspend";
+    }
+    if (roleTaskUncaught.same(role)) {
+        return "Report";
+    }
+    if (roleTargetLinux.same(role)) {
+        return "IsLinux";
+    }
+    if (rolePointerAddress.same(role)) {
+        return "Pin";
+    }
+    if (rolePointerCopyPrefix.same(role)) {
+        return "CopyPrefix";
+    }
+    if (rolePointerCast.same(role)) {
+        return "CastAddress";
+    }
+    if (rolePointerRead.same(role)) {
+        return "Load";
+    }
+    if (rolePointerWrite.same(role)) {
+        return "Store";
+    }
+    if (rolePointerOffset.same(role)) {
+        return "Offset";
+    }
+    return null;
 }
 
 // The shared checker proves the signature and effects. Select only the
@@ -77,7 +96,11 @@ function supports(role: RuntimeRole): boolean {
 export function runtimeAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32): Adapter | null {
     const effects = row.rules.effects;
     const key = effects.runtime;
-    if (key === null || !supports(key)) {
+    if (key === null) {
+        return null;
+    }
+    const method = runtimeMethod(key);
+    if (method === null) {
         return null;
     }
     const signature = row.signature;
@@ -95,9 +118,15 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         result.extent = size;
     }
     let adapter = new Adapter(id, key.key, result, effects.mayFail, effects.executionMayFail);
-    adapter.role = key;
+    adapter.operation = method;
     adapter.access = "runtime";
-    if (pointer(key)) {
+    const pointer =
+        rolePointerAddress.same(key) ||
+        rolePointerCopyPrefix.same(key) ||
+        rolePointerOffset.same(key) ||
+        rolePointerRead.same(key) ||
+        rolePointerWrite.same(key);
+    if (pointer || rolePointerCast.same(key)) {
         adapter.pointerOrigin = layout.shapes.table.addressed.origin;
     }
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
@@ -123,8 +152,10 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         }
         adapter.inputs.push(slot);
     }
-    if (pointer(key) && !rolePointerCast.same(key)) {
-        const address = program.input(program.at(signature.inputs, 0)).type;
+    if (pointer) {
+        const address = rolePointerAddress.same(key)
+            ? signature.result
+            : program.input(program.at(signature.inputs, 0)).type;
         adapter.values.push(program.types.argument(address, 0).position);
     }
     if (roleFailureHost.same(key)) {

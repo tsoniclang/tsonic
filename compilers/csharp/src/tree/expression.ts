@@ -1,4 +1,4 @@
-import type { MachineTarget, ListAction, SliceAction } from "@core/operations/machine";
+import type { MachineMethod, IndexedMethod } from "./operator.js";
 import { NumericBits } from "@platform/bits";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { NumericMethod } from "./operator.js";
@@ -150,11 +150,24 @@ export class Allocate implements ImplicitlyCopyable {
 }
 
 export class MachineUnit {
-    readonly target: MachineTarget;
-    readonly value: Operand;
-    constructor(target: MachineTarget, value: owned<Operand>) {
-        this.target = target;
-        this.value = move(value);
+    readonly method: MachineMethod;
+    readonly owner: string;
+    readonly element: string;
+    readonly instrument: boolean;
+    booleanWord: boolean;
+    pointerWord: boolean;
+    release: uint32 | null;
+    arguments: Operand[];
+
+    constructor(method: MachineMethod, owner: string, element: string, instrument: boolean) {
+        this.method = method;
+        this.owner = owner;
+        this.element = element;
+        this.instrument = instrument;
+        this.booleanWord = false;
+        this.pointerWord = false;
+        this.release = null;
+        this.arguments = [];
     }
 }
 
@@ -244,7 +257,8 @@ export class Widening {
 }
 
 export class CollectionCall {
-    indexed: ListAction | SliceAction | null;
+    indexed: IndexedMethod | null;
+    cloneInput: string;
     view: string;
     readonly slot: uint32 | null;
     readonly owner: string;
@@ -252,6 +266,7 @@ export class CollectionCall {
     arguments: Operand[];
     constructor(slot: uint32 | null, owner: string, method: string) {
         this.indexed = null;
+        this.cloneInput = "";
         this.view = "";
         this.slot = slot;
         this.owner = owner;
@@ -287,14 +302,12 @@ export class TextLiteral implements ImplicitlyCopyable {
 
 export class TextCall {
     integerAt: uint32 | null;
-    byRef: boolean;
     owner: string;
     brain: boolean[];
     readonly method: string;
     arguments: Operand[];
     constructor(method: string) {
         this.integerAt = null;
-        this.byRef = false;
         this.owner = "global::Tsonic.Runtime.Text";
         this.brain = [];
         this.method = method;

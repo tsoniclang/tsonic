@@ -1,5 +1,4 @@
-import { roleTaskSuspend, roleTaskUncaught, roleFailureHost, roleFailureClaim } from "@source/facts";
-import { requireMachine } from "../selection/machine.js";
+import type { MachineMethod } from "../tree/operator.js";
 import type { Transport } from "../tree/binding.js";
 import {
     MachineUnit,
@@ -90,6 +89,15 @@ export class Runtime {
     }
 
     private type(this: mut<Runtime>, type: Type): void {
+        if (type.keyword.startsWith("global::Tsonic.Runtime.Block<")) {
+            this.blocks = true;
+        }
+        if (type.keyword.startsWith("global::Tsonic.Runtime.Interior<")) {
+            this.interiors = true;
+        }
+        if (type.keyword.startsWith("global::Tsonic.Runtime.Word<")) {
+            this.words = true;
+        }
         if (type.keyword === "global::Tsonic.Runtime.ErrorValue") {
             this.message = true;
         }
@@ -149,8 +157,10 @@ export class Runtime {
 
     private expression(this: mut<Runtime>, value: Expression): void {
         if (is<MachineUnit>(value)) {
-            requireMachine(this, value.target, false);
-            this.operand(value.value);
+            requireMachine(this, value.method);
+            for (const arg of value.arguments) {
+                this.operand(arg);
+            }
             return;
         }
         this.operands(value);
@@ -173,9 +183,6 @@ export class Runtime {
         }
         if (is<TextLiteral>(value)) {
             this.operand(value);
-        }
-        if (is<TextCall>(value) && value.owner === "Place") {
-            this.place = true;
         }
         if (is<TextCall>(value) && value.owner === "global::Tsonic.Runtime.ErrorValue") {
             this.message = true;
@@ -311,11 +318,11 @@ export class Runtime {
                     this.boundary = true;
                 }
             }
-            if (row.role !== null) {
-                if (roleTaskSuspend.same(row.role) || roleTaskUncaught.same(row.role)) {
+            if (!row.operation.isEmpty()) {
+                if (row.operation === "Suspend" || row.operation === "Report") {
                     this.tasks = true;
                 }
-                if (roleFailureHost.same(row.role) || roleFailureClaim.same(row.role)) {
+                if (row.operation === "HostFault" || row.operation === "ClaimFault") {
                     this.message = true;
                 }
             } else if (row.result.type.runner !== "" && row.result.type.item === "") {
@@ -369,5 +376,26 @@ export class Runtime {
                 }
             }
         }
+    }
+}
+
+export function requireMachine(used: mut<Runtime>, method: MachineMethod): void {
+    if (method.owner === "Place") {
+        used.place = true;
+    } else if (method.owner === "Block") {
+        used.blocks = true;
+    } else if (method.owner === "Interior") {
+        used.interiors = true;
+        if (method.name === "Open") {
+            used.place = true;
+        }
+    } else if (method.owner === "Word") {
+        used.words = true;
+    } else if (method.owner === "Scalar") {
+        if (method.name !== "CharCode") {
+            used.scalarUnits = true;
+        }
+    } else if (method.owner === "ErrorValue") {
+        used.message = true;
     }
 }

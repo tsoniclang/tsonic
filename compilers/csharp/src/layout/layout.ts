@@ -14,6 +14,7 @@ import { opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner }
 import { tagged } from "./union.js";
 import {
     wide,
+    carrierValue,
     handleValue,
     blockKind,
     foreignType,
@@ -38,7 +39,6 @@ export class Layout {
     boxes: Set<uint32>;
     containers: Set<uint32>;
     policies: Set<uint32>;
-    hosted: Set<uint32>;
     structs: TypeId[];
     widths: Set<uint32>;
     rawAddress: boolean;
@@ -67,7 +67,6 @@ export class Layout {
         this.boxes = new Set<uint32>();
         this.containers = new Set<uint32>();
         this.policies = new Set<uint32>();
-        this.hosted = new Set<uint32>();
         this.structs = [];
         this.widths = new Set<uint32>();
         this.rawAddress = false;
@@ -123,6 +122,13 @@ export class Layout {
                 return null;
             }
             return sequence;
+        }
+        const carrier = program.types.carrier(type);
+        if (carrier !== null) {
+            if (this.select(program, carrier.element) === null) {
+                return null;
+            }
+            return carrierValue(this.shapes, carrier);
         }
         if (platformOwner(program, type)) {
             return foreignType();

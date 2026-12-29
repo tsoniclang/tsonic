@@ -1,4 +1,3 @@
-import type { Addressed } from "../layout/address.js";
 import { addressType } from "./pointer.js";
 import { attributes } from "./attribute.js";
 import { typeName } from "./types.js";
@@ -8,7 +7,7 @@ export function printTypes(
     declarations: Struct[],
     widths: Set<uint32>,
     rawAddress: boolean,
-    views: Addressed,
+    views: string,
     compare: boolean,
 ): string {
     let lines: string[] = ["#pragma warning disable CS0649"];

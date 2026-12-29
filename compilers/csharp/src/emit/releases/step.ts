@@ -1,3 +1,4 @@
+import { carrierBlock, carrierUnsafeCell } from "@types/rows/carrier";
 import { fieldMember } from "../../tree/expression.js";
 import { type Shapes, separate } from "../../layout/size.js";
 import { kindCallable, kindInterface } from "@types/domains/domains";
@@ -131,6 +132,22 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
     const releasing: borrow<Releasing> = steps.releasing;
     const group = releasing.group(type);
     const cleanup = program.cleanup(type);
+    const carrier = program.types.carrier(type);
+    if (carrier !== null) {
+        const item = carrier.element;
+        if (carrierBlock.same(carrier.kind)) {
+            let release = new ReleaseValue(location(place), null, false);
+            release.block = true;
+            routine.add(move(release));
+        } else if (carrierUnsafeCell.same(carrier.kind) && (releasing.has(item) || storage(steps.shapes, item))) {
+            let release = new ReleaseValue(location(place), null, false);
+            release.retire = item.position;
+            release.collect = routine.collecting && releasing.throws(item);
+            routine.endPolicies.push(item.position);
+            routine.add(move(release));
+        }
+        return;
+    }
     const free = storage(steps.shapes, type);
     if (is<Cleanup>(cleanup)) {
         const hook = cleanup.hook;

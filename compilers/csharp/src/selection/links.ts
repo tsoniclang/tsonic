@@ -1,6 +1,4 @@
 import { Id } from "@base/identity/id";
-import { Callers } from "@program/targets/callers";
-import { zeros } from "@base/identity/uint32-vector";
 import { IdList } from "@base/identity/list";
 import type { ExternalKey } from "@core/storage/key";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -98,7 +96,6 @@ export function buildAdapters(
     bindings: Link[],
 ): Adapter[] | Refusal {
     let result: Adapter[] = [];
-    let requests = zeros(program.externals());
     for (const binding of bindings) {
         const key = binding.key;
         const external = program.external(key);
@@ -120,9 +117,6 @@ export function buildAdapters(
                     "No checked C# binding for runtime operation " + (role === null ? external.name : role.key),
                     binding.site,
                 );
-            }
-            if (!external.rules.effects.independent) {
-                requests.replace(key.position, 1);
             }
             result.push(move(runtime));
             continue;
@@ -166,24 +160,7 @@ export function buildAdapters(
                 );
             }
         }
-        if (link.signature === null && !external.rules.effects.independent) {
-            requests.replace(key.position, 1);
-        }
         result.push(move(adapter));
-    }
-    if (program.main !== null) {
-        return move(result);
-    }
-    const selected: borrow<Selection> = layout.shapes.selected;
-    const callers = new Callers(program, selected);
-    const tasks = callers.startsTask();
-    const links = callers.uses(zeros(program.values()), requests);
-    for (let i: uint32 = 0; i < rowCount(selected.entries); i += 1) {
-        const id = rowAt(selected.entries, i).instance;
-        const body = selected.bodies.instance(id);
-        if (tasks.body(body) || links.body(body)) {
-            layout.hosted.insert(id.position);
-        }
     }
     return move(result);
 }

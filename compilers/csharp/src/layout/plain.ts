@@ -1,10 +1,3 @@
-import {
-    rolePointerAddress,
-    rolePointerCopyPrefix,
-    rolePointerOffset,
-    rolePointerRead,
-    rolePointerWrite,
-} from "@source/facts";
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import {
@@ -132,11 +125,11 @@ export function plainRows(layout: Layout, types: Struct[], adapters: Adapter[]):
     let pending: uint32[] = [];
     for (const row of adapters) {
         if (
-            rolePointerAddress.same(row.role) ||
-            rolePointerCopyPrefix.same(row.role) ||
-            rolePointerOffset.same(row.role) ||
-            rolePointerRead.same(row.role) ||
-            rolePointerWrite.same(row.role)
+            row.operation === "Pin" ||
+            row.operation === "CopyPrefix" ||
+            row.operation === "Offset" ||
+            row.operation === "Load" ||
+            row.operation === "Store"
         ) {
             pending.push(row.values[0]);
         }
@@ -169,10 +162,10 @@ export function plainRows(layout: Layout, types: Struct[], adapters: Adapter[]):
         rows.push(move(item));
     }
     for (const row of adapters) {
-        if (!rolePointerRead.same(row.role) && !rolePointerWrite.same(row.role)) {
+        if (row.operation !== "Load" && row.operation !== "Store") {
             continue;
         }
-        demand(rows, at, row.values[0], rolePointerRead.same(row.role));
+        demand(rows, at, row.values[0], row.operation === "Load");
     }
     return move(rows);
 }

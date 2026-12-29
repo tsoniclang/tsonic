@@ -1,21 +1,5 @@
 // Part 11 §3. Representation is selected by storage, independently of each action.
-import {
-    type ListAction,
-    Resize,
-    listLen,
-    listPush,
-    listInsert,
-    listAppend,
-    listAppendOwned,
-    listPop,
-    listRemove,
-    listSwap,
-    listClear,
-    listReserve,
-    type SliceAction,
-    slicePart,
-} from "@core/operations/machine";
-import type { InstanceId } from "@core/storage/key";
+import type { IndexedMethod } from "../tree/operator.js";
 
 export class Indexed {
     clrList: boolean;
@@ -25,7 +9,7 @@ export class Indexed {
     viewItem: string;
     absence: string;
     present: string;
-    clones: Map<uint32, string>;
+    clone: string;
 
     constructor() {
         this.clrList = false;
@@ -35,7 +19,7 @@ export class Indexed {
         this.viewItem = "";
         this.absence = "";
         this.present = "";
-        this.clones = new Map<uint32, string>();
+        this.clone = "";
     }
 
     count(value: string): string {
@@ -46,17 +30,6 @@ export class Indexed {
             return "(uint)" + value + ".Length";
         }
         return value + ".Count()";
-    }
-
-    duplicate(id: InstanceId | null): string {
-        if (id === null) {
-            return "null";
-        }
-        const name = this.clones.get(id.position);
-        if (name === null || name.isEmpty()) {
-            throw new Error("Missing closed resize clone");
-        }
-        return name;
     }
 }
 
@@ -84,13 +57,12 @@ function append(layout: Indexed, args: string[], owned: boolean): string {
     return args[0] + "." + method + "(" + tail;
 }
 
-export function listAction(row: ListAction, layout: Indexed, args: string[], site: string): string {
+export function listAction(row: IndexedMethod, layout: Indexed, args: string[], site: string): string {
     const target = args[0];
-    const action = row.action;
-    if (listLen.same(action)) {
+    if (row.name === "Count") {
         return layout.count(target);
     }
-    if (listSwap.same(action)) {
+    if (row.name === "Exchange") {
         const tail = args[1] + ", " + args[2] + ", " + site + ")";
         if (layout.clrList) {
             return runtime + "ListOps.Exchange(" + target + ", " + tail;
@@ -103,49 +75,53 @@ export function listAction(row: ListAction, layout: Indexed, args: string[], sit
     if (layout.array || layout.fixed || layout.span) {
         throw new Error("Expected growable storage");
     }
-    if (listClear.same(action)) {
+    if (row.name === "Clear") {
         return target + ".Clear()";
     }
-    if (listPush.same(action)) {
+    if (row.name === "Add") {
         return target + ".Add(" + args[1] + ")";
     }
-    if (listInsert.same(action)) {
+    if (row.name === "Insert") {
         const index = layout.clrList ? "(int)" + args[1] : args[1];
         return target + ".Insert(" + index + ", " + args[2] + ")";
     }
-    if (listAppend.same(action) || listAppendOwned.same(action)) {
-        return append(layout, args, listAppendOwned.same(action));
+    if (row.name === "Append" || row.name === "AppendOwned") {
+        return append(layout, args, row.name === "AppendOwned");
     }
-    if (listPop.same(action)) {
+    if (row.name === "Pop") {
         return pop(layout, target);
     }
-    if (listRemove.same(action)) {
+    if (row.name === "Remove") {
         const tail = args[1] + ", " + site + ")";
         if (layout.clrList) {
             return runtime + "ListOps.Remove(" + target + ", " + tail;
         }
         return target + ".Remove(" + tail;
     }
-    if (listReserve.same(action)) {
+    if (row.name === "Reserve") {
         const count = runtime + "Capacity.Length((ulong)" + layout.count(target) + " + " + args[1] + ")";
         if (layout.clrList) {
             return target + ".EnsureCapacity(" + count + ")";
         }
         return target + ".Reserve((uint)" + count + ")";
     }
-    if (!is<Resize>(action)) {
+    if (row.name !== "ResizeFrom") {
         throw new Error("Missing list action");
     }
     if (!layout.clrList) {
-        return target + ".ResizeFrom(" + args[1] + ", " + args[2] + ", " + layout.duplicate(action.clone) + ")";
+        if (row.clone !== null && layout.clone.isEmpty()) {
+            throw new Error("Missing closed resize clone");
+        }
+        const clone = row.clone === null ? "null" : layout.clone;
+        return target + ".ResizeFrom(" + args[1] + ", " + args[2] + ", " + clone + ")";
     }
-    if (action.clone !== null) {
+    if (row.clone !== null) {
         throw new Error("Selected clone requires a policy list");
     }
     return runtime + "ListOps.Resize(" + target + ", " + args[1] + ", " + args[2] + ")";
 }
 
-export function sliceAction(row: SliceAction, layout: Indexed, args: string[], site: string): string {
+export function sliceAction(row: IndexedMethod, layout: Indexed, args: string[], site: string): string {
     let source = args[0];
     if (layout.clrList) {
         throw new Error("Unstable list projection");
@@ -158,7 +134,7 @@ export function sliceAction(row: SliceAction, layout: Indexed, args: string[], s
         }
     }
     if (layout.fixed) {
-        source += slicePart.same(row.action) ? ".ReadPart()" : ".Part()";
+        source += row.name === "ReadPart" ? ".ReadPart()" : ".Part()";
     }
     if (args.len() === 1) {
         return source + ".Part()";

@@ -1,3 +1,5 @@
+import { type Carrier } from "@types/rows/carrier";
+import { Element, carrierType } from "./carrier.js";
 import { rolePointer } from "@source/facts";
 import { qualified } from "./platform.js";
 import { distinct } from "../tree/item.js";
@@ -358,6 +360,35 @@ export function foreignType(): Type {
     return type;
 }
 
+export function carrierValue(shapes: Shapes, row: Carrier): Type | null {
+    const program: borrow<Program> = shapes.program;
+    const id = row.element;
+    const part = elementType(shapes, id);
+    if (part === null) {
+        return null;
+    }
+    const layout = program.classLayout(id);
+    const pointer = layout !== null && rolePointer.same(layout.form.runtime);
+    const name = part.indirect ? "global::Tsonic.Runtime.Owner" : part.keyword;
+    const element = new Element(
+        id,
+        program.types.kind(id),
+        name,
+        pointer,
+        pointer && !shapes.table.addressed.origin.isEmpty(),
+    );
+    let value = new Type(carrierType(row, element));
+    value.moveOnly = true;
+    value.viewItem = name;
+    value.include(part);
+    return value;
+}
+
+function elementCarrier(shapes: Shapes, id: TypeId): Type | null {
+    const carrier = shapes.program.types.carrier(id);
+    return carrier === null ? null : carrierValue(shapes, carrier);
+}
+
 function elementType(shapes: Shapes, type: TypeId): Type | null {
     const program: borrow<Program> = shapes.program;
     const kind = program.types.kind(type);
@@ -366,6 +397,7 @@ function elementType(shapes: Shapes, type: TypeId): Type | null {
     }
     let part =
         selectedPlain(shapes, type) ??
+        elementCarrier(shapes, type) ??
         handleValue(shapes, type) ??
         taskType(shapes, type) ??
         sequenceType(shapes, type);
@@ -404,6 +436,9 @@ function policy(part: Type): string {
 }
 
 export function storage(shapes: Shapes, type: TypeId): boolean {
+    if (shapes.program.types.carrier(type) !== null) {
+        return false;
+    }
     const program: borrow<Program> = shapes.program;
     if (wide(shapes, type) || nativeBlock(shapes, type) || identity(program, type) || platformOwner(program, type)) {
         return true;
@@ -503,7 +538,7 @@ export function armType(shapes: Shapes, arm: TypeId): Type {
     if (platformOwner(program, arm)) {
         return foreignType();
     }
-    const plain = selectedPlain(shapes, arm) ?? handleValue(shapes, arm);
+    const plain = selectedPlain(shapes, arm) ?? elementCarrier(shapes, arm) ?? handleValue(shapes, arm);
     if (plain !== null) {
         return plain;
     }
