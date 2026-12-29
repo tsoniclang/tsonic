@@ -41,7 +41,9 @@ import type { Observations } from "./observations.js";
  * Apply this to direct arrivals, saved continuations and failed
  * ends. Keep this entry distinct across different waits, even if its
  * local work is identical. Interior events select against that saved
- * Context using Event.index. Never forward a local index to another event.
+ * Context using Event.index. In every waiting chain, give each link its
+ * own Starts.context index as Waiting.entry, even for an outer wait.
+ * Never forward a local index to another event.
  * An inner finalizer saves its own destination without replacing a live
  * enclosing one. A failed end uses the surviving arrival on its own path.
  * An operation whose failure escapes a finalizer may share one outcome

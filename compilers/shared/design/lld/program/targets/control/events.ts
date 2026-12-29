@@ -344,6 +344,12 @@ export type Arrival = Point | CatchAt | FinalizeAt | Finish;
 export class Waiting {
     /** [lld] Protecting statement's entry point. */
     readonly protect: Point;
+    /** [lld]
+     * Index at this finalizer's Sequence.enter, the same as FinalizeAt.context.
+     * Two returns can share one result slot and resume destination while
+     * owing different ends. Preserve this index in each enclosing wait.
+     */
+    readonly entry: uint32;
     /** [lld] Saved reason and any held payload. */
     readonly pending: Pending;
     /** [lld] Ordered continuation of this protected transfer. */
@@ -351,7 +357,13 @@ export class Waiting {
     /** [lld] Enclosing closes when this transfer was saved. */
     readonly closing: List<Point>;
 
-    constructor(protect: Point, pending: Pending, resume: owned<List<Arrival>>, closing: owned<List<Point>>) {
+    constructor(
+        protect: Point,
+        entry: uint32,
+        pending: Pending,
+        resume: owned<List<Arrival>>,
+        closing: owned<List<Point>>,
+    ) {
         design();
     }
 }
@@ -706,13 +718,12 @@ export class Event {
      * Resolve an active context when no checked index is supplied. A
      * single published answer applies directly and has index zero. For
      * several rows require exactly one match of both ordered chains.
-     * Compare each protecting point, pending reason including any loop,
+     * Compare each protecting point, its entry index, pending reason including any loop,
      * payload and passing mode, resume destinations including catch
      * bindings and finalizer entry indices, and saved closing points.
      * Compare stamped references by owner, kind and position, points
-     * also by phase. Reject a missing
-     * or ambiguous match. Only an explicit index can distinguish entries
-     * with equal visible contexts. Writers never reconstruct equality.
+     * also by phase. Reject a missing or ambiguous match. Writers never
+     * reconstruct equality or reuse an index at a different event.
      */
     index(active: Context): uint32 {
         design();
