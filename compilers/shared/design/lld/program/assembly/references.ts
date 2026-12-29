@@ -20,6 +20,15 @@ export function matchesCallable(program: Program, type: TypeId, signature: CallS
     design();
 }
 
+/** [lld]
+ * Check each statement and expression origin and each closed type, constant,
+ * callable and delivery against the owning program after structural coverage.
+ * An in-range local point cannot justify a reference to a different program row.
+ */
+export function validOccurrences(program: Program, body: Body): boolean {
+    design();
+}
+
 export function validClosure(program: Program, owner: InstanceId, body: Body, op: ClosureBuild): boolean {
     design();
 }
