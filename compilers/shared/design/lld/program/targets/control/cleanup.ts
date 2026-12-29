@@ -74,6 +74,29 @@ export class StepRef implements ImplicitlyCopyable {
 /** [lld] Deliver the surviving pending transfer to its supplied destination. */
 export class Arrive implements ImplicitlyCopyable {}
 
+/** [lld] Entry identity, normal successor and projected treatment of incoming failure. */
+export class EntryRoute implements ImplicitlyCopyable {
+    /** [lld] Supply `Entry.key` at construction. */
+    readonly key: EntryKey;
+    /** [lld] Supply `Entry.scope` at construction. */
+    readonly scope: ScopeRef | null;
+    /** [lld] Supply `Entry.start` at construction. */
+    readonly start: NoWork | OrderedStart | StepRef;
+    /** [lld] Supply `Entry.success` at construction. */
+    readonly success: EntryKey | Arrive;
+    /** [lld] Supply `Entry.failure` at construction. */
+    readonly failure: Failure | null;
+    constructor(
+        key: EntryKey,
+        scope: ScopeRef | null,
+        start: NoWork | OrderedStart | StepRef,
+        success: EntryKey | Arrive,
+        failure: Failure | null,
+    ) {
+        design();
+    }
+}
+
 /** [lld]
  * Project one entry. Sample conditions, apply the entry changes and start
  * local work. Carry the pending transfer through a normal completion. An
@@ -100,14 +123,10 @@ export class Entry {
     readonly install: InstallValue | null;
 
     constructor(
-        key: EntryKey,
-        scope: ScopeRef | null,
+        route: EntryRoute,
         sample: owned<List<Guard>>,
         changes: owned<List<Change>>,
-        start: NoWork | OrderedStart | StepRef,
-        success: EntryKey | Arrive,
         onFailure: owned<Departure | null>,
-        failure: Failure | null,
         install: owned<InstallValue | null>,
     ) {
         design();

@@ -108,6 +108,17 @@ export class Implicit implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Result binding and outward failure convention. */
+export class ReturnConvention implements ImplicitlyCopyable {
+    /** [lld] Supply `Signature.result` at construction. */
+    readonly result: Result;
+    /** [lld] Supply `Signature.fails` at construction. */
+    readonly fails: boolean;
+    constructor(result: Result, fails: boolean) {
+        design();
+    }
+}
+
 /** [lld] Describe the closed calling convention of this instance. */
 export class Signature {
     /** [lld] Receiver when the function takes one. */
@@ -124,12 +135,11 @@ export class Signature {
     readonly fails: boolean;
 
     constructor(
+        output: ReturnConvention,
         receiver: BindingRef | null,
         parameters: owned<List<BindingRef>>,
         captures: owned<List<BindingRef>>,
         implicit: owned<List<Implicit>>,
-        result: Result,
-        fails: boolean,
     ) {
         design();
     }
@@ -162,6 +172,19 @@ export class Callable implements ImplicitlyCopyable {
 /** [lld] A selected machine instruction, direct function, dispatch or callable value. */
 export type Target = BodyId | ExternalId | MachineTarget | DispatchSlot | Callable;
 
+/** [lld] Effects checked at the call site in this domain. */
+export class CallEffects implements ImplicitlyCopyable {
+    /** [lld] Supply `Invocation.fails` at construction. */
+    readonly fails: boolean;
+    /** [lld] Supply `Invocation.requiresExecutor` at construction. */
+    readonly requiresExecutor: boolean;
+    /** [lld] Supply `Invocation.acknowledged` at construction. */
+    readonly acknowledged: boolean;
+    constructor(fails: boolean, requiresExecutor: boolean, acknowledged: boolean) {
+        design();
+    }
+}
+
 /** [lld] A selected target with its exact input and failure contract. */
 export class Invocation {
     /** [lld] Resolved target of the call including any machine operation. */
@@ -177,14 +200,7 @@ export class Invocation {
     /** [lld] Whether this operation has explicit acknowledgement. */
     readonly acknowledged: boolean;
 
-    constructor(
-        target: owned<Target>,
-        domain: Domain,
-        signature: CallSignature | TypeId,
-        fails: boolean,
-        requiresExecutor: boolean,
-        acknowledged: boolean,
-    ) {
+    constructor(effects: CallEffects, target: owned<Target>, domain: Domain, signature: CallSignature | TypeId) {
         design();
     }
 }
@@ -231,6 +247,36 @@ export class Expression {
     }
 }
 
+/** [lld] Address and mutation facts shared with captures. */
+export class Sharing implements ImplicitlyCopyable {
+    /** [lld] Supply `Storage.addressRequired` at construction. */
+    readonly addressRequired: boolean;
+    /** [lld] Supply `Storage.sharedCell` at construction. */
+    readonly sharedCell: boolean;
+    /** [lld] Supply `Storage.captured` at construction. */
+    readonly captured: boolean;
+    /** [lld] Supply `Storage.changedAfterCapture` at construction. */
+    readonly changedAfterCapture: boolean;
+    constructor(addressRequired: boolean, sharedCell: boolean, captured: boolean, changedAfterCapture: boolean) {
+        design();
+    }
+}
+
+/** [lld] Initialization and escape facts across paths and suspensions. */
+export class Lifetime implements ImplicitlyCopyable {
+    /** [lld] Supply `Storage.conditional` at construction. */
+    readonly conditional: boolean;
+    /** [lld] Supply `Storage.partial` at construction. */
+    readonly partial: boolean;
+    /** [lld] Supply `Storage.suspended` at construction. */
+    readonly suspended: boolean;
+    /** [lld] Supply `Storage.escapes` at construction. */
+    readonly escapes: boolean;
+    constructor(conditional: boolean, partial: boolean, suspended: boolean, escapes: boolean) {
+        design();
+    }
+}
+
 /** [lld] State the representation obligations of a binding. The native layout remains a writer decision. */
 export class Storage {
     /** [lld] The backing must have a stable address for the checked accesses. */
@@ -252,17 +298,22 @@ export class Storage {
     /** [lld] Required backing and rights, including through conversions and cleanup. */
     readonly support: List<Support>;
 
-    constructor(
-        addressRequired: boolean,
-        sharedCell: boolean,
-        captured: boolean,
-        changedAfterCapture: boolean,
-        conditional: boolean,
-        partial: boolean,
-        suspended: boolean,
-        escapes: boolean,
-        support: owned<List<Support>>,
-    ) {
+    constructor(sharing: Sharing, lifetime: Lifetime, support: owned<List<Support>>) {
+        design();
+    }
+}
+
+/** [lld] Source identity and lexical home of this binding. */
+export class DeclarationSite implements ImplicitlyCopyable {
+    /** [lld] Supply `Binding.site` at construction. */
+    readonly site: SourceSite;
+    /** [lld] Supply `Binding.declaration` at construction. */
+    readonly declaration: StatementRef | null;
+    /** [lld] Supply `Binding.name` at construction. */
+    readonly name: string | null;
+    /** [lld] Supply `Binding.scope` at construction. */
+    readonly scope: ScopeRef;
+    constructor(site: SourceSite, declaration: StatementRef | null, name: string | null, scope: ScopeRef) {
         design();
     }
 }
@@ -286,16 +337,7 @@ export class Binding {
     /** [lld] Lifetime, backing and suspension requirements. */
     readonly storage: Storage;
 
-    constructor(
-        site: SourceSite,
-        declaration: StatementRef | null,
-        name: string | null,
-        type: TypeId,
-        scope: ScopeRef,
-        mode: PassingMode,
-        mutable: boolean,
-        storage: owned<Storage>,
-    ) {
+    constructor(source: DeclarationSite, type: TypeId, mode: PassingMode, mutable: boolean, storage: owned<Storage>) {
         design();
     }
 }
@@ -318,6 +360,36 @@ export class SelectedRows {
         bindings: owned<List<Binding>>,
         cleanup: owned<CleanupPlan>,
     ) {
+        design();
+    }
+}
+
+/** [lld] One stamped publication of a reached body in its domain. */
+export class BodyIdentity implements ImplicitlyCopyable {
+    /** [lld] Supply `SelectedBody.owner` at construction. */
+    readonly owner: BodyStamp;
+    /** [lld] Supply `SelectedBody.id` at construction. */
+    readonly id: BodyId;
+    /** [lld] Supply `SelectedBody.domain` at construction. */
+    readonly domain: Domain;
+    constructor(owner: BodyStamp, id: BodyId, domain: Domain) {
+        design();
+    }
+}
+
+/** [lld] Entry, initial suspension and verified execution facts. */
+export class Execution {
+    /** [lld] Supply `SelectedBody.form` at construction. */
+    readonly form: Form;
+    /** [lld] Supply `SelectedBody.root` at construction. */
+    readonly root: StatementRef;
+    /** [lld] Supply `SelectedBody.canSuspend` at construction. */
+    readonly canSuspend: boolean;
+    /** [lld] Supply `SelectedBody.initial` at construction. */
+    initial: Suspension | null;
+    /** [lld] Supply `SelectedBody.cost` at construction. */
+    readonly cost: uint32;
+    constructor(form: Form, root: StatementRef, canSuspend: boolean, initial: owned<Suspension | null>, cost: uint32) {
         design();
     }
 }
@@ -351,16 +423,10 @@ export class SelectedBody {
      * cleanup from the same rows without a reference back to the selection.
      */
     constructor(
-        owner: BodyStamp,
-        id: BodyId,
-        domain: Domain,
+        identity: BodyIdentity,
+        execution: owned<Execution>,
         definition: owned<Definition>,
-        form: Form,
         signature: owned<Signature>,
-        root: StatementRef,
-        canSuspend: boolean,
-        initial: owned<Suspension | null>,
-        cost: uint32,
         rows: owned<SelectedRows>,
     ) {
         design();
