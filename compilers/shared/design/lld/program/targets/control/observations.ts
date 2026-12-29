@@ -1,0 +1,106 @@
+/** [lld]
+ * Bind the values and storage of a single closed body in its selected domain.
+ * The working indices die when publication finishes.
+ */
+
+import { design } from "../../../design.js";
+import type { Child } from "../../../core/bodies/links.js";
+import type { Frame } from "../../../core/bodies/release.js";
+import type { BindingRef, BodyStamp, ExpressionRef, Point } from "../../../core/bodies/structure.js";
+import type { PointUses } from "../../../core/bodies/uses.js";
+import type { Verified } from "../../../core/bodies/verified.js";
+import type { PlaceId } from "../../../core/storage/place.js";
+import type { SlotId } from "../../../core/storage/slot.js";
+import type { borrow, uint32 } from "../../../platform/core.js";
+import type { List } from "../../../platform/list.js";
+import type { Program } from "../../rows/program.js";
+import type { Selection } from "../selection/selection.js";
+import type { Binding, Domain } from "./bodies.js";
+import type { Location, Resumption, Use } from "./events.js";
+
+/** [lld]
+ * Carry outstanding observations forward over the checked paths. At a write,
+ * move, call, end or pause, save a value at its observation if delaying the read
+ * can change its value, rights or fault. At a join intersect permissions and
+ * preserve all required owners. A back edge enters with the next iteration's
+ * bindings. Never retain an observation from a previous activation.
+ */
+export class Observations {
+    /** [lld] The closed types, locations and signatures used by this selection. */
+    readonly program: borrow<Program, program>;
+    /** [lld] Use the final demand, dispatch, loan, failure and end answers. */
+    readonly selected: borrow<Selection, selected>;
+    /** [lld] BodyList number shared by the host and device selections. */
+    readonly number: uint32;
+    /** [lld] Use only the supplier and permission decisions of this domain. */
+    readonly domain: Domain;
+    /** [lld] Stamp every published reference with this fresh selection owner. */
+    readonly owner: BodyStamp;
+    /** [lld] Borrow the verified body addressed by number. */
+    readonly code: borrow<Verified, program>;
+    /** [lld] Index that body's links once for uses, outcomes and suspension. */
+    readonly points: PointUses;
+
+    /** [lld] Index scopes and slots and compute last support on each path before lending any answer. */
+    constructor(program: Program, selected: Selection, number: uint32, domain: Domain, owner: BodyStamp) {
+        design();
+    }
+
+    /** [lld] Require a local point in the closed structure. Preserve its family and both positions. */
+    point(at: Point): Point {
+        design();
+    }
+
+    /** [lld] One binding per slot, including a home used only on an exceptional path. */
+    binding(slot: SlotId): BindingRef {
+        design();
+    }
+
+    /** [lld]
+     * Translate the root and all steps in order. Keep the selected field of
+     * each union member, constant or saved index, bounds, arm and dereference.
+     * Use Member and SharedField from core/bodies/expressions for the same
+     * closed alternatives as the corresponding Projection.
+     */
+    location(id: PlaceId): Location {
+        design();
+    }
+
+    /** [lld] Return the checked place of this occurrence, or null for a value alone. */
+    place(expression: ExpressionRef): Location | null {
+        design();
+    }
+
+    /** [lld]
+     * Resolve a named edge from PointUses and its verified access, duration
+     * and backing chain. Keep the exact decision, observed value or saved place,
+     * selectors, conditional support, reborrow and final take. SelectOnly
+     * performs no load. Joint activation requires the existing simultaneous
+     * activation proof. Without that permission use the original grant point.
+     * Keep the first argument owned across a failing sibling until handoff.
+     */
+    use(child: Child): Use {
+        design();
+    }
+
+    /** [lld]
+     * Emit locals in reference order, then verification homes and required
+     * implicit inputs. Use real slot types and scopes. Include the selected
+     * driver executor only on demand and omit an erased environment. Storage
+     * begins at availability and runs through every last use, dependent end,
+     * held transfer and resume. Derive stable address, escape and suspension
+     * crossings from live places and selected loan flow, including conversions.
+     */
+    bindings(): List<Binding> {
+        design();
+    }
+
+    /** [lld]
+     * Translate the live places, indices, backing loans, partial owners,
+     * outstanding task or request, held offer and delivery kinds of this frame.
+     * The context is the position in the corresponding event's Outcomes.
+     */
+    resumption(frame: Frame, context: uint32): Resumption {
+        design();
+    }
+}

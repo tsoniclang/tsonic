@@ -19,8 +19,7 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { Followed } from "../applications/demand.js";
 import { Applied } from "../templates/requests.js";
-import { Search } from "./search.js";
-import type { Templates } from "../templates/templates.js";
+import { Search, type SearchInputs } from "./search.js";
 
 export class Waiting implements ImplicitlyCopyable {
     readonly place: NodeId;
@@ -93,10 +92,11 @@ export class Roots {
     }
 }
 
+/** [lld] Lend the counter to every Search.next call, including resumed rounds. */
 export function waitingIn(
     roots: Roots,
     headers: mut<Headers>,
-    templates: mut<Templates>,
+    inputs: mut<SearchInputs>,
     progress: mut<Progress>,
     reports: mut<Reports>,
 ): List<Waiting> {

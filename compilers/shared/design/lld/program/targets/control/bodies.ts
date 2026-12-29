@@ -24,6 +24,7 @@ import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
 import type { Event, Interval, Location, Support, Suspension, Use } from "./events.js";
 import type { Cleanup } from "./cleanup.js";
+import type { SelectedRows } from "./publication.js";
 
 export class Host implements ImplicitlyCopyable {}
 
@@ -227,6 +228,11 @@ export class SelectedBody {
     readonly initial: Suspension | null;
     readonly cost: uint32;
 
+    /** [lld]
+     * Take the sealed rows of this owner. All three node reads check the
+     * stamp, reference family and position before lending a row. Project
+     * cleanup from the same rows without a reference back to the selection.
+     */
     constructor(
         owner: BodyStamp,
         id: BodyId,
@@ -237,6 +243,7 @@ export class SelectedBody {
         root: StatementRef,
         initial: owned<Suspension | null>,
         cost: uint32,
+        rows: owned<SelectedRows>,
     ) {
         design();
     }
