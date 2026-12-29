@@ -130,7 +130,10 @@ for (const [name, [lost, others, start, related]] of taskLosses) {
                     names.filter(n => !lost.includes(n)),
                     others,
                 );
-                assert.deepEqual(names.filter(n => lost.includes(n)), lost);
+                assert.deepEqual(
+                    names.filter(n => lost.includes(n)),
+                    lost,
+                );
                 for (const i of positions) {
                     const single = output(program, [i]);
                     if (lost.includes(entries[i].name)) {
