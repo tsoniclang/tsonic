@@ -1,12 +1,7 @@
-import type { Invocation } from "@program/targets/control/bodies";
-import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } from "@core/bodies/expressions";
-import { applyChanges } from "../cleanup/ends.js";
-import { follow, checkAt, complete, leaving } from "./exits.js";
-import { writeExpression, required, writeUse } from "../expressions/expression.js";
-import { Error, type borrow, is, type uint32, type mut } from "@platform/core";
-import { atEntry, freshPrefix, finishStep, offer } from "../suspension/resume.js";
-import { outcomesAt, eventAt } from "../frame/events.js";
+import { ConstructorBody, type Invocation } from "@program/targets/control/bodies";
+import { enterCleanup, enterScope, finishScope } from "../cleanup/entries.js";
 import {
+    ReturnResult,
     type Outcome,
     Path,
     Normal,
@@ -15,6 +10,13 @@ import {
     type Suspension,
     type Use,
 } from "@program/targets/control/events";
+import { type ExpressionKind, Projection, Field, SharedField, Read, Literal } from "@core/bodies/expressions";
+import { applyChanges } from "../cleanup/ends.js";
+import { follow, checkAt, complete, leaving } from "./exits.js";
+import { writeExpression, required, writeUse } from "../expressions/expression.js";
+import { Error, type borrow, is, type uint32, type mut } from "@platform/core";
+import { atEntry, freshPrefix, finishStep, offer } from "../suspension/resume.js";
+import { outcomesAt, eventAt } from "../frame/events.js";
 import { operatorOr, operatorEqual, operatorIsNot, operatorNot } from "../../tree/operator.js";
 import type { ConstantId } from "@core/storage/constant";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -64,7 +66,6 @@ import {
     jumpContinue,
 } from "../../tree/statement.js";
 import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
-import { enterScope, finishScope } from "../cleanup/entries.js";
 import { save, projectField } from "../expressions/places.js";
 import { arithmetic } from "../values/number.js";
 import { request } from "./iteration.js";
@@ -143,9 +144,21 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
         const answers = outcomesAt(exit, frame.context);
         const edge: borrow<Outcome | null> = answers.left === null ? answers.completed : answers.left;
         applyChanges(frame, exit.changes);
-        follow(reading, frame, edge);
+        const root = id.position === reading.body.root.position;
         if (
-            id.position === reading.body.root.position &&
+            root &&
+            !needsFrame(reading.body) &&
+            edge !== null &&
+            is<Path>(edge) &&
+            is<ReturnResult>(edge.transfer.pending.reason) &&
+            (edge.transfer.pending.payload === null || is<ConstructorBody>(reading.body.form))
+        ) {
+            enterCleanup(reading, frame, edge.transfer);
+        } else {
+            follow(reading, frame, edge);
+        }
+        if (
+            root &&
             needsFrame(reading.body) &&
             edge !== null &&
             (is<ContinueHere>(edge) || (is<Path>(edge) && is<Normal>(edge.transfer.pending.reason)))

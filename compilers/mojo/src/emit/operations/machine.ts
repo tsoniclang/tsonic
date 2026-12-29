@@ -1,11 +1,5 @@
-import { type borrow, Error, is, type mut } from "@platform/core";
-import type { Call } from "@core/bodies/expressions";
-import type { Use } from "@program/targets/control/events";
-import type { Invocation } from "@program/targets/control/bodies";
-import { CallSignature } from "@core/storage/signature";
-import type { Expression } from "../../tree/expression.js";
-import { IdList } from "@base/identity/list";
 import {
+    projection,
     storageAllocate,
     Atomic,
     storageCapacity,
@@ -33,6 +27,12 @@ import {
     Storage,
     storageTransfer,
 } from "@core/operations/machine";
+import { type borrow, Error, is, type mut } from "@platform/core";
+import type { Call } from "@core/bodies/expressions";
+import type { Use } from "@program/targets/control/events";
+import type { Invocation } from "@program/targets/control/bodies";
+import type { Expression } from "../../tree/expression.js";
+import { IdList } from "@base/identity/list";
 import type { Carrier } from "@types/rows/carrier";
 import {
     type RuntimeName,
@@ -128,24 +128,19 @@ function construct(
     return invoke1(frame.link.tree, make, item);
 }
 
-// A runtime read projects an address. The destination may hold the loan as a whole value.
-function readResult(frame: mut<Frame>, call: Invocation, pointer: ExpressionId): ExpressionId {
-    const signature = call.signature;
-    if (is<CallSignature>(signature) && !signature.content.owned()) {
-        return load(frame.link.tree, pointer, signature.content.mutable());
-    }
-    return pointer;
-}
+// Slot and interior runtime calls return pointers. The shared projection
+// identifies which operations provide a place and its precise grant.
 function storage(
     frame: mut<Frame>,
-    call: Invocation,
+    target: MachineTarget,
     values: IdList<Expression>,
     row: Storage,
     carrier: Carrier,
 ): ExpressionId {
     const result = plainCall(frame, values, storageName(row));
-    if (row.action.same(storageRead)) {
-        return readResult(frame, call, result);
+    const grant = projection(target);
+    if (grant !== null) {
+        return load(frame.link.tree, result, grant.mutable());
     }
     if (!row.action.same(storageEnd)) {
         return result;
@@ -206,7 +201,7 @@ export function machineCall(
             return construct(frame, call, values, target);
         }
         if (is<Storage>(row)) {
-            return storage(frame, call, values, row, carrier);
+            return storage(frame, target, values, row, carrier);
         }
         if (row.action.same(interiorEnclose)) {
             return construct(frame, call, values, target);
@@ -216,7 +211,11 @@ export function machineCall(
             return method0(frame.link.tree, cell, "opencell");
         }
         const address = plainCall(frame, values, interiorName(row));
-        return row.action.same(interiorInspect) ? readResult(frame, call, address) : address;
+        const grant = projection(target);
+        if (grant === null) {
+            throw new Error("Missing interior access projection");
+        }
+        return load(frame.link.tree, address, grant.mutable());
     }
     if (is<ListAction>(row)) {
         return machineList(frame, node, values, row);
