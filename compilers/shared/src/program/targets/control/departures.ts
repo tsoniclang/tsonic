@@ -75,7 +75,6 @@ import {
     Advance,
     Await,
     Loop as Repeat,
-    Leave,
     Produce,
     Start as StartProducer,
     Yield,
@@ -134,6 +133,7 @@ import {
 } from "./events.js";
 import { Actions, type Retained } from "./exits.js";
 import { Flags } from "./flags.js";
+import { SignalOwners, carriesWork, coversSignals } from "./signals.js";
 import { Growth } from "./growth.js";
 import type { Observations } from "./observations.js";
 
@@ -178,10 +178,11 @@ class AlternativesAt {
         this.replacement = null;
     }
 
-    include(this: mut<AlternativesAt>, code: Verified, id: StartId): boolean {
+    include(this: mut<AlternativesAt>, code: Verified, actions: Actions, id: StartId): boolean {
         let prior: StartId | null = null;
         const at = code.start(id).site;
         if (is<Replace>(at) || is<Shorten>(at)) {
+            prior = this.replacement;
             this.replacement = id;
         } else if (is<Edge>(at)) {
             const way = at.way;
@@ -208,7 +209,11 @@ class AlternativesAt {
                 this.closed = id;
             }
         } else if (is<EnterBody | Empty>(at)) {
+            prior = this.completed;
             this.completed = id;
+        }
+        if (prior !== null && carriesWork(code, actions, prior)) {
+            return false;
         }
         if (prior !== null && is<Edge>(at)) {
             const earlier = code.start(prior).site;
@@ -257,46 +262,19 @@ class Starts {
         return rowAt(this.rows, this.position(point));
     }
 
-    include(this: mut<Starts>, code: Verified, at: Point, id: StartId): boolean {
+    include(this: mut<Starts>, code: Verified, actions: Actions, at: Point, id: StartId): boolean {
         const index = this.position(at);
         let rows: mut<List<AlternativesAt>> = editRow(this.rows, index);
         for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
             if (same(code.start(rowAt(rows, i).first), code.start(id))) {
-                return editRow(rows, i).include(code, id);
+                return editRow(rows, i).include(code, actions, id);
             }
         }
         let item = new AlternativesAt(id);
-        const valid = item.include(code, id);
+        const valid = item.include(code, actions, id);
         appendRow(rows, move(item));
         return valid;
     }
-}
-
-// Validate the link in the opposite direction as well. A missing failure
-// cannot be represented as a phase on which failure is inapplicable.
-function coversSignals(code: Verified): boolean {
-    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const run = code.starts(id);
-        let complete = false;
-        let failed = false;
-        for (let i: uint32 = 0; i < run.count; i += 1) {
-            const at = code.start(code.at(run, i)).site;
-            if (is<Edge>(at)) {
-                if (!at.operation.same(id)) {
-                    return false;
-                }
-                complete = complete || at.way.same(wayCompleted);
-                failed = failed || at.way.same(wayFailed);
-            }
-        }
-        if (
-            (!complete && code.completes(id)) ||
-            (!failed && code.fails(id) && !is<Leave>(code.body.row(id).operation))
-        ) {
-            return false;
-        }
-    }
-    return true;
 }
 
 function proofPoint(view: Observations, op: OperationId): Point {
@@ -374,7 +352,9 @@ function emptyPoint(view: Observations, outline: Destinations, number: uint32): 
             return row.kind.onContinue;
         }
         if (is<Offer<Child, Pause>>(row.kind) && row.kind.delegated) {
-            return delegatedRequest(view, ref);
+            // The empty step follows delivery to our caller. The next
+            // request is a separate operation with its own completion.
+            return row.kind.waiting.resume;
         }
     }
     return point;
@@ -710,10 +690,14 @@ export class Departures {
     private readonly growth: Growth;
     private readonly deliveries: Deliveries;
     private readonly valid: boolean;
+    readonly conflict: Point | null;
 
     constructor(view: Observations, ready: ReadyTasks) {
         const code: borrow<Verified> = view.code;
         const outline = new Destinations(code);
+        const owners = new SignalOwners(code);
+        const actions = work(view);
+        let conflict: Point | null = null;
         let starts = new Starts(view);
         let entries = new Uint32Vector(code.startCount());
         let failed = zeros(code.actionCount());
@@ -725,15 +709,19 @@ export class Departures {
             const start = code.start(id);
             const at = start.site;
             const answer = code.answer(id);
-            const point = attached(view, outline, start);
+            const linked = attached(view, outline, start);
             if (is<FailedEnd>(at)) {
                 if (failed.at(at.action.position) !== 0) {
                     valid = false;
                 }
                 failed.replace(at.action.position, i + 1);
-            } else if (point !== null) {
-                if (!starts.include(code, point, id)) {
+            } else if (linked !== null) {
+                const point = owners.point(code, actions, id, linked);
+                if (point === null || !starts.include(code, actions, point, id)) {
                     valid = false;
+                    if (conflict === null) {
+                        conflict = linked;
+                    }
                 }
             } else {
                 valid = false;
@@ -749,7 +737,6 @@ export class Departures {
                 }
             }
         }
-        const actions = work(view);
         this.flags = new Flags(code, actions);
         this.actions = move(actions);
         this.view = view;
@@ -762,6 +749,7 @@ export class Departures {
         this.growth = new Growth(code, view.owner);
         this.deliveries = new Deliveries(view);
         this.valid = valid;
+        this.conflict = conflict;
     }
 
     entry(start: StartId, position: uint32): EntryKey {
