@@ -207,7 +207,11 @@ export class Homes {
                         kind === "trait")
                 ) {
                     const path = doc.canonical(id);
-                    if (path.startsWith("core::") || path.startsWith("alloc::")) {
+                    if (
+                        path.startsWith("core::") ||
+                        path.startsWith("alloc::") ||
+                        (kind === "struct" && path.startsWith("tsonic_runtime::"))
+                    ) {
                         const key = module + "::" + name;
                         this.redirects.set(key, path);
                         if (kind !== "module") {

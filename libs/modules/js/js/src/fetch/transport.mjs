@@ -216,14 +216,12 @@ async function follow(input, signal) {
         for (let count = 0; ; count++) {
             signal.throwIfAborted();
             const referrer = referrerFor(request);
-            // Node rejects no-cors plus manual. Only adapt our internal hop.
             const response = await fetch(request, {
                 signal,
                 redirect: "manual",
                 integrity: "",
                 referrer,
                 referrerPolicy: request.referrerPolicy,
-                mode: request.mode === "no-cors" ? "cors" : request.mode,
             });
             let returned = false;
             try {

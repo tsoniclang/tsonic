@@ -84,24 +84,33 @@ function conversion(target, input) {
     return target === "map" ? "Fn" : "FnOnce";
 }
 
-// Descriptions name a fixture operation. Authored declarations carry a source site and an opaque link ID.
+// Source attributes identify their declaration by a byte position. Choose
+// a fixture by its module and operation, then link the published id.
+function fixture(site, module) {
+    return site.instance === "app" && site.source === module;
+}
+
 function operation(site) {
     if (site.id.startsWith("boundary#")) {
         return site.id.slice("boundary#".length);
     }
-    if (site.instance !== "app" || site.source !== "boundary") {
+    if (!fixture(site, "boundary")) {
         return null;
     }
     if (site.name === "abs") {
-        return new Map([
-            ["i32", "abs(int32)"],
-            ["bool", "abs(boolean)"],
-        ]).get(site.inputs[0].type);
+        const type = site.inputs[0].type;
+        if (type === "bool") {
+            return "abs(boolean)";
+        }
+        if (type === "i32") {
+            return "abs(int32)";
+        }
+        throw new Error("Unexpected boundary.abs input " + type);
     }
-    if (site.method) {
-        return "B." + site.name;
+    if (site.name === "constructor" || site.name === "B") {
+        return "B.constructor";
     }
-    return site.name === "constructor" ? "B.constructor" : site.name;
+    return site.method ? "B." + site.name : site.name;
 }
 
 // Each native declaration supplies one recipe for all its applications.
@@ -109,18 +118,18 @@ export function boundary(program, options) {
     const used = new Set();
     let source = native;
     for (const [i, site] of api.externals(program).entries()) {
-        if (site.instance === "app" && site.source === "turn" && site.name === "later") {
+        if (site.id === "turn#later" || (fixture(site, "turn") && site.name === "later")) {
             api.linkApplication(options, program, i, "crate::boundary::later");
             api.linkValue(options, "direct");
             api.linkNeeds(options, "none", "failure", null, "safe");
             used.add(site.id);
             continue;
         }
-        const key = operation(site);
-        if (key === "reset" && !used.has(site.id)) {
+        const name = operation(site);
+        if (name === "reset" && !used.has(site.id)) {
             source += "\npub fn reset(tx: &mut " + site.inputs[0].type + ") { tx.id += 1; }\n";
         }
-        let target = key === null ? declared.get(site.id) : operations.get(key);
+        let target = name === null ? declared.get(site.id) : operations.get(name);
         if (target === undefined) {
             continue;
         }
@@ -153,8 +162,9 @@ export function boundary(program, options) {
         ["Stats", used.has("boundary#point") ? "Point" : "Stats"],
     ]);
     const linked = new Set();
-    for (const { id, instance, source: module, name: local } of api.externalClasses(program)) {
-        const name = instance === "app" && module === "boundary" ? local : names.get(id);
+    for (const site of api.externalClasses(program)) {
+        const id = site.id;
+        const name = fixture(site, "boundary") ? names.get("boundary#" + site.name) : names.get(id);
         if (!name || linked.has(id) || !used.size) {
             continue;
         }

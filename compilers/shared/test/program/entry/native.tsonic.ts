@@ -58,8 +58,8 @@ import { late, nesting, ordered } from "../../../src/program/reads/nesting.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Nodes } from "../../../src/program/targets/selection/dispatch.js";
 import { Callers, type Reached } from "../../../src/program/targets/callers.js";
-import { Frames, makerOf } from "../../../src/program/targets/control/frames.js";
-import { type Immediate, ready, type ReadyTasks } from "../../../src/program/targets/control/ready.js";
+import { Frames } from "../../../src/program/targets/control/frames.js";
+import { type Immediate, makerOf, ready, type ReadyTasks } from "../../../src/program/targets/selection/ready.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { type Refusal, siteOf, unsupported } from "../../../src/program/targets/refusal.js";
 import { Outside } from "../../../src/program/types/outside.js";
@@ -738,6 +738,27 @@ export function returnedPath(program: Program, body: uint32, atWait: boolean): b
 
 export function installation(program: Program, entry: uint32): string {
     return registration(program, entry, false);
+}
+
+export function retainedCalls(program: Program, entry: uint32): string {
+    const selected = selectedEntries(program, entry);
+    if (selected === null) {
+        throw new Error("Missing selection");
+    }
+    const body = selected.bodies.instance(program.entry(entry).instance);
+    const code = selected.bodies.code(program, body);
+    let result = createText();
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        const root = selected.index.retainsTask(body, id);
+        if (root && (!is<Call>(op) || selected.driver.frame === null || !selected.needsExecutor(body))) {
+            throw new Error("Incomplete retained task registration");
+        }
+        if (is<Call>(op)) {
+            appendText(result, root ? "R" : "-");
+        }
+    }
+    return finishText(result);
 }
 
 export function rootFrame(program: Program, entry: uint32): string {

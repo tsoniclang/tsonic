@@ -32,6 +32,9 @@ undelivered value.
 
 A copy of a native handle does not own the payload. Keep hidden stored arguments in the escape, finish, suspension and thread checks. Ending a copy runs no release, loan read or cleanup hook on its payload. A call that takes a stored owner out transfers its ordinary cleanup duty to the result.
 
+A closed class publishes the Send and Sync capabilities it explicitly
+declares and proves, including unconditional trusted promises. A class
+with the same fields and no declaration needs a separate demand.
 Publish the closed proofs for explicit Send and Sync bounds of native
 applications and for every checked capture in a transferred or shared
 callable. Publish precisely the capability required at the capture.
@@ -175,12 +178,13 @@ existing numeric, layout, effect and device rules of the cited chapters.
 | `simd.Packed`, `simd.pack`, `simd.lanes`, `simd.load`, `simd.store`, `simd.gather` | Native vector layout or instruction with known vector width and element type. |
 | `memory.list`, `memory.array` | Unfilled storage and fill proof. |
 | `pointer.Pointer`, `pointer.address`, `pointer.copyPrefix`, `pointer.cast`, `pointer.read`, `pointer.write`, `pointer.offset` | Raw address layout and exact native operations. No raw address on JS. |
+| `task.background` | Hand a prepared task to the same frame as a background statement and return its stop right. |
 | `task.suspend` | Register a revocable continuation on the calling executor under the task rules. |
 | `failure.host`, `failure.claim` | Preserve native identity and exclusive offer state under the failure rules. |
 | `target.linux` | Target system selection. A fixed build gets a constant. Multi-system output gets the selected system test at the checked branch. |
 | `thread.handle`, `thread.spawn`, `thread.join` | Ordinary job APIs. The external contract carries ownership, including pending results. |
 | `io.endpoint`, `io.lease`, `io.adopt`, `io.acquire`, `io.file`, `io.descriptor`, `io.standard`, `io.close` | Ordinary registration, owner and native calls. No descriptor lifetime logic in selection. |
-| `task.spawn`, `task.background`, `task.microtask`, `loop.idle`, `timer.start`, `diagnostics.stack` | Execution services in their package. A background statement still transfers its task through the language Background operation. |
+| `task.spawn`, `task.microtask`, `loop.idle`, `timer.start`, `diagnostics.stack` | Execution services in their package. A background statement still transfers its task through the language Background operation. |
 | `pointer.view`, `pointer.edit`, `pointer.heapAllocate`, `pointer.freeBlock` | Ordinary contracted slice projections with pointer-rooted grants and ordinary allocator calls. |
 | `failure.damaged`, `failure.detail` | Terminal provider failure and ordinary payload accessor. Neither is a selection role. |
 
@@ -384,6 +388,14 @@ ends. A later await transfers the pending work to the waiting chain, or
 takes the stored outcome. Retire the old wake before transfer or close.
 Never poll from an installer or run two drivers for the same task.
 
+Use `selection.index.retainsTask(body, operation)` at a reached Call
+with an owned task result. Register after success only if the result is
+pending and has no root. A local binding, a stored field or passing the
+task on as data can keep it. Temporary moves into an immediate await,
+a background transfer or a direct forwarding return require no extra
+root. A proved synchronous completion also needs none. The same checked
+sites select the frame and require the caller's executor.
+
 Select the instance for such a retained task, a reached Background, an asynchronous main
 with its launch, or a task or asynchronous sequence passed out to an
 independent caller. Follow the directions of the checked boundary,
@@ -415,6 +427,17 @@ a previous poll. Do not recursively resume a chain of pending parents.
 Use independent for an independent liveness claim. Launch already holds
 the main claim. Background transfers the prepared task without such a
 claim. A producer alone cannot keep a background task alive.
+The checked `task.background` declaration takes one retained,
+owned `Task<void>` on the caller executor, on the program thread. It
+can fail on admission and cannot reenter. It returns exactly the frame's
+ordinary `() => void` stop right. Select the frame for any reached use,
+including a function value. Keep one handoff for both forms. A statement
+leaves the stop right unused. Passing the fresh task straight to this
+operation needs no retained child root. When a task already has one,
+retire its wake before the handoff. Discarding the right does not stop
+the work. A call to it cancels at most once. Route unobserved failure
+through the same frame even if the task completed on entry.
+
 All four writers may use native child storage, polling, continuation
 chaining and synchronous delivery of already ready results. For example,
 a Rust future can poll its child and a C# awaiter can retain a managed

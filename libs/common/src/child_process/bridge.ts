@@ -1,3 +1,4 @@
+import { Send, Sync } from "lang:capabilities";
 import { Mutex } from "../mutex";
 import { replace } from "../ownership";
 import { type File, intoDescriptor } from "platform:io";
@@ -15,7 +16,7 @@ export type Numbers = {
     error: int32 | null;
 };
 
-export class Handle {
+export class Handle implements Send, Sync {
     readonly child: Child;
     private readonly pending: Mutex<Files | null>;
 

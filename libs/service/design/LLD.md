@@ -16,6 +16,14 @@ reader imports applies only to the generated package. Keep the
 generator independent of the platform. The checked exports, roles and
 shapes govern the readers, signatures, lifetimes and errors.
 
+The bridge lends one owner to concurrent readers through Rust `Arc<T>`.
+Keep its Send and Sync bounds. Handle and WatchState declare both
+capabilities and the compiler checks their fields, including the mutexes
+around the child, pending files and watch tree. Endpoint and Lease carry
+the native I/O promises. TerminalState supplies the same capabilities
+under [terminal ownership](../../platform/rust/design/process-service.md).
+A missing proof prevents the shared table from compiling.
+
 ## Selection
 
 Keep the platform selection in this directory. In `selection.mjs` select

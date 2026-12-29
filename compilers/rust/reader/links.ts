@@ -306,6 +306,7 @@ export class Crate implements Copy {
 }
 
 export class Library {
+    nativeFile: boolean;
     standards: Map<string, string>;
     crate: Crate | null;
     references: Reference[];
@@ -320,6 +321,7 @@ export class Library {
     omissions: Omission[];
 
     constructor(module: string) {
+        this.nativeFile = false;
         this.standards = new Map<string, string>();
         this.module = module;
         this.crate = null;
@@ -335,7 +337,7 @@ export class Library {
     }
 
     add(this: mut<Library>, item: owned<Item>): void {
-        if (item.reason.isEmpty() || item.binding !== null) {
+        if (item.reason.isEmpty() || (this.nativeFile && item.binding !== null)) {
             this.items.push(move(item));
         } else {
             this.omissions.push(new Omission(item));

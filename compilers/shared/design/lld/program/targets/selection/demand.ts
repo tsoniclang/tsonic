@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Close selected uses and keep their reasons, homes and first sites
+ *   and select the frame for retained starts and either form of background handoff
  * Excludes: Loading native providers
  */
 

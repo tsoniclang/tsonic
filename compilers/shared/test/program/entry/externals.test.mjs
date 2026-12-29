@@ -206,8 +206,23 @@ test("promises apply to the class independently of native requests", () => {
         const type = api.closedType(program, name);
         assert.equal(api.classConditions(program, type, true), send);
         assert.equal(api.classConditions(program, type, false), share);
-        assert.deepEqual(proofs(program, name), [name === "A<int32>", false]);
+        assert.deepEqual(proofs(program, name), [name === "A<int32>" || name === "C", name === "B" || name === "C"]);
     }
+});
+
+test("a closed class publishes its stated proofs without a native use, never an unstated structural capability", () => {
+    const program = compile(
+        `class Both implements Send, Sync {}
+class OnlySend implements Send {}
+class OnlySync implements Unsafe<Sync> {}
+class Derived {}
+export function run(a: Both, b: OnlySend, c: OnlySync, d: Derived): void {}`,
+        { native: "", named: [] },
+    );
+    assert.deepEqual(proofs(program, "Both"), [true, true]);
+    assert.deepEqual(proofs(program, "OnlySend"), [true, false]);
+    assert.deepEqual(proofs(program, "OnlySync"), [false, true]);
+    assert.deepEqual(proofs(program, "Derived"), [false, false]);
 });
 
 test("an external operation publishes the premises of exactly its declared bounds, including forwarded ones", () => {
@@ -291,7 +306,7 @@ export function make(s: owned<Shared<Lock<Data>>>, second: owned<Other>, unused:
 test("a shared callable publishes Sync for its environment but an ordinary capture publishes neither bound", () => {
     const program = compile(
         `class Visible implements Unsafe<Sync> {}
-class Private implements Unsafe<Sync> {}
+class Private {}
 function see<T>(value: T): void {}
 export function shared(value: owned<Visible>): (() => void) & Sync {
     return move((): void => { see(value); });

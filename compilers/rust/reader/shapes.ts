@@ -106,7 +106,10 @@ function members(lib: mut<Library>, parent: Forms, owner: Home, type: string, pl
             }
         }
         const sig = j.get(doc.inner(row), "sig");
-        if (trait === null && homes.nativeFile && j.field(sig, "is_c_variadic") !== "true") {
+        // A remote struct may be exported later by a native file. Keep its
+        // shape, but never pick one of two traits by traversal order.
+        const eligible = trait === null || (!trait.isEmpty() && !repeated.contains(name));
+        if (eligible && j.field(sig, "is_c_variadic") !== "true") {
             const inputs = j.get(sig, "inputs");
             const count = j.children(inputs).len();
             const receiver = count !== 0 && j.text(j.first(j.first(inputs))) === "self";
@@ -321,7 +324,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     const copy = implementsTrait(doc, home.item, "core::marker::Copy") === "yes";
     let item = new Item(lib.instance, name, home.path, "");
     item.type = true;
-    if (homes.nativeFile && doc.json.key(inner) === "struct") {
+    if (doc.json.key(inner) === "struct") {
         item.binding = new Binding(item.id, null, name, "class", 0);
     }
     item.equality = implementsTrait(doc, home.item, "core::cmp::PartialEq") === "yes";

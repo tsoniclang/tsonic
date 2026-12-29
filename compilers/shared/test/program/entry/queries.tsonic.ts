@@ -37,7 +37,8 @@ import {
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { Callers } from "../../../src/program/targets/callers.js";
-import { frameBody, Frames, makerOf } from "../../../src/program/targets/control/frames.js";
+import { Frames } from "../../../src/program/targets/control/frames.js";
+import { frameBody, makerOf } from "../../../src/program/targets/selection/ready.js";
 import { TypeNames } from "../../../src/program/types/public-names.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
 import { textOfInstance, textOfType } from "../../../src/program/types/type-text.js";
