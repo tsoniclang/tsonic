@@ -38,7 +38,7 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     design();
 }
 
-/** [lld] Read body.expression(id) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. */
+/** [lld] A false Expression.reachable omits this evaluation and produces no value. It says nothing about a reachable evaluation that cannot return. Read body.expression(id) and dispatch its selected kind, carrying the exact type, site and events. Never visit another operand to predict placement. */
 export function writeExpression(
     reading: Reading,
     frame: mut<Frame>,
@@ -104,7 +104,7 @@ function writePrefix(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     design();
 }
 
-/** [lld] Emit only the selected child on each edge and join the native value once. */
+/** [lld] Emit only the selected child on each edge and join the native value once. When a child has no reachable entry, preserve the evaluated test before the single remaining arm and its handoff. Do not open a two-way join. */
 function writeConditional(
     reading: Reading,
     frame: mut<Frame>,
@@ -114,7 +114,7 @@ function writeConditional(
     design();
 }
 
-/** [lld] Return the decisive left answer directly. Evaluate the right use and its ends only on the other edge. */
+/** [lld] Return the decisive left answer directly. Evaluate the right use and its ends only on the other edge. If the right entry is unreachable, leave the observed left value directly. */
 function writeShortCircuit(
     reading: Reading,
     frame: mut<Frame>,
@@ -124,7 +124,7 @@ function writeShortCircuit(
     design();
 }
 
-/** [lld] Observe the nullable left once and evaluate fallback only for absence. Preserve the carried origins on either result. */
+/** [lld] Observe the nullable left once and evaluate fallback only for absence. For an unreachable fallback use the present payload without an alternative block. Preserve the carried origins on either result. */
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,

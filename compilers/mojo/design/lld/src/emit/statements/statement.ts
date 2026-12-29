@@ -31,7 +31,7 @@ import type { mut } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 
-/** [lld] Read body.statement(id), retain its source span and dispatch its closed kind once. Descend only through named statement children and expression uses. */
+/** [lld] Read body.statement(id). Omit a statement only when its shared entry is unreachable in every context. For a reachable statement retain its source span and dispatch its closed kind once. Descend only through named statement children and expression uses. */
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
     design();
 }
@@ -76,12 +76,12 @@ function writeSplit(reading: Reading, frame: mut<Frame>, id: StatementRef, node:
     design();
 }
 
-/** [lld] Emit the test once. Use its actual decision on the two children and allow a missing else. */
+/** [lld] Emit the test once. Use its actual decision on the two children and allow a missing else. When one explicit alternative cannot be entered, preserve evaluation of the test and emit the live arm directly. An absent else is an implicit path and has no unreachable certificate. */
 function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Branch<Use>): void {
     design();
 }
 
-/** [lld] Bind the subject once. For a single direct named subject compared only to pure labels without guards, bind its selected save to the name. For unguarded arms with supplied label constants use native short-circuit equality in a single if chain. Keep a final default or miss once. Otherwise evaluate the supplied Boolean predicates and guards in arm order. Keep required prefixes and emit one shared default body when miss names it. */
+/** [lld] Bind the subject once. For a single direct named subject compared only to pure labels without guards, bind its selected save to the name. For unguarded arms with supplied label constants use native short-circuit equality in a single if chain. Keep a final default or miss once. Otherwise evaluate the supplied Boolean predicates and guards in arm order. Skip an unreachable key or guard evaluation without erasing earlier tests. Keep required prefixes and emit one shared default body when miss names it. */
 function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Choose<Use>): void {
     design();
 }
@@ -101,7 +101,7 @@ function writeTraversal(
     design();
 }
 
-/** [lld] Protect the body with its actual handler, including entry on a failed end. Emit one source finalizer for all waiting transfers and preserve a locally caught error. Suspend without running the source finalizer. When a guarded finalizer has a single outcome row and neither normal completion nor a leaving edge, the step has no continuation through that block. Give Mojo unreached() after the protected statement. This spells the impossible native fallthrough from the suspension guard and never supplies a successful result. */
+/** [lld] Protect the body with its actual reachable handler, including entry on a failed end. Omit unreachable catches and finalizers. With neither suite reachable, emit the body and the after event directly. Emit one source finalizer for all waiting transfers and preserve a locally caught error. Suspend without running the source finalizer. When a guarded finalizer has a single outcome row and neither normal completion nor a leaving edge, the step has no continuation through that block. Give Mojo unreached() after the protected statement. This spells the impossible native fallthrough from the suspension guard and never supplies a successful result. */
 function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Protected): void {
     design();
 }
