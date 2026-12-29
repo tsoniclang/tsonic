@@ -37,7 +37,7 @@ export function nativeSelector(
     design();
 }
 
-/** [lld] Use only completed.entry on a resuming exit. For explicit steps use the current checked index. In a native suite, select groups by the supplied Waiting.entry values and emit the representative's remaining work once per group. Do not replace the pending transfer. Use the same membership predicate as a grouped replacement. Write the nonempty actions as one if and elif chain. Two independent tests hide mutual exclusion from Mojo and allow its definite initialization analysis to see a second move from a common owner. */
+/** [lld] Use only completed.entry on a resuming exit. For explicit steps use the current checked index. In a native suite, select groups by the supplied Waiting.entry values and emit the representative's remaining work once per group. Do not replace the pending transfer. Use the same membership predicate as a grouped replacement. Write the nonempty actions as one if and elif chain. Two independent tests hide mutual exclusion from Mojo and allow its definite initialization analysis to see a second move from a common owner. The group list covers the arrivals. Use the last arm as an unconditional else, keeping an empty action as a real alternative. A sole group runs directly. The native analysis must also see that a common end cannot be skipped. */
 export function finishWaiting(reading: Reading, frame: mut<Frame>, id: StatementRef, event: Event): void {
     design();
 }
