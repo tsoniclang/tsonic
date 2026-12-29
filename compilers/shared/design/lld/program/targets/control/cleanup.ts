@@ -310,6 +310,12 @@ export class OrderedEnd {
 
 /** [lld]
  * Publish each common suffix with its active interval once per scope, keeping each exit's residual transfer and payload separate.
+ * Compare the actual remaining work on success and failure, independent of
+ * step and entry numbers. Equivalent copies in different incoming contexts
+ * form one Ordered suffix when each entry preserves its own residual after
+ * the last failure. Publish activeFrom for every proved uninterrupted duty,
+ * including across gapless replacements and protected transfers. Never
+ * absorb a local installation or an intervening finalizer into that suffix.
  * Every entry selects a suffix. Execute its enabled ends once in order,
  * retaining the most recent failure until the list is exhausted. Use
  * Entry.onFailure if any end failed, otherwise Entry.success.

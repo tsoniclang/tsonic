@@ -119,8 +119,10 @@ export class Observations {
      * implicit inputs. Use real slot types and scopes. Include the selected
      * driver executor only on demand and omit an erased environment. Storage
      * begins at availability and runs through every last use, dependent end,
-     * held transfer and resume. Use stable-address obligations, occupancy
-     * evidence and exact live parts for addressRequired, conditional and partial.
+     * held transfer and resume. Require the same whole-replacement address
+     * along a retained loan's path from the originating binding through
+     * forwarded parameters and stored loans. Retention alone imposes none.
+     * Use occupancy evidence and exact live parts for conditional and partial.
      * For replacesInput propagate LoanFlow.replaced to the mutable inputs
      * along selected paths preserving the whole referent, including reborrows,
      * calls, receiver dispatch and declared external writes on success or
