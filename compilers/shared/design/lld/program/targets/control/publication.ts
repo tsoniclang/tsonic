@@ -48,7 +48,7 @@ export function invocation(view: Observations, expression: ExpressionRef): Invoc
 
 /** [lld]
  * Bind the existing statement and expression alternatives in place order.
- * Substitute Use, Invocation and Suspension for their private inputs. Carry
+ * Substitute Use, Invocation, Suspension and ItemDelivery for their private inputs. Carry
  * each point and reference into the selected owner, including decisions,
  * Prefix effects inside their operand, spread installations, fallthrough,
  * traversal and loop destinations. Keep the closed definition and actuals,

@@ -94,7 +94,7 @@ export class Builder {
      * Fill exactly the open statement. Children already have their final
      * references, including references from jumps to an enclosing loop.
      */
-    endStatement(this: mut<Builder>, id: StatementRef, kind: owned<StatementKind<Child, Pause>>): void {
+    endStatement(this: mut<Builder>, id: StatementRef, kind: owned<StatementKind<Child, Pause, Point>>): void {
         design();
     }
 

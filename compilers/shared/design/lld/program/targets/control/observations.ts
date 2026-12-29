@@ -16,7 +16,7 @@ import type { List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
 import type { Selection } from "../selection/selection.js";
 import type { Binding, Domain } from "./bodies.js";
-import type { Location, Resumption, Use } from "./events.js";
+import type { ItemDelivery, Location, Resumption, Use } from "./events.js";
 
 /** [lld]
  * Carry outstanding observations forward over the checked paths. At a write,
@@ -86,6 +86,17 @@ export class Observations {
      * wholeBacking permission only when verified for the delivered type.
      */
     use(child: Child): Use {
+        design();
+    }
+
+    /** [lld]
+     * At the recorded delivery bind the verified item access separately from the source use.
+     * Prove stability over the entire active traversal, including back edges, writes through
+     * aliases, selected calls, intervening ends and suspension. A change to the collection
+     * or its elements precludes this permission. Advancing a separate cursor is not a write
+     * to the collection. Withhold the permission on uncertainty. Reject missing item evidence.
+     */
+    item(deliver: Point): ItemDelivery {
         design();
     }
 

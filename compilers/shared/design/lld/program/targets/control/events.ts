@@ -128,6 +128,20 @@ export class SelectOnly implements ImplicitlyCopyable {}
 /** [lld] Specify what the parent does with the evaluated input. */
 export type Access = CopyValue | MoveValue | Lend | SelectOnly;
 
+/** [lld] Delivery of one traversal item, independent of the access used to evaluate the source. */
+export class ItemDelivery implements ImplicitlyCopyable {
+    /** [lld] Event at which a successful request initializes the item binding. */
+    readonly point: Point;
+    /** [lld] Every reached path preserves the traversed collection while iteration is active. */
+    readonly sourceUnchanged: boolean;
+    /** [lld] Read in place with the item binding's rights, copy the item or take ownership. */
+    readonly access: Lend | CopyValue | MoveValue;
+
+    constructor(point: Point, sourceUnchanged: boolean, access: Lend | CopyValue | MoveValue) {
+        design();
+    }
+}
+
 /** [lld] Activate at the child's own observation. */
 export class Immediate implements ImplicitlyCopyable {}
 
