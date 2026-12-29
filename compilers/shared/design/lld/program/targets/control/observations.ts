@@ -76,9 +76,20 @@ export class Observations {
     }
 
     /** [lld]
+     * Publish the verified old copy of an update across a pause or an
+     * intervening effect. A direct computation consumes it at observation.
+     */
+    updateSave(old: Point, compute: Point, saved: BindingRef | null): BindingRef | null {
+        design();
+    }
+
+    /** [lld]
      * Resolve access from PointUses. SelectOnly performs no load. Save only
      * the value or selectors that the proof requires at the observation. The
      * first argument remains owned across a failing sibling until handoff.
+     * For read arguments follow the delivered loan back through widening to
+     * the original observation. Check stability through the whole call,
+     * including mutable inputs of that same call.
      * A switch saves the subject in the exact destination of its acquisition
      * write so all predicates see that one evaluation.
      * Resolve activation at observation, deferred until the named child or
@@ -121,6 +132,11 @@ export class Observations {
      * begins at availability and runs through every last use, dependent end,
      * held transfer and resume. Use stable-address obligations, occupancy
      * evidence and exact live parts for addressRequired, conditional and partial.
+     * For replacesInput propagate LoanFlow.replaced to the mutable inputs
+     * along selected paths preserving the whole referent, including reborrows,
+     * calls, receiver dispatch and declared external writes on success or
+     * failure. Stop at a proper projection. A changed content, a fresh local
+     * or replacement of a loan handle cannot establish this obligation.
      * Use selected capture edges and reaching writes to distinguish capture,
      * later mutation and escape. Require a shared cell when distinct aliases
      * must observe the same writes. Set suspended from actual live frame
