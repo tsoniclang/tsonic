@@ -11,6 +11,11 @@ export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selecte
     design();
 }
 
+/** [lld] Pass the selected address intact. Only a whole direct object certified for contents-only use can occupy a fresh one-element carrier at a keyed boundary. Its only key is zero. */
+export function keyedLoan(frame: mut<Frame>, source: Source, use: Use, address: Address): Stored {
+    design();
+}
+
 /** [lld] Apply the access at observe. Copy the required parts, keep backing for Lend, transfer only at handoff for MoveValue and omit the load for SelectOnly. */
 /** [lld] A borrowed callee needs the callable value itself. Exclusive invocation does not replace its storage. An ordinary argument still follows the formal passing convention. */
 export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stored, passLocation: boolean): Stored {

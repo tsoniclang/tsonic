@@ -1,3 +1,4 @@
+import type { Types } from "@types/formation/formation";
 import type { Shapes } from "../model/shape.js";
 import type { InstanceId } from "@core/storage/key";
 /** [lld] Choose one calling convention from formal rights and the selected loan facts. */
@@ -29,7 +30,7 @@ export function directArgument(shapes: Shapes, selection: Selection, id: Instanc
     design();
 }
 
-/** [lld] Use one cell for a local requiring a stable address or shared mutable identity. Reuse an incoming location. Keep storage.requiresBacking through the last loan. */
-export function cell(binding: Binding): boolean {
+/** [lld] Use one cell for a local requiring a stable address or shared mutable identity. An owned inline cell or word also needs a stable home when its read convention has a key. Reuse an incoming location. Keep storage.requiresBacking through the last loan. */
+export function cell(types: Types, binding: Binding): boolean {
     design();
 }
