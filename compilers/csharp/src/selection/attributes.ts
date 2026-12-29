@@ -108,7 +108,8 @@ function symbol(program: Program, layout: Layout, row: Request, tree: mut<Tree>)
         if (!instance.origin.node.same(row.subject.node)) {
             continue;
         }
-        if (layout.shapes.selected.needsExecutor(layout.shapes.selected.bodies.instance(entry.instance))) {
+        const body = layout.shapes.selected.bodies.instance(entry.instance);
+        if (layout.shapes.selected.needsExecutor(body) || layout.shapes.selected.needsProgramThread(body)) {
             return false;
         }
         if (!instance.code.effect().same(neverFails) || instance.form.waits || instance.form.yields) {

@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { application, moduleSource } from "../support/project.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 
 function run(source) {
     const cwd = temporaryDirectory("csharp suppliers ");
@@ -14,7 +14,10 @@ function run(source) {
     writeFileSync(join(cwd, "src/main.ts"), source);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
     const code = moduleSource(cwd);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 30000,
+    });
     return code;
 }
 
@@ -129,7 +132,10 @@ export function main(): void {
         timeout: 60000,
     });
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 60000 });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 30000,
+    });
 });
 
 test("closed packed classes retain logical fields, odd offsets and array strides", () => {
@@ -176,5 +182,8 @@ export function main(): void {
     assert.match(types, /Size = 5, Pack = 1\)[^}]*FieldOffset\(1\)\]\s+internal uint length;/);
     assert.match(types, /Size = 6, Pack = 2\)[^}]*FieldOffset\(2\)\]\s+internal uint count;/);
     assert.match(types, /Size = 8, Pack = 4\)[^}]*FieldOffset\(4\)\]\s+internal byte tag;/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 30000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 30000,
+    });
 });

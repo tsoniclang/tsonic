@@ -2,7 +2,7 @@ import { replace } from "lang:storage";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { callback, delegateResult, Results } from "./delegate.js";
 import type { TypeId } from "@types/rows/type-rows";
-import { assemblyAdapter, storageMatches } from "./assembly.js";
+import { assemblyAdapter, productMatch, storageMatches, type Mismatch } from "./assembly.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
@@ -17,7 +17,7 @@ import {
     platformOwner,
     storedHandle,
 } from "../layout/class.js";
-import { className } from "../layout/platform.js";
+import { className, qualified } from "../layout/platform.js";
 import { produces, kindRecord, kindList, kindUInt8, kindString, kindSlice } from "@types/domains/domains";
 import {
     storedArgument,
@@ -38,12 +38,23 @@ export function plainAdapter(
     row: External,
     id: uint32,
     link: Supplier,
-): Adapter | null {
+): Adapter | Mismatch | null {
     if (!link.supported) {
         return null;
     }
     const owner = row.application.owner;
     if (link.signature !== null) {
+        if (productCall(program, row)) {
+            const adapter = sourceAdapter(program, layout, row, id, link);
+            if (adapter === null) {
+                return null;
+            }
+            const issue = productMatch(link, adapter);
+            if (issue !== null) {
+                return issue;
+            }
+            return move(adapter);
+        }
         if (owner === null || !storedHandle(program, owner)) {
             return assemblyAdapter(program, layout, row, id, link);
         }
@@ -52,6 +63,39 @@ export function plainAdapter(
         }
     }
     return sourceAdapter(program, layout, row, id, link);
+}
+
+function productCall(program: Program, row: External): boolean {
+    const sig = row.signature;
+    if (row.application.actuals.count !== 0) {
+        return false;
+    }
+    const owner = row.application.owner;
+    if (owner !== null && ownStruct(program, owner)) {
+        return true;
+    }
+    if (ownStruct(program, sig.result) && program.classLayout(sig.result) !== null) {
+        return true;
+    }
+    for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
+        const input = program.input(program.at(sig.inputs, i));
+        if (
+            (ownStruct(program, input.type) && program.classLayout(input.type) !== null) ||
+            program.interfaceLayout(input.type) !== null
+        ) {
+            return true;
+        }
+        if (
+            !sig.receiver &&
+            input.content.read() &&
+            program.types.kind(input.type).same(kindList) &&
+            program.types.kind(program.types.argument(input.type, 0)).same(kindUInt8) &&
+            localLoan(program, row, i)
+        ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 function sourceAdapter(
@@ -147,9 +191,15 @@ function sourceAdapter(
         arrayArguments(layout.shapes, row, element, args);
     }
     const target = width !== null ? result.type.keyword : result.native;
-    const name = construct
-        ? "new " + target
-        : args.method(method && link.signature === null ? className(row.name) : link.name);
+    let member = method && link.signature === null ? className(row.name) : link.name;
+    if (!construct && !method && link.signature !== null) {
+        const home = qualified(link.owner);
+        if (home === null) {
+            return null;
+        }
+        member = "global::" + home + "." + member;
+    }
+    const name = construct ? "new " + target : args.method(member);
     let adapter = new Adapter(id, name, result, row.rules.effects.mayFail, row.rules.effects.executionMayFail);
     if (
         (tuple !== null || result.conversion === "ConstructFields") &&

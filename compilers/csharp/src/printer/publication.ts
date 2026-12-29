@@ -72,13 +72,11 @@ class Arguments {
                 this.waits = true;
             }
             this.locals.push(`        ${slot.type.keyword} t${i} = default;`);
-            this.conversions.push(`            t${i} = global::Tsonic.Runtime.${slot.conversion}.Import(a${i});`);
+            this.conversions.push(`            t${i} = ${returned(slot, `a${i}`)};`);
             this.args.push(`t${i}.Part()`);
             this.ends.push(`            t${i}.End();`);
             if (slot.mode === "writeSlice") {
-                this.writes.push(
-                    `            global::Tsonic.Runtime.${slot.conversion}.Export(t${i}).CopyTo(a${i}, 0);`,
-                );
+                this.writes.push(`            ${converted(slot, `t${i}`)}.CopyTo(a${i}, 0);`);
             }
             return;
         }
@@ -203,9 +201,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
             `            global::System.Action<global::Tsonic.Runtime.Root, bool> admit = ${symbols.admission()};`,
         );
     }
-    const exported = transfer
-        ? `${row.result.native}.Encoded_Receive(result)`
-        : converted(row.result, row.readResult && !row.result.type.scalar ? "result.Value" : "result");
+    const exported = transfer ? `${row.result.native}.Encoded_Receive(result)` : converted(row.result, "result");
     const empty = row.result.native === "void";
     if (row.waits) {
         const method = empty ? "Publish" : `Publish<${row.result.native}>`;

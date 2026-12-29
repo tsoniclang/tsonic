@@ -1,3 +1,4 @@
+import type { Adapter } from "../../tree/binding.js";
 import type { Program } from "@program/rows/program";
 import type { Struct } from "../../tree/item.js";
 import { recordCandidates, connectRecords, localRecords } from "./local-record.js";
@@ -91,6 +92,71 @@ class Nodes {
         this.edges = new Graph(next);
         this.products = connectRecords(tree, names, this.starts, this.edges);
         this.held = zeros(next);
+    }
+
+    // A range may flow through a return or several subranges before a wait.
+    // Use the same edges in reverse to find which provider results need memory.
+    providerRanges(this: mut<Nodes>, tree: mut<Tree>): void {
+        let providers = new Map<uint32, uint32>();
+        let addresses = new Set<uint32>();
+        for (let i: uint32 = 0; i < tree.adapters.len(); i += 1) {
+            const row: borrow<Adapter> = tree.adapters[i];
+            if (row.access === "raw" && (row.operation === "View" || row.operation === "Edit")) {
+                providers.set(row.id, i);
+            } else if (row.access === "runtime" && row.operation === "Pin") {
+                addresses.insert(row.id);
+            }
+        }
+        if (providers.len() === 0) {
+            return;
+        }
+        const count = this.ranges.count();
+        let reverse = new Graph(count);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            for (let edge = this.ranges.first(i); edge !== 0; edge = this.ranges.next(edge)) {
+                reverse.connect(this.ranges.target(edge), i);
+            }
+        }
+        let needs = zeros(count);
+        let calls: uint32[] = [];
+        let targets: uint32[] = [];
+        for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
+            const row: borrow<Routine> = tree.methods[i];
+            const base = this.starts[i];
+            for (let j: uint32 = 0; j < row.slots.len(); j += 1) {
+                if (row.nativeSlots.contains(j) || row.slots[j].captured || this.held.at(base + j) !== 0) {
+                    needs.replace(base + j, 1);
+                }
+            }
+            for (const item of row.nodes) {
+                if (!is<Assign>(item) || !is<Invoke>(item.value) || !item.value.native) {
+                    continue;
+                }
+                const value: borrow<Invoke> = item.value;
+                if (addresses.contains(value.method)) {
+                    const arg: borrow<Operand> = value.arguments[0];
+                    if (is<Reference>(arg) && !arg.constant) {
+                        needs.replace(base + arg.slot, 1);
+                    }
+                }
+                const index = providers.get(value.method);
+                if (index !== null && item.target !== null && !item.target.constant) {
+                    calls.push(index);
+                    targets.push(base + item.target.slot);
+                }
+            }
+        }
+        reverse.spread(needs);
+        for (let i: uint32 = 0; i < calls.len(); i += 1) {
+            if (needs.at(targets[i]) !== 0) {
+                tree.adapters[calls[i]].retainedRange = true;
+            }
+        }
+        for (let i: uint32 = 0; i < calls.len(); i += 1) {
+            if (!tree.adapters[calls[i]].retainedRange) {
+                this.spans.replace(targets[i], 1);
+            }
+        }
     }
 
     join(this: mut<Nodes>, table: Dispatch): void {
@@ -426,6 +492,7 @@ export function retained(
     }
     nodes.edges.spread(nodes.held);
     localRecords(tree, types, nodes.products, nodes.held);
+    nodes.providerRanges(tree);
     nodes.exportInputs(exports);
     for (let i: uint32 = 0; i < tree.methods.len(); i += 1) {
         const issue = nodes.install(tree.methods[i], i);

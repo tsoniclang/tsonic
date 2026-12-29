@@ -98,7 +98,8 @@ export function operation(item: mut<Item>, source: Assembly, result: Type, input
     if (source.raw) {
         item.link.raw = true;
     }
-    if (source.raw || source.attrs.has(parent, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute")) {
+    item.link.requiresUnsafe = source.attrs.has(parent, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute");
+    if (source.raw || item.link.requiresUnsafe) {
         item.whole("requires", "required");
     } else if (noCondition(source, item.link.owner, parent, result, inputs)) {
         item.whole("requires", "nothing");

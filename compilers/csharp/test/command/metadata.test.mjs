@@ -154,7 +154,8 @@ class Mark {
     constructor(n: int32) { this.n = n; }
     @drop close(this: mut<Mark>): void { note(this.n); }
 }`;
-    const sequence = `function* values(): Sequence<int32> {
+    const sequence = `import { Sequence } from "lang:sequences";
+function* values(): Sequence<int32> {
     try { yield 1; } finally { throw new Error("closed"); }
 }`;
     const imports = 'import { Deque, note, started } from "./QueueApi";\n';
@@ -231,10 +232,12 @@ export function main(): void {
 });
 
 test("a rejected async handle lease leaves no argument cell or earlier lease", () => {
-    const cwd = project({ targets: { csharp: { exports: { "src/main.ts": ["create", "see"] } } } });
+    const cwd = project({ targets: { csharp: { exports: { "src/main.ts": ["create", "see", "drain"] } } } });
     build(
         cwd,
         `import { drop } from "lang:classes";
+import { run } from "common:executor/loop";
+export function drain(): void { run(); }
 class Ticket {
     n: int32;
     constructor(n: int32) { this.n = n; }
@@ -246,26 +249,34 @@ export async function see(label: string, ticket: Ticket, other: Ticket): Task<in
     return ticket.n + other.n;
 }`,
     );
-    const { exports, host } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
+    const { exports } = JSON.parse(readFileSync(join(cwd, "out/csharp/manifest.json"), "utf8"));
     const source = readFileSync(join(cwd, "out/csharp/generated/Exports.cs"), "utf8");
     assert.match(
         source,
-        /a1\.Encoded_Cell\.Acquire\(false\);[^]*a2\.Encoded_Cell\.Acquire\(false\);[^]*Owner\.Create<Text>\(\)/,
+        /using var lease2 = a2\.Encoded_Cell\.Acquire\(false\);[^]*using var lease3 = a3\.Encoded_Cell\.Acquire\(false\);[^]*Text\.Import\(a1\);[^]*in lease2\.Value, in lease3\.Value/,
     );
     writeFileSync(
         join(cwd, "Probe.cs"),
         `using System;
 using Api = ${exports[0].type};
 class Probe {
-    static void Main() => ${host}.Run(async () => {
+    static void Main() {
+        using var owner = new ${exports[1].executor}();
+        owner.enter(caller => {
+            var pending = Check(caller);
+            Api.drain(caller);
+            pending.GetAwaiter().GetResult();
+        });
+    }
+    static async System.Threading.Tasks.Task Check(${exports[1].executor} caller) {
         using var first = Api.create(2);
         using var second = Api.create(3);
-        if (await Api.see("ok", first, second) != 5) throw new Exception("read");
+        if (await Api.see(caller, "ok", first, second) != 5) throw new Exception("read");
         second.Dispose();
-        try { await Api.see("rejected", first, second); throw new Exception("stale"); }
+        try { await Api.see(caller, "rejected", first, second); throw new Exception("stale"); }
         catch (ObjectDisposedException) {}
         first.Dispose();
-    });
+    }
 }`,
     );
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {

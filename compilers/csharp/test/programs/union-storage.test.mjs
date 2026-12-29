@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } fro
 import { temporaryDirectory } from "../support/temporary.mjs";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { application } from "../support/project.mjs";
+import { application, sdkTargets } from "../support/project.mjs";
 import { host } from "../../build/command-package.mjs";
 
 function run(source, clock = false) {
@@ -22,7 +22,7 @@ public static class Clock { public static async Task tick() { await Task.Yield()
         );
     }
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd });
-    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], {
+    const report = execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
         encoding: "utf8",

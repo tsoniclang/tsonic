@@ -1,4 +1,4 @@
-import { application, moduleSource } from "../support/project.mjs";
+import { application, moduleSource, sdkTargets } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { temporaryDirectory } from "../support/temporary.mjs";
@@ -38,7 +38,10 @@ test("checked keys survive renaming, executor detach and borrowed failure altern
     execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
     assert.match(moduleSource(cwd), /Fault\.Host\(/);
     assert.equal(existsSync(join(cwd, "out/csharp/runtime/async/Alarm.cs")), false);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 function platformProject(cwd) {
@@ -90,11 +93,15 @@ test("a live endpoint lease delays retirement and projects only its exact closed
     writeFileSync(join(cwd, "src/main.ts"), endpointProgram);
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
-    assert.match(moduleSource(cwd), /Io\.adoptFile\(/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {
-        cwd,
-        timeout: 60000,
-    });
+    assert.match(moduleSource(cwd), /@Io\.@adoptFile\(/);
+    execFileSync(
+        "dotnet",
+        ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers", ...sdkTargets(cwd)],
+        {
+            cwd,
+            timeout: 60000,
+        },
+    );
     // The actual SDK method returns a borrowed file. A socket description
     // must fail at linking even when the caller discards the union.
     const path = join(cwd, "node_modules/@tsonic/platform-csharp/src/io.ts");
@@ -133,7 +140,8 @@ export async function main(): Task<void> {
     const port = standard(1);
     try {
         await next(port, true, live);
-        await next(port, false, live);
+        const input = standard(0);
+        try { await next(input, false, live); } finally { close(input); }
     } finally { close(port); }
 }`,
     );
@@ -141,10 +149,14 @@ export async function main(): Task<void> {
     assert.equal(existsSync(holder), false);
     assert.equal(existsSync(runtime), false);
     assert.match(moduleSource(cwd), /Registration\.Start\(/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {
-        cwd,
-        timeout: 60000,
-    });
+    execFileSync(
+        "dotnet",
+        ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers", ...sdkTargets(cwd)],
+        {
+            cwd,
+            timeout: 60000,
+        },
+    );
 });
 
 test("failure claim needs no reached host factory and distinguishes equal messages", () => {
@@ -164,7 +176,10 @@ export function main(): void {
     );
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 function failureProject() {
@@ -225,8 +240,11 @@ export function main(): void {
     );
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
-    assert.match(moduleSource(cwd), /Diagnostics\.fault\(/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
+    assert.match(moduleSource(cwd), /@Diagnostics\.@fault\(/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
+        cwd,
+        timeout: 60000,
+    });
 });
 
 test("pointer casts preserve every address bit without raw access or a native dependency", () => {
@@ -245,7 +263,12 @@ export function main(): void { check(null); }`,
     );
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
-    assert.equal(existsSync(join(cwd, "out/csharp/Tsonic.targets")), false);
+    if (sdkTargets(cwd).length) {
+        assert.doesNotMatch(
+            readFileSync(join(cwd, "out/csharp/Tsonic.targets"), "utf8"),
+            /RawStorage\.cs|AllowUnsafeBlocks/,
+        );
+    }
     assert.equal(existsSync(join(cwd, "out/csharp/generated/RawStorage.cs")), false);
     const source = moduleSource(cwd);
     assert.match(source, /RawAddress<byte> N\d+\(in RawAddress<uint> a0\)/);
@@ -272,6 +295,7 @@ class Probe {
             "run",
             "--project",
             "Example.csproj",
+            ...sdkTargets(cwd),
             "-p:StartupObject=Probe",
             "-p:AllowUnsafeBlocks=false",
             "--disable-build-servers",
@@ -319,12 +343,19 @@ export function main(): void {
     if (count !== variables.Count()) throw new Error("inherited property");
 }`,
     );
-    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], { cwd, timeout: 60000 });
-    const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
-    execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
-    assert.match(moduleSource(cwd), /checked\(\(nint\)/);
-    execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release", "--disable-build-servers"], {
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers", ...sdkTargets(cwd)], {
         cwd,
         timeout: 60000,
     });
+    const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    execFileSync(process.execPath, [entry, "build"], { cwd, timeout: 60000 });
+    assert.match(moduleSource(cwd), /checked\(\(nint\)/);
+    execFileSync(
+        "dotnet",
+        ["run", "--project", "Example.csproj", "-c", "Release", "--disable-build-servers", ...sdkTargets(cwd)],
+        {
+            cwd,
+            timeout: 60000,
+        },
+    );
 });

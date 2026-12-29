@@ -23,7 +23,7 @@ const names = matchNames([...restricted, ...handles]);
 const otherNames = matchNames(restricted);
 const handleNames = matchNames(handles);
 const raw =
-    /(?<!@)\bunsafe\b|(?<!@)\bfixed\s*\(|\bdelegate\s*\*|\b(?:AsPointer|PointerToString|WithAllowUnsafe)\s*\(|<AllowUnsafeBlocks>\s*true/i;
+    /(?<!@)\bunsafe\b|(?<!@)\bfixed\s*\(|\bdelegate\s*\*|\b(?:AsPointer|PointerToString|WithAllowUnsafe)\s*\(|<AllowUnsafeBlocks>\s*[Tt][Rr][Uu][Ee]/u;
 const escape = /\\(?:u([\da-f]{4})|U([\da-f]{8}))/gi;
 
 function decode(text) {

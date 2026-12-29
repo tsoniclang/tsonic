@@ -39,6 +39,7 @@ function supplied(link: Link, exported: string, id: string): Supplier {
     const supported = name !== null && (array || create || link.method !== 0 || link.field !== 0);
     let supplier = new Supplier(id, name ?? "", link.assembly, link.signature, supported);
     supplier.raw = link.raw;
+    supplier.requiresUnsafe = link.requiresUnsafe;
     supplier.instance = link.instance;
     supplier.exclusive = link.exclusive;
     if (link.result.startsWith("tuple(") && link.outputs.len() === 0) {
@@ -68,6 +69,17 @@ function supplied(link: Link, exported: string, id: string): Supplier {
     return move(supplier);
 }
 
+function candidate(module: Library, projected: Map<string, uint32>, link: Link, name: string, id: string): Supplier {
+    const index = projected.get(link.bindingId());
+    let supplier =
+        index === null || link.result === "GenericPointer"
+            ? supplied(link, name, id)
+            : assemblySupplier(module.items[index], id);
+    supplier.raw = link.raw;
+    supplier.requiresUnsafe = link.requiresUnsafe;
+    return move(supplier);
+}
+
 // A method's typed offer can be absent, for example a borrowed generic
 // field. In that case its physical metadata must still match the call.
 function sourceBindings(module: Library, names: mut<OutputNames>, known: mut<Set<string>>): void {
@@ -85,13 +97,14 @@ function sourceBindings(module: Library, names: mut<OutputNames>, known: mut<Set
         if (binding.owner === null) {
             names.declarations.set(binding.id, binding.link.owner);
             names.sourceStorage.set(binding.id, binding.link.unmanaged);
+            for (const field of binding.fields) {
+                names.sourceFields.set(binding.id + "\u0000" + field.key, field.value);
+            }
         } else if (known.insert(binding.id)) {
-            const index = projected.get(binding.id);
-            let supplier =
-                index === null
-                    ? supplied(binding.link, binding.name, binding.id)
-                    : assemblySupplier(module.items[index], binding.id);
-            supplier.raw = binding.link.raw;
+            let supplier = candidate(module, projected, binding.link, binding.name, binding.id);
+            for (const other of binding.alternatives) {
+                supplier.alternatives.push(candidate(module, projected, other, binding.name, binding.id));
+            }
             names.suppliers.push(move(supplier));
         }
     }

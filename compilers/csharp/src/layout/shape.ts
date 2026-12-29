@@ -1,6 +1,6 @@
 import { type Carrier, carrierBlock } from "@types/rows/carrier";
 import { Element, carrierType } from "./carrier.js";
-import { rolePointer } from "@source/facts";
+import { rolePointer, roleSimdPacked } from "@source/facts";
 import { qualified } from "./platform.js";
 import { distinct, reserveStorage } from "../tree/item.js";
 import { whole } from "@types/domains/integers";
@@ -280,7 +280,13 @@ function calculate(shapes: Shapes, type: TypeId, name: string): Type {
 export function wide(shapes: Shapes, id: TypeId): boolean {
     const program: borrow<Program> = shapes.program;
     const count = inlineCount(program, id);
-    return count !== null && !fits(shapes, program.types.argument(id, 0), count);
+    const row = program.classLayout(id);
+    return (
+        count !== null &&
+        row !== null &&
+        !roleSimdPacked.same(row.form.runtime) &&
+        !fits(shapes, program.types.argument(id, 0), count)
+    );
 }
 
 export function handleValue(shapes: Shapes, id: TypeId): Type | null {
@@ -335,6 +341,15 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     }
     const arg = program.types.argument(id, 0);
     const item = elementType(shapes, arg);
+    if (roleSimdPacked.same(row.form.runtime) && count !== null && item !== null && program.types.kind(arg).numeric()) {
+        const inline = fits(shapes, arg, count);
+        const name = inline ? `V${count}<${item.keyword}>` : `global::System.ReadOnlyMemory<${item.keyword}>`;
+        let packed = new Type(name);
+        packed.inlineStorage = inline ? name : "";
+        packed.viewItem = item.keyword;
+        packed.include(item);
+        return packed;
+    }
     if (rolePointer.same(row.form.runtime) && item !== null) {
         return new Type(`RawAddress<${item.keyword}>`);
     }

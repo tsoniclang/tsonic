@@ -13,7 +13,7 @@ import { kindInt32 } from "../../../frontend/types/domains/domains.js";
 import { AboveMinimum, None, Required, Residual, Stated } from "../../../frontend/source/conditions.js";
 import { Element, carrierType } from "../../src/layout/carrier.js";
 import { ListAction, SliceAction } from "../../../frontend/core/operations/machine.js";
-import { machineCall } from "../../src/printer/machine.js";
+import { machineCall } from "../../src/printer/machine/machine.js";
 import { ExecutorInputs } from "../../src/printer/runtime/executor.js";
 import { Tree } from "../../src/tree/tree.js";
 import { MachineUnit } from "../../src/tree/expression.js";

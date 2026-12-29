@@ -10,6 +10,9 @@ import type { ClassLayout } from "@core/storage/layout";
 import { fieldAt, identity, opaqueValue, ownStruct, platformOwner } from "../layout/class.js";
 import type { Origin } from "@core/storage/origin";
 import { appendRow, createList, rowAt, rowCount } from "@platform/list";
+import type { External } from "@program/rows/boundary";
+import { metadata, displayScalar, transport } from "./arguments.js";
+import { Mismatch } from "./assembly.js";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
 import { Supply } from "@program/targets/supply";
@@ -101,6 +104,42 @@ function unmanaged(shapes: Shapes, names: OutputNames, root: Id<TypeRow>): boole
     return true;
 }
 
+function fieldsOf(program: Program, names: OutputNames, type: Id<TypeRow>): Refusal | null {
+    const row: borrow<ClassLayout | null> = program.classLayout(type);
+    if (row === null || row.fields.count === 0 || !ownStruct(program, type)) {
+        return null;
+    }
+    const key = row.form.external;
+    if (key === null || !names.sourceStorage.containsKey(key)) {
+        return null;
+    }
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        const field = fieldAt(program, type, i);
+        if (field.restricted) {
+            continue;
+        }
+        const scalar = transport(program, field.type);
+        if (scalar === null) {
+            continue;
+        }
+        const found = names.sourceFields.get(key + "\u0000" + field.name);
+        const expected = metadata(scalar);
+        if (found !== null && found === expected) {
+            continue;
+        }
+        const detail =
+            found === null
+                ? "missing public instance field"
+                : "expected " + displayScalar(expected) + ", found " + displayScalar(found);
+        return new Refusal(
+            "CSHARP_LINK",
+            row.name + "." + field.name + " " + detail,
+            siteOf(program, field.origin ?? row.origin),
+        );
+    }
+    return null;
+}
+
 export function selectLinks(shapes: Shapes, names: OutputNames): Link[] | Refusal {
     const program: borrow<Program> = shapes.program;
     const selected: borrow<Selection> = shapes.selected;
@@ -127,7 +166,7 @@ export function selectLinks(shapes: Shapes, names: OutputNames): Link[] | Refusa
                     }
                 }
             }
-            const issue = retained(program, selected, key, item.origin);
+            const issue = fieldsOf(program, names, key) ?? retained(program, selected, key, item.origin);
             if (issue !== null) {
                 return move(issue);
             }
@@ -164,6 +203,52 @@ export function selectLinks(shapes: Shapes, names: OutputNames): Link[] | Refusa
     return move(result);
 }
 
+function family(
+    program: Program,
+    layout: mut<Layout>,
+    external: External,
+    id: uint32,
+    first: Supplier,
+): Adapter | string {
+    let chosen: Adapter | null = null;
+    let nearest: Mismatch | null = null;
+    let safety = "";
+    for (let i: uint32 = 0; i <= first.alternatives.len(); i += 1) {
+        const link: borrow<Supplier> = i === 0 ? first : first.alternatives[i - 1];
+        const candidate = plainAdapter(program, layout, external, id, link);
+        if (candidate === null) {
+            continue;
+        }
+        if (is<Mismatch>(candidate)) {
+            if (nearest === null || candidate.matched > nearest.matched) {
+                nearest = candidate;
+            }
+            continue;
+        }
+        if (chosen !== null) {
+            return "More than one CLR overload matches " + external.name + ".";
+        }
+        if (link.requiresUnsafe && external.rules.effects.condition === null) {
+            safety = "RequiresUnsafe needs a caller safety obligation.";
+        } else if (link.raw && !external.rules.effects.statedRequires) {
+            safety = "A raw C# operation requires an explicit caller condition.";
+        }
+        chosen = move(candidate);
+    }
+    if (chosen === null) {
+        const position = external.overload === 0 ? "" : ` (overload ${external.overload})`;
+        const reason =
+            nearest === null
+                ? "Check the declared inputs and result against the supported native forms."
+                : nearest.reason;
+        return `Cannot link ${external.name}${position} in ${first.source}. ${reason}`;
+    }
+    if (!safety.isEmpty()) {
+        return safety;
+    }
+    return move(chosen);
+}
+
 export function buildAdapters(
     program: Program,
     selected: Selection,
@@ -198,21 +283,9 @@ export function buildAdapters(
             continue;
         }
         const link: borrow<Supplier> = names.suppliers[supplier];
-        if (link.raw && external.rules.effects.condition === null) {
-            return new Refusal(
-                "CSHARP_LINK",
-                "A raw C# operation requires an explicit caller condition.",
-                binding.site,
-            );
-        }
-        const adapter = plainAdapter(program, layout, external, key.position, link);
-        if (adapter === null) {
-            const position = external.overload === 0 ? "" : ` (overload ${external.overload})`;
-            return new Refusal(
-                "CSHARP_LINK",
-                `Cannot link ${external.name}${position} in ${link.source}. Check the declared inputs and result against the supported native forms.`,
-                binding.site,
-            );
+        const adapter = family(program, layout, external, key.position, link);
+        if (is<string>(adapter)) {
+            return new Refusal("CSHARP_LINK", adapter, binding.site);
         }
         const output = adapter.result;
         const part = output.taskPart;
