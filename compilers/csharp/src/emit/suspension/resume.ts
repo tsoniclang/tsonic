@@ -5,6 +5,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { Path, ErrorDelivery, ExhaustedDelivery, type Outcome } from "@program/targets/control/events";
 import { ReadyTask, AsyncTask, Direct, IteratorBody, GatedBody } from "../../tree/routine.js";
+import { protectedValue } from "../expressions/calls.js";
 import { Await } from "../../tree/expression.js";
 import { eventAt, resumeAt, handled } from "../frame/events.js";
 import { depart } from "../statements/exits.js";
@@ -46,7 +47,8 @@ export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, val
         const active = rowAt(wait.cases, i);
         closePaused(frame, source, wait, active);
     }
-    const result = frame.add(new Await(value, job));
+    const awaited = frame.add(new Await(value, job));
+    const result = protectedValue(frame, source, eventAt(source.body, wait.pending), awaited, "");
     const completes = completedAt(source, wait.resume);
     if (completes) {
         const kept = frame.keep(result);

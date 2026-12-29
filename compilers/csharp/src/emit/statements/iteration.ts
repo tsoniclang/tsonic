@@ -1,10 +1,14 @@
-import { signalExhausted } from "@program/targets/control/bodies";
+import { Type } from "../../tree/type.js";
+import { Arrive } from "@program/targets/control/cleanup";
+import { protectedValue } from "../expressions/calls.js";
+import { finishValue } from "../expressions/places.js";
+import { signalExhausted, signalLeft } from "@program/targets/control/bodies";
 import { rowAt, rowCount } from "@platform/list";
 import type { Storage } from "@program/targets/control/bodies";
 import { Variable } from "../../tree/routine.js";
 import { completeAt } from "../cleanup/entries.js";
 import type { Protocol } from "@core/bodies/statements";
-import type { Outcome } from "@program/targets/control/events";
+import type { Outcome, Event } from "@program/targets/control/events";
 import { Cursor, Producer } from "@core/bodies/statements";
 import { elementOf } from "../values/array.js";
 import { Path, MoveValue } from "@program/targets/control/events";
@@ -25,17 +29,29 @@ export function request(
     loop: Traversal<Use, Suspension, ItemDelivery>,
     producer: uint32,
 ): uint32 {
-    completeAt(frame, source, loop.request);
     const protocol: borrow<Protocol<Use>> = loop.protocol;
     const waiting: borrow<Suspension | null> = loop.waiting;
-    if (is<Producer>(protocol) && waiting === null) {
-        const name = frame.routine.variables[frame.homes.local(loop.item)].name;
-        return frame.add(new Syntax(["", `.MoveNext(out var ${name})`], [producer]));
+    const at = eventAt(source.body, loop.request);
+    if (is<Cursor<Use>>(protocol)) {
+        const value = writeUse(frame, source, protocol.advance);
+        const result = protectedValue(frame, source, at, value, "");
+        return waiting === null ? result : suspend(frame, source, waiting, result, true);
     }
-    const request = is<Cursor<Use>>(protocol)
-        ? writeUse(frame, source, protocol.advance)
-        : frame.add(new Syntax(["", waiting === null ? ".MoveNext()" : ".MoveNextAsync()"], [producer]));
-    return waiting === null ? request : suspend(frame, source, waiting, request, is<Cursor<Use>>(protocol));
+    const outer = frame.type;
+    frame.type = new Type("bool");
+    let next: uint32;
+    if (is<Producer>(protocol) && waiting === null) {
+        const home = frame.homes.local(loop.item);
+        const name = frame.routine.variables[home].name;
+        frame.emit(new Declare(home, null, false));
+        next = frame.add(new Syntax(["", `.MoveNext(out ${name})`], [producer]));
+    } else {
+        next = frame.add(new Syntax(["", waiting === null ? ".MoveNext()" : ".MoveNextAsync()"], [producer]));
+    }
+    const result =
+        waiting === null ? protectedValue(frame, source, at, next, "") : suspend(frame, source, waiting, next, false);
+    frame.type = outer;
+    return result;
 }
 
 export function deliver(
@@ -54,7 +70,8 @@ export function deliver(
 }
 
 export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): void {
-    const at = eventAt(source.body, loop.exhausted);
+    const waiting: borrow<Suspension | null> = loop.waiting;
+    const at = eventAt(source.body, waiting === null ? loop.request : waiting.resume);
     if (at.reachable) {
         const groups = source.cleanup.nativeGroups(at);
         for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
@@ -70,6 +87,7 @@ export function exhaust(frame: mut<Frame>, source: Source, loop: Traversal<Use, 
             }
         }
     }
+    implicitLeave(frame, source, eventAt(source.body, loop.exhausted));
 }
 
 export function close(
@@ -82,6 +100,9 @@ export function close(
     if (close !== null) {
         const action = writeUse(frame, source, close);
         frame.emit(new Evaluate(action));
+    } else if (requestWork(source, eventAt(source.body, loop.onBreak))) {
+        completeAt(frame, source, loop.onBreak);
+        return;
     } else if (is<Producer>(loop.protocol)) {
         const finish =
             loop.waiting === null
@@ -89,6 +110,7 @@ export function close(
                 : frame.add(new Syntax(["await ", ".DisposeAsync()"], [value]));
         frame.emit(new Evaluate(finish));
     }
+    completeAt(frame, source, loop.onBreak);
 }
 
 export function retainLocal(frame: mut<Frame>, home: uint32, descriptor: uint32): void {
@@ -151,5 +173,65 @@ export function traversalSource(
             frame.routine.variables[slot] = descriptor;
         }
     }
-    return writeUse(frame, source, loop.source);
+    const value = writeUse(frame, source, loop.source);
+    return finishValue(frame, source, loop.source.handoff, value, "");
+}
+
+export function implicitLeave(frame: mut<Frame>, source: Source, event: Event): void {
+    if (!event.reachable) {
+        return;
+    }
+    const groups = source.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const group = rowAt(groups, i);
+        const outcome: borrow<Outcome | null> = event.at(group.representative).left;
+        handled(frame, event, group, signalLeft, outcome);
+        if (is<Path>(outcome)) {
+            const block = frame.routine.child();
+            frame.routine.enter(block);
+            depart(frame, source, outcome.transfer);
+            frame.routine.leave();
+            emitGroup(frame, event, group, rowCount(groups), block);
+        }
+    }
+}
+
+export function nativeRequest(source: Source, loop: Traversal<Use, Suspension, ItemDelivery>): boolean {
+    if (
+        requestWork(source, eventAt(source.body, loop.request)) ||
+        requestWork(source, eventAt(source.body, loop.exhausted)) ||
+        requestWork(source, eventAt(source.body, loop.onBreak))
+    ) {
+        return false;
+    }
+    const waiting: borrow<Suspension | null> = loop.waiting;
+    return (
+        waiting === null ||
+        (rowCount(waiting.cases) === 0 &&
+            !requestWork(source, eventAt(source.body, waiting.resume)) &&
+            !requestWork(source, eventAt(source.body, waiting.pending)))
+    );
+}
+
+function requestWork(source: Source, event: Event): boolean {
+    if (!event.reachable) {
+        return false;
+    }
+    const groups = source.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        const row = event.at(rowAt(groups, i).representative);
+        const done: borrow<Outcome | null> = row.completed;
+        const empty: borrow<Outcome | null> = row.exhausted;
+        const fault: borrow<Outcome | null> = row.failed;
+        const left: borrow<Outcome | null> = row.left;
+        if (
+            (is<Path>(done) && !is<Arrive>(source.cleanup.first(done.transfer.entry))) ||
+            (is<Path>(empty) && !is<Arrive>(source.cleanup.first(empty.transfer.entry))) ||
+            (is<Path>(fault) && !is<Arrive>(source.cleanup.first(fault.transfer.entry))) ||
+            (is<Path>(left) && !is<Arrive>(source.cleanup.first(left.transfer.entry)))
+        ) {
+            return true;
+        }
+    }
+    return false;
 }

@@ -1,3 +1,5 @@
+import type { List } from "@platform/list";
+import type { Event } from "@program/targets/control/events";
 import { distinct } from "../../tree/item.js";
 import { Deref, SelectOnly, type Location } from "@program/targets/control/events";
 import type { Expression } from "../../tree/expression.js";
@@ -27,7 +29,7 @@ import {
     relationGreater,
 } from "@types/domains/operators";
 import { floating, kindNever } from "@types/domains/domains";
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, Observe, Complete } from "@core/bodies/structure";
 import { location, measured } from "./places.js";
 import { CopyValue, BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
 import { Field, FieldGroup, Initializer, AppendRange, SharedField, Element, ArmValue } from "@core/bodies/expressions";
@@ -53,8 +55,8 @@ import {
 } from "../../tree/expression.js";
 import { Type } from "../../tree/type.js";
 import { Declare, Evaluate, Assign, If, Try, Raise } from "../../tree/statement.js";
-import { observe, save, checkBound } from "./places.js";
-import { invoke, handoff } from "./calls.js";
+import { observe, save, checkBound, finishValue } from "./places.js";
+import { invoke, handoff, protectedValue } from "./calls.js";
 import { sliceOf, array, beginAggregate, extentOf, elementOf } from "../values/array.js";
 import { initialValue, installField, appendRange, installGroup } from "./construction.js";
 import { joinText } from "../values/text.js";
@@ -200,7 +202,9 @@ function writeReceiver(frame: mut<Frame>, source: Source, use: Use, writable: bo
             }
         }
     }
-    const observed = observe(frame, source, use, operand);
+    const at = eventAt(source.body, use.observe);
+    const evaluated = is<Observe>(at.phase) ? protectedValue(frame, source, at, operand, "") : operand;
+    const observed = observe(frame, source, use, evaluated);
     const result =
         frame.routine.expressionTypes[observed].keyword === "void" ? observed : save(frame, source, use, observed);
     const completes = completedAt(source, use.observe);
@@ -518,7 +522,15 @@ export function writeFunctionValue(
     node: FunctionValue<Use>,
     forward: Forward | null,
 ): uint32 {
-    return environment(frame, source, node, forward);
+    const value = environment(frame, source, node, forward);
+    const events: borrow<List<Event>> = source.body.expression(id).events;
+    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
+        const event = rowAt(events, i);
+        if (is<Complete>(event.phase)) {
+            return finishValue(frame, source, event.point, value, "");
+        }
+    }
+    return value;
 }
 
 export function writeCall(
@@ -578,7 +590,8 @@ export function writeStart(frame: mut<Frame>, source: Source, id: ExpressionRef,
 
 export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, node: Wait<Use, Suspension>): uint32 {
     const value = writeUse(frame, source, node.task);
-    return suspend(frame, source, node.waiting, value, true);
+    const task = finishValue(frame, source, node.task.handoff, value, "");
+    return suspend(frame, source, node.waiting, task, true);
 }
 
 function lazy(frame: mut<Frame>, source: Source, left: uint32, use: Use, operator: string): uint32 {

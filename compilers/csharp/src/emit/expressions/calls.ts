@@ -43,7 +43,7 @@ export function invoke(
     const event = eventAt(source.body, call.invoke);
     if (is<MachineTarget>(target)) {
         const machine = emitMachine(frame, source, call, values, event);
-        const result = protectedCall(frame, source, event, machine, "");
+        const result = protectedValue(frame, source, event, machine, "");
         return finishValue(frame, source, call.invoke, result, "");
     }
     if (is<Submissions>(kernel)) {
@@ -126,11 +126,17 @@ export function invoke(
             reference = "in ";
         }
     }
-    const result = protectedCall(frame, source, event, value, reference);
+    const result = protectedValue(frame, source, event, value, reference);
     return finishValue(frame, source, call.invoke, result, reference);
 }
 
-function protectedCall(frame: mut<Frame>, source: Source, event: Event, call: uint32, reference: string): uint32 {
+export function protectedValue(
+    frame: mut<Frame>,
+    source: Source,
+    event: Event,
+    call: uint32,
+    reference: string,
+): uint32 {
     if (!event.reachable) {
         return call;
     }

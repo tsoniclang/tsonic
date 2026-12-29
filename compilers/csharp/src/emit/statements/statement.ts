@@ -1,38 +1,31 @@
-import { kindVoid } from "@types/domains/domains";
+import type { Event } from "@program/targets/control/events";
+import { kindNever, kindVoid } from "@types/domains/domains";
 import { emitOffer } from "../suspension/close.js";
 import { declareGuards, completeAt } from "../cleanup/entries.js";
 import { type Expression, Invoke, Await, TextCall, MachineUnit, CollectionCall } from "../../tree/expression.js";
-import { Cursor } from "@core/bodies/statements";
-import { kindNever } from "@types/domains/domains";
-import { CopyValue, Impossible, Outcomes } from "@program/targets/control/events";
+import { BoundCheck, MoveValue, CopyValue, Impossible, Outcomes } from "@program/targets/control/events";
 import { armOf } from "../values/place.js";
 import { armType } from "../../layout/shape.js";
 import { FunctionValue, type ExpressionKind } from "@core/bodies/expressions";
-import type { Invocation } from "@program/targets/control/bodies";
-import { LocalFunction } from "../../tree/statement.js";
-import { Enter } from "@core/bodies/structure";
-import { writeExpression } from "../expressions/expression.js";
-import { finishValue, observe } from "../expressions/places.js";
+import { StatementRef, Enter, Complete, Leave } from "@core/bodies/structure";
+import { checkBound, finishValue, observe } from "../expressions/places.js";
 import { sliceOf, enumerate, extentOf, elementOf } from "../values/array.js";
-import { MoveValue } from "@program/targets/control/events";
 import type { ConstantId } from "@core/storage/constant";
 import { constantOperand } from "../values/constant.js";
-import { Label, Goto } from "../../tree/statement.js";
+import { LocalFunction, Label, Goto } from "../../tree/statement.js";
 import type { Protocol, StatementKind } from "@core/bodies/statements";
 import type { Fault } from "@types/domains/operators";
-import type { List } from "@platform/list";
-import { rowAt, rowCount } from "@platform/list";
-import { BoundCheck } from "@program/targets/control/events";
+import { type List, rowAt, rowCount } from "@platform/list";
 import { Ordered } from "@program/targets/control/cleanup";
 import { unionRead, deliverValue } from "../values/union.js";
-import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
-import { Elements, Scalars, Producer } from "@core/bodies/statements";
+import { type Invocation, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
+import { Cursor, Elements, Scalars, Producer } from "@core/bodies/statements";
 import { eventAt, nativeEdges } from "../frame/events.js";
 import { mark } from "../frame/frame.js";
-import { writeUse, writeInto, writeStoredLoan, finishNever } from "../expressions/expression.js";
-import { checkBound } from "../expressions/places.js";
+import { writeExpression, writeUse, writeInto, writeStoredLoan, finishNever } from "../expressions/expression.js";
 import { storePlace, replace as replaceValue } from "./stores.js";
-import { request, exhaust, close, deliver, retainLocal, traversalElement, traversalSource } from "./iteration.js";
+import { request, exhaust, close, implicitLeave, nativeRequest } from "./iteration.js";
+import { deliver, retainLocal, traversalElement, traversalSource } from "./iteration.js";
 import { operation } from "../values/number.js";
 import { protectedStarts, suffix } from "../cleanup/ordered.js";
 import { leaving, overriding, nativeFinally, writeFallthrough, loopExit } from "./exits.js";
@@ -56,7 +49,6 @@ import {
 } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { StatementRef } from "@core/bodies/structure";
 import {
     Sequence,
     Evaluate,
@@ -249,8 +241,15 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
         for (let i: uint32 = 0; i < rowCount(closure.captures); i += 1) {
             writeUse(frame, source, rowAt(closure.captures, i));
         }
-        completeAt(frame, source, initial.observe);
         frame.emit(move(declaration));
+        for (let i: uint32 = 0; i < rowCount(expression.events); i += 1) {
+            const event = rowAt(expression.events, i);
+            if (is<Complete>(event.phase)) {
+                completeAt(frame, source, event.point);
+            }
+        }
+        completeAt(frame, source, initial.observe);
+        nativeEdges(frame, source, expression.events);
     } else {
         const type = frame.routine.variables[home].type;
         const binding = source.body.binding(node.binding);
@@ -537,13 +536,23 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
     const test: borrow<Use | null> = node.test;
     const condition = test === null ? frame.add(new Syntax(["true"], [])) : writeTest(frame, source, test);
     frame.routine.leave();
+    const stop = frame.routine.child();
+    frame.routine.enter(stop);
+    const events: borrow<List<Event>> = source.body.statement(id).events;
+    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
+        const event = rowAt(events, i);
+        if (is<Leave>(event.phase)) {
+            implicitLeave(frame, source, event);
+        }
+    }
+    frame.routine.leave();
     const body = frame.routine.child();
     frame.loops.push(id.position);
     frame.loopBlocks.push(body);
     frame.routine.enter(body);
-    const expanded = frame.routine.blocks[check].nodes.len() !== 0;
+    const expanded = frame.routine.blocks[check].nodes.len() !== 0 || frame.routine.blocks[stop].nodes.len() !== 0;
     if (expanded && !node.testAfterBody) {
-        testInBody(frame, check, condition);
+        testInBody(frame, check, condition, stop);
     }
     const step = node.step;
     const prefix = step !== null || (expanded && node.testAfterBody);
@@ -559,13 +568,14 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
         writeStatement(frame, source, step);
     }
     if (expanded && node.testAfterBody) {
-        testInBody(frame, check, condition);
+        testInBody(frame, check, condition, stop);
     }
     frame.routine.leave();
     frame.loops.pop();
     frame.loopBlocks.pop();
     const actual = expanded ? frame.add(new Syntax(["true"], [])) : condition;
     frame.emit(new While(actual, body, node.testAfterBody));
+    completeAt(frame, source, node.onBreak);
 }
 
 export function writeTraversal(
@@ -577,13 +587,13 @@ export function writeTraversal(
     const sourceValue = traversalSource(frame, source, node);
     const item = frame.homes.local(node.item);
     const protocol: borrow<Protocol<Use>> = node.protocol;
-    const unchanged = node.deliver.sourceUnchanged;
     const element = source.body.binding(node.item);
     const storage = frame.routine.expressionTypes[sourceValue];
     const span = storage.view || (storage.block && storage.listForm.isEmpty()) || !storage.inlineStorage.isEmpty();
     const liveSpan = is<Elements>(protocol) && span && source.body.canSuspend;
     const each =
-        unchanged &&
+        node.deliver.sourceUnchanged &&
+        nativeRequest(source, node) &&
         !liveSpan &&
         !element.storage.addressRequired &&
         !element.storage.escapes &&
@@ -647,38 +657,11 @@ export function writeTraversal(
     } else if (is<Cursor<Use>>(protocol)) {
         writeCursor(frame, source, node, collection, body);
     } else {
-        const outer = frame.type;
-        let producer: uint32;
-        if (is<Producer>(protocol) && node.waiting !== null) {
-            frame.type = new Type(storage.keyword + ".AsyncReader");
-            const reader = frame.add(new AsyncReader(collection));
-            producer = frame.keep(reader);
-            frame.type = outer;
-        } else {
-            producer = frame.keep(collection);
-        }
-        if (scope === null) {
-            throw new Error("Missing selected producer scope");
-        }
-        frame.routine.enter(scope);
-        const more = request(frame, source, node, producer);
-        frame.routine.enter(body);
-        if (is<Producer>(protocol) && node.waiting === null) {
-            completeAt(frame, source, node.deliver.point);
-        } else {
-            const value = frame.add(new Syntax(["", ".Current"], [producer]));
-            deliver(frame, source, node, value);
-        }
-        writeStatement(frame, source, node.body);
-        frame.routine.leave();
-        frame.emit(new While(more, body, false));
+        writeProducer(frame, source, node, collection, body);
+    }
+    if (each || is<Elements | Scalars>(protocol)) {
         exhaust(frame, source, node);
-        frame.routine.leave();
-        const finalizer = frame.routine.child();
-        frame.routine.enter(finalizer);
-        close(frame, source, node, producer);
-        frame.routine.leave();
-        frame.emit(new Try(scope, null, null, finalizer));
+        completeAt(frame, source, node.onBreak);
     }
     frame.loops.pop();
     frame.loopBlocks.pop();
@@ -808,14 +791,15 @@ export function child(frame: mut<Frame>, source: Source, id: StatementRef): uint
     return block;
 }
 
-function testInBody(frame: mut<Frame>, block: uint32, test: uint32): void {
+function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop: uint32): void {
     frame.routine.appendPrefix(block);
-    const stop = frame.routine.child();
-    frame.routine.enter(stop);
+    const exit = frame.routine.child();
+    frame.routine.enter(exit);
+    frame.routine.appendPrefix(stop);
     frame.emit(new Break(""));
     frame.routine.leave();
     const failed = frame.add(new Syntax(["!(", ")"], [test]));
-    frame.emit(new If(failed, stop, null));
+    frame.emit(new If(failed, exit, null));
 }
 
 function labels(type: Type, node: Choose<Use>): boolean {
@@ -845,7 +829,7 @@ function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
         const count = rowCount(arm.keys);
         if (count !== 0) {
             for (let j: uint32 = 0; j < count; j += 1) {
-                const condition = writeUse(frame, source, rowAt(arm.keys, j));
+                const condition = writeTest(frame, source, rowAt(arm.keys, j));
                 const block = frame.routine.child();
                 frame.routine.enter(block);
                 frame.emit(new Goto(hit));
@@ -857,7 +841,7 @@ function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
         }
         const guard: borrow<Use | null> = arm.guard;
         if (guard !== null) {
-            const test = writeUse(frame, source, guard);
+            const test = writeTest(frame, source, guard);
             const reject = frame.routine.child();
             frame.routine.enter(reject);
             frame.emit(new Goto(next));
@@ -946,6 +930,7 @@ function writeCursor(
     frame.emit(new Break(""));
     frame.routine.leave();
     frame.emit(new If(empty, stop, null));
+    completeAt(frame, source, loop.request);
     const item = source.body.binding(loop.item);
     const previous = frame.type;
     const payload = armOf(frame, source, result, item.type);
@@ -966,7 +951,9 @@ function writeCursor(
     frame.routine.leave();
     const condition = frame.add(new Syntax(["true"], []));
     frame.emit(new While(condition, body, false));
-    if (guarded) {
+    if (!guarded) {
+        completeAt(frame, source, loop.onBreak);
+    } else {
         frame.routine.leave();
         const finalizer = frame.routine.child();
         frame.routine.enter(finalizer);
@@ -1007,4 +994,53 @@ function switchBody(frame: mut<Frame>, source: Source, id: StatementRef): uint32
     frame.emit(new Raise(error));
     frame.routine.leave();
     return block;
+}
+
+function writeProducer(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    collection: uint32,
+    body: uint32,
+): void {
+    const outer = frame.type;
+    let producer: uint32;
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    if (is<Producer>(protocol) && loop.waiting !== null) {
+        frame.type = new Type(frame.routine.expressionTypes[collection].keyword + ".AsyncReader");
+        const reader = frame.add(new AsyncReader(collection));
+        producer = frame.keep(reader);
+    } else {
+        frame.type = frame.routine.expressionTypes[collection];
+        producer = is<Reference>(frame.routine.expressions[collection]) ? collection : frame.keep(collection);
+    }
+    frame.type = outer;
+    const scope = frame.routine.blocks[body].parent;
+    frame.routine.enter(scope);
+    frame.routine.enter(body);
+    const more = request(frame, source, loop, producer);
+    const stop = frame.routine.child();
+    frame.routine.enter(stop);
+    exhaust(frame, source, loop);
+    frame.emit(new Break(""));
+    frame.routine.leave();
+    const missing = frame.add(new Syntax(["!(", ")"], [more]));
+    frame.emit(new If(missing, stop, null));
+    completeAt(frame, source, loop.request);
+    if (is<Producer>(protocol) && loop.waiting === null) {
+        completeAt(frame, source, loop.deliver.point);
+    } else {
+        const value = frame.add(new Syntax(["", ".Current"], [producer]));
+        deliver(frame, source, loop, value);
+    }
+    writeStatement(frame, source, loop.body);
+    frame.routine.leave();
+    const condition = frame.add(new Syntax(["true"], []));
+    frame.emit(new While(condition, body, false));
+    frame.routine.leave();
+    const finalizer = frame.routine.child();
+    frame.routine.enter(finalizer);
+    close(frame, source, loop, producer);
+    frame.routine.leave();
+    frame.emit(new Try(scope, null, null, finalizer));
 }
