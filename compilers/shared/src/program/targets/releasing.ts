@@ -27,7 +27,7 @@ export class Releasing {
                 this.active.replace(i, 1);
             }
         }
-        selected.ends.spread(this.contents, this.active);
+        selected.ends.spread(this.active);
     }
 
     has(type: TypeId): boolean {

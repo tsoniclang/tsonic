@@ -52,6 +52,11 @@ export class Dispatch {
         design();
     }
 
+    /** [lld] Whether the selected supplier reaches this exact callable type. */
+    supplies(source: uint32, type: TypeId): boolean {
+        design();
+    }
+
     indirectCaller(body: uint32): boolean {
         design();
     }
