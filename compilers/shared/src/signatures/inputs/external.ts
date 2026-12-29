@@ -827,10 +827,10 @@ function operationEffects(whole: Whole, ends: boolean | null, link: ForeignLink 
             ? "a function that belongs to the thread of an input is not supported yet"
             : whole.independent === null
               ? "the native declaration does not state a calling thread"
-              : whole.requires === null
-                ? "the native declaration does not state its caller obligations"
-                : null;
-    const condition = whole.requires === null ? null : whole.requires.premise();
+              : null;
+    // Project a premise for the call only. The reader's evidence stays
+    // unknown for provider comparison and cannot validate a platform role.
+    const condition = (whole.requires ?? new Requires(new Required())).premise();
     const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place, whole.body) : null;
     const support = new OperationSupport(
         is<Residual>(condition) ? condition.text : null,
