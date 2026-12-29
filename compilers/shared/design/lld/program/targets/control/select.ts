@@ -6,16 +6,17 @@ import { design } from "../../../design.js";
 import type { borrow, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { Assembly } from "../../rows/program.js";
-import type { Domain, SelectedBody } from "../control/bodies.js";
-import type { Choice, Facts, SelectionIssue } from "./facts.js";
+import type { Domain, SelectedBody } from "./bodies.js";
+import type { Choice, Facts, SelectionIssue } from "../selection/facts.js";
 
-export { ById, ByName, type Choice, SelectionIssue } from "./facts.js";
+/** [lld] The only public entry requests and failure type for select. */
+export { ById, ByName, type Choice, SelectionIssue } from "../selection/facts.js";
 /** [lld] Expose the entry identity used to start selection. */
 export type { Entry } from "../../rows/boundary.js";
 /** [lld] Expose demand origins for located selection diagnostics. */
 export type { Demand, Subject, Source } from "../../rows/demand.js";
 /** [lld] Expose the device entries selected in this run. */
-export type { SelectedKernels } from "./demand.js";
+export type { SelectedKernels } from "../selection/demand.js";
 
 /** [lld] One closed selection with a checked body index by number and domain. */
 export class Selection {
