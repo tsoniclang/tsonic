@@ -324,7 +324,19 @@ function expression(state, node, scope) {
             for (const { name, initializer } of node.properties) {
                 const plain = name.kind === S.ComputedPropertyName ? null : name.text;
                 if (plain === "__proto__") {
-                    throw Error("A field sets the prototype");
+                    if (
+                        fields.length !== 0 ||
+                        !ts.isCallExpression(initializer) ||
+                        initializer.arguments.length !== 1 ||
+                        !ts.isPropertyAccessExpression(initializer.expression) ||
+                        !ts.isIdentifier(initializer.expression.expression) ||
+                        initializer.expression.expression.text !== "Object" ||
+                        initializer.expression.name.text !== "getPrototypeOf"
+                    ) {
+                        throw Error("A field sets the prototype");
+                    }
+                    fields.push(["prototype", sub(initializer.arguments[0])]);
+                    continue;
                 }
                 fields.push([plain ?? name.expression.text, sub(initializer)]);
             }

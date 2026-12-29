@@ -86,8 +86,8 @@ export declare function useBag(a: import("./handles.js").Bag$code): void;
 export declare function force<$Key0 extends string | number, $Key1 extends string | number>(a: globalThis.Record<$Key0, number>, $key0: $Key0, b: globalThis.Record<$Key1, number>, $key1: $Key1): void;
 `;
 
-const client = `import * as api from "example";
-import { double, type Row } from "./out/module0.mjs";
+const client = module => `import * as api from "example";
+import { double, type Row } from "./out/${module}";
 const row: Row = { grams: 5, name: null };
 const total: number = api.grams(row);
 const twice: bigint = double(3n);
@@ -175,7 +175,8 @@ export declare class ${name} implements Copy { constructor(); }`,
         manifest.exports.map(row => row.name),
         names,
     );
-    const types = text(output, "module0.d.ts");
+    const entry = manifest.exports[0];
+    const types = text(output, entry.types);
     assert.equal(
         types.replace(/(Reader|Bag|File)\$[0-9a-f]{8}\b/g, (_, type) => type + "$code"),
         expected,
@@ -195,13 +196,12 @@ export declare class ${name} implements Copy { constructor(); }`,
         assert.equal(b.n, 2);
     `,
     );
-    const entry = manifest.exports[0];
     const root = { types: "./out/" + entry.types, import: "./out/" + entry.module };
     writeFileSync(
         join(cwd, "package.json"),
         JSON.stringify({ name: "example", type: "module", exports: { ".": root } }),
     );
-    write(cwd, "client.mts", client);
+    write(cwd, "client.mts", client(entry.module));
     run(cwd, [...args, "client.mts"]);
     write(cwd, "wrong.mts", wrong);
     const errors = run(cwd, [...args, "wrong.mts"], { status: 2 }).stdout;

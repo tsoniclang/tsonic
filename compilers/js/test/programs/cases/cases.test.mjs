@@ -157,7 +157,7 @@ test("the other accepted cases have parseable output for every exported function
         single: ({ separate, diagnostic }) => separate || diagnostic?.code === "JS_EXPORT",
         check({ project, diagnostic, internal }) {
             if (diagnostic !== null) {
-                return internal ? diagnostic.message + " " + internal.cause.message : diagnostic.message;
+                return internal ? diagnostic.message + " " + internal.cause.stack : diagnostic.message;
             }
             for (const file of project.files) {
                 parsed(file.text);

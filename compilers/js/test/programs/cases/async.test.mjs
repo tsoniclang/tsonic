@@ -131,7 +131,7 @@ test("an observer protects a stored input while another task takes a turn", () =
         }
         export async function run(): Task<int32> { return await both(fails(), waits(20)); }
     `);
-    assert.equal(text(output, output.manifest.exports[0].module).match(/retainTask\(/g)?.length, 2);
+    assert.equal(text(output, output.manifest.exports[0].module).match(/observed\((?:fails|waits)\(/g)?.length, 2);
     exercise(
         output,
         `
@@ -233,7 +233,7 @@ test("a forwarded background task reports each failure exactly once", async () =
             assert.doesNotMatch(sourceOf(output), /observed\(/);
         }
         if (name === "forward-storage") {
-            assert.match(sourceOf(output), /retainTask\(/);
+            assert.match(sourceOf(output), /observed\(fail\(\)\)/);
         }
         reports(output, 1);
     }
@@ -258,7 +258,7 @@ test("a background call can return an observed promise from another owner", () =
         ["", "let a: Task<void>[] = [fail()]; const t = a.pop(); if (t !== null) pass(move(t));"],
         [
             'import { Map } from "common:collections";',
-            'let m = new Map<string, Task<void>>(); m.set("t", fail()); const t = m.remove("t"); if (t !== null) pass(move(t));',
+            'let m = new Map<string, Task<void>>(); const old = m.replace("t", fail()); if (old !== null) pass(move(old)); const t = m.remove("t"); if (t !== null) pass(move(t));',
         ],
     ]) {
         reports(
