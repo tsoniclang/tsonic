@@ -1,7 +1,7 @@
+import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -46,7 +46,7 @@ function equalOutput(first, second) {
 }
 
 function project() {
-    const root = mkdtempSync(join(tmpdir(), "rust command π "));
+    const root = temporaryDirectory("rust command π ");
     mkdirSync(join(root, "src"));
     mkdirSync(join(root, "empty-path"));
     const crate = "node_modules/@tsonic/rust/runtime";

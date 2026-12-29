@@ -260,7 +260,7 @@ allow(
 allow("program/rows/program", "Program");
 allow("program/rows/body-list", "BodyList SlotSpace");
 allow("program/rows/function-source", "argument buildAt functionSource FunctionSource");
-allow("program/targets/suppliers", "Supplier Suppliers");
+allow("program/targets/suppliers", "Supplier Suppliers InputSupplier");
 allow("program/rows/kernel-checks", "KernelPlan FeatureUse FeatureGuard KernelAccess FeatureTest CaptureField");
 allow("program/rows/order", "written allOperations");
 allow("program/rows/outline", "Outline Spot");
@@ -316,6 +316,8 @@ const fieldTypes = new Map([
     ["source/facts.BoundedInput", words("same")],
     ["source/facts.HiddenStorage", words("present pending")],
     ["program/targets/selection/invocations.Reached", words("any body release value requirement")],
+    ["program/targets/selection/suppliers.Suppliers", words("carriesJob resolve input")],
+    ["program/targets/selection/suppliers.InputSupplier", words("supplier invocation callExecutor endExecutor")],
     ["program/targets/selection/jobs.Supplier", words("source value operation body position")],
     ["program/rows/demand.UseSite", words("origin home source body operation")],
     ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
@@ -361,7 +363,6 @@ const fields = new Map([
     ],
     ["Outline", words("count size spot operation inside owner scope last scopeOf inBlock contains within")],
     ["Supply", words("at repeated")],
-    ["Suppliers", words("carriesJob resolve")],
     ["PackedPlacement", words("type cap count at field alignment size stride")],
     [
         "Types",

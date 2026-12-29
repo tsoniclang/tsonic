@@ -1,6 +1,6 @@
+import { temporaryDirectory } from "./temporary.mjs";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildCalls, execute, runtime } from "./build.mjs";
@@ -105,7 +105,7 @@ function client(folder, row) {
 }
 
 function batch(rows, release) {
-    const folder = mkdtempSync(join(tmpdir(), "tsonic-rust-calls-"));
+    const folder = temporaryDirectory("tsonic-rust-calls-");
     const checkOnly = rows.every(row => !row.calls.length);
     const dependencies = [];
     const lines = [];

@@ -480,3 +480,12 @@ and signature. Use its actual published id for the link. A generated id contains
 can change when an import moves. The provider for an overload must match its declared input.
 Use the same rules for constructors, class identity, members and the matching close operation.
 A different module declaring the same name does not acquire a fixture binding.
+
+## Test directory lifetime
+
+Use one helper in test/support to create a unique directory under the
+test runner's temporary root. Register cleanup on the current Node test
+before handing the path out. Remove only the created directory, including
+on a failed build or assertion. One cached command per test file needs
+the lifetime of that file. Keep supplied command and package directories
+outside cleanup. Run with TMPDIR on disk in the worktree.
