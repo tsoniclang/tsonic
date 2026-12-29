@@ -55,7 +55,11 @@ export class Changes {
      * A reaching write supplies the sample. Stop at a definite overwrite.
      * For a conditional write also follow the skipped path and demand its
      * unless input before the group. Visit each demanded point and guard
-     * once. A change reached by no such path is unobserved.
+     * once. Within cleanup, a consumption can affect only its remaining
+     * actions. Follow normal tails, returns from choices and the exact
+     * failure suffix. A failed earlier end bypasses later normal clears.
+     * Installation on either outcome supplies the next occupant. A change
+     * reached by no such path is unobserved.
      */
     publish(this: mut<Changes>, facts: mut<Facts>, graph: Routes): void {
         design();
