@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
+import { execution } from "./execution.mjs";
 import { selectedStores } from "./selected-stores.mjs";
 import { verifiedStores } from "./verified-stores.mjs";
 
 // Each execution gets separate storage and fresh resource identities. Only
 // the source-level primitive behavior and the explicit inputs are shared.
 class Environment {
+    constructor(runtime) {
+        this.runtime = runtime;
+    }
     events = [];
     decisions = [];
     faults = [];
@@ -37,18 +41,17 @@ class Environment {
         return { raised };
     }
 
-    invoke(name, args) {
+    invoke(target, args) {
+        const name = this.runtime.names[target.position];
         this.events.push("call " + name);
-        if (name === "open") {
-            assert.equal(args.length, 1);
-            const sequence = { sequence: this.opened++ === 0 ? "old" : "fresh", fail: Boolean(args[0]) };
-            this.held.add(sequence);
-            return sequence;
+        const result = this.runtime.call(target, args);
+        assert.ok("returned" in result);
+        const value = result.returned;
+        if (typeof value?.close === "function") {
+            value.sequence = this.opened++ === 0 ? "old" : "fresh";
+            this.held.add(value);
         }
-        assert.equal(args.length, 0);
-        const values = { f: 4, g: 5, h: 6, mark: 8 };
-        assert.ok(Object.hasOwn(values, name), name);
-        return values[name];
+        return value;
     }
 
     end(value) {
@@ -58,7 +61,10 @@ class Environment {
         assert.ok(this.held.delete(value), "unknown or already closed sequence");
         const site = "end " + value.sequence;
         this.events.push(site);
-        return value.fail ? this.fail(site, value.sequence) : null;
+        const result = value.close();
+        if (result.raised) return this.fail(site, result.raised);
+        assert.ok(result.closed);
+        return null;
     }
 
     install(name) {
@@ -66,8 +72,8 @@ class Environment {
     }
 }
 
-function execute(run) {
-    const env = new Environment();
+function execute(runtime, run) {
+    const env = new Environment(runtime);
     const result = run(env);
     assert.equal(env.held.size, 0, "unclosed sequence");
     return { events: env.events, decisions: env.decisions, faults: env.faults, result };
@@ -77,7 +83,7 @@ export function compareStores(api, fixture) {
     const { assembly, diagnostics } = api.checkSource(build(api, projectOf(fixture.content)));
     assert.deepEqual(diagnostics, []);
     const proof = api.entryCode(assembly);
-    const names = assembly.program.rows.instances.facts.map(row => row.name);
+    const verifiedCalls = execution(api, assembly, null);
     const constants = assembly.program.rows.constants.rows;
     // The only literals in these programs are small natural numbers and false.
     const literal = id => {
@@ -86,12 +92,13 @@ export function compareStores(api, fixture) {
         return word3;
     };
     const selection = api.textSelection(assembly, fixture.entry);
+    const selectedCalls = execution(api, assembly, selection);
     const body = api.textBody(selection, fixture.entry, null);
     for (const { inputs, schedule, ...expected } of fixture.scenarios) {
         assert.deepEqual(schedule, []);
-        const verified = execute(env => verifiedStores(api, proof, names, literal, inputs, env));
+        const verified = execute(verifiedCalls, env => verifiedStores(api, proof, literal, inputs, env));
         assert.deepEqual(verified, expected, "verified " + fixture.entry + " " + inputs);
-        const selected = execute(env => selectedStores(api, body, names, literal, inputs, env));
+        const selected = execute(selectedCalls, env => selectedStores(api, body, literal, inputs, env));
         assert.deepEqual(selected, expected, "selected " + fixture.entry + " " + inputs);
     }
 }

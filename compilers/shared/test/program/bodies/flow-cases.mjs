@@ -1,11 +1,15 @@
 import { indexedWait } from "./readings.mjs";
 
 export const loopSource = `
-    function more(): boolean { return false; }
-    function keep(): boolean { return true; }
+    function more(left: int32): boolean { return left !== 0; }
+    function keep(active: boolean): boolean { return active; }
     function tick(): void {}
-    export function loop(): void {
-        while (more() && keep()) tick();
+    export function loop(count: int32, active: boolean): void {
+        let left = count;
+        while (more(left) && keep(active)) {
+            tick();
+            left = left - 1;
+        }
     }
 `;
 
@@ -19,15 +23,13 @@ export const sequenceSource = `
 
 export const flows = { loop: loopSource, values: sequenceSource, run: indexedWait };
 
-// Script only calls crossing the fixture boundary. The walkers must decide
-// whether to make each call, when to pause, and what to retain until resume.
+// Supply only initial inputs, request counts and task readiness.
 export const scenarios = [
-    { entry: "loop", more: [false], keep: [], expected: ["more false", "return"] },
-    { entry: "loop", more: [true], keep: [false], expected: ["more true", "keep false", "return"] },
+    { entry: "loop", inputs: [0, true], expected: ["more false", "return"] },
+    { entry: "loop", inputs: [1, false], expected: ["more true", "keep false", "return"] },
     {
         entry: "loop",
-        more: [true, true, false],
-        keep: [true, true],
+        inputs: [2, true],
         expected: ["more true", "keep true", "tick", "more true", "keep true", "tick", "more false", "return"],
     },
     { entry: "values", requests: 0, expected: ["close", "closed"] },

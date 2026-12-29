@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 // Runs are slices of two different pools. Never use the body pool to read a
 // verified frame. In particular the saved argument and its backing are live
 // even when the task is the only visible child at the pause.
-export function verifiedFlow(api, code, names, literal, script) {
+export function verifiedFlow(api, code, literal, script) {
     const { body, facts } = code;
     const rows = body.rows;
     const slice = (pool, run) => pool.positions.rows.slice(run.first, run.first + run.count);
@@ -39,9 +39,14 @@ export function verifiedFlow(api, code, names, literal, script) {
         assert.equal(path.first, null, "unexpected cleanup in flow route");
         return path.to.value;
     }
+    let closing = null;
     function depart(index, way, result) {
         const at = facts.starts.rows.findIndex(
-            ({ site }) => site.value.operation?.position === index && site.value.way?.label === way,
+            start =>
+                start.site.value.operation?.position === index &&
+                start.site.value.way?.label === way &&
+                (start.closing === null ? null : facts.closings.rows[start.closing.position].point.position) ===
+                    closing,
         );
         if (at < 0) {
             return result;
@@ -92,6 +97,7 @@ export function verifiedFlow(api, code, names, literal, script) {
                     const waiting = facts.waiting.rows[finish.waiting.position];
                     assert.equal(facts.closings.rows[waiting.closing.position].point.position, index);
                     const protect = opAt(waiting.protect.position);
+                    closing = index;
                     const replacement = block(protect.finalizer.body);
                     if (replacement) {
                         return replacement;
@@ -161,13 +167,23 @@ export function verifiedFlow(api, code, names, literal, script) {
                     return { stop: exit.loop.position };
                 }
                 if (exit.error) {
-                    return { raised: taken(exit.error) };
+                    return depart(index, "left", { raised: taken(exit.error) });
                 }
                 const returned = exit.value === null ? undefined : read(exit.value);
                 return script.end ? depart(index, "left", { returned }) : { returned };
             } else if (op.place && op.value) {
-                const id = rows.places.rows[op.place.position].root.value;
-                slots.set(id.position, taken(op.value));
+                const destination = rows.places.rows[op.place.position];
+                const path = positions(destination.steps);
+                const value = taken(op.value);
+                if (path.length === 0) slots.set(destination.root.value.position, value);
+                else {
+                    assert.equal(path.length, 1);
+                    const field = rows.steps.rows[path[0]].value.position;
+                    assert.ok(Number.isInteger(field));
+                    read(destination.root.value).fields[field] = value;
+                }
+            } else if (op.result && op.type && api.proofBegin(rows.operations.rows[index].operation)) {
+                slots.set(op.result.position, { fields: [] });
             } else if (op.result && op.place) {
                 slots.set(op.result.position, place(op.place));
             } else if (op.target) {
@@ -186,15 +202,23 @@ export function verifiedFlow(api, code, names, literal, script) {
                     value = script.external(op.target.value, args);
                 } else {
                     assert.equal(type, "Instance");
-                    value = script.invoke(names[op.target.value.position], args);
+                    value = script.invoke(op.target.value, args);
                 }
                 if (op.result !== null) {
                     slots.set(op.result.position, value);
                 }
             } else if (op.relation) {
-                assert.equal(op.relation.label, "equal");
+                assert.ok(["equal", "not equal"].includes(op.relation.label));
                 assert.ok(api.proofConstant(op.right));
-                slots.set(op.result.position, place(op.left.value) === literal(op.right.value));
+                const equal = place(op.left.value) === literal(op.right.value);
+                slots.set(op.result.position, op.relation.label === "equal" ? equal : !equal);
+            } else if (op.operator) {
+                assert.equal(op.policy.label, "Wrapping");
+                assert.ok(["Add", "Subtract"].includes(op.operator.label));
+                const operand = value => (api.proofConstant(value) ? literal(value.value) : place(value.value));
+                const a = operand(op.left),
+                    b = operand(op.right);
+                slots.set(op.result.position, (op.operator.label === "Add" ? a + b : a - b) | 0);
             } else if (op.comparison) {
                 if (!script.check(place(op.index.value), place(op.length.value))) {
                     return { raised: "The index is out of range" };

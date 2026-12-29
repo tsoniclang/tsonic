@@ -2,43 +2,24 @@ import assert from "node:assert/strict";
 import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
 import { flows, scenarios } from "./flow-cases.mjs";
-import { selectedFlow } from "./selected-flow.mjs";
-import { verifiedFlow } from "./verified-flow.mjs";
+import { execution } from "./execution.mjs";
 
 class Script {
     log = [];
-    constructor({ more, keep, requests, ready, xs }) {
-        this.more = more?.slice();
-        this.keep = keep?.slice();
+    constructor(runtime, { inputs, requests, ready, xs }) {
+        this.runtime = runtime;
         this.requests = requests;
         this.ready = ready;
-        this.inputs = xs ? [xs.slice()] : [];
+        this.inputs = xs ? [xs.slice()] : (inputs ?? []);
     }
-    invoke(name, args) {
-        switch (name) {
-            case "more":
-            case "keep": {
-                assert.ok(this[name].length, "unexpected " + name);
-                const value = this[name].shift();
-                this.log.push(name + " " + value);
-                return value;
-            }
-            case "finish":
-            case "tick":
-                this.log.push(name);
-                return;
-            case "next":
-                this.log.push(name);
-                return 0;
-            case "step":
-                this.log.push(name);
-                return { result: 1 };
-            case "f":
-                this.log.push("f " + args.join(" "));
-                return args[0] + args[1];
-            default:
-                assert.fail("unexpected flow call " + name);
-        }
+    invoke(target, args) {
+        const name = this.runtime.names[target.position];
+        const result = this.runtime.call(target, args);
+        assert.ok("returned" in result);
+        if (name === "more" || name === "keep") this.log.push(name + " " + result.returned);
+        else if (name === "f") this.log.push(name + " " + args.join(" "));
+        else this.log.push(name);
+        return name === "step" ? { result: result.returned } : result.returned;
     }
     request() {
         if (this.requests === 0) {
@@ -62,8 +43,6 @@ class Script {
         } else {
             this.log.push(result.returned === undefined ? "return" : "return " + result.returned);
         }
-        assert.equal(this.more?.length ?? 0, 0);
-        assert.equal(this.keep?.length ?? 0, 0);
         assert.equal(this.requests ?? 0, 0);
         return this.log;
     }
@@ -73,16 +52,14 @@ export function compareFlow(api, entry) {
     const project = projectOf({ library: true, source: flows[entry], ambient: { app: ["lang:all"] } });
     const { assembly, diagnostics } = api.checkSource(build(api, project));
     assert.deepEqual(diagnostics, []);
-    const proof = api.entryCode(assembly);
-    const { instances, constants } = assembly.program.rows;
-    const names = instances.facts.map(row => row.name);
-    const literal = id => constants.rows[id.position].value.value.bits.word3;
-    const selected = api.textBody(api.textSelection(assembly, entry), entry, null);
+    const id = assembly.program.rows.entries.rows.find(row => row.name === entry).instance;
+    const proof = execution(api, assembly, null);
+    const selected = execution(api, assembly, api.textSelection(assembly, entry));
     for (const { expected, ...scenario } of scenarios.filter(x => x.entry === entry)) {
-        const left = new Script(scenario),
-            right = new Script(scenario);
-        const verified = left.complete(verifiedFlow(api, proof, names, literal, left));
-        const tree = right.complete(selectedFlow(api, selected, names, literal, right));
+        const left = new Script(proof, scenario),
+            right = new Script(selected, scenario);
+        const verified = left.complete(proof.run(id, left));
+        const tree = right.complete(selected.run(id, right));
         assert.deepEqual(verified, expected, "proof " + JSON.stringify(scenario));
         assert.deepEqual(tree, expected, "selected " + JSON.stringify(scenario));
     }
