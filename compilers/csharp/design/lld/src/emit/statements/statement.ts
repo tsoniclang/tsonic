@@ -126,7 +126,7 @@ export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Publish one item. Transfer its right only on claim, preserving the closed path for a held offer. */
+/** [lld] For delegation, keep Offer.value.save as the producer and transfer it into foreach or its AsyncReader for await foreach. Native disposal owns that cursor, independently of the delivered item. Publish one item. Transfer its right only on claim, preserving the closed path for a held offer. */
 export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     design();
 }

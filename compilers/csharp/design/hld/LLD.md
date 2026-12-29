@@ -566,10 +566,14 @@ required.
 
 ### Closing an offer that enters an overriding finalizer
 
-The closed departure at the current offer supplies its first arrival.
-When that arrival is a `FinalizeAt` for an active explicit join of
-`Protected.leavesFinalizer`, CLR disposal alone skips the code after
-the yield. Mark only that offer for resumption. The writer records
+Inspect the closed departure’s `arrival` followed by its ordered
+`continuation`. Use the first `FinalizeAt` targeting an active explicit
+join of `Protected.leavesFinalizer`. An ordinary inner finally may
+precede it. The CLR runs each intervening native finally once as the
+jump leaves the protected region. Do not inline those bodies or use
+their entry indices for the outer jump. Without an active explicit
+join leave the offer on normal disposal. Otherwise disposal alone
+would skip the code after the yield. Mark that offer for resumption. The writer records
 `Routine.resumeOnClose` if it emits such an offer. It uses the
 existing iterator activation even with no unopened duties. With an
 empty unopened close it exits immediately on `Interrupted` before
@@ -615,6 +619,9 @@ offer and at a protected offer. Check that closing twice has no
 additional effect, a throwing finalizer reaches the closer and no
 next request runs. In `sequence-regions-at-suspensions`, closing at
 one produces `[11, 1]`. Closing at two produces `[11, 1, 12, 2, 99]`.
+With an additional native inner finally logging `20 + n` around
+`yield n` inside the overriding loop and no token, closing at two
+logs `22`, then `12`, then `99` once, in both iterator kinds.
 
 ### Machine and release expressions
 
