@@ -7,6 +7,7 @@ import {
     ExpressionRef,
     Install,
     type Point,
+    samePoint,
     StatementRef,
     Test,
 } from "../../../core/bodies/structure.js";
@@ -18,8 +19,6 @@ import type { OperationId } from "../../../core/operations/operation.js";
 import { Copy, Write } from "../../../core/operations/transfer.js";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../../../platform/list.js";
-
-import { samePoint } from "./events.js";
 
 // A conversion can surround a conditional, or surround the construction on one arm.
 function valueOf(tree: Structure, input: ExpressionRef): ExpressionRef {

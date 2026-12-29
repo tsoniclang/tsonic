@@ -113,7 +113,11 @@ export class Departures {
     }
 
     /** [lld]
-     * Publish one event at each exact recorded point. Keep the original site
+     * Publish one event at each exact recorded point. Use Reachability.phases
+     * independently of occurrence entry. A synthesized local completion
+     * is Impossible if its source or next phase is excluded. Keep explicit
+     * checked signals, including failure paths at a nonreturning call.
+     * Keep the original site
      * even for a local failure in a total function. For a bound preserve its
      * evaluated operands and inclusive comparison. Publish a hidden length
      * invocation as MeasuredLength with its actual point, input and result.
