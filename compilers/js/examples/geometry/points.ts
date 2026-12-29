@@ -1,3 +1,4 @@
+import { Copy } from "lang:capabilities";
 export class Point implements Copy {
     x: int32;
     y: int32;

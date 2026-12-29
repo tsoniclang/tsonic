@@ -110,7 +110,7 @@ Use an opaque handle for direct link tests and
 | --- | --- |
 | `test/architecture` | `test/architecture/declarations.test.mjs`, `test/architecture/dependencies.test.mjs`, `test/architecture/dist.test.mjs`, `test/architecture/native.test.mjs`, `test/architecture/structure.test.mjs` |
 | `test/programs/cases` | `test/programs/cases/async.test.mjs`, `test/programs/cases/cases.test.mjs`, `test/programs/cases/generic-forms.test.mjs`, `test/programs/cases/static.test.mjs`, `test/programs/cases/written.test.mjs` |
-| `test/command` | `test/command/command-js.test.mjs`, `test/command/compiler-entry.test.mjs`, `test/command/command.test.mjs`, `test/command/declarations.test.mjs`, `test/command/exports.test.mjs`, `test/command/install.test.mjs`, `test/command/language-inputs.test.mjs`, `test/command/main.ts`, `test/command/modules.test.mjs`, `test/command/runtime-provider.test.mjs` |
+| `test/command` | `test/command/command-js.test.mjs`, `test/command/compiler-entry.test.mjs`, `test/command/command.test.mjs`, `test/command/declarations.test.mjs`, `test/command/exports.test.mjs`, `test/command/install.test.mjs`, `test/command/language-inputs.test.mjs`, `test/command/main.ts`, `test/command/modules.test.mjs`, `test/command/native-slots.test.mjs`, `test/command/runtime-provider.test.mjs` |
 | `test/command/js` | `test/command/js/new.txt`, `test/command/js/output.txt`, `test/command/js/packages.txt` |
 | `test/cost` | `test/cost/README.md`, `test/cost/cases.mjs`, `test/cost/compiler.mjs`, `test/cost/control.mjs`, `test/cost/cost.test.mjs`, `test/cost/loops.ts`, `test/cost/maps.ts`, `test/cost/pairs.mjs`, `test/cost/pairs.test.mjs`, `test/cost/shared.ts`, `test/cost/worker.ts` |
 | `test/cost/basics` | `test/cost/basics/hand.js` |
@@ -409,6 +409,15 @@ In separate CPU profiles of 0.3.0, loading the 702 compiler modules in Node took
 Apply the same limits to the whole-program runner and the ordinary runner. A 16-second command is within the command limit. Report a timeout as a failed run.
 
 ## 8. Whole programs
+
+Use the checked input and result slots of a native declaration in
+`test/command/native-slots.test.mjs`. Check both missing and excess location keys
+before selection, including on a binding the program never calls.
+
+Use explicit native bindings for whole programs. The same source as in
+`examples/` supplies each example case. Use the common library for shared
+ownership, atomic values and locks. Observe published operations and their
+effects, without relying on the private storage of the library.
 
 Install the command package once above the replay projects so they can
 resolve its runtime through the same lookup as a checkout build. Read

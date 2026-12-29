@@ -1,5 +1,6 @@
 import { program } from "../../command/reader.mjs";
 import assert from "node:assert/strict";
+import { after } from "node:test";
 import { spawnSync } from "node:child_process";
 import {
     copyFileSync,
@@ -9,6 +10,7 @@ import {
     mkdtempSync,
     readFileSync,
     readdirSync,
+    rmSync,
     symlinkSync,
     writeFileSync,
 } from "node:fs";
@@ -56,6 +58,7 @@ export function sandbox(files = {}, dependencies = {}) {
     const parent = resolve(process.env.TMPDIR || ".temp");
     mkdirSync(parent, { recursive: true });
     const folder = mkdtempSync(join(parent, "tsonic-js-"));
+    after(() => rmSync(folder, { recursive: true, force: true }));
     installCommand(folder);
     const cwd = join(folder, "project");
     mkdirSync(cwd);
