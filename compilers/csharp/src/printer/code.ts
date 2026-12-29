@@ -688,18 +688,20 @@ function optionalElement(symbols: Symbols, value: OptionalElement): string {
     const index = value.index;
     if ((symbols.lists.get(value.source) ?? "") === "list" && index === null) {
         const item = `${symbols.support("ListOps")}.Pop(${source})`;
-        const arm =
-            value.tags.len() === 0
-                ? tagged(value.type, value.armIndex, item)
-                : convert(item, value.type, value.tags, false, symbols.patternLocal);
+        const arm = !value.type.union
+            ? item
+            : value.tags.len() === 0
+              ? tagged(value.type, value.armIndex, item)
+              : convert(item, value.type, value.tags, false, symbols.patternLocal);
         return `(${source}.Count > 0 ? ${arm} : default(${value.type.keyword}))`;
     }
     const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
     const name = index === null ? "RemoveKnown" : "TakeAt";
     const item = `${source}.${name}(${at})`;
-    const present =
-        value.tags.len() === 0
-            ? tagged(value.type, value.armIndex, item)
-            : convert(item, value.type, value.tags, false, symbols.patternLocal);
+    const present = !value.type.union
+        ? item
+        : value.tags.len() === 0
+          ? tagged(value.type, value.armIndex, item)
+          : convert(item, value.type, value.tags, false, symbols.patternLocal);
     return `(${source}.Count() > ${index ?? 0}U ? ${present} : default(${value.type.keyword}))`;
 }

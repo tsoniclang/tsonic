@@ -40,7 +40,7 @@ import { Reference } from "../../tree/expression.js";
 import { completeAt, enterCleanup } from "../cleanup/entries.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Departure } from "@program/targets/control/events";
+import { type Arrival, type Departure } from "@program/targets/control/events";
 
 export function depart(frame: mut<Frame>, source: Source, departure: Departure): void {
     enterCleanup(frame, source, departure, null);
@@ -115,6 +115,13 @@ export function leaving(
                 if (is<FinalizeAt>(destination) && !is<Raise>(pending.reason)) {
                     const target = saved === null ? null : frame.homes.local(saved);
                     jumps = redirect(frame, destination, held, target, work);
+                    const continuation: borrow<List<Arrival>> = outcome.transfer.continuation;
+                    for (let k: uint32 = 0; !jumps && k < rowCount(continuation); k += 1) {
+                        const next = rowAt(continuation, k);
+                        if (is<FinalizeAt>(next)) {
+                            jumps = redirect(frame, next, held, target, work);
+                        }
+                    }
                     if (!jumps && target !== null && held !== null && frame.pendingResults.contains(target)) {
                         frame.routine.leave();
                         const previous = frame.type;
@@ -363,8 +370,8 @@ function resumeWaiting(frame: mut<Frame>, source: Source, pending: Waiting, faul
     const slot = pending.pending.payload;
     const home = slot === null ? null : frame.homes.local(slot);
     const result = home === null ? null : frame.add(new Reference(home));
-    if (!is<Raise>(reason) && rowCount(pending.resume) !== 0) {
-        const next = rowAt(pending.resume, 0);
+    for (let i: uint32 = 0; !is<Raise>(reason) && i < rowCount(pending.resume); i += 1) {
+        const next = rowAt(pending.resume, i);
         if (is<FinalizeAt>(next)) {
             const prefix = frame.routine.child();
             if (redirect(frame, next, result, home, prefix)) {

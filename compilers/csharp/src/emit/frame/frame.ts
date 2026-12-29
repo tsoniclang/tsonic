@@ -1,3 +1,5 @@
+import { Syntax, Invoke, Await, TextCall, MachineUnit, CollectionCall } from "../../tree/expression.js";
+import { Evaluate } from "../../tree/statement.js";
 import type { StatementRef } from "@core/bodies/structure";
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Emission } from "@program/targets/control/bodies";
@@ -198,5 +200,21 @@ export class OpenReader {
         this.loops = loops;
         this.joins = joins;
         this.exits = [];
+    }
+}
+
+export function discard(frame: mut<Frame>, value: uint32): void {
+    const previous = frame.performed;
+    if (previous !== null && previous === value) {
+        frame.performed = null;
+        return;
+    }
+    const type = frame.routine.expressionTypes[value];
+    const item: borrow<Expression> = frame.routine.expressions[value];
+    if (type.keyword === "void" || is<Invoke | Await | TextCall | MachineUnit | CollectionCall>(item)) {
+        frame.emit(new Evaluate(value));
+    } else {
+        const ignored = frame.add(new Syntax(["_ = ", ""], [value]));
+        frame.emit(new Evaluate(ignored));
     }
 }

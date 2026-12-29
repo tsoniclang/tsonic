@@ -13,7 +13,7 @@ import { listHome } from "../frame/bindings.js";
 import { fieldOf, armOf, sharedField } from "../values/place.js";
 import { tagged } from "../../layout/union.js";
 import { CallSignature } from "@core/storage/signature";
-import { discard } from "../statements/statement.js";
+import { discard } from "../frame/frame.js";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Fault } from "@types/domains/operators";
 import type { ExpressionKind, ThroughLoan } from "@core/bodies/expressions";
@@ -379,6 +379,7 @@ export function writeConditional(
     const condition = writeUse(frame, source, node.test);
     const stored = frame.storedResult && !node.yes.mode.owned() && !node.no.mode.owned();
     const target = source.body.expression(id).type;
+    const statement = frame.type.keyword === "void";
     if (!source.body.expression(node.no.expression).reachable) {
         discard(frame, condition);
         return stored ? writeStoredLoan(frame, source, node.yes) : writeInto(frame, source, node.yes, target);
@@ -408,11 +409,23 @@ export function writeConditional(
     const yes = frame.routine.child();
     frame.routine.enter(yes);
     const first = stored ? writeStoredLoan(frame, source, node.yes) : writeInto(frame, source, node.yes, target);
+    if (statement) {
+        discard(frame, first);
+    }
     frame.routine.leave();
     const no = frame.routine.child();
     frame.routine.enter(no);
     const second = stored ? writeStoredLoan(frame, source, node.no) : writeInto(frame, source, node.no, target);
+    if (statement) {
+        discard(frame, second);
+    }
     frame.routine.leave();
+    if (statement) {
+        frame.emit(new If(condition, yes, no));
+        const done = frame.add(new DefaultValue());
+        frame.performed = done;
+        return done;
+    }
     if (stored) {
         frame.type = frame.routine.expressionTypes[first];
     }

@@ -5,7 +5,7 @@ import { kindNever } from "@types/domains/domains";
 import { armType } from "../../layout/shape.js";
 import { absence } from "../../layout/union.js";
 import { writeUse, writeInto, stableHome, finishNever } from "../expressions/expression.js";
-import { discard } from "../statements/statement.js";
+import { discard } from "../frame/frame.js";
 import { Declare, Assign, If } from "../../tree/statement.js";
 import { Conditional, Syntax, Reference, type Expression, Literal, TextLiteral } from "../../tree/expression.js";
 import type { TypeId } from "@types/rows/type-rows";

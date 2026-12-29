@@ -1,7 +1,8 @@
+import { discard } from "../frame/frame.js";
 import { kindNever, kindVoid } from "@types/domains/domains";
 import { emitOffer } from "../suspension/close.js";
 import { declareGuards, completeAt } from "../cleanup/entries.js";
-import { type Expression, Invoke, Await, TextCall, MachineUnit, CollectionCall } from "../../tree/expression.js";
+import { type Expression } from "../../tree/expression.js";
 import { BoundCheck, MoveValue, CopyValue, Impossible, Outcomes } from "@program/targets/control/events";
 import { armOf } from "../values/place.js";
 import { armType } from "../../layout/shape.js";
@@ -15,7 +16,7 @@ import { LocalFunction, Label, Goto } from "../../tree/statement.js";
 import type { Fault } from "@types/domains/operators";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Ordered } from "@program/targets/control/cleanup";
-import { unionRead, deliverValue, writeUnionLoan } from "../values/union.js";
+import { deliverValue, writeUnionLoan } from "../values/union.js";
 import { type Invocation, Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
 import { Cursor, Elements, Scalars, Producer, type Protocol, type StatementKind } from "@core/bodies/statements";
 import { eventAt, nativeEdges } from "../frame/events.js";
@@ -201,22 +202,6 @@ export function writeEvaluate(frame: mut<Frame>, source: Source, id: StatementRe
     discard(frame, result);
 }
 
-export function discard(frame: mut<Frame>, value: uint32): void {
-    const previous = frame.performed;
-    if (previous !== null && previous === value) {
-        frame.performed = null;
-        return;
-    }
-    const type = frame.routine.expressionTypes[value];
-    const item: borrow<Expression> = frame.routine.expressions[value];
-    if (type.keyword === "void" || is<Invoke | Await | TextCall | MachineUnit | CollectionCall>(item)) {
-        frame.emit(new NativeEvaluate(value));
-    } else {
-        const ignored = frame.add(new Syntax(["_ = ", ""], [value]));
-        frame.emit(new NativeEvaluate(ignored));
-    }
-}
-
 export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef, node: Declare<Use>): void {
     const initial: borrow<Use | null> = node.initial;
     if (
@@ -265,11 +250,12 @@ export function writeDeclare(frame: mut<Frame>, source: Source, id: StatementRef
         let value: uint32 | null = null;
         if (initial !== null) {
             if (type.keyword === "global::Tsonic.Runtime.UnionLoan") {
-                const observed = writeUse(frame, source, initial);
-                value = unionRead(frame, source, initial, observed);
+                value = writeUnionLoan(frame, source, initial);
             } else {
-                value = writeInto(frame, source, initial, source.body.binding(node.binding).type);
+                value = writeInto(frame, source, initial, binding.type);
             }
+        } else if (binding.mode.owned() && source.layout.shapes.selected.facts.hasDuty(binding.type)) {
+            value = frame.add(new Syntax(["default"], []));
         }
         if (initial === null || initial.save === null || initial.save.position !== node.binding.position) {
             let declaration = new NativeDeclare(home, value, false);
@@ -394,6 +380,9 @@ export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, 
     const block = frame.routine.child();
     if (condition !== null) {
         completeAt(frame, source, condition.old);
+        if (!source.body.expression(node.value.expression).reachable) {
+            return;
+        }
         const decision = condition.presence ? frame.add(new Syntax(["", ".Tag != 0"], [target])) : target;
         const test = condition.when ? decision : frame.add(new Syntax(["!(", ")"], [decision]));
         frame.emit(new If(test, block, null));
@@ -503,6 +492,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
     const subject = observe(frame, source, node.subject, input);
     completeAt(frame, source, node.subject.observe);
     let cases: Case[] = [];
+    const miss = node.miss;
     let otherwise = false;
     frame.switches.push(frame.loops.len());
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
@@ -520,12 +510,10 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
             }
         }
         const body = switchBody(frame, source, arm.body);
-        if (values === null) {
-            otherwise = true;
-        }
-        cases.push(new Case(move(keys), body, values === null, null));
+        const fallback = values === null || (miss !== null && miss.position === arm.body.position);
+        otherwise = otherwise || fallback;
+        cases.push(new Case(move(keys), body, fallback, null));
     }
-    const miss = node.miss;
     if (!otherwise && miss !== null) {
         const body = switchBody(frame, source, miss);
         cases.push(new Case([], body, true, null));
@@ -821,7 +809,9 @@ function labels(type: Type, node: Choose<Use>): boolean {
 
 function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
     const finish = frame.nextLabel;
-    frame.nextLabel += 1;
+    const fallback = finish + 1;
+    const miss = node.miss;
+    frame.nextLabel += 2;
     for (let i: uint32 = 0; i < rowCount(node.arms); i += 1) {
         const arm = rowAt(node.arms, i);
         const hit = frame.nextLabel;
@@ -850,15 +840,19 @@ function decisions(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
             const no = frame.add(new Syntax(["!(", ")"], [test]));
             frame.emit(new If(no, reject, null));
         }
-        const body = child(frame, source, arm.body);
-        frame.emit(new BlockStatement(body));
-        frame.emit(new Goto(finish));
+        if (miss !== null && miss.position === arm.body.position) {
+            frame.emit(new Goto(fallback));
+        } else {
+            const body = child(frame, source, arm.body);
+            frame.emit(new BlockStatement(body));
+            frame.emit(new Goto(finish));
+        }
         if (count !== 0 || guard !== null) {
             frame.emit(new Label(next));
         }
     }
-    const miss = node.miss;
     if (miss !== null) {
+        frame.emit(new Label(fallback));
         writeStatement(frame, source, miss);
     }
     frame.emit(new Label(finish));

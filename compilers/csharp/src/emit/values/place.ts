@@ -5,7 +5,7 @@ import { SharedField } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { rowAt, rowCount } from "@platform/list";
 import { armType } from "../../layout/shape.js";
-import { discard } from "../statements/statement.js";
+import { discard } from "../frame/frame.js";
 import { absence, armTag } from "../../layout/union.js";
 import { Reference, Syntax, FieldAccess, Conditional } from "../../tree/expression.js";
 import { constantOperand } from "./constant.js";

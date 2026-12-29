@@ -26,8 +26,8 @@ import type { Routine } from "../tree/routine.js";
 import { type Symbols } from "./types.js";
 import { Label, type Statement } from "../tree/statement.js";
 
-export function label(value: Label): string {
-    return `L${value.number}`;
+function label(row: Routine, number: uint32): string {
+    return row.lexical ? `L${row.method}_${number}` : `L${number}`;
 }
 
 export function extent(symbols: Symbols, slot: uint32): string {
@@ -119,10 +119,10 @@ export function statement(symbols: Symbols, row: Routine, value: Statement): str
         return result === null ? "yield break;" : "yield return " + childCode(symbols, row, result) + ";";
     }
     if (is<Label>(value)) {
-        return label(value) + ": ;";
+        return label(row, value.number) + ": ;";
     }
     if (is<Goto>(value)) {
-        return `goto L${value.target};`;
+        return `goto ${label(row, value.target)};`;
     }
     if (is<ReleaseValue>(value)) {
         return release(symbols, value);
