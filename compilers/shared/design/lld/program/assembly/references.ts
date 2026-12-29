@@ -25,6 +25,9 @@ export function matchesCallable(program: Program, type: TypeId, signature: CallS
  * callable and delivery against the owning program after structural coverage.
  * Match a fixed pattern position to the unsigned constant of its bound
  * and the remaining capacity of an appended range to its reserve operand.
+ * Where a literal decides coalescence, require a boolean test equal to its
+ * actual presence. A projected field has its storage type unless a conversion
+ * at that exact projection widens the field to the published type.
  * An in-range local point cannot justify a reference to a different program row.
  */
 export function validOccurrences(program: Program, body: Body): boolean {

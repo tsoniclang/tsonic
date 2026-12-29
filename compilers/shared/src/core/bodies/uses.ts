@@ -17,8 +17,8 @@ import type { Parts } from "../operations/parts.js";
 import { Borrow, Copy, Move, Pin, Write } from "../operations/transfer.js";
 import type { ConstantId } from "../storage/constant.js";
 import type { ModuleConstantId } from "../storage/key.js";
-import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
 import { TargetStep, ElementStep, type Place, type PlaceId, selector, type Taken } from "../storage/place.js";
+import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
 import type { Body } from "./body.js";
 import {
     type InputSink,

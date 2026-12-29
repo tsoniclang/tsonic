@@ -684,6 +684,8 @@
         "tests/programs/comparisons/libraries/sequences.mjs",
         "tests/programs/comparisons/observations.mjs",
         "tests/programs/comparisons/providers.mjs",
+        "tests/programs/comparisons/reading-sizes.mjs",
+        "tests/programs/comparisons/reading-sizes.test.mjs",
         "tests/programs/comparisons/run.mjs",
         "tests/programs/comparisons/runner.test.mjs",
         "tests/programs/comparisons/samples.mjs",

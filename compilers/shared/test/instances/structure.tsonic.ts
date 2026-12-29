@@ -3,6 +3,7 @@ import { IdList } from "../../src/base/identity/list.js";
 import type { Body } from "../../src/core/bodies/body.js";
 import { Builder } from "../../src/core/bodies/builder.js";
 import {
+    AppendRange,
     Conditional,
     Construct,
     type ConstructionPart,
@@ -155,7 +156,7 @@ function traversal(builder: mut<Builder>, slot: SlotId): StatementRef {
 }
 
 // Field numbers are deliberately opposite to installation order.
-function cloneFields(builder: mut<Builder>, slot: SlotId): StatementRef {
+function construction(builder: mut<Builder>, slot: SlotId, ranges: boolean): StatementRef {
     const statement = builder.statement(at(5));
     const type = new Id<TypeRow>(1);
     const scope = builder.root;
@@ -166,7 +167,11 @@ function cloneFields(builder: mut<Builder>, slot: SlotId): StatementRef {
     for (let i: uint32 = 0; i < 2; i += 1) {
         const value = read(builder, slot, 5);
         const install = builder.point(new Install());
-        appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(1 - i, value, install));
+        if (ranges) {
+            appendRow<ConstructionPart<Child>>(parts, new AppendRange<Child>(value, 1 - i, install, i === 0));
+        } else {
+            appendRow<ConstructionPart<Child>>(parts, new Initializer<Child>(1 - i, value, install));
+        }
     }
     const done = builder.point(new Complete());
     builder.endExpression(e, new Construct<Child>(binding, move(parts), done));
@@ -188,7 +193,8 @@ function composite(stamps: mut<BodyStamps>): Body {
     let children = createList<StatementRef>();
     appendRow(children, pattern(builder, input, block));
     appendRow(children, traversal(builder, input));
-    appendRow(children, cloneFields(builder, input));
+    appendRow(children, construction(builder, input, false));
+    appendRow(children, construction(builder, input, true));
     const end = builder.point(new Complete());
     builder.endStatement(root, new Sequence(scope, move(children), start, end));
     const code = builder.rows.block(block);
@@ -300,6 +306,41 @@ function fields(tree: Structure): boolean {
     return op.complete.phase === 2;
 }
 
+function ranges(tree: Structure): boolean {
+    const evalRow: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 6).kind;
+    if (!is<Evaluate<Child>>(evalRow)) {
+        return false;
+    }
+    const id = evalRow.value.expression;
+    const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+        tree.expressions,
+        id.position,
+    ).kind;
+    if (!is<Construct<Child>>(op) || rowCount(op.parts) !== 2 || op.receiver.position !== 7) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < 2; i += 1) {
+        const part = rowAt(op.parts, i);
+        if (!is<AppendRange<Child>>(part)) {
+            return false;
+        }
+        const node = part.install.node;
+        if (
+            !is<ExpressionRef>(node) ||
+            node.position !== id.position ||
+            node.owner.serial !== tree.owner.serial ||
+            part.install.phase !== i ||
+            part.remaining !== 1 - i ||
+            part.whole !== (i === 0) ||
+            part.source.expression.position !== id.position + i + 1 ||
+            part.source.expression.owner.serial !== tree.owner.serial
+        ) {
+            return false;
+        }
+    }
+    return op.complete.phase === 2;
+}
+
 export function transfer(): boolean {
     let stamps = new BodyStamps();
     const body = composite(stamps);
@@ -315,14 +356,15 @@ export function transfer(): boolean {
     const last = new Id<OperationRow>(1);
     return (
         tree.owner.serial !== body.structure().owner.serial &&
-        rowCount(tree.bindings) === 7 &&
+        rowCount(tree.bindings) === 8 &&
         rowCount(tree.scopes) === 2 &&
         after.count() === 2 &&
         after.fails(last) &&
         !after.completes(last) &&
         acquisitions(tree) &&
         suspensions(tree) &&
-        fields(tree)
+        fields(tree) &&
+        ranges(tree)
     );
 }
 
