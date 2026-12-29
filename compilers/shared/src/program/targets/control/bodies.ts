@@ -236,12 +236,15 @@ export class Statement {
     readonly site: SourceSite;
     readonly kind: StatementKind<Use, Suspension, ItemDelivery>;
     readonly events: List<Event>;
+    readonly reachable: boolean;
 
     constructor(
         site: SourceSite,
         kind: owned<StatementKind<Use, Suspension, ItemDelivery>>,
         events: owned<List<Event>>,
+        reachable: boolean,
     ) {
+        this.reachable = reachable;
         this.site = site;
         this.kind = move(kind);
         this.events = move(events);
@@ -268,8 +271,10 @@ export class ExpressionSite {
     readonly site: SourceSite;
     readonly type: TypeId;
     place: Location | null;
+    readonly reachable: boolean;
 
-    constructor(site: SourceSite, type: TypeId, place: owned<Location | null>) {
+    constructor(site: SourceSite, type: TypeId, place: owned<Location | null>, reachable: boolean) {
+        this.reachable = reachable;
         this.site = site;
         this.type = type;
         this.place = move(place);
@@ -282,6 +287,7 @@ export class Expression {
     readonly place: Location | null;
     readonly kind: ExpressionKind<Use, Invocation, Suspension>;
     readonly events: List<Event>;
+    readonly reachable: boolean;
     readonly kernel: Forward | Submissions | null;
 
     constructor(
@@ -292,6 +298,7 @@ export class Expression {
     ) {
         this.site = source.site;
         this.type = source.type;
+        this.reachable = source.reachable;
         this.place = move(source.place);
         source.place = null;
         this.kernel = move(kernel);

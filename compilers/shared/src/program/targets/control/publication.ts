@@ -859,7 +859,7 @@ export function publishBody(
         const key = new StatementRef(tree.owner, i);
         const row = rowAt(tree.statements, i);
         const site = siteOf(view.program, row.site.origin);
-        appendRow(statements, new Statement(site, statement(exits, row.kind), exits.events(key)));
+        appendRow(statements, new Statement(site, statement(exits, row.kind), exits.events(key), exits.entered(key)));
     }
     for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
         const key = new ExpressionRef(tree.owner, i);
@@ -869,7 +869,7 @@ export function publishBody(
         if (kind === null) {
             return new SelectionIssue(null, "Open expression or unresolved invocation in selected body", site, null);
         }
-        const source = new ExpressionSite(site, row.type, view.place(key));
+        const source = new ExpressionSite(site, row.type, view.place(key), exits.entered(key));
         const choice = kernel(view, suppliers.kernels, key, kind);
         appendRow(expressions, new Expression(move(source), move(choice), move(kind), exits.events(key)));
     }

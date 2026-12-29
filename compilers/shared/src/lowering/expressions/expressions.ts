@@ -26,6 +26,7 @@ import {
     Read as BindingRead,
     Scalar as Numeric,
     ShortCircuit as Logical,
+    Start,
     TypeTest,
     Wait,
 } from "../../core/bodies/expressions.js";
@@ -757,12 +758,12 @@ class Expressions {
         receiver: boolean,
     ): void {
         const slot = answer.result;
-        if (visit.statement && slot !== null) {
-            background(frame, row, slot);
-        }
         this.put(deliver(frame, row.node, slot, visit.mode));
         const kind = answer.expression(frame, count, receiver);
         finishKind(frame, visit, move(kind), slot !== null);
+        if (visit.statement && slot !== null) {
+            background(frame, row, slot);
+        }
     }
 
     private presence(
@@ -1232,7 +1233,13 @@ function background(frame: mut<Frame>, row: TypedExpression, value: Id<Slot>): v
     const kind = frame.targets.kind(slot.type);
     // Substitution removes the transfer if an open result turns out to be an ordinary value.
     if (kind.same(kindTask) || kind.same(kindVariable) || kind.same(kindApplication)) {
-        frame.emit(new Origin(row.node, roleWritten), new Background(value), new HandoffPhase());
+        const origin = new Origin(row.node, roleWritten);
+        const type = frame.targets.primitive(kindVoid);
+        frame.occurrences.wrap(frame.builder, origin, type);
+        const at = frame.builder.point(new HandoffPhase());
+        frame.emitAt(origin, new Background(value), at);
+        const task = frame.occurrences.child(at);
+        frame.occurrences.endExpression(frame.builder, new Start<Child>(task, true), ownedPassing, null);
     }
 }
 
