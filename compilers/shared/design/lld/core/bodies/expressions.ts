@@ -26,8 +26,15 @@ export class Literal implements ImplicitlyCopyable {
 export class Read implements ImplicitlyCopyable {
     /** [lld] Local storage or a module constant. */
     readonly root: BindingRef | ModuleConstantId;
+    /** [lld]
+     * Exact Acquire phase of this access, null if it has none. Apply
+     * its transfer and cleanup changes once, even when a later operand
+     * fails before the parent accepts the value. Keep the observation
+     * and the parent's handoff at their own points.
+     */
+    readonly acquire: Point | null;
 
-    constructor(root: BindingRef | ModuleConstantId) {
+    constructor(root: BindingRef | ModuleConstantId, acquire: Point | null) {
         design();
     }
 }
@@ -99,8 +106,17 @@ export class Projection<U> {
     readonly base: origins<U, base>;
     /** [lld] Chosen projection with any computed selector. */
     readonly part: origins<Field | SharedField | ArmValue | Element<U> | ThroughLoan, part>;
+    /** [lld]
+     * The component's own Acquire point after successful selection,
+     * null when absent. A base or selector's acquisition stays there.
+     */
+    readonly acquire: Point | null;
 
-    constructor(base: owned<U>, part: owned<Field | SharedField | ArmValue | Element<U> | ThroughLoan>) {
+    constructor(
+        base: owned<U>,
+        part: owned<Field | SharedField | ArmValue | Element<U> | ThroughLoan>,
+        acquire: Point | null,
+    ) {
         design();
     }
 }
@@ -279,8 +295,20 @@ export class FieldGroup<U> {
     readonly binding: BindingRef;
     /** [lld] Ordered surviving installations from this source. */
     readonly fields: List<Initializer<U>>;
+    /** [lld]
+     * Every output binding of this source's Unpack in source layout
+     * order. Includes parts replaced before installation, which remain
+     * subject to their checked ends. Empty for a loan or no unpack.
+     * The list identifies storage and never schedules installations.
+     */
+    readonly parts: List<BindingRef>;
 
-    constructor(source: owned<U>, binding: BindingRef, fields: owned<List<Initializer<U>>>) {
+    constructor(
+        source: owned<U>,
+        binding: BindingRef,
+        fields: owned<List<Initializer<U>>>,
+        parts: owned<List<BindingRef>>,
+    ) {
         design();
     }
 }
