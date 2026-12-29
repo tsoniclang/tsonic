@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: Prove environment-free function types and settle their effect on release work in the selected output
+ * A callable has no supplier, only internal entries with no environment,
+ * an internal environment, or a possible outside supplier. Retain the
+ * strongest requirement across suppliers.
  * Excludes: Erasing explicit native storage or changing the verified program
  */
 

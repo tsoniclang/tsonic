@@ -6,7 +6,7 @@ import { libraries } from "../../../../../tests/programs/comparisons/libraries.m
 import { compare } from "../../cases/comparison/compare.mjs";
 import { rejectChangedStart } from "./access-damage.mjs";
 import { compareCalls } from "./call-order.mjs";
-import { compareScope, rejectHiddenEnd } from "./scope-order.mjs";
+import { compareConditionalEnd, compareScope, rejectHiddenEnd } from "./scope-order.mjs";
 import { compareFlow } from "./flow-order.mjs";
 import { compareStores } from "./store-order.mjs";
 import { storeCases } from "./store-cases.mjs";
@@ -21,6 +21,7 @@ import {
     captureWrites,
     narrowedAddress,
     mutableAddresses,
+    indirectAddresses,
     retainedAddresses,
     returnedAddresses,
     capturedAddress,
@@ -129,6 +130,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("preserve whole replacement across union narrowing", () => narrowedAddress(api));
     await context.test("follow whole replacements through a retained loan field", () => retainedAddresses(api));
     await context.test("keep returned loan backing separate from replacement", () => returnedAddresses(api));
+    await context.test("track open and closed callback inputs through widening", () => indirectAddresses(api));
     await context.test("require mutable argument addresses only for replacement", () => mutableAddresses(api));
     await context.test("separate lexical capture from a retained address", () => capturedAddress(api));
     await context.test("initialize owned input homes once before suspension", () => entryHomes(api));
@@ -138,6 +140,9 @@ test("every admitted root publishes both cleanup projections in each reached dom
         rejectChangedStart(api),
     );
     await context.test("reject an end linked only to ProofOnly", () => rejectHiddenEnd(api));
+    await context.test("a conditional move clears only the acquired owner it consumes", () =>
+        compareConditionalEnd(api),
+    );
     for (const n of [1, 2]) {
         await context.test("reading 11, visit(" + n + ")", () => compareScope(api, n));
     }

@@ -13,6 +13,14 @@ export function verifiedFlow(api, code, literal, script) {
     const mutable = new Map();
     const cursors = new Map();
     const opAt = i => rows.operations.rows[i].operation.value;
+    const flags = facts.flags.rows.map(flag => flag.start);
+    function apply(changes, snapshot) {
+        for (const { flag, value, unless } of changes) {
+            if (unless === null || !snapshot[unless.position]) {
+                flags[flag.position] = value;
+            }
+        }
+    }
     function read(id) {
         assert.ok(slots.has(id.position), "uninitialized proof slot " + id.position);
         return slots.get(id.position);
@@ -46,8 +54,9 @@ export function verifiedFlow(api, code, literal, script) {
     function depart(index, way, result) {
         const at = facts.starts.rows.findIndex(
             start =>
-                start.site.value.operation?.position === index &&
-                start.site.value.way?.label === way &&
+                (way === "install"
+                    ? start.site.value.write?.position === index
+                    : start.site.value.operation?.position === index && start.site.value.way?.label === way) &&
                 (start.closing === null ? null : facts.closings.rows[start.closing.position].point.position) ===
                     closing,
         );
@@ -56,6 +65,11 @@ export function verifiedFlow(api, code, literal, script) {
         }
         const answer = facts.answers.facts[at].value;
         assert.ok(answer.route, "impossible executed departure");
+        const snapshot = flags.slice();
+        const changes = facts.changes.rows.filter(
+            change => api.proofStart(change.at) && change.at.value.position === at,
+        );
+        apply(changes, snapshot);
         let path = facts.routes.rows[answer.route.position];
         let next = path.first;
         const seen = new Set();
@@ -63,7 +77,26 @@ export function verifiedFlow(api, code, literal, script) {
             assert.ok(!seen.has(next.position), "end cycle");
             seen.add(next.position);
             const action = facts.actions.rows[next.position];
-            const release = facts.releases.rows[action.work.value.step.position];
+            const work = action.work.value;
+            if (work.flag) {
+                next = snapshot[work.flag.position] ? work.yes : work.no;
+                continue;
+            }
+            const before = frameRows(action.changes).map(i => facts.changes.rows[i]);
+            if (work.write) {
+                assert.equal(way, "install");
+                assert.equal(work.write.position, index);
+                apply(before, snapshot);
+                next = action.then;
+                continue;
+            }
+            const release = facts.releases.rows[work.step.position];
+            const condition = release.when.value.flag;
+            if (condition && !snapshot[condition.position]) {
+                next = action.then;
+                continue;
+            }
+            apply(before, snapshot);
             const failure = script.end(place(release.place), release.type);
             if (failure) {
                 result = failure;
@@ -204,6 +237,9 @@ export function verifiedFlow(api, code, literal, script) {
                     assert.ok(Number.isInteger(field));
                     read(destination.root.value).fields[field] = value;
                 }
+                if (flags.length) {
+                    result = depart(index, "install", null);
+                }
             } else if (op.result && op.type && api.proofBegin(rows.operations.rows[index].operation)) {
                 slots.set(op.result.position, { fields: [] });
             } else if (op.result && op.arms) {
@@ -213,12 +249,19 @@ export function verifiedFlow(api, code, literal, script) {
                 slots.set(op.result.position, absent);
             } else if (op.result && op.from && op.to) {
                 slots.set(op.result.position, taken(op.value));
+            } else if (op.result && op.operand) {
+                const input = place(op.operand.value);
+                assert.equal(typeof input, "boolean");
+                slots.set(op.result.position, !input);
             } else if (op.result && op.access?.access.label === "Mut") {
                 const target = rows.places.rows[op.place.position];
                 assert.equal(target.steps.count, 0);
                 mutable.set(op.result.position, target.root.value);
             } else if (op.result && op.place) {
                 slots.set(op.result.position, place(op.place));
+                if (flags.length) {
+                    result = depart(index, "completed", null);
+                }
             } else if (op.target) {
                 const args = positions(op.inputs).map(i => taken(rows.taken.rows[i]));
                 const type = api.variantTarget(op.target);
