@@ -1,5 +1,8 @@
 # The error of every function that can fail, and the failures of the language.
 
+from std.atomic import Atomic
+from std.memory import ArcPointer
+from .place import atomicexchange
 from std.ffi import ErrNo
 from std.os import abort
 from std.reflection import reflect
@@ -10,20 +13,44 @@ struct Failure(Copyable, Movable):
     """An error with its text and the place in the source where it was made, such as `main.ts:3:9`."""
 
     var text: String
-    var place: StaticString
-    # A failure leaving a handler must not be offered again at the entry.
-    var offered: Bool
+    var place: String
+    var kind: Optional[UInt32]
+    var code: Optional[Int32]
+    var name: Optional[String]
+    var _claim: ArcPointer[Atomic[UInt8]]
     # Keep the native value, including its trace. Only a provider that has
     # the actual error number can attach it. Never sample ambient errno.
     var cause: Optional[Error]
     var number: Optional[ErrNo]
 
-    def __init__(out self, var text: String, place: StaticString):
+    def __init__(out self, var text: String, var place: String):
         self.text = text^
-        self.place = place
-        self.offered = False
+        self.place = place^
+        self.kind = None
+        self.code = None
+        self.name = None
+        self._claim = ArcPointer(Atomic[UInt8](0))
         self.cause = None
         self.number = None
+
+    def __init__(out self, var text: String, place: StaticString):
+        self = Self(text^, String(place))
+
+    def claim(self) -> Bool:
+        return atomicexchange[4](self._claim[], UInt8(1)) == 0
+
+    def offered(self) -> Bool:
+        return self._claim[].load() != 0
+
+def raiseHost(
+    kind: Optional[UInt32], code: Optional[Int32], name: Optional[String],
+    message: String, place: String,
+) raises Failure -> Never:
+    var failure = Failure(message.copy(), place.copy())
+    failure.kind = kind
+    failure.code = code
+    failure.name = name.copy()
+    raise failure^
 
 
 @no_inline
@@ -56,7 +83,7 @@ def fromnative[T: Movable & Deinitable](var error: T, place: StaticString) -> Fa
         return Failure(String(reflect[T].name()), place)
 
 
-# The texts are the ones of `Fault` in the shared compiler, and `test/cases/cases.test.mjs` compares them. They are constants, so an error of the language needs no memory.
+# The texts are the ones of `Fault` in the shared compiler, and `test/cases/cases.test.mjs` compares them.
 
 
 @no_inline

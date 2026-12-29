@@ -14,7 +14,6 @@ import {
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { Error, type mut } from "@platform/core";
-import { faultFile } from "../../runtime/files.js";
 import { type Expression, Member } from "../../tree/expression.js";
 import { TruthName, type Type } from "../../tree/type.js";
 import { valueType } from "../types/typing.js";
@@ -22,7 +21,6 @@ import { intrinsicInt, intrinsicUntracked } from "../../tree/intrinsic.js";
 import { plainType } from "../../layout/shape.js";
 import {
     type ExpressionId,
-    invoke,
     invoke0,
     invoke1,
     load,
@@ -65,17 +63,15 @@ export function runtimeExpression(
     role: RuntimeRole,
     given: IdList<Expression>,
 ): ExpressionId {
-    if (roleFailureHost.same(role)) {
-        const name = link.library(faultFile, "raiseHost");
-        const callee = reference(link.tree, name);
-        return invoke(link.tree, callee, given);
+    if (roleFailureClaim.same(role)) {
+        return method0(link.tree, given.at(0), "claim");
     }
     if (roleTargetLinux.same(role)) {
         const target = link.library("std.sys.info", "CompilationTarget");
         const name = reference(link.tree, target);
         return method0(link.tree, name, "is_linux");
     }
-    if (roleFailureClaim.same(role) || rolePointerCopyPrefix.same(role)) {
+    if (roleFailureHost.same(role) || rolePointerCopyPrefix.same(role)) {
         return localCall(link, id, role, given);
     }
     const signature = link.program.external(id).signature;

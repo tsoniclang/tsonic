@@ -64,18 +64,16 @@ def onuncaught[H: Uncaught](mut loop: Loop, var hook: H):
 
 def unhandled(mut loop: Loop, var failure: Failure, task: Bool = True) raises Failure:
     """The source has no receiver. Propagate a refusal or a listener error only once."""
-    if not failure.offered and loop.events and loop.events.value().uncaught:
+    if failure.claim() and loop.events and loop.events.value().uncaught:
         var call = loop.events.value().uncaught.value().call
         var at = loop.events.value().uncaught.value().at
-        failure.offered = True
         try:
             if call(at, loop, failure, task):
                 return
         except replacement:
             loop.shutting = True
-            replacement.offered = True
+            _ = replacement.claim()
             raise replacement^
-    failure.offered = True
     loop.shutting = True
     raise failure^
 

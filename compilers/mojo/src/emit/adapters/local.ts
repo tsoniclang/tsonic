@@ -1,18 +1,23 @@
 // Lowering §22.2. Typed platform routines for closed runtime operations.
-import { type RuntimeRole, roleFailureClaim } from "@source/facts";
+import { type RuntimeRole, roleFailureHost } from "@source/facts";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { type mut, type uint32 } from "@platform/core";
-import { kindVoid } from "@types/domains/domains";
+import { Error, type mut, type uint32 } from "@platform/core";
+import { type Kind, kindInt32, kindString, kindVoid } from "@types/domains/domains";
 import { concat, decimal } from "../../platform/format.js";
 import { Binding } from "../../tree/binding.js";
-import { type Expression, Specialize } from "../../tree/expression.js";
-import { intrinsicInt } from "../../tree/intrinsic.js";
+import { Choice, type Expression, Specialize } from "../../tree/expression.js";
+import { runtimeFailure } from "../../runtime/catalog.js";
+import { faultFile } from "../../runtime/files.js";
+import { absent } from "../../tree/literal.js";
+import { armTag } from "../../layout/union.js";
+import { arm, Spot } from "../values/place.js";
+import { intrinsicInt, intrinsicOptional } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
 import { operatorEqual, operatorOr } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Assign, Evaluate, If, Return, type Statement } from "../../tree/statement.js";
+import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Outcome, Parameter, type Type } from "../../tree/type.js";
 import {
     binary,
@@ -25,11 +30,11 @@ import {
     member,
     named,
     reference,
-    truth,
+    method0,
     typeValue,
 } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
-import { inputForm, valueType } from "../types/typing.js";
+import { inputForm, typeOf1, valueType } from "../types/typing.js";
 
 function specialized(link: mut<Link>, module: string, name: string, element: Id<Type>): ExpressionId {
     let types = new IdList<Type>();
@@ -67,6 +72,44 @@ function pointer(link: mut<Link>, id: ExternalId, inputs: IdList<Expression>, bo
     body.append(link.tree.addStatement(new Evaluate(value, true)));
 }
 
+// The selected union is a loan. Read a payload only under its own tag.
+function detail(link: mut<Link>, code: Spot, kind: Kind): ExpressionId {
+    for (let i: uint32 = 0; i < link.program.types.memberCount(code.type); i += 1) {
+        const type = link.program.types.member(code.type, i);
+        if (!link.program.types.kind(type).same(kind)) {
+            continue;
+        }
+        const tag = member(link.tree, code.value, "tag");
+        const number = integer(link.tree, armTag(link.program, type));
+        const present = binary(link.tree, operatorEqual, tag, number);
+        const payload = arm(link, code, type).value;
+        const owned = kind.same(kindString) ? method0(link.tree, payload, "copy") : payload;
+        const value = valueType(link, type);
+        const optional = typeOf1(link, intrinsicOptional, value);
+        const make = typeValue(link.tree, optional);
+        const some = invoke1(link.tree, make, owned);
+        const none = link.tree.expressions.add(absent);
+        const empty = invoke1(link.tree, make, none);
+        return link.tree.expressions.add(new Choice(present, some, empty));
+    }
+    throw new Error("Missing checked host failure code arm");
+}
+
+function host(link: mut<Link>, id: ExternalId, names: IdList<Expression>): ExpressionId {
+    const inputs = link.program.external(id).signature.inputs;
+    const input = link.program.input(link.program.at(inputs, 1));
+    const code = new Spot(names.at(1), input.type, input.content);
+    let given = new IdList<Expression>();
+    given.append(names.at(0));
+    given.append(detail(link, code, kindInt32));
+    given.append(detail(link, code, kindString));
+    given.append(names.at(2));
+    given.append(names.at(3));
+    const name = link.library(faultFile, "raiseHost");
+    const callee = reference(link.tree, name);
+    return invoke(link.tree, callee, given);
+}
+
 function adapter(link: mut<Link>, id: ExternalId, role: RuntimeRole): Id<Binding> {
     const signature = link.program.external(id).signature;
     let parameters = new IdList<Parameter>();
@@ -79,25 +122,19 @@ function adapter(link: mut<Link>, id: ExternalId, role: RuntimeRole): Id<Binding
         names.append(reference(link.tree, name));
     }
     let body = new IdList<Statement>();
-    if (roleFailureClaim.same(role)) {
-        // §24.6. The caller owns this report through the whole update.
-        const marked = member(link.tree, names.at(0), "offered");
-        let already = new IdList<Statement>();
-        const no = truth(link.tree, false);
-        already.append(link.tree.addStatement(new Return(no)));
-        const stop = link.tree.block(already);
-        body.append(link.tree.addStatement(new If(marked, stop, null)));
-        const yes = truth(link.tree, true);
-        body.append(link.tree.addStatement(new Assign(marked, yes)));
-        body.append(link.tree.addStatement(new Return(yes)));
+    const raises = roleFailureHost.same(role);
+    if (raises) {
+        const call = host(link, id, names);
+        body.append(link.tree.addStatement(new Evaluate(call, true)));
     } else {
         pointer(link, id, names, body);
     }
+    const error = raises ? link.runtimeType(runtimeFailure) : null;
     const result = link.program.types.kind(signature.result).same(kindVoid) ? null : valueType(link, signature.result);
     const statements = link.tree.block(body);
     const form = link.tree.parameters.run(parameters);
     const name = link.tree.bindings.add(new Binding(concat("platform_call_", decimal(id.position))));
-    link.item(new FunctionItem(name, new Routine(form, new Outcome(result, null), statements, false, null)));
+    link.item(new FunctionItem(name, new Routine(form, new Outcome(result, error), statements, false, null)));
     return name;
 }
 
