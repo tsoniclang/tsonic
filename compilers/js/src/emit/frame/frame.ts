@@ -11,7 +11,7 @@ import { Variable, Caught, Constant, Evaluate, If, Protect, Raise, type Statemen
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
 import { createList, type List } from "@platform/list";
-import type { BindingRef, Point, StatementRef } from "@core/bodies/structure";
+import type { Point, StatementRef } from "@core/bodies/structure";
 import { Context, type Waiting } from "@program/targets/control/events";
 import type { SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
@@ -43,7 +43,6 @@ export class Frame {
     readonly homes: Homes;
     readonly initial: Context;
     active: StatementRef | null;
-    delegated: BindingRef | null;
     handlers: Uint32Vector;
     finalizerDepth: PairIndex;
     bypasses: PairIndex;
@@ -72,7 +71,6 @@ export class Frame {
         this.homes = move(homes);
         this.initial = new Context(createList<Waiting>(), createList<Point>());
         this.active = null;
-        this.delegated = null;
         this.handlers = new Uint32Vector(0xffff_ffff);
         this.finalizerDepth = new PairIndex();
         this.bypasses = new PairIndex();

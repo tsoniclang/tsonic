@@ -59,7 +59,7 @@ export function writeGeneral(
                 const item = frame.link.tree.identity(installation, i);
                 frame.include(item);
             }
-        } else if (!nativeEnd(frame, source, work)) {
+        } else if (!nativeEnd(source, work)) {
             next = step.success;
             continue;
         } else if (failure === null) {

@@ -340,13 +340,8 @@ export class Code {
     }
 
     private suspend(this: mut<Code>, row: YieldValue): void {
-        this.out.text(row.delegated ? "yield*" : "yield");
-        const value = row.value;
-        if (value === null) {
-            return;
-        }
-        this.out.text(" ");
-        this.expression(value, assignmentStrength);
+        this.out.text("yield ");
+        this.expression(row.value, assignmentStrength);
     }
 
     private intrinsic(this: mut<Code>, row: Intrinsic): void {

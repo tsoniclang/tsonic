@@ -160,12 +160,8 @@ export class Anonymous implements ImplicitlyCopyable {
 }
 
 export class YieldValue implements ImplicitlyCopyable {
-    readonly value: Id<Expression> | null;
-
-    readonly delegated: boolean;
-
-    constructor(value: Id<Expression> | null, delegated: boolean) {
-        this.delegated = delegated;
+    readonly value: Id<Expression>;
+    constructor(value: Id<Expression>) {
         this.value = value;
     }
 }

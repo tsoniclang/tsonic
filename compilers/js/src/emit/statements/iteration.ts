@@ -65,7 +65,8 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     const wait: borrow<Suspension | null> = loop.waiting;
     const controlled =
         is<Producer>(protocol) &&
-        (explicitWork(frame, source, at, failed) ||
+        (loop.source.save !== null ||
+            explicitWork(frame, source, at, failed) ||
             explicitWork(frame, source, at, completed) ||
             (wait !== null && explicitWork(frame, source, eventAt(source.body, wait.point), failed)));
     if (!controlled) {

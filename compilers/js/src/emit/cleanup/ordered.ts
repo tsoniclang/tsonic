@@ -22,7 +22,7 @@ export function writeOrdered(
     let chain = new Chain();
     for (let i = start.index; i < limit; i += 1) {
         const end = rowAt(order.ends, i);
-        const action = nativeEnd(frame, source, end.work);
+        const action = nativeEnd(source, end.work);
         if (!action && rowCount(end.before) === 0) {
             continue;
         }
@@ -87,12 +87,7 @@ export function openEnd(frame: mut<Frame>, source: Source, scope: ScopeRef, at: 
     while (limit !== 0 && limit !== 0xffff_ffff) {
         const end = rowAt(region.form.ends, limit - 1);
         const point = end.activeFrom;
-        if (
-            point === null ||
-            end.condition !== null ||
-            rowCount(end.before) !== 0 ||
-            !nativeEnd(frame, source, end.work)
-        ) {
+        if (point === null || end.condition !== null || rowCount(end.before) !== 0 || !nativeEnd(source, end.work)) {
             return;
         }
         if (is<Enter>(point) ? !is<Enter>(at) : !is<Point>(at) || !samePoint(point, at)) {
