@@ -71,7 +71,8 @@ export class PointUses {
      * its named invoke point, preserving the separate semantic handoff.
      * Before that mapping require the callee, receiver and arguments to
      * transfer at the owning call's exact Handoff. It must precede that
-     * call's Invoke. Validate these links in the common index used by
+     * call's Invoke. Bind a wait's task to the Await at its suspend point,
+     * preserving the earlier acquisition. Validate these links in the common index used by
      * verification and publication, including a call with no arguments.
      */
     parent(child: ExpressionRef): Occurrence {

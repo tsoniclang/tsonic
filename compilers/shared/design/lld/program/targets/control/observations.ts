@@ -91,7 +91,9 @@ export class Observations {
      * no load. Respect a verified take, loan, move or copy. Without a separate
      * take, a fresh owned result, including delivery on resumption, transfers
      * by MoveValue when the closed type has no implicit copy. A place read
-     * needs proof of its access. Never infer a copy from missing evidence.
+     * needs proof of its access. Include transfers at acquisition before
+     * observation. A verified read of a noncopyable value lends its right.
+     * Never infer a copy from missing evidence.
      * Save only
      * the value or selectors that the proof requires at the observation. The
      * first argument remains owned across a failing sibling until handoff.
