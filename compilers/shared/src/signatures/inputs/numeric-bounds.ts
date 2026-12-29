@@ -52,8 +52,7 @@ class Frame implements ImplicitlyCopyable {
     }
 }
 
-// Reads the bound of one type parameter before any type is formed. What is no admissible scalar makes the answer null, also if it has
-// an error that is reported later.
+// Resolves the names in one bound before any type is formed. Formation reports malformed applications later.
 class Members {
     private frames: List<Frame>;
     private nodes: IdList<Node>;
@@ -116,7 +115,7 @@ class Members {
         }
     }
 
-    // What a name stands for. False if that is no admissible scalar.
+    // Continue through an alias or its parameter. False for a name that cannot be expanded here.
     private name(this: mut<Members>, bindings: Bindings, layouts: OriginLayouts, node: NodeId, from: uint32): boolean {
         const syntax = bindings.syntax();
         const count = writtenCount(syntax, node);
@@ -157,6 +156,38 @@ class Members {
         const inside = rowCount(this.frames);
         this.ask(declaration.target.of(target.site), inside);
         return true;
+    }
+
+    // Only a bare parameter after expansion acquires the result constraint. In particular,
+    // an argument that a class never stores need not be independent.
+    result(
+        this: mut<Members>,
+        bindings: Bindings,
+        layouts: OriginLayouts,
+        output: NodeId,
+        reports: mut<Reports>,
+    ): TypeBinder | null {
+        const syntax = bindings.syntax();
+        this.ask(output, 0);
+        while (this.nodes.count() !== 0) {
+            const node = this.nodes.pop();
+            const frame = this.places.pop();
+            if (!reports.admitWork(chargeHeaders, 1, syntax.span(node))) {
+                return null;
+            }
+            if (is<GroupedType>(syntax.production(node))) {
+                this.ask(syntax.child(node, 0), frame);
+            } else {
+                const name = bindings.sourceType(node);
+                if (frame === 0 && is<TypeBinder>(name)) {
+                    return name;
+                }
+                if (!this.name(bindings, layouts, node, frame)) {
+                    return null;
+                }
+            }
+        }
+        return null;
     }
 
     read(
@@ -238,8 +269,12 @@ class Sets {
             if (role.isPlain() || (role.operatorRequirement() !== null && arity === 0)) {
                 types.layouts.declareLoanless(parameter.declaration, parameter.position);
             } else if (role.operatorRequirement() !== null && arity === 2) {
-                const result = bindings.sourceType(syntax.child(claim, 2));
-                if (is<TypeBinder>(result) && result.declaration.owner.same(parameter.declaration)) {
+                let aliases = new Members(this.ranks);
+                const result = aliases.result(bindings, types.layouts, syntax.child(claim, 2), reports);
+                if (reports.stopped()) {
+                    return false;
+                }
+                if (result !== null && result.declaration.owner.same(parameter.declaration)) {
                     types.layouts.declareLoanless(parameter.declaration, result.position);
                 }
             }

@@ -71,7 +71,7 @@ export class CSharp implements Target {
             return;
         }
         let options = createOptions();
-        options.nativeSources = this.references.sources.active;
+        options.nativeSources = this.references.sources.inspector !== null;
         options.test = plan.test;
         options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
         for (const entry of plan.entries) {

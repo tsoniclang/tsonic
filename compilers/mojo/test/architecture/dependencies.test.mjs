@@ -8,21 +8,43 @@ import test from "node:test";
 import { packagePaths, packageRoot } from "./packages.mjs";
 import { projectsOf } from "../support/emission.mjs";
 
+// The linked packages in this checkout declare each other by version.
+// Follow the same source package when npm kept its link beside the consumer.
+const workspace = new Map([
+    ["@tsonic/common", "../../libs/common"],
+    ["@tsonic/node-js", "../../libs/modules/node/js"],
+    ["@tsonic/globals-js", "../../libs/modules/js/js"],
+    ["@tsonic/node-native", "../../libs/modules/node/native"],
+    ["@tsonic/globals-native", "../../libs/modules/js/native"],
+    ["@tsonic/platform-csharp", "../../libs/platform/csharp"],
+    ["@tsonic/platform-js", "../../libs/platform/js"],
+    ["@tsonic/platform-mojo", "../../libs/platform/mojo"],
+    ["@tsonic/platform-rust", "../../libs/platform/rust"],
+    ["@tsonic/service", "../../libs/service"],
+    ["@tsonic/rust", "../rust"],
+]);
 const own = new Set(
-    [
-        "host",
-        "mojo",
-        "javascript",
-        "node-js",
-        "node-mojo",
-        "globals-mojo",
-        "gpu",
-        "json",
-        "memory",
-        "pointers",
-        "simd",
-    ].map(name => "@tsonic/" + name),
+    ["host", "mojo", "javascript", "gpu", "json", "memory", "pointers", "simd"].map(name => "@tsonic/" + name),
 );
+for (const name of workspace.keys()) {
+    own.add(name);
+}
+
+function typescript(row, section, version) {
+    return (
+        version === "6.0.3" &&
+        ((row.name === "@tsonic/host" && section === "devDependencies") ||
+            (row.name === "@tsonic/javascript" && section === "dependencies"))
+    );
+}
+
+function tool(row, name, version) {
+    return (
+        name === "typescript" &&
+        sections.some(section => row[section]?.[name] === version && typescript(row, section, version))
+    );
+}
+
 const sections = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 const read = path => readFile(path, "utf8");
 const manifest = async path => JSON.parse(await read(path));
@@ -56,7 +78,11 @@ function dependencies(row, add) {
         }
         for (const [name, version] of Object.entries(row[section] ?? {})) {
             const source = row.name + " " + section;
-            add(source, name + "@" + version, own.has(name) && !/^(?:npm:|https?:|git)/.test(version));
+            const allowed =
+                name === "typescript"
+                    ? typescript(row, section, version)
+                    : own.has(name) && !/^(?:npm:|https?:|git)/.test(version);
+            add(source, name + "@" + version, allowed);
             edges.add(name);
         }
     }
@@ -72,7 +98,15 @@ function locked(lock, add) {
     for (const [path, row] of Object.entries(lock.packages)) {
         const target = row.link ? lock.packages[row.resolved] : row;
         const name = path.includes("node_modules/") ? path.split("node_modules/").at(-1) : row.name;
-        add("lock " + (path || "."), target?.name ?? name, own.has(name) && target?.name === name);
+        const bootstrap =
+            path === "node_modules/typescript" &&
+            !row.link &&
+            (row.name ?? name) === name &&
+            tool(lock.packages[""], name, row.version) &&
+            row.resolved === "https://registry.npmjs.org/typescript/-/typescript-6.0.3.tgz" &&
+            row.integrity ===
+                "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==";
+        add("lock " + (path || "."), target?.name ?? name, bootstrap || (own.has(name) && target?.name === name));
         if (!row.link) {
             dependencies({ ...row, name }, add);
         } else if (!target || !row.resolved.startsWith("../")) {
@@ -88,7 +122,9 @@ function locate(root, name) {
             return candidate;
         }
         if (dir === dirname(dir)) {
-            return null;
+            const library = workspace.get(name);
+            const file = library && resolve(library, "package.json");
+            return file && existsSync(file) ? file : null;
         }
     }
 }
@@ -114,7 +150,13 @@ async function installed(root, seen, add) {
             continue;
         }
         const dep = await manifest(found);
-        add(pkg.name, name + "@" + dep.version, name === dep.name && own.has(name));
+        const version = pkg.dependencies?.[name];
+        const matches = !version || !/^\d+\.\d+\.\d+$/.test(version) || dep.version === version;
+        add(
+            pkg.name,
+            name + "@" + dep.version,
+            name === dep.name && matches && (own.has(name) || tool(pkg, name, dep.version)),
+        );
         await installed(dirname(found), seen, add);
     }
 }
@@ -222,6 +264,21 @@ test("reject indirect packages, misleading scopes, alias targets and nonstandard
     );
     pixi('[dependencies]\nmojo-compiler = "==1.3.0"\nthird = "1"', "package", rows.add);
     assert.equal(rows.rejected.size, 6);
+});
+
+test("only the two compiler tool edges use the pinned TypeScript version", () => {
+    for (const [name, section, version, allowed] of [
+        ["host", "devDependencies", "6.0.3", true],
+        ["javascript", "dependencies", "6.0.3", true],
+        ["host", "dependencies", "6.0.3", false],
+        ["javascript", "dependencies", "^6.0.3", false],
+        ["mojo", "devDependencies", "6.0.3", false],
+        ["common", "dependencies", "6.0.3", false],
+    ]) {
+        const rows = inventory();
+        dependencies({ name: "@tsonic/" + name, [section]: { typescript: version } }, rows.add);
+        assert.equal(rows.rejected.size, allowed ? 0 : 1);
+    }
 });
 
 test("compiler dependencies including linked and indirect packages", async context => {

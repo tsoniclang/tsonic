@@ -1,9 +1,19 @@
 file	lines	sha256	decision
 runtime/async/frame.mojo	712	8cb49b23b6b8bbfd764839dcac2f3f08e57a3271b0978235228a9b04c33e8b8d	Claude and Ada, 29 December 2026, part-239 and A-2894. Owner registration, takeover and refusal.
 runtime/async/inbox.mojo	71	65a0c6120d632398b5ca92d19c8ae334bbcd04e02693f50aea0a62b826050d6c	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
-runtime/async/pool.mojo	473	44f072417e0fb88e3752ca36c5f1fb8c1203e3142cbbeaae0534f32e96b6e274	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
+runtime/async/pool.mojo	447	eaef003ea6bd454a8fc55add107a7a1adc1c061851e56248995598b8c050bc0d	Claude and Ada, 29 December 2026, Milo part-245 and replies 513 and 516, A-2905. No immutable slot loan across a join wait.
 runtime/async/producer.mojo	141	83cd8df6b2eca45a791eb1b78fccc147a6f58a75bb30fc95d93f0a881fcf0d73	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
 runtime/async/task.mojo	67	7557db16f96ec37c23047f396a49aa556b61dde0d804b3f7a387a357ddcea64d	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
+test/command/callbacks/src/edge.mojo	34	e40cc3733b88c57e611306b92d02529e0fbdb9040de550d5220279e3d50dc521	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
+test/command/callbacks/src/listener.mojo	9	28b03e6874aee45d3509a4f00d03fbe4543e5fe8b0fea03ae7dec7d6313fab84	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
+test/command/callbacks/src/problems.mojo	33	1d0774cf7966207c2b72b43a23740c3981ceeb03efcfb9a53183ffdef264f35f	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
+test/command/callbacks/src/ticks.mojo	9	d2aa7e8535d4406bb661a8aa0547e008b03a1264d85c752f69acb62259bca01f	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
+test/command/natives/src/clock.mojo	82	e24859a8d748c765174d99e39b4b858c5f32aa97fe9429ca4bd8e6590188fe38	Claude, 29 December 2026, Milo part-246 and reply 514. Explicit native owners, results and callback ends.
+test/cost/probes/libraries/P33/callback.mojo	6	6996e0a7c1ca4fda5f50be824f0bed611cc1332f547c20d4539b09f5b9887572	Claude, 29 December 2026, Milo part-250 and reply 519. Trait cost and consuming release without a local loop.
+test/cost/probes/libraries/P33/main.mojo	30	d71d90bb4375d58021ae3bca8a1b2c115beb2b49cefaaece52581b63d8c318fe	Claude, 29 December 2026, Milo part-250 and reply 519. Trait cost and consuming release without a local loop.
+test/cost/probes/libraries/P33/timers.mojo	15	7eb0acf635780c86811de6cf44e608384fb81b59d7fc572fa5f0f2a6fbc23445	Claude, 29 December 2026, Milo part-250 and reply 519. Trait cost and consuming release without a local loop.
+test/cost/probes/libraries/P33/tsonic_types.mojo	17	9100a33d45a01fd62d00f6cc74e646f9709b8c85fff3ad50cf73f34fedc8749f	Claude, 29 December 2026, Milo part-250 and reply 519. Trait cost and consuming release without a local loop.
+test/runtime/claim.mojo	51	b5caf7919054f75f526de80bc290d791aaf2dd788e96d33b1ac377a4d19ca8b4	Claude, 29 December 2026, Milo part-247 and reply 517. Both publication orders and the shared claim race.
 test/runtime/closing.mojo	261	bf05de0caf285274acdcb7e0f40e89bda7e3a2b9c29e2a3f82e44e61586b3133	Claude, 29 December 2026, 500 and 502. Refusal, revocation, child close and late end.
 test/runtime/frame.mojo	321	07f2df86ce221580b6bf0954871da74033b9002e3534199ba863ef8f59516787	Claude and Ada, 29 December 2026, part-222 and A-2874. Separate step input and owner at close.
 test/runtime/scope.mojo	52	154e144d55155c59d83de0879da8487b2ac797dd43703b74c3ff5f2cfc2f8a6e	Claude and Ada, 29 December 2026, A-2848 and A-2850. Scope joins on body and worker failure.

@@ -31,7 +31,8 @@ const definitions = {
 };
 
 const state = {
-    fileMask: span,
+    fileMask: [],
+    replaceMask: [number],
     signalSource: [signed],
     releaseSignal: [signed],
     transfer: [signed],
@@ -229,9 +230,9 @@ function observe(call) {
 function failure(bytes) {
     const fields = read(bytes);
     fields.tag();
-    const kind = fields.tag();
-    assert(kind <= 2);
-    const code = kind === 0 ? fields.tag() : kind === 2 ? fields.text() : null;
+    const tag = fields.tag();
+    assert(tag <= 2);
+    const code = tag === 1 ? fields.tag() : tag === 2 ? fields.text() : null;
     const message = fields.text();
     fields.text();
     fields.finish();
@@ -239,14 +240,9 @@ function failure(bytes) {
 }
 
 function checkMask(call) {
-    const tag = tags("process", "fileMask", 0);
     function mask(value) {
-        const input = Buffer.alloc(8);
-        input.writeUInt32LE(value === null ? tag.none : tag.some);
-        if (value !== null) {
-            input.writeUInt32LE(value, 4);
-        }
-        return call("fileMask", [input, 8n]).readUInt32LE();
+        const result = value === null ? call("fileMask") : call("replaceMask", [value]);
+        return result.readUInt32LE();
     }
     const before = process.umask(0o027);
     try {

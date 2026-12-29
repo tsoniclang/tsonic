@@ -25,7 +25,7 @@ function owner(module, name) {
     if (module === "bridge/watch") {
         return "common:fs/bridge";
     }
-    if (module === "process" && ["fileMask", "releaseSignal"].includes(name)) {
+    if (module === "process" && ["fileMask", "replaceMask", "releaseSignal"].includes(name)) {
         return "common:process/host";
     }
     if (module === "os" && ["vmPages", "nativeCpus", "networkSnapshot"].includes(name)) {

@@ -39,8 +39,6 @@ pub mod words;
 pub mod split;
 pub use position::Position;
 
-#[path = "text/unicode.rs"]
-mod unicode;
 
 #[path = "numbers/number_text.rs"]
 pub mod number_text;

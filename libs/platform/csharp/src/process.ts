@@ -59,6 +59,7 @@ export {
     groupNumbers,
     signalProcess,
     fileMask,
+    replaceMask,
     accountNumber,
     setNumber,
     setSupplementary,

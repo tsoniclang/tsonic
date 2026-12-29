@@ -377,8 +377,9 @@ The service owns the terminal settings and restoration. The token
 cannot be copied. Releasing the last owner ends it once. This is
 independent of the descriptor inquiry in §3.1.
 
-Re-export `fileMask` directly. A null argument observes the mask.
-A number installs a new mask and returns the old one. Preserve
+Re-export `fileMask()` for observation on any thread. Re-export
+`replaceMask(mask)` for replacement on the program thread. It returns
+the previous mask. Preserve
 §§9.2–9.3 for signal registration and release.
 
 Pass the entire owned child plan once to `startChild`. The service

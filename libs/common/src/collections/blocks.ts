@@ -4,7 +4,7 @@ import { Mixer } from "./mixer";
 
 export function keyed(text: string, key: uint64): uint32 {
     const length = unitLength(text);
-    const stride: uint32 = usesUtf16 ? 2 : 4;
+    const stride: uint32 = usesUtf16() ? 2 : 4;
     let state = new Mixer(key);
     let offset: uint32 = 0;
     while (offset < length) {

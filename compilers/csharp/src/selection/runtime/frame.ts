@@ -46,8 +46,9 @@ export function selectFrame(
         return internal("pending frame layout", null);
     }
     const body = selected.bodies.instance(id);
+    const cancel = program.types.argument(result, stop);
     let parameter = "";
-    if (selected.needsExecutor(body)) {
+    if (selected.needsExecutor(body) || selected.needsExecutorValue(cancel)) {
         if (executor.isEmpty()) {
             return internal("pending frame executor", null);
         }
@@ -60,13 +61,7 @@ export function selectFrame(
         parameter,
         carrier,
         armTag(program, flag),
-        new RootRights(
-            rights.keyword,
-            stop,
-            program.types.argument(result, stop).position,
-            wake,
-            program.types.argument(result, wake).position,
-        ),
+        new RootRights(rights.keyword, stop, cancel.position, wake, program.types.argument(result, wake).position),
     );
     const report = driver.report;
     if (report !== null) {

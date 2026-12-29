@@ -275,6 +275,11 @@ export function requiredOperator(
     }
 }
 
+function independentResult(types: Types, result: TypeId, reports: mut<Reports>, site: Span): boolean {
+    const paths = expandOrigins(types, result, true, reports, site);
+    return paths !== null && rowCount(paths) === 0;
+}
+
 // Look up the two operand families once for each ordered pair. The expected result
 // never breaks a tie. A requirement can supply evidence only for an open parameter.
 export function operatorEvidence(
@@ -295,7 +300,9 @@ export function operatorEvidence(
     }
     const bound = requiredOperator(types, left, operator, right);
     if (bound !== null) {
-        return new OperatorEvidence(bound.result, null, noArguments);
+        return independentResult(types, bound.result, reports, site)
+            ? new OperatorEvidence(bound.result, null, noArguments)
+            : null;
     }
     const slot = operatorSlot(operator);
     if (slot === null) {
@@ -329,13 +336,7 @@ export function operatorEvidence(
             }
         }
     }
-    if (chosen !== null) {
-        const paths = expandOrigins(types, chosen.result, true, reports, site);
-        if (paths === null || rowCount(paths) !== 0) {
-            return null;
-        }
-    }
-    return chosen;
+    return chosen !== null && independentResult(types, chosen.result, reports, site) ? chosen : null;
 }
 
 function appliedOperatorType(

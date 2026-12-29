@@ -160,7 +160,9 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, index: 
         plan.publicInputs.push(row.executor + " " + name);
         plan.forward.push(name);
         plan.inputs.push(row.executor + " __executor");
-        plan.args.push("__executor");
+        if (symbols.executor.methods.contains(row.id)) {
+            plan.args.push("__executor");
+        }
     }
     const offset = plan.publicInputs.len();
     for (let i: uint32 = 0; i < row.inputs.len(); i += 1) {

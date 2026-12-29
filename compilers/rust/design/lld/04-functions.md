@@ -24,7 +24,7 @@ How a verified body becomes a function of Rust: `src/emit` without the parts of 
 | `emit/releases/ending`, `emit/control/finalizer` | Rust blocks for the checked destinations and bound waiting entries | deriving handler eligibility |
 | `emit/operations/parts` | `Unpack`, `UnpackList` | |
 | `emit/operations/list` | `Split`, `Bound` | |
-| `machine/call`, `machine/write` | [closed instructions](10-machine.md) | recognizing a source method |
+| `emit/operations/machine`, `printer/machine` | [closed instructions](10-machine.md) | recognizing a source method |
 | `emit/module`, `emit/frame/link` | what a module contains and uses | names, which the printer chooses |
 
 See [values](02-values.md), [loans](03-loans-and-releases.md), [suspensions](05-tasks-and-threads.md) and [external calls](06-libraries.md).

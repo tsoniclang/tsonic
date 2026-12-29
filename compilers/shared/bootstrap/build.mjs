@@ -13,7 +13,7 @@ export { importPlatform } from "./runtime.mjs";
 export { compilerEntries, loadCompiler } from "./load.mjs";
 export { verify } from "./integrity.mjs";
 export { compile } from "./compiler.mjs";
-export { compileClient } from "./client.mjs";
+export { buildClient, compileClient } from "./client.mjs";
 export { check, frontend, describe, portable } from "./project.mjs";
 
 async function index(staging, entries, target) {
