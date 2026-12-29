@@ -8,10 +8,10 @@ import type { Event as SharedEvent } from "@program/targets/control/events";
 import { type uint32, is, Error } from "@platform/core";
 import { rowCount, rowAt } from "@platform/list";
 import { IdList } from "@base/identity/list";
-import { Path, Impossible, BoundCheck, Proven, TestOnly } from "@program/targets/control/events";
+import { Path, ContinueHere, Impossible, BoundCheck, Proven, TestOnly } from "@program/targets/control/events";
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { Producer } from "@core/bodies/statements";
-import { type Point } from "@core/bodies/structure";
+import { Point } from "@core/bodies/structure";
 import { kindArray, kindList } from "@types/domains/domains";
 import {
     Declare as Local,
@@ -375,6 +375,12 @@ function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node:
     protectedBody(frame, page, node);
     const body = frame.end();
     const cleanup = block(frame, page, finalizer);
+    if (frame.routes.count() === start) {
+        frame.statement(new Group(body));
+        frame.statement(new Group(cleanup));
+        point(frame, page, node.after);
+        return;
+    }
     const carries = frame.carrying.lookup(finalizer.position, 0) !== null;
     frame.statement(new Finalized(finalizer.position, body, cleanup, carries));
     let routes = new IdList<Statement>();
@@ -520,7 +526,14 @@ function protectedBody(frame: mut<Frame>, page: Source, node: Protected): void {
     frame.statement(new Local(new Parameter(name, type)));
     const body = block(frame, page, node.body);
     const caught = block(frame, page, handler.body);
-    const kind: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(node.body).kind;
-    const completes = !is<Sequence>(kind) || eventAt(page.body, kind.fallthrough).reachable;
-    frame.statement(new Handled(name, body, caught, completes));
+    frame.statement(new Handled(name, body, caught, completes(frame, page, node.body)));
+}
+
+function completes(frame: Frame, page: Source, id: StatementRef): boolean {
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    if (!is<Sequence>(node)) return true;
+    const event = eventAt(page.body, node.fallthrough);
+    if (!event.reachable) return false;
+    const normal: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
+    return is<ContinueHere>(normal) || (is<Path>(normal) && is<Point>(normal.transfer.arrival));
 }

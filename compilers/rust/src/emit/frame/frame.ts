@@ -47,6 +47,7 @@ export class Frame {
     cursor: Id<Binding> | null;
     iterator: Traversal | null;
     closing: Block | null;
+    outstanding: BindingRef | null;
     private points: PairIndex;
     private joins: PairIndex;
     readonly first: uint32;
@@ -98,6 +99,7 @@ export class Frame {
         this.cursor = null;
         this.iterator = null;
         this.closing = null;
+        this.outstanding = null;
         this.points = new PairIndex();
         this.joins = new PairIndex();
         this.blocks.append(0);

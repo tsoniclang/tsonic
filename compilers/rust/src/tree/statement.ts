@@ -295,13 +295,13 @@ export class Delivery implements ImplicitlyCopyable {
     readonly failed: Block | null;
     readonly closed: Block | null;
 
-    readonly immediate: boolean;
+    readonly immediate: uint32 | null;
     constructor(
         task: Id<Expression>,
         target: Id<Binding> | null,
         failed: Block | null,
         closed: Block | null,
-        immediate: boolean,
+        immediate: uint32 | null,
     ) {
         this.immediate = immediate;
         this.task = task;

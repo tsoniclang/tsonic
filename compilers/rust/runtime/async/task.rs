@@ -16,6 +16,30 @@ pub enum Delivery<T> {
 }
 use Delivery::*;
 
+// Keep control transfers in the caller. Each arm can enter a catch,
+// cross a finalizer or return the outcome of closing a producer.
+#[macro_export]
+macro_rules! receive {
+    ($task:expr, $failure:ident => $failed:expr, $result:ident => $closed:expr) => {
+        match ($task).await {
+            $crate::task::Delivery::Delivered(value) => value,
+            $crate::task::Delivery::Failed($failure) => $failed,
+            $crate::task::Delivery::Closed($result) => $closed,
+        }
+    };
+}
+
+// A child used only by this await shares its parent's task and waker.
+// The pinned slot stays live through both eager polling and cancellation.
+pub async fn immediate<T>(
+    future: impl Future<Output = Delivery<T>>,
+    release: fn(T) -> Result<(), Failure>,
+) -> Delivery<T> {
+    let mut slot = std::pin::pin!(None);
+    let child = local(&mut slot, future, release).await;
+    child.wait().await
+}
+
 impl<T> From<Result<T, Failure>> for Delivery<T> {
     fn from(value: Result<T, Failure>) -> Self {
         match value { Ok(value) => Delivered(value), Err(error) => Failed(error) }

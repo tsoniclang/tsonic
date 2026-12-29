@@ -24,15 +24,14 @@ export function awaitValue(frame: mut<Frame>, page: Source, wait: Suspension, ta
         frame.begin();
         if (is<Path>(failure)) depart(frame, page, failure.transfer);
         const failed = frame.end();
-        frame.statement(
-            new Receive(
-                task,
-                target,
-                is<Path>(failure) ? failed : null,
-                closed,
-                !wait.turnRequired && !page.body.canSuspend,
-            ),
-        );
+        const producer = wait.immediate;
+        const mode =
+            producer === null
+                ? null
+                : !wait.turnRequired || producer.requiresInlineResume
+                  ? 3
+                  : page.layout.releasePolicy(page.program.types.argument(page.body.expression(producer.call).type, 0));
+        frame.statement(new Receive(task, target, is<Path>(failure) ? failed : null, closed, mode));
         for (let j: uint32 = 0; j < rowCount(active.deliveries); j += 1) {
             const delivery = rowAt(active.deliveries, j);
             if (is<ValueDelivery>(delivery)) resume(frame, page, wait, active, delivery);
@@ -46,7 +45,8 @@ import type { Suspension, Resumption, Delivery } from "@program/targets/control/
 
 export function suspend(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): void {
     applyChanges(frame, eventAt(page.body, wait.point).changes);
-    if (!wait.cancellable) {
+    const closed: borrow<Outcome | null> = outcomesAt(eventAt(page.body, wait.pending), active.context).closed;
+    if (!is<Path>(closed)) {
         frame.closing = null;
         return;
     }

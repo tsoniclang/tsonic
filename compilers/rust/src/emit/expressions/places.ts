@@ -1,3 +1,4 @@
+import { ConstructorBody } from "@program/targets/control/bodies";
 import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import { is, Error, type uint32 } from "@platform/core";
@@ -40,7 +41,13 @@ export function selectPlace(frame: mut<Frame>, page: Source, place: Location, va
     const forms = new Forms(page.program, page.layout);
     let result = value;
     let first: uint32 = 0;
-    if (is<BindingRef>(root) && rowCount(place.path) > 0 && page.body.binding(root).storage.partial) {
+    const form = page.body.form;
+    if (
+        is<BindingRef>(root) &&
+        rowCount(place.path) > 0 &&
+        (page.body.binding(root).storage.partial ||
+            (is<ConstructorBody>(form) && form.receiver.position === root.position))
+    ) {
         const head = rowAt(place.path, 0);
         if (is<FieldPath>(head)) {
             const part = frame.part(root, head.index);
@@ -90,9 +97,11 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
         const root = place.root;
         if (is<BindingRef>(root)) {
             const name = frame.name(root);
+            const form = page.body.form;
+            if (is<ConstructorBody>(form) && form.receiver.position === root.position && rowCount(place.path) > 0)
+                return selectPlace(frame, page, place, value);
             frame.tree.markWrite(name);
-            if (rowCount(place.path) === 0 && is<SelectOnly>(use.access) && frame.tree.reference(name))
-                return frame.tree.dereference(value);
+            if (is<SelectOnly>(use.access) && frame.tree.isReference(value)) return frame.tree.dereference(value);
         }
     }
     if (is<Lend>(use.access)) {

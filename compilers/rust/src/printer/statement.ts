@@ -2,6 +2,7 @@ import { quote } from "./words.js";
 import { enqueue } from "./release/work.js";
 import { endCall, endTail } from "./release/header.js";
 import { opening, jump, stepLabel } from "./loop.js";
+import { releaseArgument } from "./types.js";
 import { pinned } from "./frame.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
@@ -577,26 +578,20 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
         out.text(binding(tree, target));
         out.text(manual ? " = Some(" : " = ");
     }
-    out.text("match ");
+    out.text("tsonic_runtime::receive!(");
+    const local = row.immediate;
+    if (local !== null && local !== 3) out.text("tsonic_runtime::task::immediate(");
     expression(out, tree, row.task);
-    out.text(row.immediate ? " {" : ".wait().await {");
-    out.depth += 1;
-    out.line();
-    out.text("tsonic_runtime::task::Delivery::Delivered(value) => value,");
-    out.line();
-    out.text(
-        row.failed === null
-            ? "tsonic_runtime::task::Delivery::Failed(_) => "
-            : "tsonic_runtime::task::Delivery::Failed(ts0_error) => ",
-    );
+    if (local === null) out.text(".wait()");
+    else if (local !== 3) {
+        releaseArgument(out, local);
+        out.text(")");
+    }
+    out.text(row.failed === null ? ", _error => " : ", ts0_error => ");
     failureExit(out, tree, row.failed);
-    out.text(",");
-    out.line();
-    out.text("tsonic_runtime::task::Delivery::Closed(_closed) => ");
+    out.text(", _closed => ");
     failureExit(out, tree, row.closed);
-    out.depth -= 1;
-    out.line();
-    out.text(manual ? "});" : "};");
+    out.text(manual ? "));" : ");");
 }
 
 function pair(out: mut<Writer>, tree: Tree, row: Pair): void {

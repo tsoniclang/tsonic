@@ -5,13 +5,13 @@ import type { Target as SharedTarget } from "@program/targets/control/bodies";
 import { jobAt } from "../operations/job.js";
 import { Id } from "@base/identity/id";
 import { rowCount, rowAt } from "@platform/list";
-import { is, type uint32 } from "@platform/core";
+import { is, Error, type uint32 } from "@platform/core";
 import { type InstanceKey, type ExternalKey, type ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
 import { Callable, DispatchSlot } from "@program/targets/control/bodies";
 import { Lend, Immediate, MoveValue } from "@program/targets/control/events";
 import { Invoke, Indirect, Dispatch, Builtin, Address, Launch, Truth } from "../../tree/expression.js";
-import { externalName } from "../../selection/names.js";
+import { arrowPath, externalName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
 import { callerArgument } from "../../layout/driver.js";
 import { eventAt } from "../frame/events.js";
@@ -89,7 +89,14 @@ export function invoke(
     const fails = invocation.fails;
     let result: ExpressionId;
     if (is<Callable>(destination)) {
-        result = frame.expression(new Indirect(target, args, fails));
+        const callee: borrow<Use | null> = call.callee;
+        if (callee === null) throw new Error("Missing Rust callable value");
+        const type = page.body.expression(callee.expression).type;
+        const form = page.layout.arrow(page.program, type);
+        frame.tree.usage.invoke(arrowPath(type));
+        let indirect = new Indirect(target, args, form.plain ? null : fails);
+        indirect.form = form;
+        result = frame.expression(indirect);
     } else if (is<DispatchSlot>(destination)) {
         result = frame.expression(new Dispatch(destination.position, args, fails, null));
     } else if (is<Id<InstanceKey>>(destination)) {

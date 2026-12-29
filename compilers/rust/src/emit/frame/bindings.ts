@@ -6,7 +6,7 @@ import { needsFrame } from "../routine.js";
 import { rowAt, rowCount, appendRow, createList } from "@platform/list";
 import { move } from "@platform/core";
 import { Forms, contentType } from "../types/typing.js";
-import { Binding as Name, LocalName } from "../../tree/binding.js";
+import { Binding as Name, LocalName, Member } from "../../tree/binding.js";
 
 import type { Id } from "@base/identity/id";
 import { BindingRef } from "@core/bodies/structure";
@@ -33,10 +33,17 @@ export function binding(body: SelectedBody, id: BindingRef): borrow<Binding, bod
     return body.binding(id);
 }
 
-export function homes(tree: mut<Tree>, program: Program, layout: Layout, body: SelectedBody): List<Home> {
+export function homes(
+    tree: mut<Tree>,
+    program: Program,
+    layout: Layout,
+    body: SelectedBody,
+    environment: Id<Name> | null,
+): List<Home> {
     let result = createList<Home>();
     let next: uint32 = 0;
     const forms = new Forms(program, layout);
+    const captures: borrow<List<BindingRef>> = body.signature.captures;
     for (let i: uint32 = 0; i < rowCount(body.bindings); i += 1) {
         const id = new BindingRef(body.owner, i);
         const row = binding(body, id);
@@ -48,7 +55,16 @@ export function homes(tree: mut<Tree>, program: Program, layout: Layout, body: S
         const explicitEnd = row.mode.owned() && layout.ends(row.type);
         const word = row.name;
         const name = word === null ? null : new LocalName(word, row.declaration === null, true);
-        const home = tree.bindings.add(new Name(null, name, store.conditional && explicitEnd, null));
+        let member: Member | null = null;
+        if (environment !== null) {
+            for (let j: uint32 = 0; j < rowCount(captures); j += 1) {
+                if (rowAt(captures, j).position === i) {
+                    member = new Member(environment, j);
+                    break;
+                }
+            }
+        }
+        const home = tree.bindings.add(new Name(null, name, store.conditional && explicitEnd, member));
         if (pointer(program, row.type, row.mode, layout)) tree.markReference(home);
         appendRow(result, new Home(item, field, explicitEnd));
     }

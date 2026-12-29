@@ -139,10 +139,6 @@ export class Layout {
         return true;
     }
 
-    private functionPointer(type: TypeId): boolean {
-        return !this.releasing.has(type);
-    }
-
     plainArrow(program: Program, type: TypeId): boolean {
         return !this.selection.facts.failures.value(type);
     }
@@ -154,7 +150,11 @@ export class Layout {
     readonly routines: borrow<RoutineNames, context>;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
-        const form = program.callableOnce(type) ? "consuming" : this.functionPointer(type) ? "pointer" : "stored";
+        const form = program.callableOnce(type)
+            ? "consuming"
+            : functionStorage(program, this.selection, type)
+              ? "stored"
+              : "pointer";
         let row = new ArrowForm(
             this.plainArrow(program, type),
             form,
@@ -224,7 +224,7 @@ export class Layout {
             // A copied platform handle has native destruction. It does not
             // acquire the release trait of an owned resource by being external.
             const resource = nativeOwner(program, type);
-            const callable = kind.same(kindCallable) && functionStorage(program, selection, type);
+            const callable = kind.same(kindCallable) && selection.facts.outside.crosses(type);
             if (
                 resource ||
                 (contents.group(type) !== null && !selection.facts.environmentFree(type)) ||

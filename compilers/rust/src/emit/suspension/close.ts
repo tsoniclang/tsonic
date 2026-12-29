@@ -28,5 +28,10 @@ export function closeUnopened(frame: mut<Frame>, page: Source, initial: Suspensi
 export function closePaused(frame: mut<Frame>, page: Source, wait: Suspension, active: Resumption): void {
     const event = eventAt(page.body, wait.pending);
     const outcome: borrow<Outcome | null> = outcomesAt(event, active.context).closed;
-    if (is<Path>(outcome)) depart(frame, page, outcome.transfer);
+    if (is<Path>(outcome)) {
+        const previous = frame.outstanding;
+        frame.outstanding = active.outstanding;
+        depart(frame, page, outcome.transfer);
+        frame.outstanding = previous;
+    }
 }

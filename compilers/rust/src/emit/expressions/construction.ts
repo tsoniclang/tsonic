@@ -5,7 +5,9 @@ import { IdList } from "@base/identity/list";
 import { type uint32 } from "@platform/core";
 import { kindArray, kindList } from "@types/domains/domains";
 import { Initializer as Named, ObjectValue, Vector, type Expression } from "../../tree/expression.js";
-import { Hold, Grow, PushItem } from "../../tree/statement.js";
+import { Declare, Hold, Grow, PushItem } from "../../tree/statement.js";
+import { Parameter } from "../../tree/type.js";
+import { Forms, contentType } from "../types/typing.js";
 import { fieldPath } from "../../layout/packed.js";
 import { identity } from "../../layout/class.js";
 import { applyChanges } from "../cleanup/ends.js";
@@ -79,4 +81,18 @@ export function appendRange(
 export function installGroup(frame: mut<Frame>, group: FieldGroup<Use>, value: ExpressionId): void {
     const name = frame.name(group.binding);
     frame.statement(new Hold(name, value));
+}
+
+export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
+    const owner = page.body.binding(receiver).type;
+    const fields = page.program.fieldsOf(owner);
+    if (fields === null) return;
+    const forms = new Forms(page.program, page.layout);
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = page.program.field(page.program.at(fields, i));
+        const type = contentType(frame.tree, forms, field.type, field.content, false);
+        if (type === null) throw new Error("Missing Rust constructor field type");
+        const slot = frame.part(receiver, i);
+        frame.statement(new Declare(new Parameter(slot, type)));
+    }
 }

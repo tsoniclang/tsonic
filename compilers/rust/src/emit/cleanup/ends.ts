@@ -4,6 +4,7 @@ import { rowAt, rowCount } from "@platform/list";
 import { EndValue, EndRange, EndOffer } from "@program/targets/control/cleanup";
 import { Truth, Negated } from "../../tree/expression.js";
 import { End as EndCall, Destroy, Branch, Assign } from "../../tree/statement.js";
+import { BindingRef } from "@core/bodies/structure";
 import { location } from "../expressions/places.js";
 
 import type { mut } from "@platform/core";
@@ -15,6 +16,17 @@ import type { SourceSite } from "@program/rows/program";
 
 export function writeEnd(frame: mut<Frame>, page: Source, end: End, site: SourceSite): void {
     if (is<EndValue>(end)) {
+        const child = frame.outstanding;
+        const root = end.value.root;
+        if (
+            child !== null &&
+            is<BindingRef>(root) &&
+            root.position === child.position &&
+            rowCount(end.value.path) === 0
+        ) {
+            frame.statement(new EndCall(null, frame.selectedFailure, frame.rememberFailure, false));
+            return;
+        }
         const value = location(frame, page, end.value);
         const executor = page.layout.releaseExecutor(end.type) !== null;
         if (page.layout.drops(page.program, end.type) && frame.selectedFailure === null) {

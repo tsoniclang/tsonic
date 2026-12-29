@@ -51,9 +51,10 @@ export function sealRoutine(frame: mut<Frame>, page: Source, block: Block, effec
     if (is<Id<ClosureKey>>(id) && rowCount(signature.captures) > 0) {
         const environment = new Type(concat("crate::tsonic_types::", environmentName(id)), null, null, null);
         const closure = page.program.closure(id);
+        const exclusive = page.layout.environments.changes(closure.type);
         const mode = page.program.callableOnce(closure.type)
             ? environment
-            : new Type("&mut", frame.tree.types.add(environment), null, null);
+            : new Type(exclusive ? "&mut" : "&", frame.tree.types.add(environment), null, null);
         const owner = frame.environment;
         if (owner === null) return internal("closure receiver", body.definition.site);
         inputs.append(frame.tree.parameters.add(new Parameter(owner, mode)));

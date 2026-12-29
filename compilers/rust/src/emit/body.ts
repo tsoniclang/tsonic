@@ -7,12 +7,10 @@ import { Id } from "@base/identity/id";
 import { type InstanceKey } from "@core/storage/key";
 import { attrCname, attrInline } from "@program/rows/attributes";
 import { siteOf } from "@program/rows/program";
-import { SequenceBody, AsyncSequence, Task } from "@program/targets/control/bodies";
+import { ConstructorBody, SequenceBody, AsyncSequence, Task } from "@program/targets/control/bodies";
 import { Effects, Convention } from "../tree/routine.js";
-import { Binding, Member } from "../tree/binding.js";
-import { Hold } from "../tree/statement.js";
-import { Field } from "../tree/expression.js";
-import { localField } from "../layout/class.js";
+import { Binding } from "../tree/binding.js";
+import { declareReceiver } from "./expressions/construction.js";
 import { Source, selectedBody } from "./frame/source.js";
 import { homes, retained } from "./frame/bindings.js";
 import { Frame } from "./frame/frame.js";
@@ -55,21 +53,18 @@ export function writeBody(link: mut<Link>, number: uint32, domain: Domain): Rout
         !pinned &&
         body.cost <= 64 &&
         link.program.attributes.find(origin, attrInline) === null;
-    let storage = homes(link.tree, link.program, link.layout, body);
+    const environment =
+        rowCount(signature.captures) === 0
+            ? null
+            : link.tree.bindings.add(new Binding(null, "environment", false, null));
+    let storage = homes(link.tree, link.program, link.layout, body, environment);
     const selected = retained(body, storage);
     let cleanup = projectCleanup(body, selected);
     const page = new Source(link.program, link.layout, body, move(cleanup));
     let frame = new Frame(link.tree, body, move(storage));
-    if (rowCount(signature.captures) > 0) {
-        const environment = frame.tree.bindings.add(new Binding(null, "environment", false, null));
-        frame.environment = environment;
-        const value = frame.tree.read(environment);
-        for (let i: uint32 = 0; i < rowCount(signature.captures); i += 1) {
-            const field = frame.expression(new Field(value, localField(i)));
-            const capture = frame.name(rowAt(signature.captures, i));
-            frame.statement(new Hold(capture, field));
-        }
-    }
+    frame.environment = environment;
+    const form = body.form;
+    if (is<ConstructorBody>(form)) declareReceiver(frame, page, form.receiver);
     const initial: borrow<Suspension | null> = body.initial;
     if (initial !== null) closeUnopened(frame, page, initial);
     writeStatement(frame, page, body.root);

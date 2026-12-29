@@ -2,7 +2,7 @@ import type { Source } from "../frame/source.js";
 import { is, Error, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Point } from "@core/bodies/structure";
-import { SequenceBody, AsyncSequence, Task } from "@program/targets/control/bodies";
+import { ConstructorBody, SequenceBody, AsyncSequence, Task } from "@program/targets/control/bodies";
 import {
     BreakTo,
     ContinueAt,
@@ -25,6 +25,7 @@ import {
     Hold,
 } from "../../tree/statement.js";
 import { Arrive, NoWork } from "@program/targets/control/cleanup";
+import { completeReceiver } from "../expressions/construction.js";
 import { enterCleanup } from "../cleanup/entries.js";
 
 import type { mut } from "@platform/core";
@@ -46,6 +47,10 @@ export function directFinish(page: Source, exit: Departure): boolean {
 
 export function depart(frame: mut<Frame>, page: Source, exit: Departure): void {
     const payload = exit.pending.payload;
+    const previous = frame.result;
+    const form = page.body.form;
+    if (previous === null && is<ConstructorBody>(form) && is<ReturnResult>(exit.pending.reason))
+        frame.result = completeReceiver(frame, page, form.receiver);
     const saved = frame.result;
     const direct = directFinish(page, exit);
     if (!direct && payload !== null && saved !== null && !is<Raise>(exit.pending.reason)) {
@@ -55,7 +60,7 @@ export function depart(frame: mut<Frame>, page: Source, exit: Departure): void {
     }
     enterCleanup(frame, page, exit);
     finishInterval(frame, page, exit);
-    frame.result = saved;
+    frame.result = previous;
 }
 
 export function arrive(frame: mut<Frame>, page: Source, arrival: Arrival, pending: Pending): void {

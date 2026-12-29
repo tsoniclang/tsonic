@@ -28,7 +28,7 @@ import {
     AppendRange,
 } from "@core/bodies/expressions";
 import { Path, Raise, Lend, Immediate, CopyValue } from "@program/targets/control/events";
-import { Task, SequenceBody, AsyncSequence } from "@program/targets/control/bodies";
+import { Task, SequenceBody, AsyncSequence, ConstructorBody } from "@program/targets/control/bodies";
 import { kindArray, kindList, kindUnion } from "@types/domains/domains";
 import {
     Binary,
@@ -162,6 +162,17 @@ function writeProjection(
     const part: borrow<Member | SharedField | ArmValue | SharedElement<Use> | ThroughLoan> = node.part;
     const forms = new Forms(page.program, page.layout);
     if (is<Member>(part)) {
+        const form = page.body.form;
+        const base: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
+            node.base.expression,
+        ).kind;
+        if (is<ConstructorBody>(form) && is<Read>(base)) {
+            const root = base.root;
+            if (is<BindingRef>(root) && root.position === form.receiver.position) {
+                const field = frame.part(root, part.position);
+                return frame.tree.read(field);
+            }
+        }
         const name = fieldPath(page.program, page.layout.fields, type, part.position);
         return frame.expression(new Field(value, name));
     }

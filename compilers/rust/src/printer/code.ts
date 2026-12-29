@@ -611,10 +611,9 @@ function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean)
 }
 function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolean): void {
     const form = row.form;
-    out.text("{ let function = &");
-    if (form !== null && (form.consumes || form.exclusive)) {
-        out.text("mut ");
-    }
+    const exclusive = form !== null && (form.consumes || form.exclusive);
+    out.text(exclusive ? "{ let function = &mut " : "{ let function = &");
+    if (tree.isReference(row.callee)) out.text("*");
     plain(out, tree, row.callee, true);
     out.text("; ");
     beginInvocation(out, form);
