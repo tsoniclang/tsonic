@@ -125,7 +125,7 @@ export function writeShortCircuit(
     design();
 }
 
-/** [lld] Test the observed left value for absence once. Write the fallback only on absence. Use ?? for the native null convention. */
+/** [lld] Observe the left once and perform its decision. Adapt both the retained value and the lazy fallback to the closed result type with writeAs. Preserve null across any change of tag representation. Use ?? when the remaining fallback is one expression. */
 export function writeCoalesce(
     frame: mut<Frame>,
     source: Source,
