@@ -240,8 +240,8 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call, outside: Outs
     }
 }
 
-// Unpack gives each field its own slot in layout order, even when the pattern omits its name.
-// A loan held by a field moves unchanged. It does not borrow the dismantled record.
+// Unpack transfers each borrowed field's loan unchanged to its own result slot in layout order.
+// Include the slots for fields that the pattern leaves unnamed.
 function scanUnpack(table: mut<LoanTable>, at: LoanBody, unpack: Unpack): void {
     const fields = at.program.rows.fieldsOf(at.type(unpack.value));
     if (fields === null || fields.count !== unpack.parts.count) {
