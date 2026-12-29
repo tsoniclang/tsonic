@@ -173,6 +173,7 @@ export class TypedRows {
         design();
     }
 
+    /** [lld] Record explicit acknowledgement on the checked resource call or indexed access. */
     acknowledge(this: mut<TypedRows>, id: ExpressionId): void {
         design();
     }

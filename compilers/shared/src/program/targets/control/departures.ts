@@ -250,11 +250,13 @@ function attached(view: Observations, outline: Outline, start: Start): Point | n
 }
 
 class Destinations {
+    readonly starts: Starts;
     readonly blocks: Outline;
     readonly landings: Landings;
     private readonly loops: Uint32Vector;
 
-    constructor(code: Verified, blocks: owned<Outline>, landings: owned<Landings>) {
+    constructor(code: Verified, blocks: owned<Outline>, landings: owned<Landings>, starts: owned<Starts>) {
+        this.starts = move(starts);
         this.blocks = move(blocks);
         this.landings = move(landings);
         let loops = zeros(code.body.loopCount());
@@ -403,7 +405,10 @@ function arrival(view: Observations, outline: Destinations, route: RouteId): Arr
         const node = protect(view, view.code.waiting(to.waiting).protect);
         const row = rowAt(view.code.body.structure().statements, node.position);
         if (is<Protected>(row.kind) && row.kind.finalizer !== null) {
-            return new FinalizeAt(new StatementRef(view.owner, row.kind.finalizer.position));
+            return new FinalizeAt(
+                new StatementRef(view.owner, row.kind.finalizer.position),
+                outline.starts.context(to.waiting),
+            );
         }
         throw new Error("Missing body at a checked finalizer");
     }
@@ -559,7 +564,6 @@ export class Departures {
     readonly canSuspend: boolean;
     private readonly ready: borrow<ReadyTasks, ready>;
     private readonly outline: Destinations;
-    private readonly starts: Starts;
     readonly entryCount: uint32;
     private readonly reachability: Reachability;
     private readonly entries: Uint32Vector;
@@ -580,7 +584,7 @@ export class Departures {
         let entries = new Uint32Vector(code.startCount());
         let failed = zeros(code.actionCount());
         let canSuspend = false;
-        let valid = owners.valid;
+        let valid = owners.valid && starts.valid;
         let next: uint32 = 0;
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const id = new Id<Start>(i);
@@ -647,10 +651,9 @@ export class Departures {
         this.actions = move(actions);
         this.view = view;
         this.ready = ready;
-        this.outline = new Destinations(code, move(blocks), move(landings));
+        this.outline = new Destinations(code, move(blocks), move(landings), move(starts));
         this.entryCount = next;
         this.entries = move(entries);
-        this.starts = move(starts);
         this.reachability = new Reachability(view);
         this.canSuspend = canSuspend;
         this.growth = new Growth(code, view.owner);
@@ -745,7 +748,7 @@ export class Departures {
     }
 
     replacement(point: Point, context: uint32): EntryKey | null {
-        const rows = this.starts.at(point);
+        const rows = this.outline.starts.at(point);
         if (context >= rowCount(rows)) {
             return null;
         }
@@ -757,8 +760,12 @@ export class Departures {
     }
 
     private outcomes(point: Point, index: uint32, origin: SourceSite, shared: boolean): Outcomes {
-        const rows = this.starts.at(point);
+        const rows = this.outline.starts.at(point);
         if (rowCount(rows) === 0) {
+            const op = this.outline.starts.protect(point);
+            const code: borrow<Verified> = this.view.code;
+            const wait = op === null ? null : code.at(code.continuations(op), index);
+            const closing = wait === null ? null : code.waiting(wait).closing;
             let next = point.phase + 1;
             const count = rowCount(site(this.view, point.node).phases);
             while (next < count && proofOnly(this.view.code, new Point(point.node, next))) {
@@ -768,7 +775,7 @@ export class Departures {
             return new Outcomes(
                 new Completion(to, null, null, false),
                 new Alternatives(null, null, null, null),
-                context(this.view, this.outline, null, null),
+                context(this.view, this.outline, wait, closing),
                 null,
                 null,
             );
@@ -819,7 +826,19 @@ export class Departures {
     }
 
     private cases(at: Point, origin: SourceSite): Outcomes | List<Outcomes> {
-        const groups = this.starts.at(at);
+        const groups = this.outline.starts.at(at);
+        const op = this.outline.starts.protect(at);
+        if (op !== null) {
+            const run = this.view.code.continuations(op);
+            if (run.count === 1) {
+                return this.outcomes(at, 0, origin, false);
+            }
+            let waits = createList<Outcomes>();
+            for (let i: uint32 = 0; i < run.count; i += 1) {
+                appendRow(waits, this.outcomes(at, i, origin, false));
+            }
+            return move(waits);
+        }
         const n = rowCount(groups);
         const agrees = n === 1 || (n > 1 && this.sameDelivery(at, groups));
         if (agrees && rowAt(groups, 0).left !== null && commonLeave(this.view.code, this.outline.landings, groups)) {
@@ -876,7 +895,8 @@ export class Departures {
             const at = new Point(node, i);
             const reachable = view.points.count(at) === 0 ? this.entered(node) : visible(view, at);
             const resumes =
-                reachable && resumesWaiting(view.code, this.outline.landings, this.actions, at, this.starts.at(at));
+                reachable &&
+                resumesWaiting(view.code, this.outline.landings, this.actions, at, this.outline.starts.at(at));
             const source = new EventSite(view.point(at), rowAt(here.phases, i), origin, reachable, resumes);
             appendRow(rows, new Event(source, checkAt(view, at), this.cases(at, origin), this.growth.at(at)));
         }
@@ -884,7 +904,7 @@ export class Departures {
     }
 
     private frames(id: OperationId, point: Point): List<Resumption> {
-        const rows = this.starts.at(point);
+        const rows = this.outline.starts.at(point);
         const code: borrow<Verified> = this.view.code;
         let results = createList<Resumption>();
         for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {
@@ -905,7 +925,7 @@ export class Departures {
     }
 
     private cancellable(point: Point): boolean {
-        const rows = this.starts.at(point);
+        const rows = this.outline.starts.at(point);
         for (let i: uint32 = 0; i < rowCount(rows); i += 1) {
             const closed = rowAt(rows, i).closed;
             if (closed !== null && is<Possible>(this.view.code.answer(closed))) {
@@ -987,7 +1007,7 @@ export class Departures {
         for (let i: uint32 = 0; i < code.frameRowCount(); i += 1) {
             const frame = code.frameRow(new Id<Frame>(i));
             const point = proofPoint(this.view, frame.point);
-            const rows = this.starts.at(point);
+            const rows = this.outline.starts.at(point);
             let found = false;
             for (let j: uint32 = 0; j < rowCount(rows); j += 1) {
                 if (this.matches(frame, rowAt(rows, j))) {
