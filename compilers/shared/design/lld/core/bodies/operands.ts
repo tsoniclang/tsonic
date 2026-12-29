@@ -18,11 +18,6 @@ import type { SlotId } from "../storage/slot.js";
 import type { ExpressionRef, Occurrence, StatementRef } from "./structure.js";
 import type { Use, Verified } from "./verified.js";
 
-/** [lld] Compare family, body stamp and position. */
-export function sameNode(left: Occurrence, right: Occurrence): boolean {
-    design();
-}
-
 /** [lld]
  * Trace the result of the coalescing decision through its unique producer.
  * Return the test on the subject, allowing one outer negation of the absent
