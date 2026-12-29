@@ -199,6 +199,8 @@ LINK10: it needs a class that has no form here
 | Function | Meaning |
 | --- | --- |
 | `describeModule(project, instance, module, native, content)` | Begins a module. `native` is its name for messages, `content` the state of the library that was read. |
+| `nativeSlots(project, slots)` | Supply the target's slot counter when its formal count differs from the number of explicit inputs. For JavaScript use `api.javaScriptSlots()`. Shared adds the caller's executor when required. |
+| `declareBinding(project, id, owner, name, form, arity)` | Record a native implementation for an authored binding. Count the actual formal parameters, excluding the receiver. |
 | `declareItem(project, id, name, native, text)` | One function, constant or alias, with its text |
 | `declareType(project, id, name, native, head)` | A class or an interface. `head` is its text without the braces. |
 | `declareMember(project, id, native, text)` | A member of the type that was declared last |

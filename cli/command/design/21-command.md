@@ -272,7 +272,9 @@ entry as a checked function argument to the driver wrapper at construction
 and specialize it for the application signature. No library root acquires
 a main function. Demand only reached operations from the selected program.
 
-**Native bindings.** After `answer.module`, pass the native implementation shape with
+**Native bindings.** A target whose input or result layout changes the number of formals supplies
+its signature counting function with `answer.slots(slots)` in `describe`. This applies to the whole project.
+After `answer.module`, pass the native implementation shape with
 `answer.binding(id, owner, name, form, arity)`. Use a unique id for each export or member and give the
 class before its members. The owner is the exported class name for a member and null for a top-level
 export. Forms are `function`, `class`, `constructor`, `method` and `static`. Follow

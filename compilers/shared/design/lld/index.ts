@@ -10,15 +10,22 @@ import { type List } from "./platform/list.js";
 import { Program } from "./program/rows/program.js";
 import { SettingsSpan } from "./project/input-data.js";
 import { SourceProject } from "./project/project.js";
+import type { NativeSlots } from "./types/formation/formation.js";
 import { Check } from "./public/check.js";
 import { type EntryRow, type ModuleRow } from "./public/program.js";
 import { Wanted } from "./public/wanted.js";
+
+export type { NativeSlots };
 
 export function createProject(application: boolean): SourceProject {
     design();
 }
 
 export function nativeEnding(project: mut<SourceProject>, extension: string): void {
+    design();
+}
+
+export function nativeSlots(project: mut<SourceProject>, slots: owned<NativeSlots>): void {
     design();
 }
 

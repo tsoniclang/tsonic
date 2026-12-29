@@ -34,6 +34,8 @@ import {
 import { Scalar } from "../domains/value.js";
 import { QuotedArguments } from "./quotations.js";
 
+export type NativeSlots = (types: Types, signature: TypeId) => uint32;
+
 export class Types {
     bounds: TypeBounds;
     layouts: OriginLayouts;

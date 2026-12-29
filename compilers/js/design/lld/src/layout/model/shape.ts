@@ -151,6 +151,10 @@ function nullable(types: Types, union: TypeId): boolean {
     design();
 }
 
+export function nativeArity(types: Types, signature: TypeId): uint32 {
+    design();
+}
+
 export function replaceable(types: Types, type: TypeId, mode: ResultMode): boolean {
     design();
 }

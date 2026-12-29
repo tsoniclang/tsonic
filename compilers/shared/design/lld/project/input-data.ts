@@ -7,6 +7,7 @@ import { design } from "../design.js";
 import { type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { InputBytes } from "../platform/input.js";
 import { type List } from "../platform/list.js";
+import type { NativeSlots } from "../types/formation/formation.js";
 import { Route } from "../source/catalog.js";
 import type { AnalysisLimits, EvaluationLimits, SourceLimits } from "../source/limits.js";
 import type { ItemForm, NativeBinding } from "../source/items.js";
@@ -164,6 +165,7 @@ export class Refusal {
 }
 
 export class ProjectInput {
+    slots: NativeSlots | null;
     ending: string | null;
     readonly application: boolean;
     limits: InputLimits;
