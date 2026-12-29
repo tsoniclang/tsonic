@@ -366,6 +366,15 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
     frame.statement(new If(test.value, yes, no));
 }
 
+function terminalMiss(node: Choose<Use>, position: uint32): boolean {
+    const miss = node.miss;
+    return (
+        miss !== null &&
+        position + 1 === rowCount(node.arms) &&
+        rowAt(node.arms, position).body.position === miss.position
+    );
+}
+
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
     const given = writeUse(frame, source, node.subject);
     if (!simple(node)) {
@@ -378,7 +387,7 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
     for (let i = rowCount(node.arms); i > 0; i -= 1) {
         const arm = rowAt(node.arms, i - 1);
         const labels: borrow<List<ConstantId> | null> = arm.constants;
-        if (labels === null) {
+        if (labels === null || terminalMiss(node, i - 1)) {
             continue;
         }
         const body = block(frame, source, arm.body);
@@ -758,15 +767,23 @@ function guarded(frame: mut<Frame>, source: Source, node: Choose<Use>): void {
         const guard: borrow<Use | null> = arm.guard;
         const raw = guard === null ? null : writeUse(frame, source, guard);
         const test = guard === null || raw === null ? null : decision(frame, source, guard, raw, false);
-        frame.enter();
-        writeStatement(frame, source, arm.body);
-        frame.statement(new Break(done));
-        const body = frame.leave();
-        const selected = frame.link.tree.block(body);
-        frame.statement(test === null ? new Group(null, selected) : new If(test.value, selected, null));
+        if (terminalMiss(node, i)) {
+            if (test !== null) {
+                frame.effect(test.value);
+            }
+        } else {
+            frame.enter();
+            writeStatement(frame, source, arm.body);
+            frame.statement(new Break(done));
+            const body = frame.leave();
+            const selected = frame.link.tree.block(body);
+            frame.statement(test === null ? new Group(null, selected) : new If(test.value, selected, null));
+        }
         const branch = frame.leave();
-        const take = frame.link.tree.block(branch);
-        frame.statement(new If(flag, take, null));
+        if (branch.count() !== 0) {
+            const take = frame.link.tree.block(branch);
+            frame.statement(new If(flag, take, null));
+        }
     }
     const miss = node.miss;
     if (miss !== null) {

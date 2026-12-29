@@ -295,3 +295,19 @@ test("the shared chain permits reversed operands and preserves the first duplica
     assert.match(text, /case "aa":/);
     assert.doesNotMatch(text, /case 1:/);
 });
+
+test("a specialized switch shares its final tested destination with the miss", async () => {
+    const { api } = await run(`
+        function value<T>(x: T): int32 {
+            switch (x) {
+                case has<{ n: int32 }>: return x.n + value<T[]>([]);
+                case is<string>: return 5;
+                default: return 9;
+            }
+        }
+        export function select(): int32 {
+            return value({ n: 2 }) * 100 + value("a") * 10 + value(1);
+        }
+    `);
+    assert.equal(api.select(), 1159);
+});
