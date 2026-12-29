@@ -404,12 +404,20 @@ export class Protected implements ImplicitlyCopyable {
     readonly body: StatementRef;
     readonly handler: Handler | null;
     readonly finalizer: StatementRef | null;
+    readonly leavesFinalizer: boolean;
     readonly after: Point;
 
-    constructor(body: StatementRef, handler: Handler | null, finalizer: StatementRef | null, after: Point) {
+    constructor(
+        body: StatementRef,
+        handler: Handler | null,
+        finalizer: StatementRef | null,
+        leavesFinalizer: boolean,
+        after: Point,
+    ) {
         this.body = body;
         this.handler = handler;
         this.finalizer = finalizer;
+        this.leavesFinalizer = leavesFinalizer;
         this.after = after;
     }
 }
