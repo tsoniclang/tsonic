@@ -5,6 +5,7 @@ import { join as pathOf } from "node:path";
 import test from "node:test";
 import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "../support/build.mjs";
 import { functions } from "../support/natives.mjs";
+import { environment } from "../support/environment.mjs";
 import { createOptions, emitMojo, externals, linkCallback, linkFunction, selectEntry } from "@tsonic/mojo";
 import { checkedProgram, compileFolder, write } from "../support/program.mjs";
 
@@ -32,6 +33,10 @@ function invoke(folder, inputs, options, library = false) {
     const output = compileFolder(folder, { functions, library });
     const source = join(output.folder, library ? "use.mojo" : "start.mojo");
     const program = buildMojo(source, ["-I", output.folder, ...(options.flags ?? options)]);
+    return execute(program, inputs, options);
+}
+
+function execute(program, inputs, options) {
     const counted = options === optimized;
     const { code, out, errors } = limited(
         program,
@@ -90,9 +95,40 @@ if (process.platform === "darwin") {
     });
 }
 
+// Use the package reader and its selected archive paths for the cases that depend on libraries.
+const consoleContract = `import { line } from "./console.mojo";
+import { attr, native } from "lang:attributes";
+attr(native({ binds: line, thread: "any", requires: "nothing", fails: false, reenters: false }), {
+    text: native({ escapes: "no" }),
+});
+`;
+
+async function installedProgram(name, files, inputs, options) {
+    const { buildLine, run } = await import("../support/command.mjs");
+    const at = scratch(name);
+    environment(at, [], { common: true });
+    const config = { main: "src/main.ts", targets: ["mojo"] };
+    if (name === "mixed") {
+        config.slash = { module: "common:pattern", export: "literal" };
+    }
+    write(at, "tsonic.json", JSON.stringify(config));
+    for (const [path, text] of Object.entries(files)) {
+        write(at, "src/" + path, path === "console.ts" ? consoleContract + text : text);
+    }
+    write(at, "src/console.mojo", readFileSync("test/programs/console.mojo"));
+    const emitted = run(at, "build");
+    assert.equal(emitted.code, 0, emitted.errors);
+    const built = limited(...buildLine(at, emitted.out, options), { cwd: at });
+    assert.equal(built.code, 0, built.errors);
+    return execute(join(at, "app"), inputs, options);
+}
+
+const core = new Set(["foreign", "holes", "nulls", "primes"]);
 for (const name of applications) {
     builds(name, ["primes", "nulls"].includes(name) ? [] : [memory], options =>
-        runApplication(name, (files, inputs) => invoke(withPrint(files), inputs, options)),
+        runApplication(name, (files, inputs) =>
+            core.has(name) ? invoke(withPrint(files), inputs, options) : installedProgram(name, files, inputs, options),
+        ),
     );
 }
 
