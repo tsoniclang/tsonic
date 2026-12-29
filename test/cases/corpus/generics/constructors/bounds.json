@@ -182,7 +182,7 @@
       ]
     },
     {
-      "rule": "An entry is an interface, a shape, a capability or a union of numeric types, and names nothing that is chosen elsewhere.",
+      "rule": "An entry is an interface, a shape, a capability or a union of scalar types, and names nothing that is chosen elsewhere.",
       "cases": [
         {
           "name": "no-entry-with-a-bound", "library": true,
