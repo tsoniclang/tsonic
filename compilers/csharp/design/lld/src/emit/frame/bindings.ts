@@ -76,7 +76,7 @@ function capturedName(body: SelectedBody, row: Routine, use: Use): string | null
     design();
 }
 
-/** [lld] Assign one native representation for a selected binding at both its declaration and its delivery boundary. Preserve the address of a scalar returned by reference. */
+/** [lld] Assign one native representation for a selected binding at both its declaration and its delivery boundary. Preserve the address of a scalar returned by reference. Mark anonymous owned temporary storage with conditional occupancy so its cleanup can address it after the branch scope ends. */
 export function bindingSlot(layout: Layout, row: Binding, type: Type): Variable {
     design();
 }

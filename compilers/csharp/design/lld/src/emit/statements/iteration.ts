@@ -79,3 +79,13 @@ export function nativeRequest(source: Source, loop: Traversal<Use, Suspension, I
 function requestWork(source: Source, event: Event): boolean {
     design();
 }
+
+/** [lld] Select the payload after the cursor’s presence test. For a borrowed structured item with a retained address use UnionLoan.Place<T> before suspension. For an immediate use, project the arm directly. Copy or take only as directed by delivery. */
+export function cursorItem(
+    frame: mut<Frame>,
+    source: Source,
+    loop: Traversal<Use, Suspension, ItemDelivery>,
+    result: uint32,
+): uint32 {
+    design();
+}

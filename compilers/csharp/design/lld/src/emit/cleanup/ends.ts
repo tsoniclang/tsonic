@@ -6,7 +6,7 @@ import type { ConstantId } from "@core/storage/constant";
 import type { Location, MeasuredLength, Change, Guard } from "@program/targets/control/events";
 import type { List } from "@platform/list";
 
-/** [lld] End the held value, descending detached range, outstanding offer or physical storage at its own site with its selected executor. A word and a lexical function with no environment have no physical storage end. A consuming hook uses the selected receiver ABI. A stored receiver receives the owning cell, with the last value transferred into a cell only when it has no such home. When a gate already closed a child, omit only the whole end or storage release of that claimed binding. For a yield omit its claimed EndOffer. Guard updates, projections, other ends and changes keep their order. */
+/** [lld] End the held value, descending detached range, outstanding offer or physical storage at its own site with its selected executor. A word and a lexical function with no environment have no physical storage end. A consuming hook uses the selected receiver ABI. A stored receiver receives the owning cell, with the last value transferred into a cell only when it has no such home. When a gate already closed a child, omit only the whole end or storage release of that claimed binding. For a yield omit its claimed EndOffer. Guard updates, projections, other ends and changes keep their order. A raw block releases its storage by Free after element ends. Its indexed End operation has a different contract. Apply this distinction to both whole value and storage release. */
 export function writeEnd(frame: mut<Frame>, source: Source, end: End): void {
     design();
 }

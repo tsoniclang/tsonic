@@ -13,7 +13,7 @@ export function extent(symbols: Symbols, slot: uint32): string {
 }
 
 /** [lld] Print one C# statement or compound header. Children belong to control. */
-/** [lld] A backing on a byref local names an evaluated loan descriptor. Only a backed owner creates a new Cell. A labelled C# loop transfer uses goto. The control writer places the named break destination after the loop and the continue destination before its advance or test. */
+/** [lld] A backing on a byref local names an evaluated loan descriptor. Only a backed owner creates a new Cell. A labelled C# loop transfer uses goto. The control writer places the named break destination after the loop and the continue destination before its advance or test. For a conditional temporary distinguish the initial empty declaration from assignment at the original evaluation site. When the temporary needs a backing cell, reserve only the descriptor. Allocate each new cell at the actual initialization. */
 export function statement(symbols: Symbols, row: Routine, value: Statement): string {
     design();
 }
