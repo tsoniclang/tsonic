@@ -25,7 +25,12 @@ export function sameNode(left: Occurrence, right: Occurrence): boolean {
  * in order. Compare the test result with the supplied slot to tell whether
  * the decision takes the test directly or its negation.
  */
-export function observedPresence(code: Verified, makers: Fillers, parent: ExpressionRef, result: SlotId): Presence | null {
+export function observedPresence(
+    code: Verified,
+    makers: Fillers,
+    parent: ExpressionRef,
+    result: SlotId,
+): Presence | null {
     design();
 }
 

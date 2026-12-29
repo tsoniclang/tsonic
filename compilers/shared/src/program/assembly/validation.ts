@@ -742,7 +742,7 @@ function validOwners(closed: ClosedConditions, signature: CallSignature, consumi
     if (error !== null && (!body.slot(error).scope.same(body.rootScope) || !errorHome(program, body, error))) {
         return false;
     }
-    if (!validateBody(code, closed) || !validPlaces(program, body) || !validOccurrences(program, body)) {
+    if (!validateBody(code, closed) || !validPlaces(program, body) || !validOccurrences(program, code)) {
         return false;
     }
     const receiver = form.receiver;
