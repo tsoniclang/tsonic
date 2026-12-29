@@ -540,7 +540,7 @@ export function plain(): int32 { return 2; }`,
             data.exports.map(e => [e.symbol, e.fails, e.waits, e.task]),
             [
                 ["work", true, true, false],
-                ["later", true, false, true],
+                ["later", false, false, true],
                 ["plain", false, false, false],
             ],
         );
@@ -773,11 +773,37 @@ test("Rust resolves common allocation and pointer contracts with their native pr
         context,
         "memory",
         `import { Allocation } from "common:allocation";
-import { Heap } from "common:pointers";
+import { Heap, Pointer, readVolatile, writeVolatile } from "common:pointers";
+import { unsafe } from "lang:unsafe";
+import { attr, native } from "lang:attributes";
+import { compare } from "./addresses.rs";
+attr(native({ binds: compare, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    { a: native({ escapes: "no" }), b: native({ escapes: "no" }) });
+declare function present(a: Pointer<int8>, b: Pointer<int8> | null): boolean;
 export function memory(a: Allocation<int32, int32>, h: Heap<int32>): void {}
-export function main(): void {}`,
+export function main(): void {
+    const heap = new Heap<int8>();
+    const p = heap.allocate(1);
+    try {
+        const value: int8 = -127;
+        unsafe(() => writeVolatile(p, value));
+        if (unsafe(() => readVolatile(p)) !== value || !present(p, null) || present(p, p)) {
+            throw new Error("pointer conversion");
+        }
+    } finally {
+        unsafe(() => heap.release(p, 1));
+    }
+}`,
     );
-    commandResult([process.execPath, await executable()], dir, "check", 0);
+    writeFileSync(
+        join(dir, "src/addresses.rs"),
+        "pub fn compare(a: *mut i8, b: *const i8) -> bool { !a.is_null() && b.is_null() }",
+    );
+    const command = [process.execPath, await executable()];
+    commandResult(command, dir, "check", 0);
+    const file = join(dir, "src/addresses.rs");
+    writeFileSync(file, "pub fn compare(a: *mut i16, b: *const i8) -> bool { !a.is_null() && b.is_null() }");
+    assert.match(commandResult(command, dir, "check", 1), /RUST_LINK.*native address/);
 });
 
 test("Rust shutdown saves work only after an accepted failure", async context => {

@@ -33,8 +33,8 @@ impl Text {
     }
 
     #[inline]
-    pub fn integer(value: impl Into<i128>) -> Self {
-        Self::from(value.into().to_string())
+    pub fn integer(value: impl fmt::Display) -> Self {
+        Self::from(value.to_string())
     }
 
     #[inline]
@@ -187,6 +187,7 @@ fn integer_template() {
 
 #[test]
 fn decimal_boundaries() {
+    assert_eq!(Text::integer(u128::MAX).as_str(), "340282366920938463463374607431768211455");
     for n in [i128::MIN, i64::MIN as i128, -10, -1, 0, 9, 10, 100, u64::MAX as i128] {
         assert_eq!(Text::integer(n).as_str(), n.to_string());
     }

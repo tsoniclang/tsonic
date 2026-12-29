@@ -71,9 +71,9 @@ const approved = [
     ],
     [
         "runtime/sharing/releases.rs",
-        319,
-        "d5fcab31012d7679f47db260f1d201995b8e2e2a4e2e9323a1fd3e0a8f2e469b",
-        "Claude 518, Ada A-2904, Rust LLD 8. Release with the caller and preserve native callback storage.",
+        315,
+        "e4b7db7ced88356feb1537c0d23dc12975ca358e65a97c7c9ac4e4946010b2d9",
+        "Claude 550, Ada A-2927, Rust LLD 8. Exercise slot replacement and reverse list release after map removal.",
     ],
     [
         "runtime/sharing/scope.rs",
@@ -113,9 +113,9 @@ const approved = [
     ],
     [
         "runtime/text/text.rs",
-        228,
-        "731371ebd3d144501cb6a001157aaac2341935aa78c1261aace5581a5293e53c",
-        "Claude 511, Ada A-2901 and A-2902, Rust LLD 8. Remove the retired pattern fixture.",
+        229,
+        "9af18a5f5785d0257de1bcf90e7a6146a26d275445786a0d320815f7e8ebe075",
+        "Claude 550, Ada A-2927, Rust LLD 8. Render integers in their own signed or unsigned domain.",
     ],
     [
         "runtime/text/words.rs",
@@ -134,6 +134,12 @@ const approved = [
         155,
         "71f719cbf927df8f6401988456a7c6fc679738a92bc303a9364a739b432e0e4f",
         "Claude 511, Ada A-2901 and A-2902, Rust LLD 8. Handwritten HashMap comparison.",
+    ],
+    [
+        "test/cost/waits/hand.rs",
+        141,
+        "b105616bcfb98444873ee118fd3cce158772bd1f4f8158bc8c42f505ad72562e",
+        "Claude 551, Ada A-2931, Rust LLD 8. Use the borrowed executor of the handwritten waits.",
     ],
     [
         "test/programs/applications/print.rs",
@@ -173,7 +179,6 @@ const remaining = [
     ["test/cost/growth/hand.rs", 16, "1042a824ce4eaa40a8723e4f4beda633638e034910f4781abe69d062937e60e4"],
     ["test/cost/measure.rs", 58, "707e0124b5527d1f6f31863f84169aa9543c62413d291087e1900e29eb43dc09"],
     ["test/cost/waits/clock.rs", 26, "19fe63402f21e52aa89e4ca4a7c838a06f5f4ecd27b38adcbfdb232254b8e00d"],
-    ["test/cost/waits/hand.rs", 142, "1945c1549905e9a81c5ad4611094690922ef5a62c38669287429a16d1df9cb86"],
     ["test/programs/ticket.rs", 92, "0c80694754a954d30fbda1ea13f65318f09da6b58969c424d74b1e3f7c1dd1f6"],
     ["test/support/heap.rs", 137, "7c29a6e1c7b9a1647547451bf1653fdab604f80de0b39f640db56929b58d148c"],
 ];

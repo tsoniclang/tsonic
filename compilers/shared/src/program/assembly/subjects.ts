@@ -87,12 +87,12 @@ export function phrase(first: string, middle: string, last: string): string {
     return finishText(text);
 }
 
-function classMember(bindings: Bindings, owner: string, id: DeclarationId): Named | null {
+function classMember(bindings: Bindings, owner: string, id: DeclarationId, signature: boolean): Named | null {
     const syntax = bindings.syntax();
     const site = bindings.definition(id);
     const data = syntax.production(site);
     const name = bindings.nameNode(id);
-    if (is<Routine>(data) && !is<Identifier>(syntax.production(data.name.of(site)))) {
+    if (!signature && is<Routine>(data) && !is<Identifier>(syntax.production(data.name.of(site)))) {
         return null;
     }
     if (!is<Constructor | Routine | Field>(data)) {
@@ -185,11 +185,16 @@ function length(bindings: Bindings, subject: AttributeSubject): uint32 {
     return is<TypeAlias>(data) ? syntax.childCount(data.target.of(site)) : 0;
 }
 
-function named(bindings: Bindings, subject: AttributeSubject, position: uint32): Named | null {
+function named(bindings: Bindings, subject: AttributeSubject, position: uint32, signature: boolean): Named | null {
     if (!subject.place.same(attrClass)) {
         return entry(bindings.syntax(), subject, position);
     }
-    return classMember(bindings, subject.label, bindings.declarationAt(subject.declaration.position + 1 + position));
+    return classMember(
+        bindings,
+        subject.label,
+        bindings.declarationAt(subject.declaration.position + 1 + position),
+        signature,
+    );
 }
 
 function suggestion(bindings: Bindings, subject: AttributeSubject, site: NodeId, reports: mut<Reports>): string | null {
@@ -201,7 +206,7 @@ function suggestion(bindings: Bindings, subject: AttributeSubject, site: NodeId,
     let available = createText();
     let shown: uint32 = 0;
     for (let i: uint32 = 0; i < count; i += 1) {
-        const candidate = named(bindings, subject, i);
+        const candidate = named(bindings, subject, i, false);
         if (candidate === null) {
             continue;
         }
@@ -248,7 +253,7 @@ export function namedSubject(
     }
     let found: AttributeSubject | null = null;
     for (let i: uint32 = 0; i < count; i += 1) {
-        const candidate = named(bindings, subject, i);
+        const candidate = named(bindings, subject, i, is<TextLiteral>(token));
         if (candidate === null) {
             continue;
         }

@@ -427,7 +427,7 @@ test("an explicit clone of a native owner makes an independent object", () => {
                 import { Counter as HostCounter } from "./provided.js";
                 attr(native({ binds: HostCounter, category: "owner", release: "platform" }), {
                     constructor: [${marker(quiet)}, { start: ${marker(lent)} }],
-                    clone: ${marker({ ...quiet, receiver: lent })},
+                    "clone()": ${marker({ ...quiet, receiver: lent })},
                     next: ${marker({ ...quiet, receiver: { ...lent, writes: ["contents", "none"] } })}
                 });
                 export declare class Counter implements Clone {

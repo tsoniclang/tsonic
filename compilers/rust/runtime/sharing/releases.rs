@@ -27,7 +27,7 @@ impl<T: Release, const N: usize> Release for [T; N] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{list, map};
+    use crate::list;
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -48,11 +48,8 @@ mod tests {
     fn release_nested_owners_once_in_reverse_order() {
         let seen = Rc::new(RefCell::new(Vec::new()));
         let log = |n| Log(n, seen.clone());
-        let mut items = map::new();
-        map::put_releasing(&mut items, 1, Some([log(1), log(2)]));
-        map::put_releasing(&mut items, 2, None);
-        map::put_releasing(&mut items, 3, Some([log(3), log(4)]));
-        map::put_releasing(&mut items, 1, Some([log(5), log(6)]));
+        let mut items = vec![Some([log(1), log(2)]), None, Some([log(3), log(4)])];
+        std::mem::replace(&mut items[0], Some([log(5), log(6)])).release();
         let mut list = vec![items];
         list::clear_releasing(&mut list);
         assert!(list.is_empty());
@@ -101,7 +98,7 @@ impl<T: TryRelease, const N: usize> TryRelease for [T; N] {
 #[cfg(test)]
 mod failures {
     use super::*;
-    use crate::{Text, list, map};
+    use crate::{Text, list};
     use std::cell::RefCell;
 
     #[derive(Clone)]
@@ -125,10 +122,9 @@ mod failures {
     #[test]
     fn replacement_and_reverse_release() {
         let trace = RefCell::new(vec![]);
-        let mut entries = map::new();
-        map::put_try(&mut entries, 1, Item(&trace, "old")).unwrap();
-        map::put_try(&mut entries, 2, Item(&trace, "second")).unwrap();
-        assert!(map::put_try(&mut entries, 1, Item(&trace, "new")).is_err());
+        let mut entries = vec![Item(&trace, "old"), Item(&trace, "second")];
+        let retired = std::mem::replace(&mut entries[0], Item(&trace, "new"));
+        assert!(retired.try_release().is_err());
         let mut items = vec![Some(entries)];
         let failure = list::clear_try(&mut items).unwrap_err();
         assert!(items.is_empty());

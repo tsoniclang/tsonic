@@ -9,7 +9,7 @@ import type { Slot } from "@core/storage/slot";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { stableArm } from "@program/targets/control/storage";
 import { Binding } from "../../tree/binding.js";
-import { Load } from "../../tree/expression.js";
+import { throughReference } from "./place.js";
 import { Hold, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
@@ -72,6 +72,7 @@ export function bindArm(
     hold.variant = tag(tree, new Forms(ending.program, frame.layout), code.body.slot(root).type, arm.type, false);
     out.append(tree.addStatement(hold));
     const local = tree.read(binding);
-    tree.activeArm = tree.expressions.add(new Load(local, true));
+    const payload = throughReference(tree, local);
+    tree.activeArm = payload;
     return last + 1;
 }

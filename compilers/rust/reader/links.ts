@@ -20,6 +20,7 @@ export class Link {
     path: string;
     fields: { source: string; native: string; type: string; storage: string }[];
     conversions: string[];
+    addressForms: string[];
     proven: Set<string>;
     cloneOn: uint32[];
     requiresDuring: uint32[];
@@ -41,6 +42,7 @@ export class Link {
         this.path = path;
         this.fields = [];
         this.conversions = [];
+        this.addressForms = [];
         this.proven = new Set<string>();
         this.cloneOn = [];
         this.requiresDuring = [];
@@ -66,6 +68,9 @@ export class Link {
         }
         for (const value of this.conversions) {
             link.conversions.push(value);
+        }
+        for (const id of this.addressForms) {
+            link.addressForms.push(id);
         }
         for (const fact of this.proven) {
             link.proven.insert(fact);
