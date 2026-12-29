@@ -48,6 +48,15 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * Map the count and skipped homes with the other pattern bindings. Preserve
  * each switch arm’s closed constants in label order alongside its predicates.
  * Bind the existing statement and expression alternatives in place order.
+ * Map each Read.acquire and Projection.acquire to its exact selected
+ * Acquire event on that occurrence. Check the point's owner and phase.
+ * An acquisition that moves a value before the parent's observation must
+ * remain visible even when no temporary is needed. Reject a lost or
+ * repeated acquisition. Never substitute observation or handoff for it.
+ * Check FieldGroup.parts against the matched Unpack outputs in order
+ * and translate all of them to selected bindings, including a replaced
+ * field with no initializer. A lent spread has no outputs. A surviving
+ * projection uses its source layout position in this same list.
  * Substitute Use, Invocation, Suspension and ItemDelivery for their private inputs. Carry
  * each point and reference into the selected owner, including decisions,
  * Prefix effects inside their operand, spread installations, fallthrough,

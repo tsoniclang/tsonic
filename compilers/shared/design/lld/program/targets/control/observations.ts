@@ -127,6 +127,10 @@ export class Observations {
      * An owned field may be consumed without consuming its siblings.
      * After decomposition, require the first source binding, layout
      * position and consumed field slot to match the same Unpack.
+     * Preserve the matched access operation's Acquire point for the
+     * published Read or Projection. A destructive load clears its guard
+     * there, even if the later observation carries no entry. A move
+     * from an already unpacked part does not repeat the unpack.
      * Never infer a copy from missing evidence.
      * Publish a predicate's handoff at the parent's acceptance of its
      * truth value. Complete that transfer, including the evaluation

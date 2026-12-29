@@ -69,6 +69,10 @@ function fixture(serial, base) {
     };
     for (const family of [
         "Statement",
+        "Expression",
+        "Root",
+        "Part",
+        "Construction",
         "Form",
         "Body",
         "Domain",
@@ -80,8 +84,46 @@ function fixture(serial, base) {
     ]) {
         api["variant" + family] = x => x.tag;
     }
-    return { read: () => bodyText(api, body), body, row, plan, reads, point, id, end };
+    return { read: () => bodyText(api, body), body, row, plan, reads, point, id, end, api };
 }
+
+function spread(serial, base) {
+    const { read, id, api, body, end } = fixture(serial, base);
+    const point = n => ({ node: { tag: "ExpressionRef", value: id(base + n) }, phase: 0 });
+    const use = n => ({ expression: id(base + n), observe: { ...point(n), phase: 1 } });
+    const root = { root: { tag: "BindingRef", value: id(0) }, acquire: point(2) };
+    const field = { base: use(2), part: { tag: "Field", value: { position: 0 } }, acquire: point(1) };
+    const group = { source: use(1), binding: id(1), fields: [], parts: [id(2), id(3)] };
+    const construct = { parts: [{ tag: "FieldGroup", value: group }] };
+    const expressions = [
+        { tag: "Construct", value: construct },
+        { tag: "Projection", value: field },
+        { tag: "Read", value: root },
+    ];
+    body.bindings = ["root", "source", "a", "b"].map(name => ({ name }));
+    end.kind.value.value = use(0);
+    api.textExpression = (_, ref) => ({ kind: expressions[ref.position - base], events: [] });
+    return { read, field, root, group };
+}
+
+test("body text retains each acquisition separately from observation and every replaced spread part", () => {
+    const expected = spread(1, 0).read();
+    assert.equal(spread(2, 33).read(), expected);
+    const value = spread(1, 0);
+    value.field.acquire.phase = 1;
+    assert.notEqual(value.read(), expected);
+    const absent = spread(1, 0);
+    absent.root.acquire = null;
+    assert.notEqual(absent.read(), expected);
+    const missing = spread(1, 0);
+    missing.group.parts.pop();
+    assert.notEqual(missing.read(), expected);
+    const reordered = spread(1, 0);
+    reordered.group.parts.reverse();
+    assert.notEqual(reordered.read(), expected);
+    value.field.acquire.node.value.owner = { serial: 3 };
+    assert.throws(value.read, /ExpressionRef/);
+});
 
 test("Account has the fixed 44-line source denominator", () => {
     assert.equal(account.trimEnd().split("\n").length, 44);
