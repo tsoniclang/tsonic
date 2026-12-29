@@ -19,9 +19,10 @@ import type {
 import type { ExpressionKind } from "../../../core/bodies/expressions.js";
 import type { StatementKind } from "../../../core/bodies/statements.js";
 import type { BodyId, ExternalId } from "../../../core/storage/key.js";
+import type { CallSignature } from "../../../core/storage/signature.js";
 import type { MachineTarget } from "../../../core/operations/machine.js";
 import type { SourceSite } from "../../rows/program.js";
-import type { Event, Interval, Location, Outcome, Support, Suspension, Use } from "./events.js";
+import type { Event, Interval, Location, Support, Suspension, Use } from "./events.js";
 import type { Cleanup } from "./cleanup.js";
 
 export class Host implements ImplicitlyCopyable {}
@@ -125,7 +126,7 @@ export type Target = BodyId | ExternalId | MachineTarget | DispatchSlot | Callab
 export class Invocation {
     readonly target: Target;
     readonly domain: Domain;
-    readonly signature: TypeId;
+    readonly signature: CallSignature | TypeId;
     readonly fails: boolean;
     readonly requiresExecutor: boolean;
     readonly acknowledged: boolean;
@@ -133,7 +134,7 @@ export class Invocation {
     constructor(
         target: owned<Target>,
         domain: Domain,
-        signature: TypeId,
+        signature: CallSignature | TypeId,
         fails: boolean,
         requiresExecutor: boolean,
         acknowledged: boolean,
@@ -223,7 +224,7 @@ export class SelectedBody {
     readonly form: Form;
     readonly signature: Signature;
     readonly root: StatementRef;
-    readonly unopenedClose: Outcome | null;
+    readonly initial: Suspension | null;
     readonly cost: uint32;
 
     constructor(
@@ -234,7 +235,7 @@ export class SelectedBody {
         form: Form,
         signature: owned<Signature>,
         root: StatementRef,
-        unopenedClose: owned<Outcome | null>,
+        initial: owned<Suspension | null>,
         cost: uint32,
     ) {
         design();

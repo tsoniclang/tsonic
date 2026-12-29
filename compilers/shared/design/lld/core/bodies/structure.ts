@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
+import type { ImplicitlyCopyable, mut, uint32 } from "../../platform/core.js";
 
 // Allocate a fresh owner for each build, relocation and selected body/domain.
 // Positions are dense within their family. Compare the owner before indexing.
@@ -13,6 +13,18 @@ export class BodyStamp implements ImplicitlyCopyable {
     readonly serial: uint32;
 
     constructor(serial: uint32) {
+        design();
+    }
+}
+
+/** [lld] One project owns all stamp allocation. Rejected builds consume serials too. */
+export class BodyStamps {
+    constructor() {
+        design();
+    }
+
+    /** [lld] Fail on exhaustion before reusing a serial. */
+    next(this: mut<BodyStamps>): BodyStamp {
         design();
     }
 }

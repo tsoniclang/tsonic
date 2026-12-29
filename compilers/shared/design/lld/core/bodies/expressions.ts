@@ -151,12 +151,37 @@ export class Initializer<U> {
     }
 }
 
+/** [lld] Evaluate one list spread, append by its selected access and reserve the remaining individual elements. */
+export class AppendRange<U> {
+    readonly source: origins<U, source>;
+    readonly remaining: uint32;
+    readonly install: Point;
+
+    constructor(source: owned<U>, remaining: uint32, install: Point) {
+        design();
+    }
+}
+
+/** [lld] Bind the source once even when a later field replaces all of its public fields. */
+export class FieldGroup<U> {
+    readonly source: origins<U, source>;
+    readonly binding: BindingRef;
+    readonly fields: List<Initializer<U>>;
+
+    constructor(source: owned<U>, binding: BindingRef, fields: owned<List<Initializer<U>>>) {
+        design();
+    }
+}
+
+/** [lld] Each part is visited in source order. A spread may install zero, one or many members. */
+export type ConstructionPart<U> = Initializer<U> | AppendRange<U> | FieldGroup<U>;
+
 export class Construct<U> {
     readonly receiver: BindingRef;
-    readonly parts: List<Initializer<U>>;
+    readonly parts: List<ConstructionPart<U>>;
     readonly complete: Point;
 
-    constructor(receiver: BindingRef, parts: owned<List<Initializer<U>>>, complete: Point) {
+    constructor(receiver: BindingRef, parts: owned<List<ConstructionPart<U>>>, complete: Point) {
         design();
     }
 }
