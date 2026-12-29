@@ -7,7 +7,7 @@ import { Slot } from "../../core/storage/slot.js";
 import { Error, is, type mut } from "../../platform/core.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedExpression } from "../../typing/rows/expressions.js";
-import { Viewed } from "../places/transfers.js";
+import { Viewed } from "../values/values.js";
 import type { Frame } from "../frame/frame.js";
 
 // The object itself or a loan of it, seen through the interface that is the type of the row.

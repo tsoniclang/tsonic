@@ -1,18 +1,14 @@
-import {
-    type Point,
-    Acquire as AcquirePhase,
-    Observe as ObservePhase,
-    ProofOnly,
-} from "../../core/bodies/structure.js";
+import { Acquire as AcquirePhase, Observe as ObservePhase, ProofOnly } from "../../core/bodies/structure.js";
 
 import { Id } from "../../base/identity/id.js";
 import { Origin, roleArgument, roleImplicitCopy, roleReceiver, roleTransfer } from "../../core/storage/origin.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Borrow, Copy, Move } from "../../core/operations/transfer.js";
-import { is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
+import { is, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Input, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import { Viewed } from "../values/values.js";
 import type { Frame } from "../frame/frame.js";
 import { through } from "./places.js";
 
@@ -25,16 +21,6 @@ export function read(
 ): SlotId {
     const type = frame.builder.rows.places.at(place).type;
     return access(frame, node, place, new Input(type, mode), loan).slot;
-}
-
-export class Viewed implements ImplicitlyCopyable {
-    readonly slot: SlotId;
-    readonly at: Point;
-
-    constructor(slot: SlotId, at: Point) {
-        this.slot = slot;
-        this.at = at;
-    }
 }
 
 export function copied(frame: mut<Frame>, node: NodeId, place: PlaceId): Viewed {
