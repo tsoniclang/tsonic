@@ -41,7 +41,23 @@ export type Domain = Host | Device;
 export class Ordinary implements ImplicitlyCopyable {}
 
 /** [lld] A function with an eager start and task completion. */
-export class Task implements ImplicitlyCopyable {}
+export class Task implements ImplicitlyCopyable {
+    /** [lld]
+     * Stop the eager prefix immediately before this statement or event.
+     * Everything earlier in evaluation order has run, including prior
+     * operands of the same expression and the task supplied to a wait.
+     * A statement boundary precedes even its test. A point is the first
+     * possible suspension or an expression decision on the straight path.
+     * Null if there is no suspension or no single such boundary after
+     * all uses of caller loans and borrowed captures. Entry copies keep
+     * their own storage. Failure in the prefix still fails the task.
+     */
+    readonly prefix: StatementRef | Point | null;
+
+    constructor(prefix: StatementRef | Point | null) {
+        design();
+    }
+}
 
 /** [lld] A producer advanced by synchronous requests. */
 export class SequenceBody implements ImplicitlyCopyable {}
