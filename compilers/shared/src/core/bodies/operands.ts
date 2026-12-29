@@ -11,13 +11,23 @@ import { Borrow, Copy, Move, Write } from "../operations/transfer.js";
 import type { Constant } from "../storage/constant.js";
 import type { Place, PlaceId, Taken } from "../storage/place.js";
 import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
-import { Coalesce, Conditional, type ExpressionKind, Literal, Read, Scalar, ShortCircuit } from "./expressions.js";
+import {
+    Coalesce,
+    Conditional,
+    type ExpressionKind,
+    Literal,
+    Prefix,
+    Read,
+    Scalar,
+    ShortCircuit,
+} from "./expressions.js";
 import { behind, filled, type Fillers, wholeSlot } from "./fillers.js";
 import { partSlots } from "./inputs.js";
 import type { Child, OpenQuotation, OpenScalar, Pause } from "./links.js";
 import {
     Acquire,
     BindingRef,
+    Complete,
     Convert as ConvertPhase,
     ExpressionRef,
     Handoff,
@@ -286,7 +296,30 @@ export class OperandSources {
         ) {
             return false;
         }
-        const row = rowAt(tree.expressions, edge.expression.position);
+        // A prefix forwards only its result. Conversions in the caller
+        // still belong to the original handoff, outside all prefixes.
+        let expression = edge.expression;
+        let remaining = rowCount(tree.expressions);
+        while (true) {
+            const current = rowAt(tree.expressions, expression.position);
+            if (!is<Prefix<Child>>(current.kind)) {
+                break;
+            }
+            const result = current.kind.result;
+            if (
+                remaining === 0 ||
+                !sameNode(result.take.node, expression) ||
+                result.take.phase >= rowCount(current.site.phases) ||
+                !is<Complete>(rowAt(current.site.phases, result.take.phase)) ||
+                result.expression.owner.serial !== tree.owner.serial ||
+                result.expression.position >= rowCount(tree.expressions)
+            ) {
+                return false;
+            }
+            remaining -= 1;
+            expression = result.expression;
+        }
+        const row = rowAt(tree.expressions, expression.position);
         const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = row.kind;
         let before = edge.take.phase;
         let at: Taken = slot;
@@ -298,7 +331,7 @@ export class OperandSources {
             if (source === null) {
                 return (
                     code.body.slot(at).content.owned() &&
-                    this.joined.at(at.position) === edge.expression.position + 1 &&
+                    this.joined.at(at.position) === expression.position + 1 &&
                     is<Conditional<Child> | ShortCircuit<Child> | Coalesce<Child>>(kind)
                 );
             }
@@ -307,7 +340,7 @@ export class OperandSources {
                 return false;
             }
             const op = code.body.row(source).operation;
-            if (sameNode(point.node, edge.expression)) {
+            if (sameNode(point.node, expression)) {
                 if (!code.body.slot(at).content.owned()) {
                     return false;
                 }

@@ -411,9 +411,12 @@ export class Storage {
     /** [lld]
      * Require the address of this binding exactly when a loan of the binding
      * itself needs a location beyond lexical capture, for example when
-     * stored, returned, held across another use or supplied to a mutable
-     * input. Lexical capture alone, even of a changing binding, imposes no
-     * address obligation. Preserve identity when a loan is
+     * stored, returned or held across another use. Passing it as a mutable
+     * receiver or argument requires its address on that account only when
+     * a possible input replaces the whole referent (replacesInput), including
+     * through forwarding. Changing contents alone needs no binding address.
+     * Lexical capture alone, even of a changing binding, imposes no address
+     * obligation. Preserve identity when a loan is
      * retained for comparison or as the source of another loan. An immediate
      * read, suspension or a loan of a projected element alone does not require
      * the address of the containing binding. Preserve the actual loan and its

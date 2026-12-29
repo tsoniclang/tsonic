@@ -13,6 +13,7 @@ import { Child, OpenQuotation, OpenScalar, type Pause } from "../../core/bodies/
 import {
     Cast,
     Coalesce,
+    Prefix,
     Compare,
     Conditional,
     Construct,
@@ -130,6 +131,7 @@ import {
     Computed,
     ConvertInput,
     CopiedInput,
+    Fallback,
     Finish,
     IndexInput,
     JobInput,
@@ -162,9 +164,9 @@ function directRead(frame: mut<Frame>, row: TypedExpression, slot: SlotId, mode:
     frame.occurrences.endExpression(frame.builder, kind, mode, null);
 }
 
-function projectedPresence(frame: Frame, rows: TypedRows, choice: Choice, suffix: boolean): boolean {
+function absent(frame: Frame, rows: TypedRows, choice: Choice): boolean {
     const yes = rows.expressions.at(choice.yes);
-    return !is<Present>(yes.meaning) || (suffix && !frame.targets.kind(yes.type).same(kindNever));
+    return is<Present>(yes.meaning) && frame.targets.kind(yes.type).same(kindNever);
 }
 
 function testKind(frame: mut<Frame>, check: Tested, acquire: Point | null): TypeTest<Child> {
@@ -538,13 +540,17 @@ class Expressions {
         const check = rows.expressions.at(choice.test).meaning;
         const test = Visit.test(choice.test);
         if (is<Tested>(check) && check.question.retain) {
-            const projected = projectedPresence(frame, rows, choice, suffix);
-            if (projected) {
+            const access = retained(rows, check.subject, choice.yes, mode);
+            if (absent(frame, rows, choice)) {
+                this.push(Visit.value(check.subject, access));
+                return;
+            }
+            const explicit = suffix || !is<Present>(rows.expressions.at(choice.yes).meaning);
+            if (explicit) {
                 open(frame, rows.expressions.at(choice.test));
             }
-            this.push(new Finish(projected ? test : Visit.value(choice.test, ownedPassing)));
-            const access = retained(rows, check.subject, choice.yes, mode);
-            this.push(new Visit(check.subject, access, false, false, !projected));
+            this.push(new Finish(explicit ? test : Visit.value(choice.test, ownedPassing)));
+            this.push(new Visit(check.subject, access, false, false, !explicit));
         } else {
             this.push(test);
         }
@@ -650,35 +656,34 @@ class Expressions {
         choice: Choice | ShortCircuit,
         selection: Selection | null,
     ): void {
+        const row = rows.expressions.at(
+            selection !== null && selection.suffix === null ? selection.project.path.leaf : visit.id,
+        );
+        const mode = is<Choice>(choice) && visit.mode !== null ? visit.mode : ownedPassing;
+        const left = popRow(this.values);
+        if (left !== null && is<Choice>(choice) && absent(frame, rows, choice)) {
+            const widenTo = selection === null || selection.suffix === null ? row.type : null;
+            this.push(new Fallback(visit, choice.no, widenTo));
+            if (visit.invoked) {
+                this.push(Visit.callee(rows, choice.no, rows.changes(choice.no)));
+            } else {
+                this.child(frame, rows, selection, choice.no, mode);
+            }
+            return;
+        }
         const id = is<Choice>(choice) ? choice.test : choice.left;
-        const test = predicate(frame, rows, id, popRow(this.values));
+        const test = predicate(frame, rows, id, left);
         if (test === null) {
             frame.occurrences.stopExpression(frame.builder, visit.mode ?? ownedPassing);
             this.put(null);
             return;
         }
-        const row = rows.expressions.at(
-            selection !== null && selection.suffix === null ? selection.project.path.leaf : visit.id,
-        );
-        const mode = is<Choice>(choice) && visit.mode !== null ? visit.mode : ownedPassing;
         const decision = frame.occurrences.decision();
         const branch = visit.statement && is<Choice>(choice) && !is<Present>(rows.expressions.at(choice.yes).meaning);
         const fork =
             branch && is<Choice>(choice)
                 ? new Fork(new TestedOperand(test, decision), null, choice.yes, choice.no, mode)
                 : Fork.begin(frame, row, choice, new TestedOperand(test, decision), mode);
-        // An impossible present arm cannot supply a value. Keep the test
-        // with an empty positive successor and evaluate only the fallback.
-        if (is<Choice>(choice)) {
-            const first = rows.expressions.at(choice.yes);
-            if (is<Present>(first.meaning) && frame.targets.kind(first.type).same(kindNever)) {
-                popRow(this.values);
-                frame.arm();
-                const empty = frame.end();
-                this.arm(frame, rows, row, new Arm(visit, fork, empty, selection));
-                return;
-            }
-        }
         const yes = selection === null ? presentArm(frame, rows, row, fork, this.values) : null;
         this.arm(frame, rows, row, new Arm(visit, fork, yes, selection));
     }
@@ -718,7 +723,20 @@ class Expressions {
             this.push(statement(frame, rows, child));
         } else if (task.visit.invoked) {
             this.push(Visit.callee(rows, child, rows.changes(child)));
-        } else if (selection === null) {
+        } else {
+            this.child(frame, rows, selection, child, mode);
+        }
+    }
+
+    private child(
+        this: mut<Expressions>,
+        frame: mut<Frame>,
+        rows: TypedRows,
+        selection: Selection | null,
+        child: ExpressionId,
+        mode: PassingMode,
+    ): void {
+        if (selection === null) {
             this.push(Visit.value(child, mode));
         } else {
             const project = selection.project;
@@ -911,6 +929,21 @@ class Expressions {
         }
     }
 
+    private fallback(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, task: Fallback): void {
+        let value = popRow(this.values);
+        const target = task.widenTo;
+        if (target !== null) {
+            const source = rows.expressions.at(task.child);
+            const wide = widen(frame, source, source.type, target, value);
+            value = deliver(frame, source.node, wide, task.visit.mode);
+        }
+        this.put(value);
+        const take = frame.builder.point(new Complete());
+        const effects = frame.occurrences.children(1, take);
+        const result = frame.occurrences.child(take);
+        finishKind(frame, task.visit, new Prefix<Child>(move(effects), result), value !== null);
+    }
+
     private joined(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, task: Arm): void {
         const selection = task.selection;
         const row = rows.expressions.at(
@@ -941,7 +974,7 @@ class Expressions {
         } else if (
             is<Choice>(choice) &&
             is<Present>(rows.expressions.at(choice.yes).meaning) &&
-            !projectedPresence(frame, rows, choice, selection !== null && selection.suffix !== null)
+            (selection === null || selection.suffix === null)
         ) {
             finishKind(frame, task.visit, new Coalesce<Child>(tested, first), result !== null);
         } else {
@@ -1160,6 +1193,8 @@ class Expressions {
                     const kind = pathKind(frame, rows, outer);
                     finishKind(frame, project.visit, move(kind), value !== null);
                 }
+            } else if (is<Fallback>(task)) {
+                this.fallback(frame, rows, task);
             } else {
                 this.joined(frame, rows, task);
             }

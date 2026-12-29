@@ -92,6 +92,10 @@ export class Landing implements ImplicitlyCopyable {
  * the verified resumption entry, including all of its effects, after that
  * body's completed cleanup. No other point owns it. Reject
  * missing, cyclic or ambiguous continuations before publishing any body.
+ * Consecutive normal completions owned by the same point and context
+ * form one departure only when the first explicitly continues into the
+ * second. Keep both entries in order, including failure routes. A second
+ * independent incoming signal remains a conflict.
  */
 export class Landings {
     readonly conflict: Point | null;
@@ -106,13 +110,41 @@ export class Landings {
     changes(id: StartId): boolean {
         design();
     }
+    /** [lld] A continued entry is reached through its predecessor, never a second start on the public event. */
+    continued(id: StartId): boolean {
+        design();
+    }
     at(route: RouteId): Landing {
         design();
     }
 }
 
-/** [lld] One ordinary completion across alternative waiting contexts may leave their pending work untouched. */
-export function commonCompletion(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
+/** [lld]
+ * Share a local sequence completion or traversal exhaustion across waits
+ * only with equal effects and the same destination. A traversal exhausts
+ * by leaving its loop. Neither transfer may change a pending context.
+ */
+export function commonLocal(
+    code: Verified,
+    landings: Landings,
+    rows: List<AlternativesAt>,
+    exhaustion: boolean,
+): boolean {
+    design();
+}
+
+/** [lld]
+ * At the fallthrough of the finalizer itself, follow each possible normal
+ * completion to the matching ResumeWaiting. Require at least one and no
+ * retained work or changes before resumption. Keep the contextual paths.
+ */
+export function resumesWaiting(
+    code: Verified,
+    landings: Landings,
+    actions: Actions,
+    point: Point,
+    rows: List<AlternativesAt>,
+): boolean {
     design();
 }
 
