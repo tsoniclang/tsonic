@@ -18,6 +18,13 @@ import type { CleanupPlan } from "./projection.js";
  * lexical exit and the destination owner's exit. The entry owns a single
  * installation. Both the successful and failed old end lead to it before
  * any handler can observe the destination.
+ * A plain initialization cannot displace an owner. Apply the changes
+ * of its verified installation on the normal completion of the named
+ * install, before any subsequent change group or temporary end. Use
+ * Path with an entry even when no scopes are crossed if changes survive.
+ * Keep groups separate when a later sample can observe an earlier
+ * write. Preserve each group's pre-write samples. Never publish a second
+ * installation or leave the activation on an unvisited replacement.
  *
  * Bind InstallValue.source to the selected saved value or constant.
  * Use null only for a result computed within this same operation and
@@ -43,7 +50,7 @@ import type { CleanupPlan } from "./projection.js";
  * work, including the end of a traversal cursor before its source and the
  * resumption of an outer transfer after finalizer cleanup.
  * Sample entry guards before changes. Test each unless against its group's
- * pre-change state. Keep changes specific to an action in Action.before
+ * pre-change state. Keep changes specific to a retained action in Action.before
  * or OrderedEnd.before. Clear the consumed duty before calling an end.
  * Skipping an end skips its own changes. End live parts in the checked order, a
  * shortened interval descending after publishing the new length, and an

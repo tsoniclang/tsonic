@@ -157,7 +157,8 @@ export class Landings {
  * exhausts by leaving its loop. Follow all intervening continuations to
  * the same destination. Compare the work and failed successors by effect,
  * not entry identity. Each path must preserve its own incoming waiting
- * and closing state. A finalizer resuming that state is a distinct case.
+ * and closing state. Preserve distinct waits at the destination enter
+ * of a finalizer and when the finalizer resumes them.
  * Refuse sharing if another signal or a replacement is present.
  */
 export function commonLocal(
