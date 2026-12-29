@@ -21,6 +21,11 @@ export function controlledRequest(frame: Frame, source: Source, loop: Walk): boo
     design();
 }
 
+/** [lld] Emit the selected request completion for a native iterator and account separately for native request failure, wait failure and close. */
+export function nativeRequest(frame: mut<Frame>, source: Source, loop: Walk): void {
+    design();
+}
+
 /** [lld] Check for emitted work exclusive to natural exhaustion. A source break skips this suffix. */
 export function exhaustionWork(frame: Frame, source: Source, loop: Walk): boolean {
     design();
