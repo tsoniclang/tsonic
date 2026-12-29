@@ -46,7 +46,7 @@ import { Pool } from "../../core/storage/pool.js";
 import type { Origin } from "../../core/storage/origin.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
-import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { Lines, Position } from "../../source/position.js";
 import type { ModuleId, ModuleKey } from "../../source/project.js";
@@ -360,4 +360,18 @@ export class Program {
     position(module: ModuleId, offset: uint32): Position {
         design();
     }
+}
+
+export class SourceSite implements ImplicitlyCopyable {
+    readonly instance: string;
+    readonly source: string;
+    readonly start: uint32;
+
+    constructor(instance: string, source: string, start: uint32) {
+        design();
+    }
+}
+
+export function siteOf(program: Program, origin: Origin): SourceSite {
+    design();
 }

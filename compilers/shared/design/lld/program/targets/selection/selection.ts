@@ -3,7 +3,6 @@
  * Excludes: Choosing the public platform facade
  */
 
-import type { SourceSite } from "../refusal.js";
 import { design } from "../../../design.js";
 import type { Requirement } from "../../../core/storage/layout.js";
 import { Driver } from "../../rows/driver.js";
@@ -14,7 +13,7 @@ import type { ModuleId } from "../../../source/project.js";
 import { LoanFlow } from "../../loans/flow.js";
 import { BodyList } from "../../rows/body-list.js";
 import { Entry } from "../../rows/boundary.js";
-import type { Program } from "../../rows/program.js";
+import { type Program, type SourceSite } from "../../rows/program.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import { Outside } from "../../types/outside.js";
 import { TypeContents } from "../../types/type-contents.js";
