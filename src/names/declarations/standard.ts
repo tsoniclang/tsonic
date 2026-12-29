@@ -70,15 +70,13 @@ export const libraryArray = new Library(14);
 export const libraryList = new Library(15);
 // A part of an array or a list. No value has this type, only a loan does.
 export const librarySlice = new Library(16);
-export const libraryIndex = new Library(17);
-export const libraryAtomic = new Library(18);
-export const libraryTask = new Library(19);
-export const librarySequence = new Library(20);
-export const libraryAsyncSequence = new Library(21);
-export const libraryError = new Library(22);
-export const libraryBlock = new Library(23);
-export const libraryUnsafeCell = new Library(24);
-export const libraryWord = new Library(25);
+export const libraryTask = new Library(17);
+export const librarySequence = new Library(18);
+export const libraryAsyncSequence = new Library(19);
+export const libraryError = new Library(20);
+export const libraryBlock = new Library(21);
+export const libraryUnsafeCell = new Library(22);
+export const libraryWord = new Library(23);
 
 // Carrier operations have one declaration each, shared by aliases and re-exports.
 export class Primitive implements ImplicitlyCopyable {
@@ -118,7 +116,7 @@ export const primStore = new Primitive("store", libraryWord, 2, false);
 export const primExchange = new Primitive("exchange", libraryWord, 2, false);
 export const primCompareExchange = new Primitive("compareExchange", libraryWord, 3, false);
 export const primFetchAdd = new Primitive("fetchAdd", libraryWord, 2, false);
-export const standardTypes: uint32 = 26;
+export const standardTypes: uint32 = 24;
 
 export function libraryAt(position: uint32): Library {
     if (position < numericTypes || position >= standardTypes) throw new Error("Expected a library type");
@@ -140,8 +138,6 @@ function libraryInfo(family: Library): LibraryInfo {
     if (family.same(libraryArray)) return new LibraryInfo("Array", true, 2);
     if (family.same(libraryList)) return new LibraryInfo("List", true, 1);
     if (family.same(librarySlice)) return new LibraryInfo("Slice", false, 1);
-    if (family.same(libraryIndex)) return new LibraryInfo("Index", true, 1);
-    if (family.same(libraryAtomic)) return new LibraryInfo("Atomic", true, 1);
     if (family.same(libraryTask)) return new LibraryInfo("Task", false, 1);
     if (family.same(librarySequence)) return new LibraryInfo("Sequence", false, 1);
     if (family.same(libraryAsyncSequence)) return new LibraryInfo("AsyncSequence", false, 1);

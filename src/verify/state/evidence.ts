@@ -3,7 +3,7 @@ import type { IdList } from "../../base/identity/list.js";
 import type { Target } from "../../core/operations/call.js";
 import type { ConstantId } from "../../core/storage/constant.js";
 import type { BodyForm } from "../../core/bodies/function.js";
-import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../../core/storage/key.js";
+import type { BodyId, DeliveryId, ExternalId, InstanceId, InstanceKey } from "../../core/storage/key.js";
 import type { Field } from "../../core/storage/layout.js";
 import type { Origin } from "../../core/storage/origin.js";
 import { Error, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
@@ -131,6 +131,10 @@ export interface Evidence {
     executionMayFail(external: ExternalId): boolean;
     closeMayFail(external: ExternalId): boolean;
     independent(external: ExternalId): boolean;
+    // A function or interface without Send can enter from this operation.
+    supplies(external: ExternalId): boolean;
+    // The methods behind a class given as an interface.
+    methods(delivery: DeliveryId): IdList<InstanceKey>;
     // The function that a constant is. Null for any other constant.
     supplied(constant: ConstantId): InstanceId | ExternalId | null;
     duty(type: TypeId): Duty;
@@ -149,7 +153,9 @@ export interface Evidence {
     conceals(type: TypeId): boolean;
     // The cleanup methods that the release runs.
     hooks(type: TypeId): IdList<InstanceKey>;
+    excludesSuspension(type: TypeId): boolean;
     // The fields of a class. Other types have none.
+    noSource(type: TypeId, position: uint32): boolean;
     fieldCount(type: TypeId): uint32;
     field(type: TypeId, position: uint32): Field;
     // The type of what is inside of a list, a map or a set. Null for any other type.

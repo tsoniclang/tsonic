@@ -147,7 +147,7 @@ export class SelectField implements ImplicitlyCopyable {
         if (position !== null) {
             const access = around(context, rows, value);
             const type = types.argument(value.type, position);
-            const own = access.project(access.site, ownedPassing, false);
+            const own = access.project(access.site, types.fieldAccess(value.type, position), false);
             const at = new FieldAt(null, position, rows.places.field(written));
             return rows.expression(this.node, type, new Projection(base, at, null, own));
         }

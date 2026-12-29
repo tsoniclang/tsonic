@@ -3,11 +3,11 @@ import { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32, domainUInt64,
-    domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, Primitive, libraryBlock,
-    libraryUnsafeCell, libraryWord, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd, primTransfer, primSlide,
-    primFree, primEnclose, primOpen, primExclusive, primAccess, primInspect, primInit, primLoad, primStore, primExchange,
-    primCompareExchange, primFetchAdd, libraryAtomic, libraryTask, librarySequence, libraryAsyncSequence, libraryError, NumericDomain,
-    Library, ThreadCapability, TransferCapability, PlainCapability, plainStorage, sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
+    domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, librarySlice, Primitive, libraryBlock, libraryUnsafeCell,
+    libraryWord, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd, primTransfer, primSlide, primFree,
+    primEnclose, primOpen, primExclusive, primAccess, primInspect, primInit, primLoad, primStore, primExchange, primCompareExchange,
+    primFetchAdd, libraryTask, librarySequence, libraryAsyncSequence, libraryError, NumericDomain, Library, ThreadCapability,
+    TransferCapability, PlainCapability, plainStorage, sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
     readonly name: string;
@@ -45,6 +45,7 @@ const patternOperation = new Operation("is");
 const shapeOperation = new Operation("has");
 const unsafeOperation = new Operation("unsafe");
 const moveOperation = new Operation("move");
+const cloneOperation = new Operation("clone");
 const copyOperation = new Operation("copy");
 const replaceOperation = new Operation("replace");
 const character = new Operation("char");
@@ -63,6 +64,9 @@ const ownedAccess = new Qualifier("owned");
 const quotedAccess = new Qualifier("ast");
 const constructorBound = new Qualifier("typefn");
 const unsafeClaim = new Qualifier("Unsafe");
+const typeIdentity = new Operation("typeid");
+const nonNull = new Qualifier("NonNull");
+const mustNotSuspend = new Qualifier("MustNotSuspend");
 const threadAffinity = new Qualifier("ThreadBound");
 const onceCallable = new Qualifier("once");
 
@@ -96,9 +100,8 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isCharacter(): boolean { return this.operation(character); }
     isScalar(): boolean { return is<NumericDomain>(this.meaning); }
     isLibrary(): boolean { return is<Library>(this.meaning); }
-    isIndex(): boolean { return this.denotes(libraryIndex); }
     isPlain(): boolean { return is<PlainCapability>(this.meaning); }
-    isCapability(): boolean { return this.isPlain() || is<TransferCapability>(this.meaning) || is<ThreadCapability>(this.meaning); }
+    isCapability(): boolean { return this.isPlain() || this.isNonNull() || is<TransferCapability>(this.meaning) || is<ThreadCapability>(this.meaning); }
 
     arity(): uint32 {
         const meaning = this.meaning;
@@ -142,6 +145,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isShapeOperation(): boolean { return this.operation(shapeOperation); }
     isUnsafeOperation(): boolean { return this.operation(unsafeOperation); }
     isMoveOperation(): boolean { return this.operation(moveOperation); }
+    isCloneOperation(): boolean { return this.operation(cloneOperation); }
     isCopyOperation(): boolean { return this.operation(copyOperation); }
     isReplaceOperation(): boolean { return this.operation(replaceOperation); }
 
@@ -162,6 +166,9 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isQuotedAccess(): boolean { return this.qualifier(quotedAccess); }
     isConstructorBound(): boolean { return this.qualifier(constructorBound); }
     isUnsafeClaim(): boolean { return this.qualifier(unsafeClaim); }
+    isTypeIdentity(): boolean { return this.operation(typeIdentity); }
+    isNonNull(): boolean { return this.qualifier(nonNull); }
+    isMustNotSuspend(): boolean { return this.qualifier(mustNotSuspend); }
     isThreadBound(): boolean { return this.qualifier(threadAffinity); }
     isOnce(): boolean { return this.qualifier(onceCallable); }
 
@@ -220,6 +227,7 @@ export class CoreCatalog {
         this.declare(copyable, "lang:capabilities");
         this.declare(implicitlyCopyable, "lang:capabilities");
         this.declare(plainStorage, "lang:capabilities");
+        this.declare(cloneOperation, "lang:ownership");
         this.declare(copyOperation, "lang:ownership");
         this.declare(patternOperation, "lang:basics");
         this.declare(shapeOperation, "lang:comptime");
@@ -230,7 +238,6 @@ export class CoreCatalog {
         this.declare(moveOperation, "lang:ownership");
         this.declare(replaceOperation, "lang:storage");
         this.carriers();
-        this.declare(libraryIndex, "lang:sequences");
         this.declare(librarySlice, "lang:collections");
         this.declare(ownedAccess, "lang:ownership");
         this.declare(quotedAccess, "lang:ast");
@@ -238,7 +245,6 @@ export class CoreCatalog {
         this.declare(originContract, "lang:ownership");
         this.declare(unsafeOperation, "lang:unsafe");
         this.declare(unsafeClaim, "lang:unsafe");
-        this.declare(libraryAtomic, "lang:threads");
         this.declare(libraryTask, "lang:basics");
         this.declare(librarySequence, "lang:sequences");
         this.declare(libraryAsyncSequence, "lang:sequences");
@@ -246,6 +252,9 @@ export class CoreCatalog {
         this.declare(character, "lang:basics");
         this.declare(sendable, "lang:capabilities");
         this.declare(shareable, "lang:capabilities");
+        this.declare(typeIdentity, "lang:ast");
+        this.declare(nonNull, "lang:capabilities");
+        this.declare(mustNotSuspend, "lang:capabilities");
         this.declare(threadAffinity, "lang:capabilities");
         this.declare(onceCallable, "lang:ownership");
         this.markers();

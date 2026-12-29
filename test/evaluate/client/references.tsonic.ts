@@ -177,6 +177,7 @@ class BoundSites implements Sites {
     index(row: Bound, at: Origin): Locations { return new Locations(this.site, this.site); }
     shift(at: Origin): Locations { throw new Error("Unexpected shift"); }
     part(at: Origin, input: uint32): Locations { throw new Error("Unexpected slice"); }
+    typeArgument(at: Origin, input: uint32): Locations { throw new Error("Unexpected type argument"); }
     array(at: Origin): Span { throw new Error("Unexpected array"); }
     lacking(at: Origin): Finding { throw new Error("Unexpected built-in"); }
     refused(target: ExternalId, at: Origin, reports: mut<Reports>): boolean { throw new Error("Unexpected refusal"); }

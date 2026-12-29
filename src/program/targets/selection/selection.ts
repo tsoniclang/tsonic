@@ -5,7 +5,7 @@ import { Driver } from "../../rows/driver.js";
 import { Graph } from "../../../base/order/graph.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Id } from "../../../base/identity/id.js";
-import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import { LoanFlow, LoanScope } from "../../loans/flow.js";
@@ -17,13 +17,13 @@ import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import { Outside } from "../../types/outside.js";
 import { CapturePart, DeliveryPart, ImplementationPart, TypeContents } from "../../types/type-contents.js";
 import { TypeNames } from "../../types/public-names.js";
-import { type Demand, DemandIndex } from "../../rows/demand.js";
+import type { Demand, DemandIndex } from "../../rows/demand.js";
 import { Dispatch } from "./dispatch.js";
 import { SelectedEnds } from "./ends.js";
 import { Failures } from "./failures.js";
-import { Context, Discovery, SelectedKernels } from "./demand.js";
-import { Paths, type ProviderIssue } from "./cycles.js";
-import { ProviderPlan, type Providers } from "./providers.js";
+import { Context } from "./cycles.js";
+import { Discovery, SelectedKernels } from "./demand.js";
+
 
 export type { Entry } from "../../rows/boundary.js";
 export type { Demand, Subject, Source } from "../../rows/demand.js";
@@ -84,10 +84,10 @@ function selectedExternal(index: DemandIndex, id: ExternalId | null): ExternalId
     return id !== null && index.external(id) ? id : null;
 }
 
-function selectedDriver(roots: Driver, index: DemandIndex, bodies: BodyList): Driver {
+function selectedDriver(roots: Driver, index: DemandIndex, bodies: BodyList, executor: Reached): Driver {
     const start = roots.start;
     return new Driver(start !== null && index.body(bodies.instance(start)) ? start : null,
-        selectedExternal(index, roots.suspend), selectedExternal(index, roots.uncaught),
+        executor.any() ? roots.executor : null, selectedExternal(index, roots.uncaught),
         selectedExternal(index, roots.host), selectedExternal(index, roots.claim));
 }
 
@@ -107,33 +107,46 @@ export class Selection {
     readonly attributes: List<uint32>;
     private readonly obligations: Uint32Vector;
 
-    readonly providers: ProviderPlan;
+    readonly issue: SelectionIssue | null;
     readonly driver: Driver;
     private readonly executor: Reached;
 
-    constructor(program: Program, entries: owned<List<Entry>>, providers: Providers | null, paths: mut<Paths>) {
+    constructor(program: Program, entries: owned<List<Entry>>) {
         const bodies = new BodyList(program);
         const contents = new TypeContents(program);
         let kernels = new SelectedKernels();
         let attributes = createList<uint32>();
-        let plan = new ProviderPlan();
-        const context = new Context(program, bodies, contents, providers);
+        const context = new Context(program, bodies, contents);
         let demand = createList<Demand>();
-        let discovery = new Discovery(demand, context, paths, plan);
+        let discovery = new Discovery(demand, context);
         discovery.roots(context, entries);
         discovery.kernels(context, kernels);
+        let index: DemandIndex;
+        let outside: Outside;
+        let dispatch: Dispatch;
+        let executor: Reached;
+        // Keep the graph from the final round. Each additional round closes new job or launch requests.
+        while (true) {
+            index = discovery.selected(context, entries);
+            outside = new Outside(program, bodies, contents, index);
+            dispatch = new Dispatch(program, bodies, index);
+            const scope = new CallScope(bodies, contents, dispatch, outside, true);
+            const calls = new Invocations(program, scope, index, null);
+            executor = calls.executorDemand();
+            const first = discovery.jobs.count();
+            discovery.jobs.close(context, index, dispatch, executor);
+            if (discovery.admit(context, first)) continue;
+            if (!discovery.driver(context, entries, executor)) break;
+        }
         discovery.attributes(program, attributes);
-        this.providers = move(plan);
+        const reason = discovery.jobs.issue ?? discovery.requests.reason;
+        const source = discovery.requests.site;
+        this.issue = reason === null ? null : new SelectionIssue(source === null ? null : source.body, reason);
         this.attributes = move(attributes);
-        const index = new DemandIndex(program, bodies, entries, demand);
-        this.driver = selectedDriver(program.driverRoots, index, bodies);
         this.demand = move(demand);
         this.names = new TypeNames(program, entries);
-        const outside = new Outside(program, bodies, contents, index, this.providers.driven);
-        const dispatch = new Dispatch(program, bodies, index);
-        const scope = new CallScope(bodies, contents, dispatch, outside, true);
-        const calls = new Invocations(program, scope, index, this.providers, null);
-        this.executor = calls.executorDemand();
+        this.executor = move(executor);
+        this.driver = selectedDriver(program.driverRoots, index, bodies, this.executor);
         const ends = new SelectedEnds(program, bodies, contents, dispatch, outside);
         this.failures = new Failures(program, index, dispatch, outside, ends);
         this.ends = move(ends);
@@ -201,16 +214,7 @@ function entriesOf(program: Program, choices: List<Choice>): List<Entry> | Selec
 export function select(program: Program, choices: List<Choice>): Selection | SelectionIssue {
     const entries = entriesOf(program, choices);
     if (is<SelectionIssue>(entries)) return entries;
-    let paths = new Paths();
-    return new Selection(program, move(entries), null, paths);
-}
-
-export function selectWithProviders(program: Program, choices: List<Choice>, providers: Providers): Selection | SelectionIssue | ProviderIssue {
-    const entries = entriesOf(program, choices);
-    if (is<SelectionIssue>(entries)) return entries;
-    let paths = new Paths();
-    const result = new Selection(program, move(entries), providers, paths);
-    const issue = paths.issue(result.providers, rowCount(result.demand));
-    if (issue !== null) return move(issue);
-    return move(result);
+    const result = new Selection(program, move(entries));
+    const issue = result.issue;
+    return issue === null ? move(result) : issue;
 }

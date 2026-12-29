@@ -10,7 +10,7 @@ import { BuiltInTarget, elementUse, EvaluationTarget, RequirementTarget, SlotTar
 import { type Bound, through } from "../../core/operations/compute.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, storedType } from "../../core/storage/constant.js";
 import { type BodyForm, ordinaryForm } from "../../core/bodies/function.js";
-import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
+import { type BodyId, type DeliveryId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../core/storage/key.js";
 import { type Field, laidOut } from "../../core/storage/layout.js";
 import { type Origin, roleOmitted, roleReceiver, roleSuspension, roleTransfer } from "../../core/storage/origin.js";
 import { issueLINK10 } from "../../diagnostics/codes.js";
@@ -42,6 +42,7 @@ import { unknownName } from "../../typing/places/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
 import { Contents } from "../types/contents.js";
 import { formOf } from "../types/declarations.js";
+import { supplies } from "./targets.js";
 import type { Demand } from "./demand.js";
 import type { Externals } from "../rows/externals.js";
 import { fits, lastingKind, placingOf } from "../types/placement.js";
@@ -488,6 +489,9 @@ export class BodyEvidence implements Evidence {
     closeMayFail(external: ExternalId): boolean { return this.rules(external).effects.closeMayFail; }
     independent(external: ExternalId): boolean { return this.rules(external).effects.independent; }
 
+    supplies(external: ExternalId): boolean { return supplies(this.headers, this.demand, external); }
+    methods(delivery: DeliveryId): IdList<InstanceKey> { return this.demand.delivered(this.headers, delivery); }
+
     replaces(target: Target, input: uint32): boolean {
         if (is<MachineTarget>(target)) return input === 0 && is<ReplaceValue>(target.operation);
         if (is<BuiltInTarget>(target)) return false;
@@ -557,6 +561,16 @@ export class BodyEvidence implements Evidence {
 
     errorType(): TypeId { return this.demand.errorType(); }
     delayed(type: TypeId): boolean { return produces(this.headers.types().kind(type)); }
+    excludesSuspension(type: TypeId): boolean {
+        const types = this.headers.types();
+        const held = this.contents(type);
+        for (let i: uint32 = 0; i < held.count(); i += 1) {
+            const item = held.at(i);
+            if (types.kind(item).same(kindNominal) && types.bounds.excludesSuspension(types.nominalOwner(item))) return true;
+        }
+        return false;
+    }
+
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
     inside(type: TypeId): TypeId | null {
         const types = this.headers.types();
@@ -573,6 +587,7 @@ export class BodyEvidence implements Evidence {
         return types.kind(type).same(kindUnion) ? types.alternativeCount(type) : 0;
     }
     arm(type: TypeId, position: uint32): TypeId { return this.headers.types().alternative(type, position); }
+    noSource(type: TypeId, position: uint32): boolean { return this.demand.layouts.noSource(this.headers, type, position); }
     fieldCount(type: TypeId): uint32 { return this.demand.layouts.fieldCount(this.headers, type); }
     field(type: TypeId, position: uint32): Field { return this.demand.layouts.field(this.headers, type, position); }
 }

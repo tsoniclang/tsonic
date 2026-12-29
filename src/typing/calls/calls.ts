@@ -21,7 +21,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { ArrayType } from "../../syntax/nodes/type-syntax.js";
 import { scalarDomain } from "../../types/domains/domains.js";
 import type { TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
-import { type Collection, factory, zeros } from "../collections/arrays.js";
+import { type Collection, zeros } from "../collections/arrays.js";
 import type { SpreadList } from "../collections/spread.js";
 import type { TypedRows } from "../rows/body.js";
 import { FunctionValue, isFunction } from "../closures/callables.js";
@@ -33,7 +33,7 @@ import { Destination, term } from "../places/findings.js";
 import { LeftOut, leftOut, Overloads } from "../inference/overloads.js";
 import { usable, valueSite, callableCore, constructorArity, notMade } from "../collections/members.js";
 import { Pattern } from "../values/patterns.js";
-import { creates, type ResourceMember, ResourceUse } from "../resources/resources.js";
+import { type ResourceMember, ResourceUse } from "../resources/resources.js";
 import { type Receiver, requiredHeader } from "../inference/interfaces.js";
 import { Callee, classNamed, constructed, PartialCall, WrittenArguments, CallArguments, SuppliedReceiver,
     lastSpread, refuseSpread, wrongCount, sameQuotes, typeCount } from "../inputs/callee.js";
@@ -103,7 +103,7 @@ export class CheckedCall implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Construction = Overloads | DeclaredCall | OpenCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse;
+export type Construction = Overloads | DeclaredCall | OpenCall | PartialCall | DefaultObject | Collection | NewError;
 export type Selection = Overloads | FunctionValue | PartialCall | Collection | SpreadList | NewError | ResourceUse | DeclaredCall | OpenCall | ScalarCall | CharacterCall | CheckedCall
     | Explicit | Pattern;
 
@@ -341,16 +341,6 @@ export class Invocation implements ImplicitlyCopyable {
         return new FunctionValue(id, value.type);
     }
 
-    factory(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Collection | null {
-        const syntax = context.bindings.syntax();
-        const list = this.supplied === null ? null : this.supplied.of(this.call);
-        if (this.count() !== 1) {
-            reports.report(Finding.difference(issueCALL02, syntax.span(this.call), syntax.span(callee), 1, this.count()));
-            return null;
-        }
-        return factory(context, this.call, callee, list, reports);
-    }
-
     construct(context: mut<Context>, rows: TypedRows, data: Construct, reports: mut<Reports>): Construction | null {
         const syntax = context.bindings.syntax();
         const target = data.target.of(this.call);
@@ -358,12 +348,7 @@ export class Invocation implements ImplicitlyCopyable {
         const name = syntax.child(target, 0);
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
-        if (is<CoreDeclaration>(value) && value.isIndex()) {
-            reports.report(Finding.expectedName(issueCALL05, syntax.span(name), null, "Constructor", spelling(syntax, name)));
-            return null;
-        }
         if (is<CoreDeclaration>(value) && value.denotes(libraryError)) return this.error(context, target, reports);
-        if (is<CoreDeclaration>(value) && creates(value)) return this.resource(context, target, value, reports);
         const source = classNamed(context, value);
         if (source === null) {
             const related = valueSite(context, rows, value);
@@ -393,13 +378,6 @@ export class Invocation implements ImplicitlyCopyable {
         if (!constructorArity(syntax, target, 0, reports)) return null;
         if (!this.arity(syntax, target, 1, reports)) return null;
         return NewError.select(context);
-    }
-
-    private resource(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
-        const syntax = context.bindings.syntax();
-        if (!constructorArity(syntax, target, value.arity(), reports)) return null;
-        if (!this.arity(syntax, target, 1, reports)) return null;
-        return ResourceUse.construct(context, target, value, reports);
     }
 
     member(context: mut<Context>, rows: TypedRows, callee: NodeId, target: ResourceMember, reports: mut<Reports>): ResourceUse | null {

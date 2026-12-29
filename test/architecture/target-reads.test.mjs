@@ -76,6 +76,19 @@ test("a body supplies rows only to the checked operand reader", () => {
         + "function argument(rows, call, slot) { return rows; }"), /Body.rows/);
 });
 
+test("a writer can read the selected job target and cannot change it", () => {
+    const reader = `
+        import type { DemandIndex } from "@program/rows/demand";
+        import type { Call } from "@core/operations/call";
+        import type { OperationId } from "@core/operations/operation";
+        function selected(index: DemandIndex, id: OperationId, call: Call) {
+            return index.target(0, id, call);
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("index.target", "index.choose")), /DemandIndex.choose/);
+});
+
 test("the writer reads provider bounds, exact suppliers and closed placement without constructing compiler facts", () => {
     const reader = `
         import type { Program } from "@program/rows/program";
@@ -148,17 +161,9 @@ test("candidate providers may index bodies without writing rows or building slot
     assert.throws(() => check(reader + "return new SlotSpace(program, list); }"), /cannot construct SlotSpace/);
 });
 
-test("only a fresh local Providers can register operations, adapters and the checked driver", () => {
-    const reader = `
-        import { Providers } from "@program/targets/selection/providers";
-        export function add(input: Providers, body, id, source, external) {
-            let local = new Providers();
-    `;
-    check(reader + "local.operation(body, id, source); local.adapter(external, source); local.executor(source); }");
-    assert.throws(() => check(reader + "return local.driver; }"), /unlisted member Providers.driver/);
-    for (const line of ["input.executor(source);", "const method = local.executor;", "input.adapter(external, source);", "const alias = local; alias.operation(body, id, source);",
-        "local = input; local.adapter(external, source);", "const method = local.operation;"]) {
-        assert.throws(() => check(reader + line + "}"), /write through Providers/);
+test("a writer cannot register a second route to a driver or a provider", () => {
+    for (const name of ["providers", "executor", "wait", "failure"]) {
+        assert.throws(() => check(`import { Providers } from "@program/targets/selection/${name}";`));
     }
 });
 

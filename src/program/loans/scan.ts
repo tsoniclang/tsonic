@@ -379,7 +379,8 @@ export function scanLoans(program: Program, bodies: BodyList, known: LoanNodes, 
         if (selected !== null && !selected.body(number)) continue;
         const at = new LoanBody(program, bodies, known, number);
         for (let id = at.code.nextReached(0); id !== null; id = at.code.nextReached(id.position + 1)) {
-            const operation = at.body.row(id).operation;
+            const row = at.body.row(id).operation;
+            const operation = selected !== null && is<Call>(row) ? selected.call(number, id, row) : row;
             const first = rowCount(table.edges);
             scanOperation(table, at, operation, outside);
             checkResults(table, at, first, operation);

@@ -20,7 +20,6 @@ import type { Verified } from "../../../core/bodies/verified.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { kindAsyncSequence, kindCallable, kindTask, produces } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
-import type { ProviderPlan } from "./providers.js";
 import type { DemandIndex } from "../../rows/demand.js";
 import { BodyList } from "../../rows/body-list.js";
 import { Operands } from "../../rows/operands.js";
@@ -36,6 +35,13 @@ export class Reached {
     constructor(marks: owned<Uint32Vector>, nodes: Nodes) {
         this.marks = move(marks);
         this.nodes = nodes;
+    }
+
+    any(): boolean {
+        for (let i: uint32 = 0; i < this.marks.count(); i += 1) {
+            if (this.marks.at(i) !== 0) return true;
+        }
+        return false;
     }
 
     // Whether the body can come there, by the number of `BodyList`.
@@ -87,7 +93,7 @@ export class Invocations {
 
     private executor: Uint32Vector;
 
-    constructor(program: Program, scope: CallScope, selected: DemandIndex | null, providers: ProviderPlan | null, walks: Walks | null) {
+    constructor(program: Program, scope: CallScope, selected: DemandIndex | null, walks: Walks | null) {
         const nodes = scope.dispatch.nodes;
         const bodies: borrow<BodyList> = scope.bodies;
         this.nodes = nodes;
@@ -99,15 +105,6 @@ export class Invocations {
         this.unknowns(program, scope.outside);
         this.build(program, bodies, selected, walks);
         this.externals(program, new CallContents(program, scope.parts), selected, scope.callerDemand);
-        if (providers !== null) {
-            for (let i: uint32 = 0; i < providers.count(); i += 1) {
-                const use = providers.at(i);
-                const body = use.site.body;
-                const adapter = use.adapter;
-                if (adapter !== null) this.graph.connect(bodies.instance(use.source), nodes.external(adapter));
-                else if (body !== null) this.graph.connect(bodies.instance(use.source), body);
-            }
-        }
     }
 
     // Unknown foreign work is not by itself a request for an executor ABI.
@@ -141,6 +138,8 @@ export class Invocations {
                     if (walks === null && nativeWalks !== null) walks = nativeWalks(program, bodies, body);
                     if (!operation.item.waits && walks !== null && walks.at(operation.source.position) !== 0) this.graph.connect(this.nodes.native, body);
                     else this.unknown.replace(body, 1);
+                } else if (selected !== null && is<Call>(operation)) {
+                    this.call(program, rows, body, selected.call(body, id, operation));
                 } else this.operation(program, rows, body, operation);
                 if (is<ClosureBuild>(operation)) this.arrow(rows, operation);
                 this.read(program, operands, rows, body, operation);
@@ -339,8 +338,7 @@ export class Invocations {
             const node = this.nodes.external(id);
             const external = program.external(id);
             const driver = program.driverRoots;
-            if (external.rules.effects.needsExecutor || (driver.suspend !== null && driver.suspend.same(id))
-                || (driver.uncaught !== null && driver.uncaught.same(id))) this.executor.replace(node, 1);
+            if (external.rules.effects.needsExecutor || (driver.uncaught !== null && driver.uncaught.same(id))) this.executor.replace(node, 1);
             const signature = external.signature;
             if (contents.starts(signature.result)) this.starts.replace(node, 1);
             for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {

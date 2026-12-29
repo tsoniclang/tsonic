@@ -1,8 +1,9 @@
-import { libraryWord, primAllocate, primEnclose } from "../../names/declarations/standard.js";
+import { wordCall, wordInit } from "../resources/words.js";
+import { type Primitive, libraryWord, primInit, primCompareExchange, primAllocate, primEnclose } from "../../names/declarations/standard.js";
 import { Siblings } from "../../syntax/nodes/children.js";
 import { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
-import { issueBODY05, issueCALL06, issueSIG01, issueUNSAFE01 } from "../../diagnostics/codes.js";
+import { issueBODY05, issueCALL06, issueSIG01, issueSIG03, issueUNSAFE01 } from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -14,7 +15,9 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../..
 import { Arrow, Call, Construct, Member, Index } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { CallableHeader, FieldHeader } from "../../signatures/types/publication.js";
-import { Kind, kindNever, kindVoid } from "../../types/domains/domains.js";
+import { slotClone } from "../../syntax/tokens/operators.js";
+import { Scalar } from "../../types/domains/value.js";
+import { Kind, kindNominal, kindInterface, kindNever, kindUInt32, kindVoid } from "../../types/domains/domains.js";
 import type { TypedRows } from "../rows/body.js";
 import { Collection, Subscript } from "../collections/arrays.js";
 import { type Brackets, brackets } from "../collections/brackets.js";
@@ -27,10 +30,10 @@ import type { Context } from "../context/context.js";
 import { CharacterCall, ScalarCall } from "../values/conversions.js";
 import { NewError } from "../branches/errors.js";
 import { acknowledged, refused } from "../calls/externals.js";
-import { DefaultObject, type ExpressionId, Faulty, type TypedExpression, View } from "../rows/expressions.js";
+import { IdentityRead, DefaultObject, type ExpressionId, Faulty, type TypedExpression, View } from "../rows/expressions.js";
 import { Destination, faulty } from "../places/findings.js";
 import { refine } from "../places/places.js";
-import { present } from "../inputs/static.js";
+import { writtenType, present } from "../inputs/static.js";
 import { Explicit } from "../places/transfers.js";
 import { LeftOut, Overloads } from "../inference/overloads.js";
 import { Pattern } from "../values/patterns.js";
@@ -118,6 +121,51 @@ export class Calls {
         } else this.stack.results.append(rows.expression(invocation.node, selected.type, selected));
     }
 
+    private core(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, name: CoreDeclaration,
+        reports: mut<Reports>): boolean {
+        if (name.isTypeIdentity()) {
+            const syntax = context.bindings.syntax();
+            const head = invocation.callee(syntax);
+            const site = invocation.typeArgument(syntax);
+            const ok = invocation.primitiveArity(syntax, head, 0, 1, reports);
+            if (ok && site === null) reports.report(Finding.difference(issueSIG03, syntax.span(invocation.call), syntax.span(head), 1, 0));
+            if (invocation.acknowledged()) reports.report(refused(syntax, invocation.call, syntax.span(head)));
+            const subject = ok && site !== null ? writtenType(context, site, head, null, reports) : null;
+            const result = context.headers.types().existingPrimitive(kindUInt32);
+            if (subject === null) this.stack.results.append(faulty(context, rows, invocation.node));
+            else {
+                // A closed body may go straight to evaluation, without template relocation.
+                const key: IdentityRead | Scalar = context.headers.types().open(subject) ? new IdentityRead(subject) : Scalar.typeKey(subject.position);
+                this.stack.results.append(rows.expression(invocation.node, result, key));
+            }
+        }
+        else if (name.isUnsafeOperation()) this.acknowledge(context, rows, invocation, reports);
+        else if (name.isComptimeOperation() || name.isCodeOperation()) this.request(context, rows, invocation, name.isCodeOperation(), reports);
+        else {
+            const op = name.primitive();
+            if (op !== null && op.carrier.same(libraryWord) && (!op.same(primInit) || invocation.supplied !== null)) {
+                const use = this.word(context, invocation, op, reports);
+                this.arguments(context, rows, invocation, use, reports);
+            } else if (op !== null || name.isReplaceOperation()) {
+                this.primitive(context, rows, new FirstInput(invocation, null, op), reports);
+            } else return false;
+        }
+        return true;
+    }
+
+    private word(context: mut<Context>, invocation: Invocation, op: Primitive, reports: mut<Reports>): ResourceUse | null {
+        const syntax = context.bindings.syntax();
+        const head = invocation.callee(syntax);
+        const count: uint32 = op.same(primInit) ? 1 : op.same(primCompareExchange) ? 3 : 2;
+        if (!invocation.primitiveArity(syntax, head, op.count, count, reports)) return null;
+        const supplied = invocation.supplied;
+        if (supplied === null) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(invocation.call), syntax.span(head), count, 0));
+            return null;
+        }
+        return wordCall(context, supplied.of(invocation.call), head, op, reports);
+    }
+
     private invoke(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, data: Call,
         reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();
@@ -132,19 +180,7 @@ export class Calls {
                 this.stack.push(new Request(callee, null, invocation.checked,false));
                 return;
             }
-            if (is<CoreDeclaration>(name) && name.isUnsafeOperation()) {
-                this.acknowledge(context, rows, invocation, reports);
-                return;
-            }
-            if (is<CoreDeclaration>(name) && (name.isComptimeOperation() || name.isCodeOperation())) {
-                this.request(context, rows, invocation, name.isCodeOperation(), reports);
-                return;
-            }
-            const primitive = is<CoreDeclaration>(name) ? name.primitive() : null;
-            if ((primitive !== null && !primitive.carrier.same(libraryWord)) || (is<CoreDeclaration>(name) && name.isReplaceOperation())) {
-                this.primitive(context, rows, new FirstInput(invocation, null, primitive), reports);
-                return;
-            }
+            if (is<CoreDeclaration>(name) && this.core(context, rows, invocation, name, reports)) return;
             const selected = invocation.select(context, callee, reports);
             if (is<Explicit>(selected) && this.taken(context, rows, invocation, selected, reports)) return;
             this.arguments(context, rows, invocation, selected, reports);
@@ -154,10 +190,7 @@ export class Calls {
         const name = form.name.of(site);
         const root = ungroup(syntax, receiver);
         const binding = context.bindings.named(root) ? context.bindings.value(root) : null;
-        if (context.bindings.indexFactory(invocation.call) !== null) {
-            const selected = invocation.factory(context, callee, reports);
-            this.arguments(context, rows, invocation, selected, reports);
-        } else if (is<ClassValue>(binding)) {
+        if (is<ClassValue>(binding)) {
             const family = member(context, binding.owner, name, null, reports);
             if (family !== null && fixed(context, family)) {
                 reports.report(Finding.expected(issueBODY05, syntax.span(name), null, "Callable"));
@@ -227,7 +260,13 @@ export class Calls {
                     const first = invocation.argument(context.bindings, 0);
                     if (primitive !== null && primitive.same(primEnclose) && type !== null) {
                         this.input(context, invocation, 0, Destination.builtIn(type));
-                    } else this.stack.push(new Request(first, null, invocation.checked, false));
+                    } else {
+                        const goal = invocation.expected;
+                        const types = context.headers.types();
+                        const expected = primitive !== null && primitive.same(primInit) && goal !== null
+                            && types.kind(goal).same(new Kind(libraryWord)) ? types.argument(goal, 0) : null;
+                        this.stack.push(new Request(first, expected, invocation.checked, false));
+                    }
                     return;
                 }
             }
@@ -248,7 +287,7 @@ export class Calls {
         const first = primitive === null && is<View>(form) ? form.base : given;
         const type = rows.expressions.at(first).type;
         let element = task.type;
-        if (element === null && primitive !== null && !primitive.same(primEnclose)) {
+        if (element === null && primitive !== null && !primitive.same(primEnclose) && !primitive.same(primInit)) {
             const types = context.headers.types();
             if (!types.kind(type).same(new Kind(primitive.carrier))) {
                 const syntax = context.bindings.syntax();
@@ -258,11 +297,17 @@ export class Calls {
             }
             element = types.argument(type, 0);
         }
-        const use = primitive === null ? ResourceUse.replacing(element ?? type) : ResourceUse.carrier(context, primitive, element ?? type);
+        const use = primitive === null ? ResourceUse.replacing(element ?? type)
+            : primitive.same(primInit) ? wordInit(context, rows.expressions.at(first).node, type, reports)
+            : ResourceUse.carrier(context, primitive, element ?? type);
+        if (use === null) {
+            this.stack.results.append(faulty(context, rows, invocation.node));
+            return;
+        }
         const checks = this.stack.checks;
         this.stack.push(new Apply(invocation, use, checks));
         for (let remaining = invocation.count(); remaining > 1; remaining -= 1) {
-            this.input(context, invocation, remaining - 1, use.expected(context, remaining - 1));
+            this.input(context, invocation, remaining - 1, use.expected(remaining - 1));
         }
         this.stack.push(new Ready(first));
     }
@@ -366,6 +411,32 @@ export class Calls {
         this.arguments(context, rows, task.invocation, selected, reports);
     }
 
+    private duplicate(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method,
+        supplied: Receiver, reports: mut<Reports>): boolean {
+        if (!context.bindings.cloneReceiver(task.callee)) return false;
+        const receiver = supplied.id;
+        const value = rows.expressions.at(receiver);
+        const types = context.headers.types();
+        const kind = types.kind(value.type);
+        if (kind.same(kindNominal) || kind.same(kindInterface)) {
+            const owner = types.nominalOwner(value.type);
+            if (context.bindings.instanceMember(owner, task.name) !== null) return false;
+            const hook = context.bindings.operatorFamily(owner, slotClone);
+            if (hook !== null) {
+                const call = task.invocation.chosen(context, hook, supplied, null, reports);
+                this.arguments(context, rows, task.invocation, call, reports);
+                return true;
+            }
+        }
+        const call = task.invocation;
+        const copy = new Explicit(call.node, task.name, value.node, false);
+        const ok = call.primitiveArity(context.bindings.syntax(), task.name, 0, 0, reports);
+        if (call.acknowledged()) reports.report(refused(context.bindings.syntax(), call.call, context.bindings.syntax().span(task.name)));
+        const result = ok ? copy.select(context, rows, receiver, reports) : null;
+        this.stack.results.append(result === null ? faulty(context, rows, call.node) : result);
+        return true;
+    }
+
     method(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method,
         reports: mut<Reports>): void {
         const receiver = this.stack.results.pop();
@@ -405,6 +476,7 @@ export class Calls {
             this.arguments(context, rows, call, selected, reports);
             return;
         }
+        if (!faulted && !inside && this.duplicate(context, rows, task, supplied, reports)) return;
         const family = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
         if (inside || (family !== null && is<FieldHeader>(context.headers.at(family.first)))) {
             const field = selection.select(context, rows, receiver, reports);
@@ -475,7 +547,7 @@ export class Calls {
                 this.stack.push(new Request(node, known, invocation.checked,known === null));
             } else if (is<Collection>(target)) this.stack.push(new Request(node, target.input.type, invocation.checked,false));
             else if (is<DeclaredCall | OpenCall | FunctionValue | NewError | ResourceUse>(target)) {
-                const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(context, position)
+                const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(position)
                     : is<DeclaredCall | OpenCall>(target) ? invocation.place(context, target, position) : target.input(context, position);
                 this.input(context, invocation, position, input);
             } else if (is<Pattern>(target)) this.stack.push(new Request(node, null, invocation.checked,false));

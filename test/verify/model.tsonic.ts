@@ -1,10 +1,10 @@
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { Units } from "../../src/base/text/units.js";
-import { BuiltInTarget, type Target } from "../../src/core/operations/call.js";
+import { type Target } from "../../src/core/operations/call.js";
 import type { ConstantId } from "../../src/core/storage/constant.js";
 import { type BodyForm, ordinaryForm, sequenceForm, taskForm } from "../../src/core/bodies/function.js";
-import { type BodyId, type ExternalId, type InstanceId, InstanceKey } from "../../src/core/storage/key.js";
+import { type BodyId, type DeliveryId, type ExternalId, type InstanceId, InstanceKey } from "../../src/core/storage/key.js";
 import { Field, FieldDeclaration } from "../../src/core/storage/layout.js";
 import { Origin, roleClosing, roleReceiver, roleWritten } from "../../src/core/storage/origin.js";
 import { Slot, type SlotId } from "../../src/core/storage/slot.js";
@@ -196,13 +196,15 @@ export class Answers implements Evidence, SourceIndex {
     executionMayFail(external: ExternalId): boolean { return (external.position & 2) !== 0; }
     closeMayFail(external: ExternalId): boolean { return (external.position & 4) !== 0; }
     independent(external: ExternalId): boolean { return external.position < 10; }
+    supplies(external: ExternalId): boolean { return false; }
+    methods(delivery: DeliveryId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
     // The class of a ticket that is `kept` has to be finished, but the storage around it does not.
     obliged(type: TypeId): Span | null {
         const shape: borrow<Shape> = this.shape(type);
         return shape.duty.same(dutyFinish) || shape.trait === "kept" ? this.span(at(routines)) : null;
     }
-    stores(target: Target): boolean { return is<BuiltInTarget>(target) && target.operation.effect.stores; }
+    stores(target: Target): boolean { return false; }
     doubtful(_type: TypeId): boolean { return false; }
     errorType(): TypeId { return typeAt(0); }
     constantType(id: ConstantId): TypeId { return typeAt(0); }
@@ -210,6 +212,7 @@ export class Answers implements Evidence, SourceIndex {
     unreliable(type: TypeId): boolean { return this.delayed(type) || this.shape(type).trait === "unreliable" || this.conceals(type); }
     conceals(type: TypeId): boolean { return this.shape(type).trait === "conceals"; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
+    excludesSuspension(type: TypeId): boolean { return false; }
     duty(type: TypeId): Duty { return this.shape(type).duty; }
 
     element(type: TypeId): TypeId | null { return null; }
@@ -217,6 +220,7 @@ export class Answers implements Evidence, SourceIndex {
     partial(type: TypeId): boolean { return false; }
     armCount(type: TypeId): uint32 { return 0; }
     arm(type: TypeId, position: uint32): TypeId { return type; }
+    noSource(type: TypeId, position: uint32): boolean { return false; }
     fieldCount(type: TypeId): uint32 {
         const shape: borrow<Shape> = this.shape(type);
         return shape.array ? 0 : rowCount(shape.fields);

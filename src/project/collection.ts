@@ -39,12 +39,12 @@ export class Collection {
             for (let position: uint32 = 0; position < this.admitted.roots.count(); position += 1) {
                 this.discovery.begin(this.admitted.roots.at(position));
             }
-            for (let position: uint32 = 0; position < this.admitted.providers.count(); position += 1) {
-                this.discovery.provider(this.admitted.providers.at(position));
-            }
+        }
+        for (let position: uint32 = 0; position < this.admitted.drivers.count(); position += 1) {
+            this.discovery.include(this.admitted.drivers.at(position));
         }
         for (let position: uint32 = 0; position < this.admitted.described.count(); position += 1) {
-            this.discovery.describe(this.admitted.described.at(position));
+            this.discovery.include(this.admitted.described.at(position));
         }
         for (let position = this.ambients; position < rowCount(input.ambients); position += 1) {
             const row = rowAt(input.ambients, position);

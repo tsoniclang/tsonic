@@ -1,7 +1,7 @@
 import { Storage, Interior, Allocate, Capacity, Put, Read, Edit, Take,
     End, Transfer, Slide, Free, Enclose, Open, Exclusive, Access, Inspect,
     CharCode, Clear, Code8, Code16, FromCode, Insert, Len, ListAction, type ListActionKind, MachineTarget,
-    Part, PartToChange, Pop, Push, Remove, ReplaceValue, Reserve, Resize, ScalarUnit, SliceAction, Swap } from "../../core/operations/machine.js";
+    wordTarget, Part, PartToChange, Pop, Push, Remove, ReplaceValue, Reserve, Resize, ScalarUnit, SliceAction, Swap } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { BuiltInTarget, Call, type Target } from "../../core/operations/call.js";
 import { Bound, through as inclusive } from "../../core/operations/compute.js";
@@ -10,6 +10,8 @@ import { type Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Error, is, type mut } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
+import { PendingOrders } from "../../types/builtins/orders.js";
+import { kindWord } from "../../types/domains/domains.js";
 import { builtBlockAllocate, builtBlockCapacity, builtBlockPut, builtBlockRead, builtBlockEdit, builtBlockTake, builtBlockEnd,
     builtBlockTransfer, builtBlockSlide, builtBlockFree, builtCellEnclose, builtCellOpen, builtCellExclusive, builtCellAccess,
     builtCellInspect, type BuiltIn, builtAdd, builtClear, builtCount, builtExchange, builtPart, builtPartToChange, builtPop, builtRemove,
@@ -68,7 +70,7 @@ function carrierTarget(op: BuiltIn, type: TypeId): MachineTarget | null {
     return null;
 }
 
-function targetOf(call: ResourceCall): Target {
+function targetOf(frame: Frame, call: ResourceCall): Target {
     const op = call.operation;
     const direct = carrierTarget(op, call.type);
     if (direct !== null) return direct;
@@ -79,12 +81,17 @@ function targetOf(call: ResourceCall): Target {
     const last = call.input;
     const view = last === null ? null : last.view;
     if (op.replaces()) return new MachineTarget(new ReplaceValue(), call.type, view);
+    const orders = call.orders;
+    if (frame.targets.kind(call.type).same(kindWord)) {
+        if (is<PendingOrders>(orders)) return new BuiltInTarget(op, call.type, null, orders);
+        return wordTarget(op, call.type, orders);
+    }
     if (op.same(builtPart)) return new MachineTarget(new SliceAction(new Part()), call.type, null);
     if (op.same(builtPartToChange)) return new MachineTarget(new SliceAction(new PartToChange()), call.type, null);
     if (op.family.same(familyList)) {
         return new MachineTarget(new ListAction(listAction(op), null), call.type, null);
     }
-    return new BuiltInTarget(op, call.type, view, call.orders);
+    return new BuiltInTarget(op, call.type, view, null);
 }
 
 export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: mut<List<Taken | null>>): SlotId | null {
@@ -93,7 +100,7 @@ export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceC
     if (run === null) return null;
     const mode = call.operation.resultMode();
     const result = resultOfExpression(frame, row.type, mode);
-    const target = targetOf(call);
+    const target = targetOf(frame, call);
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
 }

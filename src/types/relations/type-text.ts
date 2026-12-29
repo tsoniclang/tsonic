@@ -134,7 +134,10 @@ export class TypeWriter<S extends TypeSource> {
             if (position !== 0) this.text(", ");
             this.text(source.types().fieldName(type, position));
             this.text(": ");
+            const access = source.types().fieldAccess(type, position);
+            if (!access.owned()) this.text(access.mutable() ? "mut<" : "borrow<");
             this.type(source, source.types().argument(type, position));
+            if (!access.owned()) this.text(">");
         }
         this.text(" }");
     }

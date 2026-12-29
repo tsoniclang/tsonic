@@ -3,8 +3,8 @@ import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platfo
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
-import { kindChar, kindArray, kindAbsence, kindBoolean, kindIndex, kindNever, kindNominal, kindRecord, kindString, kindUnion,
-    kindVariable, kindVoid } from "../domains/domains.js";
+import { kindChar, kindArray, kindAbsence, kindBoolean, kindNever, kindNominal, kindRecord, kindString, kindUnion, kindVariable,
+    kindVoid } from "../domains/domains.js";
 import { PlainCapability, plainStorage, type TransferCapability, copyable, implicitlyCopyable } from "../../names/declarations/standard.js";
 import { type TypeId, type TypeRow } from "../rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -73,7 +73,7 @@ export function offersCopy(types: Types, type: TypeId, requirement: CopyRequirem
         const offered = variable === null ? types.nominalCapability(type) : types.bounds.transferBound(variable.declaration, variable.position);
         return grantsTransfer(offered, requirement.grant);
     }
-    return kind.numeric() || kind.same(kindIndex) || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString)
+    return kind.numeric() || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString)
         || kind.same(kindAbsence) || kind.same(kindNever);
 }
 
@@ -116,6 +116,11 @@ function components(types: Types, type: TypeId, requirement: CopyRequirement | P
         const count: uint32 = array ? 1 : union ? types.alternativeCount(part) : types.argumentCount(part);
         if (!reports.admitWork(chargeRelation, count, site)) return false;
         for (let end = count; end > 0; end -= 1) {
+            if (kind.same(kindRecord)) {
+                const access = types.fieldAccess(part, end - 1);
+                if (access.mutable() || (!access.owned() && is<PlainCapability>(requirement))) return false;
+                if (!access.owned()) continue;
+            }
             const next = union ? types.alternative(part, end - 1) : types.argument(part, end - 1);
             pending.append(next);
         }

@@ -62,6 +62,21 @@ test("checked list calls, slice rights and whole replacement reach the writer", 
     assert.equal(api.machineSteps(accepted(text, null)), "ReplaceValue");
 });
 
+test("removing never checks bounds without delivering a result, including after substitution", () => {
+    for (const source of [
+        "(to:mut<int32[]>, from:mut<never[]>):void{to.push(from.remove(0));}",
+        "(from:mut<never[]>):never{from.remove(0);}",
+    ]) assert.equal(api.machineSteps(accepted("export function run" + source, null)), "Remove!");
+    accepted(`
+        function take<T>(items:mut<T[]>):T{return items.remove(0);}
+        export function run():string{
+            let items:never[]=[];
+            try { take<never>(items); }
+            catch(e){ return e.message; }
+        }`, null);
+    assert.equal(api.machineSteps(accepted("export function run(a:mut<never[]>):null{return a.pop();}", null)), "Pop");
+});
+
 const carriers = `
     import { Block, allocate as reserve, capacity, put, read, edit, take, end, transfer, slide, free, replace } from "lang:storage";
     import { UnsafeCell, enclose, exclusive, inspect, access, open } from "lang:cell";
@@ -120,6 +135,32 @@ test("evaluate overlap, transfer, end and cell replacement before opening", () =
         const ok=check();
         export function answer():boolean{return ok;}
     `, null);
+});
+
+test("a cell retains completion duties while raw insertion refuses them, also after substitution", () => {
+    const prefix = carriers + `
+        import {finish} from "lang:classes";
+        class Job { @finish done(this:owned<Job>):void{} }
+    `;
+    accepted(prefix + `
+        export function run():void{
+            const cell=enclose(new Job());
+            const job=open(move(cell));
+            move(job).done();
+        }
+    `, null);
+    for (const source of [
+        "export function run():void{const cell=enclose(new Job());}",
+        "export function run(b:mut<Block<Job>>):void{unsafe(()=>put(b,0,new Job()));}",
+        "function store<T>(b:mut<Block<T>>,v:owned<T>):void{unsafe(()=>put(b,0,move(v)));}" +
+            "export function run(b:mut<Block<Job>>):void{store<Job>(b,new Job());}",
+    ]) {
+        const result = check(prefix + source);
+        assert.equal(result.issue, null);
+        assert.equal(result.limit, null);
+        assert.equal(result.program, null, source);
+        assert.ok(result.diagnostics.some(d => d.code === "FINISH02"), source + JSON.stringify(result.diagnostics));
+    }
 });
 
 test("superseded member spellings are absent on lists", () => {

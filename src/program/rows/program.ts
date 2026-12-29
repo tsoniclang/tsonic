@@ -33,6 +33,8 @@ import { type Entry, type ExportedAlias, type External, type Module, type Module
 
 // The rows of a program while it is put together. All lists have the order of the sources.
 export class ProgramRows {
+    plainJob: InstanceId | null;
+    freshJob: InstanceId | null;
     // The 0.2 bootstrap requires a place in the receiver for a missing row.
     private readonly absent: null;
     modules: Table<ModuleKey, Module>;
@@ -52,8 +54,6 @@ export class ProgramRows {
     parts: Arena<CleanupPart>;
     inputs: Arena<Input>;
     entries: Arena<Entry>;
-    private runtime: Arena<Entry>;
-    private implementations: PairIndex;
     aliases: Arena<ExportedAlias>;
     pool: Pool;
     descriptions: Descriptions;
@@ -75,6 +75,8 @@ export class ProgramRows {
     private declarations: List<Origin | null>;
 
     constructor() {
+        this.plainJob = null;
+        this.freshJob = null;
         this.absent = null;
         this.modules = new Table<ModuleKey, Module>();
         this.instances = new Table<InstanceKey, Instance>();
@@ -93,8 +95,6 @@ export class ProgramRows {
         this.parts = new Arena<CleanupPart>();
         this.inputs = new Arena<Input>();
         this.entries = new Arena<Entry>();
-        this.runtime = new Arena<Entry>();
-        this.implementations = new PairIndex();
         this.aliases = new Arena<ExportedAlias>();
         this.pool = new Pool();
         this.descriptions = new Descriptions();
@@ -111,18 +111,6 @@ export class ProgramRows {
         this.names = createList<string>();
         this.declarations = createList<Origin | null>();
     }
-
-    // A re-export may name the same body more than once. The writer selects by instance.
-    setRuntime(this: mut<ProgramRows>, functions: owned<Arena<Entry>>): void {
-        for (let i: uint32 = 0; i < functions.count(); i += 1) {
-            this.implementations.insert(functions.at(new Id<Entry>(i)).instance.position, 0, i);
-        }
-        this.runtime = move(functions);
-    }
-
-    runtimeFunctions(): uint32 { return this.runtime.count(); }
-    runtimeFunction(position: uint32): Entry { return this.runtime.at(new Id<Entry>(position)); }
-    runtimeSource(id: InstanceId): boolean { return this.implementations.lookup(id.position, 0) !== null; }
 
     addLibraryRoot(this: mut<ProgramRows>, id: ModuleId): void { this.roots.insert(id.position, 0, 0); }
     libraryRoot(id: ModuleId): boolean { return this.roots.lookup(id.position, 0) !== null; }
@@ -290,24 +278,6 @@ export class Program {
     address(body: uint32, index: uint32): AddressDemand { return this.placements.address(body, index); }
 
     at<T>(run: Run<T>, position: uint32): Id<T> { return this.rows.pool.at(run, position); }
-    runtimeFunctions(): uint32 { return this.rows.runtimeFunctions(); }
-    runtimeFunction(position: uint32): Entry { return this.rows.runtimeFunction(position); }
-
-    // LLD 24 §2. A source instance carries its checked signature and effects.
-    // Distinct paths to the same checked export denote one function.
-    findRuntime(instance: string, module: string, exported: string): InstanceId | null {
-        let found: InstanceId | null = null;
-        for (let i: uint32 = 0; i < this.runtimeFunctions(); i += 1) {
-            const entry = this.runtimeFunction(i);
-            const owner = this.module(entry.root);
-            if (owner.packageInstance !== instance || owner.name !== module || entry.name !== exported) continue;
-            if (found !== null && !found.same(entry.instance)) return null;
-            found = entry.instance;
-        }
-        return found;
-    }
-
-    runtimeSource(id: InstanceId): boolean { return this.rows.runtimeSource(id); }
     entry(position: uint32): Entry { return this.rows.entries.at(new Id<Entry>(position)); }
     alias(position: uint32): ExportedAlias { return this.rows.aliases.at(new Id<ExportedAlias>(position)); }
     instance(id: Id<InstanceKey>): borrow<Instance, this> { return this.rows.instances.at(id); }

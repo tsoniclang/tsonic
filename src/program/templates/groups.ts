@@ -30,7 +30,6 @@ import type { Threads } from "../../verify/obligations/threads.js";
 import { verify } from "../../verify/checks/verify.js";
 import { checkWays, waysOf } from "../../verify/checks/ways.js";
 import type { Demand } from "../applications/demand.js";
-import { implementations } from "../projection/deliveries.js";
 import type { Facts, Group } from "../applications/pending.js";
 import { generic } from "../applications/translation.js";
 import { BodyEvidence } from "../applications/sites.js";
@@ -153,10 +152,10 @@ export class Groups {
             const key = demand.deliveries.at(id);
             const claim = demand.deliveries.claim(id);
             const holds = evidence.loanCount(key.concrete) !== 0;
-            const methods = implementations(demand.bindings, this.facts.headers, key, claim);
-            for (let slot: uint32 = 0; slot < rowCount(methods); slot += 1) {
+            const methods = demand.delivered(this.facts.headers, id);
+            for (let slot: uint32 = 0; slot < methods.count(); slot += 1) {
                 const seen = new Seen(demand.promises.signatureOfSlot(key.seen, slot), key.seen, new SlotTarget(slot));
-                const method = demand.required(rowAt(methods, slot));
+                const method = methods.at(slot);
                 convert(demands, evidence, method, seen, demand.span(claim));
                 if (holds) received(demands, evidence, method, demand.span(claim));
             }

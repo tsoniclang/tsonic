@@ -1,19 +1,16 @@
-import { atomicPayload } from "../../signatures/inputs/atomic.js";
-import { atomicValues, type OrderChoice } from "../../types/builtins/orders.js";
-import { orderDestination, orders } from "./orders.js";
+import { type OrderChoice } from "../../types/builtins/orders.js";
 import { IdList } from "../../base/identity/list.js";
-import { issueCAP04, issueRESOURCE01, issueSIG01, issuePATTERN04 } from "../../diagnostics/codes.js";
+import { issueCAP04, issueSIG01, issuePATTERN04 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import type { CoreDeclaration } from "../../names/declarations/core.js";
 import { type Primitive, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd, primTransfer, primSlide, primFree,
-    primEnclose, primOpen, primExclusive, primAccess, primInspect, libraryAtomic } from "../../names/declarations/standard.js";
+    primEnclose, primOpen, primExclusive, primAccess, primInspect } from "../../names/declarations/standard.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { Kind, kindAbsence, kindString, kindUInt8, kindUInt16, kindUInt32, kindVoid, libraryKind, kindSlice } from "../../types/domains/domains.js";
+import { Kind, kindAbsence, kindString, kindUInt8, kindUInt16, kindUInt32, kindVoid, kindSlice } from "../../types/domains/domains.js";
 import { builtBlockAllocate, builtBlockCapacity, builtBlockPut, builtBlockRead, builtBlockEdit, builtBlockTake, builtBlockEnd,
     builtBlockTransfer, builtBlockSlide, builtBlockFree, builtCellEnclose, builtCellOpen, builtCellExclusive, builtCellAccess,
-    builtCellInspect, type BuiltIn, builtAtomic, builtWordInit, builtResize, builtHalves, builtReplaceValue } from "../../types/builtins/operations.js";
+    builtCellInspect, type BuiltIn, builtWordInit, builtResize, builtHalves, builtReplaceValue } from "../../types/builtins/operations.js";
 import { explicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import { type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
@@ -27,12 +24,6 @@ import { writtenType } from "../inputs/static.js";
 import { Grant } from "../places/transfers.js";
 import { shown } from "../inference/interfaces.js";
 import { inside } from "../values/slices.js";
-
-function creation(value: CoreDeclaration): BuiltIn | null {
-    return value.denotes(libraryAtomic) ? builtAtomic : null;
-}
-
-export function creates(value: CoreDeclaration): boolean { return creation(value) !== null; }
 
 function applied(context: mut<Context>, kind: Kind, payload: TypeId): TypeId {
     let actuals = new IdList<TypeRow>();
@@ -57,7 +48,6 @@ function plainKind(shape: Shape): Kind | null {
     return shape.same(shapeText) ? kindString : null;
 }
 
-// The type that a shape stands for on the receiver.
 function formed(context: mut<Context>, shape: Shape, base: TypeId): TypeId {
     const plain = plainKind(shape);
     if (plain !== null) return context.headers.types().existingPrimitive(plain);
@@ -127,10 +117,6 @@ class Work implements ImplicitlyCopyable {
 function workOf(context: mut<Context>, form: Form, type: TypeId): Work {
     const first = form.input(0);
     const second = form.input(1);
-    if (atomicValues(form.operation) !== null) {
-        const value = Destination.value(context.headers.types().argument(type, 0), null);
-        return new Work(form.operation, new Expected(first === null ? null : value, second === null ? null : value, null));
-    }
     const one = first === null ? null : Destination.builtIn(formed(context, first, type));
     const two = second === null ? null : Destination.builtIn(formed(context, second, type));
     return new Work(form.operation, new Expected(one, two, null));
@@ -232,31 +218,14 @@ export class ResourceUse implements ImplicitlyCopyable {
         return new ResourceUse(new Work(builtReplaceValue, new Expected(input, input, null)), type, type, null, null);
     }
 
-    // `target` is the name with its one type argument.
-    static construct(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
-        const operation = creation(value);
-        if (operation === null) throw new Error("Expected a resource with a constructor");
-        const head = context.bindings.syntax().child(target, 0);
-        const argument = context.bindings.syntax().child(target, 1);
-        const inside = argumentAt(context, argument, head, reports);
-        if (inside === null) return null;
-        const syntax = context.bindings.syntax();
-        if (operation.same(builtAtomic) && !atomicPayload(context.bindings, context.headers.types(), inside)) {
-            const name = syntax.child(target, 0);
-            reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(name)));
-            return null;
-        }
-        const type = applied(context, libraryKind(value), inside);
-        return new ResourceUse(new Work(operation, new Expected(Destination.builtIn(inside), null, null)), type, type, null, null);
-    }
-
     static member(context: mut<Context>, rows: TypedRows, target: ResourceMember, reports: mut<Reports>): ResourceUse | null {
         const base = rows.expressions.at(target.receiver);
         const types = context.headers.types();
         const site = context.bindings.syntax().span(base.node);
         const operation = target.offer.form.operation;
         if (operation.same(builtResize)) {
-            const copies = supportsCopy(types, types.argument(base.type, 0), explicitCopy, reports, site);
+            const element = types.argument(base.type, 0);
+            const copies = supportsCopy(types, element, explicitCopy, reports, site);
             if (reports.stopped()) return null;
             if (!copies) {
                 reports.report(Finding.plain(issueCAP04, site, null));
@@ -269,12 +238,7 @@ export class ResourceUse implements ImplicitlyCopyable {
         return new ResourceUse(work, base.type, result, target.receiver, null);
     }
 
-    // The type that is expected of the argument at this node, before it is known.
-    expected(context: Context, position: uint32): Destination {
-        const values = this.staticOrders === null ? atomicValues(this.work.operation) : null;
-        if (values !== null && position >= values) return orderDestination(context);
-        return inputAt(this.work, position);
-    }
+    expected(position: uint32): Destination { return inputAt(this.work, position); }
 
     // An operation that changes its receiver needs it for itself.
     private admits(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, reports: mut<Reports>): boolean {
@@ -313,8 +277,7 @@ export class ResourceUse implements ImplicitlyCopyable {
             return null;
         }
         let sound = this.admits(context, rows, node, reports);
-        const values = this.staticOrders === null ? atomicValues(work.operation) : null;
-        const written = values ?? given.count();
+        const written = given.count();
         let inputs = new IdList<TypedExpression>();
         const receiver = this.receiver;
         if (receiver !== null) inputs.append(receiver);
@@ -328,11 +291,6 @@ export class ResourceUse implements ImplicitlyCopyable {
         const last = written === 0 ? null : new Arrival(inputAt(work, written - 1).type, view);
         let call = rows.resource(work.operation, this.type, inputs, last);
         call.orders = this.staticOrders;
-        if (values !== null) {
-            const choice = orders(context, rows, work.operation, given, reports);
-            if (choice === null) return null;
-            call.orders = choice;
-        }
         const result = rows.expression(node, this.result, call);
         // A function that can change a capture stays one.
         if (work.operation.replaces() && rows.changes(inputs.at(0))) rows.change(result);

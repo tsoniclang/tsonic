@@ -167,7 +167,8 @@ characters(true, {
   shorts:'export function a(c: char): uint16 {return c.code16;}',
   charWord:'export function a(): uint16 {return char("é").code16;}',
   narrowedCode:'export function a(): uint16 {return uint16(char("😀").code);}',
-  position:'class Position { code: uint32; constructor(c: char) { this.code = c.code; } } export function a(p: Position): uint32 {return p.code;}',
+  position:'class Position { c:char; constructor(c:char){this.c=c;} code():uint32|null{return this.c.code;} } export function a(p:Position):uint32|null{return p.code();}',
+  positionField:'class Position { code: uint32; constructor(c: char) { this.code = c.code; } } export function a(p: Position): uint32 {return p.code;}',
   generic:'function same<T>(n: owned<T>): T {return move(n);} export function a(): char {return same<char>(char("界"));}',
   alone:'export function a(): string {return ",";}',
   overload:'function show(c: char): int32 { return 1; } function show(t: string): int32 { return 2; } export function a():int32 {return show(",")+show(char(","));}',
@@ -186,6 +187,7 @@ characters(true, {
   evalByte:'function u(c:char):uint8{return c.code8;} function check():boolean {if(u(char("a"))!==97)throw new Error("range");try {const n=u(char("é"));}catch(e){return true;}throw new Error("not caught");} const ok=check(); export function a():boolean{return ok;}',
 });
 characters(false, {
+  retiredPositionProperty:'class Position {} export function a(p: Position): uint32 | null {return p.code;}',
   inferred:'export function a(): char {const c:char=",";return c;}',
   comparison:'export function a(c:char):boolean{return c===",";}',
   backwards:'export function a(c:char):boolean{return ","===c;}',
@@ -238,9 +240,20 @@ test("class thread claims use the imported declaration and check every legal app
     claim("function f<T extends Trust<S>>(x:T):void {}", "KIND01");
 });
 
+function checkTied(source, expected) {
+    const project = begin(source, ["lang:all"]);
+    api.nativeEnding(project, ".rs");
+    api.mapModule(project, "app", "./x.rs", "native", "m");
+    describe(api, project, { instance: "native", module: "m", native: "x.rs", content: "1", items: [
+        { id: "tied", name: "tied", text: "export declare function tied(): void;",
+            facts: { requires: "nothing", thread: "program", fails: false } }
+    ] });
+    check(project, expected);
+}
+
 test("trusted claims are independent and stop exactly the promised method proof", () => {
-    const checkClass = (source, expected) => check(begin(source + " export function run():void {}", ["lang:all"]), expected);
-    const read = '{ report(write: () => void): void { write(); } }';
+    const checkClass = (source, expected) => checkTied(`import { tied } from "./x.rs"; ${source} export function run():void {}`, expected);
+    const read = '{ report(): void { tied(); } }';
     const send = 'function need<T extends Send>(x:T):void {}';
     const share = 'function need<T extends Sync>(x:T):void {}';
     for (const c of ["Send", "Sync"]) {
@@ -269,15 +282,18 @@ test("the task type is exported and other names use ordinary lookup", () => {
 });
 
 test("each conditional promise requires all of its own arguments, including nested and method demands", () => {
-    const source = `class Local { f:() => void; constructor(x:owned<() => void>) { this.f=move(x); } }
+    const source = `import { tied } from "./x.rs";
+        class Local { f:() => void; constructor(x:owned<() => void>) { this.f=move(x); } }
         class SendOnly implements Unsafe<Send> { state:Local; constructor(x:owned<Local>) { this.state=move(x); } }
         class ReadOnly implements Unsafe<Sync> { state:Local; constructor(x:owned<Local>) { this.state=move(x); } }
-        class Tied { call(f:() => void):void { f(); } }
+        class Tied { call(f:() => void):void { f(); tied(); } }
         class Box<K,V> implements Unsafe<Send, Send<K>, Sync<V>>, Unsafe<Sync, Sync<K>> {}
         class Wrap<T> implements Unsafe<Send, Send<T>> {}
         function send<T extends Send>(x:T):void {}
         function share<T extends Sync>(x:T):void {}`;
-    const probe = (body, expected) => check(begin(source + body, ["lang:all"]), expected);
+    function probe(body, expected) {
+        checkTied(source + body, expected);
+    }
     probe("export function local(x:Box<Local, Local>):void {}");
     probe("export function run(x:Box<SendOnly, ReadOnly>):void { send(x); }");
     probe("export function run(x:Box<ReadOnly, Local>):void { share(x); }");

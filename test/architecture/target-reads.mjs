@@ -36,12 +36,12 @@ allow("platform/text", `unitWidth width16 usesUtf16 length16 width8 hasScalar So
 allow("syntax/tokens/characters", `decimal identifierStart identifierPart`);
 allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domainInt32 domainInt64 domainInt128 domainUInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt128
     domainFloat16 domainBFloat16 domainFloat32 domainFloat64 numericTypes domainAt Library libraryArray libraryList
-    librarySlice libraryIndex libraryAtomic libraryTask
+    librarySlice libraryTask
     librarySequence libraryAsyncSequence libraryError
     standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
     shareable TransferCapability copyable implicitlyCopyable`);
 allow("types/domains/domains", `Kind kindChar kindInt8 kindInt16 kindInt32 kindInt64 kindInt128 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindUInt128 kindFloat16 kindBFloat16
-    kindFloat32 kindFloat64 kindArray kindList kindSlice kindIndex kindAtomic
+    kindFloat32 kindFloat64 kindArray kindList kindSlice
     kindTask kindSequence kindAsyncSequence kindError
     kindBoolean kindString kindNever kindAbsence kindVoid kindStaticValue kindCallable
     kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements grows steps
@@ -56,7 +56,7 @@ allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange
     CompareSubject orderOf Fault ArithmeticPolicy PlainSubject Relation`);
 allow("types/domains/value", `Scalar zeroBits truth`);
 allow("types/builtins/orders", "AtomicOrders MemoryOrder Order relaxed acquire release acquireRelease sequential");
-allow("types/builtins/operations", `Family Inputs familyList familyText familyPlace builtAtomic builtErrorText
+allow("types/builtins/operations", `Family Inputs familyList familyText familyPlace builtErrorText
     builtLoad builtStore builtAtomicExchange builtFetchAdd builtCompareExchange builtCount builtAdd builtInsert
     builtPop builtRemove builtExchange builtClear builtReserve builtResize builtPart
     builtPartToChange builtHalves builtHalvesToChange
@@ -197,13 +197,8 @@ allow("program/loans/flow", "LoanFlow");
 allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");
 allow("program/loans/table", "LentPlace LoanEdge");
-allow("program/targets/selection/providers", "Providers ProviderPlan ProviderUse");
 allow("program/targets/selection/failures", "Failures");
-allow("program/targets/selection/failure", "FailurePlan failurePlan");
-allow("program/targets/selection/wait", "BrokerNames BrokerPlan brokerPlan EventPlan offerPlan");
-allow("program/targets/selection/executor", "ExecutorNames ExecutorPlan executorPlan");
-allow("program/targets/selection/cycles", "ProviderIssue");
-allow("program/targets/selection/selection", "select selectWithProviders Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
+allow("program/targets/selection/selection", "select Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
 allow("program/targets/selection/storage", "storage StorageUses StorageNeeds");
 allow("program/rows/demand", "DemandIndex");
 allow("program/targets/callers", "startsTask uses Reached Callers");
@@ -225,7 +220,7 @@ export function targetSources() {
     return [...modules.keys()].map(path => path + ".ts").filter(path => existsSync(resolve(shared, path)));
 }
 
-const constructible = words("Suppliers PackedProjection ById ByName BodyList Providers Supply Refusal SourceSite SlotAccess Releasing LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
+const constructible = words("Suppliers PackedProjection ById ByName BodyList Supply Refusal SourceSite SlotAccess Releasing LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
 const fieldTypes = new Map([
@@ -237,15 +232,13 @@ const fieldTypes = new Map([
 
 const fields = new Map([
     ["Failures", words("body value requirement operation")],
-    ["Providers", words("operation adapter executor")],
-    ["ProviderPlan", words("count at get")],
     ["Chain", words("count at otherwise")],
     ["Nesting", words("at via spares")],
     ["Stays", words("body inside holders outline")],
     ["TypeContents", words(`first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`)],
-    ["DemandIndex", words("body entry external constant delivery release")],
+    ["DemandIndex", words("body entry external constant delivery release target")],
     ["ThreadPromise", words("count parameter capability")],
-    ["Program", words(`main driverRoots packed addressCount address at entry runtimeFunctions runtimeFunction runtimeSource alias attributes kernels aliases site position name types modules module instances instance closure closures entries
+    ["Program", words(`main driverRoots packed addressCount address at entry alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies threadPromise sendable shareable callableOnce threadQualified threadBound`)],
     ["Verified", words(`body at block start route action release remaining replacement flag change exit proof closing waiting support
@@ -452,11 +445,6 @@ function constructedHere(checker, expr, name, declaration) {
         !(ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Readonly) && freshLocal(checker, expr, name);
 }
 
-function registration(checker, node, expr, name, key) {
-    return name === "Providers" && (key === "operation" || key === "adapter" || key === "executor") &&
-        ts.isCallExpression(node.parent) && node.parent.expression === node && freshLocal(checker, expr, name);
-}
-
 // Part 9 passes Body.rows directly to the two published operand readers.
 // Resolve the actual declaration so a writer cannot substitute a same-named function.
 function operandRows(checker, node) {
@@ -482,7 +470,7 @@ function checkMember(checker, node, expr, key, fail) {
             fail(node, "private member " + label);
         } else if (!permitted && !declared) fail(node, "unknown member " + label);
         else if (declared && ts.isMethodDeclaration(declared) && declared.parameters.some(p =>
-            p.name.getText() === "this" && p.type?.getText().startsWith("mut<")) && !registration(checker, node, expr, name, key)) {
+            p.name.getText() === "this" && p.type?.getText().startsWith("mut<"))) {
             fail(node, "write through " + label);
         }
     }

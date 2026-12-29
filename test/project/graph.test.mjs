@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { addSchema } from "./graph-schema.mjs";
 import { test } from "node:test";
 import * as api from "@tsonic/host";
 
@@ -9,14 +9,7 @@ function check(text, { ambient = false, broken = false, missing = false } = {}) 
     api.limitAnalysis(project, 128, 10000000, 1000);
     api.limitEvaluation(project, 1000000, 128, 8000000);
     const add = (owner, name, source) => api.addModule(project, owner, name, Buffer.from(source));
-    for (const file of ["ast", "ast/types", "ast/functions", "ast/expressions"]) {
-        const source = new URL(`../../../libs/common/src/${file}.ts`, import.meta.url);
-        let body = readFileSync(source, "utf8").replaceAll("./ast/", "./model/");
-        if (broken) body = body.replace("readonly hidden: boolean", "hidden: boolean");
-        add("reader", file.replace("ast", "model") + ".ts", body);
-    }
-    add("reader", "expose.ts", 'export * from "./model";');
-    api.mapModule(project, "app", "foreign", "reader", "expose.ts");
+    addSchema(api, project, broken);
     if (ambient) {
         api.beginAutoImports(project, "app", "config.json", 0, 50);
         api.useAmbient(project, "app", "lang:defaults", "config.json", 0, 12);

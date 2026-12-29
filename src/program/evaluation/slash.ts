@@ -6,7 +6,6 @@ import { TextIndex } from "../../base/text/text-index.js";
 import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import { issueLINK07, issueREG01, issueREG02 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
-import type { Reports } from "../../diagnostics/reports.js";
 import type { Machine } from "../../evaluate/state/machine.js";
 import { Produced } from "../../evaluate/state/outcome.js";
 import { ObjectMark, type ObjectId, TextValue, type Value } from "../../evaluate/state/value.js";
@@ -59,8 +58,7 @@ function problem(machine: Machine, types: Types, type: TypeId, object: ObjectId,
     return Finding.unavailable(flag ? issueREG02 : issueREG01, at, written, reason.text);
 }
 
-export function projectSlash(bindings: Bindings, site: NodeId, machine: Machine, types: Types, result: Produced,
-    reports: mut<Reports>): Produced | null {
+export function projectSlash(bindings: Bindings, site: NodeId, machine: Machine, types: Types, result: Produced): Produced | Finding {
     const data = bindings.syntax().production(site);
     if (!is<SlashLiteral>(data)) return result;
     const arm = result.value.arm;
@@ -74,17 +72,13 @@ export function projectSlash(bindings: Bindings, site: NodeId, machine: Machine,
         const detail = machine.memory.read(record, error).value;
         if (is<Id<ObjectMark>>(detail)) {
             const finding = problem(machine, types, type, detail, data);
-            if (finding !== null) {
-                reports.report(move(finding));
-                return null;
-            }
+            if (finding !== null) return move(finding);
         }
     }
     const binding = bindings.slash(site);
     if (binding === null) throw new Error("Missing checked slash factory");
     const name = bindings.syntax().span(bindings.nameNode(binding.declaration));
-    reports.report(Finding.unavailable(issueLINK07, name, "slash", "Return a reason and an offset on a character boundary in the selected spelling."));
-    return null;
+    return Finding.unavailable(issueLINK07, name, "slash", "Return a reason and an offset on a character boundary in the selected spelling.");
 }
 
 // Within a module the binding is unique and its result type is closed.

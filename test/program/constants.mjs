@@ -103,7 +103,7 @@ function constantFailureTests(check, accepted) {
 function constantEvaluationTests(client, check, accepted) {
     test("a list evaluated only at compile time publishes its element layout once without its helper", () => {
         const program = accepted(check({ "entry.ts": `
-            class Item implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } }
+            class Item implements Copy { n: int32; constructor(n: int32) { this.n = n; } }
             const row: Item[] = [new Item(1), new Item(3)];
             function sum(): int32 { return row[0].n + row[1].n; }
             const result = sum();
@@ -234,7 +234,7 @@ function constantTemplateTests(client, check, accepted) {
 }
 
 function constantCallbackTests(check, accepted) {
-    test("the template counts failure and thread dependence only for the adjacent callback", () => {
+    test("calling an input beside a constant can fail without tying the template to a thread", () => {
         function failure(call) {
             return check({ "entry.ts": `
                 class Item { @finish finish(this: owned<Item>): void {} }
@@ -250,7 +250,7 @@ function constantCallbackTests(check, accepted) {
         function thread(call) {
             return check({ "entry.ts": `
                 class Box { m<T>(k: () => void): int32 { const n = comptime(3); ${call} return n; } }
-                function send<T extends Sendable>(value: T): void {}
+                function send<T extends Send>(value: T): void {}
                 function demand(box: Box): void { send(box); }
                 export function run(): void {}
             ` });
@@ -258,7 +258,7 @@ function constantCallbackTests(check, accepted) {
         accepted(failure(""));
         accepted(thread(""));
         assert.deepEqual(failure("k();").diagnostics.map(d => d.code), ["FINISH02"]);
-        assert.deepEqual(thread("k();").diagnostics.map(d => d.code), ["SEND01"]);
+        accepted(thread("k();"));
     });
 }
 

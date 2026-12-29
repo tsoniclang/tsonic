@@ -5,8 +5,8 @@ import type { Declaration } from "../../../src/names/declarations/declaration.js
 import { domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,
     type NumericDomain } from "../../../src/names/declarations/standard.js";
 import { ArmPart, ClassForm, ClassLayout, Cleanup, ElementsPart, Field, FieldDeclaration, FieldPart, PayloadPart } from "../../../src/core/storage/layout.js";
-import { Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindArray, kindInterface, kindList, kindNominal, kindSequence,
-    kindString, kindTask, kindVoid } from "../../../src/types/domains/domains.js";
+import { Kind, kindAbsence, kindWord, kindBoolean, kindError, kindArray, kindInterface, kindList, kindNominal, kindSequence, kindString,
+    kindTask, kindVoid } from "../../../src/types/domains/domains.js";
 import { leafOrigin, mutableMode, Provider, readMode, ResultBinding, type ResultBindingId } from "../../../src/types/rows/origins.js";
 import type { LoanStep } from "../../../src/types/domains/steps.js";
 import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
@@ -65,7 +65,7 @@ function resource(builder: mut<Builder>, kind: Kind, payload: uint32): uint32 {
     return builder.types.library(kind, actuals).position;
 }
 
-export function atomic(builder: mut<Builder>, payload: uint32): uint32 { return resource(builder, kindAtomic, payload); }
+export function word(builder: mut<Builder>, payload: uint32): uint32 { return resource(builder, kindWord, payload); }
 export function task(builder: mut<Builder>, payload: uint32): uint32 { return resource(builder, kindTask, payload); }
 export function sequence(builder: mut<Builder>, payload: uint32): uint32 { return resource(builder, kindSequence, payload); }
 export function failure(builder: mut<Builder>): uint32 { return builder.types.library(kindError, new IdList<TypeRow>()).position; }
@@ -91,13 +91,6 @@ export function declared(builder: mut<Builder>, kind: Kind): TypeId {
     builder.declarations += 1;
     const none = new IdList<TypeRow>();
     return builder.types.nominal(declaration, none, kind);
-}
-
-export function index(builder: mut<Builder>, length: uint32): uint32 {
-    const size = builder.types.constant(Scalar.number(domainUInt32, new NumericBits(0, 0, 0, length)));
-    let actuals = new IdList<TypeRow>();
-    actuals.append(size);
-    return builder.types.library(kindIndex, actuals).position;
 }
 
 export function view(builder: mut<Builder>): uint32 { return declared(builder, kindInterface).position; }

@@ -25,7 +25,7 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 | signatures/inputs/atomic | Which types an atomic word can hold | Orders |
 | instances/orders | The orders of an action after substitution, against the matrix | The matrix |
 | program/search/group-tokens | That a fresh group token is lent only to a launch in its own body (section 6) | The loans of a job |
-| program/targets/suppliers | The function values that can become a job, followed to their origin (section 6) | Launching |
+| program/targets/suppliers | Expose the selected supplies of job inputs from the part 24 graph (section 6) | Launching |
 | program/templates/bonds | Demands from definitions, templates, type arguments and transferred functions. Supply the solver with the exact arrow and capture position proved by search | What a body does |
 | program/targets/reliances | The methods that a type with a capability relies on, for the type arguments that need one | What a method does |
 
@@ -68,6 +68,8 @@ The checker projects the following questions from the selected bodies, types and
 | `settles(type)` | a task of this type can end with a value |
 | `mayFail(external)`, `executionMayFail(external)`, `closeMayFail(external)`, `independent(external)` | Entry, later execution, close and independence from the contract. Unknown applicable failure remains possible. |
 | `keeps(target, input)`, `replaces(target, input)` | from the contract or the built-in, for either end of the call |
+| `supplies(external)` | whether the operation can supply a function or an interface without `Send`, including callback inputs and writes under `6 |
+| `methods(delivery)` | the methods of this class for the interface it is given as, once the class is known |
 | `supplied(constant)` | the body or the external operation of a function constant |
 | `unreliable(type)` | a type-level possible failure from a task, sequence, function, interface value or fallible external cleanup |
 | `doubtful(type)` | the release depends on an unresolved type |

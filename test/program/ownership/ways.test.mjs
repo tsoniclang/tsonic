@@ -237,8 +237,8 @@ test("a call before replacing its callable input keeps the first supplier", () =
     const program = compile(`
         function second(): void {}
         function first(): void { throw new Error("first"); }
-        import { ImplicitlyCopyable } from "lang:capabilities";
-        function through<T extends ImplicitlyCopyable>(f: owned<() => void>, x: owned<T>): void {
+        import { Copy } from "lang:capabilities";
+        function through<T extends Copy>(f: owned<() => void>, x: owned<T>): void {
             f();
             f = second;
             f();
@@ -262,7 +262,7 @@ class Walk {
     values: borrow<int32[], values>;
     i: uint32;
     constructor(values: int32[]) { this.values = values; this.i = 0; }
-    [operators.next](this: mut<Walk>): borrow<int32 | null, this.values> {
+    [operators.next](this: mut<Walk>): borrow<int32 | null, values> {
         if (this.i === this.values.len()) return null;
         const position = this.i;
         this.i += 1;
@@ -341,9 +341,9 @@ test("a device result and a closed argument select layouts without selecting hos
             export function idle(): void {}` },
         { instance: "app", module: "edge", logical: "edge.ts", named, text: `
             export declare function each(f: (i: uint32) => void): void;
-            import { ImplicitlyCopyable } from "lang:capabilities";
-            export declare class Cells implements ImplicitlyCopyable {}
-            export declare class Tag implements ImplicitlyCopyable {}
+            import { Copy } from "lang:capabilities";
+            export declare class Cells implements Copy {}
+            export declare class Tag implements Copy {}
             export declare function cells(): Cells;
             export declare function bind<T>(): void;` },
     ];
@@ -528,9 +528,9 @@ function implementedDevice({ method = "chosen", place = true, signature = "self:
             import { each } from "./edge";
             export function run(): void { ${use ? "each(x => { " + call + " });" : ""} }` },
         { instance: "app", module: "edge", logical: "edge.ts", named, text: `
-            import { choose as chosen } from "./helper"; import { ImplicitlyCopyable } from "lang:capabilities";
+            import { choose as chosen } from "./helper"; import { Copy } from "lang:capabilities";
             export declare function each(f: (x: Lane) => void): void;
-            export declare class Lane implements ImplicitlyCopyable {
+            export declare class Lane implements Copy {
                 readonly index: uint32;
                 pick<T extends uint32 | int32>(value: T${callback ? ", combine: (a: T, b: T) => T" : ""}): T;
             }
@@ -580,6 +580,6 @@ test("a device body needs a matching definition even on an unused method", () =>
 test("a method body preserves the barrier at the caller and checks the implementation", () => {
     const divergent = implementedDevice({ role: "barrier", call: "if (x.index !== 0) { const n = x.pick<uint32>(1); }" });
     assert.ok(divergent.diagnostics.some(d => d.code === "KERNEL04" && d.site.path === "entry.ts"), JSON.stringify(divergent.diagnostics));
-    const bad = implementedDevice({ body: "let data: uint32[] = []; data.add(1); return value;" });
+    const bad = implementedDevice({ body: "let data: uint32[] = []; data.push(1); return value;" });
     assert.ok(bad.diagnostics.some(d => d.code === "KERNEL02" && d.site.path === "helper.ts"), JSON.stringify(bad.diagnostics));
 });

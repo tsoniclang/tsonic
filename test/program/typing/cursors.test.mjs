@@ -46,7 +46,7 @@ class Walk {
     values: borrow<int32[], values>;
     i: uint32;
     constructor(values: int32[]) { this.values = values; this.i = 0; }
-    [operators.next](this: mut<Walk>): borrow<int32 | null, this.values> {
+    [operators.next](this: mut<Walk>): borrow<int32 | null, values> {
         if (this.i === this.values.len()) return null;
         const position = this.i;
         this.i += 1;
@@ -149,10 +149,19 @@ function refused(name, code, marked) {
     });
 }
 
+refused("an input and a receiver loan field cannot supply the same source name", "ORIGIN01", `
+class View {
+    values: borrow<int32[], values>;
+    constructor(values: int32[]) { this.values = values; }
+    get(this: View, values: int32[]): borrow<int32[], ~values~> { return this.values; }
+}
+export function use(): void {}
+`);
+
 accepted("successive loans survive replacement of the cursor field between advances",
     collection.replace("values: borrow<int32[], values>;", "state: State;")
         .replace("this.values = values", "this.state = new State(values)")
-        .replace("this.values>", "this.state>")
+        .replace("values>", "state>")
         .replaceAll("this.values", "this.state.values")
         .replace("this.i += 1;", "this.i += 1; this.state = new State(this.state.values);") + `
     class State {
@@ -181,7 +190,7 @@ accepted("the final empty result terminates without another body", collection + 
     const answer: int32 = comptime(sum());
     export function run(): int32 { return answer; }`);
 accepted("an owned item can move out of the round", collection
-    .replace("borrow<int32 | null, this.values>", "Token | null")
+    .replace("borrow<int32 | null, values>", "Token | null")
     .replace("return this.values[position];", "return new Token(this.values[position]);") + `
     class Token { n: int32; constructor(n: int32) { this.n = n; } }
     export function run(source: Bag): Token {
@@ -199,7 +208,7 @@ refused("a stored loan cannot be replaced by scratch", "ORIGIN02", collection
     .replace("return this.values[position];", "return ~this.scratch~;") + "export function run(): void {}");
 refused("next cannot lend the cursor itself", "OP02", collection
     .replace("operators.next", "operators.~next~")
-    .replace("null, this.values", "null, this") + "export function run(): void {}");
+    .replace("null, values", "null, this") + "export function run(): void {}");
 refused("a missing next method cannot start a traversal", "LOOP03", total
     .replace("[operators.next]", "advance").replace("of items", "of ~items~"));
 refused("a cursor cannot hold a caller loan over a wait", "SUSPEND03", collection + `

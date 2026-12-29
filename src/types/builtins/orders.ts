@@ -55,14 +55,6 @@ export class PendingOrders implements ImplicitlyCopyable {
 
 export type OrderChoice = AtomicOrders | PendingOrders;
 
-// The number of written runtime operands before a compile-time order, excluding the receiver.
-export function atomicValues(operation: BuiltIn): uint32 | null {
-    if (operation.same(builtLoad)) return 0;
-    if (operation.same(builtCompareExchange)) return 2;
-    if (operation.same(builtStore) || operation.same(builtAtomicExchange) || operation.same(builtFetchAdd)) return 1;
-    return null;
-}
-
 export function permitsLoad(order: Order): boolean {
     return order.same(relaxed) || order.same(acquire) || order.same(sequential);
 }
@@ -77,13 +69,8 @@ function permits(operation: BuiltIn, failure: boolean, order: Order): boolean {
     if (failure) return operation.same(builtCompareExchange) && permitsLoad(order);
     if (operation.same(builtLoad)) return permitsLoad(order);
     if (operation.same(builtStore)) return permitsStore(order);
-    return atomicValues(operation) !== null && permitsUpdate(order);
-}
-
-export function mismatch(success: MemoryOrder): MemoryOrder {
-    if (success.same(release)) return relaxed;
-    if (success.same(acquireRelease)) return acquire;
-    return success;
+    return (operation.same(builtAtomicExchange) || operation.same(builtFetchAdd) || operation.same(builtCompareExchange))
+        && permitsUpdate(order);
 }
 
 export class OrderMismatch implements ImplicitlyCopyable {
@@ -112,21 +99,19 @@ function refused(operation: BuiltIn, failure: boolean, input: uint32, actual: Or
     return new OrderMismatch(input, finishText(text), actual.code);
 }
 
-// The caller supplies the first order's source position. An absent success
-// awaits evaluation. An open parameter is checked on substitution. Neither
-// hides a known invalid failure order. The call has already passed arity.
-export function badOrder(operation: BuiltIn, success: OrderArgument | null, failure: OrderArgument | null, first: uint32): OrderMismatch | null {
+// The element type comes first. Check every known order, including a failure
+// order written after an open success order. The same positions survive projection.
+export function badOrder(operation: BuiltIn, success: OrderArgument, failure: OrderArgument | null): OrderMismatch | null {
     if (is<MemoryOrder>(success) && !permits(operation, false, success)) {
-        return refused(operation, false, first, success);
+        return refused(operation, false, 1, success);
     }
     if (is<MemoryOrder>(failure) && !permits(operation, true, failure)) {
-        return refused(operation, true, first + 1, failure);
+        return refused(operation, true, 2, failure);
     }
     return null;
 }
 
-export function selectOrders(operation: BuiltIn, success: OrderArgument, failure: OrderArgument | null): OrderChoice {
+export function selectOrders(success: OrderArgument, failure: OrderArgument | null): OrderChoice {
     if (!is<MemoryOrder>(success) || (failure !== null && !is<MemoryOrder>(failure))) return new PendingOrders(success, failure);
-    if (!operation.same(builtCompareExchange)) return new AtomicOrders(success, null);
-    return new AtomicOrders(success, failure ?? mismatch(success));
+    return new AtomicOrders(success, failure);
 }

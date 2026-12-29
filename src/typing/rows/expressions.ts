@@ -50,6 +50,11 @@ export class Required implements ImplicitlyCopyable {
     }
 }
 
+export class IdentityRead implements ImplicitlyCopyable {
+    readonly subject: TypeId;
+    constructor(subject: TypeId) { this.subject = subject; }
+}
+
 export class StaticRead implements ImplicitlyCopyable {
     readonly term: TypeId;
     // The type parameter.
@@ -147,7 +152,10 @@ export class RecordPart implements ImplicitlyCopyable {
     readonly place: uint32 | null;
     readonly type: TypeId;
 
-    constructor(value: ExpressionId, place: uint32 | null, type: TypeId) {
+    readonly access: PassingMode;
+
+    constructor(value: ExpressionId, place: uint32 | null, type: TypeId, access: PassingMode) {
+        this.access = access;
         this.value = value;
         this.place = place;
         this.type = type;
@@ -181,31 +189,6 @@ export class RecordSource implements ImplicitlyCopyable {
         this.first = first;
         this.count = count;
         this.leaves = leaves;
-    }
-}
-
-// A field of a source, and the field of the record that it becomes, if it is taken.
-export class SourceField implements ImplicitlyCopyable {
-    readonly type: TypeId;
-    readonly place: uint32 | null;
-    readonly to: TypeId;
-
-    constructor(type: TypeId, place: uint32 | null, to: TypeId) {
-        this.type = type;
-        this.place = place;
-        this.to = to;
-    }
-}
-
-export class IndexFrom implements ImplicitlyCopyable {
-    readonly conversion: Conversion;
-    readonly extent: TypeId;
-    readonly finite: TypeId;
-
-    constructor(conversion: Conversion, extent: TypeId, finite: TypeId) {
-        this.conversion = conversion;
-        this.extent = extent;
-        this.finite = finite;
     }
 }
 
@@ -571,8 +554,8 @@ export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | OpenNumber | string | StaticRead | Required | ModuleRead | QuotedRead | Read | Building | Projection | DefaultObject | Transfer
-    | Element | ArrayValue | ListValue | ListSource | RecordValue | RecordSource | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
+export type Meaning = Scalar | OpenNumber | string | IdentityRead | StaticRead | Required | ModuleRead | QuotedRead | Read | Building | Projection | DefaultObject | Transfer
+    | Element | ArrayValue | ListValue | ListSource | RecordValue | RecordSource | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
     | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {

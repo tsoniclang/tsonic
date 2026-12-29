@@ -1,3 +1,4 @@
+import { addExecutor } from "./executor.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { nameAll } from "../../../bootstrap/statements.mjs";
@@ -9,7 +10,7 @@ import { failureTests } from "./failures.mjs";
 let api;
 before(async () => { api = await compileClient("test/program/entry/queries.tsonic.ts", { roots: ["src/index.ts"] }); });
 
-function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances = 1000, application = false) {
+function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances = 1000, application = false, executor = false) {
     const project = api.createProject(application);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, instances);
@@ -25,6 +26,7 @@ function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances 
         api.addForm(project, "app", path, Buffer.from(text));
         api.nameModule(project, path, path, path);
     }
+    if (executor) addExecutor(api, project);
     for (const path of roots) api.addRoot(project, "app", path);
     const result = api.checkSource(project);
     assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);
@@ -172,15 +174,16 @@ class Handler { readonly run: (n: int32) => int32; constructor() { this.run = n 
 interface Shown { show(): string; }
 class Screen { readonly item: Shown | null; constructor() { this.item = null; } }
 class Leaf { next: Tree | null; readonly plain: Plain; constructor() { this.next = null; this.plain = new Plain(); } }
-class Tree { leaf: Shared<Leaf> | null; parent: Weak<Tree> | null; constructor() { this.leaf = null; this.parent = null; } }
+class Marker<T> {}
+class Tree { leaf: Leaf[] | null; parent: Marker<Tree> | null; constructor() { this.leaf = null; this.parent = null; } }
 class Holder { readonly tree: Tree; constructor() { this.tree = new Tree(); } }
-class Upward { up: Weak<Upward> | null; constructor() { this.up = null; } }
+class Upward { up: Marker<Upward> | null; constructor() { this.up = null; } }
 export function run(a: Plain, b: View, c: Editor, d: Outer, e: Around, f: Handler, g: Screen, h: Holder, i: Upward): int32 { return 1; }
 ` });
     const known = types(program), rows = api.contents(program);
     const facts = name => {
         const type = known.get(name);
-        assert.ok(type !== undefined, name);
+        assert.notEqual(type, undefined, name);
         return ["reads", "changes", "functions", "interfaces"].filter(key => api[key](rows, type));
     };
     const all = Object.fromEntries(["Plain", "View", "Editor", "Outer", "Around", "Handler", "Screen", "Tree"].map(name => [name, facts(name)]));
@@ -188,9 +191,8 @@ export function run(a: Plain, b: View, c: Editor, d: Outer, e: Around, f: Handle
         Screen: ["interfaces"], Tree: [] });
     const group = name => api.group(rows, known.get(name));
     assert.notEqual(group("Tree"), null);
-    assert.equal(group("Leaf"), group("Tree"));
-    assert.equal(group("Shared<Leaf>"), group("Tree"));
-    for (const name of ["Plain", "Holder", "Upward", "Weak<Tree>", "View"]) assert.equal(group(name), null, name);
+    for (const name of ["Leaf", "Leaf[]"]) assert.equal(group(name), group("Tree"), name);
+    for (const name of ["Plain", "Holder", "Upward", "Marker<Tree>", "Marker<Upward>", "View"]) assert.equal(group(name), null, name);
 });
 
 test("a line and a column for each offset", () => {
@@ -294,11 +296,16 @@ export function* plain(): Sequence<Item> { yield new Item(); }
 test("the release of a value of an open type can fail only in the instances where it does", () => {
     // Whether a call in the function can fail.
     const functions = [["one", "items: mut<int32[]>", "clear", false], ["two", "items: mut<Task<void>[]>", "clear", true],
-        ["three", "items: mut<Map<string, int32>>", "forget", false], ["four", "items: mut<Map<string, Task<void>>>", "forget", true]];
+        ["three", "items: mut<Bag<int32>>", "forget", false], ["four", "items: mut<Bag<Task<void>>>", "forget", true]];
     for (const order of [functions, functions.toReversed()]) {
         const program = compile({ "entry.ts": `
 function clear<T>(items: mut<T[]>): void { items.clear(); }
-function forget<T>(items: mut<Map<string, T>>): void { items.clear(); }
+class Bag<T> {
+    values: T[];
+    constructor(values: owned<T[]>) { this.values = move(values); }
+    clear(this: mut<Bag<T>>): void { this.values.clear(); }
+}
+function forget<T>(items: mut<Bag<T>>): void { items.clear(); }
 ${order.map(([name, input, call]) => `export function ${name}(${input}): void { ${call}(items); }`).join("\n")}
 ` });
         const fails = new Map(range(api.instanceCount(program)).map(i => [api.instanceText(program, i), api.failing(program, i)]));
@@ -368,8 +375,8 @@ class Walk {
     values: borrow<int32[], values>;
     i: uint32;
     constructor(values: int32[]) { this.values = values; this.i = 0; }
-    [operators.next](this: mut<Walk>): borrow<int32 | null, this.values> {
-        if (this.i === this.values.count) return null;
+    [operators.next](this: mut<Walk>): borrow<int32 | null, values> {
+        if (this.i === this.values.len()) return null;
         const position = this.i;
         this.i += 1;
         return this.values[position];

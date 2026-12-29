@@ -37,26 +37,22 @@ export const resizeElements = new ElementUse(true, false, true, false, false);
 class Effect implements ImplicitlyCopyable {
     // The number of inputs from which on it can fail, or zero if it cannot.
     readonly failsWith: uint32;
-    // Whether the inputs go into new shared storage.
-    readonly stores: boolean;
     // The result is a loan rooted at the first input.
     readonly lends: boolean;
     readonly elements: ElementUse;
 
-    constructor(failsWith: uint32, stores: boolean, lends: boolean, elements: ElementUse) {
+    constructor(failsWith: uint32, lends: boolean, elements: ElementUse) {
         this.failsWith = failsWith;
-        this.stores = stores;
         this.lends = lends;
         this.elements = elements;
     }
 }
 
-const harmless = new Effect(0, false, false, noElements);
-const fallible = new Effect(1, false, false, noElements);
-const storing = new Effect(0, true, false, noElements);
-const lending = new Effect(2, false, true, noElements);
-const adding = new Effect(0, false, false, addElements);
-const clearing = new Effect(0, false, false, clearElements);
+const harmless = new Effect(0, false, noElements);
+const fallible = new Effect(1, false, noElements);
+const lending = new Effect(2, true, noElements);
+const adding = new Effect(0, false, addElements);
+const clearing = new Effect(0, false, clearElements);
 
 // How the inputs are passed. Without a receiver the first written input is the first one here.
 class Inputs implements ImplicitlyCopyable {
@@ -125,12 +121,11 @@ class BuiltIn implements ImplicitlyCopyable {
 
 export type { BuiltIn };
 
-export const builtAtomic = new BuiltIn("create Atomic", familyResource, given, storing);
 export const builtWordInit = new BuiltIn("init word", familyResource, given, harmless);
 
 // A range transfer takes a second exclusive block. Its remaining arguments are counts.
 const transferring = new Inputs(mutablePassing, ownedPassing, mutablePassing);
-const projecting = new Effect(0, false, true, noElements);
+const projecting = new Effect(0, true, noElements);
 export const builtBlockAllocate = new BuiltIn("block allocate", familyResource, given, harmless);
 export const builtBlockCapacity = new BuiltIn("block capacity", familyResource, readingValue, harmless);
 export const builtBlockPut = new BuiltIn("block put", familyResource, changing, harmless);
@@ -157,12 +152,12 @@ export const builtCount = new BuiltIn("count", familyList, reading, harmless);
 export const builtAdd = new BuiltIn("add", familyList, changing, adding);
 // The position was checked before. Then the later elements move up.
 export const builtInsert = new BuiltIn("insert", familyList, changing, adding);
-export const builtPop = new BuiltIn("pop", familyList, changing, new Effect(0, false, false, popElement));
-export const builtRemove = new BuiltIn("remove", familyList, changing, new Effect(1, false, false, removeElement));
-export const builtExchange = new BuiltIn("exchange", familyList, changing, new Effect(1, false, false, swapElements));
+export const builtPop = new BuiltIn("pop", familyList, changing, new Effect(0, false, popElement));
+export const builtRemove = new BuiltIn("remove", familyList, changing, new Effect(1, false, removeElement));
+export const builtExchange = new BuiltIn("exchange", familyList, changing, new Effect(1, false, swapElements));
 export const builtClear = new BuiltIn("clear", familyList, changing, clearing);
 export const builtReserve = new BuiltIn("reserve", familyList, changing, harmless);
-export const builtResize = new BuiltIn("resize", familyList, filling, new Effect(0, false, false, resizeElements));
+export const builtResize = new BuiltIn("resize", familyList, filling, new Effect(0, false, resizeElements));
 // A second input is the start, a third one the end. With one input it is the whole.
 export const builtPart = new BuiltIn("part", familyList, readingValue, lending);
 export const builtPartToChange = new BuiltIn("part to change", familyList, changing, lending);
@@ -174,8 +169,5 @@ export const builtCharacter = new BuiltIn("character", familyText, given, fallib
 export const builtCharCode = new BuiltIn("char code", familyText, reading, harmless);
 export const builtCode8 = new BuiltIn("code8", familyText, reading, fallible);
 export const builtCode16 = new BuiltIn("code16", familyText, reading, fallible);
-
-// A value goes into an `Unknown`. The type of the call is the type of the value.
-
 // A value goes into the place, and the call gives back what was there.
 export const builtReplaceValue = new BuiltIn("replace value", familyPlace, changing, harmless);

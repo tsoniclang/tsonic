@@ -7,6 +7,17 @@ import type { ExternalId, InstanceId } from "./key.js";
 import type { Run } from "./run.js";
 
 // A symbolic scalar operand of a template. Only its domain is known until specialization.
+// A type key is resolved before publishing or evaluating a closed body.
+export class TypeKeyConstant implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly subject: TypeId;
+
+    constructor(type: TypeId, subject: TypeId) {
+        this.type = type;
+        this.subject = subject;
+    }
+}
+
 export class StaticConstant implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly term: TypeId;
@@ -17,7 +28,7 @@ export class StaticConstant implements ImplicitlyCopyable {
     }
 }
 
-// A number, a truth value or an index.
+// A number, a character or a truth value.
 export class ScalarConstant implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly value: Scalar;
@@ -83,7 +94,7 @@ export class CallableConstant implements ImplicitlyCopyable {
     }
 }
 
-export type Constant = StaticConstant | OpenNumber | ScalarConstant | TextConstant | AbsentConstant
+export type Constant = TypeKeyConstant | StaticConstant | OpenNumber | ScalarConstant | TextConstant | AbsentConstant
     | AggregateConstant | FilledConstant | CallableConstant;
 export type ConstantId = Id<Constant>;
 
@@ -91,6 +102,7 @@ export type ConstantId = Id<Constant>;
 // at this use, including after the substitution of an application.
 export function storedType(row: Constant): TypeId | null {
     if (is<TextConstant>(row)) return null;
+    if (is<TypeKeyConstant>(row)) return row.type;
     if (is<StaticConstant>(row)) return row.type;
     if (is<ScalarConstant>(row)) return row.type;
     if (is<AbsentConstant>(row)) return row.type;

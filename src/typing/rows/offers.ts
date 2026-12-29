@@ -1,11 +1,9 @@
-import { atomicInteger, atomicValues } from "../../types/builtins/orders.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
-import { kindChar, type Kind, kindArray, kindAtomic, kindError, kindList, lengthVaries, hasElements } from "../../types/domains/domains.js";
+import { kindChar, kindArray, kindError, kindList, lengthVaries, hasElements } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { allowed } from "../../types/relations/keys.js";
-import { type BuiltIn, builtAdd, builtInsert, builtClear, builtCharCode, builtCode8, builtCode16, builtCount, builtErrorText,
-    builtAtomicExchange, builtFetchAdd, builtCompareExchange, builtLoad, builtPop, builtRemove, builtReserve, builtResize, builtStore,
-    builtExchange, builtPart, builtHalves } from "../../types/builtins/operations.js";
+import { type BuiltIn, builtAdd, builtInsert, builtClear, builtCharCode, builtCode8, builtCode16, builtCount, builtErrorText, builtPop,
+    builtRemove, builtReserve, builtResize, builtExchange, builtPart, builtHalves } from "../../types/builtins/operations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
 // A type as a member of a library type sees it.
@@ -19,7 +17,6 @@ class Shape implements ImplicitlyCopyable {
 export type { Shape };
 
 export const shapeNothing = new Shape("nothing");
-// What is inside of the receiver: the element of a collection.
 export const shapeInside = new Shape("inside");
 export const shapeCount = new Shape("count");
 export const shapeCode8 = new Shape("code8");
@@ -42,7 +39,6 @@ export class Result implements ImplicitlyCopyable {
 const nothing = new Result(shapeNothing, false);
 const count = new Result(shapeCount, false);
 const text = new Result(shapeText, false);
-
 // How often a member is given something.
 class Takes implements ImplicitlyCopyable {
     readonly required: uint32;
@@ -58,7 +54,6 @@ class Takes implements ImplicitlyCopyable {
 
 const none = new Takes(0, null, null);
 const element = new Takes(1, shapeInside, null);
-const twoElements = new Takes(2, shapeInside, shapeInside);
 const number = new Takes(1, shapeCount, null);
 const inserting = new Takes(2, shapeCount, shapeInside);
 
@@ -76,9 +71,7 @@ export class Form implements ImplicitlyCopyable {
     expects(written: uint32): uint32 {
         const all: uint32 = this.takes.second !== null ? 2 : this.takes.first !== null ? 1 : 0;
         if (written < this.takes.required) return this.takes.required;
-        const extra: uint32 = atomicValues(this.operation) === null ? 0 : this.operation.same(builtCompareExchange) ? 2 : 1;
-        const limit = all + extra;
-        return written > limit ? limit : written;
+        return written > all ? all : written;
     }
 
     input(position: uint32): Shape | null { return position === 0 ? this.takes.first : this.takes.second; }
@@ -122,16 +115,6 @@ function ofElements(types: Types, type: TypeId, name: string): Offer | null {
     return kind.same(kindList) ? ofList(name) : null;
 }
 
-function ofResource(kind: Kind, name: string): Offer | null {
-    if (kind.same(kindError)) return name === "message" ? property(builtErrorText, text) : null;
-    if (!kind.same(kindAtomic)) return null;
-    if (name === "load") return method(builtLoad, none, new Result(shapeInside, false));
-    if (name === "exchange") return method(builtAtomicExchange, element, new Result(shapeInside, false));
-    if (name === "fetchAdd") return method(builtFetchAdd, element, new Result(shapeInside, false));
-    if (name === "compareExchange") return method(builtCompareExchange, twoElements, new Result(shapeInside, false));
-    return name === "store" ? method(builtStore, element, nothing) : null;
-}
-
 function named(types: Types, type: TypeId, name: string): Offer | null {
     const kind = types.kind(type);
     if (kind.same(kindChar)) {
@@ -141,11 +124,7 @@ function named(types: Types, type: TypeId, name: string): Offer | null {
         return null;
     }
     if (hasElements(kind)) return ofElements(types, type, name);
-    if (kind.same(kindAtomic) && name === "fetchAdd") {
-        const payload = types.kind(types.argument(type, 0));
-        if (!atomicInteger(payload)) return null;
-    }
-    return ofResource(kind, name);
+    return kind.same(kindError) && name === "message" ? property(builtErrorText, text) : null;
 }
 
 // The member of a value with this name.

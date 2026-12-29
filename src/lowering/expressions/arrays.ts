@@ -3,10 +3,9 @@ import { IdList } from "../../base/identity/list.js";
 import { ArrayBuild, ArrayFill } from "../../core/operations/build.js";
 import { Call } from "../../core/operations/call.js";
 import { Append, AppendOwned, Len, ListAction, type ListActionKind, MachineTarget, Push } from "../../core/operations/machine.js";
-import { below, Bound, Compare, Convert } from "../../core/operations/compute.js";
+import { below, Bound } from "../../core/operations/compute.js";
 import { StaticConstant } from "../../core/storage/constant.js";
-import { Choose } from "../../core/operations/control.js";
-import { Origin, patternOrigin, roleCondition, roleResult, roleWritten } from "../../core/storage/origin.js";
+import { Origin, patternOrigin, roleWritten } from "../../core/storage/origin.js";
 import { ElementStep, type PlaceId, type Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
@@ -14,18 +13,16 @@ import { NumericBits } from "../../platform/bits.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List, popRow } from "../../platform/list.js";
-import { kindAbsence, kindBoolean, kindSlice, kindUInt32, lengthVaries } from "../../types/domains/domains.js";
-import { relationLess } from "../../types/domains/operators.js";
+import { kindSlice, kindUInt32, lengthVaries } from "../../types/domains/domains.js";
 import { mutablePassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { type Element, type ExpressionId, type IndexFrom, ListSource, type ListValue, type TypedExpression } from "../../typing/rows/expressions.js";
+import { type Element, type ExpressionId, ListSource, type ListValue, type TypedExpression } from "../../typing/rows/expressions.js";
 import { argumentsOf } from "../calls/calls.js";
 import type { Frame } from "../frame/frame.js";
 import { unpin } from "../places/pins.js";
 import { read } from "../places/transfers.js";
-import { widen } from "../places/unions.js";
-import { constant, install, operand } from "../values/values.js";
+import { constant, operand } from "../values/values.js";
 
 export function unsigned(frame: mut<Frame>, n: uint32): Taken {
     const type = frame.targets.primitive(kindUInt32);
@@ -156,33 +153,4 @@ export class Snapshot implements ImplicitlyCopyable {
         const step = frame.builder.rows.steps.add(new ElementStep(index, row.type, check));
         frame.remember(this.id, step);
     }
-}
-
-// The success edge proves that the number is an index. On failure the factory returns absence.
-export function finite(frame: mut<Frame>, row: TypedExpression, from: IndexFrom, value: Taken | null): Taken | null {
-    if (value === null) return null;
-    const length = extentOf(frame, from.extent);
-    const index = operand(frame, value);
-    const limit = operand(frame, length);
-    const logical = frame.targets.primitive(kindBoolean);
-    const valid = frame.temporary(logical);
-    const condition = new Origin(row.node, roleCondition);
-    frame.emit(condition, new Compare(valid, relationLess, domainUInt32, index, limit));
-    const result = frame.temporary(row.type);
-    const site = new Origin(row.node, roleResult);
-    frame.arm();
-    const converted = frame.temporary(from.finite);
-    frame.emit(site, new Convert(converted, from.conversion.operation, index, from.conversion.fails));
-    const present = widen(frame, row, from.finite, row.type, converted);
-    install(frame, site, result, present);
-    const yes = frame.end();
-    frame.arm();
-    const absence = frame.targets.primitive(kindAbsence);
-    const empty = constant(frame, absence, Scalar.absent());
-    const missing = widen(frame, row, absence, row.type, empty);
-    install(frame, site, result, missing);
-    const no = frame.end();
-    const test = frame.builder.place(valid);
-    frame.emit(condition, new Choose(test, yes, no));
-    return result;
 }

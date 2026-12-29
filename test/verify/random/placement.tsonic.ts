@@ -1,5 +1,6 @@
 import { wholeSlot } from "../../../src/core/bodies/fillers.js";
 import { ArrayBuild, Begin, Join, Widen } from "../../../src/core/operations/build.js";
+import { Append, ListAction, MachineTarget, Part, Push, SliceAction } from "../../../src/core/operations/machine.js";
 import { BuiltInTarget, Call } from "../../../src/core/operations/call.js";
 import { Choose, Leave, ReturnExit, Scope } from "../../../src/core/operations/control.js";
 import { Borrow, Copy, Move, Write } from "../../../src/core/operations/transfer.js";
@@ -44,8 +45,14 @@ function part(code: Verified, id: Id<OperationRow>): string {
     if (is<Widen>(op)) return "widen";
     if (is<Choose>(op)) return "choose";
     if (is<Write>(op)) return "write";
-    if (!is<Call>(op) || !is<BuiltInTarget>(op.target)) return "other";
-    return op.target.operation.label;
+    if (!is<Call>(op)) return "other";
+    const target = op.target;
+    if (is<BuiltInTarget>(target)) return target.operation.label;
+    if (!is<MachineTarget>(target)) return "other";
+    const action = target.operation;
+    if (is<SliceAction>(action) && is<Part>(action.action)) return "part";
+    if (!is<ListAction>(action)) return "other";
+    return is<Push>(action.action) ? "push" : is<Append>(action.action) ? "append" : "other";
 }
 
 export function constructionTrace(program: Program): string {
@@ -149,7 +156,7 @@ export function copyComparisons(size: uint32): uint32 {
     const evidence = new Answers("", types, "");
     const effects = new Effects(0);
     const course = new Course(body, effects, evidence, askRight);
-    let records = new Records(body, evidence, true);
+    let records = new Records(body, evidence, true, null);
     let point = records.points.point(0, enteringBody, 0);
     for (let i: uint32 = 0; i < size; i += 1) {
         const before = records.points.point(i, beforeOperation, 0);
@@ -375,7 +382,7 @@ export function chargeEnd(budget: uint32, loss: boolean, part: boolean, changes:
     if (conditions === null) return false;
     const suppliers = new Suppliers(course.body.rows, course.fillers);
     let fallible = new Fallible(course, suppliers);
-    let rule = new Ownership(course, fallible, conditions, course.fillers);
+    let rule = new Ownership(course, fallible, conditions, course.fillers, null);
     let walk = new Forward<Subject, State>(body, conditions, true);
     const slot = rule.records.subjects.slot(first);
     walk.facts.set(slot, full());
@@ -421,7 +428,7 @@ export function receiverOnFailure(fails: boolean): boolean {
     if (conditions === null) return false;
     const suppliers = new Suppliers(course.body.rows, course.fillers);
     let fallible = new Fallible(course, suppliers);
-    let rule = new Ownership(course, fallible, conditions, course.fillers);
+    let rule = new Ownership(course, fallible, conditions, course.fillers, null);
     let walk = new Forward<Subject, State>(body, conditions, true);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports) || reports.stopped() || rule.records.returns.loses(leave)) return false;

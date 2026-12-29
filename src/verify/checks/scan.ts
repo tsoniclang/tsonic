@@ -127,7 +127,7 @@ export function scan(course: Course, reports: mut<Reports>): Escaped | null {
     if (changes || uncertain(course, owning(course.body))) {
         let fallible = new Fallible(course, suppliers);
         if (changes || fallible.any) {
-            let rule = new Ownership(course, fallible, conditions, fillers);
+            let rule = new Ownership(course, fallible, conditions, fillers, null);
             let walk = new Forward<Subject, State>(course.body, conditions, predecessors);
             rule.begin(walk.facts);
             if (!walk.run(course, rule, reports)) return null;

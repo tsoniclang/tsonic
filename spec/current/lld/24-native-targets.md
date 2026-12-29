@@ -16,6 +16,7 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | program/targets/selection/storage | Group whole list positions and propagate their storage needs | Choosing a native representation |
 | program/targets/selection/demand | Close selected uses and keep their reasons, homes and first sites | Loading native providers |
 | program/rows/demand | Represent demand and index membership by checked identity | Deciding reachability |
+| program/targets/selection/jobs | Follow original callable supplies through direct arguments and captures. Choose the checked job call at each submission. | Launching jobs or reading a completed selection |
 | program/targets/selection/invocations | Propagate effects over calls, adapters, callbacks and release edges using one supplier graph | Choosing a native calling convention |
 | program/targets/selection/dispatch | Index the selected suppliers of function values and interface requirements for all caller queries | Classifying failures or task starts |
 | program/targets/selection/ends | Prove environment-free function types and settle their effect on release work in the selected output | Erasing explicit native storage or changing the verified program |

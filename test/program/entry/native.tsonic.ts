@@ -1,6 +1,3 @@
-import { ProviderIssue } from "../../../src/program/targets/selection/cycles.js";
-import { Providers } from "../../../src/program/targets/selection/providers.js";
-import { selectWithProviders } from "../../../src/program/targets/selection/selection.js";
 import { createText, appendText, finishText } from "../../../src/platform/unicode.js";
 import { wholeEnd } from "../../../src/program/targets/control/releases.js";
 import { chain } from "../../../src/program/reads/chain.js";
@@ -202,7 +199,7 @@ export function livingLoans(program: Program, body: uint32): uint32 { return loa
 export function lostPlaces(program: Program, body: uint32): uint32 { return loansAcross(program, body, true); }
 
 export function outsideGives(program: Program, type: uint32): boolean {
-    const outside = new Outside(program, new BodyList(program), new TypeContents(program), null, null);
+    const outside = new Outside(program, new BodyList(program), new TypeContents(program), null);
     return outside.gives(new Id<TypeRow>(type));
 }
 
@@ -308,52 +305,13 @@ export function groupNeeds(uses: StorageUses, group: uint32): StorageNeeds | nul
     return uses.needs(group);
 }
 
-export function sourceProvider(program: Program, run: uint32, helper: uint32, cycle: boolean): string {
-    let choices = createList<Choice>();
-    for (let i: uint32 = 0; i < program.entries(); i += 1) {
-        if (program.entry(i).instance.position === run) appendRow<Choice>(choices, new ById(new Id<Entry>(i)));
-    }
-    const contract = new Id<ExternalKey>(0);
-    const source = new Id<InstanceKey>(helper);
-    let providers = new Providers();
-    const first = program.instance(new Id<InstanceKey>(run)).code.nextReached(0);
-    const nested = program.instance(source).code.nextReached(0);
-    if (first === null || nested === null) throw new Error("Missing body");
-    const ask = providers.operation(run, first, source);
-    if (cycle) providers.operation(helper, nested, source);
-    const result = selectWithProviders(program, choices, providers);
+export function driverState(program: Program): string {
+    const result = select(program, createList<Choice>());
     if (is<SelectionIssue>(result)) return result.reason;
-    if (is<ProviderIssue>(result)) return result.reason;
-    if (result.index.external(contract) || !result.index.body(helper) || result.index.entry(source)) return "Wrong demand";
-    const use = result.providers.get(ask);
-    if (use === null) return "Missing use";
-    const selected = use.source;
-    if (!selected.same(source)) return "Wrong source";
-    return "Selected";
-}
-
-export function privateProvider(program: Program, cycle: boolean): string {
-    const main = program.main;
-    if (main === null || program.entries() !== 0 || program.runtimeFunctions() !== 2) return "Wrong roots";
-    const first = program.runtimeFunction(0);
-    const second = program.runtimeFunction(1);
-    const factory = first.name === "make" ? first : second;
-    const unused = first.name === "make" ? second : first;
-    if (program.module(factory.root).packageInstance !== "private" || program.runtimeSource(main)) return "Wrong identity";
-    const source = factory.instance;
-    const at = program.instance(main).code.nextReached(0);
-    const nested = program.instance(source).code.nextReached(0);
-    if (at === null || nested === null) return "Missing operation";
-    let providers = new Providers();
-    const request = providers.operation(main.position, at, source);
-    if (cycle) providers.operation(source.position, nested, source);
-    const result = selectWithProviders(program, createList<Choice>(), providers);
-    if (is<ProviderIssue>(result)) return result.reason;
-    if (is<SelectionIssue>(result)) return result.reason;
-    if (!result.index.body(source.position) || result.index.body(unused.instance.position)) return "Wrong demand";
-    const use = result.providers.get(request);
-    if (use === null || !use.source.same(source)) return "Missing source";
-    return program.classLayout(program.instance(source).signature.result) === null ? "Missing layout" : "Selected";
+    if (program.driverRoots.start === null) return "absent";
+    if (result.driver.start === null) return "unused";
+    const start = result.bodies.instance(result.driver.start);
+    return result.needsExecutor(start) ? "cycle" : "selected";
 }
 
 export function chainLength(program: Program, body: uint32, delayed: boolean): uint32 {

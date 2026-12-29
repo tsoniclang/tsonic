@@ -298,7 +298,6 @@ export class Execution {
         const last = rowCount(this.work) - 1;
         let active = editRow(this.work, last);
         const position = active.position;
-        const id = this.requests.at(position);
         const node = this.requests.site(this.bindings, position);
         const site = syntax.span(node);
         const input = new Evaluation(this.rows, headers.types(), this.requests.requireRoot(position), position >= this.requests.count(), this.results.ready);
@@ -326,8 +325,9 @@ export class Execution {
             appendRow<ComputedText | null>(this.computed, computedText(done.machine, headers.types(), result, textField, typesField));
             return true;
         }
-        const data = this.requests.single(position) ? projectSlash(this.bindings, node, done.machine, headers.types(), result, reports) : result;
-        if (data === null) {
+        const data = this.requests.single(position) ? projectSlash(this.bindings, node, done.machine, headers.types(), result) : result;
+        if (is<Finding>(data)) {
+            reports.report(move(data));
             this.fail(headers, position, before, reports);
             return false;
         }
@@ -340,6 +340,12 @@ export class Execution {
             this.fail(headers, position, before, reports);
             return false;
         }
+        this.recordValue(headers, position, first, value);
+        return true;
+    }
+
+    private recordValue(this: mut<Execution>, headers: mut<Headers>, position: uint32, first: uint32, value: ConstantId): void {
+        const node = this.requests.site(this.bindings, position);
         const shared = this.requests.single(position) ? this.pool.share(this.bindings, node, value) : value;
         this.results.ready.insert(position, 0, shared.position);
         if (position >= this.requests.count()) {
@@ -348,11 +354,11 @@ export class Execution {
             if (!value.same(shared) || !is<AggregateConstant | FilledConstant>(this.rows.constants.at(value))) {
                 this.results.hide(first, this.rows.constants.count());
             }
-            return true;
+            return;
         }
+        const id = this.requests.at(position);
         if (this.bindings.isPattern(id)) this.distribute(headers, id, value);
         else this.answer(headers, id, value);
-        return true;
     }
 
     private scalar(value: ConstantId): Scalar | null {

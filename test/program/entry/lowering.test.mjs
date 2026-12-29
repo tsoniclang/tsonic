@@ -13,12 +13,10 @@ function compile(text, external = null) {
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
+    api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+    api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     api.addModule(project, "app", "entry.ts", Buffer.from(text));
     if (external !== null) {
-        if (external.provider) {
-            api.addModule(project, "runtime", "source.ts", Buffer.from(external.provider));
-            api.addProvider(project, "runtime", "source.ts");
-        }
         api.addModule(project, "app", "native.ts", Buffer.from(external.text));
         nameAll(api, project, { instance: "app", module: "native.ts" }, external.text, external.named);
     }
@@ -53,7 +51,7 @@ function needs(program, name, local) {
 test("read views share a parameter without joining independent lists", () => {
     const program = compile(`
         function sum(xs: int32[]): int32 { let n: int32 = 0; for (const x of xs) n += x; return n; }
-        function grow(xs: mut<int32[]>): void { xs.add(4); }
+        function grow(xs: mut<int32[]>): void { xs.push(4); }
         export function run(): int32 {
             const xs: int32[] = [1, 2, 3];
             let ys: int32[] = [1, 2];
@@ -101,12 +99,12 @@ test("an immediate change through an element requires a projection but no growth
 
 test("a whole range passed as a slice needs a view and a saved loan stays unknown", () => {
     const program = compile(`
-        function size(xs: Slice<int32>): uint32 { return xs.count; }
+        function size(xs: Slice<int32>): uint32 { return xs.len(); }
         export function run(): uint32 {
             const xs: int32[] = [1, 2];
             const ys: int32[] = [3, 4];
             const saved: borrow<int32[]> = ys;
-            return size(xs) + saved.count;
+            return size(xs) + saved.len();
         }`);
     assert.deepEqual(needs(program, "run", "xs"), ["readProjection"]);
     assert.equal(needs(program, "run", "ys"), null);
@@ -125,51 +123,44 @@ test("a read-only forwarding cycle propagates an escaping projection", () => {
     assert.equal(needs(program, "run", "xs"), null);
 });
 
-test("source provisions add checked recursive code without publishing another entry", () => {
-    const program = compile(`
-        import { leaf } from "./native.js";
-        export function run(): int32 { return 42; }
-        export function other(x: int32): int32 { return leaf(x); }
-    `, {
-        provider: "export function helper(x: int32): int32 { if (x === 1) return helper(0); return x; }",
-        text: "export declare function leaf(x: int32): int32;",
-        named: [{ id: "native#leaf", name: "leaf", facts: {
-            fails: false, thread: "any", requires: "nothing", inputs: [{}],
-        } }],
-    });
-    const run = body(program, "run"), helper = body(program, "helper");
-    assert.equal(api.sourceProvider(program, run, helper, false), "Selected");
-    assert.equal(api.sourceProvider(program, run, helper, true), "Cycle");
-    assert.equal(api.sourceProvider(program, run, run, false), "Missing");
-});
-
-test("a private source factory supplies the checked layout without publishing another entry", () => {
+function registeredDriver(main, options = {}) {
     const project = api.createProject(true);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
-    api.addModule(project, "app", "main.ts", Buffer.from(`
-        function make(): int32 { return 42; }
-        export function main(): void { make(); }
-    `));
-    api.addModule(project, "private", "factory.ts", Buffer.from(`
-        import { RecordValue } from "./record.js";
-        export function make(text: string): RecordValue { return new RecordValue(text); }
-        export function unused(): int32 { return 0; }
-    `));
-    api.addModule(project, "private", "record.ts", Buffer.from(`
-        export class RecordValue {
-            readonly text: string;
-            constructor(text: string) { this.text = text; }
-        }
-    `));
-    api.addProvider(project, "private", "factory.ts");
+    api.addModule(project, "app", "main.ts", Buffer.from(main));
     api.addRoot(project, "app", "main.ts");
-    const result = api.checkSource(project);
+    if (!options.absent) {
+        api.addModule(project, "private", "entry.ts", Buffer.from('export { run as startLoop } from "./loop.js";'));
+        api.addModule(project, "private", "loop.ts", Buffer.from(`
+            import { once } from "lang:ownership";
+            export function run(job: owned<once<() => void>>): void { job(); }
+            export function run(job: owned<once<() => Task<void>>>): void {}
+        `));
+        api.addDriver(project, "launch", "private", "entry.ts", options.name ?? "startLoop");
+        if (options.repeat) api.addDriver(project, "launch", "private", "entry.ts", "startLoop");
+    }
+    return api.checkSource(project);
+}
+
+test("the private launch pair resolves through an alias and stays out of synchronous entry demand", () => {
+    const source = "function recurse(): void { recurse(); } export function main(): void { recurse(); }";
+    const result = registeredDriver(source);
     assert.ok(result.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
     assert.deepEqual(api.programEntries(result.program), []);
-    assert.equal(api.privateProvider(result.program, false), "Selected");
-    assert.equal(api.privateProvider(result.program, true), "Cycle");
+    assert.equal(api.driverState(result.program), "unused");
+    assert.equal(api.driverState(registeredDriver(source, { absent: true }).program), "absent");
+    for (const options of [{ repeat: true }, { name: "missing" }, { name: "a,b" }]) {
+        assert.equal(registeredDriver(source, options).program, null);
+    }
+});
+
+test("task entry requires the synchronous launcher and ordinary recursion does not form a driver cycle", () => {
+    const source = "export async function main(): Task<void> {}";
+    const result = registeredDriver(source);
+    assert.ok(result.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    assert.equal(api.driverState(result.program), "selected");
+    assert.equal(api.driverState(registeredDriver(source, { absent: true }).program), "Missing driver start");
 });
 
 test("ordered choices keep one observation, distinct values and the original default", () => {
@@ -357,7 +348,7 @@ test("a waiting producer prevents proof and a background call supplies no await"
 
 test("walk each holder independently to compare groups and directed read demands", () => {
     const program = compile(`
-        function size(xs: int32[]): uint32 { return xs.count; }
+        function size(xs: int32[]): uint32 { return xs.len(); }
         function grow(values: mut<int32[]>): void { values.resize(5, 0); }
         function relay(arg: mut<int32[]>): void { grow(arg); }
         export function run(p: boolean): uint32 {
@@ -369,7 +360,7 @@ test("walk each holder independently to compare groups and directed read demands
             if (p) dest = move(b);
             relay(dest);
             c.reserve(8);
-            return size(c) + size(dest) + d.count;
+            return size(c) + size(dest) + d.len();
         }`);
     const at = storageOf(program);
     const holders = ["run.a", "run.b", "run.dest", "run.c", "run.d", "relay.arg", "grow.values", "size.xs"];
@@ -408,12 +399,12 @@ test("field, capture, indirect call and external change all require general list
             let field: int32[] = [1];
             const bag = new Bag(move(field));
             const captured: int32[] = [2];
-            const read = (): uint32 => captured.count;
+            const read = (): uint32 => captured.len();
             let indirect: int32[] = [3];
             callback(indirect);
             let outside: int32[] = [4];
             update(outside);
-            return read() + bag.items.count;
+            return read() + bag.items.len();
         }`, {
         text: "export declare function update(xs: mut<int32[]>): void;",
         named: [{ id: "native#update", name: "update", facts: {

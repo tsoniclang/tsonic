@@ -11,7 +11,7 @@ import type { ClassLayout, Field, InterfaceLayout } from "../../core/storage/lay
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
-import { kindChar, kindAbsence, kindArray, kindBoolean, kindCallable, kindIndex, kindList, kindString, kindUInt32, kindUnion, numeric } from "../../types/domains/domains.js";
+import { kindChar, kindAbsence, kindArray, kindBoolean, kindCallable, kindList, kindString, kindUnion, numeric } from "../../types/domains/domains.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
 import { activeType } from "../types/type-contents.js";
@@ -108,10 +108,6 @@ export function validConstant(program: Program, value: Constant, id: ConstantId)
         if (kind.same(kindChar)) {
             const bits = value.value.bits;
             return value.value.kind.same(kindChar) && scalarValue(bits.word3);
-        }
-        if (kind.same(kindIndex)) {
-            const size = program.types.size(program.types.extent(type));
-            return size !== null && value.value.kind.same(kindUInt32) && value.value.bits.word3 < size;
         }
         return (kind.same(kindBoolean) || numeric(kind) !== null) && kind.same(value.value.kind);
     }

@@ -1,5 +1,5 @@
 import {
-    Admitted, Check, Counter, ModuleId, ModuleKey, Problems, Reports, type SourceProject, addModule, addRoot, admitLimits, budgetWork,
+    Admitted, Check, Counter, ModuleId, ModuleKey, Problems, Reports, type SourceProject, addDriver, addModule, addRoot, admitLimits, budgetWork,
     createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule,
     declareItem, declareMember, declareType, describeModule, nameItem, nameItems, omitItem, omittedInput, omittedKind, referTo, stateCalls,
     stateFact, stateNumber,
@@ -311,6 +311,46 @@ test("a described module is a source of the project and its text counts", () => 
     wrongItem(project({ text: "\ud800" }), "text", null, key);
     assert.equal(limitOf(refused(project({}, { modules: 1 }))).dimension, "modules");
     assert.equal(limitOf(refused(project({}, { bytes: String(main.bytes).length + twice.length - 1 }))).dimension, "bytes");
+});
+
+test("launch selects start for applications and job wrappers for fresh inputs independently", () => {
+    const driver = new ModuleKey("lib", "driver", 0);
+    for (const application of [true, false]) for (const jobs of [true, false]) {
+        const project = projectOf(application ? root() : [root()], [main, { key: driver, bytes: "" }]);
+        addDriver(project, "launch", driver.instance, driver.module, "drive");
+        if (jobs) {
+            describeModule(project, "jobs", "work", "work", "1");
+            declareItem(project, "work", "run", "run", "export declare function run(job:owned<once<()=>void> & Send>):void;");
+            stateFact(project, "work", "input", 0, "executor", "fresh");
+        }
+        const admitted = admit(project, new Problems());
+        assert.ok(admitted);
+        const source = admitted.wrappers;
+        if (!application && !jobs) assert.equal(source, null);
+        else {
+            assert.equal(source?.registration.module, "driver");
+            assert.equal(source?.start, application);
+            assert.equal(source?.jobs, jobs);
+        }
+    }
+});
+
+test("plain jobs attribute wrapper faults to a fresh declaration regardless of description order", () => {
+    function registration(modules: string[]) {
+        const project = projectOf(root(), [main], {});
+        for (const name of modules) {
+            describeModule(project, "jobs", name, name, "1");
+            declareItem(project, name, "run", "run", "export declare function run(job:owned<once<()=>void> & Send>):void;");
+            if (name !== "other") stateFact(project, name, "input", 0, "executor", "fresh");
+        }
+        const admitted = admit(project, new Problems());
+        assert.ok(admitted);
+        return admitted.wrappers?.registration.module;
+    }
+    assert.equal(registration(["other"]), undefined);
+    assert.equal(registration(["other", "later", "first"]), "first");
+    assert.equal(registration(["first", "other", "later"]), "first");
+    assert.equal(registration(["later", "other"]), "later");
 });
 
 // Describes a class with its category.

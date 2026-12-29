@@ -14,7 +14,7 @@ import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { localLet } from "../../syntax/tokens/operation-roles.js";
 import { GapPart, Part, PartName, Parts, RestPart } from "../../syntax/nodes/parts.js";
 import type { Local as Written } from "../../syntax/nodes/statement.js";
-import { kindNever } from "../../types/domains/domains.js";
+import { kindRecord, kindNever } from "../../types/domains/domains.js";
 import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import { ownedPassing, PassingMode, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
@@ -277,7 +277,9 @@ export class Naming {
                 this.steps.sound = false;
                 return;
             }
-            rows.locals.hide(new Local(value.node, null, type, ownedPassing, false));
+            const types = context.headers.types();
+            const access = types.kind(value.type).same(kindRecord) ? types.fieldAccess(value.type, position) : ownedPassing;
+            rows.locals.hide(new Local(value.node, null, type, access, false));
             named.append(0);
         }
         this.steps.add(context, rows, pattern, new Unpacking(id, first, count), reports);

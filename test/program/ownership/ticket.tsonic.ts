@@ -12,7 +12,7 @@ import { Action, always, type FlagChange, LivePlace, Release, RunEnd, ScopeExit,
     frameError, frameValue, AfterLoop, Caller, CallerError, Closer, Closing, Completed, Context, type Destination,
     Empty, EnterBody, FailedEnd, Finalizer as EnterFinalizer, First, Impossible, LoopBody, LoopStep, Next, Paused, Possible,
     type RouteId, type WaitingId, ResumeWaiting, Route, Start, Suspend, Waiting } from "../../../src/core/bodies/release.js";
-import { cleanupAction, data, saved } from "./ticket-uses.tsonic.js";
+import { cleanupAction, data, saved, ticketDriver } from "./ticket-uses.tsonic.js";
 import { Facts, OperationFacts, Outcome, type Prefix, releaseFailureOnly, Verified, writtenFailurePossible } from "../../../src/core/bodies/verified.js";
 import { Breaking, ClosingBody, ExcludedArm, Normal, Raising, type Reason, ResolvedEffect, Returning, Void } from "../../../src/core/bodies/ways.js";
 import { LoopMark, rootScope, ScopeMark } from "../../../src/core/storage/marks.js";
@@ -560,7 +560,8 @@ export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Prog
     for (let n: uint32 = 1; n < 10; n += 1) display.begin(n * 64);
     appendRow(lines, move(display));
     appendRow(lines, new Lines());
-    return new Program(move(types), move(rows), move(sites), move(lines), new EntryPoints(null, noDriver));
+    const driver = ticketDriver(types, rows, originAt(1));
+    return new Program(move(types), move(rows), move(sites), move(lines), new EntryPoints(null, driver));
 }
 
 export function ticketProgram(): Program {

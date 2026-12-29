@@ -3,7 +3,7 @@ import { Background } from "../../core/operations/control.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { EvaluationTarget } from "../../core/operations/call.js";
-import { AbsentConstant, CallableConstant, type Constant, StaticConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, CallableConstant, type Constant, TypeKeyConstant, StaticConstant } from "../../core/storage/constant.js";
 import { Id } from "../../base/identity/id.js";
 import { ModuleConstantKey } from "../../core/storage/key.js";
 import { Place, type Step, type Taken } from "../../core/storage/place.js";
@@ -16,11 +16,10 @@ import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { ArrayValue, ListSource, ListValue, RecordSource, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining,
-    Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation, Choice, Comparison, Conversion, DefaultObject,
-    DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, StaticRead,
+import { ArrayValue, ListSource, ListValue, RecordSource, RecordValue, ArrowValue, Awaiting, Building, Element, Joining, Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation,
+    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, IdentityRead, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../../typing/rows/expressions.js";
-import { buildArray, Fill, finite, leading, Snapshot } from "./arrays.js";
+import { buildArray, Fill, leading, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
 import { emptyObject, quotedInput } from "../frame/construction.js";
@@ -38,7 +37,7 @@ import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
 import { converts, test, tested, widen } from "../places/unions.js";
 import { constant, stored } from "../values/values.js";
-import { Arm, Computed, ConvertInput, CopiedInput, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
+import { Arm, Computed, ConvertInput, CopiedInput, Finish, IndexInput, JobInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
 
 // Objects are only looked at.
 function compared(op: Comparison): PassingMode {
@@ -117,6 +116,10 @@ class Expressions {
                 return true;
             }
         }
+        if (is<IdentityRead>(op)) {
+            this.put(frame.constants.add(new TypeKeyConstant(row.type, op.subject)));
+            return true;
+        }
         if (is<StaticRead>(op)) {
             this.put(frame.constants.add(new StaticConstant(row.type, op.term)));
             return true;
@@ -127,8 +130,8 @@ class Expressions {
     private fields(this: mut<Expressions>, rows: TypedRows, literal: RecordValue): void {
         for (let i = literal.count; i > 0; i -= 1) {
             const part = rows.part(literal, i - 1);
-            if (part.place !== null) this.push(new ConvertInput(part.value, part.type, ownedPassing));
-            this.push(Visit.value(part.value, ownedPassing));
+            if (part.place !== null) this.push(new ConvertInput(part.value, part.type, part.access));
+            this.push(Visit.value(part.value, part.access));
         }
     }
 
@@ -205,7 +208,6 @@ class Expressions {
         else if (is<RecordValue>(op)) this.fields(rows, op);
         else if (is<RecordSource>(op)) this.push(Visit.value(op.value, op.lent ? readPassing : ownedPassing));
         else if (is<Joining>(op)) this.texts(rows, visit.id);
-        else if (is<IndexFrom>(op)) this.push(Visit.value(op.conversion.operand, ownedPassing));
         else if (is<Choice>(op)) this.choose(rows, op, visit.mode ?? ownedPassing);
         else if (is<ShortCircuit>(op)) this.push(Visit.value(op.left, ownedPassing));
         else if (is<Calculation>(op)) this.pair(op.left, op.right, ownedPassing);
@@ -237,6 +239,8 @@ class Expressions {
             const mode = frame.targets.access(call.target, i - 1);
             const id = rows.argument(call.first, i - 1);
             const to = frame.targets.parameter(call.target, i - 1);
+            const plain = frame.targets.job(call.target, i - 1);
+            if (plain !== null && to !== null) this.push(new JobInput(id, to, plain));
             if (held && i === 1) {
                 if (to !== null && converts(frame, rows.expressions.at(id).type, to)) this.push(new ConvertInput(id, to, mode));
             } else if (to === null) this.push(Visit.value(id, mode));
@@ -379,8 +383,6 @@ class Expressions {
             value = buildRecord(frame, rows, row, op, this.values);
         } else if (is<Joining>(op)) {
             value = join(frame, rows, visit.id, this.values);
-        } else if (is<IndexFrom>(op)) {
-            value = finite(frame, row, op, popRow(this.values));
         } else if (is<Awaiting>(op)) {
             value = wait(frame, row, popRow(this.values));
         } else if (is<ResourceCall>(op)) {
@@ -478,8 +480,10 @@ class Expressions {
                 this.put(deliver(frame, source.node, value, task.mode));
             } else if (is<CopiedInput>(task)) {
                 const input = popRow(this.values);
-                const value = task.finish(frame, rows, input);
-                this.put(value);
+                this.put(task.finish(frame, rows, input));
+            } else if (is<JobInput>(task)) {
+                const input = popRow(this.values);
+                this.put(task.finish(frame, rows, input));
             } else if (is<Finish>(task)) this.finish(frame, rows, task.visit);
             else if (is<Project>(task)) this.project(frame, rows, task);
             else if (is<Selection>(task)) this.select(frame, rows, task.project.visit, task.choice, task);

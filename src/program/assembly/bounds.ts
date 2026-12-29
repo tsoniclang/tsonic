@@ -15,7 +15,7 @@ import { ArmStep, ElementStep, FieldStep, SharedStep, type Step, type Operand, t
     type Taken } from "../../core/storage/place.js";
 import type { Slot } from "../../core/storage/slot.js";
 import { type borrow, is, type mut, type origins, type uint32 } from "../../platform/core.js";
-import { kindArray, kindIndex, kindUInt32, kindUnion, lengthVaries } from "../../types/domains/domains.js";
+import { kindArray, kindUInt32, kindUnion, lengthVaries } from "../../types/domains/domains.js";
 import { relationLess } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { equalStep } from "../../verify/places/prefixes.js";
@@ -95,8 +95,6 @@ class ProjectionChecks implements InputSink {
         const fixed = program.types.kind(type).same(kindArray);
         if (is<Id<Slot>>(index)) {
             if (index.position >= this.body.slotCount()) return false;
-            const domain = this.body.slot(index).type;
-            if (fixed && program.types.kind(domain).same(kindIndex)) return program.types.extent(domain).same(program.types.extent(type));
             const op = this.fillers.only(index);
             const root = place.root;
             return is<Advance>(op) && is<Element>(op.item) && is<Id<Slot>>(root) && root.same(op.source)

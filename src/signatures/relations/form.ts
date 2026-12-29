@@ -118,6 +118,7 @@ export class Forms {
         if (domain === null || domains === null) {
             if (domain !== null || domains !== null) return false;
         } else if (!this.same(sides, domain, domains, site)) return false;
+        if (bounds.nonNullBound(owner, slot) !== bounds.nonNullBound(other, slot)) return false;
         if (bounds.plainBound(owner, slot) !== bounds.plainBound(other, slot)) return false;
         const transfer = bounds.transferBound(owner, slot);
         const transfers = bounds.transferBound(other, slot);

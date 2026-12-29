@@ -4,7 +4,7 @@ import type { Body } from "../../../src/core/bodies/body.js";
 import type { Target } from "../../../src/core/operations/call.js";
 import { type Constant, type ConstantId, ScalarConstant, storedType } from "../../../src/core/storage/constant.js";
 import { type BodyForm, ordinaryForm } from "../../../src/core/bodies/function.js";
-import type { BodyId, ClosureKey, ExternalId, InstanceId, InstanceKey } from "../../../src/core/storage/key.js";
+import type { BodyId, ClosureKey, DeliveryId, ExternalId, InstanceId, InstanceKey } from "../../../src/core/storage/key.js";
 import type { Field } from "../../../src/core/storage/layout.js";
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import type { Origin } from "../../../src/core/storage/origin.js";
@@ -79,6 +79,8 @@ class Answers implements Evidence {
     executionMayFail(external: ExternalId): boolean { return false; }
     closeMayFail(external: ExternalId): boolean { return false; }
     independent(external: ExternalId): boolean { return true; }
+    supplies(external: ExternalId): boolean { return false; }
+    methods(delivery: DeliveryId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
     obliged(type: TypeId): Span | null { return null; }
     stores(target: Target): boolean { return false; }
@@ -88,6 +90,7 @@ class Answers implements Evidence {
     doubtful(type: TypeId): boolean { return false; }
     conceals(type: TypeId): boolean { return false; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
+    excludesSuspension(type: TypeId): boolean { return false; }
 
     // The objects of a test hold loans of one list, and all write to it. The source language refuses that, so these loans
     // are not named here.
@@ -135,6 +138,7 @@ class Answers implements Evidence {
     partial(type: TypeId): boolean { return false; }
     armCount(type: TypeId): uint32 { return 0; }
     arm(type: TypeId, position: uint32): TypeId { return type; }
+    noSource(type: TypeId, position: uint32): boolean { return false; }
     fieldCount(type: TypeId): uint32 {
         const fields = this.rows.fieldsOf(type);
         return fields === null ? 0 : fields.count;

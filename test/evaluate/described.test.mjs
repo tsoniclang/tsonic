@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { current } from "../cases/current.mjs";
 import { projectOf } from "../cases/read.mjs";
 import { textOf } from "../cases/text.mjs";
 
-// A program cannot construct the language's reserved AST variants. Widen only the helper input in a
+const graph = ["ast", "ast/types", "ast/functions", "ast/expressions"].map(name => ({
+    instance: "common", module: name + ".ts",
+    text: readFileSync(new URL(`../../../libs/common/src/${name}.ts`, import.meta.url), "utf8"),
+}));
+
+// The graph variants have private constructors. Widen only the helper input in a
 // private copy of the example so that the test runs the example's own dispatch and fallback.
 function widened(file, parameter) {
     const source = textOf({ file: "ast/" + file + ".tsonic.ts" });
@@ -15,8 +21,14 @@ function widened(file, parameter) {
 function refuses(source, expression, message) {
     const call = "comptime(" + expression + ")";
     const text = source + "\nexport function probe(): string { return " + call + "; }";
-    const { refused } = current.check(projectOf({ source: text, library: true }));
-    assert.equal(refused?.length, 1);
+    const result = current.check(projectOf({
+        library: true,
+        modules: [{ instance: "app", module: "entry", logical: "entry.ts", text }, ...graph],
+        maps: [["app", "common:ast", ["common", "ast.ts"]]],
+        ambient: { app: ["lang:defaults", "lang:classes", "lang:ast", "lang:comptime", "lang:text", "common:ast"] },
+    }));
+    const { refused } = result;
+    assert.equal(refused?.length, 1, JSON.stringify(result));
     const [finding] = refused;
     assert.equal(finding.code, "CONST04");
     assert.equal(finding.actual, "Throw");

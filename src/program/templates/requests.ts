@@ -238,6 +238,11 @@ export function requestOrder(selected: List<WrittenRequest>): OrderedPositions {
     });
 }
 
+class Generated implements ImplicitlyCopyable {}
+class Ordinary implements ImplicitlyCopyable {}
+class Literals implements ImplicitlyCopyable {}
+type RequestPass = Generated | Ordinary | Literals;
+
 // The numbers of the requests that the bodies of one group have. A request that needs another one waits for it, so their order decides only which
 // finding comes first.
 export class Requests {
@@ -293,7 +298,7 @@ export class Requests {
             this.called(rows, row);
             if (is<ArrowValue>(operation)) {
                 const first = place.body + arrowPosition(rows, operation.body);
-                this.gather(syntax, rowAt(rows.arrows, operation.body).rows, first, false, false, selected);
+                this.gather(syntax, rowAt(rows.arrows, operation.body).rows, first, new Ordinary(), selected);
             }
             if (is<Required>(operation) && (!operation.made || i === place.row.position)) {
                 appendRow(selected, new WrittenRequest(syntax, rows, place.body, id));
@@ -305,17 +310,19 @@ export class Requests {
     // The proof also reserves the texts of generated functions.
     made(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, outer: TypedRows): void {
         let selected = createList<WrittenRequest>();
-        this.gather(group.bindings.syntax(), outer, 0, true, false, selected);
+        this.gather(group.bindings.syntax(), outer, 0, new Generated(), selected);
         this.reserve(headers, group, owner, selected);
     }
 
     collect(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, rows: TypedRows, literals: boolean): void {
         let selected = createList<WrittenRequest>();
-        this.gather(group.bindings.syntax(), rows, 0, false, literals, selected);
+        this.gather(group.bindings.syntax(), rows, 0, literals ? new Literals() : new Ordinary(), selected);
         this.reserve(headers, group, owner, selected);
     }
 
-    private gather(this: mut<Requests>, syntax: Syntax, rows: TypedRows, body: uint32, made: boolean, literals: boolean, selected: mut<List<WrittenRequest>>): uint32 {
+    private gather(this: mut<Requests>, syntax: Syntax, rows: TypedRows, body: uint32, pass: RequestPass, selected: mut<List<WrittenRequest>>): uint32 {
+        const made = is<Generated>(pass);
+        const literals = is<Literals>(pass);
         for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
@@ -327,7 +334,7 @@ export class Requests {
         }
         let next = body + 1;
         for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
-            next = this.gather(syntax, rowAt(rows.arrows, i).rows, next, made, literals, selected);
+            next = this.gather(syntax, rowAt(rows.arrows, i).rows, next, pass, selected);
         }
         return next;
     }

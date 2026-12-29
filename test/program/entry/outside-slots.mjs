@@ -8,9 +8,19 @@ export function outsideSlots(client, compile, typesOf, at) {
             const program = compile(`class P {} interface R { get(): ${result}; }
     export function round(r: owned<R>): R { ${call} return move(r); }`, { library: true });
             const payload = at(typesOf(program), "P");
-            assert.equal(client().cross(client().owners(program, client().selectedEntries(program, null)), payload), true, result);
+            assert.equal(client().cross(client().owners(program, client().selectedEntries(program, null)), payload), enters, result);
             assert.equal(client().outsideGives(program, payload), enters, result);
         }
+    });
+
+    test("an interface handed to the caller exposes all declared results without a local call", () => {
+        const program = compile(`class P {} interface R { get(): Shared<P>; }
+    class Box implements R { get(): Shared<P> { return new Shared<P>(new P()); } }
+    export function make(): R { return new Box(); }`, { library: true });
+        const payload = at(typesOf(program), "P");
+        const selected = client().selectedEntries(program, null);
+        assert.equal(client().cross(client().owners(program, selected), payload), true);
+        assert.equal(client().outsideGives(program, payload), false);
     });
 
     test("the arguments of a slot travel back to the receiver's provider", () => {

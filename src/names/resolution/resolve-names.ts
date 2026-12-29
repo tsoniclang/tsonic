@@ -148,10 +148,6 @@ export class Resolver {
                 const first = this.names.syntax.child(site, 2);
                 return this.origin(site, first);
             }
-            if (type.isIndex() && count === 2) {
-                const size = this.names.syntax.child(site, 1);
-                this.extent(owner, size);
-            }
         } else if (is<DeclaredType>(type)) {
             const list = typeParameters(this.names.syntax, type.site);
             if (list !== null) this.argumentsOf(owner, site, list, 1);
@@ -222,10 +218,6 @@ export class Resolver {
             const list = typeParameters(this.names.syntax, this.names.syntax.definition(value.owner.position));
             if (list !== null) this.argumentsOf(owner, application, list, 1);
         } else if (is<BinderValue>(value)) this.argumentsOf(owner, application, null, 1);
-        else if (is<CoreDeclaration>(value) && value.isIndex() && this.names.syntax.childCount(application) === 2) {
-            const size = this.names.syntax.child(application, 1);
-            this.extent(owner, size);
-        }
     }
 
     private identifier(this: mut<Resolver>, owner: DeclarationId, site: NodeId, data: Identifier): boolean {
@@ -281,10 +273,6 @@ export class Resolver {
             if (is<CoreDeclaration>(target) && target.isPatternOperation()) {
                 this.patternCall = call;
                 this.patternEnd = this.names.syntax.subtreeEnd(site);
-            } else if (target === null && this.names.syntax.childCount(site) === 1 && this.names.rows.indexFactory(this.names.syntax, call) !== null) {
-                const size = this.names.syntax.child(site, 0);
-                this.extent(owner, size);
-                return;
             }
         }
         if (site.position >= this.patternEnd) this.argumentsOf(owner, site, null, 0);

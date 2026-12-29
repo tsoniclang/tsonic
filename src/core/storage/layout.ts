@@ -1,4 +1,4 @@
-import { kindBlock, kindUnsafeCell, insideAt, type Kind, kindAtomic, kindCallable, kindInterface, kindNominal, kindRecord, kindUnion,
+import { kindBlock, kindUnsafeCell, insideAt, type Kind, kindWord, kindCallable, kindInterface, kindNominal, kindRecord, kindUnion,
     produces } from "../../types/domains/domains.js";
 import { type TypeId, type PassingMode } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "./key.js";
@@ -14,8 +14,7 @@ export function hidden(kind: Kind): boolean { return kind.same(kindCallable) || 
 
 // Its release does something, whatever it contains.
 export function resource(kind: Kind): boolean {
-    return kind.same(kindAtomic)
-        || kind.same(kindBlock) || kind.same(kindUnsafeCell) || produces(kind);
+    return kind.same(kindWord) || kind.same(kindBlock) || kind.same(kindUnsafeCell) || produces(kind);
 }
 
 // A closed type of another kind, such as a number or `Error`, is one value without parts and has no layout.
@@ -182,7 +181,7 @@ export class ElementsPart implements ImplicitlyCopyable {
     constructor(type: TypeId) { this.type = type; }
 }
 
-// The value inside a cell.
+// The value inside a `Shared` or a `Mutex`.
 export class PayloadPart implements ImplicitlyCopyable {
     readonly type: TypeId;
 

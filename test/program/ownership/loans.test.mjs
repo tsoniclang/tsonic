@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { before, test } from "node:test";
+import { test } from "node:test";
 import { nameAll } from "../../../bootstrap/statements.mjs";
 import { compileClient } from "../build.mjs";
 
-let api;
-before(async () => { api = await compileClient("test/program/ownership/loans.tsonic.ts", { roots: ["src/index.ts"] }); });
+const api = await compileClient("test/program/ownership/loans.tsonic.ts", { roots: ["src/index.ts"] });
 
 const range = count => Array.from({ length: count }, (_, i) => i);
 
@@ -13,7 +12,8 @@ function compile(text, native = null) {
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
-    api.addModule(project, "app", "entry.ts", Buffer.from(text));
+    const imports = 'import { finish, drop, reference } from "lang:classes";';
+    api.addModule(project, "app", "entry.ts", Buffer.from(imports + "\n" + text));
     if (native !== null) {
         api.addModule(project, "app", "native.ts", Buffer.from(native));
         const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{ keeps: false, escapes: "result" }] };
@@ -235,8 +235,8 @@ export function run(): boolean { const x = new Node(); return same(x, x) && othe
 
 test("operations of a list change it", () => {
     const flow = flowOf(`
-function grow(list: mut<int32[]>): void { list.add(1); }
-function count(list: int32[]): uint32 { return list.count; }
+function grow(list: mut<int32[]>): void { list.push(1); }
+function count(list: int32[]): uint32 { return list.len(); }
 export function run(): uint32 { let list: int32[] = []; grow(list); return count(list); }
 `);
     assert.deepEqual([flow.changed("grow.list"), flow.changed("count.list")], [true, false]);
@@ -262,7 +262,6 @@ export function run(): int32 {
 
 test("a list owns its elements across lookup, iteration and clear", () => {
     const flow = flowOf(`
-import { drop } from "lang:classes";
 class Item { n: int32; constructor() { this.n = 1; } @drop close(this: mut<Item>): void {} }
 function read(item: Item): int32 { return item.n; }
 function forget(items: mut<Item[]>): void { items.clear(); }
@@ -282,7 +281,7 @@ export function run(): int32 {
 });
 
 // One for each operation that makes an edge without a place (part 0, "Loans of a program"): the program, and the edges that go to a node.
-const file = "import { drop } from \"lang:classes\"; class File { n: int32; constructor() { this.n = 1; } @drop drop(this: mut<File>): void { this.n = 0; } }\n";
+const file = "class File { n: int32; constructor() { this.n = 1; } @drop drop(this: mut<File>): void { this.n = 0; } }\n";
 const sink = "interface Sink { put(p: mut<Point>): mut<Point, p>; }\nclass Left implements Sink { constructor() {} put(p: mut<Point>): mut<Point, p> { return p; } }\n";
 const edges = [
     ["an input of a function",
@@ -359,7 +358,7 @@ for (const [name, text, expected] of parts) test("an operation that lends a part
 });
 
 test("code outside gets and gives the same loan", () => {
-    const flow = flowOf("import { pass } from \"./native.ts\";\nfunction set(n: mut<int32>): void { n = 1; } export function run(n: mut<int32>): void { set(pass(n)); }",
+    const flow = flowOf("import { pass } from \"./native.js\";\nfunction set(n: mut<int32>): void { n = 1; } export function run(n: mut<int32>): void { set(pass(n)); }",
         "export declare function pass(n: mut<int32>): mut<int32>;");
     assert.deepEqual(flow.into("outside"), ["same a temporary"]);
     assert.ok(flow.origins("set.n").includes("outside"));
@@ -439,10 +438,10 @@ export function run(): uint32 {
     const two = "b";
     const other = "c";
     let list: View[] = [new View(one)];
-    list.add(new View(two));
+    list.push(new View(two));
     let plain: string[] = [];
-    plain.add(copy(other));
-    return list.count + plain.count;
+    plain.push(copy(other));
+    return list.len() + plain.len();
 }
 `);
     // A list that is lent for change also names itself.
@@ -464,13 +463,13 @@ export function run(): void {
 }
 `;
 const aliases = {
-    "a named loan of a list": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = kept; loan.add(new View(two)); } look(kept[1].text);",
-    "a loan of a loan": "let kept: View[] = [new View(one)]; { let first: mut<View[]> = kept; let loan: mut<View[]> = first; loan.add(new View(two)); } look(kept[1].text);",
+    "a named loan of a list": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = kept; loan.push(new View(two)); } look(kept[1].text);",
+    "a loan of a loan": "let kept: View[] = [new View(one)]; { let first: mut<View[]> = kept; let loan: mut<View[]> = first; loan.push(new View(two)); } look(kept[1].text);",
     "a named loan of a variable": "let kept = new View(one); { let loan: mut<View> = kept; loan = new View(two); } look(kept.text);",
     "a named loan of an arm": "let kept: View | null = new View(one); if (kept !== null) { let loan: mut<View> = kept; loan = new View(two); } look(kept === null ? \"\" : kept.text);",
-    "the result of a call": "let kept: View[] = [new View(one)]; same(kept).add(new View(two)); look(kept[1].text);",
-    "a named result of a call": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = same(kept); loan.add(new View(two)); } look(kept[1].text);",
-    "a field of an object": "let kept: View[] = [new View(one)]; { let loan = new Adder(kept); loan.list.add(new View(two)); } look(kept[1].text);",
+    "the result of a call": "let kept: View[] = [new View(one)]; same(kept).push(new View(two)); look(kept[1].text);",
+    "a named result of a call": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = same(kept); loan.push(new View(two)); } look(kept[1].text);",
+    "a field of an object": "let kept: View[] = [new View(one)]; { let loan = new Adder(kept); loan.list.push(new View(two)); } look(kept[1].text);",
 };
 for (const [name, body] of Object.entries(aliases)) test("what is put in through a loan for change: " + name, () => {
     const run = sourcesOf(alias(body));

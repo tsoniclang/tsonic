@@ -23,9 +23,6 @@ import type { Holdings, Records } from "../places/records.js";
 import { givenBy } from "../state/returns.js";
 import { empty, present, type State, type StateId, incomplete, unsure, whole } from "../state/state.js";
 import { dutyOf, type Subject, type SubjectId } from "../state/subjects.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
-
-const anyClass = "A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Clone>.";
 
 // The way out of a scope for which the releases are asked.
 export class Request {
@@ -98,18 +95,19 @@ function relays(records: Records, subject: SubjectId, edge: Edge): boolean {
     return false;
 }
 
-// If no class says that the value has to be finished, a type parameter is the reason.
-function owed(records: mut<Records>, type: TypeId, loss: Loss): void {
-    const advice = records.evidence.obliged(type) === null ? anyClass : null;
-    records.blame(Misuse.advised(issueFINISH02, loss.site, loss.related, advice));
+// A closed instance can uncover a duty at an end that was conditional in the template.
+function owed(records: mut<Records>, loss: Loss, edge: Edge | null): void {
+    const request = records.request;
+    const site = request ?? loss.site;
+    const related = request === null ? loss.related : loss.site;
+    records.blame(Misuse.unfinished(issueFINISH02, site, related, edge));
 }
 
 // Somebody had to finish this value before.
 function abandoned(records: mut<Records>, subject: SubjectId, call: Request): void {
     if (relays(records, subject, call.edge)) return;
     const loss = lossAt(records, subject, call);
-    const type = records.subjects.type(subject);
-    owed(records, type, loss);
+    owed(records, loss, null);
 }
 
 // The release of a slot or a field that can be there.
@@ -277,9 +275,7 @@ export function abandoning(records: mut<Records>, held: Holdings, subject: Subje
     if (!need.same(dutyFinish)) return records.lists.owner(subject, true);
     const site = records.span(edge.operation);
     const related = records.source(subject, site);
-    const type = records.subjects.type(subject);
-    const advice = records.evidence.obliged(type) === null ? anyClass : null;
-    records.blame(Misuse.lostResult(issueFINISH02, site, related, advice, edge));
+    owed(records, new Loss(site, related), edge);
     return noReleases();
 }
 
@@ -291,8 +287,7 @@ export function replaced(records: mut<Records>, held: Holdings, subject: Subject
     if (!need.same(dutyFinish)) return records.lists.owner(subject, missing);
     const site = records.span(operation);
     const related = records.source(subject, site);
-    const type = records.subjects.type(subject);
-    owed(records, type, new Loss(site, related));
+    owed(records, new Loss(site, related), null);
     return noReleases();
 }
 
@@ -321,7 +316,6 @@ export function replacedPart(records: mut<Records>, row: Write, operation: Opera
     const target = records.body.rows.places.at(place);
     const site = records.span(operation);
     const related = displacedSource(records, target, site);
-    const type = target.type;
-    owed(records, type, new Loss(site, related));
+    owed(records, new Loss(site, related), null);
     return noReleases();
 }

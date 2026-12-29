@@ -307,6 +307,22 @@ export class Storage {
         return holder === 0 ? null : new Id<Region>(holder - 1);
     }
 
+    // The promise applies to the whole field and every part stored in it.
+    // A dereference leaves the field and refers to separate storage.
+    noSource(region: RegionId): boolean {
+        let current = region;
+        while (true) {
+            const row = this.regions.at(current);
+            const parent = row.parent;
+            if (parent === null || row.refers()) return false;
+            if (row.field()) {
+                const type = row.member === 0 ? this.typeOf(parent) : this.typeAt(row.member - 1);
+                if (type !== null && row.label < this.evidence.fieldCount(type) && this.evidence.noSource(type, row.label)) return true;
+            }
+            current = parent;
+        }
+    }
+
     // Whether a loan that the caller has put into the cell allows a change.
     lends(cell: RegionId): boolean {
         const row = this.regions.at(cell);

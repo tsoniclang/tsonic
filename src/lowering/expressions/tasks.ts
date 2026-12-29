@@ -1,3 +1,6 @@
+import { Origin, roleWritten } from "../../core/storage/origin.js";
+import type { InstanceId } from "../../core/storage/key.js";
+import { Call } from "../../core/operations/call.js";
 import { Arena } from "../../base/identity/arena.js";
 import { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
@@ -213,4 +216,28 @@ export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Are
     }
 }
 
-export type Task = IndexInput | Snapshot | ConvertInput | CopiedInput | Visit | Fill | Finish | Arm | Project | Selection | Computed;
+// Finish this input before the next argument. Verification sees the ordinary
+// transfer into the private identity function and cleanup of its result.
+export class JobInput implements ImplicitlyCopyable {
+    readonly input: ExpressionId;
+    readonly type: TypeId;
+    readonly plain: InstanceId;
+
+    constructor(input: ExpressionId, type: TypeId, plain: InstanceId) {
+        this.input = input;
+        this.type = type;
+        this.plain = plain;
+    }
+
+    finish(frame: mut<Frame>, rows: TypedRows, value: Taken | null): Taken | null {
+        if (value === null) return null;
+        const result = frame.temporary(this.type);
+        let values = new IdList<Taken>();
+        values.append(frame.builder.rows.taken.add(value));
+        const call = new Call(result, this.plain, frame.builder.rows.pool.run(values));
+        frame.emit(new Origin(rows.expressions.at(this.input).node, roleWritten), call);
+        return result;
+    }
+}
+
+export type Task = JobInput | IndexInput | Snapshot | ConvertInput | CopiedInput | Visit | Fill | Finish | Arm | Project | Selection | Computed;

@@ -168,7 +168,7 @@ function partOf(headers: Headers, type: TypeId, position: uint32): TypeId | null
     const types = headers.types();
     const kind = types.kind(type);
     if (kind.same(kindUnion)) return types.alternative(type, position);
-    if (kind.same(kindRecord)) return types.argument(type, position);
+    if (kind.same(kindRecord)) return types.fieldAccess(type, position).owned() ? types.argument(type, position) : null;
     const at = insideAt(kind);
     if (at !== null) return types.argument(type, at);
     const path = types.layouts.path(types.nominalOwner(type), position);

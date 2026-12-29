@@ -4,7 +4,7 @@ class Walk {
     bag: borrow<Bag, bag>;
     i: uint32;
     constructor(bag: Bag) { this.bag = bag; this.i = 0; }
-    [operators.next](this: mut<Walk>): borrow<int32 | null, this.bag> {
+    [operators.next](this: mut<Walk>): borrow<int32 | null, bag> {
         this.bag.note(2);
         if (this.i === this.bag.bad) throw new Error("bad");
         if (this.i === this.bag.items.len()) return null;

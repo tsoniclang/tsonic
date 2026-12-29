@@ -144,6 +144,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
 | `project/question` | the package's library status, open names, members and reached library folders | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
+| `project/rules` | Read the package's rules file and deliver the facts of each declaration to the frontend | Interpreting ownership and deciding which driver is needed |
 | `project/plan` | the folders, the functions for other callers, private driver inputs and the source root of each installation | resolving imports |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |

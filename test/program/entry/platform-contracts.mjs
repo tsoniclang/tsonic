@@ -2,6 +2,36 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 export function platformContracts(client, compile, whole, range, use) {
+    test("empty origins require an explicit no escape from every external input", () => {
+        const entry = `import { log } from "./native.ts";
+            export function run(a: string): origins<() => string, never> { return log(a, 5); }`;
+        const plain = "export declare function log(a: string, count: int32): origins<() => string, never>;";
+        const no = { escapes: "no" };
+        function check(inputs, refused = []) {
+            const named = [{ id: "log", name: "log", facts: { ...whole, inputs } }];
+            compile(entry, { native: plain, named, refused });
+        }
+        check([no, no]);
+        check([no, {}], ["EXTERNAL02"]);
+        check([{ escapes: "result" }, no], ["EXTERNAL02"]);
+        const native = "export declare function log(a: string): () => string;";
+        const named = [{ id: "log", name: "log", facts: { ...whole, inputs: [no] } }];
+        compile(entry.replace("log(a, 5)", "log(a)"), { native, named, refused: ["EXTERNAL02"] });
+    });
+
+    test("empty origins also check the receiver of an external method", () => {
+        const native = "export declare class Handle { reader(this: Handle): origins<() => string, never>; }";
+        const entry = `import { Handle } from "./native.ts";
+            export function run(h: Handle): origins<() => string, never> { return h.reader(); }`;
+        for (const receiver of [{ escapes: "no" }, { escapes: "result" }, {}]) {
+            const named = [
+                { name: "Handle", id: "handle", facts: { category: "owner", release: "platform" } },
+                { name: "Handle.reader", id: "reader", facts: { ...whole, receiver } }
+            ];
+            compile(entry, { native, named, refused: receiver.escapes === "no" ? [] : ["EXTERNAL02"] });
+        }
+    });
+
     test("failure detail reads one Error and returns an owned optional nominal value", () => {
         const native = "export class D {}\nexport declare function inspect(error: Error): D | null;";
         const entry = 'import { inspect } from "./native.ts"; export function run(e: Error): void { const d = inspect(e); }';

@@ -20,7 +20,8 @@ import type { Span } from "../../source/span.js";
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import { boundedSignature, type ExternalHead } from "./bounded.js";
 import { RuntimeSignature, runtimeEffects, callbackContexts } from "./runtime.js";
-import { Supply } from "./supply.js";
+import { resultWithoutSource, returnsInput } from "./origins.js";
+import { lendsStorage, Supply } from "./supply.js";
 import { type Kind, kindBoolean, kindNever, kindSlice, kindString,
     kindCallable, kindUInt32, kindUInt64, kindUInt8, kindFloat16, kindBFloat16, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { SourceText } from "../../platform/text.js";
@@ -134,6 +135,15 @@ class Whole {
         if (this.requires === null && item.place.start === null) {
             this.requires = new Requires(new Required());
         }
+    }
+
+    receiverRule(bindings: Bindings, types: Types, head: ExternalHead, item: Item, copied: boolean): ParameterRule | null {
+        if (head.receiver === null) return null;
+        let stated = new Stated(item, subjectReceiver, 0);
+        const requires = this.requires;
+        const lends = copied && (stated.escapes ?? false) && requires !== null
+            && is<Residual>(requires.premise()) && lendsStorage(bindings, types, head);
+        return rule(types, new Input(head.signature, null, head.receiver, this.fails, copied && !lends), move(stated));
     }
 }
 
@@ -284,15 +294,12 @@ class Input implements ImplicitlyCopyable {
     }
 }
 
-// The result can have this input as its origin, or a loan that the input carries.
-function returned(types: Types, input: Input): boolean {
-    const binding = types.resultBinding(input.signature);
-    for (let index: uint32 = 0; index < binding.count(); index += 1) {
-        const parameter = binding.at(index).parameter;
-        const position = input.position;
-        if (position === null ? parameter === null : parameter !== null && parameter === position) return true;
+function allIndependent(item: Item, count: uint32, receiver: boolean): boolean {
+    if (receiver && (new Stated(item, subjectReceiver, 0).escapes ?? true)) return false;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (new Stated(item, subjectInput, i).escapes ?? true) return false;
     }
-    return false;
+    return true;
 }
 
 // Whether the statements about one input fit its type and each other.
@@ -301,11 +308,11 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     const bound = stated.bound;
     if (bound !== null) {
         if (stated.calls !== null || stated.accepts !== null || stated.writes !== null || stated.keeps !== null
-            || stated.byteCount !== null || stated.requires !== null || rowCount(stated.values) !== 0 || returned(types, input)) return false;
+            || stated.byteCount !== null || stated.requires !== null || rowCount(stated.values) !== 0 || returnsInput(types, input.signature, input.position)) return false;
         return !(stated.escapes ?? false);
     }
     if ((stated.keeps ?? false) && !access.owned()) return false;
-    const out = returned(types, input);
+    const out = returnsInput(types, input.signature, input.position);
     const lent = access.mutable() || (!access.owned() && !input.plain);
     if (stated.escapes === null ? lent && !out : stated.escapes !== out) return false;
     if (stated.requires !== null && is<AboveMinimum>(stated.requires.premise()) && !input.counts(types)) return false;
@@ -386,14 +393,6 @@ function placeRules(item: Item, none: boolean, reports: mut<Reports>, site: Span
         appendRow(rules, new PlaceRule(row.position, stated.called(false)));
     }
     return move(rules);
-}
-
-// Null for a function and a constructor, and if the statements do not fit.
-function receiverRule(head: ExternalHead, types: Types, item: Item, fails: boolean, copied: boolean): ParameterRule | null {
-    if (head.receiver === null) return null;
-    const input = new Input(head.signature, null, head.receiver, fails, copied);
-    let stated = new Stated(item, subjectReceiver, 0);
-    return rule(types, input, move(stated));
 }
 
 // Device roles tell the emitter which operands and type arguments it may use.
@@ -541,6 +540,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     if (list === null) throw new Error("Expected external routine");
     const count = types.parameterCount(signature);
     if (!reports.admitWork(chargeHeaders, count + 1, site) || !reports.admitWork(chargeHeaders, item.count(), site)) return null;
+    if (resultWithoutSource(bindings, node) && !allIndependent(item, count, head.receiver !== null)) return invalidContract(reports, site);
     const whole = new Whole(item);
     const link = whole.link.checked();
     const requires = whole.requires;
@@ -561,7 +561,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     let rules = createList<ParameterRule>();
     let valid = true;
     const copied = head.owner !== null && supportsCopy(types, head.owner, implicitCopy, reports, site);
-    const receiver = receiverRule(head, types, item, whole.fails, copied);
+    const receiver = whole.receiverRule(bindings, types, head, item, copied);
     if (receiver === null && head.receiver !== null) return invalidContract(reports, site);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const type = types.parameterType(signature, slot);
@@ -585,7 +585,6 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     }
     return new ExternalRules(item.id, item.place.start !== null, effects, move(receiver), new InputRules(move(rules), move(places)));
 }
-
 // The contract of a declaration, or null with a finding.
 export function contractOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
     const rules = statedOf(bindings, head, types, reports);

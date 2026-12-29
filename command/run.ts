@@ -3,7 +3,7 @@ import { checkSource, programModules } from "@index";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Check } from "@public/check";
-import { type BrokerNames, type ExecutorNames, failurePlan, ModuleRow, brokerPlan, executorPlan, offerPlan } from "@public/program";
+import type { ModuleRow } from "@public/program";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cwd, stderr, stdout } from "node:process";
@@ -149,8 +149,8 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     let collecting = new Collecting(application, new Libraries(new Package("project", folder, false, !writes, move(settings))), request.findings);
     checkInternal(collecting.libraries.packages[0], collecting.findings);
     addRoots(collecting, plan, target);
-    for (let i: uint32 = 0; i < plan.providers.count && collecting.findings.none(); i += 1) {
-        collecting.provider(plan.providers[i], target);
+    for (let i: uint32 = 0; i < plan.drivers.count && collecting.findings.none(); i += 1) {
+        collecting.driver(plan.drivers[i], target);
     }
     if (collecting.findings.none()) collecting.run(target, plan.linux);
     if (!collecting.findings.none()) return report(collecting.findings);
@@ -166,52 +166,12 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         complain(lines.join("\n"));
         return found;
     }
-    selectProviders(check.program, plan, findings);
-    if (!findings.none()) return report(findings);
     for (const row of collecting.libraries.packages) {
         plan.packagePaths(row.instance, row.folder, row.sources());
     }
     if (writes) return finish(target, check.program, plan, collecting, build);
     say(`Checked ${collecting.modules()} modules`);
     return done;
-}
-
-function selectProviders(program: Program, plan: mut<Plan>, findings: mut<Findings>): void {
-    for (const provider of plan.providers) {
-        const factory = provider.factory;
-        if (factory === null) continue;
-        const chosen = failurePlan(program, provider.instance, provider.module, factory);
-        if (chosen === null || plan.failure !== null) {
-            findings.add(settingsName, "FILE05", `Expected one compatible failure factory at ${provider.specifier}.${factory}.`);
-            return;
-        }
-        plan.failure = move(chosen);
-        if (provider.needsOffer) {
-            const offer = offerPlan(program, provider.instance, provider.offerModule, provider.eventOwner, provider.offerName);
-            if (offer === null) {
-                findings.add(settingsName, "FILE05", `Expected one compatible event dispatch entry at ${provider.offerSpecifier}.${provider.offerName}.`);
-                return;
-            }
-            plan.events = offer;
-        }
-        const names: borrow<BrokerNames | null> = provider.broker;
-        if (names === null) continue;
-        const broker = brokerPlan(program, provider.instance, provider.brokerModule, names);
-        if (broker === null) {
-            findings.add(settingsName, "FILE05", `Expected one compatible readiness broker at ${provider.brokerSpecifier}.`);
-            return;
-        }
-        const driver: borrow<ExecutorNames | null> = provider.executor;
-        if (driver !== null) {
-            const loop = executorPlan(program, provider.instance, provider.executorModule, driver, broker);
-            if (loop === null) {
-                findings.add(settingsName, "FILE05", `Expected one compatible executor at ${provider.executorSpecifier}.`);
-                return;
-            }
-            plan.executor = move(loop);
-        }
-        plan.broker = move(broker);
-    }
 }
 
 function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, collecting: Collecting, build: boolean): int32 {

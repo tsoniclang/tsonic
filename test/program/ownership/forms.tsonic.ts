@@ -31,7 +31,7 @@ import { type borrow, is, move, type mut, type uint32 } from "../../../src/platf
 import { Operands } from "../../../src/program/rows/operands.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { opAdd, opNegate } from "../../../src/syntax/tokens/operators.js";
-import { type BuiltIn, builtCharCode, builtCode8, builtCode16, builtAtomic, builtErrorText, builtLoad, builtStore, builtCompareExchange,
+import { type BuiltIn, builtCharCode, builtCode8, builtCode16, builtWordInit, builtErrorText, builtLoad, builtStore, builtCompareExchange,
     builtCount, builtAdd, builtInsert, builtPop, builtRemove, builtExchange, builtClear, builtReserve, builtResize, builtPart,
     builtPartToChange, builtReplaceValue } from "../../../src/types/builtins/operations.js";
 import { convertingTo, modeWrapping, NumericOperation, relationLess } from "../../../src/types/domains/operators.js";
@@ -183,7 +183,7 @@ function builtin(operation: BuiltIn, x: PassingMode | null, y: PassingMode | nul
 
 // The input modes are from the written call table, including every optional arity.
 function group1(): boolean {
-    return builtin(builtAtomic, ownedPassing, null, null)
+    return builtin(builtWordInit, ownedPassing, null, null)
         && builtin(builtErrorText, readPassing, null, null)
         && builtin(builtLoad, readPassing, null, null)
         && builtin(builtStore, readPassing, ownedPassing, null)

@@ -1,5 +1,5 @@
 import { End, Transfer, Put, Slide, Storage, Take, Append, AppendOwned, Clear, Insert, ListAction, MachineTarget, Pop, Push, Remove, Resize, Swap } from "./machine.js";
-import { AtomicOrders, PendingOrders, type OrderChoice } from "../../types/builtins/orders.js";
+import type { PendingOrders } from "../../types/builtins/orders.js";
 import { addElements, type BuiltIn, builtClear, clearElements, type ElementUse, popElement, removeElement,
     resizeElements, swapElements } from "../../types/builtins/operations.js";
 import type { TypeRange, TypeId } from "../../types/rows/type-rows.js";
@@ -41,13 +41,11 @@ export class BuiltInTarget implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly view: TypeId | null;
 
-    readonly orders: AtomicOrders | null;
     // Only in an open template. Every closed atomic operation carries its resolved orders.
     readonly pending: PendingOrders | null;
 
-    constructor(operation: BuiltIn, type: TypeId, view: TypeId | null, choice: OrderChoice | null) {
-        this.orders = is<AtomicOrders>(choice) ? choice : null;
-        this.pending = is<PendingOrders>(choice) ? choice : null;
+    constructor(operation: BuiltIn, type: TypeId, view: TypeId | null, pending: PendingOrders | null) {
+        this.pending = pending;
         this.operation = operation;
         this.type = type;
         this.view = view;

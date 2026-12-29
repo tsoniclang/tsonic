@@ -195,6 +195,11 @@ export class Bindings {
     }
 
     // The unqualified family visible where the base was written. A qualified name has its own binding.
+    cloneReceiver(member: NodeId): boolean {
+        const value = this.pointed(member) ? null : this.rows.values.at(member);
+        return is<CoreDeclaration>(value) && value.isCloneOperation();
+    }
+
     receiverBinding(member: NodeId): Family | null {
         const value = this.pointed(member) ? null : this.rows.values.at(member);
         return is<Family>(value) ? value : null;
@@ -416,7 +421,6 @@ export class Bindings {
     }
 
     decorator(id: DeclarationId): CoreDeclaration | null { return this.rows.decorators.at(id); }
-    indexFactory(call: NodeId): CoreDeclaration | null { return this.rows.indexFactory(this.tree, call); }
 
     // Whether a name of the program leads to `code`.
     makes(): boolean { return this.rows.makes; }

@@ -1,18 +1,18 @@
 import { MachineTarget } from "../../core/operations/machine.js";
-import { inputOf } from "../effects/course.js";
+import { type InputSink, type SlotInput, visitInputs } from "../../core/bodies/inputs.js";
+import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { OrderedPositions } from "../../base/order/order.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { BodyRows } from "../../core/bodies/body.js";
-import { functionOrigin } from "../../core/bodies/fillers.js";
-import { ClosureBuild } from "../../core/operations/build.js";
-import { BuiltInTarget, Call, elementUse, EvaluationTarget, ValueTarget } from "../../core/operations/call.js";
-import { type BodyId, type ExternalId, ExternalKey, InstanceKey } from "../../core/storage/key.js";
-import { OperationRow } from "../../core/operations/operation.js";
-import type { Taken } from "../../core/storage/place.js";
-import { CaptureSlot, Slot, type SlotId } from "../../core/storage/slot.js";
+import { ClosureBuild, InterfaceBuild } from "../../core/operations/build.js";
+import { BuiltInTarget, Call, elementUse } from "../../core/operations/call.js";
+import { type BodyId, type ExternalId, ExternalKey, InstanceKey, type ModuleConstantId } from "../../core/storage/key.js";
+import { type Operation, OperationRow } from "../../core/operations/operation.js";
+import type { PlaceId } from "../../core/storage/place.js";
+import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { issueSEND01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -78,13 +78,12 @@ class Sites {
 // Which bodies are tied to their thread, by themselves or through calls. Bodies add to it in any order.
 export class Threads {
     private rows: PairIndex;
-    // What ties each body: the first such place in the source, an operation or a value whose release nobody knows.
+    // What ties each body: the first such place in the source, an external operation called or named here.
     private reasons: List<Span | null>;
     private callers: IdList<Runner>;
     private callees: IdList<Runner>;
     private calls: PairIndex;
     private needs: List<Need>;
-    private captures: PairIndex;
 
     constructor() {
         this.rows = new PairIndex();
@@ -93,13 +92,7 @@ export class Threads {
         this.callees = new IdList<Runner>();
         this.calls = new PairIndex();
         this.needs = createList<Need>();
-        this.captures = new PairIndex();
     }
-
-    // Program search has independently demanded every supplier of this owned capture.
-    transferred(this: mut<Threads>, owner: uint32, position: uint32): void { this.captures.insert(owner, position, 0); }
-
-    proved(owner: Owner, position: uint32): boolean { return this.captures.lookup(owner.number, position) !== null; }
 
     private runner(this: mut<Threads>, owner: Owner): RunnerId {
         const next = rowCount(this.reasons);
@@ -210,6 +203,18 @@ export class Threads {
     }
 }
 
+// A named function is an operand even when it is never called. A module
+// constant cannot contain a function value (part 7, conversion to a constant).
+class Names implements InputSink {
+    values: IdList<Constant>;
+
+    constructor() { this.values = new IdList<Constant>(); }
+    input(this: mut<Names>, _value: SlotInput): void {}
+    path(this: mut<Names>, _id: PlaceId): void {}
+    constant(this: mut<Names>, id: ConstantId, _take: boolean): void { this.values.append(id); }
+    global(this: mut<Names>, _id: ModuleConstantId): void {}
+}
+
 // Reads one accepted body.
 class Reader {
     private readonly owner: Owner;
@@ -226,73 +231,37 @@ class Reader {
         this.released = new PairIndex();
     }
 
-    // Whether it is an external operation.
-    private runs(this: mut<Reader>, target: BodyId | ExternalId, site: Span): boolean {
-        if (!is<Id<ExternalKey>>(target)) {
-            this.threads.call(this.owner, target);
-            return false;
+    private runs(this: mut<Reader>, target: BodyId | ExternalId, site: Span): void {
+        if (!is<Id<ExternalKey>>(target)) this.threads.call(this.owner, target);
+        else if (!this.course.evidence.independent(target) || this.course.evidence.supplies(target)) {
+            this.threads.tie(this.owner, site);
         }
-        if (!this.course.evidence.independent(target)) this.threads.tie(this.owner, site);
-        return true;
     }
 
-    private transferred(slot: SlotId): boolean {
-        const rows: borrow<BodyRows> = this.course.body.rows;
-        const source = functionOrigin(rows, this.suppliers.fillers, slot);
-        if (!is<Id<Slot>>(source)) return false;
-        const role = rows.slots.at(source).role;
-        return is<CaptureSlot>(role) && this.threads.proved(this.owner, role.position);
-    }
-
-    // A value that is called. Whether it is known to be an external operation.
-    private value(this: mut<Reader>, callee: Taken, site: Span): boolean {
-        const source = is<Id<Slot>>(callee) ? this.suppliers.of(callee) : callee;
-        if (is<ClosureBuild>(source)) {
-            this.threads.call(this.owner, source.body);
-            return false;
+    // A value is judged where it is made. Invoking a value already in
+    // hand does not introduce another way to acquire a tied operation.
+    read(this: mut<Reader>, operation: Operation, names: mut<Names>, site: Span): void {
+        names.values.clear();
+        visitInputs(names, this.course.body.rows, operation);
+        for (let i: uint32 = 0; i < names.values.count(); i += 1) {
+            const target = this.course.evidence.supplied(names.values.at(i));
+            if (target !== null) this.runs(target, site);
         }
-        const body = source === null || is<EvaluationTarget>(source) ? null : this.course.evidence.supplied(source);
-        if (body !== null) return this.runs(body, site);
-        if (is<Id<Slot>>(callee) && (this.transferred(callee)
-            || !this.course.evidence.conceals(this.course.body.rows.slots.at(callee).type))) return false;
-        this.threads.tie(this.owner, site);
-        return false;
-    }
-
-    // Include calls and releases on this thread. A foreign transfer also requires an independent worker proof.
-    private deliver(this: mut<Reader>, records: Records, row: Call, site: Span): void {
-        for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
-            const input = inputOf(this.course.body, row, position);
-            if (!is<Id<Slot>>(input)) {
-                const body = this.course.evidence.supplied(input);
-                if (body !== null) this.runs(body, site);
-                continue;
+        if (is<ClosureBuild>(operation)) this.threads.call(this.owner, operation.body);
+        else if (is<InterfaceBuild>(operation)) {
+            const methods = this.course.evidence.methods(operation.delivery);
+            for (let i: uint32 = 0; i < methods.count(); i += 1) this.threads.call(this.owner, methods.at(i));
+            const concrete = this.course.body.rows.slots.at(operation.value).type;
+            this.clean(concrete);
+        } else if (is<Call>(operation)) {
+            const target = operation.target;
+            if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) this.runs(target, site);
+            else if (is<MachineTarget | BuiltInTarget>(target)) {
+                const access = elementUse(target);
+                const element = access !== null && access.use.releases ? this.course.evidence.element(access.type) : null;
+                if (element !== null) this.clean(element);
             }
-            if (!this.course.evidence.conceals(this.course.body.rows.slots.at(input).type)) continue;
-            this.value(input, site);
-            this.slot(records, input);
         }
-    }
-
-    call(this: mut<Reader>, records: Records, row: Call, site: Span): void {
-        const target = row.target;
-        if (is<EvaluationTarget>(target)) return;
-        if (is<MachineTarget | BuiltInTarget>(target)) {
-            const access = elementUse(target);
-            const element = access !== null && access.use.releases ? this.course.evidence.element(access.type) : null;
-            if (element !== null) {
-                if (this.course.evidence.conceals(element)) this.threads.tie(this.owner, site);
-                this.clean(element);
-            }
-            return;
-        }
-        let external = false;
-        if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) external = this.runs(target, site);
-        else if (is<ValueTarget>(target)) {
-            const known = target.known;
-            external = known === null || is<EvaluationTarget>(known) ? this.value(target.callee, site) : this.runs(known, site);
-        } else this.threads.tie(this.owner, site);
-        if (external) this.deliver(records, row, site);
     }
 
     // The hooks that the release of a value runs.
@@ -302,16 +271,15 @@ class Reader {
     }
 
     // The release of something in the slot: all of it, a part, or a value that is replaced.
-    type(this: mut<Reader>, records: Records, type: TypeId, root: SlotId): void {
+    type(this: mut<Reader>, type: TypeId): void {
         const types = remainder(this.course.evidence, type);
         for (let position: uint32 = 0; position < types.count(); position += 1) {
-            if (this.course.evidence.conceals(types.at(position))) this.threads.tie(this.owner, declaration(records, root));
             this.clean(types.at(position));
         }
     }
 
     // A function that is known releases what it owns.
-    slot(this: mut<Reader>, records: Records, slot: SlotId): void {
+    slot(this: mut<Reader>, slot: SlotId): void {
         let pending = new IdList<Slot>();
         pending.append(slot);
         while (pending.count() !== 0) {
@@ -319,9 +287,8 @@ class Reader {
             const row: Slot = this.course.body.rows.slots.at(id);
             if (!row.content.owned() || this.released.insert(id.position, 0, 0) !== null) continue;
             const source = this.course.evidence.conceals(row.type) ? this.suppliers.of(id) : null;
-            if (source === null) {
-                if (!this.course.evidence.conceals(row.type) || !this.transferred(id)) this.type(records, row.type, id);
-            } else if (is<ClosureBuild>(source)) captured(this.course, source, pending);
+            if (is<ClosureBuild>(source)) captured(this.course, source, pending);
+            else this.type(row.type);
         }
     }
 }
@@ -337,12 +304,13 @@ export function declaration(records: Records, slot: SlotId): Span {
 
 // Notes what an accepted body calls and releases.
 export function relate(threads: mut<Threads>, owner: Owner, records: Records, outcomes: List<Outcome>, by: Reading): void {
+    let names = new Names();
     let reader = new Reader(owner, by.course, by.suppliers, threads);
     const rows: borrow<BodyRows> = records.body.rows;
     for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
         const id = new Id<OperationRow>(position);
         const operation = rows.operations.at(id).operation;
-        if (is<Call>(operation) && rowAt(outcomes, position).reached) reader.call(records, operation, records.span(id));
+        if (rowAt(outcomes, position).reached) reader.read(operation, names, records.span(id));
     }
     for (let position: uint32 = 0; position < records.lists.steps(); position += 1) {
         const step: ListStep = records.lists.step(new Id<ListStep>(position));
@@ -351,13 +319,13 @@ export function relate(threads: mut<Threads>, owner: Owner, records: Records, ou
             const subject = step.subject;
             if (!records.subjects.lenient(subject).same(dutyRelease)) continue;
             const root = records.subjects.root(subject);
-            if (records.subjects.slot(root).same(subject)) reader.slot(records, root);
-            else reader.type(records, records.subjects.type(subject), root);
+            if (records.subjects.slot(root).same(subject)) reader.slot(root);
+            else reader.type(records.subjects.type(subject));
         } else if (!step.plain) {
             const place = rows.places.at(step.place);
             const root = place.root;
             if (!is<Id<Slot>>(root)) throw new Error("A write to a constant");
-            reader.type(records, place.type, root);
+            reader.type(place.type);
         }
     }
 }

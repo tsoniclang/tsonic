@@ -13,7 +13,7 @@ import { type InputForm, inputFunction, inputList, inputNull, inputNumber, input
     type OmittedInput } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindIndex, kindNever, kindString, kindUnion, kindVariable, hasElements } from "../../types/domains/domains.js";
+import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindNever, kindString, kindUnion, kindVariable, hasElements } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { accepts } from "../../types/relations/relations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -36,7 +36,6 @@ function kindOf(types: Types, type: TypeId): InputForm | null {
     if (types.numbers(type) !== null) return inputNumber;
     if (types.open(type) || kind.same(kindVariable) || kind.same(kindApplication) || kind.same(kindNever)) return null;
     if (kind.same(kindString)) return inputText;
-    if (kind.same(kindIndex)) return inputNumber;
     if (kind.same(kindBoolean)) return inputTruth;
     if (hasElements(kind)) return inputList;
     if (kind.same(kindCallable)) return inputFunction;

@@ -246,7 +246,6 @@ export class Workers {
             if (!supply.scoped && !slot.content.owned()) return this.refuse(supply.transfer, site);
             const need = slot.content.read() ? shareable : supply.capability;
             if (this.headers.types().kind(slot.type).same(kindCallable)) {
-                this.bonds.captured(build.body, i);
                 appendRow(this.supplies, new Supply(supply.owner, capture.value, supply.transfer, need, supply.scoped));
                 continue;
             }
@@ -270,7 +269,7 @@ export class Workers {
         if (is<Id<OperationRow>>(source)) return this.closure(syntax, supply, body, buildAt(body, source));
         if (is<Id<Slot>>(source)) {
             const role = body.slots.at(source).role;
-            if (is<InputSlot>(role) && !rows.runtimeSource(new Id<InstanceKey>(supply.owner.group))) {
+            if (is<InputSlot>(role)) {
                 return this.forward(pending, callers, supply, role.position);
             }
             if (is<CaptureSlot>(role)) return this.captured(pending, callers, supply, role.position);

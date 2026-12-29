@@ -11,7 +11,7 @@ import { type ClassLayout, type InterfaceLayout, type Requirement } from "../../
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { kindAtomic, kindBlock, kindUnsafeCell, kindWord, kindArray, kindCallable, kindInterface, kindRecord, kindUnion, kindAbsence, kindSlice,
+import { kindBlock, kindUnsafeCell, kindWord, kindArray, kindCallable, kindInterface, kindRecord, kindUnion, kindAbsence, kindSlice,
     kindString, kindVoid, fallibleEnd, grows, insideAt, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
@@ -200,7 +200,7 @@ class Parts {
                 this.add(type, new TypeEdge(hidden, part, ownedPassing, false, false));
                 continue;
             }
-            const inline = i === 0 && (kind.same(kindAtomic) || kind.same(kindArray)
+            const inline = i === 0 && (kind.same(kindArray)
                 || kind.same(kindUnsafeCell) || kind.same(kindWord));
             const owns = inline || grows(kind) || kind.same(kindBlock);
             const borrows = i === 0 && kind.same(kindSlice);

@@ -2,7 +2,7 @@ import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { type borrow, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import { kindBlock, kindUnsafeCell, kindAtomic, kindArray, kindNominal, kindRecord, kindUnion, kindVoid, grows, produces } from "../../types/domains/domains.js";
+import { kindBlock, kindUnsafeCell, kindWord, kindArray, kindNominal, kindRecord, kindUnion, kindVoid, grows, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Layouts } from "./layouts.js";
@@ -31,7 +31,7 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId): IdList
         if (!types.emptyExtent(types.extent(type))) found.append(types.argument(type, 0));
     } else if (grows(kind) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
         for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) found.append(types.argument(type, slot));
-    } else if (kind.same(kindAtomic) || produces(kind)) {
+    } else if (kind.same(kindWord) || produces(kind)) {
         found.append(types.argument(type, 0));
     }
     return move(found);

@@ -411,8 +411,9 @@ export function gathered(context: mut<Context>, rows: mut<TypedRows>, task: Gath
         const place = types.fieldPosition(record, nameOf(syntax, field));
         if (place === null) throw new Error("The record has no such field");
         const type = types.argument(record, place);
-        const id = stored(context, rows, Destination.value(type, null), values.at(position), reports);
-        if (id !== null) appendRow(parts, new RecordPart(id, place, type));
+        const access = types.fieldAccess(record, place);
+        const id = stored(context, rows, Destination.field(type, access), values.at(position), reports);
+        if (id !== null) appendRow(parts, new RecordPart(id, place, type, access));
     }
     if (rowCount(parts) !== values.count()) return faulty(context, rows, task.node);
     const literal = rows.record(parts);

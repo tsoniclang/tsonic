@@ -11,8 +11,8 @@ import type { BuiltIn } from "../../types/builtins/operations.js";
 import { Quotations, type Quotes } from "../../types/formation/quotations.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import { type Arrival, ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, Faulty, type Meaning, Required, Joining,
-    type Lesson, ListValue, type RecordPart, type RecordSource, RecordValue, ResourceCall, type SourceField, TypedExpression, ValueCall, View } from "./expressions.js";
-import { type SharedMember, SharedName } from "./field-rows.js";
+    type Lesson, ListValue, type RecordPart, type RecordSource, RecordValue, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
+import { type SharedMember, SharedName, type SourceField } from "./field-rows.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";

@@ -275,7 +275,7 @@ export class Program {
     open() { return client.openType(this.builder); }
     sequence(payload) { return client.sequence(this.builder, payload); }
     task(payload) { return client.task(this.builder, payload); }
-    atomic(payload) { return client.atomic(this.builder, payload); }
+    word(payload) { return client.word(this.builder, payload); }
     failure() { return client.failure(this.builder); }
     view() { return client.view(this.builder); }
     // An input is a type, or [type, content].
@@ -310,7 +310,6 @@ export class Program {
     }
     delivery(concrete, seen, members) { for (const member of members) client.member(this.builder, member); return client.delivery(this.builder, concrete, seen); }
     code() { return new Code(this); }
-    index(length) { return client.index(this.builder, length); }
     // Constants. The parts are constants.
     number(value, type = "int32") { return client.numberValue(this.builder, type, ...bits(type, value)); }
     truthValue(value) { return client.truthValue(this.builder, value); }

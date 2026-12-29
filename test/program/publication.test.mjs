@@ -81,7 +81,7 @@ test("P1 scalar and module constants agree with their declared types", () => {
 test("P1 list components use the element type, even when no body reads the element", () => {
     const program = candidate(`
         const a: int32[] = [2];
-        export function size(): uint32 { return a.count; }
+        export function first(): int32 { return a[0]; }
         export function flag(): boolean { return true; }
     `);
     corrupt(program, (rows, named) => {
@@ -298,7 +298,7 @@ test("P1 checks an element on the same path, collection and index before use", (
         export function same(xs: int32[]): int32 { return xs[1] + xs[1]; }
         export function pattern(xs: int32[]): int32 { const [a, b = 5] = xs; return a + b; }
         export function branch(xs: int32[], c: boolean): int32 { return c ? xs[1] : xs[1]; }
-        export function fixed(xs: int32[3], k: Index<3>, i: uint32): int32 { return xs[k] + xs[2] + xs[i]; }
+        export function fixed(xs: int32[3], i: uint32): int32 { const k: uint32 = 1; return xs[k] + xs[2] + xs[i]; }
         export function loop(xs: int32[]): int32 { let sum = 0; for (const x of xs) sum += x; return sum; }
     `);
     function elements(rows) {
@@ -330,8 +330,8 @@ test("P1 checks an element on the same path, collection and index before use", (
         check.operation.value.left = first.index;
     });
     damage(program, "fixed", rows => {
-        const [finite, literal, dynamic] = elements(rows);
-        assert.equal(finite.bound, null);
+        const [known, literal, dynamic] = elements(rows);
+        assert.equal(known.bound, null);
         assert.equal(literal.bound, null);
         assert.notEqual(dynamic.bound, null);
         dynamic.bound = null;

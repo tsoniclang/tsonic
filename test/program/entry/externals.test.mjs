@@ -1,3 +1,5 @@
+import { addLaunch, freshJobTests, workerTests } from "./jobs.mjs";
+import { addExecutor } from "./executor.mjs";
 import { platformContracts } from "./platform-contracts.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
@@ -12,7 +14,7 @@ before(async () => { api = await compileClient("test/program/entry/externals.tso
 const range = count => Array.from({ length: count }, (_, i) => i);
 const whole = { fails: false, thread: "any", requires: "nothing" };
 
-function compile(entry, { native, named, refused = [], linux = null, extra = null, publicNative = false }) {
+function compile(entry, { native, named, refused = [], linux = null, extra = null, publicNative = false, executor = false, launch = false }) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
@@ -21,6 +23,8 @@ function compile(entry, { native, named, refused = [], linux = null, extra = nul
     api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     api.addModule(project, "app", "entry.ts", Buffer.from(entry));
     api.addModule(project, "app", "native.ts", Buffer.from(native));
+    if (launch) addLaunch(api, project);
+    if (executor) addExecutor(api, project);
     nameAll(api, project, { instance: "app", module: "native.ts" }, native, named);
     api.addRoot(project, "app", "entry.ts");
     if (publicNative) api.addRoot(project, "app", "native.ts");
@@ -161,10 +165,10 @@ test("method checks still decide which native applications have a proof", () => 
     const changing = "class A { m(this: mut<A>, k: () => void): void { k(); } }";
     for (const cap of ["Sync", "Send"]) {
         const native = `export declare function use<T extends ${cap}>(x: T): void;`;
-        const options = { native, named: [use], refused: cap === "Send" ? ["SEND01"] : [] };
+        const options = { native, named: [use] };
         const program = compile(`import { use } from "./native.js"; ${changing}
 export function run(a: A): void { use<A>(a); }`, options);
-        if (cap === "Sync") assert.deepEqual(proofs(program, "A"), [false, true]);
+        assert.deepEqual(proofs(program, "A"), [cap === "Send", cap === "Sync"]);
     }
     const native = "export declare function use<T extends Send>(x: T): void; export declare function local(): void;";
     const local = { name: "local", id: "lib#2", facts: { ...whole, thread: "program", reenters: false, inputs: [] } };
@@ -411,6 +415,8 @@ test("a no-call promise conflicts with positive result calls", () => {
 
 suspensionTests(compile, whole);
 jobTests(compile, () => api, whole);
+freshJobTests(compile, () => api, whole);
+workerTests(compile, whole);
 
 test("the target query is a typed imported operation and never a reserved identifier", () => {
     const entry = 'import { choose } from "./native.ts"; export function read(): boolean { return choose(); }';
