@@ -1,5 +1,10 @@
 /** [lld]
  * Owns: Group whole list positions and propagate their storage needs
+ * Join each whole owner with its direct formal, including a task or sequence
+ * producer. A synchronous read constrains the lender without joining callers.
+ * A loan into a producer needs general storage on both sides. Inputs exposed
+ * through entries, function values or interface slots, and inputs supplied
+ * without a storage slot, cannot assume a private caller representation.
  * Excludes: Choosing a native representation
  */
 
