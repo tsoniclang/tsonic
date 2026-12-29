@@ -6,7 +6,7 @@ import { libraries } from "../../../../../tests/programs/comparisons/libraries.m
 import { compare } from "../../cases/comparison/compare.mjs";
 import { build, outcomeOf } from "../../cases/current.mjs";
 import { projectOf, readCases } from "../../cases/read.mjs";
-import { compileClient } from "../build.mjs";
+import { accountReadings, compileBodyClient, nestedReading } from "./readings.mjs";
 import { include, measure, summary, totals } from "./counts.mjs";
 import { rejectDamaged } from "./damage.mjs";
 import { checkTraversals } from "./traversal.mjs";
@@ -29,6 +29,7 @@ async function record(api, inputs, group, folder, context) {
     const totalsForGroup = totals();
     const cases = [];
     let accepted = 0;
+    let failed = 0;
     for await (const { name, project, check } of inputs) {
         try {
             const result = api.checkSource(build(api, project));
@@ -39,34 +40,46 @@ async function record(api, inputs, group, folder, context) {
                 cases.push({ name, outcome: Object.keys(outcome)[0] });
                 continue;
             }
-            accepted++;
             assert.ok(result.assembly, "missing assembly");
             const measured = measure(api, result.assembly, project.library);
             if (project.library) {
                 assert.equal(measured.selections, outcome.accepted.length, "library roots");
             }
+            accepted++;
             include(totalsForGroup, measured);
             cases.push({ name, outcome: "accepted", ...summary(measured) });
         } catch (cause) {
-            throw new Error(name, { cause });
+            failed++;
+            cases.push({ name, outcome: "failed", reason: cause.stack ?? String(cause) });
         }
     }
     const total = summary(totalsForGroup);
+    const file = join(folder, group + ".json");
+    await writeFile(file, JSON.stringify({ group, accepted, failed, total, cases }, null, 2) + "\n");
+    context.diagnostic(file + " " + JSON.stringify(total));
+    assert.equal(failed, 0, group + " failed cases in " + file);
     assert.ok(total.selections > 0 && total.bodies >= total.selections, group);
     if (group === "corpus") {
         assert.ok(accepted > 1000, String(accepted));
     }
-    const file = join(folder, group + ".json");
-    await writeFile(file, JSON.stringify({ group, accepted, total, cases }, null, 2) + "\n");
-    context.diagnostic(file + " " + JSON.stringify(total));
 }
 
 test("every admitted root publishes both cleanup projections in each reached domain", async context => {
-    const api = await compileClient("test/program/bodies/coverage.tsonic.ts", { roots: ["src/index.ts"] });
-    checkTraversals(api);
-    rejectDamaged(api);
+    const api = await compileBodyClient();
     await mkdir(".temp", { recursive: true });
     const folder = await mkdtemp(".temp/body-coverage-");
-    await record(api, corpus(), "corpus", folder, context);
-    await record(api, comparisons(), "libraries", folder, context);
+    // Keep failures independent. A broken fixture must not hide the corpus
+    // report, and a bad library must not suppress the other library results.
+    await context.test("library comparisons", t => record(api, comparisons(), "libraries", folder, t));
+    await context.test("corpus", t => record(api, corpus(), "corpus", folder, t));
+    await context.test("traversals", () => checkTraversals(api));
+    await context.test("damaged evidence", () => rejectDamaged(api));
+    await context.test("Account readings", async () => {
+        for (const [name, text] of accountReadings(api)) {
+            await writeFile(join(folder, name + ".txt"), text);
+        }
+    });
+    await context.test("nested call reading", async () => {
+        await writeFile(join(folder, "nested.txt"), nestedReading(api));
+    });
 });

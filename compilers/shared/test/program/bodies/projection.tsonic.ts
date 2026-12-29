@@ -257,21 +257,23 @@ export class Projections {
     }
 }
 
-// The private coverage client supplies only the cardinality of the closed slots.
-// Observations.bindings adds the selected implicit inputs after these homes.
+// Use the same ordered table that a writer uses to choose native homes.
 function allBindings(body: SelectedBody, slots: uint32): List<BindingRef> {
-    let retained = createList<BindingRef>();
-    for (let i: uint32 = 0; i < slots; i += 1) {
-        const id = new BindingRef(body.owner, i);
-        if (body.binding(id).scope.owner.serial !== body.owner.serial) {
-            throw new Error("Binding names a foreign scope");
-        }
-        appendRow(retained, id);
+    const count = rowCount(body.bindings);
+    if (count !== slots + rowCount(body.signature.implicit)) {
+        throw new Error("Selected binding inventory disagrees with verified and implicit homes");
     }
-    for (let i: uint32 = 0; i < rowCount(body.signature.implicit); i += 1) {
-        const id = rowAt(body.signature.implicit, i).binding;
-        if (body.binding(id).scope.owner.serial !== body.owner.serial) {
-            throw new Error("Implicit input names a foreign scope");
+    let retained = createList<BindingRef>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const id = new BindingRef(body.owner, i);
+        const item = body.binding(id);
+        const listed = rowAt(body.bindings, i);
+        if (
+            item.scope.owner.serial !== body.owner.serial ||
+            item.scope.position !== listed.scope.position ||
+            !item.type.same(listed.type)
+        ) {
+            throw new Error("Binding read disagrees with the ordered table");
         }
         appendRow(retained, id);
     }
