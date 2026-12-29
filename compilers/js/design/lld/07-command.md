@@ -88,7 +88,7 @@ The names that are exported are in `build/target.d.ts` and in the declarations o
 
 All four command launchers use the same checked selection of one zero-input Direct main. Check unique names, safe module paths, conventions and actual exports before loading a compiler. The package index reads the manifest, re-exports Direct functions unchanged, passes its own argument slot and key for a Location builder in first position, and rejects a Location result or any other unsupported convention.
 
-The native files are used in place. So `dist/compiler` refers to `../../command/reader.mjs` and to `./platform.mjs`, and `@tsonic/node-js` is a dependency of this package.
+The compiler imports the language defaults, classes, capabilities and the common prelude. The native files are used in place. So `dist/compiler` refers to `../../command/reader.mjs` and to `./platform.mjs`, and `@tsonic/node-js` is a dependency of this package.
 
 `build/project.mjs` builds an in-memory project, handles compiler questions and facts from programmatic readers, and writes output. Stop at the first finding. Supply the compiler functions as inputs so each generation works without npm dependencies ([rebuild.md](../../docs/rebuild.md)).
 
@@ -149,8 +149,19 @@ a user can install, @tsonic/node-js and @tsonic/globals-js.
 Under [shared part 21](../../../../cli/command/design/21-command.md)
 leave `plan.system` unset for portable output. Resolve the selected system
 branch on the running host. Use the installed package's ordinary source
-graph for a `launch` registration when present. Forward every declared
-driver input by declaration id. The shared project checks the driver roots. Use [part 10](10-machine.md#application-entry)
+graph to register the following inputs from `@tsonic/javascript`.
+Forward every declared driver input by declaration id.
+
+| Slot | Module | Export |
+| --- | --- | --- |
+| launch | `common:executor/driver` | `launch` |
+| executor | `common:executor/driver` | `Executor` |
+| install | `common:tasks/install` | `install` |
+| uncaught | `common:tasks` | `uncaught` |
+| host | `common:host-failure` | `raise` |
+| claim | `common:host-failure` | `claim` |
+
+The shared project checks the driver roots. Use [part 10](10-machine.md#application-entry)
 for the reached entry and external ids. A programmatic caller uses its
 own checked project. Do not discover a package from a type name.
 
@@ -194,7 +205,7 @@ Use the library's own source directory in that case. The compiler's
 virtual source map owns the Tsonic aliases of the assembled project.
 
 For the first build and installed commands use the same JavaScript reader
-for the selected source, its ordinary declaration, and the actual import
+for the selected source, its declaration when required by part 6, and the actual import
 from the output folder. Use one set of selected function identities.
 A reader binding excludes a second search for a companion. Keep runtime
 operations separate. Plain library imports still use the first command's
@@ -214,7 +225,7 @@ in the command root.
 
 ### 8.3. Build receipt and installed command checks
 
-Fingerprint the common sources and Node declarations read by the
+Fingerprint the common and JavaScript platform sources and Node declarations read by the
 bootstrap, beside the Node sources and wrapper metadata. Keep the
 same receipt for building and packing. Exercise a real installation
 with the wrapper and its exact common dependency. Keep a missing
@@ -230,7 +241,7 @@ archive lookup in the JavaScript writer.
 Follow part 21 §12 for the checkout. Pin the direct JavaScript Node
 provider and common. Link their sources from the sibling libs checkout
 in the lock, including the four platform packages reached through
-common. Keep the inventory closed over all declared dependencies.
+common. The first build uses the JavaScript platform package as a development dependency because npm does not install the dependencies of linked checkout directories. Resolve the installed supplier through common in a release. Keep the inventory closed over all declared dependencies.
 Pack the actual packages in the installation trial. Never supply a
 replacement runtime or omit a required transitive dependency.
 
@@ -294,7 +305,7 @@ validity and known width errors.
 
 The shared plan registers package and source folders with `packagePaths`.
 Use the exact file that collection resolved inside the source folder.
-Read its adjacent `.d.ts` and use the same reader identity for the emitted
+Read its adjacent `.d.ts` for direct use. For a native binding check the export shape under part 6. Use the same reader identity for the emitted
 import, including the installed-package lookup of part 6 §8. Reject a
 demanded declaration with no binding. A filename match never selects an
 implementation. Use the selected external’s checked discriminant. For the first compiler

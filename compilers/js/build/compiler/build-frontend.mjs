@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import * as api from "@tsonic/javascript";
+import { loadCompiler } from "../load-compiler.mjs";
 
 import { compile } from "./compiler-project.mjs";
 
+const api = await loadCompiler(resolve("dist/compiler"));
 const combined = process.argv[5] === "--target";
 if (process.argv.length !== (combined ? 6 : 5)) {
     throw new Error("Usage: node build/compiler/build-frontend.mjs INPUT RUNTIME NEW_OUTPUT [--target]");

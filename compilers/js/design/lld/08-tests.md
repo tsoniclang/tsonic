@@ -58,6 +58,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | test/self/self.test.mjs | The compiler builds its own command. Two further generations reproduce the same output. | ordinary command cases |
 | test/command/install.test.mjs | checkout packages from `npm pack`, installed without network outside of the repository, and started there | |
 | test/reader/describe.test.mjs | the steps for an answer and for the links, with a stand-in for the command | |
+| test/reader/native-bindings.test.mjs | formal slots, member form, inheritance, alias identity, stale implementations and non-callable exports without declarations | |
 | test/reader/node-types.test.mjs | every Node declaration of the provider, including members, through the reader and frontend | test/reader/node-types/ contains the extra declarations used only in reader fixtures |
 | test/reader/npm.test.mjs | programs that use functions of Node and of packages, compiled and run | |
 | test/reader/shapes.test.mjs | the ways in which packages write their exports, each one called by a program | |
@@ -76,7 +77,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | --- | --- |
 | `test/architecture` | `test/architecture/declarations.test.mjs`, `test/architecture/dependencies.test.mjs`, `test/architecture/dist.test.mjs`, `test/architecture/native.test.mjs`, `test/architecture/structure.test.mjs` |
 | `test/programs/cases` | `test/programs/cases/async.test.mjs`, `test/programs/cases/cases.test.mjs`, `test/programs/cases/generic-forms.test.mjs`, `test/programs/cases/static.test.mjs`, `test/programs/cases/written.test.mjs` |
-| `test/command` | `test/command/command-js.test.mjs`, `test/command/command.test.mjs`, `test/command/declarations.test.mjs`, `test/command/exports.test.mjs`, `test/command/install.test.mjs`, `test/command/language-inputs.test.mjs`, `test/command/main.ts`, `test/command/modules.test.mjs`, `test/command/runtime-provider.test.mjs` |
+| `test/command` | `test/command/command-js.test.mjs`, `test/command/compiler-entry.test.mjs`, `test/command/command.test.mjs`, `test/command/declarations.test.mjs`, `test/command/exports.test.mjs`, `test/command/install.test.mjs`, `test/command/language-inputs.test.mjs`, `test/command/main.ts`, `test/command/modules.test.mjs`, `test/command/runtime-provider.test.mjs` |
 | `test/command/js` | `test/command/js/new.txt`, `test/command/js/output.txt`, `test/command/js/packages.txt` |
 | `test/cost` | `test/cost/README.md`, `test/cost/cases.mjs`, `test/cost/compiler.mjs`, `test/cost/control.mjs`, `test/cost/cost.test.mjs`, `test/cost/loops.ts`, `test/cost/maps.ts`, `test/cost/pairs.mjs`, `test/cost/pairs.test.mjs`, `test/cost/shared.ts`, `test/cost/worker.ts` |
 | `test/cost/basics` | `test/cost/basics/hand.js` |

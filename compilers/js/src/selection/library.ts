@@ -1,4 +1,18 @@
-import type { RuntimeRole } from "@source/facts";
+import {
+    type RuntimeRole,
+    roleTaskSuspend,
+    roleTaskUncaught,
+    roleFailureHost,
+    roleFailureClaim,
+    roleMemoryList,
+    roleMemoryArray,
+    roleSimdPack,
+    roleSimdLanes,
+    roleSimdLoad,
+    roleSimdStore,
+    roleSimdGather,
+} from "@source/facts";
+
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { IdList } from "@base/identity/list";
@@ -16,7 +30,15 @@ import { ObjectShape, replaceable, type Shapes } from "../layout/model/shape.js"
 import type { FloatLiteral, Keyword, TextLiteral, TruthLiteral } from "../tree/literal.js";
 import { type Conversion, ConversionCheck, Conversions, convertSpread, present, unknown } from "./conversion.js";
 import { codeProvider, inBody } from "./diagnostic.js";
-import { allocatesResult, provided } from "../runtime/catalog.js";
+import {
+    type RuntimeFunction,
+    runtimeHost,
+    runtimeClaim,
+    runtimeSuspend,
+    runtimeUncaught,
+    runtimeCopyLanes,
+    runtimeStoreLanes,
+} from "../runtime/catalog.js";
 import { NativeValues } from "./native.js";
 
 // How a function without a body is called.
@@ -500,8 +522,37 @@ function lendsTask(program: Program, external: External, native: NativeValues): 
     return false;
 }
 
-export function runtimeProblem(foreign: boolean, key: RuntimeRole | null): string | null {
-    if (foreign) {
+// These operations allocate storage of the closed result shape.
+export function allocatesResult(key: RuntimeRole): boolean {
+    return roleMemoryList.same(key) || roleMemoryArray.same(key) || roleSimdLoad.same(key) || roleSimdGather.same(key);
+}
+
+// The command and the emitter both use the checked operation key.
+export function provided(key: RuntimeRole): RuntimeFunction | null {
+    if (roleSimdPack.same(key) || roleSimdLanes.same(key)) {
+        return runtimeCopyLanes;
+    }
+    if (roleSimdStore.same(key)) {
+        return runtimeStoreLanes;
+    }
+    if (roleFailureHost.same(key)) {
+        return runtimeHost;
+    }
+    if (roleFailureClaim.same(key)) {
+        return runtimeClaim;
+    }
+    if (roleTaskSuspend.same(key)) {
+        return runtimeSuspend;
+    }
+    if (roleTaskUncaught.same(key)) {
+        return runtimeUncaught;
+    }
+    return null;
+}
+
+export function runtimeProblem(external: External): string | null {
+    const key = external.rules.effects.runtime;
+    if (external.rules.effects.foreign !== null) {
         return "JavaScript cannot call a foreign archive";
     }
     if (key === null || allocatesResult(key) || provided(key) !== null) {
@@ -529,7 +580,7 @@ export function selectLinks(
         const id = used.at(position);
         const external = program.external(id);
         const effects = external.rules.effects;
-        const unsupported = runtimeProblem(effects.foreign !== null, effects.runtime);
+        const unsupported = runtimeProblem(external);
         if (unsupported !== null) {
             return providerRefusal(request, position, unsupported);
         }

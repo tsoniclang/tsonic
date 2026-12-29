@@ -5,7 +5,7 @@ import type { Program } from "@program/rows/program";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeUncopied } from "../../runtime/catalog.js";
-import { ArrayShape, ObjectShape, UnionShape } from "../../layout/model/shape.js";
+import { ArrayShape, HandleShape, ObjectShape, UnionShape } from "../../layout/model/shape.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, FieldValue, ObjectBuild } from "../../tree/expression.js";
 import { FunctionItem } from "../../tree/module.js";
@@ -22,7 +22,8 @@ import { writeRelease, writeStep } from "../releases/unwind.js";
 
 // Whether a copy can be the value itself.
 export function same(layout: Layout, type: TypeId): boolean {
-    return layout.fixed.fixed(type);
+    // Copying a native handle preserves identity even when its hidden payload changes.
+    return layout.fixed.fixed(type) || is<HandleShape>(layout.shapes.at(type));
 }
 
 // The function that copies a value which is not its own copy.
