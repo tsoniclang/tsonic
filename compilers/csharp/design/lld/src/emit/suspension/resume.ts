@@ -9,7 +9,7 @@ export function execution(source: Source, routine: Routine): Execution {
     design();
 }
 
-/** [lld] Use native await or yield when legal. Take an immediate producer inline only under its supplied contract. Keep a required turn and cancellation opportunity. */
+/** [lld] Use native await or yield when legal. Use the CLR awaiter for synchronous completion of ready children and the published close opportunity at a pending gate. */
 export function suspend(frame: mut<Frame>, source: Source, wait: Suspension, value: uint32, job: boolean): uint32 {
     design();
 }

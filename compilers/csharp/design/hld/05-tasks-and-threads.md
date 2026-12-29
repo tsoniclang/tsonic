@@ -38,7 +38,7 @@ list for each `SelectedBody.form`.
 | Form and selected facts | Persistent execution state |
 | --- | --- |
 | `Ordinary` or `ConstructorBody` | None for control. A synchronous function returning a job transfers that job. A capture or escaping location can separately need managed backing. |
-| `Task` with `canSuspend` false | No suspended activation. Return a ready owned outcome, preserving a failure before the first wait and the caller's selected turn. |
+| `Task` with `canSuspend` false | No suspended activation. Return a ready owned outcome, preserving a failure before the first wait. |
 | Other `Task` | A native async continuation and its one close owner. Use `Execution<T,Policy>.Attach` with a native `Task<T>` and `Job<T,Policy>` when a separately held job is required. |
 | `SequenceBody` or `AsyncSequence` | Always retain the lazy request position, including unopened ownership. Select the CLR iterator or gated producer by §§7–8. A producer with no pending asynchronous wait can still owe an unopened close or an offer. |
 
@@ -109,11 +109,11 @@ producer. Exhaustion takes `exhausted` without an item. Use the actual
 completed child, never at the beginning of its containing expression.
 
 Only `immediate` authorizes the specified direct producer pair. Preserve
-`requiresInlineResume` even inside nested waits. `turnRequired` preserves
-the outer scheduling turn and `cancellable` preserves an opportunity to
-close. When a direct result cannot meet all these obligations, await the
-actual job with its selected delivery. The runtime awaiter observes an
-already completed result synchronously. Keep the original error site.
+`requiresInlineResume` even inside nested waits. A CLR awaiter consumes
+an already completed result synchronously. Wait.IsCompleted reads the
+child readiness. For a pending child the owner gate preserves the
+`cancellable` opportunity to close. Use the normal awaiter for both
+paths. Keep the original error site.
 There is no propagation of ready calls across bodies.
 
 For `f(xs[next()], await step())` a copied value is the value before the
@@ -412,7 +412,7 @@ a final failure in cleanup, both with and without a waiting caller.
 
 Cover unopened close, close at a suspended request, an unread owned
 offer, a completed child, a fault intercepted inside a finalizer,
-a displaced return and a turn required after ready delivery. Assert
+a displaced return and inline continuation of an already ready child. Assert
 the caller's thread, ordered trace, final failure, exactly one transfer
 and absence of duplicate disposal. Use the same checks for native and
 gated producers, including yield in a protected region.

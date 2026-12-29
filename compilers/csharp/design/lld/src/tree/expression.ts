@@ -76,9 +76,7 @@ export class Await {
     readonly value: uint32;
     /** [lld] A language job needs its owner's gate. Native iteration supplies its own awaitable. */
     readonly job: boolean;
-    readonly turn: boolean;
-    readonly inline: boolean;
-    constructor(value: uint32, job: boolean, turn: boolean, inline: boolean) {
+    constructor(value: uint32, job: boolean) {
         design();
     }
 }

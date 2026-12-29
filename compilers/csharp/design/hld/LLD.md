@@ -263,8 +263,8 @@ and no capture environment, put its native body in a local async function.
 The surrounding function creates the runtime Execution and attaches the
 returned CLR task. The local function shares that Execution as caller.
 An explicit activation instead passes itself. A Job hands the child to
-Wait exactly once. A mandatory turn remains observable even for a ready
-child. A native producer request already has its awaitable. No CLR task
+Wait exactly once. The CLR awaiter consumes a ready child immediately
+and installs the owner gate only when the child is pending. A native producer request already has its awaitable. No CLR task
 scheduler owns language cancellation. A span enumerator cannot survive
 a yield or wait. For such a traversal use the supplied stable collection
 with a native index and form the short-lived element access per iteration.
