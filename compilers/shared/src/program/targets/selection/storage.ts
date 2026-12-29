@@ -276,7 +276,7 @@ class Referents {
             if (
                 edge.to === loans.nodes.outside ||
                 edge.from === loans.nodes.outside ||
-                (!edge.same && (place === null || place.steps !== 0))
+                (!edge.same && (place === null || !place.whole))
             ) {
                 stops.replace(i, 1);
             }
