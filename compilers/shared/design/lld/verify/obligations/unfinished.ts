@@ -14,10 +14,6 @@ import { type mut } from "../../platform/core.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Holdings, Records } from "../places/records.js";
 
-export function refused(records: Records, body: Body, slot: SlotId): boolean {
-    design();
-}
-
 export function stored(records: mut<Records>, body: Body, row: Call, operation: OperationId): void {
     design();
 }

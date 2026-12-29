@@ -5,7 +5,6 @@
 
 import { design } from "../../design.js";
 import { type SlotId } from "../../core/storage/slot.js";
-import { type List } from "../../platform/list.js";
 import { IdList } from "../../base/identity/list.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import type { ScopeId } from "../../core/storage/marks.js";
@@ -81,10 +80,6 @@ export class Search {
 }
 
 export function loansIn(ledger: mut<Ledger>, held: Lending, region: RegionId, found: mut<IdList<Region>>): void {
-    design();
-}
-
-export function collect(ledger: mut<Ledger>, held: Lending, cell: RegionId, roots: mut<List<uint32>>): void {
     design();
 }
 
