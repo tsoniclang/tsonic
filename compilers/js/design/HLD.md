@@ -1,5 +1,7 @@
 # High-level design
 
+[The module contracts](hld/01-output.md#1-directory-structure) describe responsibilities and permitted dependencies. The [low-level design](lld/) records TypeScript signatures under the same paths as `src` and `command`. Check both folders as one component so that relative imports between them keep their meaning.
+
 ## 1. Task
 
 [The checked program](../../shared/design/HLD.md#5-core-program) (P0) defines meaning. [The target interface](../../shared/design/hld/writers.md) (P24) defines what this target may ask. The writer takes their immutable rows and selection to ES modules for Node. Missing required answers are internal errors.
@@ -17,11 +19,11 @@ The following facilities provide those forms.
 | errors | `throw` with an `Error` |
 | calls | functions; an object is passed by reference |
 
-**Output.** Write ES modules with standard source maps. Node runs them directly. Standard JS tools can bundle them. Source and generated files remain separate. The [reader](lld/06-libraries.md) reads installed package types for direct imports. A native wrapper can expose operations whose types have no Tsonic form. The compiler makes no promise about a specific package or what it does when loaded or called.
+**Output.** Write ES modules with standard source maps. Node runs them directly. Standard JS tools can bundle them. Source and generated files remain separate. The [reader](hld/06-libraries.md) reads installed package types for direct imports. A native wrapper can expose operations whose types have no Tsonic form. The compiler makes no promise about a specific package or what it does when loaded or called.
 
-**Libraries.** `node:` and `js:` name compatibility libraries with a provider for each target. They are separate from the language and compiler. On JavaScript the providers are `@tsonic/node-js` and `@tsonic/globals-js`. For example, `node:fs` names our library and `fs` names the module of Node ([part 6](lld/06-libraries.md#2-finding)).
+**Libraries.** `node:` and `js:` name compatibility libraries with a provider for each target. They are separate from the language and compiler. On JavaScript the providers are `@tsonic/node-js` and `@tsonic/globals-js`. For example, `node:fs` names our library and `fs` names the module of Node ([part 6](hld/06-libraries.md#2-finding)).
 
-**Installation.** The [command](lld/07-command.md) emits modules on Linux x64 and macOS on Apple silicon.
+**Installation.** The [command](hld/07-command.md) emits modules on Linux x64 and macOS on Apple silicon.
 The launcher selects the native compiler. The host running the modules needs Node, independently of the compiler.
 
 **Version.** Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The package declares the minimum `>=26.13.1` in `engines.node`.
@@ -35,26 +37,26 @@ Choose a native form from the closed type, access and operation. Walk
 reached rows with their checked starts. A release can be the only user
 of a binding. Keep its origin even if several instances share a span.
 
-The [ES module exports](lld/01-output.md#6-names) keep the names selected
+The [ES module exports](hld/01-output.md#6-names) keep the names selected
 by each library root. A JavaScript caller uses those functions and the
-passing conventions in the manifest. [TypeScript declarations](lld/01-output.md#typescript-callers-of-a-library)
+passing conventions in the manifest. [TypeScript declarations](hld/01-output.md#typescript-callers-of-a-library)
 describe the same calls without adding wrappers.
 
     Program + choices → selection → JS layout and bindings → tree → text and maps
 
 | Step | Folder | Gives | Part |
 | --- | --- | --- | --- |
-| how each type and each loan is represented | `src/layout` | forms of JavaScript | [2](lld/02-values.md), [3](lld/03-loans-and-releases.md) |
-| native names, files, links and boundary checks for the selected rows | `src/selection` | ES bindings | [1](lld/01-output.md#8-selection) |
-| operations to statements | `src/emit` | a tree for each module | [3](lld/03-loans-and-releases.md), [4](lld/04-functions.md), [5](lld/05-tasks-and-threads.md) |
-| JavaScript as data | `src/tree` | | [1](lld/01-output.md#4-tree) |
-| text | `src/printer` | the text of each module | [1](lld/01-output.md#5-printer) |
-| the order of the steps, start file, manifest | `src/project` | the files | [1](lld/01-output.md#9-files-of-a-build) |
-| modules that a program gets if it uses them | `src/runtime` | | [1](lld/01-output.md#7-runtime) |
-| reading npm packages | `reader` | descriptions and links | [6](lld/06-libraries.md) |
-| the command line | `command` | | [7](lld/07-command.md) |
+| how each type and each loan is represented | `src/layout` | forms of JavaScript | [2](hld/02-values.md), [3](hld/03-loans-and-releases.md) |
+| native names, files, links and boundary checks for the selected rows | `src/selection` | ES bindings | [1](hld/01-output.md#8-selection) |
+| operations to statements | `src/emit` | a tree for each module | [3](hld/03-loans-and-releases.md), [4](hld/04-functions.md), [5](hld/05-tasks-and-threads.md) |
+| JavaScript as data | `src/tree` | | [1](hld/01-output.md#4-tree) |
+| text | `src/printer` | the text of each module | [1](hld/01-output.md#5-printer) |
+| the order of the steps, start file, manifest | `src/project` | the files | [1](hld/01-output.md#9-files-of-a-build) |
+| modules that a program gets if it uses them | `src/runtime` | | [1](hld/01-output.md#7-runtime) |
+| reading npm packages | `reader` | descriptions and links | [6](hld/06-libraries.md) |
+| the command line | `command` | | [7](hld/07-command.md) |
 
-The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-maps.md) part 9.
+The [tests](hld/08-tests.md) are part 8, and the [source maps](hld/09-source-maps.md) part 9.
 
     export function half(a: mut<int32>): int32 {        function half(a, a_key) {
         a = a / 2;                                           const $1 = a[a_key];
@@ -64,31 +66,31 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 
 `/` needs no check for zero here, because `Program` says that it cannot fail. JavaScript has no reference to a number, so a loan for change of one is a base and a key.
 
-**Control.** Keep structured JS. Native `finally` can carry `return x`. Hold a result explicitly if losing it needs code. Keep the checked destination even if every intervening release is free. [Part 3](lld/03-loans-and-releases.md) maps actions to visible work.
+**Control.** Keep structured JS. Native `finally` can carry `return x`. Hold a result explicitly if losing it needs code. Keep the checked destination even if every intervening release is free. [Part 3](hld/03-loans-and-releases.md) maps actions to visible work.
 
-**Iteration.** [Part 4](lld/04-functions.md#9-loops-over-values) switches on `request(loop)`. Write a native element, scalar or producer loop. User cursors use ordinary calls. An ordinary loop stays ordinary. No scan for cursor patterns. Use native suspension subject to [part 5](lld/05-tasks-and-threads.md).
+**Iteration.** [Part 4](hld/04-functions.md#9-loops-over-values) switches on `request(loop)`. Write a native element, scalar or producer loop. User cursors use ordinary calls. An ordinary loop stays ordinary. No scan for cursor patterns. Use native suspension subject to [part 5](hld/05-tasks-and-threads.md).
 
-**Growth.** [Part 2](lld/02-values.md) uses engine strings and ordinary list storage. At `Replace` with `canGive`, concatenate natively or grow unique storage. Otherwise emit ordinary copying and construction.
+**Growth.** [Part 2](hld/02-values.md) uses engine strings and ordinary list storage. At `Replace` with `canGive`, concatenate natively or grow unique storage. Otherwise emit ordinary copying and construction.
 
-**Structure.** The [module map](lld/01-output.md#modules) fixes public boundaries and the [order of imports](lld/01-output.md#2-imports). Layout precedes binding validation because conversions use layout. The printer sees JavaScript and source marks only. Each test belongs to the subject it checks.
+**Structure.** The [module map](hld/01-output.md#modules) fixes public boundaries and the [order of imports](hld/01-output.md#2-imports). Layout precedes binding validation because conversions use layout. The printer sees JavaScript and source marks only. Each test belongs to the subject it checks.
 
 ## 3. Native forms
 
 | Subject | Form | Reason | Part |
 | --- | --- | --- | --- |
-| instances | one function or method for each closed instance | each function has one closed signature | [4](lld/04-functions.md#3-instances) |
-| classes and records | [private classes](lld/02-values.md#private-classes) or plain data with fixed field order | one shape for all objects of a type | [2](lld/02-values.md#3-classes-and-records) |
-| integers up to 32 bits, floats | number | native; 64-bit and 128-bit integers use bigint to preserve every bit | [2](lld/02-values.md#2-the-form-of-each-type) |
-| absence | `null` | native; `undefined` marks empty storage | [2](lld/02-values.md#4-absence-and-unions) |
-| fixed arrays and lists | fixed bytes and float16 use typed arrays, byte lists use the form below, others use arrays | J1 and rounding at store | [2](lld/02-values.md#5-fixed-arrays) |
-| releases that a program can see | the plan of `Program`, with `finally` where an error can pass | the engine has no release at a fixed point | [3](lld/03-loans-and-releases.md#7-releases) |
-| all other values | freed by the garbage collector | nobody can see when | [3](lld/03-loans-and-releases.md#10-what-the-platform-releases-by-itself) |
-| a loan | direct read value or stable base and key | a change needs an address even across a call | [3](lld/03-loans-and-releases.md#2-the-forms-of-a-loan) |
-| tasks | `async`, `await`, `Promise` | Node schedules continuations and observers consume late outcomes | [5](lld/05-tasks-and-threads.md) |
-| async sequences | `async function*`, guarded inputs only for `Start.closed` work | native request queue | [5](lld/05-tasks-and-threads.md) |
-| function values | arrows | native | [4](lld/04-functions.md#6-function-values) |
-| tests of the language | written in place, only the failure is a call | one local branch on the ordinary path (J10) | [4](lld/04-functions.md#11-errors) |
-| the runtime | source files that are copied | they can be read, and only those that are used are there | [1](lld/01-output.md#7-runtime) |
+| instances | one function or method for each closed instance | each function has one closed signature | [4](hld/04-functions.md#3-instances) |
+| classes and records | [private classes](hld/02-values.md#private-classes) or plain data with fixed field order | one shape for all objects of a type | [2](hld/02-values.md#3-classes-and-records) |
+| integers up to 32 bits, floats | number | native; 64-bit and 128-bit integers use bigint to preserve every bit | [2](hld/02-values.md#2-the-form-of-each-type) |
+| absence | `null` | native; `undefined` marks empty storage | [2](hld/02-values.md#4-absence-and-unions) |
+| fixed arrays and lists | fixed bytes and float16 use typed arrays, byte lists use the form below, others use arrays | J1 and rounding at store | [2](hld/02-values.md#5-fixed-arrays) |
+| releases that a program can see | the plan of `Program`, with `finally` where an error can pass | the engine has no release at a fixed point | [3](hld/03-loans-and-releases.md#7-releases) |
+| all other values | freed by the garbage collector | nobody can see when | [3](hld/03-loans-and-releases.md#10-what-the-platform-releases-by-itself) |
+| a loan | direct read value or stable base and key | a change needs an address even across a call | [3](hld/03-loans-and-releases.md#2-the-forms-of-a-loan) |
+| tasks | `async`, `await`, `Promise` | Node schedules continuations and observers consume late outcomes | [5](hld/05-tasks-and-threads.md) |
+| async sequences | `async function*`, guarded inputs only for `Start.closed` work | native request queue | [5](hld/05-tasks-and-threads.md) |
+| function values | arrows | native | [4](hld/04-functions.md#6-function-values) |
+| tests of the language | written in place, only the failure is a call | one local branch on the ordinary path (J10) | [4](hld/04-functions.md#11-errors) |
+| the runtime | source files that are copied | they can be read, and only those that are used are there | [1](hld/01-output.md#7-runtime) |
 
 **Forms of our own**
 
@@ -96,7 +98,7 @@ The [tests](lld/08-tests.md) are part 8, and the [source maps](lld/09-source-map
 | --- | --- | --- |
 | a flat list of `uint8` as `{ data, count }` | `Uint8Array` | a typed array cannot grow |
 | a slice as `{ data, start, count }` | `subarray`, `slice` | an ordinary array has no view of a part |
-| an [incompatible delivery](lld/04-functions.md#interface-delivery) as an object with a table | the object itself | an object literal has no methods, and two classes can have one form. A constructor gives the engine a class to recognise (J9). |
+| an [incompatible delivery](hld/04-functions.md#interface-delivery) as an object with a table | the object itself | an object literal has no methods, and two classes can have one form. A constructor gives the engine a class to recognise (J9). |
 | a union with a tag, where members look the same | the bare value | `typeof` cannot tell `int32` from `float64` |
 
 ## 4. What the platform does not give
@@ -141,13 +143,13 @@ Use attributes by subject and position (part 1). Use the given access tests (par
 
 The shared frontend checks authored native declarations and reader facts.
 The JavaScript target links the selected external operation by checked id.
-The [command](lld/07-command.md#88-native-declarations-in-source) packages
+The [command](hld/07-command.md#88-native-declarations-in-source) packages
 the source with its attributes and verifies that same source on installation.
 
 ## 8. Writer boundary
 
 Follow [the writer interface](../../shared/design/hld/writers.md).
-[Part 10](lld/10-machine.md) owns the JavaScript instructions for `MachineTarget`.
+[Part 10](hld/10-machine.md) owns the JavaScript instructions for `MachineTarget`.
 Only a project with a `launch` input admits a private driver module. Use the
 selected start or call a synchronous main directly. A package supplies ordinary data, methods, callbacks and cleanup. A declared name
 never changes the representation or chooses a helper. A declaration file supplies

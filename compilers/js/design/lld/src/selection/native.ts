@@ -1,0 +1,22 @@
+import { design } from "../../design.js";
+import type { Program } from "@program/rows/program";
+import type { TypeId } from "@types/rows/type-rows";
+import { type mut, type uint32 } from "@platform/core";
+import { type Shapes } from "../layout/model/shape.js";
+import { type Conversions } from "./conversion.js";
+
+export class NativeValues {
+    constructor(program: Program, shapes: Shapes, conversions: mut<Conversions>) {
+        design();
+    }
+
+    changes(type: TypeId): boolean {
+        design();
+    }
+    holdsTask(type: TypeId): boolean {
+        design();
+    }
+    at(type: TypeId): uint32 {
+        design();
+    }
+}

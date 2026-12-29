@@ -17,8 +17,9 @@ Numbers with an id such as J1 are in the [measurements](../measurements.md).
 | emit/operations/growth | index P0 prefix links per body, consume the prepared suffix at Replace and place [single ordinary spreads](#plain-spread) | permission to reuse |
 | emit/slots/literal | initial fields of an incomplete object | order of first stores |
 | emit/values/array | an array or a list from its elements, an array with the zero value of its type | |
+| emit/slots/induction | lexical operations, direct slots and the unit step shared by exact construction and sequence emission | choosing an array representation or a sequence implementation |
 | emit/slots/arrays | exact private construction by [exact construction](#exact-construction) | storage groups and shared placement |
-| emit/operations/list | removal and delivery of a list item ([section 6](#6-lists-and-slices)) | how a list is released |
+| emit/operations/list | bounds check at the supplied fault site, removal and delivery of a list item ([section 6](#6-lists-and-slices)) | how a list is released |
 | emit/values/slice | a slice of the whole and of a part ([section 6](#6-lists-and-slices)) | the place of an element: `emit/values/place` |
 | emit/values/text | string concatenation and `Join` ([section 7](#7-text-and-characters)) | |
 | emit/values/union | the test whether an arm is active, and `Widen` | |

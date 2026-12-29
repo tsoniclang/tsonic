@@ -1,4 +1,3 @@
-import { object } from "./frame/expression.js";
 import { IdList } from "@base/identity/list";
 import { fieldKeyed, fieldRow, keyField } from "./values/place.js";
 import { Id } from "@base/identity/id";

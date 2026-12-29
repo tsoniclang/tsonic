@@ -9,6 +9,7 @@ import { ArrayShape, HandleShape, ObjectShape, UnionShape } from "../../layout/m
 import { Binding } from "../../tree/binding.js";
 import { type Expression, FieldValue, ObjectBuild } from "../../tree/expression.js";
 import { FunctionItem } from "../../tree/module.js";
+import type { Run } from "../../tree/run.js";
 import { plainRoutine, Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Closed } from "../frame/closed.js";
@@ -61,14 +62,13 @@ export function copied(link: mut<Link>, layout: Layout, type: TypeId, value: Exp
 }
 
 // A new object with the same fields. A loan in a field stays the same loan.
-function copyClass(
+function copyFields(
     link: mut<Link>,
     program: Program,
     layout: Layout,
-    type: TypeId,
     shape: ObjectShape,
     value: ExpressionId,
-): ExpressionId {
+): Run<FieldValue> {
     let fields = new IdList<FieldValue>();
     for (let position: uint32 = 0; position < shape.fields.count; position += 1) {
         const field = program.field(program.at(shape.fields, position));
@@ -79,8 +79,7 @@ function copyClass(
         const next = field.content.owned() ? copied(link, layout, field.type, old) : old;
         fields.append(link.tree.fields.add(new FieldValue(field.name, next)));
     }
-    const run = link.tree.fields.run(fields);
-    return link.tree.expressions.add(new ObjectBuild(run, layout.classes.maker(type) === null ? null : value));
+    return link.tree.fields.run(fields);
 }
 
 function taggedCopy(link: mut<Link>, layout: Layout, arm: TypeId, value: ExpressionId): ExpressionId {
@@ -121,7 +120,8 @@ function writeCopy(link: mut<Link>, program: Program, layout: Layout, type: Type
     let statements = new IdList<Statement>();
     let result = value;
     if (is<ObjectShape>(shape)) {
-        result = copyClass(link, program, layout, type, shape, value);
+        const fields = copyFields(link, program, layout, shape, value);
+        result = link.tree.expressions.add(new ObjectBuild(fields, layout.classes.maker(type) === null ? null : value));
     } else if (is<ArrayShape>(shape)) {
         result = copied(link, layout, type, value);
     } else if (is<UnionShape>(shape)) {
