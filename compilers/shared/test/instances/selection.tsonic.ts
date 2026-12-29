@@ -53,7 +53,7 @@ import { Uses } from "../../src/instances/uses.js";
 import { Code, Part, References, select } from "../../src/instances/part.js";
 import { type Division, type Question } from "../../src/instances/question.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
-import { appendRow, createList, rowAt, rowCount } from "../../src/platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../src/platform/list.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
 import type { Node } from "../../src/syntax/nodes/node.js";
 import { Scalar } from "../../src/types/domains/value.js";
@@ -289,7 +289,13 @@ export function quiet(cleanup: boolean): boolean {
 
 // The dynamic key must still short circuit the second key. When the second test is a guard
 // the same proof has the opposite successor. Both the failed and default destinations are empty.
-function labels(stamps: mut<BodyStamps>, flag: ConstantId, guard: boolean, effect: boolean): Code {
+function labels(
+    stamps: mut<BodyStamps>,
+    flag: ConstantId,
+    guard: boolean,
+    effect: boolean,
+    key: ConstantId | null,
+): Code {
     let builder = new Builder(stamps.next());
     const type = new Id<TypeRow>(0);
     const input = builder.input(type, ownedPassing, new SlotName("x", at()));
@@ -334,7 +340,14 @@ function labels(stamps: mut<BodyStamps>, flag: ConstantId, guard: boolean, effec
     const body = empty(builder);
     const miss = empty(builder);
     let arms = createList<Arm<Child>>();
-    appendRow(arms, new Arm<Child>(move(keys), guard ? last : null, body));
+    if (key !== null) {
+        let constants = createList<ConstantId>();
+        appendRow(constants, key);
+        appendRow(constants, flag);
+        appendRow(arms, new Arm<Child>(move(keys), null, body, move(constants)));
+    } else {
+        appendRow(arms, new Arm<Child>(move(keys), guard ? last : null, body, null));
+    }
     builder.endStatement(statement, new Switch<Child>(subject, move(arms), miss));
     let children = createList<StatementRef>();
     appendRow(children, statement);
@@ -342,6 +355,49 @@ function labels(stamps: mut<BodyStamps>, flag: ConstantId, guard: boolean, effec
     builder.endStatement(root, new Sequence(scope, move(children), start, end));
     const block = builder.rows.block(operations);
     return new Code(move(builder).finish(block, null), move(ways));
+}
+
+export function labelConstants(effect: boolean): boolean {
+    let stamps = new BodyStamps();
+    let constants = new Arena<Constant>();
+    const type = new Id<TypeRow>(0);
+    constants.add(new ScalarConstant(type, Scalar.logical(false)));
+    const fallback = constants.add(new ScalarConstant(type, Scalar.logical(false)));
+    const flag = constants.add(new ScalarConstant(type, Scalar.logical(false)));
+    const key = constants.add(new ScalarConstant(type, Scalar.logical(true)));
+    let bodies = createList<Code>();
+    appendRow(bodies, labels(stamps, flag, false, effect, key));
+    const template = new Part(move(bodies), new IdList<ClosureKey>(), new References());
+    let reports = budget();
+    let question = new LiteralOnly();
+    const selection = select(question, template, template.closures, constants, reports);
+    if (selection === null || !selection.changed) {
+        return false;
+    }
+    const range = new Run<Constant, DirectRows>(1, 3);
+    const kept = selection.part(template, template.closures, constants, range, stamps);
+    const tree = kept.body(0).structure();
+    const op: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, 1).kind;
+    if (!is<Switch<Child>>(op) || rowCount(op.arms) !== 1) {
+        return false;
+    }
+    const arm = rowAt(op.arms, 0);
+    const matches: borrow<List<ConstantId> | null> = arm.constants;
+    if (effect) {
+        return (
+            matches === null &&
+            rowCount(arm.keys) === 2 &&
+            kept.references.constants.at(0).position === fallback.position
+        );
+    }
+    return (
+        matches !== null &&
+        rowCount(matches) === 1 &&
+        rowAt(matches, 0).position === key.position &&
+        rowCount(arm.keys) === 1 &&
+        kept.references.constants.count() === 1 &&
+        kept.references.constants.at(0).position === key.position
+    );
 }
 
 export function labelSelection(guard: boolean, effect: boolean, answer: boolean): boolean {
@@ -352,7 +408,7 @@ export function labelSelection(guard: boolean, effect: boolean, answer: boolean)
     const fallback = constants.add(new ScalarConstant(type, Scalar.logical(false)));
     const flag = constants.add(new ScalarConstant(type, Scalar.logical(answer)));
     let bodies = createList<Code>();
-    appendRow(bodies, labels(stamps, flag, guard, effect));
+    appendRow(bodies, labels(stamps, flag, guard, effect, null));
     const template = new Part(move(bodies), new IdList<ClosureKey>(), new References());
     let reports = budget();
     let question = new LiteralOnly();

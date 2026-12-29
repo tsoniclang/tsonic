@@ -17,7 +17,7 @@ import type { Parts } from "../operations/parts.js";
 import { Borrow, Copy, Move, Pin, Write } from "../operations/transfer.js";
 import type { ConstantId } from "../storage/constant.js";
 import type { ModuleConstantId } from "../storage/key.js";
-import { ElementStep, type Place, type PlaceId, selector, type Taken } from "../storage/place.js";
+import { TargetStep, ElementStep, type Place, type PlaceId, selector, type Taken } from "../storage/place.js";
 import { isTemporary, type Slot, type SlotId } from "../storage/slot.js";
 import type { Body } from "./body.js";
 import {
@@ -55,6 +55,12 @@ import { OperandSources, sameNode } from "./operands.js";
 import { Fillers, wholeSlot } from "./fillers.js";
 import { expressionInputs, statementInputs } from "./children.js";
 import {
+    type Field,
+    type SharedField,
+    type ArmValue,
+    type ThroughLoan,
+    Element,
+    Projection,
     AppendRange,
     Call as InvokeValue,
     Construct,
@@ -477,7 +483,58 @@ class PhaseIndex {
         return true;
     }
 
-    link(this: mut<PhaseIndex>, code: Verified): boolean {
+    // An update writes through the change loan acquired by the statement.
+    // Ordinary stores can also write through a loan acquired elsewhere.
+    private destination(
+        code: Verified,
+        makers: Fillers,
+        install: Point,
+        selected: Point,
+        old: Point | null,
+    ): PlaceId | null {
+        if (this.position(install) === null || this.at(install).operations.count() !== 1) {
+            return null;
+        }
+        const id = this.at(install).operations.at(0);
+        const write = code.body.row(id).operation;
+        if (!is<Write>(write)) {
+            return null;
+        }
+        const path = code.body.place(write.place);
+        const slot = path.root;
+        const source = is<Id<Slot>>(slot) ? makers.source(slot) : null;
+        const tree = code.body.structure();
+        if (source !== null && sameNode(tree.link(source).point.node, install.node)) {
+            const loan = code.body.row(source).operation;
+            const acquire = tree.link(source).point;
+            if (
+                is<Borrow>(loan) &&
+                loan.access.mutable() &&
+                selected.phase < acquire.phase &&
+                acquire.phase < install.phase &&
+                path.steps.count === 1 &&
+                is<TargetStep>(code.body.step(code.body.at(path.steps, 0)))
+            ) {
+                if (old !== null) {
+                    if (
+                        this.position(old) === null ||
+                        this.at(old).operations.count() !== 1 ||
+                        acquire.phase >= old.phase
+                    ) {
+                        return null;
+                    }
+                    const before = code.body.row(this.at(old).operations.at(0)).operation;
+                    if (!is<Copy>(before) || !before.place.same(write.place)) {
+                        return null;
+                    }
+                }
+                return loan.place;
+            }
+        }
+        return old === null ? write.place : null;
+    }
+
+    link(this: mut<PhaseIndex>, code: Verified, makers: Fillers): boolean {
         const tree = code.body.structure();
         if (rowCount(tree.links) !== code.body.operationCount()) {
             return false;
@@ -493,6 +550,22 @@ class PhaseIndex {
             const node = link.point.node;
             const work = code.body.row(op).operation;
             if (is<ExpressionRef>(node) && code.reached(op)) {
+                const expression = rowAt(tree.expressions, node.position);
+                const meaning: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> =
+                    expression.kind;
+                // The length probe borrows the collection before its bounds
+                // check. Only the subsequent access names the selected element.
+                if (is<Projection<Child>>(meaning)) {
+                    const part: borrow<Field | SharedField | ArmValue | Element<Child> | ThroughLoan> = meaning.part;
+                    if (is<Element<Child>>(part) && link.point.phase <= part.bounds.phase) {
+                        continue;
+                    }
+                }
+                // Preparing an argument in the caller does not give the call
+                // result the address of its input.
+                if (is<InvokeValue<Child, Target>>(meaning) && link.point.phase < meaning.invoke.phase) {
+                    continue;
+                }
                 if (is<Copy>(work)) {
                     editRow(this.inputs, node.position).location(work.place);
                 } else if (is<Move>(work)) {
@@ -512,13 +585,16 @@ class PhaseIndex {
             }
             const kind: borrow<StatementKind<Child, Pause, Point>> = statement.kind;
             if (is<Store<Child>>(kind)) {
-                if (this.at(kind.install).operations.count() === 1) {
-                    const id = this.at(kind.install).operations.at(0);
-                    const work = code.body.row(id).operation;
-                    if (is<Write>(work)) {
-                        editRow(this.inputs, kind.place.expression.position).location(work.place);
-                    }
+                const place = this.destination(code, makers, kind.install, kind.place.take, null);
+                if (place !== null) {
+                    editRow(this.inputs, kind.place.expression.position).location(place);
                 }
+            } else if (is<Update<Child>>(kind)) {
+                const place = this.destination(code, makers, kind.install, kind.place.take, kind.old);
+                if (place === null) {
+                    return false;
+                }
+                editRow(this.inputs, kind.place.expression.position).location(place);
             }
         }
         for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
@@ -889,8 +965,8 @@ export class PointUses {
 
     constructor(code: Verified) {
         let table = new PhaseIndex(code.body.structure());
-        let valid = table.link(code);
         const makers = new Fillers(code.body);
+        let valid = table.link(code, makers);
         if (valid) {
             const sources = new OperandSources(code, makers);
             for (let i: uint32 = 0; i < rowCount(table.phases); i += 1) {

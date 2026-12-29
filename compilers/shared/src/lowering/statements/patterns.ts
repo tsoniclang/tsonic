@@ -1,6 +1,6 @@
 import { Literal, Read } from "../../core/bodies/expressions.js";
 import { kindUInt32 } from "../../types/domains/domains.js";
-import { Complete } from "../../core/bodies/structure.js";
+import { type BindingRef, Complete } from "../../core/bodies/structure.js";
 import { Destructure, Part, PatternCheck } from "../../core/bodies/statements.js";
 import type { Child } from "../../core/bodies/links.js";
 import { appendRow, createList } from "../../platform/list.js";
@@ -93,6 +93,8 @@ export function unpack(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
     }
     const take = frame.builder.point(new AcquirePhase());
     const input = frame.occurrences.child(take);
+    let count: BindingRef | null = null;
+    let skipped: BindingRef | null = null;
     let parts = createList<Part<Child>>();
     if (is<Unpacking>(action)) {
         for (let i: uint32 = 0; i < action.count; i += 1) {
@@ -104,6 +106,7 @@ export function unpack(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
         const names = action.parts;
         let next = action.first;
         if (action.counted) {
+            count = frame.builder.binding(frame.slot(new Id<Local>(next)));
             next += 1;
         }
         let at: uint32 = 0;
@@ -118,6 +121,7 @@ export function unpack(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
             }
         }
         if (names.skips) {
+            skipped = frame.builder.binding(frame.slot(new Id<Local>(next)));
             next += 1;
         }
         if (names.rest) {
@@ -137,7 +141,7 @@ export function unpack(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
     }
     const complete = frame.builder.point(new Complete());
     frame.endExpression(origin);
-    frame.occurrences.endStatement(frame.builder, new Destructure<Child>(input, move(parts), complete));
+    frame.occurrences.endStatement(frame.builder, new Destructure<Child>(input, move(parts), complete, count, skipped));
 }
 
 export function expect(frame: mut<Frame>, node: NodeId, action: Expecting): void {

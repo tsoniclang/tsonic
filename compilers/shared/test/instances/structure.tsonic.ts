@@ -99,7 +99,11 @@ function pattern(builder: mut<Builder>, slot: SlotId, block: mut<IdList<Operatio
         appendRow(parts, new Part<Child>(i, null, binding, false, acquire));
     }
     const done = builder.point(new Complete());
-    builder.endStatement(statement, new Destructure<Child>(source, move(parts), done));
+    const count = builder.temporary(new Id<TypeRow>(1), scope);
+    const skipped = builder.temporary(new Id<TypeRow>(1), scope);
+    const length = builder.binding(count);
+    const rest = builder.binding(skipped);
+    builder.endStatement(statement, new Destructure<Child>(source, move(parts), done, length, rest));
     return statement;
 }
 
@@ -215,7 +219,17 @@ function acquisitions(tree: Structure): boolean {
             return false;
         }
     }
-    return translated(tree, op.complete, 1, 2);
+    const count = op.count;
+    const skipped = op.skipped;
+    return (
+        translated(tree, op.complete, 1, 2) &&
+        count !== null &&
+        count.position === 3 &&
+        count.owner.serial === tree.owner.serial &&
+        skipped !== null &&
+        skipped.position === 4 &&
+        skipped.owner.serial === tree.owner.serial
+    );
 }
 
 function suspensions(tree: Structure): boolean {
@@ -235,7 +249,7 @@ function suspensions(tree: Structure): boolean {
         parent.position === 0 &&
         item.scope.position === 1 &&
         item.scope.owner.serial === tree.owner.serial &&
-        loop.item.position === 3 &&
+        loop.item.position === 5 &&
         translated(tree, loop.request, 2, 0) &&
         translated(tree, wait.suspend, 2, 1) &&
         translated(tree, wait.resume, 2, 2) &&
@@ -263,7 +277,7 @@ function fields(tree: Structure): boolean {
         tree.expressions,
         id.position,
     ).kind;
-    if (!is<Construct<Child>>(op) || rowCount(op.parts) !== 2 || op.receiver.position !== 4) {
+    if (!is<Construct<Child>>(op) || rowCount(op.parts) !== 2 || op.receiver.position !== 6) {
         return false;
     }
     for (let i: uint32 = 0; i < 2; i += 1) {
@@ -301,7 +315,7 @@ export function transfer(): boolean {
     const last = new Id<OperationRow>(1);
     return (
         tree.owner.serial !== body.structure().owner.serial &&
-        rowCount(tree.bindings) === 5 &&
+        rowCount(tree.bindings) === 7 &&
         rowCount(tree.scopes) === 2 &&
         after.count() === 2 &&
         after.fails(last) &&
