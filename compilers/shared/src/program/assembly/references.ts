@@ -322,6 +322,27 @@ function storedPresence(
     return answer === !program.types.kind(active).same(kindAbsence);
 }
 
+// Union members are canonical. Absence affects the fallback, not the payload.
+function samePayload(types: Types, left: TypeId, right: TypeId): boolean {
+    const inputs = types.memberCount(left);
+    const outputs = types.memberCount(right);
+    let i: uint32 = 0;
+    let j: uint32 = 0;
+    while (i < inputs || j < outputs) {
+        if (i < inputs && types.kind(types.member(left, i)).same(kindAbsence)) {
+            i += 1;
+        } else if (j < outputs && types.kind(types.member(right, j)).same(kindAbsence)) {
+            j += 1;
+        } else if (i < inputs && j < outputs && types.member(left, i).same(types.member(right, j))) {
+            i += 1;
+            j += 1;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
 function fixedOperands(program: Program, code: Verified, widened: mut<Uint32Vector>): boolean {
     const body: borrow<Body> = code.body;
     const tree = body.structure();
@@ -331,6 +352,13 @@ function fixedOperands(program: Program, code: Verified, widened: mut<Uint32Vect
         const row = rowAt(tree.expressions, i);
         if (is<Coalesce<Child>>(row.kind)) {
             const left = row.kind.left;
+            const subject = rowAt(tree.expressions, left.expression.position).type;
+            if (!closedType(program, subject) || !closedType(program, row.type)) {
+                return false;
+            }
+            if (!program.types.kind(subject).same(kindAbsence) && !samePayload(program.types, subject, row.type)) {
+                return false;
+            }
             const test = left.decision;
             if (test !== null && is<Literal>(rowAt(tree.expressions, left.expression.position).kind)) {
                 tests.replace(left.expression.position, i + 1);
@@ -376,7 +404,20 @@ function fixedOperands(program: Program, code: Verified, widened: mut<Uint32Vect
             // The closed conversion is checked independently in matchesConversion.
             // Only the widening at the projection can explain its field type.
             const row = rowAt(tree.expressions, owner.position);
-            if (is<Projection<Child>>(row.kind) && op.to.same(row.type)) {
+            if (is<Coalesce<Child>>(row.kind)) {
+                if (
+                    !closedType(program, op.from) ||
+                    !closedType(program, op.to) ||
+                    !samePayload(program.types, op.from, op.to)
+                ) {
+                    return false;
+                }
+            } else if (is<Cast<Child>>(row.kind) && row.kind.value.take.phase === at.phase) {
+                const input = rowAt(tree.expressions, row.kind.value.expression.position);
+                if (!op.from.same(input.type) || !op.to.same(row.type)) {
+                    return false;
+                }
+            } else if (is<Projection<Child>>(row.kind) && op.to.same(row.type)) {
                 if (widened.at(owner.position) !== 0) {
                     return false;
                 }
