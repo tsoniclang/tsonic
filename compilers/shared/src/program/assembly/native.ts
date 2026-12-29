@@ -9,7 +9,7 @@ import type { Bindings } from "../../names/resolution/scopes.js";
 import { is, move, type mut, type uint32 } from "../../platform/core.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
-import { DeviceFact, ForeignFact, RuntimeRole } from "../../source/facts.js";
+import { ForeignFact, RuntimeRole } from "../../source/facts.js";
 import { Item, ItemPlace, itemMember, itemType, itemWhole } from "../../source/items.js";
 import { Constructor, externalOperation, Field, Routine } from "../../syntax/nodes/declaration.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
@@ -59,7 +59,7 @@ function allowed(bindings: Bindings, id: DeclarationId, item: Item, reference: N
         return false;
     }
     for (let i: uint32 = 0; i < item.count(); i += 1) {
-        if (is<RuntimeRole | ForeignFact | DeviceFact>(item.at(i).fact)) {
+        if (is<RuntimeRole | ForeignFact>(item.at(i).fact)) {
             return false;
         }
     }

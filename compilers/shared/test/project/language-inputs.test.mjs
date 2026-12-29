@@ -815,6 +815,14 @@ test("a native shape belongs solely to an authored binding", () => {
         }
         return project;
     }
+    const buffer = `attr(native({binds:host, category:"handle", device:true, encoded:true,
+        types:[{takes:"any",storage:"stored"}]}));
+        export declare class NativeBuffer<T extends Plain> implements Copy, ThreadBound {}`;
+    check(input(buffer, cls));
+    check(input(buffer.replace("device:true,", ""), cls), "EXTERNAL02");
+    check(input(buffer, fn), "EXTERNAL02");
+    check(input(callable.replace("binds:host", "binds:host, device:true"), fn));
+    check(input(callable.replace("binds:host", "binds:host, encoded:true"), fn), "EXTERNAL02");
     check(input(callable, fn));
     const caller = callable.replace("binds:host", 'binds:host, executor:"caller"');
     check(input(caller, fn), "EXTERNAL02");
