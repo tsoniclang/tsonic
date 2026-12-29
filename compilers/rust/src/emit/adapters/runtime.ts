@@ -1,5 +1,6 @@
 import {
     type RuntimeRole,
+    rolePointerAddress,
     rolePointerCopyPrefix,
     rolePointerOffset,
     rolePointerRead,
@@ -76,6 +77,7 @@ export function runtimeBody(
     }
     if (
         !addresses(role) &&
+        !rolePointerAddress.same(role) &&
         !rolePointerCast.same(role) &&
         !roleTargetLinux.same(role) &&
         !roleFailureClaim.same(role) &&

@@ -82,6 +82,7 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
             const spelling = rustPath(tree, path);
             let alias = new NativeAlias(forms.structs.name(type), spelling, tree.types.run(args));
             alias.scoped = forms.environments.group(type);
+            alias.lifetime = !alias.scoped && forms.carriesLoan(type);
             tree.items.add(alias);
             continue;
         }

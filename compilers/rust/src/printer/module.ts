@@ -30,7 +30,7 @@ import {
 import { Routine, walkOnly, bothEntries, localRequests, localBoth } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { sliceView, structure, trait } from "./struct.js";
-import { arrowType, parameter, printType, taskResult } from "./types.js";
+import { arrowType, parameter, renderType, printType, taskResult } from "./types.js";
 import { block } from "./statement.js";
 import { Writer } from "./writer.js";
 
@@ -357,16 +357,24 @@ function nativeAlias(out: mut<Writer>, tree: Tree, item: NativeAlias): void {
     typeSpelling(out, item.name);
     out.text("#[allow(dead_code)] pub type ");
     out.text(item.name);
-    out.text(item.scoped ? "<'scope, 'env> = " : " = ");
+    const lifetime = item.scoped ? "'scope, 'env" : item.lifetime ? "'a" : "";
+    if (lifetime !== "") {
+        out.text(concat("<", concat(lifetime, ">")));
+    }
+    out.text(" = ");
     out.text(item.path);
-    if (item.scoped) {
-        out.text("<'scope, 'env>");
+    if (lifetime !== "" || item.args.count !== 0) {
+        out.text("<");
+        out.text(lifetime);
+        for (let i: uint32 = 0; i < item.args.count; i += 1) {
+            if (lifetime !== "" || i !== 0) {
+                out.text(", ");
+            }
+            renderType(out, tree, tree.types.at(tree.types.item(item.args, i)), item.lifetime);
+        }
+        out.text(">");
     }
-    for (let i: uint32 = 0; i < item.args.count; i += 1) {
-        out.text(i === 0 ? "<" : ", ");
-        printType(out, tree, tree.types.at(tree.types.item(item.args, i)));
-    }
-    out.text(item.args.count === 0 ? ";" : ">;");
+    out.text(";");
 }
 
 function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): void {

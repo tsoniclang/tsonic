@@ -72,7 +72,8 @@ export function foreign(
             nativeEffects(external.rules.effects.mayFail, addresses(external.rules.effects.runtime), true),
         );
     }
-    const result = contentType(tree, forms, signature.result, signature.content, false);
+    const boundResult = program.types.binding(signature.origins).count() !== 0;
+    const result = contentType(tree, forms, signature.result, signature.content, boundResult);
     if (result === null) {
         return internal("native result", site);
     }
@@ -298,7 +299,7 @@ function argumentsOf(
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
                 : scoped && i === 1
                   ? new Type("tsonic_runtime::scope::Job<'scope>", null, null, null)
-                  : contentType(tree, forms, input.type, input.content, false);
+                  : contentType(tree, forms, input.type, input.content, lendsInput(program, signature, i));
         if (type === null) {
             return internal("native argument", site);
         }
