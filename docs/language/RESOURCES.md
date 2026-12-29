@@ -489,7 +489,7 @@ owns any result that was prepared but not delivered.
 
 At every possible suspension, including an await that may complete immediately:
 
-1. Determine continuation and cleanup liveness. Reject live synchronous guards and unprotected loans, including those in captures and views. A dead trivial view needs no frame slot. A guard remains live until released. Apply the [four conditions for a predicate wait](LANGUAGE.md#waiting-for-a-predicate) to every incoming grant. Keep the backing and required rights through every resume and close, including cleanup-only uses.
+1. Determine continuation and cleanup liveness. Reject live synchronous guards and unprotected loans, including those in captures and views. A dead trivial view needs no frame slot. A guard remains live until released. Apply the [four conditions for loans across suspension](OWNERSHIP.md#loans-across-suspension) to every incoming grant. Keep the backing and required rights through every resume and close, including cleanup-only uses.
    A completed left operand can still be needed by a binary operation
    whose right operand suspends. A scalar observation is a value. An
    identity comparison needs the observed object to remain live.

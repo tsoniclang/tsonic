@@ -20,7 +20,7 @@ Enumerate selected executable work with nextReached. Keep structural walks separ
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| `selection/frames` | the name and the number of each frame: of a body that waits or yields, and of an external function that gives a task | the frames |
+| `selection/frames` | the name and number of each waiting or yielding body and each selected suspension adapter | the frames |
 | `emit/slots/point` | the points of a body in their order, and which blocks and operations contain some | the statements |
 | `emit/slots/mention` | where a body uses each slot, before or behind a point | |
 | `emit/slots/home` | what stores each slot: a variable, a `Space`, a `Keep`, a field of the frame | when it is filled |
@@ -42,7 +42,7 @@ Enumerate selected executable work with nextReached. Keep structural walks separ
 
 ## 2. The frame
 
-Use the selected executor as the associated type of a suspended frame or unopened request. Borrow it for each step, start and close. Where the frame type is erased, pass the generated thin step or close function that dispatches by frame number. The typed Pending handoff stays at the native boundary. There is no writer-owned event loop.
+Use the selected executor as the associated type of a suspended frame or unopened request. Borrow it for each step, start and close. Where the frame type is erased, pass the generated thin step or close function that dispatches by frame number. Register a wait through the chosen task subscription. The common driver owns scheduling. Follow the active child links iteratively for delivery and cancellation. Close an unread result exactly once before the enclosing cleanup.
 
 A waiting or yielding body has a typed record with its control point, active request, delivery, error, inputs and live fields. For `load(name)` move name once into its initialized field. Enter the first step immediately for a task. A generator waits at Start for the first request. Pass the selected executor loan to a demanding step each time.
 

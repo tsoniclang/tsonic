@@ -1,2 +1,4 @@
 file	lines	sha256	decision
+runtime/async/producer.mojo	141	83cd8df6b2eca45a791eb1b78fccc147a6f58a75bb30fc95d93f0a881fcf0d73	Claude and Ada, 29 December 2026, Milo part-200 and reply 462. Borrow the selected executor and retain only native storage and transfers.
 test/runtime/scope.mojo	52	154e144d55155c59d83de0879da8487b2ac797dd43703b74c3ff5f2cfc2f8a6e	Claude and Ada, 29 December 2026, A-2848 and A-2850. Scope joins on body and worker failure.
+test/runtime/walk.mojo	47	8682311a025ec2d1aa418d84606dfd399c65cd15ba2a2ac63f5eec69455123ea	Claude, 29 December 2026, Milo part-209 and reply 469. Executor, delivery and retirement cases.

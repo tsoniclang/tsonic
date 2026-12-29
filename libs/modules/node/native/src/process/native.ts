@@ -59,7 +59,8 @@ async function watch(source: owned<Rc<Signal>>): Task<void> {
 }
 
 export function onSignalNative(signal: string, listener: owned<() => void>): origins<() => void, listener> {
-    const number = signals().get(signal);
+    const numbers = signals();
+    const number = numbers.get(signal);
     if (number === null) {
         throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + signal);
     }

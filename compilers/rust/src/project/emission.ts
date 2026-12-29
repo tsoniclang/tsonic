@@ -114,13 +114,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     let root = new Tree();
     notices(root, program, layout);
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
-        const reason = foreign(
-            root,
-            new Forms(program, layout),
-            providers.externals.at(i),
-            options.links,
-            rowAt(links, i),
-        );
+        const reason = foreign(root, new Forms(program, layout), providers.externals.at(i), options, rowAt(links, i));
         if (reason !== null) {
             return refused(reason);
         }

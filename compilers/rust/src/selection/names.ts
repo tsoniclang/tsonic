@@ -129,7 +129,7 @@ export function publicIdentifier(text: string): string {
     return identifier(publicWord(text));
 }
 
-function identifier(word: string): string {
+export function identifier(word: string): string {
     const keywords =
         " as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while abstract become box do final gen macro override priv try typeof unsized virtual yield ";
     return findUnits(keywords, concat(" ", concat(word, " ")), 0) === null ? word : concat("r#", word);

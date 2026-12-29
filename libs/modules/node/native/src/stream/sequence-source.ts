@@ -98,8 +98,9 @@ export class SequenceSource implements ReadableSource {
             let request = false;
             {
                 let guard = state.value.lock();
-                if (guard.value.errorText !== null) {
-                    throw new Error(guard.value.errorText.clone());
+                const errorText = guard.value.errorText;
+                if (errorText !== null) {
+                    throw new Error(errorText);
                 }
                 if (guard.value.item !== null) {
                     guard.value.pending = false;

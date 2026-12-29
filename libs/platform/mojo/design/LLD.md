@@ -446,6 +446,8 @@ are optional once another worker can drain the queue.
 The empty file `src/native/__init__.mojo` marks the Mojo package.
 Check its exact location, zero length and signed digest. It supplies
 no value. Every native body needs a value import from a header.
+Keep device access, atomics and collectives with their allocation and
+coordinate types in `gpu_memory.mojo`. They share `Note`, `View` and `Room`.
 
 Use the section 8 companion modules at the ordinary native declaration.
 Source declarations own the closed types, permissions and calling thread.
@@ -527,6 +529,12 @@ exit drain the event before releasing entries. Publish snapshots only
 after successful fault copy and reset. A recording failure leaves all
 submitted owners with the stream for retry or shutdown. The caller in
 common owns the subscription, failure mapping, timing and materialization.
+Each Point owns a single wait cell. Serialize synchronization of that
+event across workers and abandonment. Entries retain the Point. Its last
+owner clears the event in the locked cell, so a retained worker right
+can only release an empty cell after that. Stream dependencies use the
+original event on the owner without a host wait.
+
 Graph capture borrows the callback for one synchronous build and restores
 the queue on either exit. The adapter supplies any required executor loan.
 No native capture input or retained graph stores the executor. Test the contract and compile the host operations

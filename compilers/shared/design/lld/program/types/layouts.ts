@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Reachable layouts, fields, hooks and cleanup parts in the program
+ * Include exposed argument layouts without propagating any duty from their values.
  * Excludes: Physical representation
  */
 

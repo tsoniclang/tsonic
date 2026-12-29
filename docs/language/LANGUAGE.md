@@ -153,8 +153,7 @@ list or claim one of its roles.
 | `lang:cell` | `UnsafeCell`, `enclose`, `open`, `exclusive`, `access`, `inspect` |
 | `lang:atomic` | `Word`, `init`, `load`, `store`, `exchange`, `compareExchange`, `fetchAdd` |
 
-These are 53 retained declarations after renaming, one new marker,
-one new bound, one closed type identity request and 24 new machine declarations, 80 in all.
+The table lists the 85 declarations of the language.
 `lang:defaults` re-exports numbers except `bfloat16`, ownership, basics
 and collections. `lang:all` re-exports the whole catalog. Neither creates
 an identity. Compiler exports exclude collection algorithms, pattern

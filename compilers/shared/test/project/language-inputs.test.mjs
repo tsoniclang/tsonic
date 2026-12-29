@@ -752,7 +752,7 @@ test("a free declaration may select a public static native provider", () => {
 test("storage describes hidden class arguments only", () => {
     const source = `attr(native({category:"owner",release:"platform",types:[{takes:"any",storage:"pending"}]}));
         export declare class Box<T> {}`;
-    for (const mode of ["stored", "pending", "absent"]) {
+    for (const mode of ["stored", "pending", "exposed", "absent"]) {
         contract(source.replace("pending", mode));
     }
     contract(source.replace("pending", "unknown"), "ATTR03");
@@ -766,7 +766,7 @@ test("storage describes hidden class arguments only", () => {
 });
 
 test("a reader cannot assign conflicting storage to one type position", () => {
-    for (const repeated of ["pending", "absent"]) {
+    for (const repeated of ["pending", "exposed", "absent"]) {
         const project = begin('import { Box } from "n"; export function f(b:Box<int32>):void {}', ["lang:all"]);
         api.mapModule(project, "app", "n", "lib", "n");
         api.describeModule(project, "lib", "n", "n", "1");

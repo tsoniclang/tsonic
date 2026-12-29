@@ -636,3 +636,40 @@ export function one(): void {}
 $ check
 ! src/main.ts:1:21 LINK09 "acme" This module is unavailable on a required target. Available targets: y. acme needs acme/port needs ./edge.
 = 1
+
+== a library form and its importers lose the targets of a missing public dependency
+-- tsonic.json
+{ "name": "lib:", "targets": ["x", "y"], "internal": ["service"] }
+-- src/index.ts
+export { tick } from "./clock";
+-- src/clock.ts
+export { tick } from "./service";
+-- src/clock.x.ts
+export { tick } from "./service";
+-- src/service.x.ts
+export function tick(): void {}
+$ check
+> Checked 3 modules
+= 0
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x", "y"] }
+-- src/main.ts
+import { tick } from "./clock";
+export function main(): void { tick(); }
+$ check
+! src/clock.ts:1:22 LINK09 "./service" This module is unavailable on a required target. Available targets: x
+= 1
+
+== only the selected body and the public dependencies of the form determine library coverage
+-- tsonic.json
+{ "name": "lib:", "targets": ["x", "y"] }
+-- src/index.ts
+import { tick } from "./unused";
+export function now(): int32 { return tick(); }
+-- src/index.x.ts
+export function now(): int32 { return 42; }
+-- src/unused.y.ts
+export function tick(): int32 { return 9; }
+$ check
+> Checked 1 modules
+= 0

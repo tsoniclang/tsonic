@@ -23,6 +23,12 @@ export function environmentName(id: ClosureId): string {
 }
 
 export function walks(program: Program, releasing: Releasing, id: ClosureId): boolean {
+    // All environments behind one recursive consuming enum implement
+    // its step convention, even those with no recursive child themselves.
+    const type = program.closure(id).type;
+    if (program.callableOnce(type) && releasing.group(type) !== null) {
+        return true;
+    }
     const body: borrow<Body> = program.closure(id).code.body;
     for (let i: uint32 = 0; i < body.captures.count; i += 1) {
         const slot = body.slot(body.at(body.captures, i));

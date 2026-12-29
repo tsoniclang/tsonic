@@ -1,5 +1,6 @@
 /** [lld]
  * Owns: Read-only target queries during lowering for a reserved instance
+ * Only a stored argument returned by its receiver can supply a stored callback.
  * Excludes: Discovery of new instances
  */
 

@@ -73,8 +73,8 @@ attr(
         category: "owner",
         release: "platform",
         types: [
-            { takes: "any", storage: "pending" },
-            { takes: "any", storage: "pending" },
+            { takes: "any", storage: "exposed" },
+            { takes: "any", storage: "exposed" },
         ],
     }),
     {
@@ -111,8 +111,8 @@ attr(
         category: "owner",
         release: "platform",
         types: [
-            { takes: "any", storage: "pending" },
-            { takes: "any", storage: "pending" },
+            { takes: "any", storage: "exposed" },
+            { takes: "any", storage: "exposed" },
         ],
     }),
     {

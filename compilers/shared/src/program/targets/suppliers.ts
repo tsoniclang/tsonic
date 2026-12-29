@@ -12,7 +12,10 @@ export class Suppliers {
     private readonly graph: SupplyGraph;
 
     constructor(program: Program, selection: Selection) {
-        this.graph = new SupplyGraph(program, new SupplyScope(selection.bodies, selection.index, selection.dispatch));
+        this.graph = new SupplyGraph(
+            program,
+            new SupplyScope(selection.bodies, selection.index, selection.dispatch, selection.contents),
+        );
     }
 
     carriesJob(body: uint32, slot: SlotId): boolean {

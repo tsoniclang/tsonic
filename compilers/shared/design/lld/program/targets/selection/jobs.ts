@@ -1,6 +1,10 @@
 /** [lld]
- * Owns: Follow original callable supplies through direct arguments and captures. Choose the checked job call at each
- *   submission.
+ * Owns: Follow original callable supplies through arguments, results, captures and record fields.
+ *   Give each observed field of a slot its own node. Propagate the projection back across
+ *   transfers of the parent, including nested projections, until no edge or field is new.
+ *   A write supplies that field. Unpacking consumes the corresponding layout positions.
+ *   Outside and writable aliases make the affected path unknown. Do not expand every path
+ *   of an aggregate type. Choose the checked job call separately at each submission.
  * Excludes: Launching jobs or reading a completed selection
  */
 
@@ -12,6 +16,7 @@ import { type SlotId } from "../../../core/storage/slot.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../../platform/core.js";
 import { type List } from "../../../platform/list.js";
 import { type BodyList } from "../../rows/body-list.js";
+import type { TypeContents } from "../../types/type-contents.js";
 import type { Program } from "../../rows/program.js";
 import type { DemandIndex, UseSite } from "../../rows/demand.js";
 import type { Dispatch } from "./dispatch.js";
@@ -23,7 +28,9 @@ export class SupplyScope {
     readonly index: borrow<DemandIndex, index>;
     readonly dispatch: borrow<Dispatch, dispatch>;
 
-    constructor(bodies: BodyList, index: DemandIndex, dispatch: Dispatch) {
+    readonly contents: borrow<TypeContents, contents>;
+
+    constructor(bodies: BodyList, index: DemandIndex, dispatch: Dispatch, contents: TypeContents) {
         design();
     }
 }

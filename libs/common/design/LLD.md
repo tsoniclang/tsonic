@@ -1212,11 +1212,12 @@ caused the end. Preserve task listeners before general failure listeners,
 the original error and the exclusive offer claim. Do not catch an
 admission error as an unobserved task failure. Return it to the caller.
 
-On Rust and Mojo re-export microtask from executor/loop. For JavaScript
-and C# keep the native microtask declaration in tasks.ts. Even a
-synchronous main calling only microtask needs the loop to drain it.
-Do not expose loop internals through the public entry. Check a lone
-microtask, a thrown callback and the subscription cases on both paths.
+On every target common:tasks re-exports microtask from executor/loop.
+The owning loop queues each callback once and drains them in insertion
+order before the next timer callback. A callback added during a drain
+follows the callbacks already queued. Even a synchronous main calling
+only microtask needs the loop to drain it. Keep loop internals private.
+Check a lone microtask, a thrown callback and the subscription cases.
 
 #### Target file and call evidence
 

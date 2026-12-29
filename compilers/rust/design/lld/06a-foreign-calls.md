@@ -342,3 +342,15 @@ guard ends the still present job. A successful take leaves no job
 to release a second time. The receiver owns the result of the
 retirement callback, including an error. Check a Rust alias of the
 boxed trait, invocation and discard, and a callback that fails.
+
+### Native path spelling and value inputs
+
+Keep the resolved path unchanged for matching. When building a Rust path, write each keyword identifier in raw form,
+including a module or member inside a qualified trait call. Preserve path roots and the syntax of the qualification.
+For example, `platform_rust::loop::Reservation` names `platform_rust::r#loop::Reservation` in Rust. A selected path
+using the allocation crate also requires `extern crate alloc` in the crate root, including for a type alias alone.
+
+The input conversion relates two conventions. The adapter may receive a borrowed representation of a Copy value,
+even when the selected Rust parameter takes that value by value. In that case use the ordinary copy read. For
+example, a borrowed pointer passed to a native by-value pointer parameter must pass `*input`. Keep a real Rust
+reference parameter borrowed. Never take an owner out of a shared reference.

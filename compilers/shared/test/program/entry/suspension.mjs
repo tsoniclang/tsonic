@@ -176,7 +176,7 @@ export function jobTests(compile, client, whole) {
             const id = "source:app/native.ts#" + inlineDeclarations(native, named).indexOf("export declare class Box");
             return { program, id };
         }
-        for (const storage of ["stored", "pending", "absent"]) {
+        for (const storage of ["stored", "pending", "exposed", "absent"]) {
             const { program, id } = box([{ takes: "any", storage }]);
             assert.equal(client().hiddenContent(program, id), storage);
         }
