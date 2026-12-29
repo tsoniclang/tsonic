@@ -14,7 +14,7 @@ import type { Outline } from "@program/rows/outline";
 import type { Run } from "../../tree/run.js";
 import { kindChar, kindBoolean, kindList, kindUnion } from "@types/domains/domains";
 import { Binding } from "../../tree/binding.js";
-import { Instruction } from "../../machine/instruction.js";
+import { Instruction } from "../../tree/expression.js";
 import { Address, type Expression, TextValue } from "../../tree/expression.js";
 import { smallLiteral } from "../../tree/literal.js";
 import { Assign, Evaluate, Hold, Declare, Group, Grow, PrefixArm, type Statement } from "../../tree/statement.js";

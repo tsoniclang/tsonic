@@ -1,5 +1,6 @@
+import { timeoutWait } from "common:timers";
 import { drop } from "lang:classes";
-import { apply, cancel, log, submit } from "./edge";
+import { Registry, apply, cancel, log, submit } from "./edge";
 
 function nested(n: int32): int32 {
     if (n === 0) {
@@ -24,6 +25,16 @@ class Held {
     }
 }
 
+async function retire(first: owned<() => void>, second: owned<() => void>): Task<void> {
+    let registry = new Registry();
+    await timeoutWait(1, true);
+    try {
+        submit(registry, move(second));
+    } finally {
+        cancel(move(first));
+    }
+}
+
 export function main(): void {
     log(apply(nested, 2));
     try {
@@ -35,8 +46,10 @@ export function main(): void {
         log(6);
     }
     const a = new Held(7);
-    cancel(move(() => a.use()));
     const b = new Held(8);
-    submit(move(() => b.use()));
+    retire(
+        move(() => a.use()),
+        move(() => b.use()),
+    );
     log(9);
 }

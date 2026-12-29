@@ -1,5 +1,5 @@
 {
-  "rule": "JS 2 §§3,9 and shared 24 Duty outside. Arc<Stereo> has neither a weak observer nor a visible payload end. Mutable calls replace the caller slot.",
+  "rule": "JS 1. Arc<Stereo> returned by silence and snapshot can be handed back to close. Mutable calls replace the caller slot.",
   "arguments": [
     "build"
   ],
@@ -43,7 +43,13 @@
           "parameters": [],
           "result": "Direct",
           "types": "module0.d.ts",
-          "takeBack": []
+          "takeBack": [
+            {
+              "entry": 5,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",
@@ -64,7 +70,13 @@
           ],
           "result": "Direct",
           "types": "module0.d.ts",
-          "takeBack": []
+          "takeBack": [
+            {
+              "entry": 5,
+              "parameter": 0,
+              "path": []
+            }
+          ]
         },
         {
           "module": "module0.mjs",

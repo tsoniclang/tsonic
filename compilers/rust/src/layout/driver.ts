@@ -5,7 +5,7 @@ import type { Selection } from "@program/targets/selection/selection";
 import type { TypeId } from "@types/rows/type-rows";
 import { type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Layout } from "../layout/layout.js";
+import type { Layout } from "./layout.js";
 import { Binding, LocalName } from "../tree/binding.js";
 import { type Expression, Adapt } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";

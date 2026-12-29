@@ -1,21 +1,20 @@
-import type { Layout } from "../layout/layout.js";
+import type { Layout } from "../../layout/layout.js";
 import type { Selection } from "@program/targets/selection/selection";
-import { bodyExecutor } from "./driver.js";
+import { bodyExecutor } from "../../layout/driver.js";
 import type { Slot } from "@core/storage/slot";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { Call } from "@core/operations/call";
 import {
+    Atomic,
+    validMachineShape,
+    validWord,
     cloneOf,
-    ErrorAction,
     Interior,
     interiorInspect,
     ListAction,
     MachineTarget,
-    Resize,
-    errorNativeError,
-    listAppend,
     listAppendOwned,
     listPop,
 } from "@core/operations/machine";
@@ -23,18 +22,39 @@ import {
 import type { OperationId } from "@core/operations/operation";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { placeText } from "../emit/frame/link.js";
-import type { Ending } from "../emit/releases/ending.js";
-import { optionalLoan } from "../emit/adapters/conversion.js";
-import { contentType, Forms } from "../emit/types/typing.js";
-import { lift } from "../emit/values/union.js";
-import { callerLoan, pointer } from "../layout/loan.js";
-import { pointerClass } from "../layout/class.js";
-import { Adapt, Address, type Expression, NativeField } from "../tree/expression.js";
-import type { Run } from "../tree/run.js";
-import { Assign, Evaluate, type Statement } from "../tree/statement.js";
-import type { Tree } from "../tree/tree.js";
-import { Element, Growth, instruction, type Instruction } from "./instruction.js";
+import { placeText } from "../frame/link.js";
+import type { Ending } from "../releases/ending.js";
+import { optionalLoan } from "../adapters/conversion.js";
+import { contentType, Forms } from "../types/typing.js";
+import { lift } from "../values/union.js";
+import { callerLoan, pointer } from "../../layout/loan.js";
+import { pointerClass } from "../../layout/class.js";
+import { Adapt, Address, type Expression } from "../../tree/expression.js";
+import type { Run } from "../../tree/run.js";
+import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
+import type { Tree } from "../../tree/tree.js";
+import { MachineElement, Growth } from "../../tree/instruction.js";
+import { Instruction } from "../../tree/expression.js";
+
+function instruction(
+    target: MachineTarget,
+    inputs: Run<Expression>,
+    element: MachineElement,
+    place: string,
+    growth: Growth | null,
+): Instruction | null {
+    if (!validMachineShape(target, element.carrier, inputs.count)) {
+        return null;
+    }
+    const op = target.operation;
+    if (is<Atomic>(op) && !validWord(op, element.kind, element.address)) {
+        return null;
+    }
+    if ((cloneOf(op) === null) !== (growth === null)) {
+        return null;
+    }
+    return new Instruction(op, inputs, element, place, growth);
+}
 
 function lower(
     program: Program,
@@ -84,30 +104,9 @@ function lower(
         kind = program.types.kind(body.slot(source).type);
     }
     const executor = policy !== 0 && layout.releaseExecutor(type) !== null;
-    const element = new Element(carrier, kind, pointerClass(program, type), policy, executor);
+    const element = new MachineElement(carrier, kind, pointerClass(program, type), policy, executor);
     const place = placeText(program, ending.code.body.row(id).origin);
     return instruction(target, inputs, element, place, growth);
-}
-
-// Append reads the source. A representation copy for Resize reads a fill
-// value even when a scalar or a literal arrived without a backing loan.
-export function machineValue(
-    tree: mut<Tree>,
-    target: MachineTarget,
-    index: uint32,
-    value: Id<Expression>,
-): Id<Expression> {
-    const op = target.operation;
-    if (index === 0 && is<ErrorAction>(op) && errorNativeError.same(op.action)) {
-        return tree.expressions.add(new NativeField(value, 0, false));
-    }
-    if (index !== 2 || !is<ListAction>(op)) {
-        return value;
-    }
-    if (listAppend.same(op.action) || (is<Resize>(op.action) && op.action.clone === null)) {
-        return tree.expressions.add(new Address(value, false, true));
-    }
-    return value;
 }
 
 export function machineCall(

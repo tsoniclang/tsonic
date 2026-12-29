@@ -101,7 +101,7 @@ mod tests {
     }
 
     #[test]
-    fn native_failure_text_is_taken_once_on_completion() {
+    fn native_failure_text_is_taken_once_at_delivery() {
         task::drive(async {
             let message = Rc::new(Cell::new("early"));
             let error = message.clone();
@@ -111,7 +111,7 @@ mod tests {
             message.set("late");
             let Delivery::Failed(error) = task.wait().await else { panic!() };
             message.set("changed");
-            assert_eq!(error.message().as_str(), "early");
+            assert_eq!(error.message().as_str(), "late");
             Ok(())
         }).unwrap();
     }

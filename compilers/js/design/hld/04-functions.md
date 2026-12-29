@@ -231,7 +231,7 @@ Evaluate the traversal source once. Start an internal index at zero. Test it aga
 
 ## 10. Taking values apart
 
-Unpack uses local bindings in layout order, even for ignored owners. UnpackList saves the requested count, scans live positions once and routes them by P0 `UnpackList`. Fill missing named list positions with null. Keep the skipped owner distinct from the unclaimed partition. Only the latter is ended here. Split reads its prepared cut and creates both descriptors on success. Keep the shared base at the saved offset. For a shared field use the selected MemberField position.
+Unpack uses local bindings in layout order, even for ignored owners. UnpackList saves the requested count, scans live positions once and routes them by P0 `UnpackList`. Fill missing named list positions with null. Keep the skipped owner distinct from the unclaimed partition. Only the latter is ended here. Split reads the value behind its loan and then its prepared cut, each once. Reuse those values for the range check and both descriptors on success. Keep the shared base at the saved offset. For a shared field use the selected MemberField position.
 
 ## 11. Errors
 

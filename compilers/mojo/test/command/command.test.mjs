@@ -146,7 +146,7 @@ for (const [title, path, change, wanted] of [
         "src/clock.mojo",
         text =>
             text.replace("Span[UInt8, MutUnsafeAnyOrigin]", "Span[UInt8, _]").replace("buffer[1] = 9", "_ = buffer[1]"),
-        /main\.ts:82:5 MOJO_LINK .*another change/,
+        /main\.ts:98:5 MOJO_LINK .*another change/,
     ],
     [
         "a read-only span",
@@ -155,25 +155,25 @@ for (const [title, path, change, wanted] of [
             text
                 .replace("Span[UInt8, MutUnsafeAnyOrigin]", "Span[UInt8, ImmUnsafeAnyOrigin]")
                 .replace("buffer[1] = 9", "_ = buffer[1]"),
-        /main\.ts:82:5 MOJO_LINK .*another change/,
+        /main\.ts:98:5 MOJO_LINK .*another change/,
     ],
     [
         "a mutable binding",
         "src/clock.mojo",
         text => text.replace("def change(buffer", "def change(mut buffer"),
-        /main\.ts:82:5 MOJO_LINK .*another change/,
+        /main\.ts:98:5 MOJO_LINK .*another change/,
     ],
     [
         "another type",
         "src/clock.mojo",
         text => text.replace("ms: UInt32", "ms: UInt64"),
-        /src\/main\.ts:59:11 MOJO_LINK .*another sleep\. The declaration needs sleep\(UInt32\) -> Pending\[NoneType\]/,
+        /src\/clock\.ts:41:.* MOJO_LINK .*another delay\. The declaration needs delay\(UInt32\) -> UInt32/,
     ],
     [
         "another convention",
         "src/clock.mojo",
         text => text.replace("def parse(text", "def parse(mut text"),
-        /src\/main\.ts:76:30 MOJO_LINK .*another parse/,
+        /src\/main\.ts:88:30 MOJO_LINK .*another parse/,
     ],
     [
         "an input too many",
@@ -182,7 +182,7 @@ for (const [title, path, change, wanted] of [
         /has another reset/,
     ],
     [
-        "a state after the inputs",
+        "a misplaced explicit owner",
         "src/clock.mojo",
         text =>
             text.replace(
@@ -251,23 +251,17 @@ test("another version of Mojo is refused with both versions", () => {
     assert.match(errors, /Run pixi add mojo==1\.3\.0\. See https:\/\/tsonic\.org\/handbook\/mojo\/build\//);
 });
 
-for (const [kind, hidden, raises] of [
-    ["loop", "mut loop: Loop, ", ""],
-    ["state", "mut counts: Counts, ", " raises"],
-]) {
-    for (const order of ["first", "last"]) {
-        test(`ambiguous native mark with a hidden ${kind} ${order}`, () => {
-            const changed = text => {
-                const plain = "def mark(text: String):\n    print(text)";
-                const extra = `def mark(${hidden}text: String)${raises}:\n    print(text)`;
-                return text.replace(plain, (order === "first" ? [extra, plain] : [plain, extra]).join("\n\n\n"));
-            };
-            const at = placed(`mark-${kind}-${order}`, "test/command/natives", [greeter], "src/clock.mojo", changed);
-            const { code, errors } = run(at, "check");
-            assert.equal(code, 1, errors);
-            assert.match(errors, /src\/main\.ts:32:9 MOJO_LINK .*has several implementations of mark\(String\)/);
-        });
-    }
+for (const order of ["first", "last"]) {
+    test("a native overload with an additional owner is distinct when " + order, () => {
+        const changed = text => {
+            const plain = "def mark(text: String):\n    print(text)";
+            const extra = "def mark(mut counts: Counts, text: String) raises:\n    print(text)";
+            return text.replace(plain, (order === "first" ? [extra, plain] : [plain, extra]).join("\n\n\n"));
+        };
+        const at = placed("mark-" + order, "test/command/natives", [greeter], "src/clock.mojo", changed);
+        const { code, errors } = run(at, "check");
+        assert.equal(code, 0, errors);
+    });
 }
 
 for (const [title, script, message] of [
@@ -308,7 +302,7 @@ test("the version check also supplies the version of std", () => {
         [],
         "src/main.ts",
         () =>
-            'import { exp } from "std.math";\nexport function main(): void { if (unsafe(() => exp(0.0)) !== 1.0) throw new Error("exp"); }\n',
+            'import { unsafe } from "lang:unsafe";\nimport { exp } from "std.math";\nexport function main(): void { if (unsafe(() => exp(0.0)) !== 1.0) throw new Error("exp"); }\n',
     );
     const path = join(at, ".pixi/envs/default/bin/mojo");
     writeFileSync(path, readFileSync(path, "utf8").replace("exec ", 'echo "$1" >> queries\nexec '));
@@ -356,14 +350,14 @@ test("an installed client inside the provider distinguishes an exit from a faile
     assert.match(refused.errors, /missing/);
 });
 
-test("native callbacks read, reenter, fail, cancel or end at shutdown", () => {
+test("native callbacks read, reenter, fail and release after a timer", () => {
     const at = placed("callbacks", "test/command/callbacks", []);
     const { code, out, errors } = builtBy(at, memoryCheck());
     assert.equal(code, 0, errors);
-    assert.equal(out, "5\n6\n9\n8\n7\nstate\n");
+    assert.equal(out, "5\n6\n9\n8\n7\nstate 1\n");
 });
 
-test("a native failure crosses a user catch with its place and reaches a listener only once", () => {
+test("a native failure crosses a user catch with its place", () => {
     const at = placed("forward", "test/command/callbacks", [], "src/main.ts", () =>
         [
             'import { opaque, signal } from "./problems";',
@@ -379,7 +373,7 @@ test("a native failure crosses a user catch with its place and reaches a listene
     );
     const { code, out, errors } = builtBy(at, memoryCheck());
     assert.equal(code, 1, errors);
-    assert.equal(out, "1\noffered listener\n2\n");
+    assert.equal(out, "1\n2\n");
     assert.equal(errors, "Error: hook\n    at library.ts:4:9\n");
 });
 
@@ -400,7 +394,7 @@ test("native loans, owners and optional results preserve the original error", ()
     );
     const { code, out, errors } = builtBy(at, memoryCheck());
     assert.equal(code, 1, errors);
-    assert.equal(out, "none\noffered listener\nhook library.ts:4:9 True\nhook library.ts:4:9 True\n");
+    assert.equal(out, "none\nhook library.ts:4:9 False\nhook library.ts:4:9 False\n");
     assert.equal(errors, "Error: hook\n    at library.ts:4:9\n");
 });
 
@@ -416,9 +410,9 @@ test("a native listener can register the same type during a call and during rele
     assert.equal(types.match(/var releaseFunction_[a-f0-9]{8}(?:[a-f0-9]{8})?: def\(/g)?.length, 1);
 });
 
-test("native callback bounds must refine the runtime trait", () => {
+test("native callback bounds require an invoke method", () => {
     const at = placed("unrelated", "test/command/callbacks", [], "src/edge.mojo", text =>
-        text.replace("MapOne(Callback)", "MapOne(Movable)"),
+        text.replace("def invoke(self, n:", "def unrelated(self, n:"),
     );
     const { code, errors } = run(at, "build");
     assert.notEqual(code, 0);
@@ -427,24 +421,27 @@ test("native callback bounds must refine the runtime trait", () => {
 
 test("Mojo checks the signature of a native callback", () => {
     const at = placed("signature", "test/command/callbacks", [], "src/edge.mojo", text =>
-        text.replace("Loop, n: Int32)", "Loop, n: Int64)").replace("f.invoke(loop, n)", "f.invoke(loop, Int64(n))"),
+        text.replace("invoke(self, n: Int32)", "invoke(self, n: Int64)").replace("f.invoke(n)", "f.invoke(Int64(n))"),
     );
     assert.throws(() => builtBy(at), /does not conform|does not implement|conformance|signature mismatch/);
 });
 
-test("a failing native callback end leaves all handlers and library states cleaned up before reporting", () => {
+test("a failing native end releases both handlers and the registry before reporting", () => {
     const at = placed("failed-end", "test/command/callbacks", [], "src/edge.mojo", text =>
-        text.replace("_ = loop.call(0, Job[F](f^, False))", "_ = loop.call(0, Job[F](f^, True))"),
+        text.replace(
+            "registry.count += 1\n    f^.end()",
+            'registry.count += 1\n    f^.end()\n    raise Failure("end failed", "edge.mojo")',
+        ),
     );
     const { code, out, errors } = builtBy(at);
     assert.equal(code, 1, errors);
-    assert.equal(out, "5\n6\n9\n8\n7\nstate\n");
+    assert.equal(out, "5\n6\n9\n8\n7\nstate 1\n");
     assert.equal(errors, "Error: end failed\n    at edge.mojo\n");
 });
 
 test("a native callback owning a drop cannot be abandoned by the native file", () => {
     const at = placed("abandon", "test/command/callbacks", [], "src/edge.mojo", text =>
-        text.replace("self.f^.end(loop)", "pass"),
+        text.replace("f^.end()", "pass"),
     );
     assert.throws(() => builtBy(at), /abandoned without being explicitly destroyed|not deinit|not released/);
 });
@@ -454,8 +451,9 @@ test("a native callback cannot require a generated class in the native trait", (
     writeFileSync(
         join(at, "src/edge.ts"),
         `import { attr, native } from "lang:attributes";
+import { cancel as nativeCancel } from "./edge.mojo";
 export class Box {}
-attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }),
+attr(native({ binds: nativeCancel, fails: true, reenters: true, thread: "program", requires: "nothing" }),
     { f: native({ keeps: true, calls: ["later"], accepts: "native" }) });
 export declare function cancel(f: owned<(b: Box) => void>): void;
 `,
@@ -475,7 +473,7 @@ test("a native callback leaves class, union, list, capture and record values of 
     );
     const { code, out, errors } = builtBy(at, memoryCheck());
     assert.equal(code, 0, errors);
-    assert.equal(out, "1\n2\n3\n4\n5\nstate\n");
+    assert.equal(out, "1\n2\n3\n4\n5\nstate 1\n");
 });
 
 test("a native generic class keeps its parameters across modules, method arguments, loans and handle comparisons", () => {
@@ -489,17 +487,17 @@ test("a native generic can return the caller's records inside an asynchronous li
     writeFileSync(
         join(at, "src/box.ts"),
         `import { attr, native } from "lang:attributes";
-attr(native({ types: [{ takes: "any" }], fails: false, thread: "program", requires: "nothing" }),
+import { back as nativeBack } from "./box.mojo";
+attr(native({ binds: nativeBack, types: [{ takes: "any" }], fails: false, thread: "program", requires: "nothing" }),
     { items: native({ keeps: true }) });
-export declare function back<T>(items: owned<T[]>): Task<T[]>;
+export declare function returned<T>(items: owned<T[]>): T[];
+export async function back<T>(items: owned<T[]>): Task<T[]> { return returned<T>(move(items)); }
 `,
     );
     writeFileSync(
         join(at, "src/box.mojo"),
-        `from tsonic_runtime.task import Pending
-
-def back[T: Movable & Deinitable, //](var items: List[T]) -> Pending[List[T]]:
-    return Pending[List[T]](items^)
+        `def back[T: Movable & Deinitable, //](var items: List[T]) -> List[T]:
+    return items^
 `,
     );
     writeFileSync(
@@ -578,7 +576,8 @@ for (const [what, declaration, call, column, advice] of [
         writeFileSync(
             join(at, "src/edge.ts"),
             `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, requires: "nothing", thread: "program" })${inputs});
+import { request as nativeRequest } from "./edge.mojo";
+attr(native({ binds: nativeRequest, fails: false, requires: "nothing", thread: "program" })${inputs});
 export declare function request${declaration};
 `,
         );
@@ -634,7 +633,8 @@ function genericFunction(name, bound, definition, body) {
     put(
         "edge.ts",
         `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, requires: "nothing", thread: "program" }),
+import { inspect as nativeInspect } from "./edge.mojo";
+attr(native({ binds: nativeInspect, types: [{ takes: "any" }], fails: false, requires: "nothing", thread: "program" }),
     { items: native({ escapes: "no", calls: [] }) });
 export declare function inspect<T>(items: T[]): uint32;`,
     );
@@ -755,7 +755,8 @@ for (const [title, present, diagnostic] of [
             [],
             "src/twice.ts",
             () => `import { attr, native } from "lang:attributes";
-attr(native({ fails: false, requires: "nothing", thread: "program" }));
+import { twice as nativeTwice } from "./twice.mojo";
+attr(native({ binds: nativeTwice, fails: false, requires: "nothing", thread: "program" }));
 export declare function twice(n: int32): int32;
 `,
         );
@@ -835,6 +836,8 @@ test("a native class outside a Mojo package names the missing package file", () 
 test("only the acknowledged index loses its check, including in an instance", () => {
     const at = placed("one-bound", "test/command/hello", [], "src/main.ts", () =>
         [
+            'import { unsafe } from "lang:unsafe";',
+            'import { Copy } from "lang:capabilities";',
             "function get<T extends Copy>(xs:T[], i:uint32):T { return unsafe(()=>xs[i]); }",
             "function inc(xs:mut<int32[]>, ys:int32[], i:uint32):int32 {",
             "    unsafe(()=>xs[i] = ys[i]);",
@@ -861,7 +864,7 @@ test("only the acknowledged index loses its check, including in an instance", ()
     assert.deepEqual(guards(), ["checkindex(", "checkindex("]);
     assert.match(
         readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8"),
-        /checkindex\(\w+, UInt32\(len\(xs\)\), "[^"]*main.ts:6:31"/,
+        /checkindex\(\w+, UInt32\(len\(xs\)\), "[^"]*main.ts:8:31"/,
     );
     const checked = run(at, "build", "--diagnostics", "2", "--test");
     assert.equal(checked.code, 0, checked.errors);
@@ -871,6 +874,7 @@ test("only the acknowledged index loses its check, including in an instance", ()
 test("an acknowledged invalid store fails before its right side under --test", () => {
     const at = placed("test-store", "test/command/hello", [], "src/main.ts", () =>
         [
+            'import { unsafe } from "lang:unsafe";',
             'function right():int32 { throw new Error("right side ran"); }',
             "export function main():void {",
             "    let xs:int32[]=[7];",

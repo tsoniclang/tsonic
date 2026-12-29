@@ -41,7 +41,7 @@ import { Callee, usePut, type Use, type Verified } from "@core/bodies/verified";
 import type { CallSignature } from "@core/storage/signature";
 import { InputSlot, isLocal, isResult, isTemporary, type Slot } from "@core/storage/slot";
 import { ElementStep, FieldStep, TargetStep, type Place, type PlaceId, type PlaceRoot } from "@core/storage/place";
-import { lendsInput } from "../../layout/loan.js";
+import { lendsInput } from "../../layout/origins.js";
 import { wholeSlot, type Fillers } from "@core/bodies/fillers";
 import { Error, is, move, type borrow, type origins, type mut, type uint32 } from "@platform/core";
 

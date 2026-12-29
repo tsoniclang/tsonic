@@ -96,21 +96,20 @@ export function collect(n: int32): int32 {
         files,
         "frame-fields",
         `from tsonic_program.app.entry import score, collect
-from tsonic_runtime.frame import finish
-from tsonic_frames import newloop
+from tsonic_runtime.frame import pollframe, taketask
+from tsonic_types import stepframes, closeframes
 
 def main():
-    var loop = newloop()
+    var empty: NoneType = None
     try:
-        var pending = score(loop, 17)
-        print(finish(pending^, loop, "score"))
-        print(collect(loop, 17))
+        var pending = score(17)
+        var root = pending^.takeover(empty, closeframes)
+        if not pollframe(root, empty, stepframes):
+            print("unexpected suspension")
+        print(taketask[Int32](root, empty, closeframes))
+        print(collect(17))
     except failure:
         print("failed")
-    try:
-        loop^.end()
-    except failure:
-        print("failed to end")
 `,
     );
     assert.equal(out, "38\n19\n");

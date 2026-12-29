@@ -1,5 +1,6 @@
-import { framed } from "./frame";
+import { Counts, framed } from "./frame";
 
 export function greeting(name: string): string {
-    return `Hello ${framed(name)}`;
+    let counts = new Counts();
+    return `Hello ${framed(counts, name)}`;
 }

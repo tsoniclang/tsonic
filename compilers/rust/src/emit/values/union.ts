@@ -36,7 +36,7 @@ import {
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
-import { jobAt } from "../operations/argument.js";
+import { jobAt } from "../operations/job.js";
 import { taken } from "../slots/operand.js";
 import { Access, place } from "./place.js";
 

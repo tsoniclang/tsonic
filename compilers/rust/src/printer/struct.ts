@@ -1,6 +1,7 @@
 import { TaskStart } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
-import { cleanupBody, descent, endCall, endTail, header, releaseHeader, structureStep } from "./step.js";
+import { cleanupBody, descent, structureStep } from "./release/step.js";
+import { endCall, endTail, header, releaseHeader } from "./release/header.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Cleanup, Descent, NativeDrop, type SliceView, type Struct, type Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";

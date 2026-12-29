@@ -387,7 +387,10 @@ test("separate libraries keep their own executor across calls, callbacks, idle a
                 export function later(): void { microtask((): void => { next(); }); }
                 export function nested(): int32 { next(); return callback(); }
                 class Ticket {
-                    @drop close(this: mut<Ticket>): void { next(); }
+                    @drop close(this: mut<Ticket>): void {
+                        // A lost slot or a failed call leaves the counter short of the required value.
+                        try { next(); } catch { return; }
+                    }
                 }
                 export function keep(): Ticket { return new Ticket(); }
                 export function end(t: owned<Ticket>): void {}

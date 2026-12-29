@@ -1,5 +1,5 @@
 import type { Selection } from "@program/targets/selection/selection";
-import { bodyExecutor, executorReference } from "../../machine/driver.js";
+import { bodyExecutor, executorReference } from "../../layout/driver.js";
 import { internal } from "../../selection/diagnostic.js";
 import { optionalLoan } from "./conversion.js";
 import { kindInterface, kindSlice, kindUnion } from "@types/domains/domains";
@@ -12,7 +12,8 @@ import type { Entry } from "@program/rows/boundary";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import { type borrow, type mut, type uint32 } from "@platform/core";
 import { scalarType } from "../../layout/shape.js";
-import { callerLoan, pointer, originIndex } from "../../layout/loan.js";
+import { callerLoan, pointer } from "../../layout/loan.js";
+import { originIndex } from "../../layout/origins.js";
 import { Boundary, Export, Gate } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";

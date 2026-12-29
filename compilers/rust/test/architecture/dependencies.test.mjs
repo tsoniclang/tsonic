@@ -153,9 +153,25 @@ function npmEdges(manifest) {
     );
 }
 
-function npmProblems(lock, manifests, inventory) {
+const libraries = new Map([
+    ["@tsonic/common", "common"],
+    ["@tsonic/globals-js", "modules/js/js"],
+    ["@tsonic/service", "service"],
+    ...["js", "rust", "csharp", "mojo"].map(name => ["@tsonic/platform-" + name, "platform/" + name]),
+]);
+
+function localPackages(root) {
+    const paths = new Map([...tools].map(([name, path]) => [name, relative(root, resolve(path))]));
+    for (const [name, path] of libraries) {
+        paths.set(name, relative(root, resolve(libs, path)));
+    }
+    return paths;
+}
+
+function npmProblems(lock, manifests, inventory, root = ".") {
     const failures = new Set();
-    const allowed = new Map([...tools].map(([name, path]) => [path, name]));
+    const targets = localPackages(root);
+    const allowed = new Map([...targets].map(([name, path]) => [path, name]));
     for (const [path, entry] of Object.entries(lock.packages)) {
         if (path === "") {
             continue;
@@ -192,7 +208,21 @@ function npmProblems(lock, manifests, inventory) {
             ) {
                 continue;
             }
-            const target = tools.get(name);
+            const target = targets.get(name);
+            // npm records the direct links of a package. Check omitted edges of its
+            // linked libraries against the actual package at its only allowed path.
+            if (
+                target &&
+                libraries.has(name) &&
+                !lock.packages[target] &&
+                !lock.packages["node_modules/" + name] &&
+                libraries.has(manifest.name)
+            ) {
+                const library = json(join(root, target, "package.json"));
+                if (library.name === name && version === library.version) {
+                    continue;
+                }
+            }
             if (
                 !target ||
                 lock.packages[target]?.name !== name ||
@@ -217,7 +247,11 @@ test("bootstrap, tooling and linked npm dependencies", context => {
         const linked = json(join(folder, "package.json"));
         assert.equal(linked.name, name);
         const graph = json(join(folder, "package-lock.json"));
-        problems.push(...npmProblems(graph, [linked], inventory).map(problem => name + " includes " + problem));
+        problems.push(
+            ...npmProblems(graph, [linked], inventory, realpathSync(folder)).map(
+                problem => name + " includes " + problem,
+            ),
+        );
     }
     context.diagnostic([...inventory].sort().join(", "));
     assert.deepEqual(problems, []);

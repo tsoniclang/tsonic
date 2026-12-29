@@ -1,4 +1,4 @@
-import { endCall, endTail, releaseHeader, header } from "./step.js";
+import { endCall, endTail, releaseHeader, header } from "./release/header.js";
 import { binding, bindingAttributes, typeSpelling } from "./names.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Captured, type FunctionValue, TaskStart } from "../tree/expression.js";
