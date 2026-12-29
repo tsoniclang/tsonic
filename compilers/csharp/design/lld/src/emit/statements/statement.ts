@@ -126,7 +126,7 @@ export function writeCloseBody(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Convert one value to the selected element type. Complete transfer, emitOffer and resume. A yield* is already a Traversal with this same Offer. */
+/** [lld] Convert one value to the selected element type. Complete transfer, emitOffer and resume. A yield* is already a Traversal with this same Offer. At the yield itself, handle the successful handoff at waiting.point, including its delivered binding. Closed has a separate path. The next request resumes at waiting.resume. */
 export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     design();
 }
@@ -156,7 +156,7 @@ function testInBody(frame: mut<Frame>, block: uint32, test: uint32, stop: uint32
     design();
 }
 
-/** [lld] Advance the saved cursor once per request. Break on absence after the selected exhaustion transfer. Deliver only the present payload and keep the iterator across continues. Protect explicit close when supplied. Select the arm through armOf so a read union uses its descriptor instead of owned storage. */
+/** [lld] Advance the saved cursor once per request. Break on absence after the selected exhaustion transfer. Deliver only the present payload and keep the iterator across continues. Protect explicit close when supplied. Select the arm through armOf so a read union uses its descriptor instead of owned storage. The null comparison is Cursor.advance.decision. True completes on the empty path before exhaustion. False reaches item delivery. Do not treat the request point as this comparison. */
 function writeCursor(
     frame: mut<Frame>,
     source: Source,
