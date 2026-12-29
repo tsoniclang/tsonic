@@ -43,7 +43,16 @@ import { type SharedMember, SharedName, type SourceField } from "./field-rows.js
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
-import { type Action, Combine, Sequence, Settling, Store, type StatementId, TypedStatement } from "./statements.js";
+import {
+    type Action,
+    type CaseArm,
+    Combine,
+    Sequence,
+    Settling,
+    Store,
+    type StatementId,
+    TypedStatement,
+} from "./statements.js";
 import type { Returned, Way } from "./returned.js";
 import type { Requirement, Selected } from "./targets.js";
 
@@ -52,6 +61,7 @@ export class Boundary implements ImplicitlyCopyable {
     readonly declarations: uint32;
     readonly expressions: uint32;
     readonly statements: uint32;
+    readonly switches: uint32;
     readonly arguments: uint32;
     readonly actions: uint32;
     readonly known: uint32;
@@ -71,6 +81,7 @@ export class Boundary implements ImplicitlyCopyable {
         this.declarations = rows.locals.mark();
         this.expressions = rows.expressions.count();
         this.statements = rows.statements.count();
+        this.switches = rows.switches.count();
         this.arguments = inputs;
         this.actions = actions;
         this.known = rows.known.mark();
@@ -127,6 +138,7 @@ export class TypedRows {
     private firstFault: ExpressionId | null;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
+    switches: Arena<List<CaseArm>>;
     private arguments: IdList<TypedExpression>;
     private actions: IdList<TypedStatement>;
     // Of all record literals.
@@ -167,6 +179,7 @@ export class TypedRows {
         this.firstFault = null;
         this.expressions = new Arena<TypedExpression>();
         this.statements = new Arena<TypedStatement>();
+        this.switches = new Arena<List<CaseArm>>();
         this.arguments = new IdList<TypedExpression>();
         this.actions = new IdList<TypedStatement>();
         this.parts = createList<RecordPart>();
@@ -184,6 +197,9 @@ export class TypedRows {
     }
 
     rewind(this: mut<TypedRows>, mark: Boundary): void {
+        while (this.switches.count() > mark.switches) {
+            this.switches.pop();
+        }
         while (this.statements.count() > mark.statements) {
             this.statements.pop();
         }

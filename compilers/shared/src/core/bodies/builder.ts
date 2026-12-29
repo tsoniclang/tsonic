@@ -235,7 +235,7 @@ export class Builder {
         return point;
     }
 
-    endStatement(this: mut<Builder>, id: StatementRef, kind: owned<StatementKind<Child, Pause>>): void {
+    endStatement(this: mut<Builder>, id: StatementRef, kind: owned<StatementKind<Child, Pause, Point>>): void {
         if (!same(id, rowAt(this.open, this.top()).node) || (id.position === 0 && !is<Sequence>(kind))) {
             throw new Error("Unexpected statement completion");
         }

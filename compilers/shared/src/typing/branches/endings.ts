@@ -1,5 +1,5 @@
 import { type borrow, is, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, popRow, rowCount } from "../../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { kindNever } from "../../types/domains/domains.js";
 import { Id } from "../../base/identity/id.js";
@@ -9,6 +9,7 @@ import type { ExpressionId } from "../rows/expressions.js";
 import type { Local } from "../rows/locals.js";
 import {
     Branch,
+    SwitchChoice,
     Break,
     Combine,
     Continue,
@@ -126,19 +127,36 @@ class Endings {
         let ways = current.no === null ? only(next) : this.statement(current.no);
         while (rowCount(chain) !== 0) {
             const form = popRow(chain);
-            ways = this.decision(form, ways);
+            ways = this.decision(form.test, this.statement(form.yes), ways);
         }
         return ways;
     }
 
-    private decision(form: Branch, no: uint32): uint32 {
-        const test = this.value(form.test);
-        const yes = this.statement(form.yes);
-        const known = this.rows.known.test(this.rows.expressions, form.test);
+    private choice(form: SwitchChoice): uint32 {
+        const arms = this.rows.switches.at(form.arms);
+        let ways: uint32 = 0;
+        for (let i = rowCount(arms); i > 0; i -= 1) {
+            const arm = rowAt(arms, i - 1);
+            const yes = this.statement(arm.body);
+            if (arm.otherwise) {
+                ways = yes;
+            }
+            for (let k = rowCount(arm.keys); k > 0; k -= 1) {
+                const key = rowAt(arm.keys, k - 1);
+                // The last key still evaluates even when its miss is impossible.
+                ways = ways === 0 ? then(this.value(key.test), next, yes) : this.decision(key.test, yes, ways);
+            }
+        }
+        return then(this.value(form.subject), next, ways);
+    }
+
+    private decision(id: ExpressionId, yes: uint32, no: uint32): uint32 {
+        const test = this.value(id);
+        const known = this.rows.known.test(this.rows.expressions, id);
         if (known !== null) {
             return then(test, next, known ? yes : no);
         }
-        if (this.rows.known.open(this.rows.expressions, form.test)) {
+        if (this.rows.known.open(this.rows.expressions, id)) {
             return then(test, next, yes | no);
         }
         let both: uint32 = 0;
@@ -216,6 +234,9 @@ class Endings {
         }
         if (is<Branch>(form)) {
             return this.branch(form);
+        }
+        if (is<SwitchChoice>(form)) {
+            return this.choice(form);
         }
         if (is<Loop>(form)) {
             return this.loop(form);
