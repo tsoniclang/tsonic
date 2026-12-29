@@ -289,6 +289,15 @@ checks. The shared launcher already selects Linux x64 and macOS on Apple silicon
 The C# packages still need self-build and validation on each host.
 See the [compiler build plan](../../../../docs/guide/rebuild.md).
 
+The Node entry of `@tsonic/csharp` provides the shared
+[inspection interface](../../../shared/design/hld/interface.md#host-binding).
+Build it with `node build/build.mjs build --package` as part of the package
+build. Use the shared package builder and its checked frontend only. The
+entry needs neither a .NET installation nor the command's development
+providers. Emit the declarations and binding in `dist`. Keep the maintainer
+command and the case adapter in their private build directories. They do
+not contribute additional exports to this package entry.
+
 Run `node build/native-command.mjs BOOTSTRAP NODE_NATIVE FRESH_DIRECTORY`
 with an absolute bootstrap entry and the real node provider. This maintainer
 script prepares the SDK inspector once. It emits into three fresh
