@@ -6,6 +6,7 @@ import { libraries } from "../../../../../tests/programs/comparisons/libraries.m
 import { compare } from "../../cases/comparison/compare.mjs";
 import { rejectChangedStart } from "./access-damage.mjs";
 import { compareCalls } from "./call-order.mjs";
+import { discardedResults } from "./discarded.mjs";
 import { finalizerStorage, protectedOffers, terminalTransfers } from "./finalizer.mjs";
 import { relay } from "./relay.mjs";
 import { compareConditionalEnd, compareScope, rejectHiddenEnd } from "./scope-order.mjs";
@@ -140,6 +141,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
     await context.test("read stable switch subjects directly and preserve projections", () => switchSubjects(api));
     await context.test("each choice arm names only its own result installation", () => armInstalls(api));
     await context.test("preparations stay with their own operands at a shared handoff", () => inputConversions(api));
+    await context.test("save discarded results on successful production before cleanup", () => discardedResults(api));
     await context.test("specialized tests retain only live decisions", () => decidedTests(api));
     await context.test("an empty arm returns to the common completion with its cleanup", () => emptyArms(api));
     await context.test("release just the saved element of a retained list", () => retainedPart(api));
