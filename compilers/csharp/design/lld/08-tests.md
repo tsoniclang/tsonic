@@ -76,6 +76,9 @@ Require the three identical generations described below and report file, byte an
   mismatch at its mapped source line. Observe just the declared SDK
   evaluation on check and build. No build target, implicit restore or
   generated SDK file. Parsing existing metadata launches no process.
+  Restore the installed driver's CLR graph in the application fixture.
+  Leave the project unrestored for checks of missing prerequisites and
+  for tests that supply their own project references or package feed.
   Include duplicate provider names under node_modules. Change compile
   and runtime references separately, with the same name and different bytes.
   Check the identity, role and changed digest in the regenerated manifest.
