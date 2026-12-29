@@ -48,6 +48,7 @@ import {
     nestedReading,
 } from "./readings.mjs";
 import { include, measure, summary, totals } from "./counts.mjs";
+import { missingDeparture } from "./outcomes.mjs";
 import { damageCases, missingAccess, rejectDamaged } from "./damage.mjs";
 import { sliceBacking, storedExternal, storedFields, storedOrigins, storedProjection } from "./stored-loans.mjs";
 import { receiverCompletion, receiverReplacement, mixedReceivers } from "./receivers.mjs";
@@ -129,6 +130,7 @@ test("every admitted root publishes both cleanup projections in each reached dom
         await context.test("reject " + name, () => rejectDamaged(api, damage));
     }
     await context.test("reject a noncopyable load without acquisition", () => missingAccess(api));
+    await context.test("reject a loop whose exit lost its named point", () => missingDeparture(api));
     await context.test("publish entry before operands and exclude unselected arms", () => entryReachability(api));
     await context.test("preserve both entries of a conditional receiver completion", () => mixedReceivers(api));
     await context.test("constructor completion follows each checked install", () => receiverCompletion(api));
