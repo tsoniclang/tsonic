@@ -5,6 +5,7 @@ export type SourceProject = Handle<"SourceProject">;
 export type NativeSlots = Handle<"NativeSlots">;
 export type SettingsSpan = Handle<"SettingsSpan">;
 export type Program = Handle<"Program">;
+export type Assembly = Handle<"Assembly"> & { readonly program: Program };
 
 export interface SiteRow {
     readonly instance: string;
@@ -93,10 +94,10 @@ export interface EntryRow {
 }
 
 export type Check =
-    | { readonly program: Program; readonly issue: null; readonly diagnostics: readonly []; readonly limit: null }
-    | { readonly program: null; readonly issue: IssueRow; readonly diagnostics: readonly []; readonly limit: null }
-    | { readonly program: null; readonly issue: null; readonly diagnostics: readonly [DiagnosticRow, ...DiagnosticRow[]]; readonly limit: null }
-    | { readonly program: null; readonly issue: null; readonly diagnostics: readonly []; readonly limit: LimitRow };
+    | { readonly assembly: Assembly; readonly issue: null; readonly diagnostics: readonly []; readonly limit: null }
+    | { readonly assembly: null; readonly issue: IssueRow; readonly diagnostics: readonly []; readonly limit: null }
+    | { readonly assembly: null; readonly issue: null; readonly diagnostics: readonly [DiagnosticRow, ...DiagnosticRow[]]; readonly limit: null }
+    | { readonly assembly: null; readonly issue: null; readonly diagnostics: readonly []; readonly limit: LimitRow };
 
 export interface WantedRow {
     readonly instance: string;
