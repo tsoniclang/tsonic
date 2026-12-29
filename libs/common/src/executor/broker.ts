@@ -304,7 +304,7 @@ function retire(broker: Broker, error: owned<Error | null>, ending: boolean): vo
         notifications = replace(guard.value.notifications, new Map<uint64, Resume>());
         guard.value.budget = 0;
     }
-    if (ending && broker.posts.retire(true) === true) {
+    if (ending && (broker.posts.retire(true) ?? false)) {
         ring(broker.driver);
     }
     try {

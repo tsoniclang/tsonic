@@ -93,10 +93,13 @@ export class Port implements Clone {
 
     retire(force: boolean): boolean {
         const closed = this.queue.retire(force);
-        if (closed === true) {
+        if (closed === null) {
+            return true;
+        }
+        if (closed) {
             this.writer.signal();
         }
-        return closed !== false;
+        return closed;
     }
 }
 
