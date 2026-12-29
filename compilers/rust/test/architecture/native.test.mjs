@@ -35,9 +35,9 @@ const approved = [
     ],
     [
         "runtime/async/task.rs",
-        964,
-        "d241ce71852d03db60cbeb34336406d05c208febd7087f70511a2f5824d9d763",
-        "Claude 585, Ada A-2961, Rust LLD 10 §2.1. Close installed and pinned tasks under the caller convention.",
+        1014,
+        "9893689b858fff1491eadd0b884fc1a925bb8e2ddae33045e09f5ca64a48f6b2",
+        "Claude 89 and Ada via 93, Rust LLD a6258781ea §5. Store refused admission and close the child once.",
     ],
     [
         "runtime/collections/slice.rs",
@@ -173,15 +173,15 @@ const approved = [
     ],
     [
         "test/support/boundary/frame.rs",
-        150,
-        "5a6a477aafff8f16541577d4d949ade1da81482014c7f3ad024bbe5460d15242",
-        "Claude 529, Ada A-2909, Rust LLD 8. Take the declared caller executor at registration.",
+        173,
+        "1651fd1b17e59c1da04156a452a44c0ae774953548ba5a75263ad74886fe6bab",
+        "Claude 99 and Ada via 102, Rust LLD c414e895dc tests §3. Deliver later on a driver turn.",
     ],
     [
         "test/support/boundary/native.rs",
-        215,
-        "c42082dc05c511a6f63e887b63590445930c6d44dfde145f6e625d1f6029d02e",
-        "Claude 518, Ada A-2904, Rust LLD 8. Native operations of the shared clients.",
+        145,
+        "9c50bc264deedec7fcc3a162420cdcdb40a43a6db1054107451d6e6797b69e84",
+        "Claude 99 and Ada via 102, Rust LLD c414e895dc tests §3. Keep turn delivery in the driver.",
     ],
 ];
 
