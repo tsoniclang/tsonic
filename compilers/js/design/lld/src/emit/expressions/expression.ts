@@ -122,7 +122,7 @@ export function writeInterpolate(frame: mut<Frame>, source: Source, id: Expressi
     design();
 }
 
-/** [lld] Take captures in order at creation. Use the selected body identity, shared cells and environment end. Capture a moved value independently of subsequent assignments. */
+/** [lld] Take captures in order at creation. For a loan preserve the location pair or lexical reference. Snapshot owned captures independently of shared source cells. Use the selected body identity and environment end. Capture a moved value independently of subsequent assignments. */
 export function writeFunctionValue(
     frame: mut<Frame>,
     source: Source,
@@ -176,6 +176,11 @@ function holdInputs(frame: mut<Frame>, inputs: mut<List<Stored>>, first: uint32)
 
 /** [lld] Transfer a result directly to await, return or background. Keep the same observation, save and activation, with no extra rejection listener on the immediately handed task. */
 export function transferUse(frame: mut<Frame>, source: Source, use: Use): Stored {
+    design();
+}
+
+/** [lld] Read the two named decision outcomes in context. Return the only possible choice if the other is Impossible, otherwise null. */
+export function knownDecision(frame: Frame, source: Source, point: Point | null): boolean | null {
     design();
 }
 

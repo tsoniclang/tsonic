@@ -82,6 +82,21 @@ Each file has at most 1,050 lines, preferably 500. Each folder has at most 20 di
 
 The folders have one order, and a folder imports only from earlier ones. No file imports in a circle.
 
+| Folder | May use |
+| --- | --- |
+| src/tree | |
+| src/runtime | |
+| src/printer | src/tree |
+| src/layout | |
+| src/selection | src/layout, src/runtime, src/tree |
+| src/emit | src/layout, src/runtime, src/selection, src/tree |
+| src/project | src/emit, src/layout, src/printer, src/runtime, src/selection |
+| src | src/layout, src/project, src/selection, src/tree |
+| reader | |
+| command | reader, src, src/project, src/selection |
+
+These are direct imports within the target. The shared platform supplies the formatting functions used by printer, layout, selection, emission and project. The frontend boundary applies separately.
+
 | Folder | Reads of the frontend |
 | --- | --- |
 | tree | `base` and `platform` |

@@ -1,3 +1,4 @@
+import type { InstanceId } from "@core/storage/key";
 /** [lld] Choose one calling convention from formal rights and the selected loan facts. */
 import { design } from "../../../design.js";
 import type { Selection } from "@program/targets/control/select";
@@ -19,6 +20,11 @@ export function returnsPlace(program: Program, signature: CallSignature): boolea
 
 /** [lld] Allow a direct mutable class object only for a selected private instance with no indirect callers, required address or whole input replacement. Callers and formals read the same answer. */
 export function direct(program: Program, selection: Selection, body: SelectedBody, input: BindingRef): boolean {
+    design();
+}
+
+/** [lld] Map the host input position to its receiver or parameter and ask direct. Ordinary calls and cleanup hooks share this lookup. Preserve the normal ABI outside the selected host set. */
+export function directArgument(program: Program, selection: Selection, id: InstanceId, position: uint32): boolean {
     design();
 }
 

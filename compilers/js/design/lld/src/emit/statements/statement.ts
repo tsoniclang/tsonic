@@ -35,7 +35,7 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     design();
 }
 
-/** [lld] Enter the named scope even if empty. Initialize its guards, emit children in order and transfer at fallthrough. */
+/** [lld] Enter the named scope even if empty. Initialize its guards, emit children in order and transfer at fallthrough. Leave a resumesWaiting fallthrough to native finally. */
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     design();
 }
