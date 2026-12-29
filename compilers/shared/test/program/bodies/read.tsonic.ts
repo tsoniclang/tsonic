@@ -44,6 +44,8 @@ export function textBody(selection: Selection, name: string, module: string | nu
     for (let i: uint32 = 0; i < selection.facts.bodies.count; i += 1) {
         if (!selection.facts.index.body(i)) continue;
         const selected = selection.body(i, new Host());
+        // All text fixtures name free functions. The broker also reaches Broker.retire.
+        if (selected.definition.owner !== null) continue;
         if (module !== null && selected.definition.site.source !== module) continue;
         const candidate = selected.definition.name;
         if (candidate !== null && candidate === name) {
