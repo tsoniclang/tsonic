@@ -44,7 +44,10 @@ test("a package is checked, built, and the printed line builds its program", () 
     for (const name of readdirSync(source)) {
         assert.deepEqual(readFileSync(join(output, name)), readFileSync(join(source, name)), name);
     }
-    assert.equal(manifest.files.filter(name => name === "tsonic_runtime/fault.mojo").length, 1);
+    const modules = readdirSync(join(at, "out/mojo"), { recursive: true })
+        .filter(name => name.endsWith(".mojo") && !name.startsWith("tsonic_runtime/"))
+        .sort();
+    assert.deepEqual(manifest.files.toSorted(), modules);
 });
 
 test("only the active system needs a native name", () => {
@@ -161,7 +164,7 @@ for (const [title, path, change, wanted] of [
     [
         "another type",
         "src/clock.mojo",
-        text => text.replace("ms: UInt32", "ms: UInt64"),
+        text => text.replace("ms: UInt32", "ms: UInt64").replace("return ms", "return UInt32(ms)"),
         /src\/clock\.ts:41:.* MOJO_LINK .*another delay\. The declaration needs delay\(UInt32\) -> UInt32/,
     ],
     [
@@ -174,7 +177,7 @@ for (const [title, path, change, wanted] of [
         "an input too many",
         "src/clock.mojo",
         text => text.replace("def reset(mut meter", "def reset(mut counts: Counts, mut more: Counts, mut meter"),
-        /src\/clock\.ts:68:25 EXTERNAL02 What is stated about this function does not fit its type/,
+        /src\/clock\.ts:65:22 EXTERNAL02 What is stated about this function does not fit its type[^\n]*\n  related src\/clock\.ts:68:25/,
     ],
     [
         "a misplaced explicit owner",
