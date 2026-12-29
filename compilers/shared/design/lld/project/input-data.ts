@@ -169,6 +169,7 @@ export class ProjectInput {
     limits: InputLimits;
     inputs: List<SourceInput>;
     roots: List<ModuleKey>;
+    includes: List<ModuleKey>;
     drivers: List<DriverInput>;
     mappings: List<Route>;
     restrictions: List<ModuleKey>;
@@ -202,6 +203,10 @@ export class ProjectInput {
     }
 
     root(this: mut<ProjectInput>, key: ModuleKey): void {
+        design();
+    }
+
+    include(this: mut<ProjectInput>, key: ModuleKey): void {
         design();
     }
 

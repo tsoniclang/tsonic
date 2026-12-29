@@ -53,6 +53,7 @@ export async function checkSourceType(at, command, write) {
     const wrapper = "node_modules/compiler";
     const dependency = wrapper + "/node_modules/types";
     const types = JSON.stringify({ name: "types:", targets: ["x"] });
+    const platform = dependency + "/node_modules/platform";
     const settings = name => JSON.stringify({ main: "src/main.ts", targets: { x: { types: name } } });
     const main = 'import { Get } from "lib:raw"; export function main(): void {}';
     const module = dependency + "/src/pointer.ts";
@@ -65,10 +66,17 @@ export async function checkSourceType(at, command, write) {
             version: "1.0.0",
             dependencies: { types: "1.0.0" },
         }),
-        [dependency + "/package.json"]: JSON.stringify({ name: "types", version: "1.0.0" }),
+        [dependency + "/package.json"]: JSON.stringify({
+            name: "types",
+            version: "1.0.0",
+            dependencies: { platform: "1.0.0" },
+        }),
+        [platform + "/package.json"]: JSON.stringify({ name: "platform", version: "1.0.0" }),
+        [platform + "/tsonic.json"]: JSON.stringify({ name: "platform:", targets: ["x"] }),
         [dependency + "/tsonic.json"]: types,
         [module]: alias,
-        [dependency + "/src/address.ts"]: `
+        [dependency + "/src/address.ts"]: 'export { Address } from "platform:address";',
+        [platform + "/src/address.ts"]: `
             import { Plain, Copy, ThreadBound } from "lang:capabilities";
             import { attr, native } from "lang:attributes";
             attr(native({ category: "handle", identity: true, runtime: "pointer.Pointer",
@@ -80,7 +88,7 @@ export async function checkSourceType(at, command, write) {
         const built = await command(at, ["build"]);
         assert.equal(built.code, 0, built.errors);
         const modules = await readFile(join(at, "out/x/modules.txt"), "utf8");
-        assert.match(modules, /src\/address\.ts/);
+        assert.match(modules, /platform\/src\/address\.ts/);
         await assert.rejects(readFile(join(at, "out/x/driver.txt")), { code: "ENOENT" });
     };
     await check();
