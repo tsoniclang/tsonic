@@ -167,7 +167,7 @@ characters(true, {
   shorts:'export function a(c: char): uint16 {return c.code16;}',
   charWord:'export function a(): uint16 {return char("é").code16;}',
   narrowedCode:'export function a(): uint16 {return uint16(char("😀").code);}',
-  position:'import { Position } from "lang:text"; export function a(p: Position): uint32 | null {return p.code;}',
+  position:'class Position { c:char; constructor(c:char){this.c=c;} code():uint32|null{return this.c.code;} } export function a(p:Position):uint32|null{return p.code();}',
   generic:'function same<T>(n: owned<T>): T {return move(n);} export function a(): char {return same<char>(char("界"));}',
   alone:'export function a(): string {return ",";}',
   overload:'function show(c: char): int32 { return 1; } function show(t: string): int32 { return 2; } export function a():int32 {return show(",")+show(char(","));}',
@@ -186,6 +186,7 @@ characters(true, {
   evalByte:'function u(c:char):uint8{return c.code8;} function check():boolean {if(u(char("a"))!==97)throw new Error("range");try {const n=u(char("é"));}catch(e){return true;}throw new Error("not caught");} const ok=check(); export function a():boolean{return ok;}',
 });
 characters(false, {
+  retiredPositionProperty:'import { Position } from "lang:text"; export function a(p: Position): uint32 | null {return p.code;}',
   inferred:'export function a(): char {const c:char=",";return c;}',
   comparison:'export function a(c:char):boolean{return c===",";}',
   backwards:'export function a(c:char):boolean{return ","===c;}',

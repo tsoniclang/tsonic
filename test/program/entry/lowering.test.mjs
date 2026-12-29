@@ -13,12 +13,10 @@ function compile(text, external = null) {
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
+    api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+    api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     api.addModule(project, "app", "entry.ts", Buffer.from(text));
     if (external !== null) {
-        if (external.provider) {
-            api.addModule(project, "runtime", "source.ts", Buffer.from(external.provider));
-            api.addProvider(project, "runtime", "source.ts");
-        }
         api.addModule(project, "app", "native.ts", Buffer.from(external.text));
         nameAll(api, project, { instance: "app", module: "native.ts" }, external.text, external.named);
     }
@@ -53,7 +51,7 @@ function needs(program, name, local) {
 test("read views share a parameter without joining independent lists", () => {
     const program = compile(`
         function sum(xs: int32[]): int32 { let n: int32 = 0; for (const x of xs) n += x; return n; }
-        function grow(xs: mut<int32[]>): void { xs.insert(4); }
+        function grow(xs: mut<int32[]>): void { xs.push(4); }
         export function run(): int32 {
             const xs: int32[] = [1, 2, 3];
             let ys: int32[] = [1, 2];
@@ -125,51 +123,44 @@ test("a read-only forwarding cycle propagates an escaping projection", () => {
     assert.equal(needs(program, "run", "xs"), null);
 });
 
-test("source provisions add checked recursive code without publishing another entry", () => {
-    const program = compile(`
-        import { leaf } from "./native.js";
-        export function run(): int32 { return 42; }
-        export function other(x: int32): int32 { return leaf(x); }
-    `, {
-        provider: "export function helper(x: int32): int32 { if (x === 1) return helper(0); return x; }",
-        text: "export declare function leaf(x: int32): int32;",
-        named: [{ id: "native#leaf", name: "leaf", facts: {
-            fails: false, thread: "any", requires: "nothing", inputs: [{}],
-        } }],
-    });
-    const run = body(program, "run"), helper = body(program, "helper");
-    assert.equal(api.sourceProvider(program, run, helper, false), "Selected");
-    assert.equal(api.sourceProvider(program, run, helper, true), "Cycle");
-    assert.equal(api.sourceProvider(program, run, run, false), "Missing");
-});
-
-test("a private source factory supplies the checked layout without publishing another entry", () => {
+function registeredDriver(main, options = {}) {
     const project = api.createProject(true);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
-    api.addModule(project, "app", "main.ts", Buffer.from(`
-        function make(): int32 { return 42; }
-        export function main(): void { make(); }
-    `));
-    api.addModule(project, "private", "factory.ts", Buffer.from(`
-        import { RecordValue } from "./record.js";
-        export function make(text: string): RecordValue { return new RecordValue(text); }
-        export function unused(): int32 { return 0; }
-    `));
-    api.addModule(project, "private", "record.ts", Buffer.from(`
-        export class RecordValue {
-            readonly text: string;
-            constructor(text: string) { this.text = text; }
-        }
-    `));
-    api.addProvider(project, "private", "factory.ts");
+    api.addModule(project, "app", "main.ts", Buffer.from(main));
     api.addRoot(project, "app", "main.ts");
-    const result = api.checkSource(project);
+    if (!options.absent) {
+        api.addModule(project, "private", "entry.ts", Buffer.from('export { run as startLoop } from "./loop.js";'));
+        api.addModule(project, "private", "loop.ts", Buffer.from(`
+            import { once } from "lang:ownership";
+            export function run(job: owned<once<() => void>>): void { job(); }
+            export function run(job: owned<once<() => Task<void>>>): void {}
+        `));
+        api.addDriver(project, "launch", "private", "entry.ts", options.name ?? "startLoop");
+        if (options.repeat) api.addDriver(project, "launch", "private", "entry.ts", "startLoop");
+    }
+    return api.checkSource(project);
+}
+
+test("the private launch pair resolves through an alias and stays out of synchronous entry demand", () => {
+    const source = "function recurse(): void { recurse(); } export function main(): void { recurse(); }";
+    const result = registeredDriver(source);
     assert.ok(result.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
     assert.deepEqual(api.programEntries(result.program), []);
-    assert.equal(api.privateProvider(result.program, false), "Selected");
-    assert.equal(api.privateProvider(result.program, true), "Cycle");
+    assert.equal(api.driverState(result.program), "unused");
+    assert.equal(api.driverState(registeredDriver(source, { absent: true }).program), "absent");
+    for (const options of [{ repeat: true }, { name: "missing" }, { name: "a,b" }]) {
+        assert.equal(registeredDriver(source, options).program, null);
+    }
+});
+
+test("task entry requires the synchronous launcher and ordinary recursion does not form a driver cycle", () => {
+    const source = "export async function main(): Task<void> {}";
+    const result = registeredDriver(source);
+    assert.ok(result.program, JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    assert.equal(api.driverState(result.program), "selected");
+    assert.equal(api.driverState(registeredDriver(source, { absent: true }).program), "Missing driver start");
 });
 
 test("ordered choices keep one observation, distinct values and the original default", () => {
@@ -501,63 +492,6 @@ export function run(stop: boolean): void {
     assert.match(ends("parts"), /-/);
     assert.match(ends("parts"), /\+/);
     assert.match(ends("moved"), /^\++$/);
-});
-
-test("each position holder keeps one live text through a walk or keeps its ordinary representation", () => {
-    const program = compile(`
-export function count(s: string): uint32 {
-    let p: Position | null = s.start;
-    let n: uint32 = 0;
-    while (p !== null) { n += 1; p = p.next(); }
-    return n;
-}
-export function reverse(a: string, b: string): boolean {
-    let p: Position | null = b.end;
-    const q = a.start;
-    while (p !== null) { if (p.code !== null) return true; p = p.previous(); }
-    return q.code === null;
-}
-export function changed(a: string, b: string): boolean {
-    let s = a;
-    const p = s.start;
-    s = b;
-    return p.code === null;
-}
-export function join(a: string, b: string, select: boolean): boolean {
-    let p = a.start;
-    if (select) p = b.start;
-    return p.code === null;
-}
-function use(x: Position): boolean { return x.code === null; }
-export function called(a: string): boolean { const p = a.start; return use(p); }
-export function returned(a: string): Position { const p = a.start; return p; }
-export function captured(a: string): () => boolean { const p = a.start; return move((): boolean => p.code === null); }
-`);
-    const from = (name, slot = "p") => api.walkSource(program, body(program, name), slot);
-    assert.equal(from("count"), "s");
-    assert.equal(from("reverse"), "b");
-    assert.equal(from("reverse", "q"), "a");
-    for (const name of ["changed", "join", "called", "returned", "captured"]) assert.equal(from(name), null, name);
-});
-
-test("one observation permits presence without granting a new evaluation order", () => {
-    const program = compile(`
-export function first(s: string, t: string): boolean { return s.find(t) !== null; }
-export function last(s: string): boolean { const p = s.findLast(""); return p === null; }
-export function used(s: string): boolean { const p = s.find("a"); return p !== null && p === s.start; }
-export function checked(s: string, t: string): boolean { return s.find("x", t.end) === null; }
-export function twice(s: string): boolean { const p = s.findLast("b"); return p === null || p === s.end; }
-export function has(m: Map<string, int32>, k: string): boolean { return m.has(k); }
-export function member(s: Set<int32>): boolean { return s.has(7); }
-export function lookup(m: Map<string, int32>, k: string): int32 { return m[k]; }
-export function ignored(s: string): void { s.find("x"); }
-`);
-    for (const delayed of [false, true]) {
-        for (const [name, expected] of Object.entries({ first: "T", last: "T", used: "", checked: "", twice: "",
-            has: "M", member: "M", lookup: "", ignored: "" })) {
-            assert.equal(api.searches(program, body(program, name), delayed), expected, name);
-        }
-    }
 });
 
 test("a live returned loan identifies its call and the actual selected index in the producer", () => {

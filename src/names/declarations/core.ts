@@ -4,6 +4,11 @@ import { TextIndex } from "../../base/text/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32,
     domainUInt64, domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
+    Primitive, libraryBlock, libraryUnsafeCell, libraryWord,
+    primAllocate, primCapacity, primPut, primRead, primEdit, primTake,
+    primEnd, primTransfer, primSlide, primFree, primEnclose, primOpen,
+    primExclusive, primAccess, primInspect, primInit, primLoad, primStore,
+    primExchange, primCompareExchange, primFetchAdd,
     libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
     libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain, Library,
     ThreadCapability, TransferCapability, PlainCapability, plainStorage, sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
@@ -44,10 +49,9 @@ const patternOperation = new Operation("is");
 const shapeOperation = new Operation("has");
 const unsafeOperation = new Operation("unsafe");
 const moveOperation = new Operation("move");
+const cloneOperation = new Operation("clone");
 const copyOperation = new Operation("copy");
 const replaceOperation = new Operation("replace");
-// The name of a type of the syntax. As a value it has only members, such as `string.fromCode`.
-const textMembers = new Operation("string");
 const character = new Operation("char");
 
 class Qualifier implements ImplicitlyCopyable {
@@ -64,6 +68,9 @@ const ownedAccess = new Qualifier("owned");
 const quotedAccess = new Qualifier("ast");
 const constructorBound = new Qualifier("typefn");
 const unsafeClaim = new Qualifier("Unsafe");
+const typeIdentity = new Operation("typeid");
+const nonNull = new Qualifier("NonNull");
+const mustNotSuspend = new Qualifier("MustNotSuspend");
 const threadAffinity = new Qualifier("ThreadBound");
 const onceCallable = new Qualifier("once");
 
@@ -78,7 +85,7 @@ const referenceDecorator = new Decoration("reference");
 const dropDecorator = new Decoration("drop");
 const finishDecorator = new Decoration("finish");
 
-type Meaning = NumericDomain | Library | TransferCapability | PlainCapability | ThreadCapability | Operation | Qualifier | Decoration | CoreMarker;
+type Meaning = Primitive | NumericDomain | Library | TransferCapability | PlainCapability | ThreadCapability | Operation | Qualifier | Decoration | CoreMarker;
 export type CoreId = Id<CoreDeclaration>;
 
 export class CoreDeclaration implements ImplicitlyCopyable {
@@ -99,7 +106,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isLibrary(): boolean { return is<Library>(this.meaning); }
     isIndex(): boolean { return this.denotes(libraryIndex); }
     isPlain(): boolean { return is<PlainCapability>(this.meaning); }
-    isCapability(): boolean { return this.isPlain() || is<TransferCapability>(this.meaning) || is<ThreadCapability>(this.meaning); }
+    isCapability(): boolean { return this.isPlain() || this.isNonNull() || is<TransferCapability>(this.meaning) || is<ThreadCapability>(this.meaning); }
 
     arity(): uint32 {
         const meaning = this.meaning;
@@ -143,10 +150,17 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isShapeOperation(): boolean { return this.operation(shapeOperation); }
     isUnsafeOperation(): boolean { return this.operation(unsafeOperation); }
     isMoveOperation(): boolean { return this.operation(moveOperation); }
+    isCloneOperation(): boolean { return this.operation(cloneOperation); }
     isCopyOperation(): boolean { return this.operation(copyOperation); }
     isReplaceOperation(): boolean { return this.operation(replaceOperation); }
+
+    primitive(): Primitive | null {
+        const meaning = this.meaning;
+        return is<Primitive>(meaning) ? meaning : null;
+    }
+
     // Whether a member can stand after the name.
-    hasMembers(): boolean { return this.isScalar() || this.operation(textMembers) || this.denotes(libraryUnknown); }
+    hasMembers(): boolean { return this.denotes(libraryUnknown); }
 
     private qualifier(expected: Qualifier): boolean {
         const meaning = this.meaning;
@@ -160,6 +174,9 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isQuotedAccess(): boolean { return this.qualifier(quotedAccess); }
     isConstructorBound(): boolean { return this.qualifier(constructorBound); }
     isUnsafeClaim(): boolean { return this.qualifier(unsafeClaim); }
+    isTypeIdentity(): boolean { return this.operation(typeIdentity); }
+    isNonNull(): boolean { return this.qualifier(nonNull); }
+    isMustNotSuspend(): boolean { return this.qualifier(mustNotSuspend); }
     isThreadBound(): boolean { return this.qualifier(threadAffinity); }
     isOnce(): boolean { return this.qualifier(onceCallable); }
 
@@ -176,7 +193,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
 export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | null {
     if (binding === null) return null;
     const meaning = binding.meaning;
-    if (is<Decoration | CoreMarker>(meaning)) return null;
+    if (is<Decoration | CoreMarker | Primitive>(meaning)) return null;
     if (is<Operation>(meaning) && !binding.isCharacter() && !meaning.same(comptimeOperation)) return null;
     return binding;
 }
@@ -191,6 +208,7 @@ export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | nu
 function spelling(meaning: Meaning): string {
     if (is<NumericDomain>(meaning)) return meaning.name();
     if (is<Library>(meaning)) return meaning.name();
+    if (is<Primitive>(meaning)) return meaning.name;
     if (is<Operation>(meaning)) return meaning.name;
     if (is<CoreMarker>(meaning)) return meaning.name;
     if (is<Qualifier>(meaning)) return meaning.name;
@@ -217,6 +235,7 @@ export class CoreCatalog {
         this.declare(copyable, "lang:capabilities");
         this.declare(implicitlyCopyable, "lang:capabilities");
         this.declare(plainStorage, "lang:capabilities");
+        this.declare(cloneOperation, "lang:ownership");
         this.declare(copyOperation, "lang:ownership");
         this.declare(patternOperation, "lang:basics");
         this.declare(shapeOperation, "lang:comptime");
@@ -226,6 +245,7 @@ export class CoreCatalog {
         this.declare(codeOperation, "lang:comptime");
         this.declare(moveOperation, "lang:ownership");
         this.declare(replaceOperation, "lang:storage");
+        this.carriers();
         this.declare(libraryIndex, "lang:sequences");
         this.declare(librarySlice, "lang:collections");
         this.declare(ownedAccess, "lang:ownership");
@@ -249,13 +269,42 @@ export class CoreCatalog {
         this.declare(libraryMatch, "lang:text");
         this.declare(libraryMap, "lang:collections");
         this.declare(librarySet, "lang:collections");
-        this.declare(textMembers, "");
         this.declare(character, "lang:basics");
         this.declare(sendable, "lang:capabilities");
         this.declare(shareable, "lang:capabilities");
+        this.declare(typeIdentity, "lang:ast");
+        this.declare(nonNull, "lang:capabilities");
+        this.declare(mustNotSuspend, "lang:capabilities");
         this.declare(threadAffinity, "lang:capabilities");
         this.declare(onceCallable, "lang:ownership");
         this.markers();
+    }
+
+    private carriers(this: mut<CoreCatalog>): void {
+        this.declare(libraryBlock, "lang:storage");
+        this.declare(primAllocate, "lang:storage");
+        this.declare(primCapacity, "lang:storage");
+        this.declare(primPut, "lang:storage");
+        this.declare(primRead, "lang:storage");
+        this.declare(primEdit, "lang:storage");
+        this.declare(primTake, "lang:storage");
+        this.declare(primEnd, "lang:storage");
+        this.declare(primTransfer, "lang:storage");
+        this.declare(primSlide, "lang:storage");
+        this.declare(primFree, "lang:storage");
+        this.declare(libraryUnsafeCell, "lang:cell");
+        this.declare(primEnclose, "lang:cell");
+        this.declare(primOpen, "lang:cell");
+        this.declare(primExclusive, "lang:cell");
+        this.declare(primAccess, "lang:cell");
+        this.declare(primInspect, "lang:cell");
+        this.declare(libraryWord, "lang:atomic");
+        this.declare(primInit, "lang:atomic");
+        this.declare(primLoad, "lang:atomic");
+        this.declare(primStore, "lang:atomic");
+        this.declare(primExchange, "lang:atomic");
+        this.declare(primCompareExchange, "lang:atomic");
+        this.declare(primFetchAdd, "lang:atomic");
     }
 
     private numbers(this: mut<CoreCatalog>): void {

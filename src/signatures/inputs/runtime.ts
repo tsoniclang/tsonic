@@ -6,10 +6,10 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 import type { OperationRule } from "../../source/external.js";
-import { Accepts, calledDuring, calledForeign, calledLater, calledRepeated, CallTime, independentSlot, Keeps, slotOperation, subjectInput } from "../../source/facts.js";
+import { Accepts, calledDuring, calledForeign, calledLater, calledRepeated, CallTime, Keeps, subjectInput } from "../../source/facts.js";
 import type { Item } from "../../source/items.js";
 import { type Kind, kindAbsence, kindArray, kindBoolean, kindCallable, kindError, kindInt32, kindInt64, kindList,
-    kindNever, kindNominal, kindShared, kindSlice, kindString, kindTask, kindUInt32, kindUnion, kindVariable, kindVoid } from "../../types/domains/domains.js";
+    kindNever, kindNominal, kindSlice, kindString, kindTask, kindUInt32, kindUnion, kindVariable, kindVoid } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import { ruleOf } from "./categories.js";
@@ -232,14 +232,6 @@ export class RuntimeSignature implements ImplicitlyCopyable {
 
     private executor(bindings: Bindings, types: Types, key: string, count: uint32, item: Item): boolean {
         const result = this.result;
-        if (slotOperation(key)) {
-            if (this.arity !== 1 || count !== 1 || types.bounds.binderDomain(this.declaration, 0) !== null) return false;
-            if (key === "process.slot" && (!types.bounds.threadBound(this.declaration, 0, sendable)
-                || !types.bounds.threadBound(this.declaration, 0, shareable))) return false;
-            const create = types.parameterType(this.type, 0);
-            return callback(types, create, 0) && this.parameter(types, types.resultType(create), 0)
-                && this.range(types, result, kindShared) && calls(item, 0, calledDuring, true);
-        }
         if (key === "task.spawn" || key === "thread.spawn") {
             if (this.arity !== 1 || count !== 1 || !types.bounds.threadBound(this.declaration, 0, sendable)) return false;
             const job = types.parameterType(this.type, 0);
@@ -329,7 +321,7 @@ function access(key: string, types: Types, signature: TypeId): boolean {
     for (let index: uint32 = 0; index < types.parameterCount(signature); index += 1) {
         const mode = types.parameterAccess(signature, index);
         const take = key === "task.suspend" || key === "task.spawn" || key === "thread.spawn" || key === "task.background"
-            || key === "task.microtask" || key === "task.uncaught" || slotOperation(key) || key === "io.adopt";
+            || key === "task.microtask" || key === "task.uncaught" || key === "io.adopt";
         if (key === "pointer.address" && index === 0 && mode.read()) continue;
         const change = (index === 0 && (key === "failure.claim" || key === "pointer.address" || key === "pointer.edit"))
             || (index === 1 && key === "simd.store");
@@ -379,17 +371,16 @@ function contextFacts(item: Item, slot: uint32, fresh: boolean): boolean {
 export function runtimeEffects(key: string, effects: OperationRule, reenters: boolean | null): boolean {
     const stops = key === "failure.host" || key === "failure.damaged";
     const independent = stops || key === "thread.spawn" || key === "thread.join"
-        || independentSlot(key) || key === "failure.detail" || key === "failure.claim" || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
+        || key === "failure.detail" || key === "failure.claim" || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
         || key === "io.descriptor" || key === "io.standard" || key === "io.close"
         || pointer(key) || unfilled(key) || vectorOperation(key);
     const unsafe = (pointer(key) && key !== "pointer.heapAllocate" && key !== "pointer.cast") || unfilled(key) || key === "simd.load"
         || key === "simd.store" || key === "simd.gather";
     const fails = key !== "failure.claim" && key !== "failure.detail" && key !== "failure.damaged" && key !== "target.linux" && key !== "task.uncaught" && key !== "io.adopt" && key !== "io.descriptor"
         && key !== "memory.array" && (!pointer(key) || key === "pointer.heapAllocate") && !vectorOperation(key);
-    const nested = key === "task.suspend" || key === "task.uncaught" || slotOperation(key);
+    const nested = key === "task.suspend" || key === "task.uncaught";
     if (reenters === null || reenters !== nested || independent !== effects.independent || fails !== effects.mayFail
         || unsafe !== (effects.condition !== null) || (effects.ends !== null && effects.ends === stops)) return false;
-    if (slotOperation(key) && !effects.noResultCalls) return false;
     const device = effects.device;
     if (key === "simd.pack" || key === "simd.lanes") {
         if (device === null || (device.role ?? "") !== "uniform") return false;

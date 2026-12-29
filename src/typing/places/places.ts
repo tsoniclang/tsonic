@@ -62,7 +62,7 @@ export function rights(context: Context, rows: TypedRows, value: TypedExpression
         return new Rights(value.node, new PassingMode(mode), mode.mutable(), false);
     }
     if (is<ResourceCall>(meaning) && meaning.operation.effect.lends) {
-        const mode = meaning.operation.inputs.at(0);
+        const mode = meaning.operation.resultMode();
         return new Rights(value.node, mode, mode.mutable(), false);
     }
     return new Rights(value.node, ownedPassing, false, false);

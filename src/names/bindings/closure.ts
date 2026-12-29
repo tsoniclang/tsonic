@@ -4,7 +4,7 @@ import { type borrow, type ImplicitlyCopyable, move, type mut, type owned, type 
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { ModuleList } from "../../syntax/nodes/declaration.js";
 import type { ParsedFile, SyntaxFile } from "../../syntax/events/file.js";
-import { Ambients } from "./ambient.js";
+import { Ambients, type SlashModule } from "./ambient.js";
 import { CoreCatalog } from "../declarations/core.js";
 import type { Outline } from "../declarations/outline.js";
 
@@ -31,8 +31,8 @@ export class Closure {
     // The catalog used to build the language modules passes to binding once.
     private catalog: List<CoreCatalog>;
     roots: Uint32Vector;
-    providers: Uint32Vector;
     ambients: Ambients;
+    slashes: List<SlashModule>;
     private rows: List<List<ModuleTarget>>;
     // For each file, what its headers use. Null for a module of the program.
     private outlines: List<Outline | null>;
@@ -45,8 +45,8 @@ export class Closure {
         this.catalog = createList<CoreCatalog>();
         appendRow(this.catalog, new CoreCatalog());
         this.roots = new Uint32Vector(0xffff_ffff);
-        this.providers = new Uint32Vector(0xffff_ffff);
         this.ambients = new Ambients();
+        this.slashes = createList<SlashModule>();
         this.rows = createList<List<ModuleTarget>>();
         this.outlines = createList<Outline | null>();
         this.passed = createList<Passed>();

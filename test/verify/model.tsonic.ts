@@ -215,6 +215,7 @@ export class Answers implements Evidence, SourceIndex {
     unreliable(type: TypeId): boolean { return this.delayed(type) || this.shape(type).trait === "unreliable" || this.conceals(type); }
     conceals(type: TypeId): boolean { return this.shape(type).trait === "conceals"; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
+    excludesSuspension(type: TypeId): boolean { return false; }
     guard(type: TypeId): boolean { return this.shape(type).trait === "guard"; }
     duty(type: TypeId): Duty { return this.shape(type).duty; }
 

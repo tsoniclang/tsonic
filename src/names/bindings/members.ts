@@ -16,7 +16,6 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { beside, Declaration, type DeclarationId, definitionName, nameId, spelling } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
 import { Heads } from "./heads.js";
-import { quotedClass } from "../declarations/ast-source.js";
 import { DeclaredType, Families, Family } from "../declarations/symbol.js";
 
 export class OperatorGroup implements ImplicitlyCopyable {
@@ -242,10 +241,6 @@ export class Declarations {
         if (is<Contract>(data) || is<TypeAlias>(data)) {
             const type = new DeclaredType(id, definition);
             const prior = this.heads.declareNamedType(key, type);
-            if (syntax.fileOf(definition).parsed.unit().key().language()) {
-                const label = spelling(syntax, name);
-                if (label === quotedClass) this.heads.arrow = type;
-            }
             if (prior !== null) return prior.owner;
             if (!is<Contract>(data) || data.role.same(contractInterface)) return null;
         }
@@ -266,7 +261,6 @@ export class Declarations {
     // Takes the declarations of the source of the language away. No key of an index can lead there afterwards.
     withdraw(this: mut<Declarations>, count: uint32): void {
         while (this.rows.count() > count) this.rows.pop();
-        this.heads.arrow = null;
     }
 
     collect(this: mut<Declarations>, syntax: Syntax, reports: mut<Reports>): boolean {

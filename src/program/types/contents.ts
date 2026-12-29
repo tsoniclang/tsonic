@@ -2,7 +2,7 @@ import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { type borrow, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import { kindAtomic, kindArray, kindGuard, kindMutex, kindNominal, kindShared, kindRecord, kindUnion, kindWeak, kindVoid, grows,
+import { kindBlock, kindUnsafeCell, kindAtomic, kindWord, kindArray, kindGuard, kindMutex, kindNominal, kindShared, kindRecord, kindUnion, kindWeak, kindVoid, grows,
     produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -30,9 +30,9 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId, weak: b
         for (let position: uint32 = 0; position < count; position += 1) found.append(types.alternative(type, position));
     } else if (kind.same(kindArray)) {
         if (!types.emptyExtent(types.extent(type))) found.append(types.argument(type, 0));
-    } else if (grows(kind)) {
+    } else if (grows(kind) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) {
         for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) found.append(types.argument(type, slot));
-    } else if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || produces(kind)
+    } else if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || kind.same(kindWord) || produces(kind)
         || (weak && (kind.same(kindWeak) || kind.same(kindGuard)))) {
         found.append(types.argument(type, 0));
     }

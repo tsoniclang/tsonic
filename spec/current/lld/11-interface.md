@@ -98,6 +98,13 @@ Keys of roots and mappings are texts, not positions, because a root that is miss
 | `addDriver(project, slot, instance, module, exported)` | Register a [driver input](program/writers.md#entry-and-executor) by its selected export. Reject a repeated slot. Resolve aliases and check the signature before publication. |
 | `mapModule(project, owner, specifier, instance, module)` | adds a mapping |
 
+The slots are `launch`, `uncaught`, `host`, `claim` and `executor`.
+Resolve `launch` as the pair of ordinary overloads for synchronous
+and task entry. Resolve `executor` as the closed class that supplies
+the receiver callback. The other slots select the corresponding
+external operations. Several slots may name exports of one module.
+Only the selected slots contribute to execution.
+
 The first question freezes driver inputs, roots and limits. Apply the
 same presence, deadline, identity and module checks to each. Only public
 roots count for application and library entries. A late change gives IN10.
@@ -251,23 +258,20 @@ Descriptions can name ids that come later; unknown ids are looked for when the a
 | `declareItem(project, id, name, native, text)` | one function without a body, constant or alias. `name` is the name that `text` declares, `native` the one in the library. |
 | `declareType(project, id, name, native, head)` | a class or an interface. `head` is its text without the braces. It is a function of its own, so that a class without a described member is known as one and nobody has to read the text. |
 | `declareMember(project, id, native, text)` | a member of the type that was declared last |
-| `referRole(project, name, key)` | in this described module, import the sole active exported source type with that checked runtime role under the local name |
+| `referSource(project, name, instance, module, exported)` | in this described module, `name` is the type that this source module of the project exports as `exported` |
 | `referTo(project, name, id)` | in this module, `name` is the type with this id, which can be in another module |
 | `passOn(project, name, id)` | this module exports the declaration with this id under `name` |
 | `omitItem(project, id, owner, name, count, reason)` | what was left out. `owner` is the id of the class or `null`. `count` is the number of inputs, or `null` for something that is no function or whose number is not known. |
 | `omittedInput(project, id, position, type)` | what is known of an input of something omitted: a type in Tsonic. An input without a row of this or the next function is unknown. |
 | `omittedKind(project, id, position, name)` | the same for an input that has no type in Tsonic: one kind that it can take. Several rows mean one of them. The kinds are `"text"`, `"number"`, `"truth"`, `"list"`, `"function"`, `"object"` and `"null"`. |
-| `nameItems(project, instance, module, text)` | a reader supplies identities for this exact file content. It cannot amend a source `native` contract |
-| `nameItem(project, name, id)` | gives an id to a declaration in this file, including a checked body or interface method with a condition. `name` is `f`, `f(int32, string)` or `Class.member`. |
 
-- **`referRole`** names a type role, never an operation. Index source declarations once after admitting the batch facts. Require one supplying declaration in the active source modules. An alias or re-export of the same type supplies no second declaration. A missing or ambiguous supplier is IN10 at the reference. Form the same type-only import as for `referTo`, addressing the declaring module directly. Apply the ordinary export, class and runtime checks. A reader can use `answer.referRole("Address", "pointer.Pointer")` and `Address<uint8>` in the same answer. Collect its source supplier before describing modules, through an ordinary import or a [private provider](21-command.md#6-collecting). Never synthesize a second pointer class.
+- **`referSource`** is a type-only import from a source module, for example `answer.referSource("Pointer", platform, "pointers.ts", "Pointer")` for a field `next: Pointer<ifaddrs> | null` of a native record. The reader names the module, and nothing is searched. The module is in the project before the description, through an ordinary import or because the target asked for it when it [collected](21-command.md#6-collecting). A module that the project does not have is IN10 at the reference. A missing export, a value instead of a type and a re-export follow the ordinary rules of imports, and a finding is IN10 with its code. So every package can supply such a type, and there is one declaration of it.
 - **`referTo`** is a type-only import that is bound to the id. All ids of the project are collected first, so two modules can refer to each other, in either order. The name is an ordinary name of the module: it can collide (BIND01), and the declaration behind it has to be exported by its module. Nothing is searched, no ambient name is tried and nothing is loaded at run time. So it cannot reach another copy of the library.
 - **Omitted overloads.** A call that no given overload and no omitted one fits is an ordinary error. An omitted overload is ruled out by the number of inputs, or by one input whose known type, with its `values`, cannot take the argument. If it is not ruled out, the call is LINK10 with the reason, also if a given overload fits. An unknown input rules nothing out. The omission stands in the module that declares the given overloads.
 - **Kinds** are about arguments that a program can write, with every conversion of the language: a fixed array or a list for a slice is `"list"`, a class or a handle `"object"`. They only rule out, and only if no arm of the argument's type can have one of the kinds. An open type parameter and `Unknown` can have every kind. For example, a supplied `f(x: Unknown)` and an omission for text give LINK10 at `f(v)` when `v` has type `Unknown`. A known boolean rules out that omission. Kinds never choose or rank an overload.
     - A target describes only what is left after it has split a function by the number of inputs and by the forms that it gives. `readFileSync(path, "utf8")` with a text or a `URL` as path is two: the first is given, the second is omitted with `"object"` for the path.
     - Alternatives that belong together are separate omissions, each with an id of its own. An input has a type or kinds: both, or the same kind twice, is IN10.
     - Three cases differ. An input without a row is unknown and rules nothing out. The type `never` rules out every argument, for example for a `ref struct` of .NET. The kind `"null"` is a `null` that is written; an input that is left out is a matter of `count`.
-- **`nameItems`.** Compare the supplied text once with the catalog text of every named file (IN10 on a difference), and require each name to match exactly one declaration (IN10 otherwise) only in files already reached for parsing. For example, an unused `misc.ts` with stale text fails without parsing it.
 
 **Facts.** Each function states one fact about a subject of an id. A subject is `"whole"`, `"receiver"`, `"result"`, `"input"` or `"type"`. `position` counts inputs and type parameters, and for `"result"` the inputs of the functions that the operation gives ([part 14](14-descriptions.md), section 9). It is 0 for the first two. A function without a subject below is about the input at `position`.
 

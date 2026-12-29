@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { before, test } from "node:test";
+import { test } from "node:test";
 import { nameAll } from "../../../bootstrap/statements.mjs";
 import { compileClient } from "../build.mjs";
 
-let api;
-before(async () => { api = await compileClient("test/program/ownership/loans.tsonic.ts", { roots: ["src/index.ts"] }); });
+const api = await compileClient("test/program/ownership/loans.tsonic.ts", { roots: ["src/index.ts"] });
 
 const range = count => Array.from({ length: count }, (_, i) => i);
 
@@ -13,7 +12,8 @@ function compile(text, native = null) {
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
-    api.addModule(project, "app", "entry.ts", Buffer.from(text));
+    const imports = 'import { finish, drop, reference } from "lang:classes"; import { Mutex } from "lang:threads";';
+    api.addModule(project, "app", "entry.ts", Buffer.from(imports + "\n" + text));
     if (native !== null) {
         api.addModule(project, "app", "native.ts", Buffer.from(native));
         const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{ keeps: false, escapes: "result" }] };
@@ -376,7 +376,7 @@ for (const [name, text, expected] of parts) test("an operation that lends a part
 });
 
 test("code outside gets and gives the same loan", () => {
-    const flow = flowOf("import { pass } from \"./native.ts\";\nfunction set(n: mut<int32>): void { n = 1; } export function run(n: mut<int32>): void { set(pass(n)); }",
+    const flow = flowOf("import { pass } from \"./native.js\";\nfunction set(n: mut<int32>): void { n = 1; } export function run(n: mut<int32>): void { set(pass(n)); }",
         "export declare function pass(n: mut<int32>): mut<int32>;");
     assert.deepEqual(flow.into("outside"), ["same a temporary"]);
     assert.ok(flow.origins("set.n").includes("outside"));

@@ -262,7 +262,7 @@ class Walk {
     values: borrow<int32[], values>;
     i: uint32;
     constructor(values: int32[]) { this.values = values; this.i = 0; }
-    [operators.next](this: mut<Walk>): borrow<int32 | null, this.values> {
+    [operators.next](this: mut<Walk>): borrow<int32 | null, values> {
         if (this.i === this.values.len()) return null;
         const position = this.i;
         this.i += 1;

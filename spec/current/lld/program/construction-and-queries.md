@@ -202,7 +202,7 @@ For each operation project checked origin, access, capture, retention and result
 | Operations | Why there is no edge |
 | --- | --- |
 | `Pin`, `Unpin` | Holding a place stable gives no access to it. |
-| `Arithmetic`, `Unary`, `Not`, `Convert`, `OpenCompute`, `Bound`, `Test`, `Find` | A computed value, check or entry index carries no loan. Open operations end at instantiation. |
+| `Arithmetic`, `Unary`, `Not`, `Convert`, `OpenCompute`, `Bound`, `Test` | A computed value or check carries no loan. Open operations end at instantiation. |
 | `Compare` | The result is a truth value. Identity marks both places as compared. |
 | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `Unpack`, `UnpackList` | These make or divide owners. A loan inside an owned part keeps the node of its field, capture or interface view. A field written by loan has its own `Write`. |
 | `Join`, `Quoted` | Joining makes a text. Quotations are for evaluation only. |

@@ -84,7 +84,7 @@ is enabled in this cut. Keep the seed building. Publish one commit.
 | `types/rows/carrier` | Carrier with Block, UnsafeCell or Word and a closed element |
 | `types/builtins/orders` | Order and the single order matrix, reused by existing validation |
 | `core/operations/machine` | MachineTarget with the actions in the writer contract, including Len, Push and Swap |
-| `program/rows/driver` | Driver with the six typed optional ids |
+| `program/rows/driver` | Driver with the five typed optional ids |
 | `source/conditions` | Four distinct reader evidence alternatives |
 
 Under `test/program` build each action once with concrete closed operands,
@@ -97,28 +97,14 @@ the producers and remove the superseded rows as their consumers move.
 ### Files that leave
 
 These files are still in the tree and have no place in the final design.
-The named cut deletes the file together with its row here and in the
-module map. A new file never gets a row in this table.
+The named cut deletes the file together with its row here and in
+[part 21](../21-command.md). A new file never gets a row in this table.
+No file of `src` is left in it.
 
 | File | What it holds | Cut |
 | --- | --- | --- |
-| typing/branches/guards | The old form of a lock | S5 |
-| patterns/characters | The grammar of regular expressions, which moves into the package | S6 |
-| patterns/flags | The same, its flags | S6 |
-| patterns/name-rows | The same, its table of names | S6 |
-| patterns/pattern | The same, its values | S6 |
-| patterns/properties | The same, its properties | S6 |
-| patterns/property-names | The same, their names | S6 |
-| patterns/reader | The same, its reader | S6 |
-| names/declarations/ast-source | Private declarations of the graph | S6 |
-| typing/resources/unknowns | Special calls of Unknown | S6 |
-| program/reads/presence | Special reads of a table | S7 |
-| program/reads/text-walks | Special walks over a text | S7 |
-| program/targets/shared-owners | The choice between two kinds of shared owner | S7 |
-| program/targets/selection/executor | A service plan | S7 |
-| program/targets/selection/failure | A service plan | S7 |
-| program/targets/selection/providers | A service plan | S7 |
-| program/targets/selection/wait | A service plan | S7 |
+| `command/project/rules` | The reader of `<name>.rules.json` | S8 |
+| `test/cost/clock.rules.json` | A description in the old form | S8 |
 
 ### S1. Source admission and native facts
 
@@ -214,6 +200,9 @@ the call. All other inputs use the ordinary inference rules.
   `typing/resources/resources` type the storage calls and the clone
   selection. `lowering/places/transfers` and `lowering/expressions/resources`
   put each transfer at its one checked evaluation point.
+* `program/applications/clones` answers an explicit copy once for each
+  closed type. `lowering/places/clones` writes the body where the type
+  has neither `Copy` nor a hook.
 * `verify/state/evidence`, `verify/checks/occupancy`,
   `verify/checks/replacements`, `verify/checks/loans` and
   `verify/obligations/unfinished` verify live slots, transferred origins
@@ -244,7 +233,7 @@ the call. All other inputs use the ordinary inference rules.
   For part 26 section 5, resolve exactly one applicable public `iterate` and
   `next` pair from the receiver and visible bounds. Store both selected
   calls and the non-null item type on the loop. A result origin naming
-  `this.field` selects the incoming loan position of that field on
+  the name of a loan field selects the incoming loan position of that field on
   receiver input zero. Binding, substitution and erasure preserve that
   position. Check every return against its original support, excluding
   the mutable slot and anything assigned there later.
@@ -273,9 +262,9 @@ the call. All other inputs use the ordinary inference rules.
   `evaluate/operations/describe` and `program/assembly/requests` bind
   the graph schema and pure slash request. `program/assembly/rounds`
   orders requests with other evaluation, including generated code.
-  Keep delimiter recognition in `syntax/tokens/scan`. Transfer the
-  grammar from `patterns` into the package and retire private graph
-  declarations in `names/declarations/ast-source`. Run a deliberately
+  Keep delimiter recognition in `syntax/tokens/scan`. The grammar
+  and the graph declarations are in the packages, and the letters of
+  names in `syntax/tokens/characters`. Run a deliberately
   different grammar against an aliased export.
 * Supply the [package inputs](library-surface.md) in dependency order.
   Begin with numeric, exchange, index and text, then graph and patterns,
@@ -335,6 +324,47 @@ Keep an element clone edge independent of the release edge.
   cuts. Provide the writers with a single commit and the corresponding
   fixtures for [the interface](../program/writers.md). No target
   implementation depends on a private intermediate representation.
+
+### S8. What is left of older forms
+
+S8 begins when S6 has taken out the library types. It adds no capability.
+
+* A native declaration is described only by `attr(native({ … }))`
+  ([part 14](../14-descriptions.md)). Delete `command/project/rules`, its
+  calls in `project/collect` and `output/report`, its settings, the lines
+  in `command/contract` and `scripts/handbook-native`, and the public calls
+  `nameItems` and `nameItem`, with which a reader gave ids to declarations
+  of a file. Tests write the description into the source, with the helper
+  that the build of the compiler uses for it. Change the test packages and
+  the handbook pages that still show such a file. A `.rules.json` file has
+  no meaning: nothing looks for it.
+* `referSource` replaces `referRole` ([part 11](../11-interface.md)). The
+  search for a source type by its runtime role goes with it.
+* A role key exists only for the first seven rows of the
+  [role dispositions](../program/writers.md#selected-boundaries), where a
+  writer implements the operation on a representation of the language.
+  Delete the other 23 keys with their checks in `signatures/inputs/runtime`,
+  `signatures/inputs/categories` and `source/facts`: `thread.*`, `io.*`,
+  `task.spawn`, `task.background`, `task.microtask`, `loop.idle`,
+  `timer.start`, `diagnostics.stack`, `pointer.view`, `pointer.edit`,
+  `pointer.heapAllocate`, `pointer.freeBlock`, `failure.damaged` and
+  `failure.detail`. A declaration states what it does with the ordinary
+  facts of [part 14](../14-descriptions.md), as every package can.
+* `MachineTarget` is the only target of a built-in call. Delete
+  `BuiltInTarget`. A template keeps orders that are still open in the
+  atomic action itself.
+* `lang:` declares exactly the 80 names of the
+  [language](../../LANGUAGE.md). Delete the operations `checked` and `copy`
+  with their typing, rows and diagnostics. Checked arithmetic that answers
+  or throws is a function of `common:checked`.
+* Delete each diagnostic that no rule of the specification raises.
+* The tests of the structure compare in both directions: the names of
+  `lang:` with the language page, the diagnostics with the specification,
+  and the files with these tables. A name, a code or a file without a row
+  fails, and so does a row without one.
+* Search the result for every term in the
+  [removal list](package-gates.md). Each hit is removed or is an ordinary
+  word. Shared is complete only after this search.
 
 ## Closing the self build
 

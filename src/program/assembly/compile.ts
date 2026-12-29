@@ -1,7 +1,7 @@
-import { EntryPoints, noDriver } from "../rows/driver.js";
+import type { EntryPoints } from "../rows/driver.js";
 import { bindProviders } from "../../signatures/relations/providers.js";
 import { admitNative } from "./native.js";
-import { requestsOf } from "./requests.js";
+import { bindRequests, requestsOf } from "./requests.js";
 import { validateProgram } from "./validation.js";
 import { packedStorage } from "./packed-addresses.js";
 import { checkPacking } from "./packed-layouts.js";
@@ -30,7 +30,7 @@ import { checkConstructors } from "../../typing/inputs/construction.js";
 import { preparePrimitives } from "../../typing/context/context.js";
 import { Demand, demandCode } from "../applications/demand.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
-import { aliasesOf, application, publishLayouts, reserveExports, type Roots } from "../applications/entries.js";
+import { aliasesOf, application, DriverBindings, publishLayouts, reserveExports, type Roots } from "../applications/entries.js";
 import { Intact } from "../rows/intact.js";
 import { Evaluations } from "../evaluation/outcomes.js";
 import { Made } from "../rows/made.js";
@@ -42,7 +42,7 @@ import { prepareKernels } from "./kernels.js";
 import { lines, sites } from "../applications/sites.js";
 
 // Every value that a declaration needs, and the types of all initializers. False after a finding.
-function declarations(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>,
+function declarations(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>,
     reports: mut<Reports>): boolean {
     constants.requests.number(bindings, tasks);
     let order = new Order(constants.evaluations, bodies, constants.requests);
@@ -52,6 +52,7 @@ function declarations(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<B
     if (!ready && !tasks.membersReady(bindings, reports)) return false;
     // A bound can refuse an application in an otherwise complete header, also on the way to independent work.
     if (!tasks.settle(bindings, reports)) return false;
+    if (!reports.hasErrors() && !bindRequests(bindings, tasks.view(), reports)) return false;
     const intact = reports.hasErrors() ? Intact.after(bindings, tasks, reports) : null;
     return !reports.stopped() && order.types(bindings, tasks, intact, reports);
 }
@@ -80,12 +81,12 @@ function constructors(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, reports:
 
 // Where the program starts. A library has no main function.
 class Start {
-    readonly main: InstanceId | null;
+    readonly entries: EntryPoints;
     // The places of `code`, in the order of the texts among the files.
     readonly places: NodeList;
 
-    constructor(main: InstanceId | null, places: owned<NodeList>) {
-        this.main = main;
+    constructor(entries: EntryPoints, places: owned<NodeList>) {
+        this.entries = entries;
         this.places = move(places);
     }
 }
@@ -142,11 +143,9 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
         rows.aliases = aliasesOf(bindings, headers, roots);
     }
     if (reports.stopped() || reports.hasErrors()) return move(bodies);
-    if (roots.providers.count() !== 0) {
-        const functions = reserveExports(bindings, headers, roots.providers, demand, reports);
-        if (functions === null) return move(bodies);
-        rows.setRuntime(move(functions));
-    }
+    let driver = new DriverBindings();
+    if (!driver.resolve(roots, headers, demand, rows, reports)) return move(bodies);
+    if (reports.hasErrors() || reports.stopped()) return move(bodies);
     if (!constants.finish(demand, headers, bodies, rows, reports)) return move(bodies);
     const places = made.places();
     demand.answers.made = move(made);
@@ -157,7 +156,7 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
     publishClassForms(bindings, headers, rows);
     if (!publishLayouts(bindings, headers, rows, roots, reports)) return move(bodies);
     if (reports.hasErrors() || reports.stopped()) return move(bodies);
-    return new Start(main, move(places));
+    return new Start(driver.points(main), move(places));
 }
 
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
@@ -218,7 +217,7 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     // Only evaluation reads the arrows of `ast` parameters, and it is over. The program has no AST.
     types.quoted = new QuotedArguments();
     names(bindings, types, rows);
-    let program = new Program(move(types), move(rows), move(locations), lines(bindings.syntax(), offsets), new EntryPoints(start.main, noDriver));
+    let program = new Program(move(types), move(rows), move(locations), lines(bindings.syntax(), offsets), start.entries);
     program.attributes = move(attributes);
     const placements = packedStorage(program, bindings, reports);
     if (placements === null) return null;

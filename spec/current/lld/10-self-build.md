@@ -57,7 +57,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `bootstrap/runtime.mjs`, `bootstrap/runtime.json` | the platform files of the released compiler and their digests | |
 | `bootstrap/integrity.mjs`, `scripts/check-dist.mjs` | that `dist` was built from these sources | |
 | `scripts/bootstrap.mjs` | unpacks the released compiler and checks it | build |
-| `scripts/letters.mjs` | writes `src/evaluate/operations/letter-rows.ts` and `src/patterns/name-rows.ts` | |
+| `scripts/letters.mjs` | writes `src/syntax/tokens/name-rows.ts`, the letters that a name may have | |
 | `scripts/unicode.mjs` | the data of Unicode for the engines and the letters of a target ([part 24](24-native-targets.md#11-tables-of-unicode)) | the form in which a target writes them |
 | `test/program/entry/sources.test.mjs` | the compiler of `dist` accepts its own sources, and refuses one changed expression in them at its place | |
 | `scripts/handbook.mjs` | selects examples and drivers, checks outcomes and diagnostics | platform build commands |

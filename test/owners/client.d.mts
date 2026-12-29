@@ -164,6 +164,7 @@ export class Admitted {
     private readonly brand: void; constructor();
     admit(this: mut<Admitted>, input: ProjectInput, last: boolean, problems: mut<Problems>, reports: mut<Reports>): boolean;
     take(this: mut<Admitted>): Items;
+    readonly wrappers: { readonly registration: ModuleKey, readonly start: boolean, readonly jobs: boolean } | null;
     readonly catalog: Catalog;
     readonly paths: ModulePaths;
     readonly roots: ModuleIds;
@@ -536,7 +537,7 @@ export function limitEvaluation(project: mut<SourceProject>, steps: uint32, fram
 export function addModule(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void;
 export function nameModule(project: mut<SourceProject>, logical: string, physical: string, diagnostic: string): void;
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void;
-export function addProvider(project: mut<SourceProject>, instance: string, module: string): void;
+export function addDriver(project: mut<SourceProject>, slot: string, instance: string, module: string, exported: string): void;
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void;
 export function describeModule(project: mut<SourceProject>, instance: string, module: string, native: string, content: string): void;
 export function declareItem(project: mut<SourceProject>, id: string, name: string, native: string, text: string): void;
@@ -558,7 +559,7 @@ export function stateText(project: mut<SourceProject>, id: string, position: uin
 export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: string): void;
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
 export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
-export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | null;
+export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | Syntax | null;
 export function supportsPlain(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean;
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean;
 export function comparison(operator: NumericOperator): boolean;
@@ -579,17 +580,8 @@ export class NumericConversion {
 }
 export function conversionFails(conversion: NumericConversion, operand: NumericBits | null): boolean;
 export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;
-export class PatternMistake {
-    private constructor(); private readonly brand: void;
-    readonly start: uint32;
-    readonly end: uint32;
-    readonly reason: string;
-}
-export function readPattern(text: string): PatternMistake | null;
-export function lowerText(text: string): string;
 export function identifierPart(scalar: uint32): boolean;
 export function identifierStart(scalar: uint32): boolean;
-export function upperText(text: string): string;
 export function readLiteral(value: mut<Literal>, source: SourceText, begin: uint32, end: uint32): boolean;
 export function shift(operator: NumericOperator): boolean;
 export function tokenName(token: Terminal): TokenKind;

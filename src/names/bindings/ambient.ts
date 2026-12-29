@@ -1,3 +1,4 @@
+import type { DeclarationId } from "../declarations/declaration.js";
 import type { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -9,6 +10,45 @@ import type { ModuleKey } from "../../source/project.js";
 import type { Span } from "../../source/span.js";
 import type { SyntaxFile } from "../../syntax/events/file.js";
 import { Targets } from "../declarations/symbol.js";
+
+// A package selects one exported value. It adds no names to the file scope.
+export class SlashSetting implements ImplicitlyCopyable {
+    readonly specifier: string;
+    readonly exported: string;
+    readonly moduleSpan: Span;
+    readonly nameSpan: Span;
+
+    constructor(specifier: string, exported: string, moduleSpan: Span, nameSpan: Span) {
+        this.specifier = specifier;
+        this.exported = exported;
+        this.moduleSpan = moduleSpan;
+        this.nameSpan = nameSpan;
+    }
+}
+
+export class SlashModule implements ImplicitlyCopyable {
+    readonly setting: SlashSetting;
+    readonly module: Id<SyntaxFile>;
+
+    constructor(setting: SlashSetting, module: Id<SyntaxFile>) {
+        this.setting = setting;
+        this.module = module;
+    }
+}
+
+export class SlashBinding implements ImplicitlyCopyable {
+    readonly owner: string;
+    readonly declaration: DeclarationId;
+    readonly moduleSpan: Span;
+    readonly nameSpan: Span;
+
+    constructor(setting: SlashSetting, declaration: DeclarationId) {
+        this.owner = setting.moduleSpan.key().instance;
+        this.declaration = declaration;
+        this.moduleSpan = setting.moduleSpan;
+        this.nameSpan = setting.nameSpan;
+    }
+}
 
 // A module whose exports every file of one package can use without an import. `place` is in the settings of the package.
 export class AmbientModule implements ImplicitlyCopyable {

@@ -14,7 +14,7 @@ import { isUnion, zeroOf } from "../state/constants.js";
 import { armAt, give, includes, lentConstant, put, slotCell, Spot, take, takeSlot } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
-import { join } from "./texts.js";
+import { join } from "./scalars.js";
 import { Cell, CellPlace, ConstantPlace, FunctionValue, plainCell, ShownValue, placeOf } from "../state/value.js";
 
 function begin(machine: mut<Machine>, source: Source, account: mut<Account>, operation: Begin): void {

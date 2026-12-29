@@ -29,7 +29,7 @@ The reader rejects unknown fields of a case or diagnostic and unknown dimensions
 | Field | Meaning | If absent |
 | --- | --- | --- |
 | `source` | the text of the only module: `app`, `entry`, with the paths `entry.ts` and `src/entry.ts`. Written only for a text with repeated parts | `modules` is present, or the program is in its file |
-| `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present or the reader loads it from the case file |
+| `modules` | a list of `{ instance, module, logical, path, text or bytes, form }`. `bytes` is base64 for texts that are not UTF-8. With `form: true` the reader supplies a common form. | `source` is present or the reader loads it from the case file |
 | `roots` | a list of `[instance, module]` | `[["app", "entry"]]` |
 | `library` | `true` for a library | an application |
 | `ambient` | The `autoImport` lists by package instance. Preserve an explicit empty list. | `["lang:all"]` in shared cases |
@@ -57,7 +57,7 @@ A program is in files of its own. The case `name` of `loans/origins/kept-inputs.
 
 A text is a string, a list of lines, `{ "file": "ast/json.tsonic.ts" }` for a file of the corpus, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Apply the substitution to text, preserving non-text fields such as the `form` flag. Large programs are written with parts.
 
-`named` lists the functions of a file that have no body, each `{ id, name, facts }`. `said` is the text for which they were written, if it is not the text of the module. An item of a library is `{ id, name, native, text, facts }`. A type also has `members`, a list of `{ id, native, text, facts }`, even when empty. An absent `native` means the item name or the member id. Absent facts are empty. `refers` and `passes` are lists of `[name, id]`.
+A declaration without a body has its description in the text of the module, as `attr(native({ … }))`. An item of a library is `{ id, name, native, text, facts }`. A type also has `members`, a list of `{ id, native, text, facts }`, even when empty. An absent `native` means the item name or the member id. Absent facts are empty. `refers` and `passes` are lists of `[name, id]`.
 
 `omitted` lists `{ id, owner, name, count, reason, inputs }`. A member names its owner. Absent `owner` and `count` mean null. Each input is `{ at, type or kinds, values }`. The input list defaults to empty.
 

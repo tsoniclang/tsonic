@@ -112,7 +112,7 @@ export function jobTests(compile, client, whole) {
         ];
         const prefix = 'import { Runner, submit, wait } from "./native.ts"; ';
         for (const [name, body] of [["submit", "submit(()=>wait());"], ["enter","r.enter(()=>wait());"]]) {
-            const program = compile(prefix + `export function run(r:Runner):void { ${body} }`, { native, named });
+            const program = compile(prefix + `export function run(r:Runner):void { ${body} }`, { native, named, executor: true });
             assert.equal(client().callbackContext(program, name), name === "submit" ? "fresh" : "receiver");
             assert.equal(client().needsExecutor(program), false);
         }
@@ -127,7 +127,7 @@ export function jobTests(compile, client, whole) {
         const entry = 'import { wait } from "./native.ts"; function inner():void { wait(); } '
             + 'export function run():void { inner(); }';
         function read(source, facts) {
-            return compile(source, {native, named:[{name:"wait", id:"wait", facts}]});
+            return compile(source, {native, executor:true, named:[{name:"wait", id:"wait", facts}]});
         }
         const caller = {...whole, executor:"caller"};
         const required = read(entry, caller);
@@ -155,7 +155,7 @@ export function jobTests(compile, client, whole) {
                 }
                 export function make(): Shown { return new Ticket(); }`;
             const named = [{name:"wait", id:"wait", facts:{...whole, executor:"caller"}}];
-            const program = compile(source, {native, named});
+            const program = compile(source, {native, named, executor:true});
             assert.equal(client().interfaceExecutor(program, false), method);
             assert.equal(client().interfaceExecutor(program, true), !method);
         }

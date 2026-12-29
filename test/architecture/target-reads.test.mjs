@@ -148,17 +148,9 @@ test("candidate providers may index bodies without writing rows or building slot
     assert.throws(() => check(reader + "return new SlotSpace(program, list); }"), /cannot construct SlotSpace/);
 });
 
-test("only a fresh local Providers can register operations, adapters and the checked driver", () => {
-    const reader = `
-        import { Providers } from "@program/targets/selection/providers";
-        export function add(input: Providers, body, id, source, external) {
-            let local = new Providers();
-    `;
-    check(reader + "local.operation(body, id, source); local.adapter(external, source); local.executor(source); }");
-    assert.throws(() => check(reader + "return local.driver; }"), /unlisted member Providers.driver/);
-    for (const line of ["input.executor(source);", "const method = local.executor;", "input.adapter(external, source);", "const alias = local; alias.operation(body, id, source);",
-        "local = input; local.adapter(external, source);", "const method = local.operation;"]) {
-        assert.throws(() => check(reader + line + "}"), /write through Providers/);
+test("a writer cannot register a second route to a driver or a provider", () => {
+    for (const name of ["providers", "executor", "wait", "failure"]) {
+        assert.throws(() => check(`import { Providers } from "@program/targets/selection/${name}";`));
     }
 });
 

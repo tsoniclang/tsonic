@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Text and maps](18-text-and-maps.md) · [Libraries of ours](16-our-libraries.md)
 
-Every engine uses the grammar in section 3. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) and the [Mojo engine](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/04-functions.md#13-regular-expressions) for the UTF-8 implementation.
+The compiler finds the literal and calls the function that the package names (section 6). Everything else on this page is the contract of `common:pattern`. See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use).
 
 ## 1. What a program writes
 
@@ -17,6 +17,7 @@ Every engine uses the grammar in section 3. See [target coverage](../../../docs/
 | --- | --- |
 | `/pattern/flags` | a value of type `RegExp`. A wrong pattern is an error of the compiler. |
 | `new RegExp(pattern, flags)` | the same from two texts. A wrong pattern is an `Error` when the program runs. |
+| `RegExp.compile(pattern, flags)` | the same without an `Error`: the pattern, or the place and the reason |
 | `r.test(text)` | whether there is a match |
 | `r.find(text)`, `r.find(text, from)` | the first match from the beginning or from a position, a `Match`, or `null` |
 | `r.findAll(text)` | a lazy sequence of matches |
@@ -29,7 +30,7 @@ Every engine uses the grammar in section 3. See [target coverage](../../../docs/
 ## 2. Rules
 
 - The [text and pattern rules](program/checked-program.md#language-faults) in part 0 determine the edition, mode, repetition bounds, flags and Unicode data. They govern alternative order, captures, references, assertions, character classes and escapes.
-- **What is newer is refused** on every platform, also if the engine knows it: flags for a part of a pattern, `(?i:…)`, and one name for groups in different alternatives. The names for `\p{…}` are those of the edition. `Katakana_Or_Hiragana` is not among them: no character has this value, and engines refuse the name.
+- **What is newer is refused** on every platform: flags for a part of a pattern, `(?i:…)`, and one name for groups in different alternatives. The names for `\p{…}` are those of the edition. `Katakana_Or_Hiragana` is not among them: no character has this value, and engines refuse the name.
 - For example, refuse `a{2147483648,2147483647}` even if a native engine clamps both numbers to the same limit.
 - **What programs for JavaScript lose:** escapes that only exist without `u`, such as `\-` outside of a set, octal escapes, the set operations of `v`, and `\p{RGI_Emoji}`. The handbook lists them.
 - A text has whole characters. Raw surrogate halves cannot occur in source or input text. The Unicode grammar permits an escape such as `\uD83D` or `\u{DE00}` in a pattern. A lone surrogate cannot match any character of the input, even half of a supplementary character. Two adjacent four-digit escapes for a high and a low surrogate, as in `\uD83D\uDE00`, stand for one character, here `😀`.
@@ -39,7 +40,6 @@ Every engine uses the grammar in section 3. See [target coverage](../../../docs/
 - **The type.** Import `RegExp` and `Match` from `common:pattern`. A regular expression literal needs no name in scope. A `RegExp` can be copied by itself, stored, given to another thread and lent to several at once. It has no `===` and is no key of a map. A `Match` keeps the text that was searched, the ranges of the groups and their names, holds no loan, and can be stored. The text of a group is made when it is asked for. A stored `Match` keeps the whole text in memory, as a `Position` does.
 - **Time.** As in JavaScript, some patterns need very long for some texts. A program that takes patterns or texts from others has to know this. The handbook says it.
 - Update the Unicode data only with a language version.
-- **JavaScript** uses Node's own engine. Node 26.13.1 has Unicode 17.0. A different Unicode version fails the checks of the platform before a new Node release can be supported.
 - **The patterns of a platform**, such as those of .NET, are used by importing its class. The syntax `/…/` never means them.
 
 ## 3. The frontend
@@ -66,22 +66,30 @@ Every engine uses the grammar in section 3. See [target coverage](../../../docs/
 | a mistake in the pattern | REG01 at the place in the pattern, with the reason. The parser goes on, so the other mistakes of the file are found. |
 | a flag | REG02 at the letter, with the reason |
 
-The library owns grammar, Unicode tables, matching and engine selection.
-The following platform rules apply to the distributed library.
+The library owns grammar, Unicode tables and matching.
 
-## 4. JavaScript
+## 4. Engine
 
-- Each different literal with its flags is one private object of the engine in a module, made when the module is loaded. `new RegExp` makes its object when it runs, and no list keeps it. Both are made with the flags of the program and `d`, `g` and `u`. An operation that needs no groups, such as `test`, can use a second object without `d`, if that is measured to be faster. No operation gives the object to a program.
-- The runtime sets `lastIndex` immediately before each `exec`, copies everything that it needs from the result, and moves its own place on before it calls code of the program or gives a match to it. Nothing is read from the object in a later step, also not after an error. So a pattern can be used inside of its own callback and by several loops in turns. Each worker has its own objects.
-- Use the [literal insertion rule](details/library-results.md) when implementing `by`. Passing the string to native JavaScript `replace` would interpret `$&`.
-- This holds for programs in Tsonic. JavaScript code in the same process can still see the old static fields such as `RegExp.$1`.
-- Positions of the engine are those of `Position` on this platform, so nothing is converted.
+`common:pattern` has one engine in Tsonic source for C#, Rust and Mojo. It
+uses the tables of Unicode 17.0 of the package and asks no platform for
+them. On JavaScript the target file of the search uses the engine of Node
+with the flags `d`, `g` and `u`, and sets `lastIndex` before each call.
+Node 26.13.1 has Unicode 17.0; another version fails the checks of the
+platform. The [library surface](details/library-surface.md) names the
+files. The compiler and the writers know neither the engine nor the class.
 
-## 5. Other platforms
+- A literal is one constant of the module. `new RegExp` and
+  `RegExp.compile` parse when they run, and no list keeps the result.
+- The cursor of a search belongs to that search. So a pattern can be used
+  in its own callback and by several loops in turns.
+- Copy a match before code of the program is called with it.
+- Use the [literal insertion rule](details/library-results.md) for `by`.
+- Positions are those of `Position` in the units of the target.
 
-Each other target has an engine of its own that is written for its platform. It works on the units that a text has there, for example UTF-16 on .NET and bytes on Mojo. All of them have the same reader for the grammar (section 3). Each has the tables of Unicode 17.0 itself and asks no platform for them. The tests of an engine run each pattern of a common list, and random ones, on JavaScript and on the platform, and compare matches, groups and positions. A program without patterns does not contain the engine. Until it exists, a target reports the first pattern of a program as not supported, with its place.
+Run each pattern of a common list, and random ones, on both engines and
+compare the results.
 
-## 6. Proof
+## 5. Proof
 
 1. `a / b / c`, `a /= b`, `x = /=/`, `(a) / b`, `a++ / b`, `return /a/.test(t)`, `/[/]/`, `/\//`, a comment behind a pattern, `/\\/`, `/[\]/]/`, a line break behind a backslash, `/a/i2`, `/a/_`, `/a/π`. Patterns inside of templates: `/\d/`, `/[}]/`, also in a template inside of a template. `n < (/>(x)/.test(t) ? 1 : 0)`, and `ok ? (x): boolean => /\d/.test(x) : other`.
 2. The syntax cases of test262 for the flag `u`, as accepted or refused patterns.
@@ -90,3 +98,24 @@ Each other target has an engine of its own that is written for its platform. It 
 5. `by` with `$&`, the results of `split` and of empty matches in section 2, a group outside of its match, a position of another text.
 6. `(?i:a)` and one name twice are refused in a literal and in `new RegExp`, also on an engine that knows them.
 7. The comparison of platforms writes down the engine and its Unicode version.
+
+## 6. Literal requests
+
+A token carries its two unmodified strings. Only the caller's package
+selects the factory, including in generated code. At header completion
+check every selected declaration once against part 26, even if there
+is no literal. Reject an invalid signature with LINK07 at the export
+setting. Without a setting, report LINK07 at the opening slash.
+
+The literal requests the ordinary checked call with two read strings.
+Order the call with the other required expressions of the source or
+generated body. Keep the full result during evaluation. On success
+publish only the value field with its closed type. On failure take the
+pattern or flag range from the tag, and map the raw source offset without
+decoding escapes. Report REG01 or REG02 with the supplied reason. A
+malformed error points back to the factory. The request uses the usual
+limits, dependency order and prohibition on external calls.
+
+Only the package parses these strings. The dynamic constructor and the
+pure factory share the same grammar. A project can bind another package,
+including through an alias, without an automatic import.

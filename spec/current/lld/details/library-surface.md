@@ -63,7 +63,7 @@ argument checking. Use an ordinary index for dynamic-length storage.
 
 ```ts
 class Index<N extends comptime<uint32>> implements Copy {
-    static from(at: uint32): Index<N>;
+    static from<M extends comptime<uint32>>(at: uint32): Index<M>;
     of<T>(items: T[N]): borrow<T, items>;
     ofMut<T>(items: mut<T[N]>): mut<T, items>;
 }
@@ -259,8 +259,8 @@ never a test for a type called Map. A second package implements the
 same three overloads and the same key bound without registration.
 
 Each cursor stores a read loan `source`. Its `[operators.next]` takes
-an exclusive receiver and gives `origins<Entry<K,V> | null, this.source>`
-or `borrow<K | null, this.source>`. A successful map lookup lends the
+an exclusive receiver and gives `origins<Entry<K,V> | null, source>`
+or `borrow<K | null, source>`. A successful map lookup lends the
 stored value. An owned Copy use takes its ordinary copy. Neither lookup
 nor iteration requires an extra allocation. For the optional result
 forms exclude nullable element arguments at the method bound so absence
@@ -357,8 +357,8 @@ the last release. No weak observation through a host garbage collector.
 `common:cell` wraps the public UnsafeCell. `common:mutex` uses
 `sync/lock.ts` and `sync/wait.ts`. A mutex owns its UnsafeCell directly.
 A guard borrows the mutex. Locking and unlocking do not change counts.
-Use `Arc<Lock>` for the identity retained by a condition variable.
-A user shares the whole mutex with `Arc<Mutex<T>>`. Both claims on a protected T use
+A condition variable retains the number of its first lock, never a handle
+to it. A user shares the whole mutex with `Arc<Mutex<T>>`. Both claims on a protected T use
 the guard as root. A synchronous wait holds its exclusive grant through
 unlock, sleep and reacquisition, including on failure. Check the original
 lock identity before unlock. Same-thread reentry, including an aliased
@@ -382,24 +382,26 @@ class MutexGuard<T> implements ThreadBound, MustNotSuspend {
     [operators.derefMut](this: mut<MutexGuard<T>>): mut<T, this>;
     @drop unlock(this: mut<MutexGuard<T>>): void;
 }
-class Condvar<T> {
-    wait(g: mut<MutexGuard<T>>): void;
+class Condvar {
+    constructor();
+    wait<T>(g: mut<MutexGuard<T>>): void;
     notifyOne(): void;
     notifyAll(): void;
 }
-function condition<T>(mutex: Mutex<T>): Condvar<T>;
 ```
 
 `platform:threads` provides Lock and WaitSet for these bodies. Lock
 has `enter(): boolean` for the grant and `leave(): void` to release
-that grant. A WaitSet has `wait(lock: Lock): void`, `notifyOne(): void`
+that grant. A WaitSet has `wait(lock: Lock): boolean`, `notifyOne(): void`
 and `notifyAll(): void`. Waiting enrolls and relinquishes the grant
-atomically and reacquires it before either return.
+atomically and reacquires it before either return. A lock takes its number
+from a 64-bit process counter at its first wait. A wait set keeps the number
+of its first lock. For another lock `wait` returns false without a release,
+and `Condvar.wait` throws "The condition belongs to another mutex".
 
 `Cell.get()` requires Copy on the closed payload. It returns a copy under one short interior access. Cell replacement cannot call out while the raw content is exposed.
 End any displaced value after exclusive access ends. Mutex transfer
-and shared use require Send of the contents. A Condvar retains the lock
-identity only. Its T is absent from storage. Ordinary loan conflicts
+and shared use require Send of the contents. Ordinary loan conflicts
 exclude using the content across wait. Guard release is nonthrowing.
 
 ## 5. Atomic library
@@ -442,8 +444,9 @@ Cell.get and the three Map methods that distinguish a missing value.
 
 Expand load, store, exchange and integer fetchAdd over exactly the
 [domains of part 26](../26-public-contracts.md#6-atomic-operations).
-Expand fence over all except Relaxed. Expand compareExchange in three
-families, one per permitted failure set, for nine explicit pairs, five
+Expand fence over all except Relaxed. Expand compareExchange over all
+five success orders and the three load orders for failure, chosen
+independently: fifteen explicit pairs, five
 success-only and one zero-order overload. Omit both orders for SeqCst.
 Omit failure to take the read component of success. Release gives Relaxed,
 AcqRel gives Acquire, all others keep their order. A tag alias fixes the
@@ -610,7 +613,7 @@ Read `error.message` as [part 8](../08-failure.md) specifies.
 `platform:diagnostics` supplies hostFailure, damaged and stack
 with the types below and `claim(error: mut<Error>): boolean` for the
 single delivery of the payload. `platform:interop` supplies the opaque
-ThreadBound class Handle with a private constructor. Its explicit
+ThreadBound class Handle without a constructor. Its explicit
 `clone(): Handle` retains the same host identity for a new owner. End
 each handle independently, releasing the host claim with the last one.
 Unknown delegates cloning to that operation. It grants no implicit copy

@@ -7,7 +7,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
-import { libraryError, libraryRegExp, libraryUnknown } from "../../names/declarations/standard.js";
+import { libraryError, libraryRegExp } from "../../names/declarations/standard.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Family } from "../../names/declarations/symbol.js";
 import { Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../../platform/core.js";
@@ -34,7 +34,7 @@ import { LeftOut, leftOut, Overloads } from "../inference/overloads.js";
 import { usable, valueSite, callableCore, constructorArity, notMade } from "../collections/members.js";
 import { Pattern } from "../values/patterns.js";
 import { shapeNumber } from "../rows/offers.js";
-import { creates, namedOffer, type ResourceMember, ResourceUse } from "../resources/resources.js";
+import { creates, type ResourceMember, ResourceUse } from "../resources/resources.js";
 import { type Receiver, requiredHeader } from "../inference/interfaces.js";
 import { Callee, classNamed, constructed, PartialCall, WrittenArguments, CallArguments, SuppliedReceiver,
     lastSpread, refuseSpread, wrongCount, sameQuotes, typeCount } from "../inputs/callee.js";
@@ -241,10 +241,10 @@ export class Invocation implements ImplicitlyCopyable {
         return this.runtimeArity(syntax, site, expected, reports) && this.noTypeArguments(syntax, site, reports);
     }
 
-    replacing(syntax: Syntax, site: NodeId, reports: mut<Reports>): boolean {
-        if (!this.runtimeArity(syntax, site, 2, reports)) return false;
+    primitiveArity(syntax: Syntax, site: NodeId, count: uint32, parameters: uint32, reports: mut<Reports>): boolean {
+        if (!this.runtimeArity(syntax, site, count, reports)) return false;
         const list = this.supplied === null ? null : this.supplied.of(this.call);
-        return typeCount(syntax, site, list, 1, reports);
+        return typeCount(syntax, site, list, parameters, reports);
     }
 
     typeArgument(syntax: Syntax): NodeId | null { return this.supplied === null ? null : syntax.child(this.supplied.of(this.call), 0); }
@@ -425,16 +425,9 @@ export class Invocation implements ImplicitlyCopyable {
         return number === null ? null : ResourceUse.counted(context, rows, target, number, reports);
     }
 
-    // A member of a type name, such as `int32.parse`.
-    named(context: mut<Context>, owner: CoreDeclaration, name: NodeId, reports: mut<Reports>): ResourceUse | Wrapping | null {
-        const syntax = context.bindings.syntax();
-        if (owner.denotes(libraryUnknown)) {
-            const wrapping = Wrapping.select(context, name, reports);
-            return wrapping !== null && this.arity(syntax, name, 1, reports) ? wrapping : null;
-        }
-        const offer = namedOffer(context, owner, name, reports);
-        if (offer === null || !this.arity(syntax, name, offer.form.expects(this.count()), reports)) return null;
-        return ResourceUse.named(context, owner, offer, name, reports);
+    wrap(context: mut<Context>, name: NodeId, reports: mut<Reports>): Wrapping | null {
+        const wrapping = Wrapping.select(context, name, reports);
+        return wrapping !== null && this.arity(context.bindings.syntax(), name, 1, reports) ? wrapping : null;
     }
 
     select(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Selection | null {

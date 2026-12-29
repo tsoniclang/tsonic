@@ -59,6 +59,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | program/applications/pending | Keep an applied group with the selected Ways of each retained body, align bodies with effects and constants, solve the call graph | Selecting an instance |
 | program/applications/requirements | Publish interface requirements with closed signatures in declaration order | Choosing implementations |
 | program/projection/decisions | Divide the members that are left at a test with the types of one application | Demanding a layout or an instance |
+| program/applications/clones (not written yet) | The one answer to an explicit copy of a closed type: representation, instance of the hook, or a made body that is reserved once ([part 26](26-public-contracts.md#3-explicit-copy)) | The steps of the made body |
 | program/applications/instantiate | Reserve the projected calls of a template, and in a second step materialize its closed rows | Typing its syntax |
 | program/templates/templates | Schedule open bodies and their proofs by declaration, including recursive groups | Forming a substitution |
 | program/projection/deliveries | Pairs of a class and an interface, the order of the members and their implementations | Looking up a member by spelling |
@@ -439,7 +440,7 @@ Every removal renumbers the retained operations and their `Ways` together. This 
 
 | Fact | Who says it | Does it hold for every type? | If it is not known |
 | --- | --- | --- | --- |
-| An operation fails by itself: numbers, `Bound`, `Find`, `Split`, `Compare` of positions | its field `fails`, which typing gives from closed constants and closed domains, or its kind. For a domain that is open it is true if the operation can fail for one [member of the bound](details/05-numeric-bounds.md#9-bounds-of-numeric-types). | yes. A parameter that is a static value is not known, and `fails` stays true. | it can fail. `instances/checks` clears the field in the instance after the closed value has proved it. |
+| An operation fails by itself: numbers, `Bound`, `Split` | its field `fails`, which typing gives from closed constants and closed domains, or its kind. For a domain that is open it is true if the operation can fail for one [member of the bound](details/05-numeric-bounds.md#9-bounds-of-numeric-types). | yes. A parameter that is a static value is not known, and `fails` stays true. | it can fail. `instances/checks` clears the field in the instance after the closed value has proved it. |
 | An operation of a type of the library fails | the constant of the operation in `types/builtins/operations`, for this number of inputs | yes, it does not depend on a type | |
 | An external function fails, or never returns | its contract | yes. A contract that leaves the end to an open result says nothing. | it can fail, and it returns |
 | Await and producer requests can fail. Start, Yield, Await and a waiting Produce can close. Check failure of each applicable end separately. | The selected item, actual external contract or conservative body effect and the type and supplier of the duty | yes | |

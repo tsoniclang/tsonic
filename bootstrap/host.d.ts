@@ -114,7 +114,7 @@ export function addForm(project: SourceProject, instance: string, module: string
 export function nameModule(project: SourceProject, logical: string, physical: string, diagnostic: string): void;
 export function shareModule(project: SourceProject): void;
 export function addRoot(project: SourceProject, instance: string, module: string): void;
-export function addProvider(project: SourceProject, instance: string, module: string): void;
+export function addDriver(project: SourceProject, slot: string, instance: string, module: string, exported: string): void;
 export function reservedLibraryReason(name: string): string | null;
 export function nativeEnding(project: SourceProject, extension: string): void;
 export function mapModule(project: SourceProject, owner: string, specifier: string, instance: string, module: string): void;

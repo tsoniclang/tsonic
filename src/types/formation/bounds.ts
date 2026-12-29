@@ -33,6 +33,8 @@ export class TypeBounds {
     private staticDomains: PairIndex;
     private sends: PairIndex | null;
     private shares: PairIndex | null;
+    private exclusions: PairIndex;
+    private nonNull: PairIndex;
     private confined: PairIndex;
     private trusted: PairIndex;
     private promises: List<ThreadPromise>;
@@ -57,6 +59,8 @@ export class TypeBounds {
         this.staticDomains = new PairIndex();
         this.sends = null;
         this.shares = null;
+        this.exclusions = new PairIndex();
+        this.nonNull = new PairIndex();
         this.confined = new PairIndex();
         this.trusted = new PairIndex();
         this.promises = createList<ThreadPromise>();
@@ -182,6 +186,16 @@ export class TypeBounds {
     defaultType(owner: DeclarationId, slot: uint32): TypeId | null {
         const index = this.defaults.lookup(owner.position, slot);
         return index === null ? null : new Id<TypeRow>(index);
+    }
+
+    excludeSuspension(this: mut<TypeBounds>, owner: DeclarationId): void { this.exclusions.insert(owner.position, 0, 0); }
+
+    excludesSuspension(owner: DeclarationId): boolean { return this.exclusions.lookup(owner.position, 0) !== null; }
+
+    declareNonNull(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void { this.nonNull.insert(owner.position, slot, 0); }
+
+    nonNullBound(owner: DeclarationId, slot: uint32): boolean {
+        return this.numbers(owner, slot) !== null || this.nonNull.lookup(owner.position, slot) !== null;
     }
 
     confine(this: mut<TypeBounds>, owner: DeclarationId): void { this.confined.insert(owner.position, 0, 0); }

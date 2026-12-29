@@ -1,3 +1,6 @@
+import { issueRESOURCE01 } from "../../diagnostics/codes.js";
+import { Finding } from "../../diagnostics/finding.js";
+import { wordPayload } from "../../signatures/inputs/atomic.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
@@ -17,7 +20,7 @@ import { categoryOwner } from "../../source/facts.js";
 import type { Items } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../../types/relations/relations.js";
-import { kindAtomic, kindCallable, kindVoid, kindArray, kindGuard, kindMutex, kindNominal,
+import { kindBlock, kindUnsafeCell, kindAtomic, kindWord, kindCallable, kindVoid, kindArray, kindGuard, kindMutex, kindNominal,
     kindShared, kindRecord, kindUnion, kindWeak, grows, insideAt, kindMap, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
@@ -145,7 +148,7 @@ export class Layouts {
     shared(headers: Headers, type: TypeId): boolean {
         const types = headers.types();
         const kind = types.kind(type);
-        if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic)) return true;
+        if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || kind.same(kindWord)) return true;
         if (!kind.same(kindNominal)) return false;
         const header = headers.at(types.nominalOwner(type));
         return is<ClassHeader>(header) && header.reference;
@@ -159,7 +162,9 @@ export class Layouts {
 
     duty(headers: Headers, type: TypeId): Duty {
         if (laidOut(headers.types().kind(type)) && this.positions.lookup(type.position, 0) === null) throw new Error("The type has no layout yet");
-        if (this.owes(headers, type) || undecided(headers, type) || this.unknown.has(type)) return dutyFinish;
+        if (this.owes(headers, type)) return dutyFinish;
+        // An open owner keeps its possible release until its instance settles the duty.
+        if (undecided(headers, type) || this.unknown.has(type)) return dutyRelease;
         if (this.releasesValue(type) || releasable(headers, type)) return dutyRelease;
         return this.owners.lookup(type.position, 0) === null ? dutyNothing : dutyPlain;
     }
@@ -246,7 +251,8 @@ export class Layouts {
         const kind = types.kind(type);
         const payload = types.argument(type, 0);
         this.releases.mark(type);
-        if (kind.same(kindWeak) || kind.same(kindGuard)) this.include(headers, payload);
+        // The raw owner must leave a block empty. Only an explicit End runs an element cleanup.
+        if (kind.same(kindBlock) || kind.same(kindWeak) || kind.same(kindGuard)) this.include(headers, payload);
         else this.contain(headers, type, payload);
     }
 
@@ -301,6 +307,10 @@ export class Layouts {
     private expand(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = headers.types();
         const kind = types.kind(type);
+        if (kind.same(kindWord) && !wordPayload(this.bindings, types, types.argument(type, 0), false)) {
+            reports.report(Finding.hinted(issueRESOURCE01, site, null, "A word requires an integer, boolean or native pointer."));
+            return false;
+        }
         if (!supportsCopy(types, type, implicitCopy, reports, site)) {
             this.owners.insert(type.position, 0, 0);
             if (supportsCopy(types, type, explicitCopy, reports, site)) this.written.insert(type.position, 0, 0);
@@ -339,6 +349,10 @@ export class Layouts {
             else this.include(headers, element);
             return reports.admitWork(chargePublication, 1, site);
         }
+        return this.expandFields(headers, type, site, reports);
+    }
+
+    private expandFields(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const count = this.fieldCount(headers, type);
         if (!reports.admitWork(chargePublication, count, site) || !this.mention(headers, type, site, reports)) return false;
         if (this.hook(headers, type) !== null) this.releases.mark(type);
@@ -407,7 +421,7 @@ export class Layouts {
         if (!kind.same(kindNominal)) {
             if (!ends || !this.releasesValue(type)) return;
             let parts = new IdList<CleanupPart>();
-            const at = insideAt(kind);
+            const at = kind.same(kindBlock) || kind.same(kindUnsafeCell) ? null : insideAt(kind);
             if (at !== null) {
                 parts.append(rows.parts.add(new ElementsPart(types.argument(type, at))));
             } else if (kind.same(kindUnion)) {
@@ -415,7 +429,7 @@ export class Layouts {
                     const arm = types.alternative(type, i);
                     if (this.releasesValue(arm)) parts.append(rows.parts.add(new ArmPart(arm)));
                 }
-            } else if (kind.same(kindShared) || kind.same(kindMutex)) {
+            } else if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindUnsafeCell)) {
                 const payload = types.argument(type, 0);
                 if (this.releasesValue(payload)) parts.append(rows.parts.add(new PayloadPart(payload)));
             }

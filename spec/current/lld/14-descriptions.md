@@ -495,7 +495,7 @@ introduce a platform-specific requirement.
 | named input in the final map | `native` on one written parameter | the corresponding input subject and position |
 | `keeps` of an input | `true`, `false` | `stateFact` |
 | `escapes` of an input | `"no"`, `"result"` | `stateFact` |
-| `runtime` | one closed role key | `stateFact` |
+| `runtime` | one key of the [closed list](program/writers.md#selected-boundaries), only where a writer implements the operation itself | `stateFact` |
 | `foreign` | `{ archive: "key", symbol: "name" }` on an operation | link to the archive table of the declaring package |
 | `callsThroughResult` | `"none"` under section 9 | `stateFact` |
 | `device` of a class or function, `encoded` of a class, `devicePlace` of a function | boolean, see [kernels](25-kernels.md) | `stateFact` |
@@ -760,7 +760,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 
     The k-th path in it is the module of the k-th id, so the text behind `from` is never looked up, and no source of a program can write it. The compiler keeps where the text of each item begins. This source is parsed, bound and counted for the limits like a file.
     A description has no package settings of its own. Its signatures can name every language declaration. This private scope does not introduce names into an importing file.
-4. *Place.* After parsing, each item gets its declaration: in a described module by its beginning, in a file by its bound directive, or by the exact `nameItem` supplied by a reader. Reject conflicting sources of evidence for the same declaration. In a description, match the form in [part 11](11-interface.md) too. A class or interface needs `declareType`, each member its own `declareMember`. An alias, constant or interface head takes no facts. An interface requirement allows only the whole text condition of section 4. A mismatch or missing pairing is IN10.
+4. *Place.* After parsing, each item gets its declaration: in a described module by its beginning, in a file by its bound directive. A declaration in a file has no other source of evidence. In a description, match the form in [part 11](11-interface.md) too. A class or interface needs `declareType`, each member its own `declareMember`. An alias, constant or interface head takes no facts. An interface requirement allows only the whole text condition of section 4. A mismatch or missing pairing is IN10.
 5. *Contract.* When the signature of an operation is formed, `signatures/inputs/external` makes its contract from the statements, once. The contract is a row beside the header. Later stages use it for operation effects. Class contents, type crossing and marker arguments have their own readers. When a signature with type parameters is applied, `signatures/headers/applied` closes the contract with it.
 6. *Findings.* A finding inside a described module is no fault of the program. The whole answer is then IN10, with the id, the native name and the code of the finding. A missing or wrong statement about a function in a file is EXTERNAL01 or EXTERNAL02 at its declaration, because the author of the file can correct it.
 
@@ -843,12 +843,15 @@ The program gives `next` to the library when it calls the result, and at that ca
 - **An alias is opened at each use,** also one with type arguments. With `type H = (next: owned<() => void>) => void` the result `H | H` has the places 0 and 1, although the union has one part. The count comes before unions are made simple and before a type is put in for a type parameter, and is never made again from a closed type. Each use of an alias is counted as work, so the limit of the project ends a declaration that grows without end.
 - **What is inside of an input has no number of its own.** For `next: (done: () => void) => void` one statement holds for `next` and for everything that the library gets through it. It is the rule for the inputs of the operation itself (rule 4 above).
 - **What is stated.** `calls` and `accepts`, with the same values and the same rules: `later` needs an input that is `owned`, an input `mut<F>` cannot be called overlapping, and a statement at an input that can hold no function, or with a number that no place has, is EXTERNAL02. The access in the text says already whether the library keeps the input, and `during` is the time of the call of that function.
-- **Thread storage.** Check [`thread.slot`](16-our-libraries.md#thread-storage)
-  like `loop.slot` with one change. The provider must work on any caller
-  thread. The synchronous factory remains on that caller. Require neither
-  transfer bound for its payload. Keep `callsThroughResult: "none"`,
-  possible failure, reentry and a consumed, nonretained factory.
-- **Process storage.** Check [`process.slot`](16-our-libraries.md#process-storage) with the same owned, synchronous, non-retained factory as `loop.slot`. Require the two bounds on its sole type parameter and availability on any thread. Preserve factory failure and re-entry. Require the same no-call guarantee on the result.
+- **Storage factories.** The platform package declares [process](16-our-libraries.md#process-storage),
+  [thread](16-our-libraries.md#thread-storage) and executor storage as
+  ordinary external operations. The declaration carries the payload bounds
+  and result type. State failure, reentry, thread, owned factory, synchronous
+  calls, nonretention and the no-call guarantee on the result independently.
+  For a directly callable owned input that the operation may call only
+  during entry and does not keep, follow the supplied function and its
+  release. Apply this rule to any such input. No storage runtime role or
+  compiler restriction on the library's owner type is involved.
 - **No calls through the result.** An operation may state `"callsThroughResult": "none"` in its `native` marker, or equivalently `stateFact(project, id, "whole", 0, "callsThroughResult", "none")`. This promises that the supplier neither invokes nor hands on for invocation any callback it can obtain through the result, now or later. Apply it also to parts without numbers and after substitution. It cannot coexist with a statement permitting a call through that result. It supplies no fact about the operation's own inputs, origins, retention, writes, sharing or thread safety. A program receiving the value can still invoke its own callbacks.
 - For example, storing and returning a shared owner whose mutex contains a weak listener does not require the supplier to invoke a listener. The supplier can state the promise. A factory input invoked on entry still needs its own `calls` and `accepts`. Check the same declaration with unrelated names, with the fact omitted, with a conflicting result statement and with an input that lacks its own facts. The following rules for missing evidence apply in the absence of this promise.
 - **Without a statement** the use of the operation is LINK10, if the library can get a function there. The use of `cors` is the place, before the value is assigned, returned or converted, because nobody can tell later where a function value came from.
@@ -908,13 +911,13 @@ A path of steps, such as `["result", "input", 2]`, was the alternative. It needs
 | `S.get<T>(): T` of a handle | `"result"` for the receiver | with `int32`, a text or a handle for `T` the result holds nothing. With a type that would hold a loan the application is LINK10, because a handle is copied and lends nothing. |
 | `S.reader(): () => string` of a handle | `"result"` for the receiver | the result does not outlive the variable with the handle |
 
-**Known limit.** A function that comes back is bound to an input also if the library keeps nothing of it. The text has no form that says otherwise, and `escapes: "no"` is refused (EXTERNAL02) and does not release it. So these three are refused, with `log(name: string): () => string` and a handle with `reader(): () => string`:
+**A result without a source.** A function that comes back is bound to an input also if the library keeps nothing of it. `origins<() => string, never>` says that it is bound to none ([no source](../OWNERSHIP.md#no-source)). Then every input and the receiver need `escapes: "no"`, and `"result"` is EXTERNAL02. Without `never`, `escapes: "no"` is EXTERNAL02 for such a result. So these three are refused with `log(name: string): () => string` and a handle with `reader(): () => string`, and right with `origins<() => string, never>`:
 
     function named(a: string): () => string { const b = a.trim(); return log(b); }      // ORIGIN02: a local text
     function reader(): () => string { const s = open(); return s.reader(); }             // ORIGIN02: a local handle
     const read = open().reader(); read();                                                // LOAN02: a handle that nothing keeps
 
-The third one is right if the handle has a variable. The language has no signature that says "no input", for functions with or without a body.
+Without `never` the third one is right if the handle has a variable.
 
 **Classes.** A class of a library takes the way of every class, and what has no body takes the way of every external operation. No stage has a second way for it.
 
@@ -927,7 +930,7 @@ The third one is right if the handle has a variable. The language has no signatu
 7. *Use.* `new C(…)` without a body is a `Call` of the external operation and no construction in core. `x.m(…)` is a `Call` with the receiver as first input. Both ask the one contract, also for a condition and for what is not supported yet.
 8. *Storage.* A handle is one opaque value: no fields, copied without a hook, no release, `===` only with `identity`. `ClassLayout` names the category, so a target knows that the form is its own. A value has the fields of its text, and each has to be a number, a text, a truth value, a handle, such a value or a type parameter. An owner has a release, also if nothing in it has one.
 
-The statements about the receiver have the subject `"receiver"`. It needs `escapes` if it is lent: if it is `mut`, or if the class is not copied implicitly. If its result is a function or a type parameter that can come from the receiver, `escapes` is `"result"` as for every input. A method of a handle or a value with a loan of its receiver as result, such as `name(): borrow<string>`, is EXTERNAL02.
+The statements about the receiver have the subject `"receiver"`. It needs `escapes` if it is lent: if it is `mut`, or if the class is not copied implicitly. If its result is a function or a type parameter that can come from the receiver, `escapes` is `"result"` as for every input. A method of a handle or a value with a loan of its receiver as result, such as `name(): borrow<string>`, is EXTERNAL02, because the loan would lead into a copy. There is one exception, as for an unsafe method of a raw pointer in Rust: the loan leads to memory with an address of its own. `Allocation.header(): borrow<H, this>` is right if `escapes` of the receiver is `"result"`, the source `this` is written and `requires.text` says how long the memory lives and what else may use it. So every use is acknowledged with `unsafe`. The checker still follows the variable with the handle and refuses a temporary that ends too early. With `requires: "nothing"` the declaration stays EXTERNAL02.
 
 **Type parameters of a class.** An operation of `Deque<Camera>` is closed with the arguments of the class and its own, in the same way (above, "Type parameters"). `signatures/relations/crossing` answers for each argument whether the library can be given it: by the fact `takes` of its parameter, and for a class of a library in the argument also by the arguments of that class. A static argument, and `void` or `never` as the result of a function, always can. What cannot is LINK10 at the call.
 
@@ -968,6 +971,7 @@ A reader can also describe a class for the types that the library names, as one 
 | signatures/relations/providers | The native declaration that each source contract binds, and the comparison of the two | Choosing the provider for a target |
 | program/assembly/requests | Each statement of `attr` with its declaration, member or parameter, once | What a statement means |
 | program/assembly/native | The native statements of the source as contracts | Reading a platform library |
+| program/assembly/machine | Checks each machine action of a finished body: collection forms, arity and the orders of an atomic call | Which action an expression selects |
 | program/assembly/native-evidence | Statements written in source, as the same typed evidence that a platform reader gives | Whether the evidence suffices |
 
 `signatures/inputs/external` makes the contract of an operation and does not know who stated a fact. `source/external` holds the finished contract. Group the timing of calls, and the device, runtime and result callback facts of an operation before constructing its one contract. Carry the platform class facts together into the class form.

@@ -1,7 +1,8 @@
 import { Id } from "../../base/identity/id.js";
 import { Local } from "../../syntax/nodes/statement.js";
 import { localConst, unaryGroupedExpression } from "../../syntax/tokens/operation-roles.js";
-import { LocalValue, type ValueBinding, BinderValue, Family, NamespaceValue, ParameterValue, firstSource,
+import { GraphNames } from "../declarations/ast-source.js";
+import { DeclaredType, Targets, LocalValue, type ValueBinding, BinderValue, Family, NamespaceValue, ParameterValue, firstSource,
     type TypeTarget } from "../declarations/symbol.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
@@ -12,12 +13,12 @@ import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { Captures } from "../declarations/captures.js";
-import type { CoreDeclaration } from "../declarations/core.js";
+import { CoreDeclaration } from "../declarations/core.js";
 import { spelling, type Declaration, type DeclarationId, nameId } from "../declarations/declaration.js";
 import { Inputs, moduleReceiver } from "../bindings/inputs.js";
 import { Operators, type Declarations } from "../bindings/members.js";
 import { QuotedInputs } from "../bindings/quoted.js";
-import { issueOP01 } from "../../diagnostics/codes.js";
+import { issueLINK07, issueOP01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Contract, Routine } from "../../syntax/nodes/declaration.js";
@@ -56,6 +57,8 @@ export class Resolution {
     decorators: Table<Declaration, CoreDeclaration | null>;
     // The first name of the program that leads to the source of the language. A text of `code` can use all of it.
     language: NodeId | null;
+    graph: GraphNames | null;
+    missingGraph: boolean;
     // Whether a name of the program leads to `code`.
     makes: boolean;
 
@@ -70,6 +73,8 @@ export class Resolution {
         this.operators = new Operators();
         this.decorators = new Table<Declaration, CoreDeclaration | null>();
         this.language = null;
+        this.graph = null;
+        this.missingGraph = false;
         this.makes = false;
     }
 
@@ -208,13 +213,50 @@ export class VisibleNames {
         if (!internalName(this.syntax, site)) {
             return ambientType(this.syntax, this.links, this.declared.heads, site);
         }
-        const own = this.declared.heads.language(this.syntax, spelling(this.syntax, site));
+        const label = spelling(this.syntax, site);
+        const graph = this.rows.graph;
+        if (graph !== null && this.syntax.fileOf(site).parsed.unit().key().language()) {
+            if (label === "TypeReference") return graph.reference;
+            if (label === "TypeAst") return graph.result;
+        }
+        const own = this.declared.heads.language(this.syntax, label);
         return own === null ? null : own.type;
+    }
+
+    private graphType(home: uint32, label: string): DeclaredType | null {
+        const name = this.syntax.file(home).findName(label);
+        if (name !== null) {
+            const explicit = this.links.type(this.declared.heads, name);
+            if (is<DeclaredType>(explicit)) return explicit;
+            if (explicit !== null || this.links.broken(name, false)) return null;
+        }
+        const found = this.links.ambient(this.syntax, this.declared.heads, home, label, true);
+        return is<Targets>(found) && is<DeclaredType>(found.type) ? found.type : null;
+    }
+
+    private requestGraph(this: mut<VisibleNames>, site: NodeId): void {
+        if (this.rows.missingGraph) return;
+        const home = this.syntax.homeOf(site);
+        const previous = this.rows.graph;
+        if (previous !== null && this.syntax.homeOf(previous.site) === home) return;
+        const result = this.graphType(home, "TypeAst");
+        const reference = this.graphType(home, "TypeReference");
+        const arrow = this.graphType(home, "FunctionAst");
+        if (result !== null && reference !== null && arrow !== null) {
+            const family = new GraphNames(site, result, reference, arrow);
+            if (previous === null) this.rows.graph = family;
+            if (previous === null || previous.same(family)) return;
+        }
+        this.rows.missingGraph = true;
+        this.reports.report(Finding.unavailable(issueLINK07, this.syntax.span(site), "ast",
+            "Import TypeAst, TypeReference and FunctionAst from one graph schema."));
     }
 
     // Notes the first name that leads to the source of the language.
     lead(this: mut<VisibleNames>, site: NodeId, type: TypeTarget | null, value: ValueBinding | null): void {
-        if (this.rows.language === null && this.declared.heads.ofLanguage(this.syntax, type, value)) this.rows.language = site;
+        if (!this.declared.heads.ofLanguage(this.syntax, type, value)) return;
+        if (this.rows.language === null) this.rows.language = site;
+        if (is<CoreDeclaration>(type) || is<Family>(value)) this.requestGraph(site);
     }
 
     value(owner: DeclarationId, site: NodeId): ValueBinding | null {
@@ -233,6 +275,7 @@ export class VisibleNames {
         if (!value.isComptimeOperation() && !value.isCodeOperation()) return;
         this.rows.required.insert(owner.position, 0, 0);
         if (!value.isCodeOperation()) return;
+        this.requestGraph(site);
         this.rows.makes = true;
         if (this.rows.language === null) this.rows.language = site;
     }
@@ -247,6 +290,10 @@ export class VisibleNames {
 
     receiverFamily(this: mut<VisibleNames>, owner: DeclarationId, site: NodeId, name: NodeId): void {
         const value = this.value(owner, name);
+        if (is<CoreDeclaration>(value) && value.isCloneOperation()) {
+            this.rows.values.exchange(site, value);
+            return;
+        }
         if (!is<Family>(value)) return;
         if (value.count() === 1) {
             if (moduleReceiver(this.syntax, this.syntax.definition(value.first.position))) this.rows.values.exchange(site, value);

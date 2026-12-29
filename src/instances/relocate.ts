@@ -1,12 +1,14 @@
-import { ListAction, MachineTarget } from "../core/operations/machine.js";
+import { kindWord } from "../types/domains/domains.js";
+import { ListAction, MachineTarget, wordTarget } from "../core/operations/machine.js";
 import { AtomicOrders, MemoryOrder, mismatch, type OrderArgument } from "../types/builtins/orders.js";
 import { builtCompareExchange } from "../types/builtins/operations.js";
 import { Id } from "../base/identity/id.js";
 import { PairIndex } from "../base/identity/pair-index.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/operations/call.js";
-import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/storage/constant.js";
+import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, TypeKeyConstant, StaticConstant, TextConstant, PatternConstant } from "../core/storage/constant.js";
 import { type BodyId, type ClosureId, ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/storage/key.js";
 import type { Operand, Taken } from "../core/storage/place.js";
+import { Scalar } from "../types/domains/value.js";
 import type { NumericBits } from "../platform/bits.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
@@ -208,7 +210,10 @@ export class Relocation {
         }
         if (is<BuiltInTarget>(target)) {
             const view = target.view;
-            return new BuiltInTarget(target.operation, this.type(target.type), view === null ? null : this.type(view), projectedOrders(types, this, target));
+            const orders = projectedOrders(types, this, target);
+            const type = this.type(target.type);
+            if (types.kind(target.type).same(kindWord)) return wordTarget(target.operation, type, orders);
+            return new BuiltInTarget(target.operation, type, view === null ? null : this.type(view), orders);
         }
         if (is<ValueTarget>(target)) {
             const known = target.known;
@@ -220,6 +225,12 @@ export class Relocation {
     }
 
     value(types: Types, row: Constant): Constant {
+        if (is<TypeKeyConstant>(row)) {
+            const type = this.type(row.type);
+            const subject = this.type(row.subject);
+            if (types.open(subject)) throw new Error("Unresolved type identity");
+            return new ScalarConstant(type, Scalar.typeKey(subject.position));
+        }
         if (is<StaticConstant>(row)) {
             const term = this.type(row.term);
             const type = this.type(row.type);

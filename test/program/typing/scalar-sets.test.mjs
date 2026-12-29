@@ -62,6 +62,107 @@ test("checked list calls, slice rights and whole replacement reach the writer", 
     assert.equal(api.machineSteps(accepted(text, null)), "ReplaceValue");
 });
 
+test("removing never checks bounds without delivering a result, including after substitution", () => {
+    for (const source of [
+        "(to:mut<int32[]>, from:mut<never[]>):void{to.push(from.remove(0));}",
+        "(from:mut<never[]>):never{from.remove(0);}",
+    ]) assert.equal(api.machineSteps(accepted("export function run" + source, null)), "Remove!");
+    accepted(`
+        function take<T>(items:mut<T[]>):T{return items.remove(0);}
+        export function run():string{
+            let items:never[]=[];
+            try { take<never>(items); }
+            catch(e){ return e.message; }
+        }`, null);
+    assert.equal(api.machineSteps(accepted("export function run(a:mut<never[]>):null{return a.pop();}", null)), "Pop");
+});
+
+const carriers = `
+    import { Block, allocate as reserve, capacity, put, read, edit, take, end, transfer, slide, free, replace } from "lang:storage";
+    import { UnsafeCell, enclose, exclusive, inspect, access, open } from "lang:cell";
+    import { unsafe } from "lang:unsafe";
+`;
+
+test("storage and cell declarations lower to closed actions in operand order", () => {
+    for (const [source, steps] of [
+        ["():uint32{const b=reserve<int32>(0);const n=capacity(b);unsafe(()=>free(move(b)));return n;}", "AllocateCapacityFree"],
+        ["(b:mut<Block<int32>>):int32{unsafe(()=>put(b,0,4)); return unsafe(()=>take(b,0));}", "PutTake"],
+        ["(b:mut<Block<int32>>):void{unsafe(()=>end(b,0));}", "End"],
+        ["(a:mut<Block<int32>>,b:mut<Block<int32>>):void{unsafe(()=>transfer(a,0,b,1,2)); unsafe(()=>slide(a,1,0,2));}", "TransferSlide"],
+        ["(b:mut<Block<int32>>):int32{const n=replace(unsafe(()=>edit(b,0)),7);return n+unsafe(()=>read(b,0));}", "EditReplaceValueRead"],
+        ["(c:UnsafeCell<int32>):int32{const n=replace(unsafe(()=>access(c)),3);return n+unsafe(()=>inspect(c));}", "AccessReplaceValueInspect"],
+        ["():int32{let c=enclose<int32>(3); replace(exclusive(c),8);return open(move(c));}", "EncloseExclusiveReplaceValueOpen"],
+    ]) assert.equal(api.machineSteps(accepted(carriers + "export function run" + source, null)), steps, source);
+});
+
+test("storage checks the raw gate, both block grants, element type, and loan duration", () => {
+    for (const [source, code] of [
+        ["(b:Block<int32>):int32{return read(b,0);}", "UNSAFE01"],
+        ["(b:Block<int32>):uint32{return unsafe(()=>capacity(b));}", "UNSAFE02"],
+        ["(c:UnsafeCell<int32>):mut<int32,c>{return access(c);}", "UNSAFE01"],
+        ["(b:Block<int32>):int32{return unsafe(()=>take(b,0));}", "ACCESS01"],
+        ["(a:mut<Block<int32>>,b:Block<int32>):void{unsafe(()=>transfer(a,0,b,0,1));}", "ACCESS01"],
+        ["(b:mut<Block<int32>>):void{unsafe(()=>put(b,0,true));}", "CALL03"],
+        ["(b:mut<Block<int32>>):int32{const x:borrow<int32>=unsafe(()=>read(b,0));unsafe(()=>end(b,0));return x;}", "LOAN"],
+        ["(c:UnsafeCell<int32>):int32{return exclusive(c);}", "ACCESS01"],
+    ]) {
+        const result = check(carriers + "export function run" + source);
+        assert.equal(result.issue, null);
+        assert.equal(result.limit, null);
+        assert.equal(result.program, null, source);
+        assert.ok(result.diagnostics.some(d => d.code.startsWith(code)), source + JSON.stringify(result.diagnostics));
+    }
+});
+
+test("evaluate overlap, transfer, end and cell replacement before opening", () => {
+    accepted(carriers + `
+        function run():int32 {
+            let b:Block<int32>=reserve(3);
+            let a=reserve<int32>(2);
+            unsafe(()=>put(b,0,1));
+            unsafe(()=>put(b,1,2));
+            unsafe(()=>slide(b,1,0,2));
+            unsafe(()=>transfer(a,0,b,1,2));
+            unsafe(()=>free(move(b)));
+            let c=enclose(unsafe(()=>take(a,0)));
+            const old=replace(unsafe(()=>access(c)),unsafe(()=>read(a,1)));
+            unsafe(()=>end(a,1));
+            unsafe(()=>free(move(a)));
+            if(old!==1)throw new Error("order");
+            return open(move(c));
+        }
+        function check():boolean {if(run()!==2)throw new Error("value");return true;}
+        const ok=check();
+        export function answer():boolean{return ok;}
+    `, null);
+});
+
+test("a cell retains completion duties while raw insertion refuses them, also after substitution", () => {
+    const prefix = carriers + `
+        import {finish} from "lang:classes";
+        class Job { @finish done(this:owned<Job>):void{} }
+    `;
+    accepted(prefix + `
+        export function run():void{
+            const cell=enclose(new Job());
+            const job=open(move(cell));
+            move(job).done();
+        }
+    `, null);
+    for (const source of [
+        "export function run():void{const cell=enclose(new Job());}",
+        "export function run(b:mut<Block<Job>>):void{unsafe(()=>put(b,0,new Job()));}",
+        "function store<T>(b:mut<Block<T>>,v:owned<T>):void{unsafe(()=>put(b,0,move(v)));}" +
+            "export function run(b:mut<Block<Job>>):void{store<Job>(b,new Job());}",
+    ]) {
+        const result = check(prefix + source);
+        assert.equal(result.issue, null);
+        assert.equal(result.limit, null);
+        assert.equal(result.program, null, source);
+        assert.ok(result.diagnostics.some(d => d.code === "FINISH02"), source + JSON.stringify(result.diagnostics));
+    }
+});
+
 test("superseded member spellings are absent on lists", () => {
     for (const body of ["xs.add(1);", "xs.exchange(0,1);", "const size=xs.count;"]) {
         const result = check("export function run(xs:mut<int32[]>):void{" + body + "}");

@@ -1,4 +1,4 @@
-import { MachineTarget, PartToChange, ReplaceValue, SliceAction } from "../../core/operations/machine.js";
+import { MachineTarget, projection, ReplaceValue } from "../../core/operations/machine.js";
 import { boundReceiver } from "../../source/facts.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { ungroup } from "../../names/modules/resolution.js";
@@ -37,7 +37,7 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../../syntax/nodes
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { GapPart, Part } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindAbsence, kindString, kindGuard, kindTask, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
+import { kindAbsence, kindString, kindBlock, kindGuard, kindTask, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
 import { type Input, mutablePassing, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { unknownName } from "../../typing/places/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
@@ -164,6 +164,13 @@ export class DimensionSites implements Sites {
         if (!is<Index>(data)) throw new Error("Expected an indexed expression");
         const base = this.syntax.span(ungroup(this.syntax, data.receiver.of(node)));
         return new Locations(this.syntax.span(ungroup(this.syntax, data.index.of(node))), base);
+    }
+
+    typeArgument(origin: Origin, input: uint32): Locations {
+        const call = this.syntax.production(origin.node);
+        if (!is<Call>(call) || call.typeArguments === null) throw new Error("Expected written type arguments");
+        const argument = this.syntax.child(call.typeArguments.of(origin.node), input);
+        return new Locations(this.syntax.span(argument), this.syntax.span(origin.node));
     }
 
     part(origin: Origin, input: uint32): Locations {
@@ -424,14 +431,15 @@ export class BodyEvidence implements Evidence {
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
         if (is<EvaluationTarget>(target)) return 0;
-        if (is<MachineTarget>(target)) return is<SliceAction>(target.operation) ? 1 : 0;
+        if (is<MachineTarget>(target)) return projection(target) === null ? 0 : 1;
         if (is<BuiltInTarget>(target)) return target.operation.same(builtLock) || target.operation.effect.lends ? 1 : 0;
         return rowCount(this.promises(target, callee));
     }
 
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
-        if (is<MachineTarget>(target) && is<SliceAction>(target.operation)) {
-            const mode = is<PartToChange>(target.operation.action) ? mutablePassing : readPassing;
+        if (is<MachineTarget>(target)) {
+            const mode = projection(target);
+            if (mode === null) throw new Error("Expected an operation that lends");
             return new OriginPromise(0, 0, null, mode, true);
         }
         if (is<BuiltInTarget>(target)) {
@@ -553,6 +561,16 @@ export class BodyEvidence implements Evidence {
 
     errorType(): TypeId { return this.demand.errorType(); }
     delayed(type: TypeId): boolean { return produces(this.headers.types().kind(type)); }
+    excludesSuspension(type: TypeId): boolean {
+        const types = this.headers.types();
+        const held = this.contents(type);
+        for (let i: uint32 = 0; i < held.count(); i += 1) {
+            const item = held.at(i);
+            if (types.kind(item).same(kindNominal) && types.bounds.excludesSuspension(types.nominalOwner(item))) return true;
+        }
+        return false;
+    }
+
     guard(type: TypeId): boolean { return this.headers.types().kind(type).same(kindGuard); }
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
     inside(type: TypeId): TypeId | null {
@@ -561,7 +579,8 @@ export class BodyEvidence implements Evidence {
         return at === null ? null : types.argument(type, at);
     }
     element(type: TypeId): TypeId | null {
-        return grows(this.headers.types().kind(type)) ? this.inside(type) : null;
+        const kind = this.headers.types().kind(type);
+        return grows(kind) || kind.same(kindBlock) ? this.inside(type) : null;
     }
     partial(type: TypeId): boolean { return this.headers.types().kind(type).same(kindSlice); }
     armCount(type: TypeId): uint32 {

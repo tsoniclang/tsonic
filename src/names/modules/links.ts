@@ -1,3 +1,4 @@
+import { TextIndex } from "../../base/text/text-index.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -13,7 +14,7 @@ import type { SyntaxFile } from "../../syntax/events/file.js";
 import type { NameId, Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { AmbientConflict, ambientFinding, AmbientFailure, type AmbientMatch, type AmbientModule, AmbientOmission, AmbientRestriction,
-    Ambients } from "../bindings/ambient.js";
+    Ambients, SlashBinding, type SlashModule } from "../bindings/ambient.js";
 import type { Closure, ModuleTarget } from "../bindings/closure.js";
 import { Components } from "./components.js";
 import { type DeclarationId, definitionName, nameId, spelling } from "../declarations/declaration.js";
@@ -252,9 +253,13 @@ export class Links {
     // The first list that passes on a name from the source of the language.
     language: NodeId | null;
     private ambients: Ambients;
+    private slashOwners: TextIndex;
+    private slashes: List<SlashBinding>;
 
     private constructor(ambients: owned<Ambients>) {
         this.ambients = move(ambients);
+        this.slashOwners = new TextIndex(0xffff_ffff);
+        this.slashes = createList<SlashBinding>();
         this.imports = new PairIndex();
         this.exports = new PairIndex();
         this.groups = createList<Group>();
@@ -284,7 +289,36 @@ export class Links {
             const value = rowAt(links.groups, links.lists.at(slot).position).answer.value;
             if (is<Family>(value)) links.passed.insert(value.first.position, 0, slot);
         }
+        for (let i: uint32 = 0; i < rowCount(closure.slashes); i += 1) {
+            links.bindSlash(syntax, heads, rowAt(closure.slashes, i), reports);
+        }
         return move(links);
+    }
+
+    private bindSlash(this: mut<Links>, syntax: Syntax, heads: Heads, row: SlashModule, reports: mut<Reports>): void {
+        const setting = row.setting;
+        const name = setting.exported;
+        const found = this.member(syntax, heads, row.module, name);
+        const value = is<Targets>(found) ? found.value : null;
+        if (is<Family>(value)) {
+            const binding = new SlashBinding(setting, value.first);
+            this.slashOwners.intern(binding.owner);
+            appendRow(this.slashes, binding);
+            return;
+        }
+        const left = syntax.items.left(syntax.file(row.module.position).parsed.unit().key(), name);
+        if (left !== null) {
+            reports.report(Finding.unavailable(issueLINK10, setting.nameSpan, name, syntax.items.omission(left).reason));
+            return;
+        }
+        reports.report(Finding.named(issueLINK03, setting.nameSpan, name, null));
+    }
+
+    slashCount(): uint32 { return rowCount(this.slashes); }
+    slashAt(position: uint32): SlashBinding { return rowAt(this.slashes, position); }
+    slash(owner: string): SlashBinding | null {
+        const index = this.slashOwners.lookup(owner);
+        return index === null ? null : this.slashAt(index);
     }
 
     // Whether a list exports the functions of this family.

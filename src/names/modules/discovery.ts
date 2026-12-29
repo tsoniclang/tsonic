@@ -22,7 +22,7 @@ import { ModuleList } from "../../syntax/nodes/declaration.js";
 import { parseModule } from "../../syntax/declarations/declarations.js";
 import type { ParsedFile, SyntaxFile } from "../../syntax/events/file.js";
 import { compareUnits, Syntax } from "../../syntax/tree/tree.js";
-import { AmbientModule } from "../bindings/ambient.js";
+import { AmbientModule, SlashModule, type SlashSetting } from "../bindings/ambient.js";
 import type { Closure, ModuleTarget } from "../bindings/closure.js";
 import { catalogModule, defaultImports, languageModule, needsAst } from "../declarations/language.js";
 import { Outline } from "../declarations/outline.js";
@@ -46,6 +46,16 @@ export class AmbientRequest implements ImplicitlyCopyable {
         this.owner = owner;
         this.specifier = specifier;
         this.place = place;
+    }
+}
+
+export class SlashRequest implements ImplicitlyCopyable {
+    readonly address: AddressId | null;
+    readonly setting: SlashSetting;
+
+    constructor(address: AddressId | null, setting: SlashSetting) {
+        this.address = address;
+        this.setting = setting;
     }
 }
 
@@ -95,7 +105,6 @@ class LanguageModules {
 // What is reached from the roots so far. It can go on whenever the caller has added modules. A file is parsed once.
 export class Discovery {
     private roots: IdList<ModuleKey>;
-    private providers: IdList<ModuleKey>;
     private modules: IdList<ModuleKey>;
     // For each module of the catalog one more than its position in `modules`, or zero.
     private visits: Uint32Vector;
@@ -107,6 +116,9 @@ export class Discovery {
     private asked: Uint32Vector;
     private waiting: IdList<Address>;
     private ambients: List<AmbientRequest>;
+    private slashOwners: TextIndex;
+    private pending: List<SlashSetting | null>;
+    private slashes: List<SlashRequest>;
     private packages: TextIndex;
     private specifiers: TextIndex;
     private entries: PairIndex;
@@ -114,7 +126,6 @@ export class Discovery {
 
     constructor() {
         this.roots = new IdList<ModuleKey>();
-        this.providers = new IdList<ModuleKey>();
         this.modules = new IdList<ModuleKey>();
         this.visits = new Uint32Vector(0xffff_ffff);
         this.files = createList<ParsedFile>();
@@ -123,6 +134,9 @@ export class Discovery {
         this.asked = new Uint32Vector(0xffff_ffff);
         this.waiting = new IdList<Address>();
         this.ambients = createList<AmbientRequest>();
+        this.slashOwners = new TextIndex(0xffff_ffff);
+        this.pending = createList<SlashSetting | null>();
+        this.slashes = createList<SlashRequest>();
         this.packages = new TextIndex(0xffff_ffff);
         this.specifiers = new TextIndex(0xffff_ffff);
         this.entries = new PairIndex();
@@ -186,6 +200,10 @@ export class Discovery {
             const address = this.ambientAt(i).address;
             if (address !== null) needed.replace(address.position, 1);
         }
+        for (let i: uint32 = 0; i < this.slashCount(); i += 1) {
+            const address = this.slashAt(i).address;
+            if (address !== null) needed.replace(address.position, 1);
+        }
         let remaining = new IdList<Address>();
         for (let i: uint32 = 0; i < this.waiting.count(); i += 1) {
             const id = this.waiting.at(i);
@@ -196,6 +214,35 @@ export class Discovery {
 
     waitingCount(): uint32 { return this.waiting.count(); }
     waitingAt(position: uint32): AddressId { return this.waiting.at(position); }
+
+    slashCount(): uint32 { return rowCount(this.slashes); }
+    slashAt(position: uint32): SlashRequest { return rowAt(this.slashes, position); }
+
+    slash(this: mut<Discovery>, setting: SlashSetting): void {
+        this.slashOwners.intern(setting.moduleSpan.key().instance);
+        appendRow<SlashSetting | null>(this.pending, setting);
+    }
+
+    // The package becomes reachable at its first file, including one reached from a different factory.
+    private followSlash(this: mut<Discovery>, owner: string, paths: mut<ModulePaths>, reports: mut<Reports>): void {
+        const index = this.slashOwners.lookup(owner);
+        if (index === null) return;
+        const setting = exchangeRow<SlashSetting | null>(this.pending, index, null);
+        if (setting === null) return;
+        const site = setting.moduleSpan;
+        if (!reports.admitWork(chargeResolution, 1, site)) return;
+        const text = setting.specifier;
+        if (languagePath(text)) {
+            this.language.request(text);
+            appendRow(this.slashes, new SlashRequest(null, setting));
+            return;
+        }
+        const address = addressed(site.key().module, text, site, paths.ending, reports);
+        if (address === null) return;
+        const id = paths.address(address);
+        appendRow(this.slashes, new SlashRequest(id, setting));
+        this.ask(id, paths);
+    }
 
     ambientCount(): uint32 { return rowCount(this.ambients); }
     ambientAt(position: uint32): borrow<AmbientRequest, this> { return rowAt(this.ambients, position); }
@@ -225,13 +272,8 @@ export class Discovery {
         this.reach(id);
     }
 
-    provider(this: mut<Discovery>, id: ModuleId): void {
-        this.providers.append(id);
-        this.reach(id);
-    }
-
-    // A described module is read also if only another description leads to it.
-    describe(this: mut<Discovery>, id: ModuleId): void { this.reach(id); }
+    // Private driver and description roots have no public entry.
+    include(this: mut<Discovery>, id: ModuleId): void { this.reach(id); }
 
     private reach(this: mut<Discovery>, id: ModuleId): void {
         while (this.visits.count() <= id.position) this.visits.append(0);
@@ -256,6 +298,8 @@ export class Discovery {
             if (form !== null) this.reach(form);
             const file = parseModule(catalog.take(module), reports);
             if (file === null) return false;
+            this.followSlash(file.unit().key().instance, paths, reports);
+            if (reports.stopped()) return false;
             const outline: Outline | null = file.unit().form() ? new Outline(file) : null;
             const row = this.requests(file, outline, paths, reports);
             if (row === null) return false;
@@ -297,7 +341,7 @@ export class Discovery {
                 appendRow<Request>(row, null);
                 continue;
             }
-            const address = addressed(file, text, site, paths.ending, reports);
+            const address = addressed(file.unit().physicalPath(), text, site, paths.ending, reports);
             if (reports.stopped()) return null;
             if (address === null) {
                 appendRow<Request>(row, null);
@@ -330,6 +374,26 @@ export class Discovery {
         }
     }
 
+    private closeSlashes(paths: ModulePaths, ranks: Uint32Vector, closure: mut<Closure>, open: boolean, reports: mut<Reports>): void {
+        for (let i: uint32 = 0; i < this.slashCount(); i += 1) {
+            const row = this.slashAt(i);
+            const setting = row.setting;
+            const address = row.address;
+            if (address === null) {
+                const module = this.language.resolve(this.fileCount(), setting.specifier, setting.moduleSpan, reports);
+                if (module !== null) appendRow(closure.slashes, new SlashModule(setting, module));
+                continue;
+            }
+            const target = paths.destination(address);
+            if (target === null) {
+                if (open || paths.answered(address)) reports.report(paths.finding(address, setting.moduleSpan, setting.specifier));
+                continue;
+            }
+            const file = new Id<SyntaxFile>(ranks.at(this.visits.at(target.position) - 1));
+            appendRow(closure.slashes, new SlashModule(setting, file));
+        }
+    }
+
     private rootsInOrder(ranks: Uint32Vector, closure: mut<Closure>): void {
         const count = rowCount(this.files);
         // The numbers of a program follow from the order of its roots, so the order in which the caller names them does not count.
@@ -338,14 +402,8 @@ export class Discovery {
             const position = ranks.at(this.visits.at(this.roots.at(index).position) - 1);
             chosen.replace(position, 1);
         }
-        // Admission made both sets disjoint. An ordinary import of the same module shares this file.
-        for (let index: uint32 = 0; index < this.providers.count(); index += 1) {
-            const position = ranks.at(this.visits.at(this.providers.at(index).position) - 1);
-            chosen.replace(position, 2);
-        }
         for (let position: uint32 = 0; position < count; position += 1) {
             if (chosen.at(position) === 1) closure.roots.append(position);
-            if (chosen.at(position) === 2) closure.providers.append(position);
         }
     }
 
@@ -400,6 +458,7 @@ export class Discovery {
             const file = new Id<SyntaxFile>(ranks.at(this.visits.at(target.position) - 1));
             closure.ambients.add(new AmbientModule(row.owner, row.specifier, row.place, file, catalog.restricted(target)));
         }
+        this.closeSlashes(paths, ranks, closure, open, reports);
         this.rootsInOrder(ranks, closure);
         let files = ordered(this.files, order);
         this.language.append(files, closure);
@@ -450,12 +509,11 @@ function languageFile(source: owned<UnitSource>): ParsedFile {
     return move(file);
 }
 
-function addressed(file: ParsedFile, text: string, site: Span, ending: string | null, reports: mut<Reports>): Address | null {
-    const unit = file.unit();
-    const owner = unit.key().instance;
+function addressed(base: string, text: string, site: Span, ending: string | null, reports: mut<Reports>): Address | null {
+    const owner = site.key().instance;
     if (relative(text)) {
         const native = nativePath(text, ending);
-        const path = sourcePath(unit.physicalPath(), text, native);
+        const path = sourcePath(base, text, native);
         if (path !== null) return new Address(owner, path, native);
         reports.report(Finding.named(issueLINK01, site, text, null));
         return null;

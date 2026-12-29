@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const dim = "class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}";
+const dim = "class Dim<N extends comptime<uint32>> implements Copy{}";
 
 function prerequisiteModuleTests(client, check, accepted) {
     test("a forward alias and an inferred input use one declaration across modules", () => {

@@ -1,4 +1,4 @@
-import { atomicPayload } from "../inputs/atomic.js";
+import { atomicPayload, wordPayload } from "../inputs/atomic.js";
 import { definitionName } from "../../names/declarations/declaration.js";
 import { TypeParameter, TypeApplication } from "../../syntax/nodes/type-syntax.js";
 import { contractInterface } from "../../syntax/tokens/declaration-roles.js";
@@ -9,7 +9,7 @@ import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import { is, Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { type TypeBinding, type TypeBinder, typeSource } from "../../names/declarations/symbol.js";
 import { kindChar, Kind, libraryKind, scalarDomain, kindCallable, kindVoid, kindWildcard, hasEntries } from "../../types/domains/domains.js";
-import { libraryAtomic, libraryGuard, libraryTask } from "../../names/declarations/standard.js";
+import { libraryAtomic, libraryWord, libraryGuard, libraryTask } from "../../names/declarations/standard.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
 import { issueLOCK01, issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08,
     issueAST05, issueMAP01 } from "../../diagnostics/codes.js";
@@ -90,7 +90,7 @@ export class NamedTypes {
         const application = is<TypeApplication>(data);
         const head = is<TypeApplication>(data) ? data.head.of(node) : node;
         if (target.isOnce()) return this.consuming(node, head, types, reports);
-        if (target.isComptimeOperation() || target.isConstructorBound() || target.isUnsafeClaim() || target.isThreadBound() || target.isCapability()) {
+        if (target.isComptimeOperation() || target.isConstructorBound() || target.isUnsafeClaim() || target.isThreadBound() || target.isMustNotSuspend() || target.isCapability()) {
             reports.report(Finding.plain(issueCAP01, syntax.span(head), null));
             return null;
         }
@@ -136,6 +136,12 @@ export class NamedTypes {
             if (actual === null) return null;
             if (target.denotes(libraryGuard) && !this.annotations.guard(node)) {
                 reports.report(Finding.plain(issueLOCK01, syntax.span(node), null));
+                return null;
+            }
+            if (target.denotes(libraryWord) && !types.kind(actual).same(kindWildcard)
+                && !wordPayload(this.bindings, types, actual, false)) {
+                reports.report(Finding.hinted(issueRESOURCE01, syntax.span(argument), syntax.span(head),
+                    "A word requires an integer, boolean or native pointer."));
                 return null;
             }
             if (target.denotes(libraryAtomic) && !types.kind(actual).same(kindWildcard) && !atomicPayload(this.bindings, types, actual)) {

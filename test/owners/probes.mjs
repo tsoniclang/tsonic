@@ -126,8 +126,8 @@ function methodText(m) {
             + " return new Stop(null, move(failure)); }";
     }
     if (m.owner === "Reports" && m.name === "rejection") {
-        return body(m).replace("return view.rejection(lines)", "const ambients = createList<AmbientInput>();"
-            + " const places = new Places(lines, ambients); return Check.rejected(view.rejection(places))");
+        return body(m).replace("return view.rejection(lines)", "const input = new ProjectInput(false);"
+            + " const places = new Places(lines, input); return Check.rejected(view.rejection(places))");
     }
     if (m.owner === "Finding") {
         return body(m)
@@ -167,7 +167,7 @@ export async function probes() {
         ...nodeKinds.map(({ name, file }) => `import type { ${name} as Node${name} } from "@${file}";`));
     const values = new Set([
         "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
-        "issueBIND01", "Id", "IdList", "Span", "Location", "Places", "Units", "createList",
+        "issueBIND01", "Id", "IdList", "Span", "Location", "ProjectInput", "Places", "Units", "createList",
         "ConstantAnswer", "Scalar", "Pending", "NeedHeader", "NeedConstant",
     ]);
     const declarations = new Set(["client.d.mts"]);

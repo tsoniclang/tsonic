@@ -8,7 +8,7 @@ import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/cor
 import { Binary, Conditional } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Part } from "../../syntax/nodes/parts.js";
-import { kindChar, kindArray, kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
+import { kindVariable, kindChar, kindArray, kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { compareExternal, compareIdentity, comparePosition, compareText, compareTruth, type CompareSubject, type PlainSubject } from "../../types/domains/operators.js";
 import { accepts, joinAbsence } from "../../types/relations/relations.js";
 import { ClassType, ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
@@ -152,7 +152,7 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
     const domain = numeric(subject);
     const type = first.same(kindNever) ? right.type : left.type;
     const comparison = classComparison(context, type);
-    const open = types.openNumbers(type) !== null;
+    const open = subject.same(kindVariable) && types.scalars(type) !== null;
     if (first.same(kindChar) && second.same(kindChar)) return domainUInt32;
     if (comparison === null && !open && domain === null && !subject.same(kindBoolean) && !subject.same(kindString) && !subject.same(kindPosition)
         && !subject.same(kindNever)) {

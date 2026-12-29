@@ -27,7 +27,7 @@ import { InputSlot, localSlot, Slot, temporarySlot } from "../../../src/core/sto
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { createList } from "../../../src/platform/list.js";
 import { validateProgram } from "../../../src/program/assembly/validation.js";
-import { Entry, External, Overload } from "../../../src/program/rows/boundary.js";
+import { External, Overload } from "../../../src/program/rows/boundary.js";
 import type { Program, ProgramRows } from "../../../src/program/rows/program.js";
 import { ExternalRules, Failures, InputRules, OperationRule, OperationPlatform, OperationSupport, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
@@ -213,7 +213,7 @@ function failingFacts(): Facts {
     return move(f);
 }
 
-function candidate(damaged: boolean, providers: boolean): Program {
+function candidate(damaged: boolean): Program {
     let types = new Types();
     const t = new TicketTypes(types);
     let rows = heldRows(types, t, damaged);
@@ -221,26 +221,13 @@ function candidate(damaged: boolean, providers: boolean): Program {
     const code = new Verified(ticketBody(), failingFacts());
     addRun(types, t, rows, move(code));
     hook(types, rows, t, sequence, "drop");
-    if (providers) {
-        // Two private ordinary bodies that reach the same external, and a task that cannot serve as an ordinary body.
-        const root = new Id<ModuleKey>(0);
-        let functions = new Arena<Entry>();
-        hook(types, rows, t, sequence, "first");
-        hook(types, rows, t, sequence, "second");
-        functions.add(new Entry(root, "first", new Id<InstanceKey>(2), site(17)));
-        functions.add(new Entry(root, "second", new Id<InstanceKey>(3), site(17)));
-        functions.add(new Entry(root, "task", new Id<InstanceKey>(0), site(0)));
-        rows.setRuntime(move(functions));
-    }
     return ticketSites(move(types), move(rows));
 }
 
-export function providerTicket(): Program { return candidate(false, true); }
-
-export function acceptsExternalHook(): boolean { return validateProgram(candidate(true, false)); }
+export function acceptsExternalHook(): boolean { return validateProgram(candidate(true)); }
 
 export function failingTicketProgram(): Program {
-    const program = candidate(false, false);
+    const program = candidate(false);
     if (!validateProgram(program)) throw new Error("Invalid failing Ticket program");
     return move(program);
 }

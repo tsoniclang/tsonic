@@ -18,7 +18,7 @@ See the [package list](21-command.md#12-installation-with-npm) for the distribut
 and [parts 29](target-access/29-simd.md) and [30](target-access/30-memory.md)
 for CPU vectors, storage and addresses.
 
-Tsonic is a language of its own and does not have to be compatible with JavaScript. The basic types belong to the language, because every program needs them and a wrapper in a library would have to be written for each platform. For files, processes and dates, good and well-known names exist already. A third set of names would have to be learned and written, and would say the same.
+Tsonic is a language of its own and does not have to be compatible with JavaScript. The language has only what a library cannot do. Text operations, maps, shared owners, locks and patterns are classes and functions of `common:`, and any other package can offer its own. For files, processes and dates, good and well-known names exist already. A third set of names would have to be learned and written, and would say the same.
 
 For all other libraries, the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design holds.
 
@@ -44,7 +44,7 @@ gate native dependencies by the files reached. The `url` feature covers
 IDNA conversion in both providers. Node also supplies `util` and `readline`.
 The `http2` feature builds nghttp2 from the C sources in the package.
 
-A name of the language such as `Map` is provided by the language alone. A function of npm that returns a promise gives a `Task`. JSON belongs to the separate library [`@tsonic/json`](https://github.com/tsoniclang/libs/tree/main/json). It is absent from the language, `node:` and `js:`. The command has its own private reader for `tsonic.json` so that it can report the place of each error.
+A function of npm that returns a promise gives a `Task`. JSON belongs to the separate library [`@tsonic/json`](https://github.com/tsoniclang/libs/tree/main/json). It is absent from the language, `node:` and `js:`. The command has its own private reader for `tsonic.json` so that it can report the place of each error.
 
 ## 3. Ambient modules
 
@@ -178,9 +178,9 @@ initialization while retiring and prevent a second release by the hook.
 
 #### Executor operations
 
-**Executor ownership.** The contract marks a local executor operation with `owner: "executor"`. Use the ordinary runtime fact for its declaration as for [suspend](09-concurrency.md). Keep `loop.slot`, `loop.idle`, `timer.start` and `diagnostics.stack` on the calling executor. The contract decides ownership even for scalar inputs and results. Neither the name nor the calling thread establishes it.
+**Executor ownership.** A platform declaration that belongs to the calling executor states `executor: "caller"` ([part 14](14-descriptions.md#4-facts)), as an operation of any other package does. The statement decides it even for scalar inputs and results. Neither the name nor the calling thread establishes it.
 
-Only `timer.start` returns a task among these platform contracts. The common broker waits for readiness. Keep the reference flag in ordinary library state and lend its live answer through the owned third callback of [suspend](09-concurrency.md#a-completion-on-the-same-executor). Keep asynchronous composition in common. Run the synchronous `resolveHost` and `resolveService` in a `pooled` job from `common:threads`. Start a connection once. If pending, wait for write readiness and query completion, including the socket error. Readiness alone cannot establish success. A watcher uses an ordinary endpoint. Drain available watch records with `watchNext` and close with `io.close`. On an empty live source wait for read readiness and retry. Keep closure and overflow distinguishable from an empty queue. Closing must wake a pending wait.
+Among these platform operations only the start of a timer returns a task. The common broker waits for readiness. Keep the reference flag in ordinary library state and lend its live answer through the owned third callback of [suspend](09-concurrency.md#a-completion-on-the-same-executor). Keep asynchronous composition in common. Run the synchronous `resolveHost` and `resolveService` in a `pooled` job from `common:threads`. Start a connection once. If pending, wait for write readiness and query completion, including the socket error. Readiness alone cannot establish success. A watcher uses an ordinary endpoint. Drain available watch records with `watchNext` and close its endpoint. On an empty live source wait for read readiness and retry. Keep closure and overflow distinguishable from an empty queue. Closing must wake a pending wait.
 
 **Proposed use of the author tool.** Submit the selected transferable exports of the Rust supplier to the [ordinary bridge tool](details/16-bridge.md). Use the same generated declarations, rules and source as an outside author. Resolve them by [part 13](13-modules.md#4-the-file-of-a-module) and [part 14](14-descriptions.md#foreign-calls) on every consumer. No compiler or command recognizes our supplier, symbols, archive names, wire layout or service protocol. Our own tests compare the selected exports with the required contracts. The tool has no dependency on that inventory. Exclude executor work and local observations from the exported service. Keep only resources retained by the service in its typed slots. A poll number is borrowed only for a live registration. Direct Rust calls need no service table.
 

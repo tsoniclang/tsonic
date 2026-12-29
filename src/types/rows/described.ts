@@ -87,6 +87,7 @@ export class DescribedCall implements ImplicitlyCopyable {
 }
 
 export class Descriptions {
+    private shown: PairIndex;
     private classes: PairIndex;
     private classRows: List<DescribedClass>;
     private unions: PairIndex;
@@ -96,6 +97,7 @@ export class Descriptions {
     private callRows: List<DescribedCall>;
 
     constructor() {
+        this.shown = new PairIndex();
         this.classes = new PairIndex();
         this.classRows = createList<DescribedClass>();
         this.unions = new PairIndex();
@@ -103,6 +105,9 @@ export class Descriptions {
         this.calls = new PairIndex();
         this.callRows = createList<DescribedCall>();
     }
+
+    show(this: mut<Descriptions>, type: TypeId): void { this.shown.insert(type.position, 0, 1); }
+    shows(type: TypeId): boolean { return this.shown.lookup(type.position, 0) !== null; }
 
     hasClass(type: TypeId): boolean { return this.classes.lookup(type.position, 0) !== null; }
 

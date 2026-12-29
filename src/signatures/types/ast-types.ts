@@ -1,4 +1,4 @@
-// Which types lead to an AST: a class of the source of the language, and everything that has one in a field, a part or an argument.
+// Which types lead to an AST: a class of the selected public graph, and everything that has one in a field, a part or an argument.
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -47,7 +47,7 @@ export class AstTypes {
         while (pending.count() !== 0) {
             const next = pending.pop();
             const answer = this.answers.lookup(next.position, 0);
-            const own = answer === null && types.kind(next).same(kindNominal) && bindings.ofLanguage(types.nominalOwner(next));
+            const own = answer === null && types.kind(next).same(kindNominal) && bindings.belongsToGraph(types.nominalOwner(next));
             if (own || (answer !== null && answer === 1)) {
                 this.answers.insert(type.position, 0, 1);
                 return true;

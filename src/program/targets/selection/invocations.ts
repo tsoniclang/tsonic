@@ -10,7 +10,6 @@ import { Background, Advance, Await, Produce, Yield } from "../../../core/operat
 import { type DeliveryKey, ExternalKey, InstanceKey } from "../../../core/storage/key.js";
 import { type ClassLayout, type Cleanup, type InterfaceLayout, partType, type Requirement } from "../../../core/storage/layout.js";
 import type { Operation } from "../../../core/operations/operation.js";
-import { independentSlot } from "../../../source/facts.js";
 import { Dispatch, Nodes, valueType } from "./dispatch.js";
 import { wholeSlot } from "../../../core/bodies/fillers.js";
 import { Value } from "../../../core/bodies/ways.js";
@@ -21,7 +20,6 @@ import type { Verified } from "../../../core/bodies/verified.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { kindAsyncSequence, kindCallable, kindTask, produces } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
-import type { ProviderPlan } from "./providers.js";
 import type { DemandIndex } from "../../rows/demand.js";
 import { BodyList } from "../../rows/body-list.js";
 import { Operands } from "../../rows/operands.js";
@@ -37,6 +35,13 @@ export class Reached {
     constructor(marks: owned<Uint32Vector>, nodes: Nodes) {
         this.marks = move(marks);
         this.nodes = nodes;
+    }
+
+    any(): boolean {
+        for (let i: uint32 = 0; i < this.marks.count(); i += 1) {
+            if (this.marks.at(i) !== 0) return true;
+        }
+        return false;
     }
 
     // Whether the body can come there, by the number of `BodyList`.
@@ -88,7 +93,7 @@ export class Invocations {
 
     private executor: Uint32Vector;
 
-    constructor(program: Program, scope: CallScope, selected: DemandIndex | null, providers: ProviderPlan | null, walks: Walks | null) {
+    constructor(program: Program, scope: CallScope, selected: DemandIndex | null, walks: Walks | null) {
         const nodes = scope.dispatch.nodes;
         const bodies: borrow<BodyList> = scope.bodies;
         this.nodes = nodes;
@@ -100,15 +105,6 @@ export class Invocations {
         this.unknowns(program, scope.outside);
         this.build(program, bodies, selected, walks);
         this.externals(program, new CallContents(program, scope.parts), selected, scope.callerDemand);
-        if (providers !== null) {
-            for (let i: uint32 = 0; i < providers.count(); i += 1) {
-                const use = providers.at(i);
-                const body = use.site.body;
-                const adapter = use.adapter;
-                if (adapter !== null) this.graph.connect(bodies.instance(use.source), nodes.external(adapter));
-                else if (body !== null) this.graph.connect(bodies.instance(use.source), body);
-            }
-        }
     }
 
     // Unknown foreign work is not by itself a request for an executor ABI.
@@ -323,9 +319,6 @@ export class Invocations {
             if (is<MachineTarget>(target)) {
                 const clone = cloneOf(target.operation);
                 if (clone !== null) this.graph.connect(clone.position, body);
-            } else if (target.operation.effect.calls) {
-                const last = rows.taken(rows.at(call.inputs, call.inputs.count - 1));
-                this.value(valueType(program, rows, last), body);
             }
         }
     }
@@ -343,22 +336,19 @@ export class Invocations {
             const node = this.nodes.external(id);
             const external = program.external(id);
             const driver = program.driverRoots;
-            if (external.rules.effects.needsExecutor || (driver.suspend !== null && driver.suspend.same(id))
-                || (driver.uncaught !== null && driver.uncaught.same(id))) this.executor.replace(node, 1);
+            if (external.rules.effects.needsExecutor || (driver.uncaught !== null && driver.uncaught.same(id))) this.executor.replace(node, 1);
             const signature = external.signature;
-            const factory = independentSlot(external.rules.effects.runtime ?? "");
             if (contents.starts(signature.result)) this.starts.replace(node, 1);
             for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
                 const input = program.input(program.at(signature.inputs, position));
                 // A new context satisfies the call edge. Rejected jobs can still end in the caller.
                 if (input.content.owned()) this.graph.connect(this.nodes.release(input.type), node);
-                if (callerDemand && external.rules.input(position).executor !== null) continue;
-                // Both the synchronous factory and a checked single transfer call the supplied
-                // function or discard it. The value and release nodes include unknown suppliers.
-                const transfer = external.rules.input(position).calls.foreign && input.content.owned()
-                    && program.types.kind(input.type).same(kindCallable);
-                if ((factory && position === 0) || transfer) this.value(input.type, node);
-                else if (contents.calls(input.type)) {
+                const rule = external.rules.input(position);
+                if (callerDemand && rule.executor !== null) continue;
+                const immediate = rule.calls.stated && !rule.calls.later && !rule.retained;
+                if ((immediate || rule.calls.foreign) && input.content.owned() && program.types.kind(input.type).same(kindCallable)) {
+                    this.value(input.type, node);
+                } else if (contents.calls(input.type)) {
                     if (program.types.kind(input.type).same(kindCallable)) this.value(input.type, node);
                     this.unknown.replace(node, 1);
                 }

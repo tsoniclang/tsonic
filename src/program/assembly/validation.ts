@@ -1,5 +1,5 @@
-import { Code8, Code16, ErrorAction, FromCode, Len, ListAction, machineFails, MachineTarget, NativeError, PartToChange, Pop,
-    Remove, ReplaceValue, ScalarUnit, SliceAction, Swap, validMachineShape } from "../../core/operations/machine.js";
+import { validAtomicCall, validCollection } from "./machine.js";
+import { Atomic, Allocate, Capacity, Enclose, Exclusive, Free, Interior, Open, projection, Put, Read, Storage as BlockOperation, Take, Transfer, Code8, Code16, ErrorAction, FromCode, ListAction, machineFails, MachineTarget, NativeError, ReplaceValue, ScalarUnit, SliceAction, validMachineShape } from "../../core/operations/machine.js";
 import { validDriverIds } from "../rows/driver.js";
 import { zeroBits } from "../../types/domains/value.js";
 import { contractConversion } from "../../types/relations/relations.js";
@@ -11,8 +11,7 @@ import { ClosureBuild, Widen } from "../../core/operations/build.js";
 import { suspends } from "../../core/bodies/walk.js";
 import { Choose, Protect, Start, Yield } from "../../core/operations/control.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import { hasElements, kindList, kindSlice, kindChar, kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindError, kindGuard, kindNever, kindSequence,
-    kindNominal, kindString, kindTask, kindUInt8, kindUInt16, kindUInt32, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
+import { kindChar, kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindError, kindGuard, kindNever, kindSequence, kindNominal, kindString, kindTask, kindUInt8, kindUInt16, kindUInt32, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { zeroOf } from "../../evaluate/state/constants.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { ConditionFacts } from "../../verify/places/conditions.js";
@@ -32,7 +31,7 @@ import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey } fr
 import { type InterfaceLayout, NoEnd, Storage } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
-import { ownedPassing, sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
+import { mutablePassing, ownedPassing, readPassing, sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
 import { type ClosedOperations, validateBody, validateDuties } from "../../verify/checks/coverage.js";
 import type { Program, ProgramRows } from "../rows/program.js";
 
@@ -200,32 +199,33 @@ export function matchesConversion(program: Program, code: Verified, id: Operatio
     return sameTypeId(row.payload, sole ? payload : null);
 }
 
-function validCollection(program: Program, body: Body, op: Call, target: MachineTarget): boolean {
-    const action = target.operation;
-    const type = target.type;
-    const kind = program.types.kind(type);
-    if (!hasElements(kind)) return false;
-    const input = body.taken(body.at(op.inputs, 0));
-    if (!is<Id<Slot>>(input) || !body.slot(input).type.same(type)) return false;
-    const receiver = body.slot(input).content;
-    const result = op.result;
-    const element = program.types.argument(type, 0);
-    if (is<SliceAction>(action)) {
-        if (result === null) return false;
-        const slot = body.slot(result);
-        if (!program.types.kind(slot.type).same(kindSlice) || !program.types.argument(slot.type, 0).same(element)) return false;
-        const edit = is<PartToChange>(action.action);
-        return !slot.content.owned() && slot.content.mutable() === edit && (!edit || receiver.mutable());
+function validCarrier(program: Program, body: Body, op: Call, target: MachineTarget): boolean {
+    const operation = target.operation;
+    if (!is<BlockOperation | Interior>(operation)) return false;
+    const storage = is<BlockOperation>(operation) ? operation.action : null;
+    const cell = is<Interior>(operation) ? operation.action : null;
+    const element = program.types.argument(target.type, 0);
+    const making = is<Allocate>(storage) || is<Enclose>(cell);
+    for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
+        const input = body.taken(body.at(op.inputs, i));
+        const carrier = (i === 0 && !making) || (i === 2 && is<Transfer>(storage));
+        const value = (i === 0 && is<Enclose>(cell)) || (i === 2 && is<Put>(storage));
+        const consumes = !carrier || is<Free>(storage) || is<Open>(cell);
+        const changes = storage !== null ? !is<Read | Capacity>(storage) : is<Exclusive>(cell);
+        const mode = consumes ? ownedPassing : changes ? mutablePassing : readPassing;
+        if (is<Id<Slot>>(input) ? !body.slot(input).content.same(mode) : !mode.owned()) return false;
+        const type = is<Id<Slot>>(input) ? body.slot(input).type : storedType(program.value(input));
+        if (type === null) {
+            if (!value) return false;
+        } else if (carrier ? !type.same(target.type) : value ? !type.same(element) : !program.types.kind(type).same(kindUInt32)) return false;
     }
-    if (!is<ListAction>(action)) return false;
-    const step = action.action;
-    if (is<Len>(step)) return result !== null && program.types.kind(body.slot(result).type).same(kindUInt32);
-    if (!receiver.mutable()) return false;
-    if (is<Swap>(step)) return result === null;
-    if (!kind.same(kindList)) return false;
-    if (is<Pop>(step)) return result !== null;
-    if (is<Remove>(step)) return result !== null && body.slot(result).type.same(element);
-    return result === null;
+    const result = op.result;
+    const loan = projection(target);
+    if (!making && loan === null && !is<Capacity | Take>(storage) && !is<Open>(cell)) return result === null;
+    if (result === null || !body.slot(result).content.same(loan ?? ownedPassing)) return false;
+    const type = body.slot(result).type;
+    if (is<Capacity>(storage)) return program.types.kind(type).same(kindUInt32);
+    return type.same(making ? target.type : element);
 }
 
 function validMachineCall(program: Program, body: Body, op: Call, target: MachineTarget): boolean {
@@ -234,7 +234,9 @@ function validMachineCall(program: Program, body: Body, op: Call, target: Machin
     if (type.position >= types.count() || types.open(type) || types.patterned(type)) return false;
     if (!validMachineShape(target, types.carrier(type), op.inputs.count)) return false;
     const action = target.operation;
+    if (is<Atomic>(action)) return validAtomicCall(program, body, op, target, action);
     if (is<ListAction | SliceAction>(action)) return validCollection(program, body, op, target);
+    if (is<BlockOperation | Interior>(action)) return validCarrier(program, body, op, target);
     if (is<ReplaceValue>(action)) {
         const destination = body.taken(body.at(op.inputs, 0));
         const slot = op.result;
@@ -445,8 +447,19 @@ function validOwners(closed: ClosedConditions, signature: CallSignature, consumi
     return validateDuties(code, duties, closed, narrow);
 }
 
+function validDriver(program: Program): boolean {
+    if (!validDriverIds(program.driverRoots, program.instances(), program.externals(), program.types.count())) return false;
+    const executor = program.driverRoots.executor;
+    if (executor !== null) {
+        if (program.types.open(executor) || program.types.at(executor).patterned || !program.types.kind(executor).same(kindNominal)) return false;
+        const form = program.classForm(executor);
+        if (form === null || form.external === null) return false;
+    }
+    return true;
+}
+
 export function validateProgram(program: Program): boolean {
-    if (!validDriverIds(program.driverRoots, program.instances(), program.externals())) return false;
+    if (!validDriver(program)) return false;
     const rows: borrow<ProgramRows> = program.rows;
     if (!validValueGraph(rows) || !validDeclarations(program)) return false;
     for (let i: uint32 = 0; i < program.values(); i += 1) {

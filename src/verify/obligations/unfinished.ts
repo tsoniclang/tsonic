@@ -40,7 +40,7 @@ export function delivered(records: mut<Records>, body: Body, item: SlotId, opera
     if (definition !== null) records.blame(Misuse.plain(issueFINISH02, site, definition));
 }
 
-// Nobody can finish an element of a list. `type` is the type of the array or of the list that gets something.
+// Insertion into a list, map or raw block cannot discharge an element duty.
 export function listed(records: mut<Records>, type: TypeId, operation: OperationId): void {
     if (records.evidence.element(type) === null) return;
     const definition = records.evidence.obliged(type);

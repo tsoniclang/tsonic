@@ -180,7 +180,7 @@ export function received(f: owned<() => int32>): () => int32 { return move(f); }
     export function direct(): Bad { return new Bad(); }
     export function view(b: Bad): borrow<Bad, b> { return b; }
     export function run(): int32 { return 1; }
-    ` });
+    ` }, ["entry.ts"], {}, {}, 1000, false, true);
         const all = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
         const entries = [...api.programEntries(program)].map(row => row.name);
         const reached = name => api.reachOf(program, entries.indexOf(name));

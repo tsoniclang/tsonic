@@ -5,7 +5,7 @@ import { Route } from "../source/catalog.js";
 import type { AnalysisLimits, EvaluationLimits, SourceLimits } from "../source/limits.js";
 import type { ItemForm } from "../source/items.js";
 import type { Statement } from "../source/facts.js";
-import { type ModuleKey, SourcePaths } from "../source/project.js";
+import { type DriverInput, type ModuleKey, SourcePaths } from "../source/project.js";
 
 // What the caller wrote. Nothing here has been checked.
 
@@ -211,7 +211,7 @@ export class ProjectInput {
     limits: InputLimits;
     inputs: List<SourceInput>;
     roots: List<ModuleKey>;
-    providers: List<ModuleKey>;
+    drivers: List<DriverInput>;
     mappings: List<Route>;
     restrictions: List<ModuleKey>;
     refusals: List<Refusal>;
@@ -234,7 +234,7 @@ export class ProjectInput {
         this.limits = new InputLimits();
         this.inputs = createList<SourceInput>();
         this.roots = createList<ModuleKey>();
-        this.providers = createList<ModuleKey>();
+        this.drivers = createList<DriverInput>();
         this.mappings = createList<Route>();
         this.restrictions = createList<ModuleKey>();
         this.refusals = createList<Refusal>();
@@ -282,10 +282,10 @@ export class ProjectInput {
         appendRow(this.roots, key);
     }
 
-    provider(this: mut<ProjectInput>, key: ModuleKey): void {
-        this.fixed("root");
-        this.source("root");
-        appendRow(this.providers, key);
+    driver(this: mut<ProjectInput>, input: DriverInput): void {
+        this.fixed("driver");
+        this.source("driver");
+        appendRow(this.drivers, input);
     }
 
     limit(this: mut<ProjectInput>): mut<InputLimits, this> {

@@ -4,7 +4,7 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { type Kind, kindApplication, kindArray, kindAtomic, kindMutex, kindNominal, kindSelf,
+import { type Kind, kindUnsafeCell, kindApplication, kindArray, kindAtomic, kindWord, kindMutex, kindNominal, kindSelf,
     kindShared, kindRecord, kindUnion, kindVariable, grows, insideAt, fallibleEnd } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { implicitCopy, offersCopy } from "../../types/relations/relations.js";
@@ -190,13 +190,13 @@ class Search {
 function ownedAt(types: Types, type: TypeId): uint32 | null {
     const kind = types.kind(type);
     if (kind.same(kindArray)) return types.emptyExtent(types.extent(type)) ? null : insideAt(kind);
-    if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic)) return 0;
+    if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || kind.same(kindWord) || kind.same(kindUnsafeCell)) return 0;
     return grows(kind) ? insideAt(kind) : null;
 }
 
 function plain(kind: Kind): boolean {
     return !kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindRecord) && !kind.same(kindArray) && !grows(kind) && !kind.same(kindVariable) && !kind.same(kindShared)
-        && !kind.same(kindMutex) && !kind.same(kindAtomic) && !fallibleEnd(kind) && !undecided(kind);
+        && !kind.same(kindMutex) && !kind.same(kindAtomic) && !kind.same(kindWord) && !kind.same(kindUnsafeCell) && !fallibleEnd(kind) && !undecided(kind);
 }
 
 // The answers for the types that were asked.

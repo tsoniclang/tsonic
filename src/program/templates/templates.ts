@@ -145,7 +145,7 @@ export class Proof {
                 : work.operands.at(input).origin.lower(headers, group, sources.at(id).rows(), this.shared.constants, reports);
             if (reports.stopped()) return false;
             if (bodies !== null && open && input === null) {
-                work.operands.collect(headers, group, id, sources.at(id).rows());
+                work.operands.collect(headers, group, id, sources.at(id).rows(), false);
                 work.operands.made(headers, group, id, sources.at(id).rows());
             }
             const varied = open && bodies !== null && varies(headers.types(), bodies, this.shared.constants, first);

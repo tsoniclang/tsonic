@@ -79,7 +79,7 @@ For CONST04 the reason after the sentence is the message of the error. Show an e
 | FILE01 | the package is not made for this target |
 | FILE03 | all sources together have more than 64 MiB |
 | FILE04 | the output cannot be written to its place (section 7) |
-| FILE05 | a private provider required by the installed backend cannot be resolved (section 6) |
+| FILE05 | a driver export required by the installed backend cannot be resolved (section 6) |
 | FILE06 | a selected foreign definition cannot be linked from its package (section 6) |
 
 A wrong `tsonic.json` of an installed library has the same codes, with the path of that file.
@@ -144,7 +144,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
 | `project/question` | the package's library status, open names, members and reached library folders | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
-| `project/plan` | the folders, the functions for other callers, private provider requests and the source root of each installation | resolving imports |
+| `project/plan` | the folders, the functions for other callers, private driver inputs and the source root of each installation | resolving imports |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
 | `output/messages` | the sentence for each code of the frontend | codes of the command and of targets |
@@ -245,11 +245,14 @@ If a prerequisite for the entire question is missing, `describe` calls `answer.r
 
 `Plan` records the package folder, output folder, entries with their logical modules and the source root of each installation for `output.link`. The collector gives the reader the checked `Use.source` during description. Emit from that answer. Never derive a native filename from a Tsonic module.
 
-**Driver inputs.** Give `plan.driver(slot, specifier, exported)` for
+**Driver inputs.** Give `plan.driver(wrapper, slot, specifier, exported)` for
 each selected launcher binding of the [writer interface](program/writers.md#entry-and-executor).
 The installation maps each slot to an ordinary module and exported
 declaration under the same package rules as project code. Resolve from
-the requesting instance. A replacement installation can supply all slots.
+the installed wrapper. Register each resolved identity once with
+`addDriver(project, slot, instance, module, exported)`, even when two
+slots use one file. Leave the application import map unchanged.
+A replacement installation can supply all slots.
 Do not collect an implicit list of symbols by service. Bind the application
 entry as a checked function argument to the driver wrapper at construction
 and specialize it for the application signature. No library root acquires
@@ -300,7 +303,7 @@ The package of the command is the instance `project`. One round answers every op
 - **Automatic imports.** With the first module of each package, pass a written `autoImport` array to `beginAutoImports`, then `useAmbient` for each entry with its settings span. For an omitted list send neither. The compiler resolves `lang:` internally. Refuse any package claim on that prefix.
 - **File selection.** Apply [part 13 §4](13-modules.md#4-the-file-of-a-module) to the root package and every installed library. For example, on C# select `sort.csharp.ts` and load `sort.ts` as its form if present. Check matching exports (LINK08). With only a target file, mark the module as restricted (LINK09). Resolve explicit native imports of the selected source during collection, before checking the program.
 - **Source contracts.** Supply the selected module and any shared form intact. The frontend reads [native declarations](14-descriptions.md#authored-contracts) from each and compares their checked promises. No source directive executes during collection.
-- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic package folders whose modules were reached. The target can check their native prerequisites together.
+- A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic packages whose modules were reached, each with its `folder` and its `instance`. The instance is the identity under which the project has its modules, so a reader passes it to [`referSource`](11-interface.md) and computes none. The target can check their native prerequisites together.
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows, unless collecting has findings of its own. It is the only place that reports findings in sources.
 

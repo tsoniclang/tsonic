@@ -149,6 +149,7 @@ export interface Evidence {
     conceals(type: TypeId): boolean;
     // The cleanup methods that the release runs.
     hooks(type: TypeId): IdList<InstanceKey>;
+    excludesSuspension(type: TypeId): boolean;
     guard(type: TypeId): boolean;
     // The fields of a class. Other types have none.
     fieldCount(type: TypeId): uint32;
