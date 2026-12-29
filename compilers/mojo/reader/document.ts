@@ -37,7 +37,7 @@ export class DocParameter {
     readonly bound: string;
     readonly inferred: boolean;
     readonly given: boolean;
-    // The path of a trait from this package that refines the runtime callback, or empty.
+    // The path of the synchronous invocation trait in this document, or empty.
     readonly callback: string;
     readonly path: string;
 
@@ -197,20 +197,16 @@ export class DocModule {
                 !method.raises ||
                 method.waits ||
                 method.fixed ||
-                method.inputs.len() !== 3 ||
+                method.inputs.len() !== 2 ||
                 method.result !== "" ||
                 method.inputs[0].name !== "self" ||
                 method.inputs[0].convention !== "imm" ||
                 method.parameters.len() !== 0 ||
-                !method.inputs[1].positional() ||
-                !method.inputs[2].positional()
+                !method.inputs[1].positional()
             ) {
                 continue;
             }
-            if (method.inputs[1].path !== "/tsonic_runtime/loop/Loop" || method.inputs[1].convention !== "mut") {
-                continue;
-            }
-            const token: borrow<DocInput> = method.inputs[2];
+            const token: borrow<DocInput> = method.inputs[1];
             if (token.convention === "imm" && token.path === `${local}/${token.type}`) {
                 tokens.set(key, token.type);
             }
@@ -243,7 +239,36 @@ function functionsOf(row: ObjectValue, callbacks: Set<string>): DocFunction[] {
     return move(result);
 }
 
-// Verify identity by the documented path. A different native trait named Callback is unrelated.
+// A bounded read callback has one synchronous invoke method. Its exact path
+// identifies the bound, independently of the trait name or source file.
+function invokes(trait: ObjectValue): boolean {
+    let found = false;
+    for (const method of trait.list("functions")) {
+        if (!is<ObjectValue>(method) || method.text("name") !== "invoke") {
+            continue;
+        }
+        for (const row of method.list("overloads")) {
+            if (!is<ObjectValue>(row) || found || row.truth("async") || row.truth("isStatic")) {
+                return false;
+            }
+            const inputs = row.list("args");
+            if (inputs.len() === 0 || row.list("parameters").len() !== 0) {
+                return false;
+            }
+            const receiver: borrow<Value> = inputs[0];
+            if (
+                !is<ObjectValue>(receiver) ||
+                receiver.text("name") !== "self" ||
+                receiver.text("convention") !== "imm"
+            ) {
+                return false;
+            }
+            found = true;
+        }
+    }
+    return found;
+}
+
 function traits(row: ObjectValue, folder: string, callbacks: mut<Set<string>>): void {
     const name = row.text("name");
     const path = name === "__init__" ? folder : `${folder}/${name}`;
@@ -251,10 +276,8 @@ function traits(row: ObjectValue, folder: string, callbacks: mut<Set<string>>): 
         if (!is<ObjectValue>(trait)) {
             continue;
         }
-        for (const parent of trait.list("parentTraits")) {
-            if (is<ObjectValue>(parent) && parent.text("path") === "/tsonic_runtime/callback/Callback") {
-                callbacks.insert(`${path}/${trait.text("name")}`);
-            }
+        if (invokes(trait)) {
+            callbacks.insert(`${path}/${trait.text("name")}`);
         }
     }
     for (const item of row.list("modules")) {

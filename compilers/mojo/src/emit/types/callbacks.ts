@@ -18,6 +18,11 @@ import { origin, pointerTo } from "./typing.js";
 // Local alternatives are numbered from zero by the selected rows. The last UInt32 is never a row.
 export const nativeCode: uint32 = 0xffff_ffff;
 
+// Only a synchronous read loan can keep a caller executor in the argument.
+export function borrowsExecutor(link: Link, type: TypeId, owned: boolean): boolean {
+    return !owned && link.layout.valueLooped(type);
+}
+
 // The public record and its uses take the exact signature of each dispatch method.
 export function nativeRecord(link: mut<Link>, type: TypeId, methods: IdList<Method>): void {
     const nothing = link.plain(intrinsicNoneType);

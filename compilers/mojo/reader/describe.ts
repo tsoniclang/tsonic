@@ -738,12 +738,10 @@ function boundedFunction(
     if (fresh) {
         if (
             row.parameters.len() !== 1 ||
-            row.inputs.len() !== 2 ||
+            row.inputs.len() !== 1 ||
             row.result !== "" ||
-            first.path !== "/tsonic_runtime/loop/Loop" ||
-            first.convention !== "mut" ||
-            row.inputs[1].convention !== "imm" ||
-            row.inputs[1].type !== row.parameters[0].name
+            first.convention !== "imm" ||
+            first.type !== row.parameters[0].name
         ) {
             return false;
         }
@@ -794,7 +792,7 @@ function boundedFunction(
     const overload = new Overload(text, form, [], [], false);
     let described = new DescribedFunction(home.path, row, overload, "", false);
     described.boundary = form;
-    let link = new NativeLink(described.id, home.path, "", row, new Before(fresh ? 1 : 0, fresh, ""));
+    let link = new NativeLink(described.id, home.path, "", row, new Before(0, false, ""));
     link.boundary = form;
     link.conversions.push("");
     link.conversions.push("");

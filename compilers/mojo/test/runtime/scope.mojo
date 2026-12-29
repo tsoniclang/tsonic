@@ -1,4 +1,3 @@
-from native.loop import Executor
 from native.threads import Body, Group, scope
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.task import Outcome, Transfer
@@ -29,7 +28,7 @@ struct Worker(Transfer):
 struct ScopeBody(Body):
     var finished: ArcPointer[Atomic[Int32]]
 
-    def invoke(self, executor: Executor, group: Group) raises Failure:
+    def invoke(self, group: Group) raises Failure:
         group.spawn(Worker(0, self.finished))
         try:
             group.spawn(Worker(1, self.finished))
@@ -42,17 +41,12 @@ struct ScopeBody(Body):
 
 
 def main():
-    var executor = Executor()
     var first = ArcPointer(Atomic[Int32](0))
     var body = ScopeBody(first)
     try:
-        scope(executor, body)
+        scope(body)
         abort("scope returned successfully")
     except failure:
         if failure.text != "first" or body.finished[].load() != 3:
             abort("scope selected a failure before all joins")
-    try:
-        executor.close()
-    except failure:
-        abort(failure.text)
     print("3 workers joined, first failure by registration")
