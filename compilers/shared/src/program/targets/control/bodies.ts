@@ -334,7 +334,6 @@ export class Sharing implements ImplicitlyCopyable {
     readonly storedLoan: boolean;
     constructor(
         addressRequired: boolean,
-        sharedCell: boolean,
         captured: boolean,
         changedAfterCapture: boolean,
         replacesInput: boolean,
@@ -343,7 +342,7 @@ export class Sharing implements ImplicitlyCopyable {
         this.replacesInput = replacesInput;
         this.storedLoan = storedLoan;
         this.addressRequired = addressRequired;
-        this.sharedCell = sharedCell;
+        this.sharedCell = captured && changedAfterCapture;
         this.captured = captured;
         this.changedAfterCapture = changedAfterCapture;
     }

@@ -354,11 +354,9 @@ export ${body}`,
             const program = assembly.program;
             assert.deepEqual([...api.rounds(program)], expected, body);
         };
-        const always = [true, true, false],
-            never = [false, false, false];
-        // Both written loops and yield* deliver into a binding before the offer.
-        // Neither forwards the raw request slot directly to Yield.
-        const running = [false, true, false];
+        const always = [true, true],
+            never = [false, false],
+            running = [false, true];
         check("function run(xs: owned<Sequence<int32>>): void { for (const n of move(xs)) {} }", always);
         check(
             "function run(): void { const box = new Holder(items()); const { items: xs } = move(box); for (const n of move(xs)) {} }",

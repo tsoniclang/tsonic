@@ -10,16 +10,13 @@ import { Call } from "../../../core/operations/call.js";
 import { Fillers } from "../../../core/bodies/fillers.js";
 import { ExternalKey } from "../../../core/storage/key.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
-import { Edge, wayCompleted } from "../../../core/bodies/edge.js";
-import { Empty, Possible, Start } from "../../../core/bodies/release.js";
 import { suspends } from "../../../core/bodies/walk.js";
-import { Advance, Await, Loop, Produce, Scope, Yield } from "../../../core/operations/control.js";
+import { Advance, Await, Loop, Produce, Yield } from "../../../core/operations/control.js";
 import type { Slot } from "../../../core/storage/slot.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { type borrow, invalidRange, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { kindSequence } from "../../../types/domains/domains.js";
 import type { BodyList } from "../../rows/body-list.js";
-import { StartChanges } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
 import { Stays } from "./stays.js";
 
@@ -92,64 +89,12 @@ function waitingRounds(code: Verified, stays: Stays, producer: boolean): Uint32V
     return move(waits);
 }
 
-// Only the paths to delivery and back to the request are elided. Work
-// on exhaustion, failure and close keeps its original checked route.
-function roundWork(code: Verified, stays: Stays): Uint32Vector {
-    const changed = new StartChanges(code);
-    let work = zeros(code.body.operationCount());
-    for (let i: uint32 = 0; i < code.startCount(); i += 1) {
-        const start = new Id<Start>(i);
-        const answer = code.answer(start);
-        if (!is<Possible>(answer)) {
-            continue;
-        }
-        if (code.route(answer.route).first === null && !changed.at(start)) {
-            continue;
-        }
-        const site = code.start(start).site;
-        if (is<Edge>(site) && site.way.same(wayCompleted)) {
-            work.replace(site.operation.position, 1);
-        }
-        if (is<Empty>(site) && site.block.position !== 0) {
-            work.replace(stays.outline.owner(site.block.position) - 1, 1);
-        }
-    }
-    return move(work);
-}
-
-// A bare request followed by a yield of the very slot it filled.
-function forwarded(code: Verified, id: OperationId, work: Uint32Vector): OperationId | null {
-    const body: borrow<Body> = code.body;
-    const loop = body.row(id).operation;
-    if (!is<Loop>(loop) || loop.body.count !== 1 || loop.step.count !== 0 || work.at(id.position) !== 0) {
-        return null;
-    }
-    const scope = body.operation(loop.body, 0);
-    const round = body.row(scope).operation;
-    if (!is<Scope>(round) || round.body.count !== 2 || work.at(scope.position) !== 0) {
-        return null;
-    }
-    const request = body.operation(round.body, 0);
-    const offer = body.operation(round.body, 1);
-    if (work.at(request.position) !== 0 || work.at(offer.position) !== 0 || !code.reached(offer)) {
-        return null;
-    }
-    const advance = body.row(request).operation;
-    const yieldItem = body.row(offer).operation;
-    if (!is<Advance>(advance) || !is<Produce>(advance.item) || !is<Yield>(yieldItem)) {
-        return null;
-    }
-    const value = yieldItem.value;
-    return is<Id<Slot>>(value) && value.same(advance.item.value) ? offer : null;
-}
-
 class Placements {
     // One more than the contained body or the unique consumer loop. Zero means neither is known for that column.
     inner: Uint32Vector;
     loops: Uint32Vector;
-    // Only eligible loops have a row. Zero is an ordinary round, one
-    // requires a running producer, and a forwarded Yield is two plus its id.
-    rounds: PairIndex;
+    // A round can run in either form or only in a running producer.
+    private rounds: PairIndex;
 
     constructor() {
         this.inner = new Uint32Vector(0xffff_ffff);
@@ -182,7 +127,6 @@ class Placements {
         producer: boolean,
     ): void {
         const waits = waitingRounds(code, stays, producer);
-        const work = producer ? roundWork(code, stays) : null;
         let seen = zeros(code.body.operationCount());
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             if (!is<Loop>(code.body.row(id).operation)) {
@@ -200,11 +144,8 @@ class Placements {
                 continue;
             }
             const demand = waits.at(id.position);
-            if (demand === 0) {
-                this.rounds.insert(start, id.position, 0);
-            } else if (demand === delivers && work !== null) {
-                const offer = forwarded(code, id, work);
-                this.rounds.insert(start, id.position, offer === null ? 1 : 2 + offer.position);
+            if (demand !== pauses) {
+                this.rounds.insert(start, id.position, demand);
             }
             const maker = makerOf(code.body, fillers, advance.source);
             if (maker === null) {
@@ -358,11 +299,6 @@ export class Frames {
     // consumer. A handle already started by requests still uses requests.
     walk(body: uint32, loop: OperationId, running: boolean): boolean {
         return this.placements.walk(this.offset(body, loop), loop, running);
-    }
-
-    relay(body: uint32, loop: OperationId): OperationId | null {
-        const round = this.placements.rounds.lookup(this.offset(body, loop), loop.position);
-        return round === null || round < 2 ? null : new Id<OperationRow>(round - 2);
     }
 
     // A running producer can call itself without placing a frame in itself.
