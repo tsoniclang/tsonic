@@ -13,7 +13,7 @@ export function say(text, times = 1) { console.log(text.repeat(times)); return t
 import { say } from "words";
 export function main(): void { say(say("a"), 3); }
 $ check
-> Checked 1 modules
+> Checked prelude + 1 modules
 = 0
 $ build
 > Wrote out/js
@@ -94,7 +94,8 @@ import { show } from "./native";
 export function twice(value: int32): void { show(value * 2); }
 -- node_modules/acme-count/src/native.ts
 import { attr, native } from "lang:attributes";
-attr(native({ fails: false, thread: "any", requires: "nothing" }));
+import { show as hostShow } from "./native.mjs";
+attr(native({ binds: hostShow, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function show(value: int32): void;
 -- node_modules/acme-count/src/native.mjs
 export function show(value) { console.log(value); }
@@ -166,7 +167,7 @@ import { one } from "one";
 import { two } from "two";
 export function main(): void { one(); two(); }
 $ check
-> Checked 3 modules
+> Checked prelude + 3 modules
 = 0
 -- src/main.ts
 import { use } from "user";
@@ -189,7 +190,8 @@ for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf
 { "name": "count", "targets": ["js"] }
 -- node_modules/acme-count/src/index.ts
 import { attr, native } from "lang:attributes";
-attr(native({ fails: false, thread: "any", requires: "nothing" }));
+import { count as hostCount } from "./index.mjs";
+attr(native({ binds: hostCount, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
 -- node_modules/acme-count/src/index.mjs
 export function count() { console.log("one"); return 1; }
@@ -199,7 +201,8 @@ export function count() { console.log("one"); return 1; }
 { "name": "count", "targets": ["js"] }
 -- node_modules/user/node_modules/acme-count/src/index.ts
 import { attr, native } from "lang:attributes";
-attr(native({ fails: false, thread: "any", requires: "nothing" }));
+import { count as hostCount } from "./index.mjs";
+attr(native({ binds: hostCount, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
 -- node_modules/user/node_modules/acme-count/src/index.mjs
 export function count() { console.log("two"); return 1; }
@@ -241,7 +244,8 @@ for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf
 { "name": "count", "targets": ["js"] }
 -- node_modules/acme-count/src/index.ts
 import { attr, native } from "lang:attributes";
-attr(native({ fails: false, thread: "any", requires: "nothing" }));
+import { count as hostCount } from "./index.mjs";
+attr(native({ binds: hostCount, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
 -- node_modules/acme-count/src/index.mjs
 export function count() { console.log("one"); return 1; }
@@ -283,7 +287,8 @@ for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf
 { "name": "count", "targets": ["js"] }
 -- node_modules/acme-count/src/index.ts
 import { attr, native } from "lang:attributes";
-attr(native({ fails: false, thread: "any", requires: "nothing" }));
+import { count as hostCount } from "./index.mjs";
+attr(native({ binds: hostCount, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
 -- node_modules/acme-count/src/index.mjs
 export function count() { console.log("one"); return 1; }
@@ -367,7 +372,8 @@ for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf
 { "name": "count", "targets": ["js"] }
 -- node_modules/acme-count/src/index.ts
 import { attr, native } from "lang:attributes";
-attr(native({ fails: false, thread: "any", requires: "nothing" }));
+import { count as hostCount } from "./index.mjs";
+attr(native({ binds: hostCount, fails: false, reenters: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
 -- node_modules/acme-count/src/index.mjs
 export function count() { console.log("one"); return 1; }

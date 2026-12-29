@@ -1,3 +1,5 @@
+import { operators } from "lang:arithmetic";
+import { comptime } from "lang:comptime";
 import { product } from "./product.ts";
 
 export class Matrix<R extends comptime<uint32>, C extends comptime<uint32>> {
