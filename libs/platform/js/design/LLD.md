@@ -114,15 +114,20 @@ invoke user code or expose the Map, an iterator or a stored reference.
 Insertion, removal and clear require the exclusive receiver. These
 properties justify Send and Sync for the index.
 
-A sequentially
-consistent operation on a shared word supplies each requested fence.
+A sequentially consistent operation on a shared word supplies each requested fence.
 
 The text boundary uses UTF-16 offsets. Interior surrogates have no scalar.
 Slicing receives checked half-open ranges. A dynamic pattern owns two
 engines, without indices for boolean tests and with indices for spans.
 Use a FIFO of at most 256 spelling and flag pairs on the literal path.
-The search takes a boundary, resets lastIndex on both exits and returns
-a flat snapshot. Execute no callback while an engine is in use.
+The checked flags i, m and s leave the boolean test without a cursor.
+A search sets lastIndex to the requested boundary and clears it in
+finally after a hit, a miss or a failure. Return a fresh flat snapshot.
+Keep both engines private. Each operation runs synchronously on one
+isolate without invoking a callback. No operation transfers an engine
+between isolates. These guarantees allow the owner to move and shared
+readers to take turns on that isolate (Send and Sync). Test a fresh
+search after each of the three exits.
 
 Read fault facts at delivery from a retained native cause or an existing
 detail. Preserve the raw code and classify it using the numeric table
