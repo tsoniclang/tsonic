@@ -34,16 +34,17 @@ export class Collection {
         last: boolean,
         reports: mut<Reports>,
     ): void {
+        const firstSlash = this.admitted.slashes;
         if (reports.stopped() || !this.admitted.admit(input, last, problems, reports)) {
             return;
         }
+        for (let position = firstSlash; position < this.admitted.slashes; position += 1) {
+            const row = rowAt(input.slashes, position);
+            const moduleSpan = new Span(row.settings, row.moduleSpan.start, row.moduleSpan.end);
+            const nameSpan = new Span(row.settings, row.nameSpan.start, row.nameSpan.end);
+            this.discovery.slash(new SlashSetting(row.specifier, row.exported, moduleSpan, nameSpan));
+        }
         if (input.settle()) {
-            for (let position: uint32 = 0; position < rowCount(input.slashes); position += 1) {
-                const row = rowAt(input.slashes, position);
-                const moduleSpan = new Span(row.settings, row.moduleSpan.start, row.moduleSpan.end);
-                const nameSpan = new Span(row.settings, row.nameSpan.start, row.nameSpan.end);
-                this.discovery.slash(new SlashSetting(row.specifier, row.exported, moduleSpan, nameSpan));
-            }
             for (let position: uint32 = 0; position < this.admitted.roots.count(); position += 1) {
                 this.discovery.begin(this.admitted.roots.at(position));
             }

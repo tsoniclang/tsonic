@@ -784,3 +784,34 @@ export function f(os: () => boolean): void { if (!os()) execute(); }`);
     open(invalid);
     assert.deepEqual(api.activeModules(invalid, true).rows[0].names, ["call"]);
 });
+
+test("later slash settings still require a new owner, valid spans and one setting per installation", () => {
+    const begin = () => {
+        const p = start('import { word } from "words:first"; export function run(): string { return word(); }');
+        api.wantedModules(p);
+        return p;
+    };
+    const set = (p, start = 1) =>
+        api.useSlash(
+            p,
+            "words",
+            "./grammar",
+            "parse",
+            "tsonic.json",
+            api.settingsSpan(start, 10),
+            api.settingsSpan(20, 25),
+        );
+    const absent = begin();
+    set(absent);
+    assert.deepEqual(refusedInput(absent), ["IN03", "slash", null]);
+    for (const reason of ["duplicate", "malformed", "late", "amended"]) {
+        const p = begin();
+        add(p, "first.ts", 'export function word(): string { return ""; }', "words");
+        api.mapModule(p, "app", "words:first", "words", "first.ts");
+        if (reason === "duplicate" || reason === "amended") set(p);
+        const late = reason === "late" || reason === "amended";
+        if (late) api.wantedModules(p);
+        set(p, reason === "malformed" ? 11 : 1);
+        assert.deepEqual(refusedInput(p), [late ? "IN10" : "IN03", "slash", null], reason);
+    }
+});
