@@ -282,7 +282,7 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     const old = frame.builder.point(access.owned() ? new ObservePhase() : new Acquire());
     const stored = frame.builder.rows.places.at(held).type;
     const previous = viewedAt(frame, target.node, held, access, stored, old);
-    const lent = deliverSlot(frame, target.node, previous, mode);
+    const lent = deliverSlot(frame, target.node, previous, mode, new Acquire());
     const operand = new StoreOperand(old, frame.builder.binding(lent));
     const input = supplied(frame, rows, action.call, lent);
     const value = widen(frame, result, result.type, target.type, input);
