@@ -6,7 +6,7 @@
 import { design } from "../../../design.js";
 import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
-import type { BindingRef, BodyStamp, Point, ScopeRef } from "../../../core/bodies/structure.js";
+import type { BindingRef, BodyStamp, Enter, Point, ScopeRef } from "../../../core/bodies/structure.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { InstanceId, ExternalId } from "../../../core/storage/key.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
@@ -269,9 +269,9 @@ export class EndSite implements ImplicitlyCopyable {
     /** [lld] Supply OrderedEnd.site. */
     readonly site: SourceSite;
     /** [lld] Supply OrderedEnd.activeFrom. */
-    readonly activeFrom: Point | null;
+    readonly activeFrom: Enter | Point | null;
 
-    constructor(site: SourceSite, activeFrom: Point | null) {
+    constructor(site: SourceSite, activeFrom: Enter | Point | null) {
         design();
     }
 }
@@ -280,20 +280,24 @@ export class EndSite implements ImplicitlyCopyable {
 export class OrderedEnd {
     /** [lld] Selected end of this live value, part or storage. */
     readonly work: End;
-    /** [lld] Named entry snapshot to test. Null is unconditional. */
+    /** [lld] Named entry snapshot to test. Null needs no guard on entries that select this end. */
     readonly condition: Guard | null;
     /** [lld] Consume this duty before its end, applying guarded changes against their snapshot. */
     readonly before: List<Change>;
     /** [lld] Original location of the end. */
     readonly site: SourceSite;
     /** [lld]
-     * Completed acquisition after which every remaining exit of this scope
-     * owes this end. Exclude acquisition failure. Null if no single completed
-     * acquisition dominates those exits. Never infer the interval from sites.
+     * Enter certifies a duty from the start of each activation of the owning
+     * scope through every exit, including failures before the first child.
+     * A Point certifies the same uninterrupted duty after that acquisition
+     * completes successfully. Its own failure is outside the interval.
+     * Null certifies no interval. Follow the individual entries even when
+     * condition is null. In particular an exit after a move can skip this end.
+     * Never infer an interval from a parameter, declaration or source site.
      * Retain the original start across replacement when both outcomes of the old end install the successor.
      * This certifies only the interval. Entry.success and Entry.onFailure still supply the residual.
      */
-    readonly activeFrom: Point | null;
+    readonly activeFrom: Enter | Point | null;
     /** [lld] This end can replace the pending error. Later ends must still run. */
     readonly fails: boolean;
 
@@ -310,6 +314,12 @@ export class OrderedEnd {
 
 /** [lld]
  * Publish each common suffix with its active interval once per scope, keeping each exit's residual transfer and payload separate.
+ * Compare the actual remaining work on success and failure, independent of
+ * step and entry numbers. Equivalent copies in different incoming contexts
+ * form one Ordered suffix when each entry preserves its own residual after
+ * the last failure. Publish activeFrom for every proved uninterrupted duty,
+ * including across gapless replacements and protected transfers. Never
+ * absorb a local installation or an intervening finalizer into that suffix.
  * Every entry selects a suffix. Execute its enabled ends once in order,
  * retaining the most recent failure until the list is exhausted. Use
  * Entry.onFailure if any end failed, otherwise Entry.success.
@@ -337,7 +347,12 @@ export class General {
 export class Region {
     /** [lld] Owning scope. */
     readonly scope: ScopeRef;
-    /** [lld] Flags initialized on each activation. */
+    /** [lld]
+     * Initialize at Sequence.enter for a lexical scope. For a scope with
+     * no Sequence initialize once on fresh routine entry. Published changes
+     * establish the required state before every guard use on re-entry,
+     * including a loop backedge. Resumption preserves the current state.
+     */
     readonly initial: List<InitialFlag>;
     /** [lld] Form of this lexical exit only. A local store has a separate entry and plan. */
     readonly form: Ordered | GeneralRef;

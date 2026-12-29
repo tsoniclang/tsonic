@@ -2,6 +2,8 @@
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import type { ActionId, RouteId, StartId } from "../../../core/bodies/release.js";
+import type { Child } from "../../../core/bodies/links.js";
+import type { Loop } from "../../../core/bodies/statements.js";
 import type { Point } from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
@@ -83,6 +85,15 @@ export class Landing implements ImplicitlyCopyable {
     constructor(route: RouteId, point: Point | null) {
         design();
     }
+}
+
+/** [lld]
+ * Enter a round after the initializer or step through the pre-test when
+ * present, otherwise through the body. Specializing a constant condition
+ * may leave no operation at its test. The child still owns entry.
+ */
+export function roundEntry(loop: Loop<Child>): Point {
+    design();
 }
 
 /** [lld]

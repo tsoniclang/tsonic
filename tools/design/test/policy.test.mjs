@@ -118,11 +118,40 @@ test("self-build platform aliases name shared folders only inside shared", () =>
     );
     const empty = table + "| platform | |\n| platform/self | |";
     assert.deepEqual(
-        dependencies(source, empty, false, true).map(f => f.rule),
+        dependencies(source, empty, false, { name: "shared" }).map(f => f.rule),
         [8],
     );
-    assert.deepEqual(dependencies(source, empty.replace("self | |", "self | platform |"), false, true), []);
+    assert.deepEqual(
+        dependencies(source, empty.replace("self | |", "self | platform |"), false, { name: "shared" }),
+        [],
+    );
     assert.deepEqual(dependencies(source, empty), []);
+});
+
+test("only the supplied writer formatter crosses the folder boundary without a grant", () => {
+    const rows = table + "| src | |\n| src/printer | |";
+    function issues(name, request, local = false, hld = rows) {
+        const files = new Map([
+            ["src/index.ts", "export class Entry {}"],
+            ["src/printer/code.ts", 'export { decimal } from "' + request + '";'],
+        ]);
+        if (local) {
+            files.set("src/platform/format.ts", "export function decimal(): void {}");
+        }
+        return dependencies(tree(files), hld, false, { name, grouped: true }).map(f => f.rule);
+    }
+    for (const name of ["js", "rust", "mojo", "csharp"]) {
+        assert.deepEqual(issues(name, "../platform/format.js"), []);
+        assert.deepEqual(issues(name, "../platform/format.js", true), [8]);
+        assert.deepEqual(issues(name, "../index.js"), [8]);
+        assert.deepEqual(issues(name, "../platform/other.js"), [8]);
+        assert.deepEqual(issues(name, "../../platform/format.js"), [8]);
+    }
+    assert.deepEqual(issues("command", "../platform/format.js"), [8]);
+    assert.deepEqual(issues("shared", "../platform/format.js"), [8]);
+    const granted = rows.replace("printer | |", "printer | src |");
+    assert.deepEqual(issues("js", "../platform/format.js", false, granted), [8]);
+    assert.deepEqual(issues("js", "../platform/format.js", true, granted), []);
 });
 
 test("the folder table has one owner across the entrance and its subjects", () => {

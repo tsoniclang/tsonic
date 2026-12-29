@@ -5,6 +5,7 @@ import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import {
     Call as Invoke,
     Element as AtIndex,
+    Field,
     type ExpressionKind,
     Member,
     Projection,
@@ -48,6 +49,7 @@ import {
     useTake,
     type Verified,
 } from "../../../core/bodies/verified.js";
+import { Unpack } from "../../../core/operations/parts.js";
 import { ClosureBuild } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
 import { Bound } from "../../../core/operations/compute.js";
@@ -62,6 +64,7 @@ import {
     Place,
     type PlaceId,
     SharedStep,
+    TargetStep,
     type Step,
 } from "../../../core/storage/place.js";
 import { InputSlot, isLocal, isResult, Slot, type SlotId, SlotUse, constantSlot } from "../../../core/storage/slot.js";
@@ -429,6 +432,58 @@ function deliveries(code: Verified, frame: Frame): List<Delivery> {
     return move(rows);
 }
 
+// A take of the result slot says nothing about whether the operand
+// copied or consumed its source. A destructive load has its own take.
+function consumesPlace(code: Verified, id: OperationId, operation: Move): boolean {
+    const source = code.body.place(operation.place);
+    const root = source.root;
+    if (!is<Id<Slot>>(root) || !code.body.slot(root).content.owned()) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < source.steps.count; i += 1) {
+        if (is<TargetStep>(code.body.step(code.body.at(source.steps, i)))) {
+            return false;
+        }
+    }
+    const uses = code.uses(id);
+    for (let i: uint32 = 0; i < uses.count; i += 1) {
+        const use = code.use(code.at(uses, i));
+        const subject = use.subject;
+        const result = use.recipient;
+        if (is<Id<Place>>(subject) && subject.same(operation.place)) {
+            return (
+                use.action.same(useTake) && use.access.owned() && is<Id<Slot>>(result) && result.same(operation.result)
+            );
+        }
+    }
+    return false;
+}
+
+// No separate load is needed for a retained binding or a slot
+// already delivered by decomposition of its owned source.
+function retainedTake(code: Verified, makers: Fillers, ref: ExpressionRef, slot: SlotId): boolean {
+    const tree = code.body.structure();
+    const expression = rowAt(tree.expressions, ref.position);
+    const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = expression.kind;
+    if (is<Read>(kind)) {
+        return is<BindingRef>(kind.root) && rowAt(tree.bindings, kind.root.position).slot.same(slot);
+    }
+    if (!is<Projection<Child>>(kind) || !is<Field>(kind.part)) {
+        return false;
+    }
+    const source = makers.only(slot);
+    const base = rowAt(tree.expressions, kind.base.expression.position);
+    if (!is<Unpack>(source) || !is<Read>(base.kind) || !is<BindingRef>(base.kind.root)) {
+        return false;
+    }
+    return (
+        code.body.slot(source.value).content.owned() &&
+        rowAt(tree.bindings, base.kind.root.position).slot.same(source.value) &&
+        kind.part.position < source.parts.count &&
+        code.body.at(source.parts, kind.part.position).same(slot)
+    );
+}
+
 function modeOf(program: Program, code: Verified, points: PointUses, makers: Fillers, child: Child): Access | null {
     const tree = code.body.structure();
     const ref = child.expression;
@@ -447,24 +502,6 @@ function modeOf(program: Program, code: Verified, points: PointUses, makers: Fil
         return new SelectOnly();
     }
     const expression = rowAt(tree.expressions, ref.position);
-    const ids = points.takes(ref);
-    if (ids.count() !== 0) {
-        const use = code.use(ids.at(0));
-        const subject = use.subject;
-        if (is<Id<Slot>>(subject)) {
-            const maker = makers.only(subject);
-            if (is<Copy>(maker)) {
-                return new CopyValue();
-            }
-            if (is<Move>(maker)) {
-                return new MoveValue();
-            }
-        }
-        return access(code, use, program, expression.type);
-    }
-    if (!child.mode.owned()) {
-        return new Lend();
-    }
     const at = points.observed(ref);
     const kind: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = expression.kind;
     const load = is<Read>(kind) || is<Projection<Child>>(kind);
@@ -477,18 +514,38 @@ function modeOf(program: Program, code: Verified, points: PointUses, makers: Fil
             }
             const point = new Point(ref, index);
             for (let i: uint32 = 0; i < points.count(point); i += 1) {
-                const op = code.body.row(points.operation(point, i)).operation;
+                const id = points.operation(point, i);
+                const op = code.body.row(id).operation;
                 if (is<Copy>(op)) {
                     return new CopyValue();
                 }
                 if (is<Move>(op)) {
-                    return new MoveValue();
+                    return consumesPlace(code, id, op) ? new MoveValue() : null;
                 }
                 if (is<Borrow>(op)) {
                     return new Lend();
                 }
             }
         }
+    }
+    const ids = points.takes(ref);
+    if (ids.count() !== 0) {
+        const use = code.use(ids.at(0));
+        const subject = use.subject;
+        if (is<Id<Slot>>(subject)) {
+            const maker = makers.only(subject);
+            if (is<Copy>(maker)) {
+                return new CopyValue();
+            }
+        }
+        const action = access(code, use, program, expression.type);
+        if (load && is<MoveValue>(action) && (!is<Id<Slot>>(subject) || !retainedTake(code, makers, ref, subject))) {
+            return null;
+        }
+        return action;
+    }
+    if (!child.mode.owned()) {
+        return new Lend();
     }
     if (program.implicit(expression.type)) {
         return new CopyValue();
