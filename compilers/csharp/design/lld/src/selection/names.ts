@@ -23,6 +23,7 @@ export class Supplier {
     instance: boolean;
     exclusive: boolean;
     raw: boolean;
+    requiresUnsafe: boolean;
     serialCallbacks: boolean;
     owner: string;
     omitted: uint32;
