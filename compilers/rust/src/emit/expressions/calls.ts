@@ -1,3 +1,4 @@
+import { bound } from "../operations/list.js";
 import type { Selection } from "@program/targets/control/select";
 import { proceed } from "../statements/exits.js";
 import type { ExpressionKind } from "@core/bodies/expressions";
@@ -276,6 +277,12 @@ export function rawCall(
 ): ExpressionId | null {
     let values = new IdList<Expression>();
     const target = prepareCall(frame, page, call, values);
+    const bounds = call.bounds;
+    if (bounds !== null) {
+        const event = eventAt(page.body, bounds);
+        bound(frame, page, event, values.at(0));
+        proceed(frame, page, bounds);
+    }
     handoff(frame, page, call, values);
     const value = invoke(frame, page, call, target, values);
     if (value === null || future) {

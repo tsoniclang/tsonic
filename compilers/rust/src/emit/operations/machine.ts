@@ -91,5 +91,8 @@ export function machineCall(
     if (native === null || (native.premise !== null && !call.target.acknowledged)) {
         return null;
     }
+    if (native.premise !== null) {
+        frame.tree.moduleBoundary = true;
+    }
     return frame.expression(native);
 }

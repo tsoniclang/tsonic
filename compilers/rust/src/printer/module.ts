@@ -257,7 +257,7 @@ function start(out: mut<Writer>, item: Start): void {
 }
 
 export function requiresBoundary(tree: Tree): boolean {
-    if (tree.childBoundary) {
+    if (tree.moduleBoundary) {
         return true;
     }
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {

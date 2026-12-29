@@ -218,7 +218,7 @@ export function loopTest(frame: mut<Frame>, page: Source, loop: Loop<Use>, label
         throw new Error("Missing selected loop departure");
     }
     const event = eventAt(page.body, at);
-    if (!event.reachable || excludesMiss(frame, page, use)) {
+    if (!event.reachable || excludesMiss(frame, page, use.decision)) {
         frame.statement(new Evaluate(value));
         if (decision !== null) {
             proceed(frame, page, decision);

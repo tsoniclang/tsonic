@@ -7,7 +7,16 @@ import { returningReceiver, written } from "../frame/events.js";
 import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
 import { type borrow } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
-import { Sequence, ReturnValue, Evaluate, type StatementKind } from "@core/bodies/statements";
+import {
+    Sequence,
+    ReturnValue,
+    ThrowValue,
+    BreakLoop,
+    ContinueLoop,
+    CloseBody,
+    Evaluate,
+    type StatementKind,
+} from "@core/bodies/statements";
 import { type ScopeRef, type StatementRef } from "@core/bodies/structure";
 import { type ExpressionKind, Call, Read, Literal } from "@core/bodies/expressions";
 import { type Invocation } from "@program/targets/control/bodies";
@@ -30,14 +39,14 @@ import { UnitChain } from "../../tree/statement.js";
 import { rawCall } from "../expressions/calls.js";
 import { location } from "../expressions/places.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { type List, appendRow } from "@platform/list";
+import { appendRow } from "@platform/list";
 import { FinalizerRoute } from "../frame/frame.js";
 import type { ExpressionId } from "../frame/frame.js";
 import type { CleanupInput } from "../cleanup/entries.js";
 import type { Source } from "../frame/source.js";
 import { is, Error, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
-import { Point, Install, samePoint } from "@core/bodies/structure";
+import { Point, samePoint } from "@core/bodies/structure";
 import { ConstructorBody, SequenceBody, AsyncSequence, Task } from "@program/targets/control/bodies";
 import {
     BreakTo,
@@ -236,8 +245,10 @@ export function lastEnd(page: Source, scope: ScopeRef, first: EntryKey, closing:
 }
 
 export function inlineInput(frame: Frame, page: Source, use: Use): boolean {
+    const conversion = use.convert;
     if (
         use.save !== null ||
+        (conversion !== null && !continues(frame, page, eventAt(page.body, conversion))) ||
         !continues(frame, page, eventAt(page.body, use.observe)) ||
         !continues(frame, page, eventAt(page.body, use.handoff))
     ) {
@@ -333,6 +344,7 @@ export function writeChain(frame: mut<Frame>, page: Source, node: Sequence, firs
         calls.append(result);
         const invoke = eventAt(page.body, call.invoke);
         const answers = outcomesAt(page.body, invoke, frame.context);
+        written(frame, page, invoke, signalCompleted, answers.completed);
         written(frame, page, invoke, signalFailed, answers.failed);
     }
     const region = rowAt(page.cleanup.regions, node.scope.position);
@@ -403,54 +415,68 @@ function returnsCall(frame: Frame, page: Source, id: StatementRef): boolean {
 }
 
 export function leave(frame: mut<Frame>, page: Source, id: StatementRef, value: ExpressionId | null): void {
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
     let install: Point | null = null;
-    const events: borrow<List<Event>> = page.body.statement(id).events;
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        if (!event.reachable) {
-            continue;
+    let at: Point;
+    if (is<ReturnValue<Use>>(node)) {
+        install = node.install;
+        at = node.leave;
+    } else if (is<ThrowValue<Use>>(node)) {
+        at = node.leave;
+    } else if (is<BreakLoop>(node)) {
+        at = node.leave;
+    } else if (is<ContinueLoop>(node)) {
+        at = node.leave;
+    } else if (is<CloseBody>(node)) {
+        at = node.leave;
+    } else {
+        throw new Error("Missing Rust departure");
+    }
+    const event = eventAt(page.body, at);
+    if (!event.reachable) {
+        if (value !== null) {
+            frame.statement(new EvaluateValue(value));
         }
-        if (is<Install>(event.phase)) {
-            install = event.point;
-        }
-        const answers = outcomesAt(page.body, event, frame.context);
-        const exit: borrow<Outcome | null> = answers.left;
-        if (!is<Path>(exit)) {
-            written(frame, page, event, signalLeft, exit);
-            continue;
-        }
-        if (install !== null && !continues(frame, page, eventAt(page.body, install))) {
-            const payload = exit.transfer.pending.payload;
-            if (value !== null && payload !== null && !returningReceiver(page.body, exit.transfer.pending)) {
-                const name = frame.name(payload);
-                frame.statement(new Hold(name, value));
-                proceed(frame, page, install);
-                if (splitSignal(frame, page, event, signalLeft, null)) {
-                    return;
-                }
-                written(frame, page, event, signalLeft, exit);
-                enterCleanup(frame, page, exit.transfer, null);
-                finishInterval(frame, page, exit.transfer, null);
-                return;
-            }
-            proceed(frame, page, install);
-        }
-        if (splitSignal(frame, page, event, signalLeft, value)) {
-            return;
-        }
-        written(frame, page, event, signalLeft, exit);
-        if (value !== null && directFinish(page, exit.transfer) && returnsCall(frame, page, id)) {
-            let result = new Return(value, false, false);
-            result.direct = true;
-            frame.statement(result);
-            return;
-        }
-        depart(frame, page, exit.transfer, value, null);
         return;
     }
-    if (value !== null) {
-        frame.statement(new EvaluateValue(value));
+    const answers = outcomesAt(page.body, event, frame.context);
+    const exit: borrow<Outcome | null> = answers.left;
+    if (!is<Path>(exit)) {
+        written(frame, page, event, signalLeft, exit);
+        if (value !== null) {
+            frame.statement(new EvaluateValue(value));
+        }
+        return;
     }
+    if (install !== null && continues(frame, page, eventAt(page.body, install))) {
+        proceed(frame, page, install);
+    } else if (install !== null) {
+        const payload = exit.transfer.pending.payload;
+        if (value !== null && payload !== null && !returningReceiver(page.body, exit.transfer.pending)) {
+            const name = frame.name(payload);
+            frame.statement(new Hold(name, value));
+            proceed(frame, page, install);
+            if (splitSignal(frame, page, event, signalLeft, null)) {
+                return;
+            }
+            written(frame, page, event, signalLeft, exit);
+            enterCleanup(frame, page, exit.transfer, null);
+            finishInterval(frame, page, exit.transfer, null);
+            return;
+        }
+        proceed(frame, page, install);
+    }
+    if (splitSignal(frame, page, event, signalLeft, value)) {
+        return;
+    }
+    written(frame, page, event, signalLeft, exit);
+    if (value !== null && directFinish(page, exit.transfer) && returnsCall(frame, page, id)) {
+        let result = new Return(value, false, false);
+        result.direct = true;
+        frame.statement(result);
+        return;
+    }
+    depart(frame, page, exit.transfer, value, null);
 }
 
 export function splitSignal(
@@ -579,8 +605,7 @@ export function completes(frame: Frame, page: Source, id: StatementRef): boolean
     return is<ContinueHere>(normal) || (is<Path>(normal) && is<Point>(normal.transfer.arrival));
 }
 
-export function excludesMiss(frame: Frame, page: Source, use: Use): boolean {
-    const at = use.decision;
+export function excludesMiss(frame: Frame, page: Source, at: Point | null): boolean {
     if (at === null) {
         return false;
     }

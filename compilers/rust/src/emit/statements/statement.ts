@@ -1,4 +1,4 @@
-import { testEdges, written, writtenExit } from "../frame/events.js";
+import { testEdges, written, writtenExit, writtenReturn } from "../frame/events.js";
 import { signalCompleted, signalLeft, signalFailed } from "@program/targets/control/bodies";
 import { nullable } from "../../layout/union.js";
 import { samePoint } from "@core/bodies/structure";
@@ -427,7 +427,9 @@ function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Br
     const afterYes = frame.assembled;
     frame.assembled = incoming;
     const no =
-        node.no === null && excludesMiss(frame, page, node.test) ? excludedBlock(frame) : block(frame, page, node.no);
+        node.no === null && excludesMiss(frame, page, node.test.decision)
+            ? excludedBlock(frame)
+            : block(frame, page, node.no);
     if (node.no !== null && !completes(frame, page, node.no)) {
         frame.assembled = afterYes;
     }
@@ -485,8 +487,13 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
     const last = rowCount(node.arms) === 0 ? null : rowCount(node.arms) - 1;
     let excluded = false;
     if (miss === null && last !== null) {
-        const keys: borrow<List<Use>> = rowAt(node.arms, last).keys;
-        excluded = rowCount(keys) !== 0 && excludesMiss(frame, page, rowAt(keys, rowCount(keys) - 1));
+        const arm = rowAt(node.arms, last);
+        const count = rowCount(arm.keys);
+        const at = arm.decision;
+        excluded =
+            at !== null
+                ? excludesMiss(frame, page, at)
+                : count !== 0 && excludesMiss(frame, page, rowAt(arm.keys, count - 1).decision);
     }
     const other = excluded ? excludedBlock(frame) : block(frame, page, miss);
     const type = page.body.expression(node.subject.expression).type;
@@ -553,7 +560,7 @@ function writeTraversal(
     frame.statement(new Repeat(id.position, body, none, scan, head));
     close(frame, page, node);
     point(frame, page, node.onBreak);
-    writtenExit(frame, page, page.body.statement(id).events);
+    writtenExit(frame, page, node.exhausted);
 }
 
 function writeProtected(frame: mut<Frame>, page: Source, id: StatementRef, node: Protected): void {
@@ -713,30 +720,29 @@ function throughFinalizer(
     ) {
         return null;
     }
-    for (let i: uint32 = 0; i < rowCount(statement.events); i += 1) {
-        const event = rowAt(statement.events, i);
-        if (!event.reachable) {
-            continue;
+    const install = node.install;
+    if (install !== null && !continues(frame, page, eventAt(page.body, install))) {
+        return null;
+    }
+    const event = eventAt(page.body, node.leave);
+    if (!event.reachable || !continues(frame, page, event)) {
+        return null;
+    }
+    const left: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
+    if (is<Path>(left)) {
+        const exit: borrow<Departure> = left.transfer;
+        const arrival = exit.arrival;
+        if (
+            is<ReturnResult>(exit.pending.reason) &&
+            is<FinalizeAt>(arrival) &&
+            arrival.body.position === finalizer.position &&
+            rowCount(exit.continuation) === 1 &&
+            is<Finish>(rowAt(exit.continuation, 0)) &&
+            unchanged(page, exit)
+        ) {
+            return new FinalizedReturn(site, arrival);
         }
-        if (!continues(frame, page, event)) {
-            return null;
-        }
-        const left: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
-        if (is<Path>(left)) {
-            const exit: borrow<Departure> = left.transfer;
-            const arrival = exit.arrival;
-            if (
-                is<ReturnResult>(exit.pending.reason) &&
-                is<FinalizeAt>(arrival) &&
-                arrival.body.position === finalizer.position &&
-                rowCount(exit.continuation) === 1 &&
-                is<Finish>(rowAt(exit.continuation, 0)) &&
-                unchanged(page, exit)
-            ) {
-                return new FinalizedReturn(site, arrival);
-            }
-            return null;
-        }
+        return null;
     }
     return null;
 }
@@ -807,9 +813,10 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
     const binding = error === null ? null : frame.name(error);
     const saved = frame.fresh();
     frame.statement(new CaughtValue(saved, attempted, binding, result));
+    written(frame, page, invoke, signalCompleted, outcomesAt(page.body, invoke, frame.context).completed);
     written(frame, page, invoke, signalFailed, failed);
-    writtenExit(frame, page, page.body.statement(first.site).events);
-    writtenExit(frame, page, page.body.statement(second.site).events);
+    writtenReturn(frame, page, first.site);
+    writtenReturn(frame, page, second.site);
     const outer = frame.context;
     frame.context = first.entry;
     writeStatement(frame, page, finalizer);
@@ -965,8 +972,10 @@ function selectionArm(frame: mut<Frame>, page: Source, node: Choose<Use>, index:
             const count = rowCount(last.keys);
             const excludedMiss =
                 guard !== null
-                    ? excludesMiss(frame, page, guard)
-                    : count !== 0 && excludesMiss(frame, page, rowAt(last.keys, count - 1));
+                    ? excludesMiss(frame, page, guard.decision)
+                    : last.decision !== null
+                      ? excludesMiss(frame, page, last.decision)
+                      : count !== 0 && excludesMiss(frame, page, rowAt(last.keys, count - 1).decision);
             if (excludedMiss) {
                 const excluded = frame.expression(new Excluded());
                 frame.statement(new EvaluateValue(excluded));
@@ -980,6 +989,8 @@ function selectionArm(frame: mut<Frame>, page: Source, node: Choose<Use>, index:
         return selectionArm(frame, page, node, index + 1);
     }
     let test = writeKeys(frame, page, arm, 0);
+    const joint = arm.decision;
+    testEdges(frame, page, joint);
     const guard: borrow<Use | null> = arm.guard;
     if (guard !== null) {
         frame.begin();
@@ -997,6 +1008,10 @@ function selectionArm(frame: mut<Frame>, page: Source, node: Choose<Use>, index:
     frame.statement(new If(test, yes, no));
     if (guard !== null && guard.decision !== null) {
         point(frame, page, guard.decision);
+    }
+    if (joint !== null) {
+        point(frame, page, joint);
+        return;
     }
     for (let i = rowCount(arm.keys); i > 0; i -= 1) {
         const key = rowAt(arm.keys, i - 1).decision;

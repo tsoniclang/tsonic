@@ -1,4 +1,4 @@
-import { written, writtenExit } from "../frame/events.js";
+import { written, writtenReturn } from "../frame/events.js";
 import { signalFailed, signalCompleted, signalClosed, signalExhausted } from "@program/targets/control/bodies";
 import { proceed, continues } from "../statements/exits.js";
 import { type Sequence, type StatementKind, Declare, ReturnValue } from "@core/bodies/statements";
@@ -159,31 +159,35 @@ function sameResumeEnd(frame: Frame, page: Source, node: Sequence, wait: Suspens
 }
 
 function sameReturnEnd(frame: Frame, page: Source, node: Sequence, id: StatementRef): boolean {
-    const statement = page.body.statement(id);
-    for (let i: uint32 = 0; i < rowCount(statement.events); i += 1) {
-        const event = rowAt(statement.events, i);
-        if (!event.reachable) {
-            continue;
-        }
-        if (!continues(frame, page, event)) {
-            return false;
-        }
-        const left: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
-        if (is<Path>(left)) {
-            return (
-                is<ReturnResult>(left.transfer.pending.reason) &&
-                is<Finish>(left.transfer.arrival) &&
-                rowCount(left.transfer.continuation) === 0 &&
-                lastEnd(page, node.scope, left.transfer.entry, false)
-            );
-        }
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    if (!is<ReturnValue<Use>>(node)) {
+        return false;
+    }
+    const install = node.install;
+    if (install !== null && !continues(frame, page, eventAt(page.body, install))) {
+        return false;
+    }
+    const event = eventAt(page.body, node.leave);
+    if (!event.reachable || !continues(frame, page, event)) {
+        return false;
+    }
+    const left: borrow<Outcome | null> = outcomesAt(page.body, event, frame.context).left;
+    if (is<Path>(left)) {
+        return (
+            is<ReturnResult>(left.transfer.pending.reason) &&
+            is<Finish>(left.transfer.arrival) &&
+            rowCount(left.transfer.continuation) === 0 &&
+            lastEnd(page, node.scope, left.transfer.entry, false)
+        );
     }
     return false;
 }
 
 function deliveredValue(frame: Frame, page: Source, use: Use): boolean {
+    const conversion = use.convert;
     if (
         use.save !== null ||
+        (conversion !== null && !continues(frame, page, eventAt(page.body, conversion))) ||
         !continues(frame, page, eventAt(page.body, use.observe)) ||
         !continues(frame, page, eventAt(page.body, use.handoff))
     ) {
@@ -275,8 +279,9 @@ export function terminalAwait(frame: mut<Frame>, page: Source, node: Sequence): 
     const pending = eventAt(page.body, closePoint(page, wait.waiting, rowAt(wait.waiting.cases, 0)));
     const answers = outcomesAt(page.body, waiting, frame.context);
     const closing = outcomesAt(page.body, pending, frame.context);
+    written(frame, page, waiting, signalCompleted, answers.completed);
     written(frame, page, waiting, signalFailed, answers.failed);
     written(frame, page, pending, signalClosed, closing.closed);
-    writtenExit(frame, page, page.body.statement(id).events);
+    writtenReturn(frame, page, id);
     return true;
 }

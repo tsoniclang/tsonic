@@ -657,6 +657,7 @@ function offer(out: mut<Writer>, tree: Tree, row: Offer): void {
 function request(out: mut<Writer>, tree: Tree, row: Request): void {
     const name = binding(tree, row.source);
     const target = binding(tree, row.target);
+    origin(out, tree, row.target, true, false);
     out.text("let ");
     out.text(target);
     out.text(";");
@@ -674,6 +675,7 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     out.text(" = Some(rest);");
     out.line();
     const held = tree.bindings.at(row.target).manual;
+    origin(out, tree, row.target, false, true);
     out.text(target);
     out.text(held ? " = Some(ts0_item);" : " = ts0_item;");
     out.depth -= 1;

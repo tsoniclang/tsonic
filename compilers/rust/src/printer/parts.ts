@@ -4,6 +4,7 @@ import { endCall, endTail } from "./release/header.js";
 import type { Id } from "@base/identity/id";
 import {
     Instruction,
+    Negated,
     Load,
     Matches,
     Method,
@@ -120,7 +121,7 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
         if (form.declare && tree.mutable(part.target)) {
             out.text("mut ");
         }
-        origin(out, tree, part.target, true, false);
+        origin(out, tree, part.target, form.declare, true);
         out.text(binding(tree, part.target));
     }
     const rest = row.rest;
@@ -133,6 +134,7 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
         }
         const tail = rest.tail;
         if (tail !== null) {
+            origin(out, tree, tail, form.declare, true);
             out.text(binding(tree, tail));
             out.text(" @ ");
         }
@@ -291,30 +293,21 @@ export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
 }
 
 export function evaluate(out: mut<Writer>, tree: Tree, row: Evaluate): void {
-    // The impossible successor is checked even when rustc already knows
-    // that this particular call returns Infallible (part 2, Divergence).
-    if (row.stops) {
-        out.text("#[allow(unreachable_code)] { let _ = ");
-    } else {
-        const value = tree.expressions.at(row.value);
-        if (is<Optional>(value) && value.value === null) {
-            out.text("()");
-            return;
-        }
-        if (is<Variable>(value)) {
-            out.text("{ let _ts0_discard = ");
-            expression(out, tree, row.value);
-            out.text("; }");
-            return;
-        }
-        if (is<Address>(value) || (is<Instruction>(value) && is<ReplaceValue>(value.operation))) {
-            out.text("let _ = ");
-        }
+    const value = tree.expressions.at(row.value);
+    if (is<Optional>(value) && value.value === null) {
+        out.text("()");
+        return;
+    }
+    if (is<Variable>(value)) {
+        out.text("{ let _ts0_discard = ");
+        expression(out, tree, row.value);
+        out.text("; }");
+        return;
+    }
+    if (is<Address | Negated>(value) || (is<Instruction>(value) && is<ReplaceValue>(value.operation))) {
+        out.text("let _ = ");
     }
     expression(out, tree, row.value);
-    if (row.stops) {
-        out.text("; unreachable!() }");
-    }
 }
 
 function scrutinee(out: mut<Writer>, tree: Tree, value: Id<Expression>): void {

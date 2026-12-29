@@ -1,7 +1,8 @@
+import { signalCompleted } from "@program/targets/control/bodies";
 import { Error, is, type borrow, type uint32 } from "@platform/core";
 import { rowAt } from "@platform/list";
 import { samePoint, StatementRef, type Point } from "@core/bodies/structure";
-import { Sequence, type StatementKind } from "@core/bodies/statements";
+import { Sequence, ReturnValue, type StatementKind } from "@core/bodies/statements";
 import { ConstructorBody, type SelectedBody } from "@program/targets/control/bodies";
 import {
     ReturnResult,
@@ -57,7 +58,6 @@ export function deliveryAt(
 
 import type { Source } from "./source.js";
 import type { Frame } from "./frame.js";
-import type { List } from "@platform/list";
 import { rowCount } from "@platform/list";
 import { type mut } from "@platform/core";
 import { Point as Destination, Test } from "@core/bodies/structure";
@@ -142,14 +142,28 @@ export function testEdges(frame: mut<Frame>, page: Source, at: Point | null): vo
     }
 }
 
-export function writtenExit(frame: mut<Frame>, page: Source, events: List<Event>): void {
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
+export function writtenExit(frame: mut<Frame>, page: Source, at: Point): void {
+    const event = eventAt(page.body, at);
+    if (event.reachable) {
+        const answers = outcomesAt(page.body, event, frame.context);
+        written(frame, page, event, signalLeft, answers.left);
+    }
+}
+
+export function writtenReturn(frame: mut<Frame>, page: Source, id: StatementRef): void {
+    const node: borrow<StatementKind<Use, Suspension, ItemDelivery>> = page.body.statement(id).kind;
+    if (!is<ReturnValue<Use>>(node)) {
+        throw new Error("Expected a fused Rust return");
+    }
+    const install = node.install;
+    if (install !== null) {
+        const event = eventAt(page.body, install);
         if (event.reachable) {
             const answers = outcomesAt(page.body, event, frame.context);
-            written(frame, page, event, signalLeft, answers.left);
+            written(frame, page, event, signalCompleted, answers.completed);
         }
     }
+    writtenExit(frame, page, node.leave);
 }
 
 export function nativeReplacement(frame: mut<Frame>, page: Source, event: Event): boolean {

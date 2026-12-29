@@ -24,8 +24,6 @@ import { kindVoid, kindNever, floating, numeric } from "@types/domains/domains";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import type { Element as SharedElement } from "@core/bodies/expressions";
 import type { Facts } from "@program/targets/selection/facts";
-import type { List } from "@platform/list";
-import type { Event as SharedEvent } from "@program/targets/control/events";
 import type { Outcome } from "@program/targets/control/events";
 import { ReserveList, PushItem } from "../../tree/statement.js";
 import { Variable, Optional, Address, Tuple } from "../../tree/expression.js";
@@ -120,7 +118,7 @@ import {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import type { ExpressionRef, Point } from "@core/bodies/structure";
+import { type ExpressionRef, type Point, samePoint } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { Invocation } from "@program/targets/control/bodies";
 import type { Suspension, Use } from "@program/targets/control/events";
@@ -140,11 +138,17 @@ export function writeUse(frame: mut<Frame>, page: Source, use: Use): ExpressionI
 
 function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionId | null): ExpressionId | null {
     const source = page.body.expression(use.expression);
-    if (child === null || !source.reachable || page.program.types.kind(source.type).same(kindNever)) {
+    if (
+        child === null ||
+        !source.reachable ||
+        !eventAt(page.body, use.observe).reachable ||
+        page.program.types.kind(source.type).same(kindNever)
+    ) {
         return child;
     }
     const value = observe(frame, page, use, child);
     const temporary = use.save;
+    const conversion = use.convert;
     // A deferred loan selects its place here. Its saved selectors have
     // already run. Acquiring the address waits until the call handoff.
     if (
@@ -155,7 +159,10 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
     ) {
         const home = frame.name(temporary);
         frame.tree.substitute(home, value);
-        if (use.observe.phase !== use.handoff.phase) {
+        if (conversion !== null) {
+            proceed(frame, page, conversion);
+        }
+        if (!samePoint(use.observe, use.handoff) && (conversion === null || !samePoint(conversion, use.handoff))) {
             proceed(frame, page, use.handoff);
         }
         return value;
@@ -188,6 +195,13 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
             pointer(page.program, saved.type, use.mode, page.layout);
         delivered = owner ? frame.saveOwner(page, temporary, actual) : save(frame, page, temporary, actual);
     }
+    if (conversion !== null) {
+        if (temporary === null) {
+            delivered = afterValue(frame, page, delivered, conversion);
+        } else {
+            proceed(frame, page, conversion);
+        }
+    }
     if (temporary !== null && is<Lend>(use.access) && is<Immediate>(use.activation)) {
         const home = page.body.binding(temporary);
         if (home.mode.owned() && pointer(page.program, home.type, use.mode, page.layout)) {
@@ -198,7 +212,7 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
             delivered = frame.expression(new Address(delivered, use.mode.mutable(), true));
         }
     }
-    if (use.observe.phase !== use.handoff.phase) {
+    if (!samePoint(use.observe, use.handoff) && (conversion === null || !samePoint(conversion, use.handoff))) {
         proceed(frame, page, use.handoff);
     }
     return delivered;
@@ -216,7 +230,8 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
     const id = use.expression;
     const node: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(id).kind;
     if (is<Literal>(node)) {
-        return writeLiteral(frame, page, id, node);
+        const literal = writeLiteral(frame, page, id, node);
+        return literal === null ? null : afterValue(frame, page, literal, node.install);
     }
     if (is<Read>(node)) {
         const result = writeRead(frame, page, id, node);
@@ -271,7 +286,8 @@ function dispatch(frame: mut<Frame>, page: Source, use: Use): ExpressionId | nul
         return writeInterpolate(frame, page, id, node);
     }
     if (is<FunctionValue<Use>>(node)) {
-        return writeFunctionValue(frame, page, id, node);
+        const callable = writeFunctionValue(frame, page, id, node);
+        return callable === null ? null : afterValue(frame, page, callable, node.complete);
     }
     if (is<Call<Use, Invocation>>(node)) {
         return writeCall(frame, page, id, node, false);
@@ -356,9 +372,11 @@ function writeCast(frame: mut<Frame>, page: Source, use: Use, node: Cast<Use>): 
     const numeric = node.numeric;
     if (numeric !== null) {
         const place = placeText(page.program, expression.site);
-        const checked = hasCheck(frame, page, id);
+        const at = node.value.handoff;
+        const event = eventAt(page.body, at);
+        const checked = event.reachable && event.check !== null;
         const result = convert(frame.tree, numeric, value, place, checked);
-        return result === null ? null : checkedValue(frame, page, id, result);
+        return result === null ? null : checkedValue(frame, page, at, result, false);
     }
     if (node.delivery !== null) {
         return view(frame, page, node, value);
@@ -373,11 +391,12 @@ function writeScalar(frame: mut<Frame>, page: Source, id: ExpressionRef, node: S
         return single(frame.tree, node.operation, left);
     }
     const right = operand(frame, page, input);
-    if (hasCheck(frame, page, id)) {
+    const computation = eventAt(page.body, node.compute);
+    if (computation.reachable && computation.check !== null) {
         const site = placeText(page.program, page.body.expression(id).site);
         const result = checked(frame.tree, node.operation, left, right, site);
         if (result !== null) {
-            return checkedValue(frame, page, id, result);
+            return checkedValue(frame, page, node.compute, result, false);
         }
     }
     if (node.operation.operator.same(opShiftRightUnsigned)) {
@@ -393,7 +412,7 @@ function writeNegate(frame: mut<Frame>, page: Source, id: ExpressionRef, node: N
 }
 
 function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): ExpressionId {
-    if (use.save !== null || !is<CopyValue>(use.access)) {
+    if (use.save !== null || use.convert !== null || !is<CopyValue>(use.access)) {
         return operand(frame, page, use);
     }
     const value = writeExpression(frame, page, use);
@@ -401,7 +420,7 @@ function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): Expressio
         throw new Error("Missing Rust comparison operand");
     }
     proceed(frame, page, use.observe);
-    if (use.observe.phase !== use.handoff.phase) {
+    if (!samePoint(use.observe, use.handoff)) {
         proceed(frame, page, use.handoff);
     }
     return frame.tree.isReference(value) ? frame.tree.dereference(value) : value;
@@ -445,6 +464,9 @@ export function writeKeys(frame: mut<Frame>, page: Source, item: Arm<Use>, index
         const hit = frame.expression(new Truth(true));
         const remaining = writeKeys(frame, page, item, index + 1);
         test = frame.expression(new IfValue(compare, hit, remaining));
+    }
+    if (item.decision !== null) {
+        test = afterValue(frame, page, test, at);
     }
     const prefix = frame.end();
     return prefix.count === 0 ? test : frame.expression(new TailValue(prefix, test));
@@ -659,11 +681,11 @@ function writeCall(
     if (value === null) {
         return null;
     }
-    const checked = checkedValue(frame, page, id, value);
+    const kind = page.program.types.kind(page.body.expression(id).type);
+    const checked = checkedValue(frame, page, node.invoke, value, kind.same(kindVoid));
     if (checked === null) {
         return null;
     }
-    const kind = page.program.types.kind(page.body.expression(id).type);
     const invocation = eventAt(page.body, node.invoke);
     const answers = outcomesAt(page.body, invocation, frame.context);
     const completed: borrow<Outcome | null> = answers.completed;
@@ -778,79 +800,70 @@ function arm(frame: mut<Frame>, page: Source, use: Use, install: Point | null, r
     return block.count === 0 ? value : frame.expression(new TailValue(block, value));
 }
 
-function checkedValue(frame: mut<Frame>, page: Source, id: ExpressionRef, value: ExpressionId): ExpressionId | null {
+function checkedValue(
+    frame: mut<Frame>,
+    page: Source,
+    at: Point,
+    value: ExpressionId,
+    unit: boolean,
+): ExpressionId | null {
+    const event = eventAt(page.body, at);
+    if (!event.reachable) {
+        return value;
+    }
     let delivered = value;
-    const events: borrow<List<SharedEvent>> = page.body.expression(id).events;
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        if (!event.reachable) {
-            continue;
-        }
-        const outcomes = outcomesAt(page.body, event, frame.context);
-        const replacement = outcomes.replacement;
-        const outcome: borrow<Outcome | null> = outcomes.failed;
-        if (replacement !== null && !nativeReplacement(frame, page, event)) {
-            if (is<Path>(outcome)) {
-                const op = frame.tree.expressions.at(delivered);
-                if (!is<Instruction>(op)) {
-                    throw new Error("Missing Rust range instruction");
-                }
-                const original = op.growth;
-                if (original === null || !original.fails) {
-                    throw new Error("Missing Rust growth failure");
-                }
-                frame.begin();
-                if (!splitSignal(frame, page, event, signalFailed, null)) {
-                    depart(frame, page, outcome.transfer, null, null);
-                    written(frame, page, event, signalFailed, outcome);
-                }
-                const failed = frame.end();
-                const growth = new Growth(original.routine, original.fails, original.executor, failed);
-                delivered = frame.expression(new Instruction(op.operation, op.inputs, op.element, op.place, growth));
-            } else {
+    const outcomes = outcomesAt(page.body, event, frame.context);
+    const replacement = outcomes.replacement;
+    const outcome: borrow<Outcome | null> = outcomes.failed;
+    if (replacement !== null && !nativeReplacement(frame, page, event)) {
+        if (is<Path>(outcome)) {
+            const op = frame.tree.expressions.at(delivered);
+            if (!is<Instruction>(op)) {
+                throw new Error("Missing Rust range instruction");
+            }
+            const original = op.growth;
+            if (original === null || !original.fails) {
+                throw new Error("Missing Rust growth failure");
+            }
+            frame.begin();
+            if (!splitSignal(frame, page, event, signalFailed, null)) {
+                depart(frame, page, outcome.transfer, null, null);
                 written(frame, page, event, signalFailed, outcome);
             }
-            const range = new RangeCall(event.point, delivered);
-            if (!splitSignal(frame, page, event, signalReplacement, range)) {
-                entryBlock(frame, page, replacement, range);
-                handled(frame, page, event, signalReplacement, writtenSignal);
-            }
-            return null;
-        }
-        if (!is<Path>(outcome)) {
+            const failed = frame.end();
+            const growth = new Growth(original.routine, original.fails, original.executor, failed);
+            delivered = frame.expression(new Instruction(op.operation, op.inputs, op.element, op.place, growth));
+        } else {
             written(frame, page, event, signalFailed, outcome);
-            continue;
         }
-        const exit: borrow<Departure> = outcome.transfer;
-        if (
-            !frame.insideFinalizer &&
-            is<Raise>(exit.pending.reason) &&
-            directFinish(page, exit) &&
-            !is<Task | SequenceBody | AsyncSequence>(page.body.form)
-        ) {
-            handled(frame, page, event, signalFailed, nativeSignal);
-            continue;
+        const range = new RangeCall(event.point, delivered);
+        if (!splitSignal(frame, page, event, signalReplacement, range)) {
+            entryBlock(frame, page, replacement, range);
+            handled(frame, page, event, signalReplacement, writtenSignal);
         }
-        frame.begin();
-        if (!splitSignal(frame, page, event, signalFailed, null)) {
-            depart(frame, page, exit, null, null);
-            handled(frame, page, event, signalFailed, writtenSignal);
-        }
-        const failed = frame.end();
-        const unit = page.program.types.kind(page.body.expression(id).type).same(kindVoid);
-        delivered = frame.expression(new Fallible(delivered, failed, unit));
+        return null;
     }
-    return delivered;
-}
-function hasCheck(frame: Frame, page: Source, id: ExpressionRef): boolean {
-    const events: borrow<List<SharedEvent>> = page.body.expression(id).events;
-    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
-        const event = rowAt(events, i);
-        if (event.reachable && event.check !== null) {
-            return true;
-        }
+    if (!is<Path>(outcome)) {
+        written(frame, page, event, signalFailed, outcome);
+        return delivered;
     }
-    return false;
+    const exit: borrow<Departure> = outcome.transfer;
+    if (
+        !frame.insideFinalizer &&
+        is<Raise>(exit.pending.reason) &&
+        directFinish(page, exit) &&
+        !is<Task | SequenceBody | AsyncSequence>(page.body.form)
+    ) {
+        handled(frame, page, event, signalFailed, nativeSignal);
+        return delivered;
+    }
+    frame.begin();
+    if (!splitSignal(frame, page, event, signalFailed, null)) {
+        depart(frame, page, exit, null, null);
+        handled(frame, page, event, signalFailed, writtenSignal);
+    }
+    const failed = frame.end();
+    return frame.expression(new Fallible(delivered, failed, unit));
 }
 
 function listLiteral(frame: mut<Frame>, page: Source, node: Construct<Use>): ExpressionId {

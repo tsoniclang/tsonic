@@ -62,7 +62,7 @@ import type { Parameter, Type } from "./type.js";
 export class Tree {
     driver: DriverCalls | null;
     unicodeModule: boolean;
-    childBoundary: boolean;
+    moduleBoundary: boolean;
     usesAlloc: boolean;
     usage: Usage;
     activeArm: Id<Expression> | null;
@@ -322,7 +322,7 @@ export class Tree {
         this.mixedHomes = new PairIndex();
         this.driver = null;
         this.unicodeModule = false;
-        this.childBoundary = false;
+        this.moduleBoundary = false;
         this.usesAlloc = false;
         this.usage = new Usage();
         this.activeArm = null;

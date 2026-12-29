@@ -170,7 +170,7 @@ function addModules(
         }
         root.usage.include(tree.usage);
         if (requiresBoundary(tree)) {
-            root.childBoundary = true;
+            root.moduleBoundary = true;
         }
         if (unicodeModule(tree)) {
             root.unicodeModule = true;
