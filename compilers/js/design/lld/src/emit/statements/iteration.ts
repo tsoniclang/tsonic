@@ -16,7 +16,17 @@ export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: St
     design();
 }
 
-/** [lld] Use the exhaustion path without installing another item or repeating the last advance. */
+/** [lld] Use an explicit producer request for a retained producer or for work at the request or its suspension. */
+export function controlledRequest(frame: Frame, source: Source, loop: Walk): boolean {
+    design();
+}
+
+/** [lld] Check for emitted work exclusive to natural exhaustion. A source break skips this suffix. */
+export function exhaustionWork(frame: Frame, source: Source, loop: Walk): boolean {
+    design();
+}
+
+/** [lld] Consume the exhausted outcome on the request or suspension that supplies it. Then take the left outcome of the selected exhaustion point. Never advance or deliver another item. */
 export function exhaust(frame: mut<Frame>, source: Source, loop: Walk): void {
     design();
 }
