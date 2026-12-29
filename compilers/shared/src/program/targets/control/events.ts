@@ -345,7 +345,6 @@ export class Departure {
     readonly context: Context;
     readonly pending: Pending;
     readonly crossed: List<ScopeRef>;
-    readonly changes: List<Change>;
     readonly arrival: Arrival;
     readonly continuation: List<Arrival>;
 
@@ -353,14 +352,12 @@ export class Departure {
         transfer: Transfer,
         context: owned<Context>,
         crossed: owned<List<ScopeRef>>,
-        changes: owned<List<Change>>,
         continuation: owned<List<Arrival>>,
     ) {
         this.entry = transfer.entry;
         this.context = move(context);
         this.pending = transfer.pending;
         this.crossed = move(crossed);
-        this.changes = move(changes);
         this.arrival = transfer.arrival;
         this.continuation = move(continuation);
     }
@@ -517,14 +514,12 @@ export class Event {
     readonly reachable: boolean;
     readonly resumesWaiting: boolean;
     readonly check: Fault | BoundCheck | null;
-    readonly changes: List<Change>;
     readonly outcomes: Outcomes | List<Outcomes>;
     readonly giveTo: StatementRef | null;
 
     constructor(
         source: EventSite,
         check: owned<Fault | BoundCheck | null>,
-        changes: owned<List<Change>>,
         outcomes: owned<Outcomes | List<Outcomes>>,
         giveTo: StatementRef | null,
     ) {
@@ -534,7 +529,6 @@ export class Event {
         this.reachable = source.reachable;
         this.resumesWaiting = source.resumesWaiting;
         this.check = move(check);
-        this.changes = move(changes);
         this.outcomes = move(outcomes);
         this.giveTo = giveTo;
     }

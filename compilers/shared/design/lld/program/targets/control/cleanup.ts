@@ -107,9 +107,13 @@ export class Entry {
     readonly key: EntryKey;
     /** [lld] Scope owning the guards and storage, null for a direct arrival that enters no scope. */
     readonly scope: ScopeRef | null;
-    /** [lld] Conditions to capture before applying entry changes. */
+    /** [lld] Capture the entry conditions and guards read by unless before the first write. */
     readonly sample: List<Guard>;
-    /** [lld] Changes applied once on this entry. */
+    /** [lld]
+     * The first entry of each checked start owns all its surviving transfer
+     * writes in verified order. Apply once after sampling, including on
+     * NoWork. A later entry for the same start never repeats them.
+     */
     readonly changes: List<Change>;
     /** [lld] NoWork, a suffix of the scope's Ordered.ends or a step in the directly named plan. */
     readonly start: NoWork | OrderedStart | StepRef;

@@ -18,10 +18,10 @@ import type { Verified } from "../../core/bodies/verified.js";
  * in ordinal order against the proof block, operand and successor it must have.
  * Check tests and skipped children on their own edges, acquisition before each
  * install, the completed argument prefix on failure and all takes at handoff.
- * Each background Start and its Background proof correspond one to
- * one at the handoff of the completed call result. Reject a misplaced
- * transfer or a different slot. A Start without a transfer has an
- * empty handoff and still evaluates the child exactly once.
+ * Each Start and its Background proof correspond one to one at the handoff
+ * of the completed call result. Reject a missing or misplaced transfer,
+ * a cleared background mode or a different slot. An ordinary discarded
+ * result is delivered directly and cannot carry a Start.
  * Keep Prefix at the original child. With no earlier effects its one
  * non-returning operand ends at the expression's own Complete point.
  * Require that exact link even in this case. Prior effects keep their

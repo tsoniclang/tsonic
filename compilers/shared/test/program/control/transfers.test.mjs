@@ -238,7 +238,12 @@ test("replacing a whole owner preserves its first acquisition, moving it away br
             assert.equal(ends.length, 1);
             assert.deepEqual(ends[0].work.value.value.root.value, declaration.binding);
             assert.ok(ends[0].fails);
-            assert.deepEqual(ends[0].activeFrom, name === "change" ? declaration.complete : null);
+            if (name === "change") {
+                assert.equal(api.variantAcquisition(ends[0].activeFrom), "Point");
+                assert.deepEqual(ends[0].activeFrom.value, declaration.complete);
+            } else {
+                assert.equal(ends[0].activeFrom, null);
+            }
         }
     }
 });
@@ -449,5 +454,53 @@ test("a break local to a finalizer preserves the pending return", () => {
     assert.equal(answers.length, 2);
     for (const answer of answers) {
         assert.equal(api.variantReason(answer.context.waiting[0].pending.reason), "ReturnResult");
+    }
+});
+
+test("a whole input owes cleanup even on early failure, a moved input has no protected interval", () => {
+    const select = compile(`
+        function* source(): Sequence<int32> {
+            try { yield 1; } finally { throw new Error("close"); }
+        }
+        class File {
+            items: Sequence<int32>;
+            constructor() { this.items = source(); }
+        }
+        function consume(file: owned<File>): void {}
+        function check(fail: boolean): void {
+            if (fail) throw new Error("open");
+        }
+        export function early(file: owned<File>, other: owned<File>, fail: boolean): void {
+            check(fail);
+            if (fail) return;
+            file = new File();
+        }
+        export function moved(file: owned<File>, leave: boolean): void {
+            if (leave) {
+                consume(move(file));
+                return;
+            }
+            check(leave);
+        }
+    `);
+    for (const name of ["early", "moved"]) {
+        const body = select(name);
+        const scope = body.named("sequence")[0].value.scope;
+        for (const keep of [false, true]) {
+            const cleanup = api.cleanupOf(body.sample, keep);
+            const region = cleanup.regions[scope.position];
+            assert.equal(api.variantRegion(region.form), "Ordered");
+            const ends = region.form.value.ends;
+            assert.equal(ends.length, name === "early" ? 2 : 1);
+            for (const end of ends) {
+                assert.equal(end.condition, null);
+                assert.ok(end.fails);
+                if (name === "early") {
+                    assert.equal(api.variantAcquisition(end.activeFrom), "Enter");
+                } else {
+                    assert.equal(end.activeFrom, null);
+                }
+            }
+        }
     }
 });

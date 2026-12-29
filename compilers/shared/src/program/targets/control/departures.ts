@@ -13,7 +13,6 @@ import {
     FailedEnd,
     Finalizer,
     First,
-    type FlagId,
     type Frame,
     frameError,
     frameExhausted,
@@ -92,7 +91,6 @@ import {
     type BoundPolicy,
     BreakTo,
     CatchAt,
-    Change,
     Closing,
     Completion,
     Context,
@@ -104,7 +102,6 @@ import {
     EventSite,
     FinalizeAt,
     Finish,
-    Guard,
     ImmediateProducer,
     Impossible,
     type Location,
@@ -188,24 +185,6 @@ function lexical(view: Observations, id: ScopeId): ScopeRef {
         }
     }
     throw new Error("No selected scope for an exit");
-}
-
-function guard(view: Observations, id: FlagId): Guard {
-    return new Guard(lexical(view, view.code.flag(id).scope), id.position);
-}
-
-function changes(exits: Departures, id: StartId): List<Change> {
-    let rows = createList<Change>();
-    const ids = exits.flags.changes(id);
-    for (let i: uint32 = 0; i < ids.count(); i += 1) {
-        const item = exits.view.code.change(ids.at(i));
-        const unless = item.unless;
-        appendRow(
-            rows,
-            new Change(guard(exits.view, item.flag), item.value, unless === null ? null : guard(exits.view, unless)),
-        );
-    }
-    return move(rows);
 }
 
 function emptyPoint(view: Observations, outline: Outline, number: uint32): Point {
@@ -685,10 +664,6 @@ export class Departures {
         return new EntryKey(this.view.owner, skip ? n - 1 : n);
     }
 
-    continued(start: StartId): boolean {
-        return this.outline.landings.continued(start);
-    }
-
     onward(start: StartId): EntryKey | null {
         const answer = this.view.code.answer(start);
         if (!is<Possible>(answer)) {
@@ -723,13 +698,7 @@ export class Departures {
                 ? new Pending(new Raise(), view.binding(reason.error), ownedPassing)
                 : pending(view, this.outline, reason);
         const key = new Transfer(this.entry(start, 0), result, to);
-        return new Departure(
-            key,
-            move(state),
-            move(crossed),
-            changes(this, start),
-            resumes(view, this.outline, route, false),
-        );
+        return new Departure(key, move(state), move(crossed), resumes(view, this.outline, route, false));
     }
 
     failure(start: StartId, action: ActionId): Departure | null {
@@ -880,10 +849,7 @@ export class Departures {
             const resumes =
                 reachable && resumesWaiting(view.code, this.outline.landings, this.actions, at, this.starts.at(at));
             const source = new EventSite(view.point(at), rowAt(here.phases, i), origin, reachable, resumes);
-            appendRow(
-                rows,
-                new Event(source, checkAt(view, at), createList<Change>(), this.cases(at, origin), this.growth.at(at)),
-            );
+            appendRow(rows, new Event(source, checkAt(view, at), this.cases(at, origin), this.growth.at(at)));
         }
         return move(rows);
     }
