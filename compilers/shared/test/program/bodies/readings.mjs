@@ -51,6 +51,33 @@ export function nestedReading(api) {
     return bodyText(api, api.textBody(selected, "run", null));
 }
 
+export function awaitedAccess(api) {
+    const source = `
+        async function open(): Task<int32[]> { return [3, 7]; }
+        async function index(): Task<uint32> { return 1; }
+        export async function run(): Task<int32> {
+            const values = await open();
+            const at = await index();
+            return values[at];
+        }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    const body = api.textBody(selected, "run", null);
+    const block = api.textStatement(body, body.root).kind;
+    assert.equal(api.variantStatement(block), "Sequence");
+    const accesses = block.value.children.slice(0, 2).map(id => {
+        const item = api.textStatement(body, id).kind;
+        assert.equal(api.variantStatement(item), "Declare");
+        const input = item.value.initial;
+        const wait = api.textExpression(body, input.expression).kind;
+        assert.equal(api.variantExpression(wait), "Wait");
+        const task = wait.value.task;
+        assert.equal(api.variantExpression(api.textExpression(body, task.expression).kind), "Call");
+        return api.variantAccess(task.access);
+    });
+    assert.deepEqual(accesses, ["MoveValue", "MoveValue"]);
+}
+
 export const indexedWait = `
     function next(): uint32 { return 0; }
     async function step(): Task<int32> { return 1; }
