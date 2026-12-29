@@ -425,6 +425,11 @@ For structs, selection/members.ts allocates the nominal namespace of the checked
 
 The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The program, the installed libraries and their native files all name it in their `Cargo.toml`, and Cargo gives them one copy. Its version is that of the command. `command/describe` compares the two and refuses another one with RUST_VERSION.
 
+Stage the crate's `Cargo.toml` and all its Rust sources byte for byte. Exclude local build artifacts and the lockfile.
+Verify both the content and the complete set of paths at packaging. Never append code to the crate root.
+The pattern parser and evaluator come from `common:pattern`. A slash expression and dynamic construction both use
+that library. Keep generated parser modules out of the runtime crate and the archive.
+
 **Why no copy in the output.** The types of the runtime stand in the signatures of native files. With a copy in each output, a library would have the text of another crate than the program.
 
 **Dependency policy.** The compiler, runtime, generated projects and distributed libraries may use Rust std and crates maintained by the Rust project at `github.com/rust-lang`. Node hosts use Node itself. Declare the Node operations in use locally. No external Node type packages in tools, tests or locks. Check each direct, indirect, build, platform, optional and proc macro dependency. A dependency of an approved crate needs its own decision. No third-party packages, C implementation or assembly wrapper. A user's independent dependencies belong to the user. Do not impose this distribution rule on their project.

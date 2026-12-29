@@ -57,6 +57,10 @@ For retained text test nested non-ASCII ranges, empty and full ranges, compariso
 
 Exercise the cursor with a match at an empty boundary and a native iterator. Check unopened close, a moved remainder after one item, early exit, exhaustion, exactly one adapter call on close and no call on ordinary completion. Exercise contained and stored suspension with close before the first item, before a claim, after a claim and while a child waits. Preserve the last error in delivery order. Inspect generated local and stored constructors for explicit lifetimes and safe calls.
 
+Check pattern construction in the application fixture with the real common package. Test both repeated literals and
+dynamic input, case folding and invalid syntax. Inspect the generated Rust for a private reader and misplaced lint
+allowances. Compare the staged runtime to the exact source set, including its root.
+
 ## 1. Files
 
 | File | Owns | Excludes |
