@@ -53,7 +53,10 @@ export class OperandSources {
      * own acquisition before handoff. The unique Copy or Move must belong
      * to that Read and name its binding. Follow only recorded widening and literal storage back to
      * this child. Check owner, mode, reachability and decreasing phase on
-     * the walk. Reject another child’s producer even when types agree.
+     * the walk. A Prefix passes on the value of its result child only.
+     * Follow that edge through nested prefixes while retaining the
+     * caller's handoff. No earlier effect can supply the result.
+     * Reject another child’s producer even when types agree.
      */
     accepts(code: Verified, edge: Child, parent: Occurrence | null, use: Use): boolean {
         design();
