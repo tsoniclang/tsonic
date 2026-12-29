@@ -104,7 +104,7 @@ from tsonic_types import ${sequence}
 
 def started(var items: ${sequence}) -> ${sequence}:
     try:
-        var found = items^.next()
+        var found = items^.next(NoneType())
         if found is not None:
             var at = found.take()
             _ = takeitem[Int32](at)
