@@ -427,3 +427,33 @@ test("task returns and offered items carry the union arm through forwarding", as
     `);
     assert.equal(await api.read(), 3);
 });
+
+test("closing an interface offer releases the converted item once and resuming leaves it with the recipient", () => {
+    traced(
+        `
+        interface Shape { area(): int32; }
+        class Square implements Shape {
+            area(): int32 { return 4; }
+            @drop dispose(this: mut<Square>): void { note(1); }
+        }
+        export async function* rows(): AsyncSequence<Shape> { yield new Square(); }
+        export function finish(item: owned<Shape>): int32 { return item.area(); }
+        `,
+        ["rows", "finish"],
+        `
+        const closed = api.rows();
+        assert.equal((await closed.next()).done, false);
+        events();
+        await closed.return();
+        await closed.return();
+        events(1);
+        const resumed = api.rows();
+        const result = await resumed.next();
+        assert.equal(result.done, false);
+        assert.equal((await resumed.next()).done, true);
+        events();
+        assert.equal(api.finish(result.value), 4);
+        events(1);
+        `,
+    );
+});

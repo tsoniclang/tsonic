@@ -48,6 +48,7 @@ import { type Frame, FaultSite } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
+import { PairIndex } from "@base/identity/pair-index";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { ConstantId } from "@core/storage/constant";
 import { constantValue } from "../values/constant.js";
@@ -594,9 +595,21 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
         const event = eventAt(source.body, waiting.point);
         checkResults(frame, source, event);
     }
+    let held = value.value;
+    if (source.layout.releasing.has(type)) {
+        // A closed transfer can end the converted offer before its delivery.
+        let named = new PairIndex();
+        for (let i: uint32 = 0; i < rowCount(waiting.cases); i += 1) {
+            const home = rowAt(waiting.cases, i).offer;
+            if (home !== null && named.insert(home.position, 0, 0) === null) {
+                declare(frame, source, home, new Stored(held, null));
+                held = frame.homes.value(home);
+            }
+        }
+    }
     complete(frame, source, node.transfer);
     suspend(frame, source, waiting);
-    const offer = frame.link.tree.addExpression(new YieldValue(value.value));
+    const offer = frame.link.tree.addExpression(new YieldValue(held));
     frame.enter();
     beginClose(frame);
     closePaused(frame, source, waiting);

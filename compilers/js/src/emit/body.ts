@@ -90,7 +90,7 @@ function parameters(frame: mut<Frame>, source: Source): IdList<Binding> {
     }
     const result = signature.result;
     if (replaceable(source.program.types, result.type, result.mode.local())) {
-        const keys = frame.link.tree.bindings.add(new Binding("keys"));
+        const keys = frame.link.tree.bindings.add(new Binding("key_out"));
         frame.outputKey = keys;
         inputs.append(keys);
     }
