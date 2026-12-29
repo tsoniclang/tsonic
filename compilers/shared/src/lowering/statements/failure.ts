@@ -29,7 +29,7 @@ export function thrown(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
     const error = frame.occurrences.child(leave);
     frame.emitAt(origin, new Leave(new ThrowExit(value)), leave);
     frame.endExpression(origin);
-    frame.occurrences.endStatement(frame.builder, new ThrowValue<Child>(error));
+    frame.occurrences.endStatement(frame.builder, new ThrowValue<Child>(error, leave));
 }
 
 // The scope of the handler owns the error, also if it has no name.

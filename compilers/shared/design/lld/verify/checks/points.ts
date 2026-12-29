@@ -71,7 +71,15 @@ import type { Verified } from "../../core/bodies/verified.js";
  * A loan of that copy or a receiver loan for the private length call
  * is a ProofOnly preparation. Check its inputs and position there.
  * PointUses checks each handoff and its input transfers. Require the
- * closed invocation at its invoke point. A machine operation installing a
+ * closed invocation at its invoke point. Require Call.bounds to name
+ * the inclusive check of this insertion and no check for other calls.
+ * Require Scalar.compute to identify its actual calculation, at the
+ * input take or at the invoke when a call became arithmetic. Require
+ * an explicit conversion at the handoff of its operand.
+ * Verify each explicit departure against its own Leave. Match the
+ * current return's staged write to the returned slot, including when
+ * another path uses the same slot for its own return.
+ * A machine operation installing a
  * list part belongs to precisely that part’s Install point. An indexed
  * projection may invoke the machine length operation on one receiver
  * before its bounds check. Its result must supply the length of that

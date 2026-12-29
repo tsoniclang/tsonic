@@ -189,11 +189,19 @@ export class UsePoints implements ImplicitlyCopyable {
     readonly observe: Point;
     /** [lld] Supply `Use.save` at construction. */
     readonly save: BindingRef | null;
+    /** [lld] Supply `Use.convert` at construction. */
+    readonly convert: Point | null;
     /** [lld] Supply `Use.handoff` at construction. */
     readonly handoff: Point;
     /** [lld] Supply `Use.decision` at construction. */
     readonly decision: Point | null;
-    constructor(observe: Point, save: BindingRef | null, handoff: Point, decision: Point | null) {
+    constructor(
+        observe: Point,
+        save: BindingRef | null,
+        handoff: Point,
+        decision: Point | null,
+        convert: Point | null,
+    ) {
         design();
     }
 }
@@ -232,6 +240,15 @@ export class Use {
     readonly observe: Point;
     /** [lld] Save into this binding at observe. Null permits using the observed result directly. */
     readonly save: BindingRef | null;
+    /** [lld]
+     * Exact point where the parent implicitly converts this observed
+     * input before accepting it. Apply the outcome once at this operand,
+     * before evaluating the next, even if a later failure prevents handoff.
+     * A conversion reduced to a write carries the Install outcome here.
+     * Null when there is no separate preparation. An explicit Cast accepts
+     * its operand at the conversion itself, named by that operand's handoff.
+     */
+    readonly convert: Point | null;
     /** [lld] Required selector saves in evaluation order. Reuse them for later access and cleanup. */
     readonly selectors: List<BindingRef>;
     /** [lld] All supporting rights at this use. For a return these are its concrete result alternatives. */

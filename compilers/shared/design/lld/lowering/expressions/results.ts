@@ -6,6 +6,15 @@
  * read of the proof temporary. Lower default array initialization to Fill
  * without child inputs. The same completion point owns its ArrayFill proof.
  * Written array elements are individual inputs of Construct.
+ * Preserve the write returned by stored as Literal.install. A direct
+ * constant has no staging write. Keep Closed.handoff as FunctionValue.complete
+ * for every closure, including one that captures nothing.
+ * For a numeric or interface Cast take the input at the Convert returned
+ * with the result. For a direct computation take its inputs together at
+ * the operation and use that same point for Scalar.compute. An open
+ * calculation keeps this point on its children until it closes. Do not
+ * add a second empty phase after delivering the result. A representation
+ * preserving read has no extra conversion outcome.
  * When a call used as a statement yields an owned task, finish the
  * call once, then wrap it in a void Start with background set. Its
  * Handoff consumes the exact result and owns the Background operation.

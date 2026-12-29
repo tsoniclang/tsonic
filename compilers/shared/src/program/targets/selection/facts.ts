@@ -240,7 +240,7 @@ export class Facts {
         this.programThread = move(tied);
         this.driver = selectedDriver(program.driverRoots, index, this.executor);
         const ends = new SelectedEnds(program, bodies, contents, dispatch, outside);
-        this.failures = new Failures(program, index, dispatch, outside, contents, ends);
+        this.failures = new Failures(context, index, dispatch, outside, ends);
         this.ends = move(ends);
         this.dispatch = move(dispatch);
         this.obligations = duties(program, bodies, contents, index, outside);

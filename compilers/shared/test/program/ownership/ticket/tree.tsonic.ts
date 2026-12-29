@@ -93,7 +93,7 @@ export class TicketTree {
             null,
             null,
             createList<Child>(),
-            new CallPoints(new Point(id, 0), new Point(id, 1)),
+            new CallPoints(new Point(id, 0), new Point(id, 1), null),
         );
         appendRow(this.expressions, new ExpressionRow(new Site(origin, move(phases)), type, move(kind)));
         return id;
@@ -108,7 +108,7 @@ export class TicketTree {
         appendRow<Phase>(phases, new Resume());
         appendRow<Phase>(phases, new Close());
         appendRow<Phase>(phases, new Observe());
-        const input = new Child(task, ownedPassing, new Point(id, 1), null);
+        const input = new Child(task, ownedPassing, new Point(id, 1), null, null);
         const pause = new Pause(new Point(id, 2), new Point(id, 3), new Point(id, 4));
         const kind = new Wait<Child, Pause>(input, pause);
         appendRow(this.expressions, new ExpressionRow(new Site(origin, move(phases)), type, move(kind)));
@@ -119,10 +119,13 @@ export class TicketTree {
         const id = new StatementRef(this.owner, rowCount(this.statements));
         let phases = createList<Phase>();
         appendRow<Phase>(phases, returns ? new Leave() : new Complete());
-        const child = new Child(input, ownedPassing, new Point(id, 0), null);
+        const child = new Child(input, ownedPassing, new Point(id, 0), null, null);
         const site = new Site(origin, move(phases));
         if (returns) {
-            appendRow(this.statements, new StatementRow(move(site), new ReturnValue<Child>(child), null));
+            appendRow(
+                this.statements,
+                new StatementRow(move(site), new ReturnValue<Child>(child, child.take, null), null),
+            );
         } else {
             appendRow(this.statements, new StatementRow(move(site), new Evaluate<Child>(child), null));
         }
@@ -159,7 +162,7 @@ export class TicketTree {
         appendRow<Phase>(phases, new Leave());
         appendRow<Phase>(phases, new Leave());
         const decision = new Point(test, 3);
-        const input = new Child(test, ownedPassing, decision, decision);
+        const input = new Child(test, ownedPassing, decision, decision, null);
         const kind = new Loop<Child>(
             null,
             input,

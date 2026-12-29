@@ -7,10 +7,11 @@ import { Slot } from "../../core/storage/slot.js";
 import { Error, is, type mut } from "../../platform/core.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedExpression } from "../../typing/rows/expressions.js";
+import { Viewed } from "../values/values.js";
 import type { Frame } from "../frame/frame.js";
 
 // The object itself or a loan of it, seen through the interface that is the type of the row.
-export function show(frame: mut<Frame>, row: TypedExpression, from: TypeId, object: Taken | null): Taken | null {
+export function show(frame: mut<Frame>, row: TypedExpression, from: TypeId, object: Taken | null): Viewed | null {
     if (object === null) {
         return null;
     }
@@ -24,10 +25,7 @@ export function show(frame: mut<Frame>, row: TypedExpression, from: TypeId, obje
     const scope = frame.scope();
     const result = access.owned() ? frame.temporary(row.type) : frame.builder.loan(row.type, access, scope);
     const delivery = frame.targets.delivery(from, row.type);
-    frame.emit(
-        new Origin(row.node, roleWritten),
-        new InterfaceBuild(result, delivery, object, access),
-        new ConvertPhase(),
-    );
-    return result;
+    const at = frame.builder.point(new ConvertPhase());
+    frame.emitAt(new Origin(row.node, roleWritten), new InterfaceBuild(result, delivery, object, access), at);
+    return new Viewed(result, at);
 }

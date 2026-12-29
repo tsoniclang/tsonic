@@ -139,13 +139,17 @@ function invocation(
             optional(ids, value.callee),
             optional(ids, value.receiver),
             uses(ids, value.inputs),
-            new CallPoints(ids.point(value.handoff), ids.point(value.invoke)),
+            new CallPoints(
+                ids.point(value.handoff),
+                ids.point(value.invoke),
+                value.bounds === null ? null : ids.point(value.bounds),
+            ),
         );
     }
     if (is<Write>(op)) {
         const input = op.value;
         if (is<Id<Constant>>(input)) {
-            return new Literal(input);
+            return new Literal(input, ids.point(value.invoke));
         }
     }
     if (is<Copy>(op)) {
@@ -161,7 +165,7 @@ function invocation(
     }
     if (is<Arithmetic>(op) && rowCount(inputs) === 2) {
         const numeric = new NumericOperation(op.operator, op.domain, op.policy);
-        return new Scalar<Child>(rowAt(inputs, 0), numeric, rowAt(inputs, 1));
+        return new Scalar<Child>(rowAt(inputs, 0), numeric, rowAt(inputs, 1), ids.point(value.invoke));
     }
     if (is<Join>(op)) {
         return new Interpolate<Child>(move(inputs));
@@ -186,10 +190,10 @@ function calculation(
     }
     const op = rows.operations.at(number).operation;
     if (is<Unary>(op)) {
-        return new Scalar<Child>(left, new NumericOperation(op.operator, op.domain, op.policy), right);
+        return new Scalar<Child>(left, new NumericOperation(op.operator, op.domain, op.policy), right, left.take);
     }
-    if (is<Arithmetic>(op)) {
-        return new Scalar<Child>(left, new NumericOperation(op.operator, op.domain, op.policy), right);
+    if (is<Arithmetic>(op) && right !== null) {
+        return new Scalar<Child>(left, new NumericOperation(op.operator, op.domain, op.policy), right, right.take);
     }
     if (is<Comparison>(op) && right !== null) {
         return new Compare<Child>(left, op.relation, op.subject, right);
@@ -305,7 +309,10 @@ function expression(
     ).kind;
     const change: borrow<Specialization | Renumbering> = ids.change;
     if (is<Literal>(op)) {
-        return new Literal(is<Specialization>(change) ? change.map.constant(op.constant) : op.constant);
+        return new Literal(
+            is<Specialization>(change) ? change.map.constant(op.constant) : op.constant,
+            op.install === null ? null : ids.labelPoint(op.install),
+        );
     }
     if (is<Read>(op)) {
         const root = op.root;
@@ -322,7 +329,10 @@ function expression(
             if (type.same(parent) || change.fields.types.kind(type).same(kindUnion)) {
                 const base = op.base;
                 const acquire = op.acquire;
-                const use = acquire === null ? base : new Child(base.expression, base.mode, acquire, base.decision);
+                const use =
+                    acquire === null
+                        ? base
+                        : new Child(base.expression, base.mode, acquire, base.decision, base.convert);
                 return new Cast<Child>(ids.child(use), null, null);
             }
         }
@@ -346,7 +356,7 @@ function expression(
         return calculation(ids, rows, id, op);
     }
     if (is<Scalar<Child>>(op)) {
-        return new Scalar<Child>(ids.child(op.left), op.operation, optional(ids, op.right));
+        return new Scalar<Child>(ids.child(op.left), op.operation, optional(ids, op.right), ids.point(op.compute));
     }
     if (is<Negate<Child>>(op)) {
         return new Negate<Child>(ids.child(op.value));
@@ -373,12 +383,12 @@ function expression(
         const key = op.functionId;
         const captures = uses(ids, op.captures);
         if (!is<Specialization>(change)) {
-            return new FunctionValue<Child>(key, move(captures));
+            return new FunctionValue<Child>(key, move(captures), ids.point(op.complete));
         }
         if (is<Id<ClosureKey>>(key)) {
-            return new FunctionValue<Child>(change.map.closure(key), move(captures));
+            return new FunctionValue<Child>(change.map.closure(key), move(captures), ids.point(op.complete));
         }
-        return new FunctionValue<Child>(change.map.declared(key), move(captures));
+        return new FunctionValue<Child>(change.map.declared(key), move(captures), ids.point(op.complete));
     }
     if (is<Call<Child, Target>>(op)) {
         return invocation(ids, rows, op);

@@ -47,8 +47,15 @@ export function required(frame: mut<Frame>, row: TypedExpression, target: Evalua
     const result = resultOfExpression(frame, row.type, ownedPassing);
     // A pending read must still wait for its answer when there is no result to pass on.
     const read = result ?? frame.temporary(row.type);
-    const site = invocation(frame, new Origin(row.node, roleWritten), target, read, new Run<Taken, BodyPool>(0, 0));
-    return new Invoked(result, site.target, site.handoff, site.invoke);
+    const site = invocation(
+        frame,
+        new Origin(row.node, roleWritten),
+        target,
+        read,
+        new Run<Taken, BodyPool>(0, 0),
+        null,
+    );
+    return new Invoked(result, site.target, site.handoff, site.invoke, site.bounds);
 }
 
 // The last count values are this call's arguments, already evaluated in source order.
@@ -64,7 +71,7 @@ export function invoke(
         return directed(frame, row, call, run);
     }
     const target = frame.targets.call(call.target, call.quotes === null ? null : call.quotes.place);
-    return invocation(frame, new Origin(row.node, roleWritten), target, null, null);
+    return invocation(frame, new Origin(row.node, roleWritten), target, null, null, null);
 }
 
 export function directed(
@@ -84,6 +91,7 @@ export function directed(
         target,
         result,
         run,
+        null,
     );
 }
 
@@ -120,5 +128,5 @@ export function invokeValue(
     const mode = frame.targets.output(type);
     const result = run === null ? null : resultOfExpression(frame, row.type, mode);
     const target = new ValueTarget(callee, knownOf(frame, call.known), call.exclusive);
-    return invocation(frame, new Origin(row.node, roleWritten), target, result, run);
+    return invocation(frame, new Origin(row.node, roleWritten), target, result, run, null);
 }

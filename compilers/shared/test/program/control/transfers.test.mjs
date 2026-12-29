@@ -418,6 +418,7 @@ test("traversal exhaustion ends the cursor before the source on one departure", 
     const { advance } = row.protocol.value;
     assert.deepEqual(advance.handoff, row.request);
     assert.ok(advance.decision);
+    assert.deepEqual(advance.decision.node.value, advance.expression);
     const test = body.event(advance.decision);
     assert.equal(api.phaseName(test.phase), "Test");
     const choice = api.eventAt(test, 0);
