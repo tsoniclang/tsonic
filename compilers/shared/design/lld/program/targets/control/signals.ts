@@ -85,9 +85,12 @@ export class Landing implements ImplicitlyCopyable {
 }
 
 /** [lld]
- * A Next enters its linked occurrence. A Completed arrives at that operation's
+ * A Next enters its linked occurrence through the first evaluated child
+ * of a proof-only scope. A Completed arrives at that operation's
  * checked completion in the arriving context. Follow a proof-only wrapper
- * only across normal, effect-free steps. Stop at a named owner. Reject
+ * only across normal, effect-free steps. At the end of a finalizer link
+ * the verified resumption entry, including all of its effects, after that
+ * body's completed cleanup. No other point owns it. Reject
  * missing, cyclic or ambiguous continuations before publishing any body.
  */
 export class Landings {
@@ -115,5 +118,20 @@ export function commonCompletion(code: Verified, landings: Landings, rows: List<
 
 /** [lld] Test the recorded phase at the supplied occurrence. */
 export function proofOnly(code: Verified, point: Point): boolean {
+    design();
+}
+
+/** [lld] A finalizer's verified return to its pending transfer is entered by its completed body. */
+export function resumption(code: Verified, id: StartId): boolean {
+    design();
+}
+
+/** [lld]
+ * A Leave replaces incoming waits only when the same explicit transfer
+ * escapes in every case. Require identical payload, destination and entry
+ * effects. A throw escaping to the caller or closer delivers that same
+ * error. A local catch or differing displaced cleanup retains its context.
+ */
+export function commonLeave(code: Verified, landings: Landings, rows: List<AlternativesAt>): boolean {
     design();
 }

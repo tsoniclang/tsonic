@@ -4,6 +4,7 @@ import { build } from "../../cases/current.mjs";
 import { projectOf } from "../../cases/read.mjs";
 import { compileClient } from "../build.mjs";
 import { caseFrame, withCaseDriver } from "../entry/executor.mjs";
+import { compareBrokerExits } from "./broker.mjs";
 import { account } from "./account.mjs";
 import { nested } from "./damage.mjs";
 import { bodyText } from "./text.mjs";
@@ -49,6 +50,46 @@ export function accountReadings(api) {
 export function nestedReading(api) {
     const selected = selection(api, { library: true, boundary: true, source: nested }, "run");
     return bodyText(api, api.textBody(selected, "run", null));
+}
+
+export function inputReplacement(api) {
+    const source = `
+        class Pair {
+            left: int32;
+            constructor(value: int32) { this.left = value; }
+        }
+        function change(value: mut<int32>): void { value = 7; }
+        function forward(value: mut<int32>): void { change(value); }
+        export function run(first: mut<int32>, second: mut<Pair>, third: mut<int32>): void {
+            forward(first);
+            forward(second.left);
+        }
+    `;
+    const selected = selection(api, { library: true, source }, "run");
+    for (const name of ["change", "forward", "run"]) {
+        const body = api.textBody(selected, name, null);
+        const replaces = body.signature.parameters.map(id => api.textBinding(body, id.position).storage.replacesInput);
+        assert.deepEqual(replaces, name === "run" ? [true, false, false] : [true], name);
+    }
+}
+
+export function capturedAddress(api) {
+    for (const passed of [false, true]) {
+        const source = `
+            function addOne(n: mut<int32>): void { n += 1; }
+            export function run(): int32 {
+                let total: int32 = 0;
+                let add = (): void => { ${passed ? "addOne(total);" : "total += 1;"} };
+                add();
+                return total;
+            }
+        `;
+        const selected = selection(api, { library: true, source }, "run");
+        const body = api.textBody(selected, "run", null);
+        const total = body.bindings.find(binding => binding.name === "total");
+        assert.equal(total.storage.captured, true);
+        assert.equal(total.storage.addressRequired, passed);
+    }
 }
 
 export function entryHomes(api) {
@@ -124,7 +165,9 @@ export function indexedReading(api) {
 // Require shutdown as a root so an unrelated method called retire cannot pass.
 export function brokerReading(api, assembly) {
     const selected = api.textSelection(assembly, "shutdown");
-    return bodyText(api, api.textBody(selected, "retire", "executor/broker.ts"));
+    const body = api.textBody(selected, "retire", "executor/broker.ts");
+    compareBrokerExits(api, assembly, body);
+    return bodyText(api, body);
 }
 
 export async function compareTexts(readings, folder) {

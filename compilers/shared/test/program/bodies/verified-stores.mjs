@@ -50,7 +50,7 @@ export function verifiedStores(api, code, literal, inputs, env) {
             action = row.then;
             if (work.step) {
                 const release = facts.releases.rows[work.step.position];
-                const error = env.end(read(root(release.place)));
+                const error = env.end(read(root(release.place)), release.type);
                 if (error !== null) {
                     result = error;
                     path = facts.routes.rows[row.failure.value.route.position];
@@ -67,11 +67,8 @@ export function verifiedStores(api, code, literal, inputs, env) {
         return result;
     }
 
-    function call(target, values) {
+    function machine(target, values) {
         const kind = api.variantTarget(target);
-        if (kind === "Instance") {
-            return env.invoke(target.value, values);
-        }
         assert.equal(kind, "MachineTarget");
         const { action } = target.value.operation.value;
         const [list, item, source] = values;
@@ -119,9 +116,16 @@ export function verifiedStores(api, code, literal, inputs, env) {
             } else if (op.elements) {
                 write(op.result.position, { items: args(op.elements) });
             } else if (op.target) {
-                const value = call(op.target, args(op.inputs));
+                const values = args(op.inputs);
+                const call =
+                    api.variantTarget(op.target) === "Instance"
+                        ? env.invoke(op.target.value, values)
+                        : { returned: machine(op.target, values) };
+                if ("raised" in call) {
+                    return route(index, "failed", call);
+                }
                 if (op.result) {
-                    write(op.result.position, value);
+                    write(op.result.position, call.returned);
                 }
             } else if (op.relation) {
                 assert.equal(op.relation.label, "less");
