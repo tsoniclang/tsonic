@@ -4,7 +4,7 @@ import { proceed, continues } from "../statements/exits.js";
 import type { ExpressionKind } from "@core/bodies/expressions";
 import type { Invocation } from "@program/targets/control/bodies";
 import { pointer } from "../../layout/loan.js";
-import { Address, Filled, Vector } from "../../tree/expression.js";
+import { Address, Filled, Vector, FunctionValue as NativeFunction } from "../../tree/expression.js";
 import { bound } from "../operations/list.js";
 import { deliverUnion } from "../values/union.js";
 import type { ClosureKey } from "@core/storage/key";
@@ -199,12 +199,7 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
     if (initial !== null && initial.save === null) {
         const home = rowAt(frame.storage, node.binding.position);
         const binding = page.body.binding(node.binding);
-        if (
-            binding.storage.directCallOnly &&
-            !binding.storage.conditional &&
-            !home.explicitEnd &&
-            home.field === null
-        ) {
+        if (binding.storage.directCallOnly && !binding.storage.conditional && home.field === null) {
             const source = page.body.expression(initial.expression);
             const fn: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.kind;
             if (is<FunctionValue<Use>>(fn) && rowCount(fn.captures) > 0) {
@@ -230,8 +225,8 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
     } else if (value !== null) {
         const source = frame.tree.expressions.at(value);
         const empty = is<Vector>(source) && source.elements.count === 0;
-        const absent = is<Filled>(source) && is<Optional>(frame.tree.expressions.at(source.value));
-        if (empty || absent) {
+        const pointer = is<NativeFunction>(source) && source.form.pointer;
+        if (empty || is<Filled>(source) || pointer) {
             const parameter = new Parameter(name, frame.type(page, node.binding));
             frame.statement(new Local(parameter));
             frame.statement(new Assign(name, value));
@@ -689,7 +684,7 @@ function caughtReturn(frame: mut<Frame>, page: Source, node: Protected, finalize
             return false;
         }
     }
-    const attempted = rawCall(frame, page, call);
+    const attempted = rawCall(frame, page, call, false);
     if (attempted === null) {
         throw new Error("Missing fallible return value");
     }

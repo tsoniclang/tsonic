@@ -785,7 +785,8 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
 }
 function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): void {
     if (row.action === "retain") {
-        if (!propagate) {
+        const producer = tree.expressions.at(row.value);
+        if (!propagate && !is<Launch>(producer)) {
             printExpression(out, tree, row.value, false);
             out.text(".and_then(|task| crate::tsonic_driver::retain(task, ");
             out.executor();
@@ -795,7 +796,7 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch, propagate: boolean): 
         expression(out, tree, row.value);
         out.text(", ");
         out.executor();
-        return out.text(")?");
+        return out.text(propagate ? ")?" : ")");
     }
     if (row.action === "detach") {
         out.text("crate::tsonic_driver::detach(");

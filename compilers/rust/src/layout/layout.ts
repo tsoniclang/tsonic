@@ -165,7 +165,7 @@ export class Layout {
         let row = new ArrowForm(
             this.plainArrow(program, type),
             form,
-            this.selection.facts.outside.crosses(type),
+            this.selection.facts.outside.gives(type),
             program.threadQualified(type, sendable),
             program.threadQualified(type, shareable),
         );

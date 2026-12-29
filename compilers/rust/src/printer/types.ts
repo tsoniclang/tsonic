@@ -271,14 +271,18 @@ function caseCall(out: mut<Writer>, item: ClosureCase): void {
     const entry = item.entry;
     out.text(concat(", Self::", item.name));
     out.text("(environment) => ");
-    if (!entry.form.plain) {
+    const producer = is<TaskStart>(entry.effect);
+    if (!entry.form.plain || producer) {
         openCall(out, entry.effect);
     }
     out.text(entry.path);
     out.text(entry.form.consumes && !item.local ? "(*environment" : "(environment");
     adapterArguments(out, entry, true);
-    if (!entry.form.plain) {
+    if (!entry.form.plain || producer) {
         closeCall(out, entry.effect);
+        if (entry.form.plain) {
+            out.text('.expect("fresh task cannot fail before admission")');
+        }
     }
 }
 
@@ -502,19 +506,22 @@ export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
 
 export function functionItem(out: mut<Writer>, row: FunctionValue): void {
     const effect = row.effect;
-    const direct = row.form.plain || (is<boolean>(effect) && effect);
+    const direct = is<boolean>(effect) && (row.form.plain || effect);
     if (direct && row.arity.accepted === row.arity.forwarded) {
         return out.text(row.path);
     }
     adapterInputs(out, row);
     if (!direct) {
-        out.text("Ok(");
+        openCall(out, effect);
     }
     out.text(row.path);
     out.text("(");
     adapterArguments(out, row, false);
     if (!direct) {
-        out.text(")");
+        closeCall(out, effect);
+        if (row.form.plain) {
+            out.text('.expect("fresh task cannot fail before admission")');
+        }
     }
 }
 

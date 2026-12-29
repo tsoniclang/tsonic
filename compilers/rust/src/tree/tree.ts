@@ -15,6 +15,8 @@ import { Binding, type LocalName } from "./binding.js";
 import { Block } from "./block.js";
 import {
     Address,
+    IfValue,
+    TailValue,
     Variable,
     Load,
     type Expression,
@@ -309,6 +311,13 @@ export class Tree {
         const row = this.expressions.at(value);
         if (is<Address>(row)) {
             return row.reference;
+        }
+        if (is<TailValue>(row)) {
+            return this.isReference(row.value);
+        }
+        if (is<IfValue>(row)) {
+            const arm = row.yes;
+            return arm !== null && this.isReference(arm) && this.isReference(row.no);
         }
         return is<Variable>(row) && this.reference(row.name);
     }

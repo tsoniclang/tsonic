@@ -16,7 +16,7 @@ import { jobAt } from "../operations/job.js";
 import { Id } from "@base/identity/id";
 import { rowCount, rowAt } from "@platform/list";
 import { is, Error, type uint32 } from "@platform/core";
-import { type InstanceKey, type ExternalKey, type ClosureKey } from "@core/storage/key";
+import { type InstanceKey, type ExternalKey, type ClosureKey, type ClosureId } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
 import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
 import { Lend, Immediate, MoveValue, CopyValue, Simultaneous, type Activation } from "@program/targets/control/events";
@@ -130,7 +130,8 @@ export function handoff(
     }
     proceed(frame, page, call.handoff);
     if (call.target.requiresExecutor) {
-        callerArgument(frame.tree, values, taskBody(page, call.target));
+        const owns = taskBody(frame, page, call) !== null;
+        callerArgument(frame.tree, values, owns);
     }
 }
 
@@ -146,38 +147,34 @@ export function invoke(
     if (is<MachineTarget>(destination)) {
         return machineCall(frame, page, destination, call, values);
     }
-    if (invocation.retainsTask) {
-        frame.tree.usage.invoke("crate::tsonic_driver::retain");
-    }
     const callee: borrow<Use | null> = call.callee;
-    if (is<Callable>(destination) && callee !== null) {
-        const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(callee.expression).kind;
-        if (is<Read>(read) && is<BindingRef>(read.root)) {
-            const closure = frame.directTarget(read.root);
-            if (closure !== null) {
-                const type = page.program.closure(closure).type;
-                const exclusive = page.layout.environments.changes(type);
-                let receiver = target;
-                if (!page.program.callableOnce(type)) {
-                    if (exclusive) {
-                        const home = frame.name(read.root);
-                        frame.tree.markWrite(home);
-                    }
-                    if (!is<Address>(frame.tree.expressions.at(target))) {
-                        receiver = frame.expression(new Address(target, exclusive, false));
-                    }
+    const closure = directClosure(frame, page, call);
+    if (closure !== null && callee !== null) {
+        const type = page.program.closure(closure).type;
+        let receiver = target;
+        if (!page.program.callableOnce(type)) {
+            const exclusive = page.layout.environments.changes(type);
+            const given = frame.tree.expressions.at(target);
+            const place = is<Address>(given) ? given.place : target;
+            if (exclusive) {
+                const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
+                    callee.expression,
+                ).kind;
+                if (is<Read>(read) && is<BindingRef>(read.root)) {
+                    const name = frame.name(read.root);
+                    frame.tree.markWrite(name);
                 }
-                let inputs = new IdList<Expression>();
-                inputs.append(receiver);
-                for (let i: uint32 = 0; i < values.count(); i += 1) {
-                    inputs.append(values.at(i));
-                }
-                const path = page.layout.routines.closure(closure);
-                const direct = new Builtin(path, frame.tree.expressions.run(inputs), invocation.fails);
-                const id = frame.expression(direct);
-                return invocation.retainsTask ? frame.expression(new Launch(id, 0, "retain", null)) : id;
             }
+            receiver = frame.expression(new Address(place, exclusive, false));
         }
+        let inputs = new IdList<Expression>();
+        inputs.append(receiver);
+        for (let i: uint32 = 0; i < values.count(); i += 1) {
+            inputs.append(values.at(i));
+        }
+        const path = page.layout.routines.closure(closure);
+        const argumentsRun = frame.tree.expressions.run(inputs);
+        return frame.expression(new Builtin(path, argumentsRun, invocation.fails));
     }
     const args = frame.tree.expressions.run(values);
     const fails = invocation.fails;
@@ -195,7 +192,14 @@ export function invoke(
         indirect.form = form;
         result = frame.expression(indirect);
     } else if (is<DispatchSlot>(destination)) {
-        result = frame.expression(new Dispatch(destination.position, args, fails, null));
+        const receiver: borrow<Use | null> = call.receiver;
+        if (receiver === null) {
+            throw new Error("Missing Rust dispatch receiver");
+        }
+        const type = page.body.expression(receiver.expression).type;
+        const key = page.program.requirementAt(type, destination.position);
+        const plain = page.layout.plainMethod(page.program, key);
+        result = frame.expression(new Dispatch(destination.position, args, plain ? null : fails, null));
     } else if (is<Id<InstanceKey>>(destination)) {
         result = frame.expression(new Invoke(page.layout.routines.at(destination), args, fails));
     } else {
@@ -204,29 +208,60 @@ export function invoke(
             : concat("crate::", externalName(destination));
         result = frame.expression(new Builtin(path, args, fails));
     }
-    if (invocation.retainsTask) {
-        return frame.expression(new Launch(result, 0, "retain", null));
-    }
     return result;
 }
 
-export function taskBody(page: Source, invocation: Invocation): boolean {
-    const target: borrow<SharedTarget> = invocation.target;
-    const selection: borrow<Selection> = page.layout.selection;
-    if (is<Id<InstanceKey>>(target)) {
-        const index = selection.facts.bodies.instance(target);
-        return is<Task>(selection.body(index, invocation.domain).form);
+function directClosure(frame: Frame, page: Source, call: Call<Use, Invocation>): ClosureId | null {
+    const callee: borrow<Use | null> = call.callee;
+    if (!is<Callable>(call.target.target) || callee === null) {
+        return null;
     }
-    if (is<Id<ClosureKey>>(target)) {
-        const index = selection.facts.bodies.closure(target);
-        return is<Task>(selection.body(index, invocation.domain).form);
+    const read: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(callee.expression).kind;
+    if (is<Read>(read) && is<BindingRef>(read.root)) {
+        return frame.directTarget(read.root);
     }
-    return invocation.retainsTask;
+    return null;
 }
 
-export function rawCall(frame: mut<Frame>, page: Source, call: Call<Use, Invocation>): ExpressionId | null {
+export function taskBody(frame: Frame, page: Source, call: Call<Use, Invocation>): uint32 | null {
+    const target: borrow<SharedTarget> = call.target.target;
+    const selection: borrow<Selection> = page.layout.selection;
+    let index: uint32;
+    if (is<Id<InstanceKey>>(target)) {
+        index = selection.facts.bodies.instance(target);
+    } else {
+        const closure = is<Id<ClosureKey>>(target) ? target : directClosure(frame, page, call);
+        if (closure === null) {
+            return null;
+        }
+        index = selection.facts.bodies.closure(closure);
+    }
+    return is<Task>(selection.body(index, call.target.domain).form) ? index : null;
+}
+
+export function rawCall(
+    frame: mut<Frame>,
+    page: Source,
+    call: Call<Use, Invocation>,
+    future: boolean,
+): ExpressionId | null {
     let values = new IdList<Expression>();
     const target = prepareCall(frame, page, call, values);
     handoff(frame, page, call, values);
-    return invoke(frame, page, call, target, values);
+    const value = invoke(frame, page, call, target, values);
+    if (value === null || future) {
+        return value;
+    }
+    const producer = taskBody(frame, page, call);
+    let result: ExpressionId = value;
+    if (producer !== null) {
+        const selected = page.layout.selection.body(producer, call.target.domain);
+        const payload = page.program.types.argument(selected.signature.result.type, 0);
+        result = frame.expression(new Launch(value, page.layout.releasePolicy(payload), "start", null));
+    }
+    if (call.target.retainsTask) {
+        frame.tree.usage.invoke("crate::tsonic_driver::retain");
+        return frame.expression(new Launch(result, 0, "retain", null));
+    }
+    return result;
 }

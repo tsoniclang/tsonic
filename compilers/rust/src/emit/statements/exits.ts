@@ -324,7 +324,7 @@ export function writeChain(frame: mut<Frame>, page: Source, node: Sequence, firs
         if (!is<Call<Use, Invocation>>(call)) {
             throw new Error("Missing unit call");
         }
-        const result = rawCall(frame, page, call);
+        const result = rawCall(frame, page, call, false);
         if (result === null) {
             throw new Error("Missing unit invocation");
         }

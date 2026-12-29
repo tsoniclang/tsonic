@@ -120,7 +120,12 @@ export function operand(frame: mut<Frame>, page: Source, use: Use): ExpressionId
 }
 export function writeUse(frame: mut<Frame>, page: Source, use: Use): ExpressionId | null {
     const child = writeExpression(frame, page, use);
-    if (child === null || !page.body.expression(use.expression).reachable) {
+    return finishUse(frame, page, use, child);
+}
+
+function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionId | null): ExpressionId | null {
+    const source = page.body.expression(use.expression);
+    if (child === null || !source.reachable || page.program.types.kind(source.type).same(kindNever)) {
         return child;
     }
     const value = observe(frame, page, use, child);
@@ -202,7 +207,7 @@ export function writeExpression(frame: mut<Frame>, page: Source, use: Use): Expr
         return writeFunctionValue(frame, page, id, node);
     }
     if (is<Call<Use, Invocation>>(node)) {
-        return writeCall(frame, page, id, node);
+        return writeCall(frame, page, id, node, false);
     }
     if (is<Start<Use>>(node)) {
         return writeStart(frame, page, id, node);
@@ -500,8 +505,9 @@ function writeCall(
     page: Source,
     id: ExpressionRef,
     node: Call<Use, Invocation>,
+    future: boolean,
 ): ExpressionId | null {
-    const value = rawCall(frame, page, node);
+    const value = rawCall(frame, page, node, future);
     if (value === null) {
         return null;
     }
@@ -513,9 +519,7 @@ function writeCall(
 
 function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Start<Use>): ExpressionId | null {
     const task = operand(frame, page, node.task);
-    const policy = page.layout.releasePolicy(page.body.expression(id).type);
-    const started = frame.expression(new Launch(task, policy, "start", null));
-    return node.background ? frame.expression(new Launch(started, 0, "detach", null)) : started;
+    return node.background ? frame.expression(new Launch(task, 0, "detach", null)) : task;
 }
 
 function writeWait(
@@ -524,10 +528,20 @@ function writeWait(
     id: ExpressionRef,
     node: Wait<Use, Suspension>,
 ): ExpressionId | null {
+    const selected = page.body.expression(node.task.expression);
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = selected.kind;
+    if (
+        selected.reachable &&
+        is<Call<Use, Invocation>>(kind) &&
+        !kind.target.retainsTask &&
+        taskBody(frame, page, kind) !== null
+    ) {
+        const future = writeCall(frame, page, node.task.expression, kind, true);
+        const task = finishUse(frame, page, node.task, future);
+        return task === null ? null : awaitValue(frame, page, node.waiting, task, true);
+    }
     const task = operand(frame, page, node.task);
-    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(node.task.expression).kind;
-    const direct = is<Call<Use, Invocation>>(kind) && !kind.target.retainsTask && taskBody(page, kind.target);
-    return awaitValue(frame, page, node.waiting, task, direct);
+    return awaitValue(frame, page, node.waiting, task, false);
 }
 
 function arm(frame: mut<Frame>, page: Source, parent: ExpressionRef, use: Use): ExpressionId {

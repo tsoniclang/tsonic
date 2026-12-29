@@ -29,7 +29,7 @@ export function opening(out: mut<Writer>, tree: Tree, row: Repeat): void {
     }
     if (scan !== null) {
         const index = scan.index;
-        const item = binding(tree, scan.item);
+        const item = tree.observedName(scan.item) ? binding(tree, scan.item) : "_";
         if (scan.changing) {
             out.text("while ts0_index");
             out.text(key);
