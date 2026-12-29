@@ -1,3 +1,5 @@
+import type { Block } from "../../tree/block.js";
+import type { Stored } from "../values/place.js";
 import type { ExpressionId } from "../frame/expression.js";
 /** [lld] Dispatch the selected statement directly. Keep recursion in this file and use native fragments for children requiring preparation. */
 import { design } from "../../../design.js";
@@ -22,7 +24,7 @@ import type {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import type { StatementRef } from "@core/bodies/structure";
+import type { BindingRef, StatementRef } from "@core/bodies/structure";
 import type { uint32, mut } from "@platform/core";
 import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
@@ -135,5 +137,15 @@ export function writeOffer(frame: mut<Frame>, source: Source, id: StatementRef, 
 
 /** [lld] Copy the owned interval into a new list. Native slice clamps an optional position to the acquired length. */
 function interval(frame: mut<Frame>, value: ExpressionId, first: uint32, limit: uint32 | null): ExpressionId {
+    design();
+}
+
+/** [lld] Visit the selected statement once in a nested native block. */
+export function block(frame: mut<Frame>, source: Source, id: StatementRef): Block {
+    design();
+}
+
+/** [lld] Install an acquired value, cell or base and key pair into its chosen home. */
+export function declare(frame: mut<Frame>, source: Source, id: BindingRef, input: Stored | null): void {
     design();
 }

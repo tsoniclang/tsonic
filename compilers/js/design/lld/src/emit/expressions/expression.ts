@@ -21,7 +21,7 @@ import type {
     Start,
     Wait,
 } from "@core/bodies/expressions";
-import type { ExpressionRef } from "@core/bodies/structure";
+import type { Point, ExpressionRef } from "@core/bodies/structure";
 import type { mut } from "@platform/core";
 import type { Event, Suspension, Use } from "@program/targets/control/events";
 import type { Forward, Invocation, Submissions } from "@program/targets/control/bodies";
@@ -157,6 +157,11 @@ function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored
 }
 
 /** [lld] Finish the same child use in recursive expressions and in the iterative left spine of a scalar. */
-function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+function observedUse(frame: mut<Frame>, source: Source, use: Use, value: Stored, location: boolean): Stored {
+    design();
+}
+
+/** [lld] Emit the required bound check at its selected reachable point using the supplied site. */
+export function bounds(frame: mut<Frame>, source: Source, point: Point): void {
     design();
 }

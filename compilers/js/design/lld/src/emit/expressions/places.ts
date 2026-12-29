@@ -12,7 +12,8 @@ export function selectPlace(frame: mut<Frame>, source: Source, place: Location):
 }
 
 /** [lld] Apply the access at observe. Copy the required parts, keep backing for Lend, transfer only at handoff for MoveValue and omit the load for SelectOnly. */
-export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stored): Stored {
+/** [lld] A borrowed callee needs the callable value itself. Exclusive invocation does not replace its storage. An ordinary argument still follows the formal passing convention. */
+export function observe(frame: mut<Frame>, source: Source, use: Use, value: Stored, location: boolean): Stored {
     design();
 }
 

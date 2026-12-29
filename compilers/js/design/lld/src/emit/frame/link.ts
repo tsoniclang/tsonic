@@ -42,6 +42,11 @@ export class ClosureSite {
 }
 
 export class Link {
+    /** [lld] Intern the local or imported binding for the given selected instance. */
+    instance(this: mut<Link>, program: Program, id: InstanceId): Id<Binding> {
+        design();
+    }
+
     /** [lld] Preserve the first located promise delivery refusal together with the active instance. */
     report(this: mut<Link>, issue: Refusal | null): void {
         design();
@@ -133,7 +138,7 @@ export class Link {
     }
 
     /** [lld] The current lexical creation, absent for an ordinary definition. */
-    creation(): borrow<ClosureSite, this> | null {
+    creation(): borrow<ClosureSite | null, this> {
         design();
     }
 

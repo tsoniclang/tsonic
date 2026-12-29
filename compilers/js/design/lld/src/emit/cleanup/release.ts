@@ -1,3 +1,4 @@
+import type { InstanceId } from "@core/storage/key";
 import { design } from "../../../design.js";
 import { Closed } from "../frame/closed.js";
 import type { Id } from "@base/identity/id";
@@ -52,5 +53,10 @@ export function released(link: mut<Link>, types: Closed, type: TypeId, value: Ex
 }
 
 export function releaser(link: mut<Link>, program: Program, layout: Layout, type: TypeId): ExpressionId {
+    design();
+}
+
+/** [lld] For a selected hook method, invoke it on the exact value, appending the executor when required. Use it directly when no part needs an end. A composite release calls the same method before the parts. */
+export function hookMethod(link: mut<Link>, types: Closed, hook: InstanceId, value: ExpressionId): ExpressionId {
     design();
 }

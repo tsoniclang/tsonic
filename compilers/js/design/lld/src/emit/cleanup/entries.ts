@@ -7,7 +7,7 @@ import type { Source } from "../frame/source.js";
 import type { SelectedBody } from "@program/targets/control/bodies";
 import type { Cleanup } from "@program/targets/control/cleanup";
 import type { Block } from "../../tree/block.js";
-import type { Departure, EntryKey } from "@program/targets/control/events";
+import type { Outcome, Departure, EntryKey } from "@program/targets/control/events";
 
 /** [lld] Call body.cleanup(retained()) once. Preserve null regions, nonempty scope entries, local installations and all successors. */
 export function projectCleanup(body: SelectedBody): Cleanup {
@@ -42,5 +42,10 @@ export function complete(frame: mut<Frame>, source: Source, point: Point): void 
 
 /** [lld] An expression can remain inline through completion only if no changes or explicit successful transfer will precede it. */
 export function quiet(frame: Frame, source: Source, point: Point): boolean {
+    design();
+}
+
+/** [lld] Enter only an actual projected departure. Local and impossible outcomes require no transfer. */
+export function onExit(frame: mut<Frame>, source: Source, outcome: Outcome | null): void {
     design();
 }

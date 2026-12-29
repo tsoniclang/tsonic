@@ -8,7 +8,8 @@ import type { TypeId } from "@types/rows/type-rows";
 
 export class Classes {
     /** [lld] Use selected constructors, receiver conventions, fields, deliveries and exposure. Require affirmative evidence for a private class and method ABI. Otherwise use ordinary data and a free function. */
-    constructor(program: Program, selected: Selection, releasing: Releasing) {
+    /** [lld] Keep a private end hook as a method of the same selected class when its receiver needs no address and no incompatible external or indirect use requires a free function. */
+    constructor(program: Program, selection: Selection, releasing: Releasing) {
         design();
     }
 

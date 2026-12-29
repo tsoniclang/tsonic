@@ -1,3 +1,4 @@
+import type { ExpressionId } from "../frame/expression.js";
 import type { ScopeRef } from "@core/bodies/structure";
 /** [lld] Initialize only the guards selected for this scope at its lexical entrance. */
 export function initialize(frame: mut<Frame>, source: Source, scope: ScopeRef): void {
@@ -12,7 +13,7 @@ import type { Source } from "../frame/source.js";
 import type { List } from "@platform/list";
 import type { SourceSite } from "@program/rows/program";
 import type { End } from "@program/targets/control/cleanup";
-import type { Change } from "@program/targets/control/events";
+import type { Guard, Change } from "@program/targets/control/events";
 
 /** [lld] Use the selected hook for EndValue, descending shortened range for EndRange and the held offer for EndOffer. An explicit physical release is inconsistent with the empty retained set. */
 export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: SourceSite): void {
@@ -21,5 +22,15 @@ export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: Sou
 
 /** [lld] Assign the projected local booleans in order. Observe unless on the supplied snapshot, including transfers with no remaining physical work. */
 export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
+    design();
+}
+
+/** [lld] Snapshot a guard in the current entry before any transfer or entry change. */
+export function capture(frame: mut<Frame>, guard: Guard): void {
+    design();
+}
+
+/** [lld] Use the snapshot belonging to this entry, including in a nested failure branch. */
+export function sampled(frame: mut<Frame>, guard: Guard): ExpressionId {
     design();
 }

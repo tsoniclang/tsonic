@@ -52,7 +52,7 @@ export class Code {
     }
 
     /** [lld] Declare every binding in this scope, print the bracketed names and optional rest, then the source expression. */
-    arrayPattern(this: mut<Code>, row: ArrayPattern): void {
+    private arrayPattern(this: mut<Code>, row: ArrayPattern): void {
         design();
     }
 

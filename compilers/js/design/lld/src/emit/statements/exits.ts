@@ -22,3 +22,13 @@ export function arrive(frame: mut<Frame>, source: Source, target: Arrival, pendi
 export function usedLabel(frame: Frame, id: StatementRef): Id<Label> | null {
     design();
 }
+
+/** [lld] Allocate a native label on demand for a loop exit or a loop step. */
+export function label(frame: mut<Frame>, id: StatementRef, step: boolean): Id<Label> {
+    design();
+}
+
+/** [lld] Route a continue through the selected step when present and a break to the loop exit. */
+export function jump(frame: mut<Frame>, id: StatementRef, again: boolean): void {
+    design();
+}

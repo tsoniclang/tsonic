@@ -25,3 +25,8 @@ export function silentTransfer(cleanup: Cleanup, departure: Departure): boolean 
 export function silent(cleanup: Cleanup, signal: Outcome | null): boolean {
     design();
 }
+
+/** [lld] Match the entire selected waiting and closing context, including pending values and resume destinations. */
+export function matches(left: Context, right: Context): boolean {
+    design();
+}

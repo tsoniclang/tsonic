@@ -26,7 +26,7 @@ export function inInstance(program: Program, id: InstanceId, refusal: Refusal): 
     design();
 }
 
-/** [lld] Use the selected body definition for instance and closure diagnostics. */
+/** [lld] Use SelectedBody.id for instance diagnostics or the selected closure’s owner. Never reconstruct a body id from an integer offset. */
 export function inBody(program: Program, body: SelectedBody, refusal: Refusal): Refusal {
     design();
 }

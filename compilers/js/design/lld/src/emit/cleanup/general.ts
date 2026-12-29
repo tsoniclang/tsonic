@@ -7,6 +7,7 @@ import type { Block } from "../../tree/block.js";
 import type { Entry, StepRef } from "@program/targets/control/cleanup";
 
 /** [lld] Emit the addressed steps with guard branches and explicit success and residual failure paths. Write the one supplied installation block for Install, including its residual entry. Share each lexical continuation by its supplied identity. */
+/** [lld] At Install include the prepared writes in the current branch. Assignment needs no additional scope. */
 export function writeGeneral(
     frame: mut<Frame>,
     source: Source,
