@@ -553,6 +553,7 @@ function visible(view: Observations, point: Point): boolean {
 }
 
 export class Departures {
+    readonly owners: SignalOwners;
     readonly view: borrow<Observations, view>;
     readonly actions: Actions;
     readonly canSuspend: boolean;
@@ -579,7 +580,7 @@ export class Departures {
         let entries = new Uint32Vector(code.startCount());
         let failed = zeros(code.actionCount());
         let canSuspend = false;
-        let valid = true;
+        let valid = owners.valid;
         let next: uint32 = 0;
         for (let i: uint32 = 0; i < code.startCount(); i += 1) {
             const id = new Id<Start>(i);
@@ -642,6 +643,7 @@ export class Departures {
                 }
             }
         }
+        this.owners = move(owners);
         this.actions = move(actions);
         this.view = view;
         this.ready = ready;

@@ -430,6 +430,17 @@ export class Retained {
         return this.fallback;
     }
 
+    private member(
+        this: mut<Retained>,
+        id: StatementRef | null,
+        blocks: Uint32Vector,
+        waiting: mut<List<Occurrence>>,
+    ): void {
+        if (id !== null && blocks.at(checked(this.owner, id, blocks.count())) !== 1) {
+            this.queue(id, waiting);
+        }
+    }
+
     private visit(
         this: mut<Retained>,
         source: Structure,
@@ -458,10 +469,7 @@ export class Retained {
             checked(this.owner, op.scope, this.scopes.count());
             this.scopes.replace(op.scope.position, 1);
             for (let i: uint32 = 0; i < rowCount(op.children); i += 1) {
-                const child: StatementRef = rowAt(op.children, i);
-                if (blocks.at(checked(this.owner, child, blocks.count())) !== 1) {
-                    this.queue(child, waiting);
-                }
+                this.member(rowAt(op.children, i), blocks, waiting);
             }
         } else if (is<Destructure<Child>>(op)) {
             this.local(op.count);
@@ -506,7 +514,7 @@ export class Retained {
                 }
             }
             this.queue(op.body, waiting);
-            this.queue(op.step, waiting);
+            this.member(op.step, blocks, waiting);
         } else if (is<Traversal<Child, Pause, Point>>(op)) {
             const protocol: borrow<Protocol<Child>> = op.protocol;
             if (is<Elements>(protocol)) {

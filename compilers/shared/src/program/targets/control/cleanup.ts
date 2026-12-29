@@ -1,6 +1,6 @@
-import { move } from "../../../platform/core.js";
+import { Error, is, move } from "../../../platform/core.js";
 import type { ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
-import type { List } from "../../../platform/list.js";
+import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { BindingRef, BodyStamp, Enter, Point, ScopeRef } from "../../../core/bodies/structure.js";
 import type { ConstantId } from "../../../core/storage/constant.js";
 import type { InstanceId, ExternalId } from "../../../core/storage/key.js";
@@ -269,14 +269,29 @@ export class General {
 
 export class Region {
     readonly scope: ScopeRef;
+    readonly enter: Point | null;
     readonly initial: List<InitialFlag>;
     readonly form: Ordered | GeneralRef;
 
-    constructor(scope: ScopeRef, initial: owned<List<InitialFlag>>, form: owned<Ordered | GeneralRef>) {
+    constructor(
+        scope: ScopeRef,
+        enter: Point | null,
+        initial: owned<List<InitialFlag>>,
+        form: owned<Ordered | GeneralRef>,
+    ) {
         this.scope = scope;
+        this.enter = enter;
         this.initial = move(initial);
         this.form = move(form);
     }
+}
+
+export function startsHere(
+    start: NoWork | OrderedStart | StepRef,
+    install: InstallValue | null,
+    guards: boolean,
+): boolean {
+    return !is<NoWork>(start) || install !== null || guards;
 }
 
 export class Cleanup {
@@ -296,5 +311,14 @@ export class Cleanup {
         this.entries = move(entries);
         this.regions = move(regions);
         this.generals = move(generals);
+    }
+
+    first(key: EntryKey): EntryKey | Arrive {
+        if (key.owner.serial !== this.owner.serial || key.position >= rowCount(this.entries)) {
+            throw new Error("Cleanup entry outside this body");
+        }
+        const entry = rowAt(this.entries, key.position);
+        const guards = rowCount(entry.sample) !== 0 || rowCount(entry.changes) !== 0;
+        return startsHere(entry.start, entry.install, guards) ? entry.key : entry.success;
     }
 }

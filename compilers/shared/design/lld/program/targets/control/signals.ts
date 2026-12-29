@@ -1,10 +1,11 @@
 /** [lld] Assign verified signals to the semantic point responsible for their effects. */
 import { design } from "../../../design.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import type { ActionId, Context, RouteId, StartId } from "../../../core/bodies/release.js";
+import type { ActionId, Context, RouteId, StartId, WaitingId } from "../../../core/bodies/release.js";
 import type { Child } from "../../../core/bodies/links.js";
 import type { Loop } from "../../../core/bodies/statements.js";
 import type { Point } from "../../../core/bodies/structure.js";
+import type { ScopeId } from "../../../core/storage/marks.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import type { OperationId } from "../../../core/operations/operation.js";
 import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
@@ -15,6 +16,14 @@ import type { Actions } from "./exits.js";
 
 /** [lld] Index lexical exits once per body by their verified scope. */
 export class SignalOwners {
+    /** [lld] Reject distinct lexical owners for a scope. Empty arms referring to the root do not own it. */
+    readonly valid: boolean;
+
+    /** [lld] Look up Sequence.enter by the same verified scope used to resolve lexical exits. */
+    enter(code: Verified, scope: ScopeId): Point | null {
+        design();
+    }
+
     constructor(code: Verified) {
         design();
     }
@@ -76,6 +85,19 @@ export class AlternativesAt {
 
 /** [lld] Index starts by linked point and exact context. Reject competing effects. */
 export class Starts {
+    /** [lld] Each checked wait has exactly one row at its finalizer's enter point. */
+    readonly valid: boolean;
+
+    /** [lld] At a finalizer entry use its protecting operation's verified continuation run, in order. */
+    protect(point: Point): OperationId | null {
+        design();
+    }
+
+    /** [lld] Index within that run by verified identity, including waits with equal observable contexts. */
+    context(id: WaitingId): uint32 {
+        design();
+    }
+
     constructor(code: Verified) {
         design();
     }
