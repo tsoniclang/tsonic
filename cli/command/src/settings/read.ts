@@ -1,4 +1,5 @@
 // Reads the text of a file of settings. Its form is that of JSON without `null`.
+import { replace } from "lang:storage";
 import { width16 } from "@platform/text";
 import { ListValue, NumberValue, ObjectValue, Span, TextValue, TruthValue, Value, Wrong } from "./value";
 
