@@ -100,6 +100,10 @@ export class Occurrences {
      * operation of a split read, including a cast taking its base. Only the
      * converted value follows the new Convert point. A borrow keeps its
      * access and backing through the conversion.
+     * Relocate Child.convert independently of the take, including the
+     * Install replacing an identity widening. Clear it only when the
+     * actual preparation was eliminated. Never transfer it to a
+     * sibling, to the enclosing Prefix or to a split read's producer.
      * Translate Child.decision separately from take. Clear it on a folded edge. A surviving test stays
      * on its evaluating child, even when both successor blocks are empty.
      * If folding removes the truth slot and its Install, the retained evaluation hands off at the

@@ -24,12 +24,14 @@ export class Invoked implements ImplicitlyCopyable {
     readonly result: SlotId | null;
     /** [lld] The same target that the proof operation invokes. */
     readonly target: Target;
+    /** [lld] The actual pre-handoff check when present. Pass it through CallPoints. */
+    readonly bounds: Point | null;
     /** [lld] The exact point at which the prepared inputs change hands. */
     readonly handoff: Point;
     /** [lld] The invocation after handoff. */
     readonly invoke: Point;
 
-    constructor(result: SlotId | null, target: Target, handoff: Point, invoke: Point) {
+    constructor(result: SlotId | null, target: Target, handoff: Point, invoke: Point, bounds: Point | null) {
         design();
     }
 
@@ -49,6 +51,7 @@ export function invocation(
     target: Target,
     result: SlotId | null,
     inputs: Run<Taken, BodyPool> | null,
+    bounds: Point | null,
 ): Invoked {
     design();
 }
