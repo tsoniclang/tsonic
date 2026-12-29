@@ -4,7 +4,7 @@
  */
 
 import type { FinalRoute, ReturnSlot, Frame } from "../frame/frame.js";
-import type { BindingRef, StatementRef } from "@core/bodies/structure";
+import type { StatementRef } from "@core/bodies/structure";
 import type { Block } from "../../tree/block.js";
 import type {
     Handler,
@@ -28,7 +28,6 @@ import type {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import type { ExpressionId } from "../frame/expression.js";
 import type { Reading } from "../frame/source.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -158,17 +157,6 @@ function caughtStep(reading: Reading, frame: mut<Frame>, body: StatementRef, cho
 }
 /** [lld] Write the finalizer under each selected entry context. Native labels identify the suspended arm. Restore unchanged waiting transfers only on successful completion. For a synchronous owner emit the suite once under its native route. Restore by selector only on successful fallthrough. A replacing exit bypasses that dispatch. */
 function finalStep(reading: Reading, frame: mut<Frame>, id: StatementRef, route: FinalRoute): Block {
-    design();
-}
-
-/** [lld] Move selected items from the owned collection with takeelement. Group adjacent holes using the supplied positions. Route holes and an unbound suffix to skippedfrom, or holes alone to skippedof when the suffix has a rest binding. Transfer rest with tailof. Consume the empty list or array storage only after each original slot has moved once. */
-function splitOwner(
-    reading: Reading,
-    frame: mut<Frame>,
-    node: Destructure<Use>,
-    owner: ExpressionId,
-    skipped: BindingRef,
-): void {
     design();
 }
 

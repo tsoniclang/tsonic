@@ -1,9 +1,10 @@
 /** [lld]
- * Owns: The replacement cut and the single installation into a prepared place.
+ * Owns: Installing into a prepared place or pattern and consuming the replaced storage.
  * Excludes: Duplicating installation on an ordinary continuation.
  */
 
-import type { Store, Update } from "@core/bodies/statements";
+import type { Destructure, Store, Update } from "@core/bodies/statements";
+import type { BindingRef } from "@core/bodies/structure";
 import type { Use } from "@program/targets/control/events";
 import type { ImplicitlyCopyable, uint32, mut } from "@platform/core";
 import type { Reading } from "../frame/source.js";
@@ -55,5 +56,16 @@ function replaceAt(
     place: ExpressionId,
     value: ExpressionId,
 ): boolean {
+    design();
+}
+
+/** [lld] Move selected items from the owned collection with takeelement. Group adjacent holes using the supplied positions. Route holes and an unbound suffix to skippedfrom, or holes alone to skippedof when the suffix has a rest binding. Transfer rest with tailof. Consume the empty list or array storage only after each original slot has moved once. */
+export function splitOwner(
+    reading: Reading,
+    frame: mut<Frame>,
+    node: Destructure<Use>,
+    owner: ExpressionId,
+    skipped: BindingRef,
+): void {
     design();
 }
