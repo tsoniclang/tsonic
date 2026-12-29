@@ -260,7 +260,7 @@ class Expressions {
                 : frame.targets.required(row.node, op.made);
             if (is<EvaluationTarget>(key)) {
                 const result = required(frame, row, key);
-                this.put(deliver(frame, row.node, result.result, visit.mode));
+                this.put(deliver(frame, row.node, result.result, visit.mode, new Observe()));
                 const kind = result.expression(frame, 0, false);
                 end(frame, visit, move(kind));
                 return true;
@@ -283,7 +283,7 @@ class Expressions {
             const value = rows.known.constant(rows.expressions, visit.id);
             if (value !== null) {
                 const result = given(frame, row, value, visit);
-                this.put(deliver(frame, row.node, result, visit.mode));
+                this.put(deliver(frame, row.node, result, visit.mode, new Observe()));
                 return true;
             }
             const source = rows.known.deferred(rows.expressions, visit.id);
@@ -386,7 +386,7 @@ class Expressions {
         }
         if (is<QuotedRead>(op)) {
             const quote = quotedInput(frame, row, op);
-            this.put(deliver(frame, row.node, quote.result, visit.mode));
+            this.put(deliver(frame, row.node, quote.result, visit.mode, new Observe()));
             end(frame, visit, new OpenQuotation(quote.quotation));
             return;
         }
@@ -395,7 +395,7 @@ class Expressions {
             const binding = frame.builder.binding(result);
             const complete = frame.builder.point(new Complete());
             frame.emitAt(new Origin(row.node, roleWritten), new Completed(result), complete);
-            this.put(deliver(frame, row.node, result, visit.mode));
+            this.put(deliver(frame, row.node, result, visit.mode, new Observe()));
             end(frame, visit, new Construct<Child>(binding, createList<ConstructionPart<Child>>(), complete));
             return;
         }
@@ -418,7 +418,7 @@ class Expressions {
         }
         if (is<ArrowValue>(op)) {
             const closure = close(frame, rows, visit.id, op);
-            this.put(deliver(frame, row.node, closure.result, visit.mode));
+            this.put(deliver(frame, row.node, closure.result, visit.mode, new Observe()));
             const captures = frame.occurrences.children(op.count, closure.handoff);
             const body = frame.closure(op.arrow);
             end(frame, visit, new FunctionValue<Child>(body, move(captures)));
@@ -597,7 +597,7 @@ class Expressions {
             const row = rows.expressions.at(visit.id);
             const observation = frame.builder.point(new Observe());
             const value = test(frame, rows.expressions.at(leaf), check, place, observation);
-            this.put(deliver(frame, row.node, value, visit.mode));
+            this.put(deliver(frame, row.node, value, visit.mode, new Observe()));
             const kind = testKind(frame, check, null);
             end(frame, visit, move(kind));
             return;
@@ -764,7 +764,7 @@ class Expressions {
         receiver: boolean,
     ): void {
         const slot = answer.result;
-        this.put(deliver(frame, row.node, slot, visit.mode));
+        this.put(deliver(frame, row.node, slot, visit.mode, new Observe()));
         const kind = answer.expression(frame, count, receiver);
         finishKind(frame, visit, move(kind), slot !== null);
         if (visit.statement && slot !== null) {
@@ -821,7 +821,7 @@ class Expressions {
         } else if (is<ArrayValue>(op)) {
             const kind = buildArray(frame, row, op, this.values);
             const made = popRow(this.values);
-            this.put(deliver(frame, row.node, made, visit.mode));
+            this.put(deliver(frame, row.node, made, visit.mode, new Observe()));
             end(frame, visit, move(kind));
             return;
         } else if (is<RecordSource>(op)) {
@@ -836,13 +836,13 @@ class Expressions {
             const binding = frame.builder.binding(made);
             const parts = popRow(this.lists);
             const complete = frame.builder.point(new Complete());
-            this.put(deliver(frame, row.node, made, visit.mode));
+            this.put(deliver(frame, row.node, made, visit.mode, new Observe()));
             end(frame, visit, new Construct<Child>(binding, move(parts), complete));
             return;
         } else if (is<RecordValue>(op)) {
             const kind = buildRecord(frame, rows, visit.id, this.spreads, this.values);
             const made = popRow(this.values);
-            this.put(deliver(frame, row.node, made, visit.mode));
+            this.put(deliver(frame, row.node, made, visit.mode, new Observe()));
             end(frame, visit, move(kind));
             return;
         } else if (is<Joining>(op)) {
@@ -851,7 +851,7 @@ class Expressions {
             const input = frame.occurrences.child(frame.builder.point(new Acquire()));
             const waiting = pause(frame.builder);
             const result = wait(frame, row, popRow(this.values), waiting);
-            this.put(deliver(frame, row.node, result, visit.mode));
+            this.put(deliver(frame, row.node, result, visit.mode, new Observe()));
             end(frame, visit, new Wait<Child, Pause>(input, waiting));
             return;
         } else if (is<ResourceCall>(op)) {
@@ -901,7 +901,7 @@ class Expressions {
         } else {
             value = unary(frame, row, popRow(this.values));
         }
-        this.put(deliver(frame, row.node, value, visit.mode));
+        this.put(deliver(frame, row.node, value, visit.mode, new Observe()));
         if (is<Tested>(op)) {
             const kind = testKind(frame, op, null);
             end(frame, visit, move(kind));
@@ -942,7 +942,7 @@ class Expressions {
         if (target !== null) {
             const source = rows.expressions.at(task.child);
             const wide = widenArm(frame, source, target, value);
-            value = deliver(frame, source.node, wide, task.visit.mode);
+            value = deliver(frame, source.node, wide, task.visit.mode, new Acquire());
         }
         this.put(value);
         const take = frame.builder.point(new Complete());
@@ -965,7 +965,7 @@ class Expressions {
             const wide = implicit(rows, child, row.type)
                 ? widen(frame, source, source.type, row.type, value)
                 : widenArm(frame, source, row.type, value);
-            value = deliver(frame, source.node, wide, task.fork.mode);
+            value = deliver(frame, source.node, wide, task.fork.mode, new Acquire());
         }
         const block = task.fork.arm(frame, row, value);
         if (yes === null) {
@@ -974,7 +974,7 @@ class Expressions {
             return;
         }
         const result = task.fork.finish(frame, row, yes, block);
-        this.put(deliver(frame, row.node, result, task.visit.mode));
+        this.put(deliver(frame, row.node, result, task.visit.mode, new Observe()));
         const choice = task.selection === null ? row.meaning : task.selection.choice;
         const tested = frame.occurrences.child(task.fork.decision);
         const take = frame.builder.point(new Complete());
@@ -1170,7 +1170,7 @@ class Expressions {
                 const source = rows.expressions.at(task.input);
                 const input = popRow(this.values);
                 const value = widen(frame, source, source.type, task.to, input);
-                this.put(deliver(frame, source.node, value, task.mode));
+                this.put(deliver(frame, source.node, value, task.mode, new Acquire()));
             } else if (is<CopiedInput>(task)) {
                 const input = popRow(this.values);
                 this.put(task.finish(frame, rows, input));
