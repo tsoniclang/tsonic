@@ -737,8 +737,9 @@ class Signal implements ImplicitlyCopyable {
 
     /** [lld]
      * Borrow the matching completed, failed, left, yes, no, exhausted
-     * or closed answer, including Impossible. An absent answer and the
-     * replacement signal give null. Reading never records handling.
+     * or closed answer, including Impossible. An absent answer gives
+     * null. Reject the replacement signal since its entry key is not
+     * an Outcome. Reading never records handling.
      */
     outcome(row: Outcomes): borrow<Outcome | null, row> {
         design();
