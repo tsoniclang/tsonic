@@ -1,11 +1,18 @@
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
-import { Edge, wayNo, wayYes, wayLeft } from "../../../core/bodies/edge.js";
+import { Edge, wayCompleted, wayFailed, wayNo, wayYes, wayLeft } from "../../../core/bodies/edge.js";
 import { type ExpressionKind, Coalesce, Conditional, ShortCircuit } from "../../../core/bodies/expressions.js";
 import type { Child, OpenQuotation, OpenScalar, Pause } from "../../../core/bodies/links.js";
 import { Possible, type Start } from "../../../core/bodies/release.js";
 import { type StatementKind, Sequence, Store, Protected } from "../../../core/bodies/statements.js";
-import { ExpressionRef, type Occurrence, Point, StatementRef, sameNode } from "../../../core/bodies/structure.js";
+import {
+    ExpressionRef,
+    type Occurrence,
+    Point,
+    ProofOnly,
+    StatementRef,
+    sameNode,
+} from "../../../core/bodies/structure.js";
 import {
     BreakExit,
     ContinueExit,
@@ -16,7 +23,10 @@ import {
     Yield,
 } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
-import type { Target } from "../../../core/operations/call.js";
+import type { Verified } from "../../../core/bodies/verified.js";
+import { Call, type Target } from "../../../core/operations/call.js";
+import { Bound } from "../../../core/operations/compute.js";
+import { Write } from "../../../core/operations/transfer.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
 import type { LoopId } from "../../../core/storage/marks.js";
@@ -349,4 +359,59 @@ export class Reachability {
     leaves(finalizer: StatementRef | null): boolean {
         return finalizer !== null && this.crossed.at(finalizer.position) !== 0;
     }
+}
+
+export function proofOnly(code: Verified, point: Point): boolean {
+    const tree = code.body.structure();
+    const node = point.node;
+    if (is<ExpressionRef>(node)) {
+        return is<ProofOnly>(rowAt(rowAt(tree.expressions, node.position).site.phases, point.phase));
+    }
+    return is<ProofOnly>(rowAt(rowAt(tree.statements, node.position).site.phases, point.phase));
+}
+
+// Validate the link in the opposite direction as well. A missing failure
+// cannot be represented as a phase on which failure is inapplicable.
+export function coversSignals(code: Verified): boolean {
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (proofOnly(code, code.body.structure().link(id).point) && (is<Call | Write | Bound>(op) || code.fails(id))) {
+            return false;
+        }
+        const run = code.starts(id);
+        let complete = false;
+        let failed = false;
+        for (let i: uint32 = 0; i < run.count; i += 1) {
+            const at = code.start(code.at(run, i)).site;
+            if (is<Edge>(at)) {
+                if (!at.operation.same(id)) {
+                    return false;
+                }
+                complete = complete || at.way.same(wayCompleted);
+                failed = failed || at.way.same(wayFailed);
+            }
+        }
+        if (
+            (!complete && code.completes(id)) ||
+            (!failed && code.fails(id) && !is<Leave>(code.body.row(id).operation))
+        ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// A Protect is entered at its linked point. A normal exit from the
+// body or handler, including through a finalizer, completes at after.
+export function completionPoint(code: Verified, id: OperationId): Point {
+    const tree = code.body.structure();
+    const linked = tree.link(id).point;
+    const node = linked.node;
+    if (is<StatementRef>(node) && is<Protect>(code.body.row(id).operation)) {
+        const row = rowAt(tree.statements, node.position);
+        if (is<Protected>(row.kind)) {
+            return row.kind.after;
+        }
+    }
+    return linked;
 }
