@@ -1,5 +1,6 @@
 import {
     Atom,
+    Pattern,
     Member,
     Repeat,
     Assertion,
@@ -11,11 +12,22 @@ import {
     Reference,
     Term,
 } from "./patterns/program";
-import { translate } from "./patterns/translate";
+import { translate as build } from "./patterns/translate";
+import { PatternMistake, readFlags } from "./patterns/flags";
+import { spelling } from "./patterns/reader";
+
+function translate(text: string, flags: string): Pattern {
+    const codes = spelling(text);
+    const options = readFlags(flags);
+    if (is<PatternMistake>(options)) {
+        throw new Error(options.reason);
+    }
+    return build(text, flags, codes, options);
+}
 
 function branches(): void {
     const pattern = translate("|(a|(b))+(?:c)|", "ims");
-    if (!pattern.ignoreCase || !pattern.multiline || !pattern.dotAll) {
+    if (!pattern.options.ignoreCase || !pattern.options.multiline || !pattern.options.dotAll) {
         throw new Error("flags");
     }
     if (pattern.captures !== 2 || pattern.choices.len() !== 7) {
@@ -149,11 +161,19 @@ function characters(): void {
     }
 }
 
+function names(): void {
+    const p = translate("(?<\\u{1d4d0}>😀)\\k<𝓐>(?<a\\u0062>z)\\k<ab>", "");
+    if (p.names.len() !== 2 || p.group("𝓐") !== 1 || p.group("ab") !== 2) {
+        throw new Error("decoded names");
+    }
+}
+
 function check(): boolean {
     branches();
     assertions();
     bounds();
     characters();
+    names();
     return true;
 }
 
