@@ -152,11 +152,24 @@ export class IndexInput implements ImplicitlyCopyable {
 }
 
 /** [lld]
+ * Close an inner part of a selected path after its base and any selector.
+ * Its enclosing projection then sees one completed child.
+ */
+export class PathPart implements ImplicitlyCopyable {
+    /** [lld] Typed projection, view or element under evaluation. */
+    readonly id: ExpressionId;
+
+    constructor(id: ExpressionId) {
+        design();
+    }
+}
+
+/** [lld]
  * Evaluate selectors in source order under the corresponding projection.
  * Retain their checked results across later inputs and separate uses.
  */
 export function scheduleIndices(
-    frame: Frame,
+    frame: mut<Frame>,
     rows: TypedRows,
     segments: mut<Arena<Segment>>,
     path: Segment,
@@ -182,6 +195,7 @@ export class JobInput implements ImplicitlyCopyable {
 export type Task =
     | JobInput
     | IndexInput
+    | PathPart
     | Snapshot
     | ConvertInput
     | CopiedInput

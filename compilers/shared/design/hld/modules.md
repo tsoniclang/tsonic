@@ -57,7 +57,7 @@ The last column names the test folder relative to `test`.
 | core/storage | Defines the storage and identities referenced by core operations | block constant delivery key layout marks origin packed place pool run signature slot | program |
 | core/operations | Defines the closed union of operations, including control exits and transfers | build call compute control machine operation parts split transfer | program |
 | core/bodies | Builds and traverses the control structure of a verified body | body builder edge expressions fillers function inputs links release statements structure uses verified walk ways | program |
-| lowering/frame | Maintains the state of the body being lowered and emits its initial and exceptional operations | construction errors frame occurrences required | program |
+| lowering/frame | Maintains the state of the body being lowered and emits its initial and exceptional operations | construction errors frame invocation occurrences required | program |
 | lowering/values | Produces the operand or result of a built-in expression | conditions operators values | program/typing |
 | lowering/places | Identifies storage and transfers ownership or access to it | clones pins places transfers unions | program/ownership |
 | lowering/calls | Supplies the receiver and arguments in the form required by the selected call | calls interfaces joining | program/typing |

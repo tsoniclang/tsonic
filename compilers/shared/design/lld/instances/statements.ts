@@ -29,7 +29,7 @@ export function statements(ids: Occurrences, rows: BodyRows): List<StatementRow>
  * Rebind return and throw payloads, CloseBody, and the transfer and three pause points of each offer.
  * Map exact break and continue targets, including forward references. Never re-resolve a label.
  */
-function statement(ids: Occurrences, rows: BodyRows, id: StatementRef): StatementKind<Child, Pause, Point> {
+function statement(ids: Occurrences, id: StatementRef): StatementKind<Child, Pause, Point> {
     design();
 }
 
@@ -39,7 +39,7 @@ function statement(ids: Occurrences, rows: BodyRows, id: StatementRef): Statemen
  * alternatives and any effectful final test. An empty final key list is a default only when reached.
  * Preserve a shared miss/body reference and distinguish a missing default from an empty body.
  */
-function choice(ids: Occurrences, rows: BodyRows, value: Choose<Child>): Choose<Child> {
+function choice(ids: Occurrences, value: Choose<Child>): Choose<Child> {
     design();
 }
 
@@ -48,10 +48,6 @@ function choice(ids: Occurrences, rows: BodyRows, value: Choose<Child>): Choose<
  * body, exhaustion, close, continue and break on the same traversal. Rebind even the points of an empty body.
  * Ordinary loops keep initializer, before/after test position and step separately from these protocols.
  */
-function traversal(
-    ids: Occurrences,
-    rows: BodyRows,
-    value: Traversal<Child, Pause, Point>,
-): Traversal<Child, Pause, Point> {
+function traversal(ids: Occurrences, value: Traversal<Child, Pause, Point>): Traversal<Child, Pause, Point> {
     design();
 }

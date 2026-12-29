@@ -20,6 +20,11 @@ export class InspectionView {
     readonly check: Check | null;
     offsets: List<Units>;
 
+    /** [lld]
+     * A successful check holds an assembly pending the transfer of its
+     * program types into inspection. Compute offsets only once that transfer
+     * finishes. No later inspection retains the stamp source.
+     */
     constructor(source: owned<Inspection>, check: owned<Check | null>) {
         design();
     }

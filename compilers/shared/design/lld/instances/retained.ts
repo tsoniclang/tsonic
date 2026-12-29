@@ -15,11 +15,24 @@
  */
 
 import { design } from "../design.js";
-import type { mut } from "../platform/core.js";
+import type { mut, uint32 } from "../platform/core.js";
 import type { Uint32Vector } from "../base/identity/uint32-vector.js";
 import type { Structure } from "../core/bodies/links.js";
-import type { BindingRef, ExpressionRef, Occurrence, Point, ScopeRef, StatementRef } from "../core/bodies/structure.js";
+import type {
+    BodyStamp,
+    BindingRef,
+    ExpressionRef,
+    Occurrence,
+    Point,
+    ScopeRef,
+    StatementRef,
+} from "../core/bodies/structure.js";
 import type { Kept } from "./kept.js";
+
+/** [lld] Check the stamp and bounds before indexing a statement, expression, local or scope in either pass. */
+export function checked(owner: BodyStamp, id: Occurrence | BindingRef | ScopeRef, count: uint32): uint32 {
+    design();
+}
 
 /**
  * [lld] Private to one trimming pass. Own only marks and selected edges. Reuse the same marks for storage and

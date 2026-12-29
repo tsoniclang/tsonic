@@ -51,7 +51,7 @@ function expression(
  * Preserve the selector, its mode and the exact bounds point for an element. A multi-arm read's added
  * conversion belongs to this use after the storage observation.
  */
-function projection(ids: Occurrences, rows: BodyRows, value: Projection<Child>): Projection<Child> {
+function projection(ids: Occurrences, value: Projection<Child>): Projection<Child> {
     design();
 }
 
@@ -76,6 +76,6 @@ function invocation(
  * AppendRange retains its remaining count. FieldGroup keeps one evaluation, binding and ordered field uses,
  * even for an empty group. Remap each install and the single completion, never the layout order as a schedule.
  */
-function construction(ids: Occurrences, rows: BodyRows, value: Construct<Child>): Construct<Child> {
+function construction(ids: Occurrences, value: Construct<Child>): Construct<Child> {
     design();
 }
