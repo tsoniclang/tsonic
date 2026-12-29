@@ -644,7 +644,7 @@ export class Event {
     readonly check: Fault | BoundCheck | null;
     /** [lld] Changes performed on completion of the phase. */
     readonly changes: List<Change>;
-    /** [lld] One row directly. A list is used only for two or more distinct contexts. */
+    /** [lld] One row directly. Distinct entries can have the same context. Keep two or more entries as a list. */
     readonly outcomes: Outcomes | List<Outcomes>;
     /** [lld]
      * At AppendRange.install only, the matching destination store when the verified
