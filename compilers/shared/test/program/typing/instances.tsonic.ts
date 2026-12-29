@@ -1,6 +1,7 @@
+import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
-import { Body, BodyRows } from "../../../src/core/bodies/body.js";
+
 import {
     Call,
     EvaluationTarget,
@@ -74,17 +75,18 @@ export function identities(): boolean {
 
 // Whether a body with this one call can be a closed body of the program, or one that runs while the compiler runs.
 function closes(target: Target, early: boolean): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const node = new Id<Node>(0);
     let operations = new IdList<OperationRow>();
     operations.append(
-        rows.operations.add(
+        proofOperation(
+            rows,
             new OperationRow(new Origin(node, roleWritten), new Call(null, target, new Run<Taken, BodyPool>(0, 0))),
         ),
     );
     const root = rows.block(operations);
     const none = new Run<Slot, BodyPool>(0, 0);
-    const body = new Body(move(rows), none, none, null, root);
+    const body = proofBody(move(rows), none, none, null, root);
     try {
         settled(body, early);
     } catch (error) {

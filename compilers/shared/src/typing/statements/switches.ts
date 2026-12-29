@@ -4,13 +4,13 @@ import { issueSWITCH01, issueSWITCH02, issueSWITCH04 } from "../../diagnostics/c
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { declaredText } from "../../signatures/relations/declared-text.js";
 import type { Span } from "../../source/span.js";
 import { CaseLabel, caseOther } from "../../syntax/tokens/leaves.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { CaseTest, type Clause, type Switch } from "../../syntax/nodes/statement.js";
-import { kindAbsence, kindBoolean, kindNever, kindUnion } from "../../types/domains/domains.js";
+import { kindAbsence, kindNever, kindUnion } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { noScalars, scalarCount, scalarKind, ScalarSet } from "../../types/builtins/open-numbers.js";
 import { includes, partition } from "../../types/relations/patterns.js";
@@ -19,14 +19,21 @@ import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { closeScope } from "../branches/exits.js";
 import { invalidOperand } from "../places/findings.js";
-import { type ExpressionId, Faulty, Read, ShortCircuit, Tested, type TypedExpression } from "../rows/expressions.js";
+import { type ExpressionId, Faulty, Read, Tested, type TypedExpression } from "../rows/expressions.js";
 import { type Exits, exits } from "../context/narrowing.js";
 import { Request } from "../choices/operands.js";
 import { constantNames, Steps } from "../patterns/steps.js";
 import { absenceTest, Pattern } from "../values/patterns.js";
 import { hasMember } from "../places/shared-fields.js";
 import { checkExpression } from "../expressions/spine.js";
-import { Branch, Evaluation, type Sequence, type StatementId, type TypedStatement } from "../rows/statements.js";
+import {
+    CaseArm,
+    CaseKey,
+    SwitchChoice,
+    type Sequence,
+    type StatementId,
+    type TypedStatement,
+} from "../rows/statements.js";
 import { CaseValues, comparable, held, onlyValues, ValueCase } from "./value-cases.js";
 
 const notANumber = "Nothing is equal to NaN.";
@@ -39,19 +46,6 @@ class Taken {
     constructor(site: Span, type: TypeId) {
         this.site = site;
         this.type = type;
-    }
-}
-
-// The cases with one body. Without a test they take everything that is left.
-class Chosen {
-    readonly node: NodeId;
-    readonly test: ExpressionId | null;
-    readonly body: StatementId;
-
-    constructor(node: NodeId, test: ExpressionId | null, body: StatementId) {
-        this.node = node;
-        this.test = test;
-        this.body = body;
     }
 }
 
@@ -73,7 +67,8 @@ export class Cases {
     private values: CaseValues;
     // Whether the operand was refused for the values. One finding says it for all of them.
     private unfit: boolean;
-    private chosen: List<Chosen>;
+    private chosen: List<CaseArm>;
+    private otherwise: boolean;
     private valid: boolean;
 
     private constructor(context: Context, value: NodeId, subject: ExpressionId, keeping: owned<Steps | null>) {
@@ -89,7 +84,8 @@ export class Cases {
         this.numbers = new PairIndex();
         this.values = new CaseValues();
         this.unfit = false;
-        this.chosen = createList<Chosen>();
+        this.chosen = createList<CaseArm>();
+        this.otherwise = false;
         this.valid = true;
     }
 
@@ -230,7 +226,7 @@ export class Cases {
         rows: mut<TypedRows>,
         label: NodeId,
         reports: mut<Reports>,
-    ): ExpressionId | null {
+    ): CaseKey | null {
         const data = context.bindings.syntax().production(label);
         const pattern = is<CaseTest>(data)
             ? Pattern.of(context, label, data.type.of(label), data.shape, reports)
@@ -255,7 +251,7 @@ export class Cases {
                 ? absenceTest(context, rows, label, subject, reports)
                 : pattern.test(context, rows, label, subject, reports);
         const test = id === null ? null : rows.expressions.at(id).meaning;
-        if (test === null || !is<Tested>(test)) {
+        if (id === null || test === null || !is<Tested>(test)) {
             this.valid = false;
             return null;
         }
@@ -271,7 +267,7 @@ export class Cases {
         }
         const site = context.bindings.syntax().span(label);
         appendRow(this.taken, new Taken(site, test.split.matched));
-        return id;
+        return new CaseKey(subject, id);
     }
 
     // A case with a value takes no member.
@@ -281,7 +277,7 @@ export class Cases {
         rows: mut<TypedRows>,
         label: NodeId,
         reports: mut<Reports>,
-    ): ExpressionId | null {
+    ): CaseKey | null {
         if (!this.left) {
             const count = rowCount(this.taken);
             const taker = count === 0 ? null : rowAt(this.taken, count - 1).site;
@@ -311,13 +307,13 @@ export class Cases {
         }
         const earlier = this.values.earlier(found);
         if (earlier === null) {
-            return found.test;
+            return new CaseKey(subject, found.test);
         }
         this.dead(context, label, earlier, reports);
         return null;
     }
 
-    // Goes from the labels of a body into it. The result is its test, or null if it takes everything that is left.
+    // Keep the checked keys even when the final key exhausts the remaining types.
     enter(
         this: mut<Cases>,
         context: mut<Context>,
@@ -325,11 +321,12 @@ export class Cases {
         node: NodeId,
         data: Clause,
         reports: mut<Reports>,
-    ): ExpressionId | null {
+    ): List<CaseKey> {
         const mark = this.end.mark;
         let into = exits(mark);
         let arrives = false;
-        let whole: ExpressionId | null = null;
+        let keys = createList<CaseKey>();
+        this.otherwise = false;
         for (let position: uint32 = 0; position < data.labels.count && !reports.stopped(); position += 1) {
             const label = context.bindings.syntax().child(node, data.labels.first + position);
             const role = context.bindings.syntax().production(label);
@@ -343,13 +340,16 @@ export class Cases {
                 }
                 arrives = arrives || this.reached;
                 this.left = false;
+                this.otherwise = true;
                 continue;
             }
             const asks = is<CaseLabel | CaseTest>(role);
-            const test = asks ? this.test(context, rows, label, reports) : this.equal(context, rows, label, reports);
-            if (test === null) {
+            const key = asks ? this.test(context, rows, label, reports) : this.equal(context, rows, label, reports);
+            if (key === null) {
                 continue;
             }
+            appendRow(keys, key);
+            const test = key.test;
             const meaning = rows.expressions.at(test).meaning;
             if (is<Tested>(meaning)) {
                 const fork = context.flow.split(rows, test, context.headers.editTypes(), this.site, reports);
@@ -367,8 +367,6 @@ export class Cases {
                     this.reached = false;
                 }
             }
-            const boolean = context.headers.types().existingPrimitive(kindBoolean);
-            whole = whole === null ? test : rows.expression(label, boolean, new ShortCircuit(true, whole, test));
         }
         let rest = exits(mark);
         if (this.left) {
@@ -376,21 +374,21 @@ export class Cases {
         }
         this.rest = move(rest);
         context.exits.active = into.resume(context.flow.facts) && arrives;
-        return this.left ? whole : null;
+        return move(keys);
     }
 
     leave(
         this: mut<Cases>,
         context: mut<Context>,
         node: NodeId,
-        test: ExpressionId | null,
+        keys: owned<List<CaseKey>>,
         body: StatementId | null,
         reports: mut<Reports>,
     ): void {
         if (body === null) {
             this.valid = false;
         } else {
-            appendRow(this.chosen, new Chosen(node, test, body));
+            appendRow(this.chosen, new CaseArm(node, move(keys), this.otherwise, body));
         }
         if (context.exits.active) {
             context.flow.collect(this.end, context.headers.editTypes(), this.site, reports);
@@ -442,58 +440,33 @@ export class Cases {
 
     // The local of the operand ends after the cases.
     close(
-        this: mut<Cases>,
+        this: owned<Cases>,
         context: mut<Context>,
         rows: mut<TypedRows>,
         reports: mut<Reports>,
-    ): Branch | Sequence | null {
-        const result = this.chain(context, rows, reports);
+    ): SwitchChoice | Sequence | null {
+        if (this.left && this.valid && !reports.stopped()) {
+            this.missing(context, rows, reports);
+        }
+        context.exits.active = this.end.resume(context.flow.facts);
+        if (this.keeping !== null) {
+            closeScope(context, this.site, reports);
+        }
+        if (!this.valid || reports.stopped()) {
+            return null;
+        }
+        const empty = createList<CaseArm>();
+        const arms = move(this.chosen);
+        this.chosen = move(empty);
+        const result = new SwitchChoice(this.subject, rows.switches.add(move(arms)));
         if (this.keeping === null) {
             return result;
-        }
-        closeScope(context, this.site, reports);
-        if (result === null) {
-            return null;
         }
         let children = new IdList<TypedStatement>();
         for (let position: uint32 = 0; position < this.keeping.statements.count(); position += 1) {
             children.append(this.keeping.statements.at(position));
         }
         children.append(rows.statement(this.value, result));
-        return rows.sequence(children);
-    }
-
-    // The cases become a chain of branches. The last one needs no test if nothing is left after it.
-    private chain(
-        this: mut<Cases>,
-        context: mut<Context>,
-        rows: mut<TypedRows>,
-        reports: mut<Reports>,
-    ): Branch | Sequence | null {
-        if (this.left && this.valid && !reports.stopped()) {
-            this.missing(context, rows, reports);
-        }
-        context.exits.active = this.end.resume(context.flow.facts);
-        if (!this.valid || reports.stopped()) {
-            return null;
-        }
-        const last = popRow(this.chosen);
-        let other = last.body;
-        while (rowCount(this.chosen) !== 0) {
-            const row = popRow(this.chosen);
-            const test = row.test;
-            if (test === null) {
-                throw new Error("Nothing can follow a case that takes everything");
-            }
-            const branch = new Branch(test, row.body, other);
-            if (rowCount(this.chosen) === 0) {
-                return branch;
-            }
-            other = rows.statement(row.node, branch);
-        }
-        let children = new IdList<TypedStatement>();
-        children.append(rows.statement(this.value, new Evaluation(this.subject)));
-        children.append(other);
         return rows.sequence(children);
     }
 }

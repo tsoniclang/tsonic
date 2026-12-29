@@ -1,3 +1,13 @@
+import type { OpenScalar, OpenQuotation } from "../core/bodies/links.js";
+import type { Target } from "../core/operations/call.js";
+import type { Pause } from "../core/bodies/links.js";
+import type { ExpressionKind } from "../core/bodies/expressions.js";
+import type { borrow } from "../platform/core.js";
+import { Retained } from "./retained.js";
+import { FunctionValue, Literal } from "../core/bodies/expressions.js";
+import type { Child } from "../core/bodies/links.js";
+import { ExpressionRef } from "../core/bodies/structure.js";
+import { rowAt, rowCount } from "../platform/list.js";
 import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
 import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
@@ -57,6 +67,7 @@ import type { Kept } from "./kept.js";
 
 // What the operations of a body that are left name. Each vector has a one for a row that is used.
 export class Uses {
+    private selection: Retained;
     slots: Uint32Vector;
     steps: Uint32Vector;
     members: Uint32Vector;
@@ -71,6 +82,8 @@ export class Uses {
     closures: IdList<ClosureKey>;
 
     constructor(body: Body, kept: Kept) {
+        const tree = body.structure();
+        this.selection = new Retained(tree, kept);
         this.slots = zeros(body.rows.slots.count());
         this.steps = zeros(body.rows.steps.count());
         this.members = zeros(body.rows.members.count());
@@ -97,6 +110,28 @@ export class Uses {
                 this.slot(body.rows, handler.error);
             }
         }
+        this.selection.storage(tree, this.slots, this.scopes);
+        for (let i: uint32 = 0; i < rowCount(tree.expressions); i += 1) {
+            if (!this.selection.expression(new ExpressionRef(tree.owner, i))) {
+                continue;
+            }
+            const op: borrow<ExpressionKind<Child, Target, Pause> | OpenScalar | OpenQuotation> = rowAt(
+                tree.expressions,
+                i,
+            ).kind;
+            if (is<Literal>(op)) {
+                this.constants.append(op.constant);
+            } else if (is<FunctionValue<Child>>(op)) {
+                const key = op.functionId;
+                if (is<Id<ClosureKey>>(key)) {
+                    this.closures.append(key);
+                }
+            }
+        }
+    }
+
+    retained(): borrow<Retained, this> {
+        return this.selection;
     }
 
     private slot(this: mut<Uses>, rows: BodyRows, id: SlotId): void {
@@ -367,6 +402,7 @@ function filled(marks: Uint32Vector): boolean {
 // Whether each row of the body is used.
 export function complete(uses: Uses): boolean {
     return (
+        uses.retained().complete() &&
         filled(uses.slots) &&
         filled(uses.steps) &&
         filled(uses.members) &&

@@ -1,3 +1,4 @@
+import { BodyStamps } from "../../src/core/bodies/structure.js";
 import { Id } from "../../src/base/identity/id.js";
 import { IdList } from "../../src/base/identity/list.js";
 import { Units } from "../../src/base/text/units.js";
@@ -88,11 +89,13 @@ export class Shape {
 }
 
 export class Types {
+    stamps: BodyStamps;
     shapes: List<Shape>;
     // For each instance what its signature says. The rows of a body are those of instance `own`.
     promises: List<List<OriginPromise>>;
 
     constructor() {
+        this.stamps = new BodyStamps();
         this.shapes = createList<Shape>();
         this.promises = createList<List<OriginPromise>>();
     }

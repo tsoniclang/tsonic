@@ -1,3 +1,4 @@
+import { Convert as ConvertPhase } from "../../core/bodies/structure.js";
 import { Id } from "../../base/identity/id.js";
 import { InterfaceBuild } from "../../core/operations/build.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
@@ -23,6 +24,10 @@ export function show(frame: mut<Frame>, row: TypedExpression, from: TypeId, obje
     const scope = frame.scope();
     const result = access.owned() ? frame.temporary(row.type) : frame.builder.loan(row.type, access, scope);
     const delivery = frame.targets.delivery(from, row.type);
-    frame.emit(new Origin(row.node, roleWritten), new InterfaceBuild(result, delivery, object, access));
+    frame.emit(
+        new Origin(row.node, roleWritten),
+        new InterfaceBuild(result, delivery, object, access),
+        new ConvertPhase(),
+    );
     return result;
 }

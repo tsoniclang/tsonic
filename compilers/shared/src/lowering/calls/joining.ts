@@ -1,3 +1,4 @@
+import { Complete as CompletePhase } from "../../core/bodies/structure.js";
 import { IdList } from "../../base/identity/list.js";
 import { Join } from "../../core/operations/build.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
@@ -42,6 +43,6 @@ export function join(
         return null;
     }
     const result = frame.temporary(row.type);
-    frame.emit(new Origin(row.node, roleWritten), new Join(result, parts));
+    frame.emit(new Origin(row.node, roleWritten), new Join(result, parts), new CompletePhase());
     return result;
 }

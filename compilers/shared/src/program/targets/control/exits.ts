@@ -25,7 +25,7 @@ import { invalidRange, is, type mut, type uint32 } from "../../../platform/core.
 import { type List, rowAt, rowCount } from "../../../platform/list.js";
 import { TypeRow, type TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
-import type { Selection } from "../selection/selection.js";
+import type { Facts } from "../selection/facts.js";
 
 export type Retained = TypeId | PlaceId | RemainingPartsId | ActionId;
 
@@ -92,41 +92,40 @@ class Storage {
         return this.keys.lookup(domain(id), position(id)) !== null;
     }
 
-    needed(program: Program, code: Verified, id: ActionId, work: Work, omitted: boolean): boolean {
-        if (is<Install>(work)) {
-            return true;
-        }
+    retained(code: Verified, id: ActionId, work: Work): boolean {
         if (is<RunEnd>(work)) {
             const step = code.facts.releases.at(work.step);
-            if (this.has(id) || this.has(step.type) || this.has(step.place)) {
-                return true;
-            }
-            if (step.plain || omitted) {
-                return false;
-            }
-            const supplier = code.end(step.place);
-            return supplier === null || supplier.closure !== null;
+            return this.has(id) || this.has(step.type) || this.has(step.place);
         }
         if (is<EndRemaining>(work)) {
             const parts = code.remaining(work.parts);
-            const type = code.body.slot(parts.source).type;
-            return (
-                this.has(id) ||
-                this.has(work.parts) ||
-                this.has(type) ||
-                (!omitted && is<Cleanup>(program.cleanup(type)))
-            );
+            return this.has(id) || this.has(work.parts) || this.has(code.body.slot(parts.source).type);
         }
-        if (!is<Lose>(work)) {
+        if (is<Lose>(work)) {
+            const result = work.result;
+            return is<Value>(result) && result.mode.owned() && (this.has(id) || this.has(result.type));
+        }
+        return false;
+    }
+}
+
+function required(program: Program, code: Verified, work: Work, omitted: boolean): boolean {
+    if (is<Install>(work)) {
+        return true;
+    }
+    if (omitted) {
+        return false;
+    }
+    if (is<RunEnd>(work)) {
+        const step = code.facts.releases.at(work.step);
+        if (step.plain) {
             return false;
         }
-        const result = work.result;
-        return (
-            is<Value>(result) &&
-            result.mode.owned() &&
-            (this.has(id) || this.has(result.type) || (!omitted && is<Cleanup>(program.cleanup(result.type))))
-        );
+        const supplier = code.end(step.place);
+        return supplier === null || supplier.closure !== null;
     }
+    const type = ended(code, work);
+    return type !== null && is<Cleanup>(program.cleanup(type));
 }
 
 // One graph propagates demand for native work, the effects of each
@@ -135,13 +134,15 @@ class Storage {
 export class Actions {
     private needed: Uint32Vector;
     private failing: Uint32Vector;
+    private requiredWork: Uint32Vector;
     private n: uint32;
 
-    constructor(program: Program, code: Verified, kept: List<Retained>, selected: Selection | null) {
+    constructor(program: Program, code: Verified, kept: List<Retained>, selected: Facts | null) {
         const n = code.facts.actions.count();
         this.n = n;
         this.needed = zeros(n + n + code.facts.flags.count());
         this.failing = zeros(n);
+        this.requiredWork = zeros(n);
         const storage = new Storage(program, code, kept);
         let graph = new Graph(this.needed.count());
         for (let i: uint32 = 0; i < n; i += 1) {
@@ -158,7 +159,10 @@ export class Actions {
             if (is<Possible>(action.failure) && !total) {
                 this.failing.replace(i, 1);
             }
-            if (this.fails(id) || storage.needed(program, code, id, action.work, omitted)) {
+            if (this.fails(id) || required(program, code, action.work, omitted)) {
+                this.requiredWork.replace(i, 1);
+            }
+            if (this.semantic(id) || storage.retained(code, id, action.work)) {
                 this.needed.replace(i, 1);
             }
             this.connect(graph, code, id);
@@ -213,6 +217,9 @@ export class Actions {
         return id.position;
     }
 
+    semantic(id: ActionId): boolean {
+        return this.requiredWork.at(this.index(id)) !== 0;
+    }
     work(id: ActionId): boolean {
         return this.needed.at(this.index(id)) !== 0;
     }

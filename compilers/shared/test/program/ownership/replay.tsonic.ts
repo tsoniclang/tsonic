@@ -1,3 +1,4 @@
+import { proofRows, proofOperation, proofBody } from "../../lowering/proof.tsonic.js";
 import { Begin } from "../../../src/core/operations/build.js";
 import { Occupants, Rounds } from "../../../src/verify/checks/occupants.js";
 import { checkedConditions, type ConditionFacts } from "../../../src/verify/places/conditions.js";
@@ -12,7 +13,7 @@ import { constructorForm, ordinaryForm } from "../../../src/core/bodies/function
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { zeros } from "../../../src/base/identity/uint32-vector.js";
-import { Body, BodyRows } from "../../../src/core/bodies/body.js";
+
 import { Edge, wayNo, wayYes } from "../../../src/core/bodies/edge.js";
 import {
     Action,
@@ -119,21 +120,21 @@ function end(f: mut<Facts>, guard: boolean, change: string, next: Id<Action> | n
 // One path ends the input. The other still has it. The common exit
 // therefore needs the same flag as the first end cleared.
 export function joined(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const scope = rows.scopes.add(new ScopeMark());
     const type = new Id<TypeRow>(0);
     const input = rows.slots.add(new Slot(new InputSlot(0), type, ownedPassing, null, scope));
     const place = rows.places.add(new Place(input, new Run<Step, BodyPool>(0, 0), type));
     const empty = new Block(0, 0);
     const origin = new Origin(new Id<Node>(0), roleWritten);
-    const choice = rows.operations.add(new OperationRow(origin, new Choose(place, empty, empty)));
-    const join = rows.operations.add(new OperationRow(origin, new Choose(place, empty, empty)));
+    const choice = proofOperation(rows, new OperationRow(origin, new Choose(place, empty, empty)));
+    const join = proofOperation(rows, new OperationRow(origin, new Choose(place, empty, empty)));
     let ops = new IdList<OperationRow>();
     ops.append(choice);
     ops.append(join);
     const root = rows.block(ops);
     const inputs = rows.pool.single(input);
-    const body = new Body(move(rows), inputs, new Run<Slot, BodyPool>(0, 0), null, root);
+    const body = proofBody(move(rows), inputs, new Run<Slot, BodyPool>(0, 0), null, root);
     let f = new Facts(releaseFailureOnly);
     start(f, new EnterBody(), new Route(new Normal(), null, new Next(choice)));
     const first = end(f, false, change, null);
@@ -165,7 +166,7 @@ export function joined(change: string): boolean {
 // Every end can fail. Its failure route begins at the SAME suffix as
 // its success. Enumerating the outcomes would visit 2^40 leaves.
 export function tails(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     let f = new Facts(releaseFailureOnly);
     const scope = rows.scopes.add(new ScopeMark());
     const type = new Id<TypeRow>(0);
@@ -191,7 +192,7 @@ export function tails(change: string): boolean {
         start(f, new EnterBody(), new Route(new Normal(), head, new Caller(new Void())));
     }
     const args = rows.pool.run(inputs);
-    const body = new Body(move(rows), args, new Run<Slot, BodyPool>(0, 0), null, new Block(0, 0));
+    const body = proofBody(move(rows), args, new Run<Slot, BodyPool>(0, 0), null, new Block(0, 0));
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
     for (let i: uint32 = 0; i < 40; i += 1) {
@@ -201,7 +202,7 @@ export function tails(change: string): boolean {
 }
 
 export function shortening(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const scope = rows.scopes.add(new ScopeMark());
     const type = new Id<TypeRow>(0);
     const slot = rows.slots.add(new Slot(new InputSlot(0), type, ownedPassing, null, scope));
@@ -209,10 +210,10 @@ export function shortening(change: string): boolean {
     const value = rows.taken.add(slot);
     const call = new Call(null, new MachineTarget(new ListAction(listClear), type), rows.pool.single(value));
     const row = new OperationRow(new Origin(new Id<Node>(0), roleWritten), call);
-    const id = rows.operations.add(row);
-    const second = rows.operations.add(row);
+    const id = proofOperation(rows, row);
+    const second = proofOperation(rows, row);
     const root = rows.pool.single(id);
-    const body = new Body(
+    const body = proofBody(
         move(rows),
         new Run<Slot, BodyPool>(0, 0),
         new Run<Slot, BodyPool>(0, 0),
@@ -255,7 +256,7 @@ class Alternatives implements ConditionFacts {
 }
 
 export function tested(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const scope = rows.scopes.add(new ScopeMark());
     const type = new Id<TypeRow>(0);
     const x = rows.slots.add(new Slot(new InputSlot(0), type, ownedPassing, null, scope));
@@ -267,23 +268,22 @@ export function tested(change: string): boolean {
     const origin = new Origin(new Id<Node>(0), roleWritten);
     const arm = new Id<TypeRow>(change === "swapped arm" ? 2 : 1);
     const subject = change === "other subject" ? there : here;
-    const test = rows.operations.add(
-        new OperationRow(origin, new Test(answer, subject, rows.pool.single(arm), null, type)),
-    );
+    const matching = rows.pool.single(arm);
+    const test = proofOperation(rows, new OperationRow(origin, new Test(answer, subject, matching, null, type)));
     let ops = new IdList<OperationRow>();
     ops.append(test);
     if (change === "old version") {
-        ops.append(rows.operations.add(new OperationRow(origin, new Write(here, y, null))));
+        ops.append(proofOperation(rows, new OperationRow(origin, new Write(here, y, null))));
     }
     const empty = new Block(0, 0);
-    const choice = rows.operations.add(new OperationRow(origin, new Choose(condition, empty, empty)));
+    const choice = proofOperation(rows, new OperationRow(origin, new Choose(condition, empty, empty)));
     ops.append(choice);
     const root = rows.block(ops);
     let inputs = new IdList<Slot>();
     inputs.append(x);
     inputs.append(y);
     const args = rows.pool.run(inputs);
-    const body = new Body(move(rows), args, new Run<Slot, BodyPool>(0, 0), null, root);
+    const body = proofBody(move(rows), args, new Run<Slot, BodyPool>(0, 0), null, root);
     let f = new Facts(releaseFailureOnly);
     start(f, new EnterBody(), new Route(new Normal(), null, new Next(test)));
     for (let i: uint32 = 0; i < choice.position; i += 1) {
@@ -329,7 +329,7 @@ function transfer(f: mut<Facts>, op: Id<OperationRow>, at: Id<Start>, slot: Id<S
 
 // class Pair { a: Part; b: Part; constructor(x: owned<Part>) { this.a = move(x); throw ...; } }
 export function partial(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const scope = rows.scopes.add(new ScopeMark());
     const pair = new Id<TypeRow>(0);
     const part = new Id<TypeRow>(1);
@@ -341,14 +341,14 @@ export function partial(change: string): boolean {
     const a = rows.places.add(new Place(self, rows.pool.single(first), part));
     const b = rows.places.add(new Place(self, rows.pool.single(second), part));
     const origin = new Origin(new Id<Node>(0), roleWritten);
-    const begin = rows.operations.add(new OperationRow(origin, new Begin(self, pair)));
-    const write = rows.operations.add(new OperationRow(origin, new Write(a, x, null)));
+    const begin = proofOperation(rows, new OperationRow(origin, new Begin(self, pair)));
+    const write = proofOperation(rows, new OperationRow(origin, new Write(a, x, null)));
     let ops = new IdList<OperationRow>();
     ops.append(begin);
     ops.append(write);
     const block = rows.block(ops);
     const args = rows.pool.single(x);
-    const body = new Body(move(rows), args, new Run<Slot, BodyPool>(0, 0), null, block);
+    const body = proofBody(move(rows), args, new Run<Slot, BodyPool>(0, 0), null, block);
     let f = new Facts(releaseFailureOnly);
     start(f, new EnterBody(), new Route(new Normal(), null, new Next(begin)));
     const fill = start(f, new Edge(begin, wayCompleted), new Route(new Normal(), null, new Next(write)));
@@ -404,7 +404,7 @@ function replacements(f: mut<Facts>, change: string): Id<Action> {
 
 // The old end can fail. Both paths install before cleaning the partial receiver.
 export function replacement(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     const scope = rows.scopes.add(new ScopeMark());
     const type = new Id<TypeRow>(0);
     const part = new Id<TypeRow>(1);
@@ -414,9 +414,9 @@ export function replacement(change: string): boolean {
     const field = rows.steps.add(new FieldStep(0, part));
     const a = rows.places.add(new Place(self, rows.pool.single(field), part));
     const origin = new Origin(new Id<Node>(0), roleWritten);
-    const begin = rows.operations.add(new OperationRow(origin, new Begin(self, type)));
-    const first = rows.operations.add(new OperationRow(origin, new Write(a, x, null)));
-    const second = rows.operations.add(new OperationRow(origin, new Write(a, y, null)));
+    const begin = proofOperation(rows, new OperationRow(origin, new Begin(self, type)));
+    const first = proofOperation(rows, new OperationRow(origin, new Write(a, x, null)));
+    const second = proofOperation(rows, new OperationRow(origin, new Write(a, y, null)));
     let ops = new IdList<OperationRow>();
     ops.append(begin);
     ops.append(first);
@@ -426,7 +426,7 @@ export function replacement(change: string): boolean {
     inputs.append(x);
     inputs.append(y);
     const args = rows.pool.run(inputs);
-    const body = new Body(move(rows), args, new Run<Slot, BodyPool>(0, 0), null, block);
+    const body = proofBody(move(rows), args, new Run<Slot, BodyPool>(0, 0), null, block);
     let f = new Facts(releaseFailureOnly);
     start(f, new EnterBody(), new Route(new Normal(), null, new Next(begin)));
     const fill = start(f, new Edge(begin, wayCompleted), new Route(new Normal(), null, new Next(first)));
@@ -480,7 +480,7 @@ function round(f: mut<Facts>, after: Id<Action> | null, change: string, fails: b
 }
 
 export function rounds(change: string): boolean {
-    let rows = new BodyRows();
+    let rows = proofRows();
     let f = new Facts(releaseFailureOnly);
     const scope = rows.scopes.add(new ScopeMark());
     const self = rows.slots.add(new Slot(temporarySlot, new Id<TypeRow>(1), ownedPassing, null, scope));
@@ -499,7 +499,7 @@ export function rounds(change: string): boolean {
     const second = round(f, last, "valid", false);
     const extra = change === "twice" ? round(f, second, "valid", false) : second;
     const first = round(f, change === "left out" ? last : extra, change, true);
-    const body = new Body(
+    const body = proofBody(
         move(rows),
         new Run<Slot, BodyPool>(0, 0),
         new Run<Slot, BodyPool>(0, 0),

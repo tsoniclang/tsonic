@@ -1,3 +1,4 @@
+import type { BodyStamps } from "../../core/bodies/structure.js";
 import type { Driver, EntryPoints } from "./driver.js";
 import { PackedStorage, type AddressDemand } from "./packed.js";
 import type { PackedPlacement } from "../../core/storage/packed.js";
@@ -348,6 +349,17 @@ export class ProgramRows {
             return this.absent;
         }
         return this.cleanups.at(new Id<Cleanup>(position));
+    }
+}
+
+// Only the allocation source advances when the caller makes a selection.
+export class Assembly {
+    readonly program: Program;
+    stamps: BodyStamps;
+
+    constructor(program: owned<Program>, stamps: owned<BodyStamps>) {
+        this.program = move(program);
+        this.stamps = move(stamps);
     }
 }
 
