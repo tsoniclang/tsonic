@@ -13,10 +13,10 @@ export { importPlatform } from "./runtime.mjs";
 export { compilerEntries, loadCompiler } from "./load.mjs";
 export { verify } from "./integrity.mjs";
 export { compile } from "./compiler.mjs";
-export { buildClient, compileClient } from "./client.mjs";
+export { compileClient } from "./client.mjs";
 export { check, frontend, describe, portable } from "./project.mjs";
 
-async function index(staging, entries, target) {
+async function contract(target) {
     let types = await readFile(new URL("host.d.ts", import.meta.url), "utf8");
     if (target) {
         types += "\n" + (await readFile(target, "utf8"));
@@ -47,21 +47,27 @@ async function index(staging, entries, target) {
     for (const [name, arity] of projections) {
         known.set(name, arity);
     }
-    const lines = [];
-    for (const { module, name, parameters } of compilerEntries(entries)) {
-        if (known.get(name) !== parameters.length) {
+    const declarations = await readFile(new URL("inspection.d.ts", import.meta.url), "utf8");
+    return { known, exposed, types: types + "\n" + declarations };
+}
+
+export async function frontendEntries() {
+    return [...(await contract()).known.keys()];
+}
+
+function checkedEntries(entries, known, command) {
+    const missing = new Map(known);
+    const selected = compilerEntries(entries, command).filter(row => !command || row.name !== "main");
+    for (const { name, parameters } of selected) {
+        if (missing.get(name) !== parameters.length) {
             throw Error("Unexpected compiler entry " + name);
         }
-        known.delete(name);
-        lines.push("export { " + name + ' } from "./compiler/' + module + '";');
+        missing.delete(name);
     }
-    if (known.size) {
-        throw Error("Missing compiler entries " + [...known.keys()]);
+    if (missing.size) {
+        throw Error("Missing compiler entries " + [...missing.keys()]);
     }
-    await writeFile(join(staging, "index.js"), lines.join("\n") + "\n");
-    const declarations = await readFile(new URL("inspection.d.ts", import.meta.url), "utf8");
-    await writeFile(join(staging, "index.d.ts"), types + "\n" + declarations);
-    return exposed;
+    return selected;
 }
 
 export async function build(options = {}) {
@@ -71,12 +77,19 @@ export async function build(options = {}) {
     const staging = join(parent, "next");
     await mkdir(staging);
     const entries = await compile(join(staging, "compiler"), parent, options);
-    const exposed = await index(staging, entries, options.types);
-    if (options.assemble) {
-        await options.assemble(staging);
+    const { known, exposed, types } = await contract(options.types);
+    const seed = checkedEntries(entries, known, false);
+    const command = await options.assemble?.(staging);
+    let source;
+    if (command) {
+        checkedEntries(command.entries, known, true);
+        source = command.source;
+    } else {
+        const lines = seed.map(({ module, name }) => "export { " + name + ' } from "./compiler/' + module + '";');
+        source = lines.join("\n") + "\n";
     }
-    // The JavaScript target installs its self-built entry module during assembly.
-    await rename(join(staging, "index.js"), join(staging, "engine.js"));
+    await writeFile(join(staging, "engine.js"), source);
+    await writeFile(join(staging, "index.d.ts"), types);
     await copyFile(new URL("inspection.mjs", import.meta.url), join(staging, "inspection.js"));
     await writeFile(
         join(staging, "index.js"),

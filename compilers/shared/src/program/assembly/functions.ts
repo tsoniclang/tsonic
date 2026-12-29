@@ -128,7 +128,7 @@ export class Functions {
         depth: uint32,
     ): uint32 | null {
         const rows: borrow<BodyRows> = here.source.bodies.code(here.source.program, here.owner).body.rows;
-        const source = functionSource(here.source.program.rows, rows, here.fillers, value);
+        const source = functionSource(here.source.program.rows, rows, here.fillers, value, null);
         if (is<Id<InstanceKey>>(source)) {
             return this.intern(work.kernels, new FixedFunction(source.position, 0, source.position, null));
         }
