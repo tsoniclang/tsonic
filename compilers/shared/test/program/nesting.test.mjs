@@ -825,6 +825,28 @@ export function sum(xs: int32[]): int32 {
     assert.equal(destination(body, traversal.source, "xs").addressRequired, false);
 });
 
+test("an owned cursor item moves from the present arm at delivery", () => {
+    const body = compile(`
+import { operators } from "lang:arithmetic";
+class Cursor {
+    n: borrow<int32, n>;
+    constructor(n: int32) { this.n = n; }
+    [operators.next](this: mut<Cursor>): int32 | null { return this.n; }
+}
+class Values {
+    n: int32;
+    constructor() { this.n = 3; }
+    [operators.iterate](this: Values): origins<Cursor, this> { return new Cursor(this.n); }
+}
+export function run(values: Values): int32 {
+    for (const value of values) return value;
+    return 0;
+}`)();
+    const [traversal] = body.named("traversal");
+    assert.equal(api.variantDeliveryAccess(traversal.value.deliver.access), "MoveValue");
+    assert.equal(api.phaseName(body.event(traversal.value.deliver.point).phase), "Deliver");
+});
+
 test("accumulate selects the actual field and a replaceable whole input requires an address", () => {
     const body = compile(`
 type File = { n: int32 };
@@ -1268,4 +1290,63 @@ test("an uninhabited traversal item has no private completion to publish", () =>
     `)();
     const [loop] = body.named("traversal");
     assert.ok(loop.value.item);
+});
+
+test("omitted record parts keep their positions without reading unused fields", () => {
+    const select = compile(`
+        type Triple = { a: int32, b: int32, c: int32 };
+        export function run(it: owned<Triple>): int32 {
+            const { b } = move(it);
+            return b;
+        }
+        export function named(it: owned<Triple>): int32 {
+            const { a, b } = move(it);
+            return b;
+        }
+    `);
+    for (const name of ["run", "named"]) {
+        const body = select(name);
+        const [pattern] = body.named("destructure");
+        const parts = pattern.value.parts;
+        assert.deepEqual(
+            parts.map(part => part.field),
+            [0, 1, 2],
+        );
+        assert.deepEqual(
+            parts.map(part => (part.binding === null ? null : api.bindingAt(body.sample, part.binding).name)),
+            [name === "named" ? "a" : null, "b", null],
+        );
+        assert.equal(parts[0].binding === null, name === "run");
+        assert.equal(parts[2].binding, null);
+        for (const part of parts) {
+            assert.equal(api.phaseName(body.event(part.acquire).phase), "Acquire");
+        }
+    }
+});
+
+test("an omitted field with its own end keeps the exact unnamed binding", () => {
+    const body = compile(`
+        class C {
+            n: int32;
+            constructor() { this.n = 1; }
+            @drop end(this: mut<C>): void { this.n = 0; }
+        }
+        type Triple = { a: C, b: int32, c: int32 };
+        export function run(it: owned<Triple>): int32 {
+            const { b } = move(it);
+            return b;
+        }
+    `)();
+    const [pattern] = body.named("destructure");
+    const [first, named, last] = pattern.value.parts;
+    assert.ok(first.binding);
+    assert.equal(api.bindingAt(body.sample, first.binding).name, null);
+    assert.equal(api.bindingAt(body.sample, named.binding).name, "b");
+    assert.equal(last.binding, null);
+    for (const keep of [false, true]) {
+        const cleanup = api.cleanupOf(body.sample, keep);
+        const ends = cleanup.regions.flatMap(region => region?.form.value.ends ?? []);
+        const fields = ends.filter(end => api.variantWork(end.work) === "EndValue");
+        assert.ok(fields.some(end => end.work.value.value.root.value.position === first.binding.position));
+    }
 });

@@ -23,7 +23,7 @@ import {
     Traversal,
     TraversalBounds,
 } from "../../core/bodies/statements.js";
-import { Write } from "../../core/operations/transfer.js";
+import { Move, Write } from "../../core/operations/transfer.js";
 import { pause } from "../frame/occurrences.js";
 import { Block } from "../../core/storage/block.js";
 import { Test } from "../../core/operations/compute.js";
@@ -40,7 +40,7 @@ import {
     Yield,
 } from "../../core/operations/control.js";
 import type { LoopId, ScopeId } from "../../core/storage/marks.js";
-import { Origin, roleWritten } from "../../core/storage/origin.js";
+import { Origin, roleTemporary, roleWritten } from "../../core/storage/origin.js";
 import { ArmStep, ElementStep, type Taken } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { Error, is, type ImplicitlyCopyable, move, type mut, type owned } from "../../platform/core.js";
@@ -208,9 +208,12 @@ export class Walk implements ImplicitlyCopyable {
         }
         const arm = frame.builder.rows.steps.add(new ArmStep(bound.item));
         const value = extended(frame, result, arm, bound.item);
-        return bound.lent
-            ? read(frame, row.node, value, readPassing, new ProofOnlyPhase())
-            : explicit(frame, row.node, value, true);
+        if (bound.lent) {
+            return read(frame, row.node, value, readPassing, new ProofOnlyPhase());
+        }
+        const item = frame.temporary(bound.item);
+        frame.emit(new Origin(row.node, roleTemporary), new Move(item, value), new ProofOnlyPhase());
+        return item;
     }
 
     // A built-in traversal owns its progress. Bind only the item of this round.

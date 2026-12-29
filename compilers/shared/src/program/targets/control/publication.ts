@@ -183,8 +183,7 @@ function unpack(view: Observations, value: Destructure<Child>): Destructure<Use>
     let parts = createList<Part<Use>>();
     for (let i: uint32 = 0; i < rowCount(value.parts); i += 1) {
         const part = rowAt(value.parts, i);
-        const local = part.binding;
-        const target = local === null ? null : binding(view, local);
+        const target = view.part(part.binding);
         appendRow(
             parts,
             new Part<Use>(part.field, optional(view, part.selector), target, part.rest, view.point(part.acquire)),

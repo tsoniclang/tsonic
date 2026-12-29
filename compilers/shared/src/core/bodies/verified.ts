@@ -335,6 +335,7 @@ export class Facts {
     // and the frame both cite it. Keep its origin out of target queries.
     saved: PairIndex;
     receiverCompletions: PairIndex;
+    priorWrites: PairIndex;
     finalizerDifferences: PairIndex;
     live: Arena<LivePlace>;
     frames: Arena<Frame>;
@@ -376,6 +377,7 @@ export class Facts {
         this.supports = new Arena<Support>();
         this.saved = new PairIndex();
         this.receiverCompletions = new PairIndex();
+        this.priorWrites = new PairIndex();
         this.finalizerDifferences = new PairIndex();
         this.live = new Arena<LivePlace>();
         this.frames = new Arena<Frame>();
@@ -590,6 +592,10 @@ export class Verified {
     conditionalReceiver(start: StartId): boolean {
         const state = this.facts.receiverCompletions.lookup(start.position, 0);
         return state !== null && state === 2;
+    }
+
+    priorWrite(operation: OperationId): boolean {
+        return this.facts.priorWrites.lookup(operation.position, 0) !== null;
     }
 
     conditionalAtFinalizer(slot: SlotId): boolean {

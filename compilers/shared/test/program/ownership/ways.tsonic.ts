@@ -34,10 +34,11 @@ import type { LoanFlow } from "../../../src/program/loans/flow.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { written } from "../../../src/program/rows/order.js";
 import { Outline } from "../../../src/program/rows/outline.js";
-import type { Program } from "../../../src/program/rows/program.js";
+import type { Assembly, Program } from "../../../src/program/rows/program.js";
+import { libraryEntries, readingSelection, readings } from "../bodies/coverage.tsonic.js";
 import { Place } from "../../../src/core/storage/place.js";
 import { compareStorage } from "./projection.tsonic.js";
-import { project, type Retained } from "../../../src/program/targets/control/releases.js";
+import { Actions, type Retained } from "../../../src/program/targets/control/exits.js";
 import { ByName, type Choice, type Facts, SelectionIssue } from "../../../src/program/targets/selection/facts.js";
 import { Supply } from "../../../src/program/targets/supply.js";
 import { TypeContents } from "../../../src/program/types/type-contents.js";
@@ -105,7 +106,7 @@ function kept(code: Verified, all: boolean): List<Retained> {
 export function retainedCount(program: Program, body: uint32, all: boolean): uint32 {
     const bodies = new BodyList(program);
     const code = bodies.code(program, body);
-    const view = project(program, bodies, body, kept(code, all));
+    const view = new Actions(program, code, kept(code, all), null);
     let count: uint32 = 0;
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
         const id = new Id<Action>(i);
@@ -119,7 +120,6 @@ export function retainedCount(program: Program, body: uint32, all: boolean): uin
 // Compare the original exits as well as the view. All indices are local to this body.
 function wrong(program: Program, bodies: BodyList, body: uint32, list: List<Retained>): string | null {
     const code = bodies.code(program, body);
-    const view = project(program, bodies, body, list);
     const outline = new Outline(code.body);
     let seen = zeros(code.exitCount());
     for (let i: uint32 = 0; i < code.startCount(); i += 1) {
@@ -150,7 +150,21 @@ function wrong(program: Program, bodies: BodyList, body: uint32, list: List<Reta
             return "an exit is missing";
         }
     }
-    return compareStorage(program, code, outline, list, view);
+    return compareStorage(program, code, list);
+}
+
+// Replay both binding demands through each public entry. The shared
+// reader checks each entry key, scope, destination and effective step.
+export function comparePlans(assembly: mut<Assembly>): void {
+    const roots = libraryEntries(assembly);
+    const count: uint32 = roots === null ? 1 : roots;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const selected = readingSelection(assembly, roots === null ? null : i);
+        const rows = readings(assembly, selected);
+        if (rowCount(rows) === 0) {
+            throw new Error("Missing selected cleanup body");
+        }
+    }
 }
 
 export function wrongIn(program: Program, body: uint32, all: boolean): string | null {
@@ -287,7 +301,7 @@ export function endings(program: Program): List<End> {
     for (let i: uint32 = 0; i < bodies.instances; i += 1) {
         const name = program.rows.instances.at(new Id<InstanceKey>(i)).name;
         const code: borrow<Verified> = bodies.code(program, i);
-        const steps = project(program, bodies, i, kept(code, true));
+        const steps = new Actions(program, code, kept(code, true), null);
         for (let j: uint32 = 0; j < code.actionCount(); j += 1) {
             const id = new Id<Action>(j);
             const work = code.action(id).work;
@@ -515,8 +529,8 @@ export function pauseOwner(program: Program): List<string> {
     if (!is<Possible>(close)) {
         throw new Error("Expected a close");
     }
-    const ordinary = project(program, bodies, body, createList<Retained>());
-    const physical = project(program, bodies, body, kept(code, true));
+    const ordinary = new Actions(program, code, createList<Retained>(), null);
+    const physical = new Actions(program, code, kept(code, true), null);
     for (let id = code.route(close.route).first; id !== null; id = code.action(id).then) {
         const work = code.action(id).work;
         if (!is<RunEnd>(work)) {

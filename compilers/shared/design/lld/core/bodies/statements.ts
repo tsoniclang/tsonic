@@ -61,7 +61,12 @@ export class Part<U> {
     readonly field: uint32 | null;
     /** [lld] Computed selector evaluated once if present. */
     readonly selector: origins<U | null, selector>;
-    /** [lld] Destination when this component binds a value. */
+    /** [lld]
+     * Null for a part with no authored name, use or individual end.
+     * Keep its position without reading it into a temporary. A required
+     * staging slot or an individual cleanup duty still names its binding.
+     * Skipped elements released together belong to Destructure.skipped.
+     */
     readonly binding: BindingRef | null;
     /** [lld] Collect the remaining components at this position. */
     readonly rest: boolean;

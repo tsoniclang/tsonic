@@ -276,7 +276,22 @@ function cleanupHomes(
             provide(code, marks, op.count);
             provide(code, marks, op.skipped);
             for (let j: uint32 = 0; j < rowCount(op.parts); j += 1) {
-                provide(code, marks, rowAt(op.parts, j).binding);
+                const destination = rowAt(op.parts, j).binding;
+                if (destination === null) {
+                    continue;
+                }
+                const part = rowAt(tree.bindings, destination.position);
+                const slot = part.slot.position;
+                // Unpack reserves a checked slot for each field, even for
+                // holes. A staging read or individual end still needs it.
+                if (
+                    part.name !== null ||
+                    marks.at(slot) !== 0 ||
+                    counts.at(slot) !== 0 ||
+                    rowAt(states, slot).demands !== 0
+                ) {
+                    marks.replace(slot, supplied);
+                }
             }
         } else if (is<PatternCheck<Child>>(op) && op.delivery !== null) {
             provide(code, marks, op.delivery.staged);
@@ -723,6 +738,14 @@ export class Observations {
 
     binding(slot: SlotId): BindingRef {
         return this.homes.binding(this.owner, slot);
+    }
+
+    part(source: BindingRef | null): BindingRef | null {
+        if (source === null) {
+            return null;
+        }
+        const slot = rowAt(this.code.body.structure().bindings, source.position).slot;
+        return this.cleanup.at(slot.position) === supplied ? this.binding(slot) : null;
     }
 
     progress(source: BindingRef | null): BindingRef | null {

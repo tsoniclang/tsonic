@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../../design.js";
-import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
+import type { borrow, ImplicitlyCopyable, mut, owned, uint32 } from "../../../platform/core.js";
 import type { List } from "../../../platform/list.js";
 import type { PassingMode, TypeId } from "../../../types/rows/type-rows.js";
 import type { ResultBindingId } from "../../../types/rows/origins.js";
@@ -25,7 +25,7 @@ import type { SourceSite } from "../../rows/program.js";
 import type { Event, ItemDelivery, Location, Support, Suspension, Use } from "./events.js";
 import type { DeviceSupplier } from "../selection/demand.js";
 import type { StorageNeeds } from "../selection/storage.js";
-import type { Cleanup } from "./cleanup.js";
+import type { Cleanup, NativeGroup } from "./cleanup.js";
 import type { CleanupPlan } from "./projection.js";
 
 /** [lld] Select ordinary host execution. */
@@ -717,6 +717,79 @@ export class SelectedBody {
 
     /** [lld] Project the required native storage while preserving every semantic exit. */
     cleanup(retained: List<BindingRef>): Cleanup {
+        design();
+    }
+
+    /** [lld] Open a fresh writer record for this body. It provides no further semantic reads. */
+    emission(): Emission {
+        design();
+    }
+}
+
+class Signal implements ImplicitlyCopyable {
+    readonly bit: uint32;
+    readonly name: string;
+
+    constructor(bit: uint32, name: string) {
+        this.bit = bit;
+        this.name = name;
+    }
+}
+
+export type { Signal };
+export const signalCompleted = new Signal(1, "completed");
+export const signalFailed = new Signal(2, "failed");
+export const signalLeft = new Signal(4, "left");
+export const signalYes = new Signal(8, "yes");
+export const signalNo = new Signal(16, "no");
+export const signalExhausted = new Signal(32, "exhausted");
+export const signalClosed = new Signal(64, "closed");
+export const signalReplacement = new Signal(128, "replacement");
+
+class Disposition implements ImplicitlyCopyable {
+    readonly shift: uint32;
+
+    constructor(shift: uint32) {
+        this.shift = shift;
+    }
+}
+
+export type { Disposition };
+export const writtenSignal = new Disposition(8);
+export const nativeSignal = new Disposition(16);
+export const impossibleSignal = new Disposition(24);
+
+/** [lld]
+ * One writer's handling of one selected body. Index statement and
+ * expression phases, then their exact contextual rows, in published
+ * order. Derive the required eight bits per row from non-null answers
+ * in the selection, independently of any visit by the writer. Retain
+ * the recorded dispositions separately. No mutation of the body,
+ * cleanup projection or generated program.
+ */
+export class Emission {
+    constructor(owner: BodyStamp, number: uint32, rows: SelectedRows) {
+        design();
+    }
+
+    /** [lld]
+     * Record just this signal at the operation that emits its work,
+     * delegates its effect to native control, or checks impossibility.
+     * Accept a single checked index or exactly the indices of this
+     * event's native group. Reject a foreign owner, point, invalid
+     * row, absent signal or wrong disposition for Impossible. Several
+     * emitted paths can handle the same signal. No other signal is
+     * covered by this operation, including at the same point.
+     */
+    handle(this: mut<Emission>, event: Event, row: uint32 | NativeGroup, signal: Signal, how: Disposition): void {
+        design();
+    }
+
+    /** [lld]
+     * Before accepting the body, reject any unhandled signal. Identify
+     * the body, occurrence kind and position, phase, row and signal.
+     */
+    check(): void {
         design();
     }
 }
