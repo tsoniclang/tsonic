@@ -1,5 +1,5 @@
 import { is, Error } from "@platform/core";
-import { type ExpressionKind, Call, Read, Projection, Field, Element } from "@core/bodies/expressions";
+import { type ExpressionKind, Call, Literal, Read, Projection, Field, Element } from "@core/bodies/expressions";
 import { BindingRef } from "@core/bodies/structure";
 import { MachineTarget, projection } from "@core/operations/machine";
 import { Callable, type Invocation, type Target } from "@program/targets/control/bodies";
@@ -15,7 +15,7 @@ import { type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { optionalPayload } from "@program/types/type-contents";
 import { arrowPath, supplierTag } from "../../selection/names.js";
-import { Builtin } from "../../tree/expression.js";
+import { Builtin, Variable } from "../../tree/expression.js";
 import { kindCallable, kindInt32, kindString, kindUnion } from "@types/domains/domains";
 import { type TypeId, type TypeRow } from "@types/rows/type-rows";
 import { type Cast, type TypeTest } from "@core/bodies/expressions";
@@ -56,8 +56,37 @@ export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: I
     return tree.expressions.add(new Remap(value, tree.mappings.run(arms), false, false));
 }
 
+export function readMember(
+    frame: mut<Frame>,
+    page: Source,
+    type: TypeId,
+    root: BindingRef,
+    value: ExpressionId,
+): ExpressionId {
+    const home = page.body.binding(root);
+    if (
+        home.type.same(type) ||
+        !page.program.types.kind(home.type).same(kindUnion) ||
+        page.program.types.kind(type).same(kindUnion) ||
+        absence(page.program, type)
+    ) {
+        return value;
+    }
+    const source = new ArmSource(home.type, value, home.mode.read(), home.mode.mutable());
+    const result = selectArm(frame.tree, new Forms(page.program, page.layout), source, type);
+    if (result === null) {
+        throw new Error("Missing selected Rust member");
+    }
+    return result;
+}
+
 export function test(frame: mut<Frame>, page: Source, row: TypeTest<Use>, value: ExpressionId): ExpressionId {
-    const type = page.body.expression(row.value.expression).type;
+    const input = page.body.expression(row.value.expression);
+    let type = input.type;
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = input.kind;
+    if (is<Read>(kind) && is<BindingRef>(kind.root) && page.program.types.kind(type).same(kindUnion)) {
+        type = page.body.binding(kind.root).type;
+    }
     const forms = new Forms(page.program, page.layout);
     const loan = storedView(page, row.value);
     const union = page.program.types.kind(type).same(kindUnion);
@@ -116,6 +145,9 @@ export function storedView(page: Source, use: Use): boolean {
         const root = kind.root;
         return is<BindingRef>(root) && page.body.binding(root).mode.read();
     }
+    if (is<Literal>(kind)) {
+        return false;
+    }
     if (is<Call<Use, Invocation>>(kind)) {
         const signature = kind.target.signature;
         if (is<Id<TypeRow>>(signature)) {
@@ -153,7 +185,12 @@ export function deliverUnion(
         return value;
     }
     const type = page.body.expression(use.expression).type;
-    const loan = storedView(page, use);
+    const saved = use.save;
+    const actual = frame.tree.expressions.at(value);
+    const loan =
+        saved !== null && is<Variable>(actual) && actual.name.same(frame.name(saved))
+            ? page.body.binding(saved).mode.read()
+            : storedView(page, use);
     const read = use.mode.read();
     if (type.same(wanted) && loan === read) {
         return value;
@@ -175,7 +212,7 @@ function contains(program: Program, union: TypeId, arm: TypeId): boolean {
 function convertUnion(frame: mut<Frame>, page: Source, source: ArmSource, target: TypeId, read: boolean): ExpressionId {
     const forms = new Forms(page.program, page.layout);
     if (absence(page.program, source.type)) {
-        return frame.expression(new Optional(null));
+        return source.value;
     }
     if (!page.program.types.kind(source.type).same(kindUnion)) {
         if (!read) {

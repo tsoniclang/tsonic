@@ -27,7 +27,13 @@ export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: I
 }
 
 /** [lld] A narrowed read still occupies its declared binding. Project only a named member and keep the original tag for predicates. */
-export function readMember(frame: mut<Frame>, page: Source, type: TypeId, root: BindingRef, value: ExpressionId): ExpressionId {
+export function readMember(
+    frame: mut<Frame>,
+    page: Source,
+    type: TypeId,
+    root: BindingRef,
+    value: ExpressionId,
+): ExpressionId {
     design();
 }
 

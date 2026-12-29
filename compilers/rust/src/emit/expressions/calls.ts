@@ -85,7 +85,7 @@ export function handoff(
         if (deferred || held) {
             const value = values.at(i);
             const type = page.body.expression(use.expression).type;
-            if (pointer(page.program, type, use.mode, page.layout) && !frame.tree.isReference(value)) {
+            if (pointer(page.program, type, use.mode, page.layout) && (held || !frame.tree.isReference(value))) {
                 values.replace(i, frame.expression(new Address(value, use.mode.mutable(), false)));
             }
         }

@@ -191,11 +191,18 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text("(items");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         out.text(", ");
-        out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
+        if (row.hasExecutor && i + 1 === row.inputs.count) {
+            out.executorName();
+        } else {
+            out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
+        }
     }
     out.text("))");
     out.text(" }");
     endImplementation(out, row);
+    if (row.hasExecutor) {
+        out.endExecutor();
+    }
     const item = row.result.inner;
     if (item === null) {
         throw new Error("Missing producer item type");
@@ -211,21 +218,17 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text(">");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         out.text(", ");
-        parameter(out, tree, tree.parameters.at(tree.parameters.item(row.inputs, i)));
+        const input = tree.parameters.at(tree.parameters.item(row.inputs, i));
+        if (row.hasExecutor && i + 1 === row.inputs.count) {
+            out.beginExecutor();
+            out.text(": ");
+            printType(out, tree, input.type);
+        } else {
+            parameter(out, tree, input);
+        }
     }
     out.text(") -> tsonic_runtime::task::Delivery<()> ");
     block(out, tree, row.body);
-}
-
-function argumentsOf(out: mut<Writer>, tree: Tree, row: Routine): void {
-    out.text("Walk_");
-    out.text(row.item.worker);
-    out.text("(");
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
-        out.text(", ");
-    }
-    out.text(")");
 }
 
 function start(out: mut<Writer>, item: Start): void {

@@ -131,7 +131,7 @@ function writeCloseBody(frame: mut<Frame>, page: Source, id: StatementRef, node:
     design();
 }
 
-/** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the delegated request when present and the paused close on rejection. */
+/** [lld] Evaluate and offer once. Keep the owner until acceptance. Use the ordinary traversal for a delegate and the paused close on rejection. */
 function writeOffer(frame: mut<Frame>, page: Source, id: StatementRef, node: Offer<Use, Suspension>): void {
     design();
 }

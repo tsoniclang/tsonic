@@ -31,7 +31,7 @@ import { Path, ContinueHere, Impossible, BoundCheck, Proven, TestOnly } from "@p
 import { ConstructorBody } from "@program/targets/control/bodies";
 import { Producer } from "@core/bodies/statements";
 import { Point } from "@core/bodies/structure";
-import { kindArray, kindList, kindNever, kindUnion, kindVoid } from "@types/domains/domains";
+import { kindArray, kindList, kindNever, kindString, kindUnion, kindVoid } from "@types/domains/domains";
 import {
     Declare as Local,
     Storage,
@@ -61,7 +61,7 @@ import {
     exitLoop,
     type Statement,
 } from "../../tree/statement.js";
-import { Negated, Truth, IfValue, TailValue, Binary, Optional, Method } from "../../tree/expression.js";
+import { Negated, Truth, IfValue, TailValue, Binary, Optional, Method, Excluded } from "../../tree/expression.js";
 import { Parameter } from "../../tree/type.js";
 
 import { type Block } from "../../tree/block.js";
@@ -421,8 +421,8 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
             continue;
         }
         if (arm.guard !== null || arm.constants === null) {
-            const saved = operand(frame, page, node.subject);
-            selectionArm(frame, page, saved, node, 0);
+            operand(frame, page, node.subject);
+            selectionArm(frame, page, node, 0);
             return;
         }
     }
@@ -458,7 +458,11 @@ function writeChoose(frame: mut<Frame>, page: Source, id: StatementRef, node: Ch
         arms.append(frame.tree.arms.add(new MatchArm(alternatives, body)));
     }
     const other = block(frame, page, node.miss);
-    const choice = new Match(subject, frame.tree.arms.run(arms), other);
+    const type = page.body.expression(node.subject.expression).type;
+    const value = page.program.types.kind(type).same(kindString)
+        ? frame.expression(new Method(subject, "as_str"))
+        : subject;
+    const choice = new Match(value, frame.tree.arms.run(arms), other);
     frame.statement(choice);
 }
 
@@ -926,18 +930,27 @@ function testStore(frame: mut<Frame>, page: Source, node: Store<Use>, place: Exp
     const installed = deliverUnion(frame, page, node.value, value, wanted);
     replace(frame, page, node, place, installed);
 }
-function selectionArm(frame: mut<Frame>, page: Source, subject: ExpressionId, node: Choose<Use>, index: uint32): void {
+function selectionArm(frame: mut<Frame>, page: Source, node: Choose<Use>, index: uint32): void {
     if (index === rowCount(node.arms)) {
         const miss = node.miss;
         if (miss !== null) {
             writeStatement(frame, page, miss);
+        } else if (index !== 0) {
+            const last = rowAt(node.arms, index - 1);
+            const guard: borrow<Use | null> = last.guard;
+            const count = rowCount(last.keys);
+            const at = guard !== null ? guard.decision : count === 0 ? null : rowAt(last.keys, count - 1).decision;
+            if (at !== null && is<Impossible>(outcomesAt(page.body, eventAt(page.body, at), frame.context).no)) {
+                const excluded = frame.expression(new Excluded());
+                frame.statement(new EvaluateValue(excluded));
+            }
         }
         return;
     }
     const arm = rowAt(node.arms, index);
     const miss = node.miss;
     if (miss !== null && arm.body.position === miss.position && rowCount(arm.keys) === 0) {
-        return selectionArm(frame, page, subject, node, index + 1);
+        return selectionArm(frame, page, node, index + 1);
     }
     let test = frame.expression(new Truth(false));
     for (let i: uint32 = 0; i < rowCount(arm.keys); i += 1) {
@@ -959,7 +972,7 @@ function selectionArm(frame: mut<Frame>, page: Source, subject: ExpressionId, no
     }
     const yes = block(frame, page, arm.body);
     frame.begin();
-    selectionArm(frame, page, subject, node, index + 1);
+    selectionArm(frame, page, node, index + 1);
     const no = frame.end();
     frame.statement(new If(test, yes, no));
 }

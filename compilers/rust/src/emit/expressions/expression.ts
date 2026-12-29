@@ -1,3 +1,4 @@
+import { absence, nullable } from "../../layout/union.js";
 import { pointer } from "../../layout/loan.js";
 import { optionalPayload } from "@program/types/type-contents";
 import { readPassing } from "@types/rows/type-rows";
@@ -19,7 +20,7 @@ import type { Event as SharedEvent } from "@program/targets/control/events";
 import type { Outcome } from "@program/targets/control/events";
 import { ReserveList, PushItem } from "../../tree/statement.js";
 import { Variable } from "../../tree/expression.js";
-import { deliverUnion, storedView, test, widen } from "../values/union.js";
+import { deliverUnion, readMember, storedView, test, widen } from "../values/union.js";
 import { view } from "../values/view.js";
 import { zeroArray } from "../values/array.js";
 import { Id } from "@base/identity/id";
@@ -150,7 +151,14 @@ function finishUse(frame: mut<Frame>, page: Source, use: Use, child: ExpressionI
         }
         return value;
     }
-    const delivered = temporary === null ? value : save(frame, temporary, value);
+    let actual = value;
+    if (temporary !== null && use.mode.read() && is<Lend>(use.access)) {
+        const binding = page.body.binding(temporary);
+        if (binding.mode.read() && page.program.types.kind(binding.type).same(kindUnion)) {
+            actual = deliverUnion(frame, page, use, value, binding.type);
+        }
+    }
+    const delivered = temporary === null ? actual : save(frame, temporary, actual);
     if (use.observe.phase !== use.handoff.phase) {
         proceed(frame, page, use.handoff);
     }
@@ -239,7 +247,7 @@ function writeRead(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Rea
     if (is<BindingRef>(root)) {
         const home = frame.local(root);
         if (!rowAt(frame.storage, root.position).vacant) {
-            return home;
+            return readMember(frame, page, page.body.expression(id).type, root, home);
         }
         const contents = frame.expression(new Method(home, "as_mut"));
         return frame.expression(new Method(contents, "unwrap"));
@@ -413,13 +421,28 @@ function writeCoalesce(frame: mut<Frame>, page: Source, consumer: Use, node: Coa
         storedView(page, node.left) &&
         page.program.implicit(inner) &&
         pointer(page.program, inner, readPassing, page.layout);
-    const test = copy ? frame.expression(new Method(left, "cloned")) : left;
     const acquire = node.acquire;
+    const saved = node.left.save;
+    let test = copy ? frame.expression(new Method(left, "cloned")) : left;
+    if (
+        acquire !== null &&
+        saved !== null &&
+        page.body.binding(saved).storage.conditional &&
+        page.body.binding(saved).mode.owned() &&
+        nullable(page.program, source)
+    ) {
+        const name = frame.name(saved);
+        frame.tree.markWrite(name);
+        test = frame.expression(new Method(left, "take"));
+    }
     frame.begin();
     if (acquire !== null) {
         proceed(frame, page, acquire);
     }
     const present = frame.end();
+    if (!absence(page.program, source) && !nullable(page.program, source)) {
+        return present.count === 0 ? left : frame.expression(new TailValue(present, left));
+    }
     const fallback = arm(frame, page, node.fallback);
     let choice = new IfValue(test, null, fallback);
     if (present.count !== 0) {

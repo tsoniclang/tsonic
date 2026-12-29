@@ -187,3 +187,89 @@ export async function run(): Task<string> {
         { runAll },
     );
 });
+
+test("selected moves, switch tags and cleanup destinations survive nested control", async () => {
+    const mark = `import { record, notes } from "./boundary";
+class Mark {
+    id: int32;
+    constructor(id: int32) { this.id = id; }
+    @drop end(this: mut<Mark>): void { record(this.id); }
+}`;
+    const trace = (name, source, gives) => ({ name, source, boundary: true, calls: [{ call: "run", gives }] });
+    const rows = [
+        trace(
+            "move into an optional arm",
+            `${mark}
+function consume(on: boolean, b: owned<Mark>): void {
+    if (on) {
+        const item: Mark | null = move(b);
+        if (item !== null) record(item.id + 10);
+    }
+    record(4);
+}
+export function run(): int32[] {
+    consume(true, new Mark(1));
+    consume(false, new Mark(2));
+    return notes();
+}`,
+            [11, 1, 4, 4, 2],
+        ),
+        trace(
+            "stored tag across narrowing",
+            `import { record, notes } from "./boundary";
+function select(x: int32 | string | null): int32 {
+    switch (x) {
+        case null: return 0;
+        case is<string>: return 1;
+        case 5: return 2;
+        default: return x;
+    }
+}
+export function run(): int32[] {
+    record(select(null)); record(select("a")); record(select(5)); record(select(8));
+    return notes();
+}`,
+            [0, 1, 2, 8],
+        ),
+        trace(
+            "inner work keeps the outer return",
+            `${mark}
+function choose(on: boolean): int32 {
+    try {
+        try { if (on) return 1; return 2; }
+        finally { const m = new Mark(4); record(m.id + 1); }
+    } finally { record(7); }
+}
+export function run(): int32[] { record(choose(true)); record(choose(false)); return notes(); }`,
+            [5, 4, 7, 1, 5, 4, 7, 2],
+        ),
+        trace(
+            "failed request ends its scope",
+            `${mark}
+function* items(): Sequence<int32> { yield 1; throw new Error("request"); }
+export function run(): int32[] {
+    try {
+        const m = new Mark(2);
+        for (const i of items()) record(i);
+        record(m.id + 10);
+    } catch { record(3); }
+    return notes();
+}`,
+            [1, 2, 3],
+        ),
+        trace(
+            "failure after leaving catch",
+            `import { record, notes, started } from "./boundary";
+function* items(): Sequence<int32> { try { yield 1; } finally { throw new Error("close"); } }
+function leave(): void {
+    try {
+        const owner = started(items());
+        try { return; } catch { record(9); }
+    } finally { record(2); }
+}
+export function run(): int32[] { try { leave(); } catch { record(3); } return notes(); }`,
+            [2, 3],
+        ),
+    ];
+    await runSet(engine(), rows, { runAll });
+});
