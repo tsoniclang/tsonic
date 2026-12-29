@@ -1,86 +1,32 @@
-use std::mem::MaybeUninit;
-
-// The release plan owns destruction. Rust never drops a partially initialized slot.
-#[repr(transparent)]
-pub struct Space<T>(MaybeUninit<T>);
-
-impl<T> Space<T> {
-    pub const fn new() -> Self { Self(MaybeUninit::uninit()) }
-
-    pub fn at(&mut self) -> *mut T { self.0.as_mut_ptr() }
-
-    pub fn fill(&mut self, value: T) { self.0.write(value); }
-
-    /// # Safety
-    /// The slot must be completely initialized and becomes empty after the move.
-    pub unsafe fn take(&mut self) -> T { unsafe { self.0.assume_init_read() } }
-}
-
-impl<T> Default for Space<T> {
-    fn default() -> Self { Self::new() }
-}
-
-// An immutable program constant can contain a plain function whose
-// environment pointer is null. Its type alone cannot express that fact.
-#[repr(transparent)]
-pub struct Fixed<T>(T);
-
-unsafe impl<T> Sync for Fixed<T> {}
-unsafe impl<T> Send for Fixed<T> {}
-
-impl<T> Fixed<T> {
-    /// # Safety
-    /// The entire value must be immutable, safe to move and read on any
-    /// thread, and independent of local storage. All functions must be plain.
-    /// This constructor is only for constants verified by the compiler.
-    pub const unsafe fn new(value: T) -> Self { Self(value) }
-
-    pub fn get(&'static self) -> &'static T { &self.0 }
-}
+#![forbid(unsafe_code)]
 
 #[cfg(test)]
 mod constants {
-    use super::*;
     use std::sync::LazyLock;
 
-    static NAMES: LazyLock<Fixed<Vec<crate::Text>>> =
-        LazyLock::new(|| unsafe { Fixed::new(vec![crate::Text::literal("text")]) });
+    static NAMES: LazyLock<Vec<crate::Text>> = LazyLock::new(|| vec![crate::Text::literal("text")]);
 
     #[test]
     fn readers_share_storage() {
-        assert!(std::ptr::eq(NAMES.get(), NAMES.get()));
+        assert!(std::ptr::eq(&*NAMES, &*NAMES));
     }
 }
 
-/// A value with one or more internal loans. The safe interface keeps
-/// those loans alive even if the stored Rust representation is a pointer.
+/// The stored value carries its own references. It must outlive the
+/// public loan, including every projection of a contained aggregate.
 #[repr(transparent)]
-pub struct Borrowed<'a, T> {
+pub struct Borrowed<'a, T: 'a> {
     value: T,
     lifetime: std::marker::PhantomData<&'a mut ()>,
 }
 
-impl<'a, T> Borrowed<'a, T> {
-    /// # Safety
-    /// Every internal loan must be valid with its original access for 'a.
-    pub unsafe fn bind(value: T) -> Self {
-        Self { value, lifetime: std::marker::PhantomData }
-    }
+impl<'a, T: 'a> Borrowed<'a, T> {
+    pub fn bind(value: T) -> Self { Self { value, lifetime: std::marker::PhantomData } }
+    pub fn project(&self) -> &T { &self.value }
+    pub fn project_mut(&mut self) -> &mut T { &mut self.value }
 
-    /// # Safety
-    /// An adapter may inspect the storage only while the wrapper is live.
-    /// Every loan that escapes must carry its provider lifetime.
-    pub unsafe fn project(&self) -> &T { &self.value }
-
-    /// # Safety
-    /// The adapter must keep the value in its wrapper and preserve the
-    /// validity of its stored loans for the rest of the wrapper lifetime.
-    /// Any loan returned by the adapter must be bounded by this borrow.
-    pub unsafe fn project_mut(&mut self) -> &mut T { &mut self.value }
-
-    /// # Safety
-    /// The receiving adapter must enforce the same origin contract.
-    pub unsafe fn transfer(self) -> T { self.value }
+    #[must_use]
+    pub fn transfer(self) -> T { self.value }
 }
 
 impl<T> Borrowed<'_, crate::Owned<T>> {
@@ -149,81 +95,4 @@ mod empty {
         assert_eq!(size_of::<Node>(), 0);
         assert_eq!(root.children.into_iter().count(), 0);
     }
-}
-
-// Only addressable partial objects need this storage. Every armed entry
-// refers to one initialized field in the enclosing, stationary Space.
-pub struct Fields<const N: usize> {
-    parts: [Option<Part>; N],
-}
-
-struct Part {
-    address: *mut (),
-    destroy: unsafe fn(*mut ()),
-}
-
-impl Drop for Part {
-    fn drop(&mut self) { unsafe { (self.destroy)(self.address) } }
-}
-
-impl<const N: usize> Fields<N> {
-    pub const fn new() -> Self { Self { parts: [const { None }; N] } }
-
-    /// # Safety
-    /// at points into live pinned storage that outlasts this guard. End
-    /// tracking before moving or explicitly destroying the field.
-    pub unsafe fn write<T>(&mut self, index: usize, at: *mut T, value: T) {
-        unsafe fn destroy<T>(at: *mut ()) { unsafe { at.cast::<T>().drop_in_place() } }
-        drop(self.parts[index].take());
-        unsafe { at.write(value); }
-        self.parts[index] = Some(Part { address: at.cast(), destroy: destroy::<T> });
-    }
-
-    pub fn take(&mut self, index: usize) { std::mem::forget(self.parts[index].take()); }
-
-    pub fn complete(&mut self) {
-        for i in 0..N { self.take(i); }
-    }
-}
-
-impl<const N: usize> Default for Fields<N> {
-    fn default() -> Self { Self::new() }
-}
-
-#[cfg(test)]
-mod field_tests {
-    use super::*;
-    use std::rc::Rc;
-
-    #[test]
-    fn abandon_replace_and_transfer() {
-        let shared = Rc::new(1);
-        let mut space = Space::<Rc<i32>>::new();
-        let at = space.at();
-        {
-            let mut fields = Fields::<2>::new();
-            unsafe {
-                fields.write(1, at, shared.clone());
-                fields.write(1, at, shared.clone());
-            }
-            assert_eq!(Rc::strong_count(&shared), 2);
-        }
-        assert_eq!(Rc::strong_count(&shared), 1);
-        let mut fields = Fields::<2>::new();
-        unsafe { fields.write(1, at, shared.clone()); }
-        fields.complete();
-        drop(fields);
-        assert_eq!(Rc::strong_count(&shared), 2);
-        drop(unsafe { space.take() });
-        assert_eq!(Rc::strong_count(&shared), 1);
-    }
-}
-
-#[test]
-fn native_empty_array_round_trip() {
-    struct Element;
-    let mut value = Empty::<Element>::from([]);
-    let _: &[Element; 0] = value.as_array();
-    let _: &mut [Element; 0] = value.as_mut_array();
-    let _: [Element; 0] = value.into_array();
 }

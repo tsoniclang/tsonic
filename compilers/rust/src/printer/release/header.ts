@@ -1,4 +1,5 @@
-import { type mut } from "@platform/core";
+import { Error, type mut, type uint32 } from "@platform/core";
+import { groupName } from "../../tree/work.js";
 import type { Writer } from "../writer.js";
 
 export function endCall(fails: boolean, executor: boolean): string {
@@ -46,7 +47,21 @@ export function releaseHeader(
     out.text(fails ? ") -> Result<(), tsonic_runtime::Failure> {" : ") {");
 }
 
-export function header(out: mut<Writer>, name: string, fails: boolean, executor: string | null): void {
+export function queueName(group: uint32 | null): string {
+    if (group === null) {
+        throw new Error("Missing recursive release group");
+    }
+    return groupName(group);
+}
+
+export function header(
+    out: mut<Writer>,
+    name: string,
+    fails: boolean,
+    executor: string | null,
+    group: uint32 | null,
+): void {
+    const queue = queueName(group);
     releaseHeader(out, name, fails, executor, false);
     out.text(
         executor === null
@@ -58,21 +73,21 @@ export function header(out: mut<Writer>, name: string, fails: boolean, executor:
     }
     out.text(" } }");
     out.line();
-    out.text("unsafe impl tsonic_runtime::Step");
+    out.text("impl tsonic_runtime::Step<");
+    out.text(queue);
     if (executor !== null) {
-        out.text("<&");
+        out.text(", &");
         out.text(executor);
-        out.text(">");
     }
-    out.text(" for ");
+    out.text("> for ");
     out.text(name);
-    out.text(" { unsafe fn step(at: *mut Self, steps: &mut tsonic_runtime::Steps");
+    out.text(" { fn step(#[allow(unused_mut)] mut self, steps: &mut tsonic_runtime::Steps<");
+    out.text(queue);
     if (executor !== null) {
-        out.text("<&");
+        out.text(", &");
         out.text(executor);
-        out.text(">");
     }
-    out.text(") -> Result<(), tsonic_runtime::Failure> {");
+    out.text(">) -> Result<(), tsonic_runtime::Failure> {");
     out.depth += 1;
     out.line();
 }

@@ -1,22 +1,15 @@
+import { environment } from "./environment.js";
+import { Id } from "@base/identity/id";
+import type { ClosureKey } from "@core/storage/key";
 import { callerArgument, bodyExecutor } from "../../layout/driver.js";
 import { packing } from "./packing.js";
 import { publicWord } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
 import { Cleanup as CleanupRow, type ClassLayout } from "@core/storage/layout";
-import type { ThreadPromise } from "@types/formation/bounds";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import {
-    Cleanup,
-    NativeDrop,
-    Descent,
-    ThreadBound,
-    CopyForm,
-    NativeAlias,
-    Struct,
-    StructForm,
-} from "../../tree/item.js";
+import { Cleanup, NativeDrop, Descent, CopyForm, NativeAlias, Struct, StructForm } from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
@@ -26,7 +19,6 @@ import { fieldName, identity } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
 import { descendingField, schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
-import { sendable, shareable, type ThreadCapability } from "@names/declarations/standard";
 
 import { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
@@ -37,29 +29,6 @@ import { kindRecord, kindInterface, kindCallable, kindList } from "@types/domain
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
 import { Forms, valueType, contentType, nativeArgument, rustPath } from "./typing.js";
-
-function promise(tree: mut<Tree>, forms: Forms, type: TypeId, row: mut<Struct>, capability: ThreadCapability): boolean {
-    const program: borrow<Program> = forms.program;
-    const claim: borrow<ThreadPromise | null> = program.threadPromise(type, capability);
-    if (claim === null || !(capability.send ? program.sendable(type) : program.shareable(type))) {
-        return true;
-    }
-    let bounds = new IdList<ThreadBound>();
-    for (let i: uint32 = 0; i < claim.count(); i += 1) {
-        const actual = valueType(tree, forms, program.types.argument(type, claim.parameter(i)));
-        if (actual === null) {
-            return false;
-        }
-        bounds.append(tree.predicates.add(new ThreadBound(actual, claim.capability(i).send)));
-    }
-    const predicates = tree.predicates.run(bounds);
-    if (capability.send) {
-        row.send = predicates;
-    } else {
-        row.sync = predicates;
-    }
-    return true;
-}
 
 export function emitTypes(program: Program, forms: Layout, structs: OutputStructs): Tree | Refusal {
     let tree = new Tree();
@@ -113,12 +82,23 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
             const spelling = rustPath(tree, path);
             let alias = new NativeAlias(forms.structs.name(type), spelling, tree.types.run(args));
             alias.scoped = forms.environments.group(type);
+            alias.lifetime = !alias.scoped && forms.carriesLoan(type);
             tree.items.add(alias);
             continue;
         }
         const problem = structure(tree, typesOf, type, i < structs.exposed);
         if (problem !== null) {
             return problem;
+        }
+    }
+    for (let i: uint32 = 0; i < program.closures(); i += 1) {
+        const id = new Id<ClosureKey>(i);
+        if (
+            forms.selection.index.body(forms.selection.bodies.closure(id)) &&
+            program.closure(id).code.body.captures.count !== 0 &&
+            !environment(tree, typesOf, id)
+        ) {
+            return internal("capture representation or cleanup", siteOf(program, program.closure(id).origin));
         }
     }
     return globals(tree, typesOf);
@@ -157,20 +137,18 @@ function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boole
     const run = tree.types.run(types);
     const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
     const copies = new CopyForm(program.implicit(type), forms.bitwise(type));
-    const form = new StructForm(
+    let form = new StructForm(
         copies,
         identity(program, type),
         access,
         forms.selection.contents.finish(type),
         tree.fields.count() - fields.count,
     );
+    form.lifetime = forms.carriesLoan(type);
     let row = new Struct(forms.structs.name(type), run, form, method, attributes);
     const problem = packing(tree, program, type, row);
     if (problem !== null) {
         return problem;
-    }
-    if (!promise(tree, typesOf, type, row, sendable) || !promise(tree, typesOf, type, row, shareable)) {
-        return internal("thread promise argument", site);
     }
     tree.items.add(row);
     return null;
@@ -207,7 +185,7 @@ function releaseMethod(
             callerArgument(tree, inputs, false);
         }
         const run = tree.expressions.run(inputs);
-        const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false, false));
+        const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false));
         body.append(
             tree.addStatement(
                 layout.selection.failures.body(target) ? new Attempt(call, true, false) : new Evaluate(call),
@@ -235,5 +213,7 @@ function releaseMethod(
     if (!schedule(tree, program, layout, type, body)) {
         return internal("struct field release", site);
     }
-    return new Cleanup(tree.block(body), layout.releasing.throws(type), recursive, hook !== null, executor);
+    let result = new Cleanup(tree.block(body), layout.releasing.throws(type), recursive, hook !== null, executor);
+    result.group = layout.releasing.group(type);
+    return result;
 }

@@ -1,3 +1,4 @@
+import { roleAcknowledged } from "@core/storage/origin";
 import type { Layout } from "../../layout/layout.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { bodyExecutor } from "../../layout/driver.js";
@@ -27,7 +28,7 @@ import type { Ending } from "../releases/ending.js";
 import { optionalLoan } from "../adapters/conversion.js";
 import { contentType, Forms } from "../types/typing.js";
 import { lift } from "../values/union.js";
-import { callerLoan, pointer } from "../../layout/loan.js";
+import { pointer } from "../../layout/loan.js";
 import { pointerClass } from "../../layout/class.js";
 import { Adapt, Address, type Expression } from "../../tree/expression.js";
 import type { Run } from "../../tree/run.js";
@@ -71,13 +72,7 @@ function lower(
     if (clone !== null) {
         const body = selection.bodies.instance(clone);
         const instance = program.instance(clone);
-        const contract = callerLoan(program, layout, instance.signature, instance.form.waits || instance.form.yields);
-        growth = new Growth(
-            layout.routines.at(clone),
-            selection.failures.body(body),
-            bodyExecutor(selection, body),
-            contract,
-        );
+        growth = new Growth(layout.routines.at(clone), selection.failures.body(body), bodyExecutor(selection, body));
     }
     const carrier = program.types.carrier(target.type);
     const type =
@@ -122,7 +117,7 @@ export function machineCall(
         return null;
     }
     const value = lower(program, ending, target, id, tree.expressions.run(inputs));
-    if (value === null) {
+    if (value === null || (value.premise !== null && !ending.code.body.row(id).origin.role.same(roleAcknowledged))) {
         return null;
     }
     const result = tree.expressions.add(value);

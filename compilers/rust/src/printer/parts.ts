@@ -7,9 +7,8 @@ import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
 import type { Assign, Evaluate, BindingPattern, Decompose, Remainder, Grow, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import { Storage, Destroy, Initialize, FilledObject, Installed, type Hold } from "../tree/statement.js";
+import { Storage, Destroy, Initialize, type Installed, type Hold } from "../tree/statement.js";
 import { printType } from "./types.js";
-import { rawPlace } from "./access.js";
 import { expression, plain } from "./code.js";
 import { binding, pattern as variantPattern } from "./names.js";
 import type { Writer } from "./writer.js";
@@ -18,7 +17,7 @@ function assign(out: mut<Writer>, tree: Tree, target: Id<Binding>, rhs: string |
     out.line();
     out.text(binding(tree, target));
     const manual = tree.bindings.at(target).manual;
-    out.text(manual ? ".write(" : " = ");
+    out.text(manual ? " = Some(" : " = ");
     if (is<string>(rhs)) {
         out.text(rhs);
     } else {
@@ -171,26 +170,18 @@ function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
 
 function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
     const name = binding(tree, row.variable.name);
-    out.text("let mut space");
+    out.text("let mut ");
     out.text(name);
-    out.text(" = tsonic_runtime::Space::<");
+    out.text(": Option<");
     printType(out, tree, row.variable.type);
-    out.text(">::new();");
-    out.line();
+    out.text("> = ");
     if (row.input) {
-        out.text("space");
+        out.text("Some(");
         out.text(name);
-        out.text(".fill(");
-        out.text(name);
-        out.text(");");
-        out.line();
+        out.text(")");
+    } else {
+        out.text("None");
     }
-    out.text("let ");
-    out.text(name);
-    out.text(" = space");
-    out.text(name);
-    out.text(".at()");
-    guardFields(out, name, tree.bindings.at(row.variable.name).guarded);
 }
 
 export function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy | Initialize): void {
@@ -199,43 +190,22 @@ export function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy 
     } else if (is<Destroy>(row)) {
         destroy(out, tree, row);
     } else if (is<Initialize>(row)) {
-        out.text("unsafe { (&raw mut ");
         plain(out, tree, row.place, true);
-        out.text(").write(");
+        out.text(" = ");
         expression(out, tree, row.value);
-        out.text(") }");
     }
 }
 
-function guardFields(out: mut<Writer>, name: string, count: uint32): void {
-    if (count === 0) {
-        return;
-    }
-    out.text(";");
-    out.line();
-    out.text("let mut fields");
-    out.text(name);
-    out.text(" = tsonic_runtime::Fields::<");
-    out.text(decimal(count));
-    out.text(">::new()");
-}
-
-export function install(out: mut<Writer>, tree: Tree, row: Installed | FilledObject): void {
-    if (is<FilledObject>(row)) {
-        out.text("fields");
-        out.text(binding(tree, row.owner));
-        out.text(".complete()");
-        return;
-    }
-    out.text("unsafe { fields");
-    out.text(binding(tree, row.owner));
-    out.text(".write(");
-    out.text(decimal(row.position));
-    out.text(", &raw mut ");
-    plain(out, tree, row.place, true);
-    out.text(", ");
+export function install(out: mut<Writer>, tree: Tree, row: Installed): void {
+    out.text("{ let ts0_field = ");
     expression(out, tree, row.value);
-    out.text(") }");
+    out.text("; if let Some(whole) = ");
+    out.text(binding(tree, row.part.owner));
+    out.text(".as_mut() { whole.");
+    out.text(row.part.name);
+    out.text(" = ts0_field; } else { ");
+    out.text(binding(tree, row.part.local));
+    out.text(" = Some(ts0_field); } }");
 }
 
 export function unreadStore(out: mut<Writer>, tree: Tree, name: Id<Binding>, place: Id<Expression> | null): boolean {
@@ -252,24 +222,12 @@ export function unreadStore(out: mut<Writer>, tree: Tree, name: Id<Binding>, pla
 export function store(out: mut<Writer>, tree: Tree, row: Store): void {
     const place = tree.expressions.at(row.place);
     const unused = is<Variable>(place) && unreadStore(out, tree, place.name, row.place);
-    const raw = rawPlace(tree, row.place);
-    const enclosing = out.access;
-    if (raw) {
-        out.access = true;
-    }
-    if (raw) {
-        out.text("unsafe { ");
-    }
     plain(out, tree, row.place, true);
     out.text(" = ");
     expression(out, tree, row.value);
-    if (raw) {
-        out.text(" }");
-    }
     if (unused) {
         out.text("; }");
     }
-    out.access = enclosing;
 }
 
 export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
@@ -341,7 +299,7 @@ export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>):
     const test = tree.expressions.at(id);
     if (is<Matches>(test)) {
         const tags = test.tags;
-        if (is<boolean>(tags) || tags.count !== 1 || rawPlace(tree, test.value)) {
+        if (is<boolean>(tags) || tags.count !== 1) {
             return false;
         }
         out.text("if let ");
@@ -349,7 +307,7 @@ export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>):
         out.text(" = ");
         scrutinee(out, tree, test.value);
     } else if (is<Method>(test)) {
-        if ((test.name !== "is_none" && test.name !== "is_some") || rawPlace(tree, test.value)) {
+        if (test.name !== "is_none" && test.name !== "is_some") {
             return false;
         }
         out.text(test.name === "is_none" ? "if let None = " : "if let Some(_) = ");

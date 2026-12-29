@@ -5,7 +5,7 @@ import { kindNever } from "@types/domains/domains";
 import { exhaustive } from "./frame/choices.js";
 import type { Branch as OrderedArm, Chain } from "@program/reads/chain";
 import { Forms } from "./types/typing.js";
-import { Fields, emptyValue } from "./values/build.js";
+import { Fields, emptyValue, joinParts } from "./values/build.js";
 import { Literal } from "../tree/literal.js";
 import type { Prefixes } from "./operations/prefix.js";
 import { internal } from "../selection/diagnostic.js";
@@ -60,7 +60,6 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import {
     Evaluate,
     Assign,
-    FilledObject,
     Match,
     MatchArm,
     Branch,
@@ -233,8 +232,10 @@ export class Writer {
                 this.empty(tree, program, op, out);
             } else if (is<Complete>(op)) {
                 const name = this.frame.name(op.object);
-                if (tree.bindings.at(name).guarded !== 0) {
-                    out.append(tree.addStatement(new FilledObject(name)));
+                if (tree.bindings.at(name).parts !== null) {
+                    const forms = new Forms(program, this.frame.layout);
+                    const result = joinParts(tree, forms, name, code.body.slot(op.object).type, true);
+                    out.append(tree.addStatement(new Assign(name, result)));
                 }
             } else if (
                 !prepared &&
@@ -360,6 +361,54 @@ export class Writer {
             const failed = completes && this.ending.propagates(errors) ? null : this.ending.block(tree, errors, false);
             const output = tree.addStatement(action);
             out.append(tree.addStatement(new Guarded(output, failed, completes)));
+            return;
+        }
+        if (
+            is<Copy>(op) &&
+            is<Assign>(action) &&
+            starts(code, id, wayCompleted).count() === 0 &&
+            program.types.kind(code.body.slot(op.result).type).same(kindNever)
+        ) {
+            // A checked read with no value has no destination to initialize.
+            let terminal = new Evaluate(action.value);
+            terminal.stops = true;
+            out.append(tree.addStatement(terminal));
+            return;
+        }
+        if (
+            is<Copy>(op) &&
+            is<Assign>(action) &&
+            starts(code, id, wayCompleted).count() === 0 &&
+            program.types.kind(code.body.slot(op.result).type).same(kindNever)
+        ) {
+            // A checked read with no value has no destination to initialize.
+            let terminal = new Evaluate(action.value);
+            terminal.stops = true;
+            out.append(tree.addStatement(terminal));
+            return;
+        }
+        if (
+            is<Copy>(op) &&
+            is<Assign>(action) &&
+            starts(code, id, wayCompleted).count() === 0 &&
+            program.types.kind(code.body.slot(op.result).type).same(kindNever)
+        ) {
+            // A checked read with no value has no destination to initialize.
+            let terminal = new Evaluate(action.value);
+            terminal.stops = true;
+            out.append(tree.addStatement(terminal));
+            return;
+        }
+        if (
+            is<Copy>(op) &&
+            is<Assign>(action) &&
+            starts(code, id, wayCompleted).count() === 0 &&
+            program.types.kind(code.body.slot(op.result).type).same(kindNever)
+        ) {
+            // A checked read with no value has no destination to initialize.
+            let terminal = new Evaluate(action.value);
+            terminal.stops = true;
+            out.append(tree.addStatement(terminal));
             return;
         }
         if (

@@ -41,7 +41,7 @@ import { Forms, contentType, nativeArgument, rustPath } from "../types/typing.js
 import { children, convert, Side } from "./conversion.js";
 
 function nativeEffects(fails: boolean, isolated: boolean, inline: boolean): Effects {
-    return new Effects(fails, new Convention(false, false, false, false, isolated), null, inline, 0);
+    return new Effects(fails, new Convention(false, false, false, isolated), null, inline, 0);
 }
 
 // One wrapper per demanded closed form. Callers retain the signature
@@ -72,7 +72,8 @@ export function foreign(
             nativeEffects(external.rules.effects.mayFail, addresses(external.rules.effects.runtime), true),
         );
     }
-    const result = contentType(tree, forms, signature.result, signature.content, false);
+    const boundResult = program.types.binding(signature.origins).count() !== 0;
+    const result = contentType(tree, forms, signature.result, signature.content, boundResult);
     if (result === null) {
         return internal("native result", site);
     }
@@ -91,7 +92,7 @@ export function foreign(
     let value = tree.expressions.add(new NativeResult(native, link.error, place));
     let adapter: Completion | null = null;
     if (link.waits) {
-        const slot = tree.bindings.add(new Binding(0, null, false, null));
+        const slot = tree.bindings.add(new Binding(null, null, false, null));
         adapter = new Completion(slot, close);
         const parameter = new Parameter(slot, new Type("_", null, null, null));
         rows.append(tree.addStatement(new Declare(parameter)));
@@ -237,8 +238,8 @@ function receiverJob(program: Program, id: ExternalId): boolean {
 }
 
 function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm): Id<Expression> {
-    const callback = tree.bindings.add(new Binding(0, "callback", false, null));
-    const token = tree.bindings.add(new Binding(0, "group", false, null));
+    const callback = tree.bindings.add(new Binding(null, "callback", false, null));
+    const token = tree.bindings.add(new Binding(null, "group", false, null));
     let names = new IdList<Binding>();
     names.append(token);
     let args = new IdList<Expression>();
@@ -286,7 +287,7 @@ function argumentsOf(
             if (result === null) {
                 return internal("native closure result", site);
             }
-            const binding = tree.bindings.add(new Binding(0, null, false, null));
+            const binding = tree.bindings.add(new Binding(null, null, false, null));
             const native = new Type("once", tree.types.add(result), null, null);
             parameters.append(tree.parameters.add(new Parameter(binding, native)));
             argumentsList.append(tree.expressions.add(new Variable(binding)));
@@ -298,11 +299,11 @@ function argumentsOf(
                 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null)
                 : scoped && i === 1
                   ? new Type("tsonic_runtime::scope::Job<'scope>", null, null, null)
-                  : contentType(tree, forms, input.type, input.content, true);
+                  : contentType(tree, forms, input.type, input.content, lendsInput(program, signature, i));
         if (type === null) {
             return internal("native argument", site);
         }
-        const name = tree.bindings.add(new Binding(0, null, false, null));
+        const name = tree.bindings.add(new Binding(null, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (link === null) {
             continue;

@@ -2,22 +2,20 @@ import type { Selection } from "@program/targets/selection/selection";
 import { bodyExecutor, executorReference } from "../../layout/driver.js";
 import { internal } from "../../selection/diagnostic.js";
 import { optionalLoan } from "./conversion.js";
-import { kindInterface, kindSlice, kindUnion } from "@types/domains/domains";
-import { type TypeId, readPassing } from "@types/rows/type-rows";
+import { kindInterface, kindSlice } from "@types/domains/domains";
 
-import { absence } from "../../layout/union.js";
 import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Entry } from "@program/rows/boundary";
 import { siteOf, type Refusal } from "@program/targets/refusal";
 import { type borrow, type mut, type uint32 } from "@platform/core";
 import { scalarType } from "../../layout/shape.js";
-import { callerLoan, pointer } from "../../layout/loan.js";
+import { pointer } from "../../layout/loan.js";
 import { originIndex } from "../../layout/origins.js";
 import { Boundary, Export, Gate } from "../../tree/item.js";
 import type { Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
-import { contentType, type Forms } from "../types/typing.js";
+import { carriesAddress, contentType, type Forms } from "../types/typing.js";
 
 // Only the parameters in the result contract share the lifetime of the
 // returned reference. A scalar read passed by value has no reference.
@@ -69,27 +67,6 @@ function expose(tree: mut<Tree>, type: Type, link: uint32, planned: boolean): Ty
     return new Type("tsonic_runtime::Borrowed", tree.types.add(value), null, null);
 }
 
-// An erased read union carries the address of its active payload.
-// A union of scalar values has no borrowed storage to protect.
-function carriesAddress(forms: Forms, id: TypeId): boolean {
-    if (forms.layout.sliced(id)) {
-        return true;
-    }
-    if (!forms.program.types.kind(id).same(kindUnion)) {
-        return false;
-    }
-    for (let i: uint32 = 0; i < forms.program.types.memberCount(id); i += 1) {
-        const part = forms.program.types.member(id, i);
-        if (absence(forms.program, part)) {
-            continue;
-        }
-        if (forms.layout.sliced(part) || pointer(forms.program, part, readPassing, forms.layout)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: string): Export | Refusal {
     const instance = forms.program.instance(entry.instance);
     const item = forms.layout.routines.at(entry.instance);
@@ -105,7 +82,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     }
     const id = waits ? forms.program.types.argument(signature.result, 0) : signature.result;
     const release: uint32 = signature.content.owned() ? forms.layout.releasePolicy(id) : 0;
-    const result = contentType(tree, forms, id, signature.content, true);
+    const result = contentType(tree, forms, id, signature.content, false);
     if (result === null) {
         return internal("public result type", site);
     }
@@ -118,8 +95,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         return internal("public dynamic loan", site);
     }
     let linked = zeros(signature.inputs.count);
-    const contract = callerLoan(forms.program, forms.layout, signature, instance.form.waits || instance.form.yields);
-    let wrap = contract || waits || mode !== "value" || release !== 0;
+    let wrap = waits || mode !== "value" || release !== 0;
     if ((loan || optional) && origins.count() === 0) {
         return internal("the public result origin", site);
     }
@@ -136,7 +112,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     let inputs = new IdList<Type>();
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = forms.program.input(forms.program.at(signature.inputs, i));
-        const type = contentType(tree, forms, input.type, input.content, true);
+        const type = contentType(tree, forms, input.type, input.content, false);
         if (type === null) {
             return internal("public input type", site);
         }
@@ -179,7 +155,7 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     if (!wrap) {
         return new Export(item.scope(), item.name, alias, run, null);
     }
-    const gate = new Gate(waits, mode, release, contract);
+    const gate = new Gate(waits, mode, release);
     const boundary = new Boundary(
         output,
         signature.content.mutable(),

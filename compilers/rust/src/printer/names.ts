@@ -19,9 +19,6 @@ export function binding(tree: Tree, id: Id<Binding>): string {
     if (capture !== null) {
         const receiver = binding(tree, capture.receiver);
         const field = concat(concat("(*", receiver), concat(").field", decimal(capture.position)));
-        if (tree.bindings.at(id).manual) {
-            return concat("(&raw mut ", concat(field, ")"));
-        }
         return field;
     }
     const source = tree.localName(id);
@@ -76,13 +73,13 @@ export function bindingAttributes(out: mut<Writer>, tree: Tree, id: Id<Binding>)
 }
 
 export function globalName(out: mut<Writer>, row: Global): void {
-    if (row.lazy || row.fixed) {
+    if (row.lazy) {
         out.text("(*");
     }
     out.text(row.local ? "self::VALUE_" : "crate::tsonic_types::VALUE_");
     out.text(decimal(row.index));
-    if (row.lazy || row.fixed) {
-        out.text(row.fixed ? ".get())" : ")");
+    if (row.lazy) {
+        out.text(")");
     }
 }
 

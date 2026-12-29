@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 // Invoked only at a release selected by Program. These implementations never
 // run from Drop. Rust still owns the storage left after each explicit release.
 pub trait Release {
@@ -170,14 +172,11 @@ impl<T> Owned<T> {
 
     pub fn get(&self) -> &T { self.value.as_ref().unwrap() }
 
-    /// # Safety
-    /// The adapter must preserve all loans and leave the planned end
-    /// with this owner. It must not move out or replace the value.
-    pub unsafe fn get_mut(&mut self) -> &mut T { self.value.as_mut().unwrap() }
+    pub fn get_mut(&mut self) -> &mut T { self.value.as_mut().unwrap() }
 
-    /// # Safety
-    /// The caller assumes the complete planned release obligation.
-    pub unsafe fn transfer(mut self) -> T { self.value.take().unwrap() }
+    /// The receiving adapter takes over the complete planned release.
+    #[must_use]
+    pub fn transfer(mut self) -> T { self.value.take().unwrap() }
 
     pub fn release(mut self) -> Result<(), Failure> {
         (self.finish)(self.value.take().unwrap())
@@ -209,7 +208,7 @@ mod public_owners {
         let log = Rc::new(Cell::new(0));
         drop(Owned::new(log.clone(), finish));
         Owned::new(log.clone(), finish).release().unwrap();
-        let value = unsafe { Owned::new(log.clone(), finish).transfer() };
+        let value = Owned::new(log.clone(), finish).transfer();
         assert_eq!(log.get(), 2);
         finish(value).unwrap();
         assert_eq!(log.get(), 3);

@@ -1,7 +1,9 @@
+import { fileURLToPath } from "node:url";
+import { libraries } from "../programs/applications/packages.mjs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { executable, supplyRuntime } from "./cli.mjs";
@@ -95,3 +97,50 @@ libc="0.2"
     assert.match(root, / as core::clone::Clone>::clone\(/);
     run("cargo", "check", "--lib", "--locked", "--offline", "-j2");
 });
+
+// Exercise the installed entry points with the normal command and Cargo graph.
+for (const [name, clients] of [
+    ["memory", ["cases/fill", "native/layout"]],
+    ["pointers", ["cases/raw", "cases/owned", "native/layout"]],
+]) {
+    test("installed " + name + " clients preserve the storage contract", async () => {
+        const dir = temporaryDirectory("rust " + name + " ");
+        const root = fileURLToPath(new URL("packages/" + name + "/", libraries));
+        const run = (tool, ...args) => execFileSync(tool, args, { cwd: dir, encoding: "utf8", timeout: 180000 });
+        const write = (file, text) => writeFileSync(join(dir, file), text);
+        const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+        supplyRuntime(dir);
+        const target = join(dir, "node_modules", pkg.name);
+        mkdirSync(target, { recursive: true });
+        for (const part of ["package.json", ...pkg.files]) {
+            cpSync(join(root, part), join(target, part), { recursive: true });
+        }
+        const app = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+        app.dependencies[pkg.name] = pkg.version;
+        write("package.json", JSON.stringify(app));
+        mkdirSync(join(dir, "src"));
+        write("tsonic.json", JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
+        write(
+            "Cargo.toml",
+            `[package]
+name="storage_client"
+version="0.1.0"
+edition="2024"
+[[bin]]
+name="storage_client"
+path="out/rust/main.rs"
+[dependencies]
+tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
+platform_rust={path="node_modules/@tsonic/platform-rust"}
+libc="0.2"
+`,
+        );
+        run("cargo", "generate-lockfile", "--offline");
+        const cli = await executable();
+        for (const client of clients) {
+            write("src/main.ts", readFileSync(join(root, "test", client + ".ts")));
+            run(process.execPath, cli, "build");
+            assert.equal(run("cargo", "run", "--offline", "--locked", "--quiet", "-j2"), "", client);
+        }
+    });
+}

@@ -1,3 +1,4 @@
+import { decimal } from "../platform/format.js";
 import {
     successOrder,
     Storage,
@@ -111,13 +112,7 @@ export class MachinePrinter {
         if (end) {
             out.text(row.element.policy === 0 ? "{ let _ = " : endCall(row.element.policy === 2, row.element.executor));
         }
-        const raw =
-            !out.access &&
-            !(storageAllocate.same(a) || storageCapacity.same(a) || storagePut.same(a) || storageFree.same(a));
-        if (raw) {
-            out.text("unsafe { ");
-            out.access = true;
-        }
+        this.operands(out, tree, row);
         if (storageFree.same(a)) {
             out.text("drop");
         } else {
@@ -140,11 +135,7 @@ export class MachinePrinter {
                 out.text("slide");
             }
         }
-        this.argumentsTo(out, tree, row, false);
-        if (raw) {
-            out.access = false;
-            out.text(" }");
-        }
+        this.finishOperation(out, tree, row);
         if (end && row.element.policy === 0) {
             out.text("; }");
         } else if (end) {
@@ -157,11 +148,7 @@ export class MachinePrinter {
 
     private cell(out: mut<Writer>, tree: Tree, row: Instruction, op: Interior): void {
         const a = op.action;
-        const raw = !out.access && !(interiorEnclose.same(a) || interiorOpen.same(a) || interiorExclusive.same(a));
-        if (raw) {
-            out.text("unsafe { ");
-            out.access = true;
-        }
+        this.operands(out, tree, row);
         if (interiorEnclose.same(a)) {
             out.text("std::cell::UnsafeCell::new");
         } else if (interiorOpen.same(a)) {
@@ -171,11 +158,40 @@ export class MachinePrinter {
         } else {
             out.text(interiorAccess.same(a) ? "tsonic_runtime::machine::access" : "tsonic_runtime::machine::inspect");
         }
-        this.argumentsTo(out, tree, row, false);
-        if (raw) {
-            out.access = false;
-            out.text(" }");
+        this.finishOperation(out, tree, row);
+    }
+
+    private operands(out: mut<Writer>, tree: Tree, row: Instruction): void {
+        const premise = row.premise;
+        if (premise === null) {
+            return;
         }
+        out.text("{ let ts0_args = (");
+        for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+            this.input(out, tree, row, i);
+            out.text(", ");
+        }
+        out.text("); // SAFETY: ");
+        out.text(premise);
+        out.text(" at ");
+        quote(out, row.place);
+        out.line();
+        out.text("unsafe { ");
+    }
+
+    private finishOperation(out: mut<Writer>, tree: Tree, row: Instruction): void {
+        if (row.premise === null) {
+            return this.argumentsTo(out, tree, row, false);
+        }
+        out.text("(");
+        for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+            if (i !== 0) {
+                out.text(", ");
+            }
+            out.text("ts0_args.");
+            out.text(decimal(i));
+        }
+        out.text(") } }");
     }
 
     private word(out: mut<Writer>, tree: Tree, row: Instruction, op: Atomic): void {
@@ -259,16 +275,9 @@ export class MachinePrinter {
                 out.text("match ");
             }
             // The fill loan is live throughout growth, including each selected clone call.
-            const access = clone.contract && !out.access;
-            if (access) {
-                out.text("unsafe { ");
-            }
             routinePath(out, clone.routine);
             out.text("(ts0_value");
             endTail(out, clone.executor);
-            if (access) {
-                out.text(" }");
-            }
             if (clone.fails) {
                 out.text(" { Ok(v) => v, Err(e) => { ts0_result = Err(e); break; } }");
             }

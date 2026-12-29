@@ -67,10 +67,13 @@ in temporary applications and runs the programs under `test/cases`.
 Programs in `test/refused` must give the stated diagnostics. Use both
 the optimized Mojo build and the
 [host memory check](https://github.com/tsoniclang/tsonic/blob/main/compilers/mojo/design/lld/08-tests.md#memory-checks).
-Preserve the empty and fixed storage cases from the original probes in
-`test/native/probe.rs` and `test/native/Probe.cs` in target verification. The Rust test also checks zero-sized
-elements and a layout that cannot fit. The C# test checks descriptor
-slots, fixed half precision and the extent check.
+The Rust command tests install the published files and build
+`test/cases/fill.ts` and `test/native/layout.ts`. Check empty lists and
+arrays, fixed bytes, a list of records containing fixed arrays,
+zero-sized elements and failure when the layout cannot fit. An
+interrupted fill must end only the initialized prefix.
+The C# test in `test/native/Probe.cs` checks descriptor slots,
+fixed half precision and the extent check.
 
 The controls under `test/cost` compare the same total with a direct
 loop on each target. Compare the same 4,096-element list of

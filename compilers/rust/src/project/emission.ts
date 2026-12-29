@@ -24,7 +24,7 @@ import { resolved } from "../layout/attributes.js";
 import { EntryContext, Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat } from "../platform/format.js";
-import { printModule, unicodeModule } from "../printer/module.js";
+import { printModule, requiresBoundary, unicodeModule } from "../printer/module.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { iteratorSites, type Providers, resolveLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
@@ -166,6 +166,9 @@ function addModules(
             return tree;
         }
         root.usage.include(tree.usage);
+        if (requiresBoundary(tree)) {
+            root.childBoundary = true;
+        }
         if (unicodeModule(tree)) {
             root.unicodeModule = true;
         }

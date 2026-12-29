@@ -150,8 +150,7 @@ export function selectArm(tree: mut<Tree>, forms: Forms, owner: ArmSource, arm: 
         if (!pointer(forms.program, arm, readPassing, forms.layout)) {
             return item;
         }
-        const address = tree.expressions.add(new Method(item, "as_ptr"));
-        return tree.expressions.add(new Load(address, false));
+        return tree.expressions.add(new Load(item, false));
     }
     const boxed = forms.layout.boxes.has(arm);
     if (only !== null) {

@@ -48,11 +48,8 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
     if (mode === immediateTask && !manual) {
         out.text("let ");
     }
-    if (manual) {
-        out.text("unsafe { ");
-    }
     out.text(binding(tree, row.target));
-    out.text(manual ? ".write(" : " = ");
+    out.text(manual ? " = Some(" : " = ");
     if (mode === directSequence) {
         walkerInputs(out, tree, row);
     } else if (mode === immediateTask || mode === runningIndependent) {
@@ -65,11 +62,7 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         if (!is<Invoke>(call)) {
             throw new Error("Missing local producer call");
         }
-        if (call.contract) {
-            out.text("unsafe { tsonic_runtime::sequence::local::<_, _, ");
-        } else {
-            out.text("tsonic_runtime::sequence::local::<_, _, ");
-        }
+        out.text("tsonic_runtime::sequence::local::<_, _, ");
         out.text(mode === pinAsyncSequence ? "true" : "false");
         out.text(">(&mut pin");
         out.text(index);
@@ -84,7 +77,7 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
             out.text(", ");
             expression(out, tree, tree.expressions.item(call.inputs, i));
         }
-        out.text(call.contract ? ")) }" : "))");
+        out.text("))");
     } else {
         out.text("tsonic_runtime::task::local(&mut pin");
         out.text(index);
@@ -93,7 +86,7 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         taskResult(out, row.release, true);
     }
     if (manual) {
-        out.text(") }");
+        out.text(")");
     }
     out.text(";");
 }

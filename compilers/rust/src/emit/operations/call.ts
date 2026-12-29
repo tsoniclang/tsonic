@@ -1,3 +1,4 @@
+import { occupied } from "../slots/space.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { bodyExecutor, callerArgument, externalExecutor, valueExecutor } from "../../layout/driver.js";
 import { MachineTarget, SliceAction } from "@core/operations/machine";
@@ -14,7 +15,7 @@ import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
 import { concat } from "../../platform/format.js";
-import { callerLoan, pointer } from "../../layout/loan.js";
+import { pointer } from "../../layout/loan.js";
 import { argument, Position, returnsInput } from "./argument.js";
 import { jobAt } from "./job.js";
 import type { Slot } from "@core/storage/slot";
@@ -71,7 +72,7 @@ export function call(
         const view = type !== null && frame.layout.sliced(type);
         const owner = type !== null && !view && frame.layout.environments.inherited(type) ? viewPath(type) : null;
         const dispatch = new Dispatch(target.position, run, fails, owner);
-        const result = view ? tree.verified(dispatch) : tree.expressions.add(dispatch);
+        const result = tree.expressions.add(dispatch);
         const slot = row.result;
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
     }
@@ -138,13 +139,11 @@ function direct(
     const item = frame.layout.routines.at(target);
     const run = tree.expressions.run(args);
     const suspended = instance.form.waits || instance.form.yields;
-    const contract = callerLoan(program, frame.layout, instance.signature, suspended);
     const invocation = tree.expressions.add(
         new Invoke(
             item,
             run,
             !suspended && frame.layout.selection.failures.body(frame.layout.selection.bodies.instance(target)),
-            contract,
         ),
     );
     const result = row.result;
@@ -250,7 +249,7 @@ function callable(
     if (is<Id<Slot>>(callee) && program.callableOnce(code.body.slot(callee).type)) {
         const binding = frame.name(callee);
         const prepared = tree.place(binding, true, true);
-        return tree.bindings.at(binding).manual ? tree.dereference(prepared) : prepared;
+        return tree.bindings.at(binding).manual ? occupied(tree, prepared, true) : prepared;
     }
     const value = taken(tree, frame, program, callee);
     if (value === null) {

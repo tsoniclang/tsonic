@@ -9,8 +9,9 @@ pub mod slice;
 pub mod number;
 #[path = "numbers/small.rs"]
 mod small;
+#[cfg(test)]
 #[path = "storage/place.rs"]
-pub mod place;
+mod place;
 #[path = "storage/machine.rs"]
 pub mod machine;
 #[path = "storage/space.rs"]
@@ -22,7 +23,7 @@ mod text;
 
 pub use fault::Failure;
 pub use small::{BF16, F16};
-pub use space::{Borrowed, Empty, Fields, Fixed, Space};
+pub use space::{Borrowed, Empty};
 pub use text::{Text, join, template};
 
 #[path = "storage/guard.rs"]
@@ -38,7 +39,6 @@ pub mod words;
 #[path = "text/split.rs"]
 pub mod split;
 pub use position::Position;
-
 
 #[path = "numbers/number_text.rs"]
 pub mod number_text;
@@ -64,7 +64,7 @@ mod block;
 pub use block::Block;
 #[path = "sharing/steps.rs"]
 mod steps;
-pub use steps::{Step, Steps, release_steps, release_steps_with};
+pub use steps::{Step, Steps, Work, release_steps, release_steps_with};
 
 #[path = "storage/unknown.rs"]
 pub mod unknown;

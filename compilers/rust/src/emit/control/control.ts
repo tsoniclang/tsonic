@@ -1,3 +1,4 @@
+import { occupied } from "../slots/space.js";
 import { Access, place } from "../values/place.js";
 import type { Branch } from "@program/reads/chain";
 import type { TypeRow } from "@types/rows/type-rows";
@@ -143,7 +144,7 @@ export function traversal(
     const name = frame.name(row.source);
     let source = tree.read(name);
     if (tree.bindings.at(name).manual) {
-        source = tree.dereference(source);
+        source = occupied(tree, source, false);
     }
     if (!tree.isReference(source)) {
         if (pointer(program, slot.type, slot.content, frame.layout)) {

@@ -40,6 +40,12 @@ const approved = [
         "Claude 585, Ada A-2961, Rust LLD 10 §2.1. Close installed and pinned tasks under the caller convention.",
     ],
     [
+        "runtime/collections/slice.rs",
+        105,
+        "0f87009ca1184588d2b6844210ab396c077929855ce9ceeed1bf87512605209a",
+        "Claude 571, Ada A-2952, Rust LLD 3 §15. Borrow the slice with checked extent and alignment.",
+    ],
+    [
         "runtime/fault.rs",
         169,
         "3a1c86ca5e4561744c8e3eacf8574e81eacf7a455d4860f2ab2e8920eedcea2a",
@@ -48,8 +54,8 @@ const approved = [
     [
         "runtime/lib.rs",
         71,
-        "915b8c131d0847fd6bd801c58d27ff3bf9252960747c52a4add507cbcea88efd",
-        "Claude 528, Ada A-2908, Rust LLD 8. Remove the retired Unicode module.",
+        "213f3aafbb4b31dae48f5aa9ba4452ea70bb990a94a2a0c4a7d8511981ddf815",
+        "Claude 592, Ada A-2962, Rust LLD 3 §15 and 5 §17. Export the typed walk and keep place examples test-only.",
     ],
     [
         "runtime/numbers/number.rs",
@@ -71,15 +77,15 @@ const approved = [
     ],
     [
         "runtime/sharing/block.rs",
-        67,
-        "e3dbbe86de00b9ea46131c9f76c53ce73e70d84d11351507efeb275558f60a8f",
-        "Claude 511, Ada A-2901 and A-2902, Rust LLD 8. Retain the executor during boxed release.",
+        41,
+        "fde4f809ca1e76f283e80cd0de03715b643ecda6064ec28ba5e7ee9198d6d27d",
+        "Claude 592, Ada A-2962, Rust LLD 3 §15 and 5 §17. Keep recursive payloads in owned boxes.",
     ],
     [
         "runtime/sharing/releases.rs",
-        315,
-        "e4b7db7ced88356feb1537c0d23dc12975ca358e65a97c7c9ac4e4946010b2d9",
-        "Claude 550, Ada A-2927, Rust LLD 8. Exercise slot replacement and reverse list release after map removal.",
+        314,
+        "b7213a19c7328a1d273b0e4c426e5ddb5296397ed9e1cb919d654a89a59acdde",
+        "Claude 571, Ada A-2952, Rust LLD 3 §15. Transfer owned values with their end duty and preserve checked access.",
     ],
     [
         "runtime/sharing/scope.rs",
@@ -89,15 +95,15 @@ const approved = [
     ],
     [
         "runtime/sharing/steps.rs",
-        275,
-        "6edfd75c6290ad00c66ac2bc8f619a6a93d6875d2919d85f139cc5aa80197ece",
-        "Claude 511, Ada A-2901 and A-2902, Rust LLD 8. Pass the executor through pending end steps.",
+        137,
+        "b89744548176109430d700d62aacaec647004baac0de7ba66468a5317cc7dcc2",
+        "Claude 592, Ada A-2962, Rust LLD 3 §15 and 5 §17. Use typed work items for iterative release after failure.",
     ],
     [
         "runtime/storage/function.rs",
-        273,
-        "e55eadc0a40885d276f3e3110666b76858fca3fdbe2296f3413b9d03d1312256",
-        "Claude 511, Ada A-2901 and A-2902, Rust LLD 8. Keep the selected environment and its end together.",
+        112,
+        "19e1df2814bd4802594939d7e145d126fcdcec1fec146205f62729c77c6b6ee8",
+        "Claude 592, Ada A-2962, Rust LLD 3 §15 and 5 §17. Own a native callback until invocation or explicit release.",
     ],
     [
         "runtime/storage/guard.rs",
@@ -107,9 +113,21 @@ const approved = [
     ],
     [
         "runtime/storage/machine.rs",
-        94,
-        "972bb423f001a51080d1c84f806370bc1a28f979238efc6dca7870c837fc670c",
-        "Claude 511, Ada A-2901 and A-2902, Rust LLD 8. Rust storage operations for the checked machine.",
+        100,
+        "2934417f1b67a6efb2124264d419dc429febe503c6ecb6ac9dba4f38583697ff",
+        "Claude 592, Ada A-2962, Rust LLD 3 §15 and 5 §17. Isolate the seven storage and cell primitives of part 10 §5.",
+    ],
+    [
+        "runtime/storage/place.rs",
+        34,
+        "7d4012370da671299e15fcdc65f1daf1014812d1aecc4f34afb0f962c4001290",
+        "Claude 592, Ada A-2962, Rust LLD 3 §15 and 5 §17. Check sibling loans and saved indices on real storage.",
+    ],
+    [
+        "runtime/storage/space.rs",
+        98,
+        "102ae7cb68b3a00b4270565a684643057dcdc5b569ea35e5b61bfa01a1703eb1",
+        "Claude 592, Ada A-2962, Rust LLD 3 §15 and 5 §17. Use borrowed slices and the empty array representation.",
     ],
     [
         "runtime/storage/unknown.rs",
@@ -173,10 +191,7 @@ const remaining = [
     ["reader/workspace.rs", 137, "ca644d00c58f95f09c19b049f14412354beea96b796957987e855a0d5944d2c0"],
     ["runtime/async/traversal.rs", 295, "8da833457f122188c44909ba8b60b80c60475e95ee3d088214bc33accfa3e424"],
     ["runtime/collections/list.rs", 211, "811b7f7840280867e804237aa3e506dacbb604262c22bc2625b2af3b6c214c65"],
-    ["runtime/collections/slice.rs", 130, "69118889389c981c6f915e391fc9edfa2d583492a0c9974776727eac8927c3a0"],
     ["runtime/sharing/atomic.rs", 47, "d2793abcb921b2a102536e60be4e95c6babc7a42cb6d1dc1d5a4423256c6e5ec"],
-    ["runtime/storage/place.rs", 67, "9d3f444e11b4cda15c74e163a380509e1593d3803beaf748f3379001dd9d9ff0"],
-    ["runtime/storage/space.rs", 229, "7076c0e95bb5d9eb47ea3305f1c6a4f72b6286c464a5719f3d98ac6f88b033e6"],
     ["runtime/text/needle.rs", 74, "9d162a04dd340aca1a413d75844c76bc25614132b6650de8c0a7b362625f9388"],
     ["runtime/text/position.rs", 194, "be7359c1cbf08b2542d988bba6ab7087d8149a13ba5ff76db3b434dab805b9d3"],
     ["runtime/text/split.rs", 53, "814c195789bae43bf5fa0e70022186d64ebf2a1e1b29bac779bbc83f1ce3e541"],
