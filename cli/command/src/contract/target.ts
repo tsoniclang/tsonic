@@ -2,8 +2,8 @@
 import type { InputBytes } from "@platform/input";
 import { createList, rowAt, rowCount } from "@platform/list";
 import type { ModuleRow } from "@public/program";
-import { type Choice, select, Selection } from "@program/targets/selection/selection";
-import type { Program } from "@program/rows/program";
+import { type Choice, select, Selection } from "@program/targets/control/select";
+import type { Assembly } from "@program/rows/program";
 import { type NativeSlots, programModules } from "@index";
 import { existsSync, readFileSync } from "node:fs";
 import { join as joinPath } from "node:path";
@@ -175,17 +175,17 @@ export class Invented<Backend extends Target> implements Target {
         }
     }
 
-    emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
+    emit(this: mut<Invented<Backend>>, assembly: mut<Assembly>, plan: Plan, output: mut<Output>): void {
         for (const request of plan.imports) {
             if (!request.driver) {
                 continue;
             }
-            const selected = select(program, createList<Choice>());
+            const selected = select(assembly, createList<Choice>());
             if (!is<Selection>(selected)) {
                 output.fail(selected.reason);
                 return;
             }
-            output.text("driver.txt", selected.driver.start === null ? "unused" : "selected");
+            output.text("driver.txt", selected.facts.driver.start === null ? "unused" : "selected");
             break;
         }
         for (const request of this.requests) {
@@ -195,7 +195,7 @@ export class Invented<Backend extends Target> implements Target {
                 return;
             }
         }
-        const rows = programModules(program);
+        const rows = programModules(assembly.program);
         let lines: string[] = [];
         for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
             const row: borrow<ModuleRow> = rowAt(rows, position);

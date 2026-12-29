@@ -52,13 +52,7 @@ import {
     kindVoid,
     kindSlice,
 } from "../../types/domains/domains.js";
-import {
-    mutablePassing,
-    ownedPassing,
-    readPassing,
-    type PassingMode,
-    type TypeId,
-} from "../../types/rows/type-rows.js";
+import { ownedPassing, readPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
@@ -879,13 +873,19 @@ class Expressions {
         this.drain(frame, rows);
     }
 
-    destination(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
+    destination(
+        this: mut<Expressions>,
+        frame: mut<Frame>,
+        rows: TypedRows,
+        id: ExpressionId,
+        mode: PassingMode,
+    ): Taken | null {
         open(frame, rows.expressions.at(id));
         this.prepare(frame, rows, new Segment(id, null), true);
         const result = this.drain(frame, rows);
         if (!frame.stopped()) {
             const kind = pathKind(frame, rows, id);
-            frame.occurrences.endExpression(frame.builder, move(kind), mutablePassing, null);
+            frame.occurrences.endExpression(frame.builder, move(kind), mode, null);
         }
         return result;
     }
@@ -987,9 +987,9 @@ class Expressions {
     }
 }
 
-export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
+export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, mode: PassingMode): Taken | null {
     let work = new Expressions();
-    return work.destination(frame, rows, id);
+    return work.destination(frame, rows, id, mode);
 }
 
 // The read still observes initialization and loan conflicts. It creates no second owner.
