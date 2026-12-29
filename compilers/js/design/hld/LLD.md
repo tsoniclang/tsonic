@@ -141,6 +141,8 @@ Create one emission record with `body.emission()` at entry to writeBody. Move it
 
 Use the shared Signal constants and Signal.outcome(row). Signal.replacing() selects the separate replacement entry. For an event with multiple rows outside a finalizer use the checked context of the root sequence entry. Never synthesize a Context. Return the disposition from perform to the dispatcher so the index or group is recorded only after its operation. The signal dispatcher records the selected row index or actual native group at the operation that consumes a signal. Use writtenSignal for explicit work, nativeSignal for a native transition, impossibleSignal only for Impossible. A null alternative has no obligation. Never discharge an outcome while inspecting, grouping or planning. The node writer accounts for native fallthrough only after emitting the corresponding syntax. A path with remaining work must reach its own operation. The branch, exit, close, failure and replacement handlers remain independent. A direct store or operation records the replacement when it is installed natively. A protected clear records replacement at the installation block even when there is no direct failed signal. A native exception handles failure alone. Never use a successful read of one signal to account for another.
 
+A native case label uses the shared emission operation for that label. Shared covers the key occurrences replaced by Arm.constants and the terminal Test of Choose. A guard still goes through decision. The writer never traverses a comparison it did not write to mark individual signals.
+
 Only reachable events have obligations. At an ordinary await and an asynchronous iteration request the promise continues to settlement under native JavaScript. Account for the close at this suspension as native. At a yield the generator close instead runs the selected close path. When an update can fail, finish both operands before entering the protected arithmetic so an operand exception cannot take the operation’s departure. For Split.begin record an impossible failure at the omitted check.
 
 Use the shared omission test on the clearing call, and execute its source in the JavaScript case gate to check the actual release order. The omitted replacement must leave an outstanding obligation even after reading all signals. An initial scope opening has no acquisition point. Only a later acquisition compares the supplied point with the ordered start.
@@ -248,6 +250,14 @@ The layer order for types, selection, emission, the native tree, printer and pro
 | emit root | frame, values, adapters, statements, cleanup, suspension |
 
 The printer sees the JS tree, native bindings and marks. It has no access to selected bodies. See the [field choices](answers.md) and [worked emissions](readings.md).
+
+## Testing the writer through selected inputs
+
+Use the source reader for the nine single-operation programs. Each declares a direct export named run. In test/programs/applications/operations.ts read the checked return from the selected body. Confirm its operator or access before emitting. Supply real arrays for the exclusive index and inclusive slice, then compare both the last good and first bad index. Keep the wrapping edge cases, an explicit transfer and an ordinary copy. No test builds a slot, a place table or an operation list.
+
+In test/support/numbers.ts keep the exhaustive numeric tests independent of range analysis. Use a fresh Frame with Homes, native limits and emission state from the selected empty sample in the test module. Supply NumericOperation or NumericConversion directly to the expression writer with the chosen fault site or proof of safety. Each sample produces one routine in the same module. These unit calls exercise single expressions. Every full body still passes the ordinary emission check.
+
+Use selection.facts.entries and itemSite in the copy diagnostic client. Compare the site with the selected instance’s own origin. Use the instruction writer for the machine fixture and shared samePoint for Ticket. Check Ticket once per normal and failed end. Exercise the shared clearing-call omission through the same compiler client, with its own checked body.
 
 ## Ticket test application
 
