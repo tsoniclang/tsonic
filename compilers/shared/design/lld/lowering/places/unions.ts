@@ -17,7 +17,9 @@ export function converts(frame: Frame, from: TypeId, to: TypeId): boolean {
 
 /** [lld]
  * Give the conversion a separate phase from its operand and retain the
- * selected delivery. A conversion must not manufacture a second read.
+ * selected delivery. The operation that widens returns its result slot
+ * and its Convert point together. Use that same point for the child of
+ * a branch cast. A conversion must not manufacture a second read.
  */
 export function widen(
     frame: mut<Frame>,

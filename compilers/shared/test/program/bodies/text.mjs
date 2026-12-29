@@ -48,7 +48,7 @@ const schema = {
     Split: { source: "Use", at: "Use", left: "BindingRef", right: "BindingRef", begin: "Point", end: "Point" },
     Branch: { test: "Use", yes: "StatementRef", no: "StatementRef" },
     Choose: { subject: "Use", arms: "Arm", miss: "StatementRef" },
-    Arm: { keys: "Use", guard: "Use", body: "StatementRef" },
+    Arm: { keys: "Use", guard: "Use", body: "StatementRef", labelPoints: "Point" },
     Loop: {
         initial: "StatementRef",
         test: "Use",

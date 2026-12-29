@@ -74,11 +74,11 @@ test("quotation relocation and operandless array fill survive both passes", () =
     assert.equal(client.forms(), true);
 });
 
-test("switch constants follow surviving equalities and disappear on an effect-only prefix", () => {
+test("switch constants follow surviving equalities and disappear when a decided predicate still runs", () => {
     assert.equal(client.labelConstants(false), true);
     assert.equal(client.labelConstants(true), true);
 });
-test("switch labels preserve the reached effects, decision owner, shared miss and group-local false", () => {
+test("switch labels preserve the reached effects, decision owner, shared miss and group-local proof literal", () => {
     for (const guard of [true, false]) {
         for (const effect of [true, false]) {
             for (const answer of [true, false]) {
