@@ -136,7 +136,7 @@ export function invocation(project, call) {
     const run = "crate::" + entry.symbol + "(" + inputs.join(", ") + ")";
     const result = entry.fails ? run : "Ok(" + run + ")";
     const task = entry.fails ? run + "?" : run;
-    const handle = entry.task ? "unsafe { " + task + ".transfer() }" : task;
+    const handle = entry.task ? task + ".transfer()" : task;
     const waits = entry.task || entry.waits;
     const action = waits
         ? "use tsonic_runtime::task::Delivery::*; match " +

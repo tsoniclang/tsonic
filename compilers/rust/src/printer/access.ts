@@ -36,7 +36,7 @@ function fixedElement(tree: Tree, run: Run<Expression>, i: uint32): Element | nu
     if (!is<Element>(item) || item.premise !== null || !is<Literal>(tree.expressions.at(item.index))) {
         return null;
     }
-    if (!item.fixed && tree.joint.lookup(tree.expressions.item(run, i).position, 0) === null) {
+    if (tree.joint.lookup(tree.expressions.item(run, i).position, 0) === null) {
         return null;
     }
     return item;
@@ -87,7 +87,15 @@ export function groupElements(out: mut<Writer>, tree: Tree, run: Run<Expression>
         if (root === null) {
             continue;
         }
+        const grant = tree.joint.lookup(tree.expressions.item(run, i).position, 0);
+        if (grant === null) {
+            continue;
+        }
         for (let j = i + 1; j < run.count; j += 1) {
+            const sibling = tree.joint.lookup(tree.expressions.item(run, j).position, 0);
+            if (sibling === null || sibling !== grant) {
+                continue;
+            }
             const next = fixedRoot(tree, run, j);
             if (next === null || !next.same(root)) {
                 continue;

@@ -306,6 +306,7 @@ export type Expression =
     | Fallible
     | IfValue
     | TailValue
+    | Absurd
     | Excluded
     | Truth
     | Instruction
@@ -695,6 +696,13 @@ export class Separated implements ImplicitlyCopyable {
 }
 
 export class Excluded implements ImplicitlyCopyable {}
+
+export class Absurd implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    constructor(value: Id<Expression>) {
+        this.value = value;
+    }
+}
 
 export class Truth implements ImplicitlyCopyable {
     readonly value: boolean;

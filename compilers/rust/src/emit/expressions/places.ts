@@ -8,6 +8,8 @@ import type { Suspension } from "@program/targets/control/events";
 import { MoveValue } from "@program/targets/control/events";
 import { Payload, Method, Extract } from "../../tree/expression.js";
 import { ConstructorBody } from "@program/targets/control/bodies";
+import { absence } from "../../layout/union.js";
+import { kindArray } from "@types/domains/domains";
 import { pointer } from "../../layout/loan.js";
 import type { Source } from "../frame/source.js";
 import { is, Error, type uint32 } from "@platform/core";
@@ -22,7 +24,8 @@ import {
     Lend,
     CopyValue,
 } from "@program/targets/control/events";
-import { Address, Cloned, Element, Field, Global, Load } from "../../tree/expression.js";
+import { identity } from "../../layout/class.js";
+import { Address, ObjectValue, Cloned, Element, Field, Global, Load } from "../../tree/expression.js";
 import { Hold } from "../../tree/statement.js";
 import { fieldPath } from "../../layout/packed.js";
 import { Forms } from "../types/typing.js";
@@ -59,8 +62,9 @@ export function selectPlace(
     if (
         is<BindingRef>(root) &&
         rowCount(place.path) > 0 &&
-        (page.body.binding(root).storage.partial ||
-            (is<ConstructorBody>(form) && form.receiver.position === root.position))
+        (is<ConstructorBody>(form) && form.receiver.position === root.position
+            ? !frame.assembled
+            : page.body.binding(root).storage.partial)
     ) {
         const head = rowAt(place.path, 0);
         if (is<FieldPath>(head)) {
@@ -81,10 +85,14 @@ export function selectPlace(
             if (index === null) {
                 throw new Error("Missing Rust array selector");
             }
-            result = frame.expression(new Element(result, index, write, null, part.bound !== null));
+            const fixed = page.program.types.kind(type).same(kindArray);
+            result = frame.expression(new Element(result, index, write, null, fixed));
         } else if (is<Deref>(part)) {
             result = frame.expression(new Load(result, true));
         } else {
+            if (write && is<ArmPath>(part) && absence(page.program, part.type)) {
+                return result;
+            }
             const owner = new ArmSource(type, result, false, write);
             const arm = is<ArmPath>(part)
                 ? selectArm(frame.tree, forms, owner, part.type)
@@ -132,8 +140,18 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
     if (place !== null && (is<SelectOnly>(use.access) || use.mode.mutable())) {
         const root = place.root;
         if (is<BindingRef>(root)) {
-            const name = frame.name(root);
-            frame.tree.markWrite(name);
+            const form = page.body.form;
+            const split = !frame.assembled && is<ConstructorBody>(form) && form.receiver.position === root.position;
+            if (!split) {
+                const name = frame.name(root);
+                frame.tree.markWrite(name);
+            } else if (is<Lend>(use.access) && rowCount(place.path) !== 0) {
+                const head = rowAt(place.path, 0);
+                if (is<FieldPath>(head)) {
+                    const part = frame.part(root, head.index);
+                    frame.tree.markWrite(part);
+                }
+            }
             if (rowCount(place.path) !== 0 && is<Read | Projection<Use>>(kind)) {
                 const base = frame.local(root);
                 selectedPlace = selectPlace(frame, page, place, base, true);
@@ -167,6 +185,13 @@ export function observe(frame: mut<Frame>, page: Source, use: Use, value: Expres
             } else if (!signature.content.owned()) {
                 return selectedPlace;
             }
+        }
+        // A reference-class literal must have a distinct address even when
+        // Rust could promote its constant fields into a single static.
+        if (is<ObjectValue>(frame.tree.expressions.at(selectedPlace)) && identity(page.program, expression.type)) {
+            const home = frame.fresh();
+            frame.statement(new Hold(home, selectedPlace));
+            selectedPlace = frame.tree.read(home);
         }
         return frame.expression(new Address(selectedPlace, use.mode.mutable(), true));
     }

@@ -68,7 +68,7 @@ import { type ExpressionId } from "../frame/frame.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
 import { placeText } from "../frame/link.js";
 import { writeUse, writeExpression, operand } from "../expressions/expression.js";
-import { completeReceiver } from "../expressions/construction.js";
+import { assembleReceiver } from "../expressions/construction.js";
 import { arithmetic, checked } from "../values/number.js";
 import { finishScope } from "../cleanup/entries.js";
 import { suspend, terminalAwait } from "../suspension/resume.js";
@@ -215,7 +215,11 @@ function writeDeclare(frame: mut<Frame>, page: Source, id: StatementRef, node: D
             }
         }
     }
-    const value = initial === null ? null : writeUse(frame, page, initial);
+    const given = initial === null ? null : writeUse(frame, page, initial);
+    const value =
+        given === null || initial === null
+            ? null
+            : deliverUnion(frame, page, initial, given, page.body.binding(node.binding).type);
     const name = frame.name(node.binding);
     if (frame.tree.bindings.at(name).manual) {
         const parameter = new Parameter(name, frame.type(page, node.binding));
@@ -374,8 +378,14 @@ function writeSplit(frame: mut<Frame>, page: Source, id: StatementRef, node: Spl
 
 function writeBranch(frame: mut<Frame>, page: Source, id: StatementRef, node: Branch<Use>): void {
     const test = operand(frame, page, node.test);
+    const incoming = frame.assembled;
     const yes = block(frame, page, node.yes);
+    const afterYes = frame.assembled;
+    frame.assembled = incoming;
     const no = block(frame, page, node.no);
+    if (node.no !== null && !completes(frame, page, node.no)) {
+        frame.assembled = afterYes;
+    }
     frame.statement(new If(test, yes, no));
 }
 
@@ -701,11 +711,7 @@ function writeReturnValue(frame: mut<Frame>, page: Source, id: StatementRef, nod
     const input: borrow<Use | null> = node.value;
     const form = page.body.form;
     const value =
-        input !== null
-            ? operand(frame, page, input)
-            : is<ConstructorBody>(form)
-              ? completeReceiver(frame, page, form.receiver)
-              : null;
+        input !== null ? operand(frame, page, input) : is<ConstructorBody>(form) ? frame.local(form.receiver) : null;
     if (input !== null && value !== null) {
         const output = page.body.signature.result.type;
         const target = is<Task>(form) ? page.program.types.argument(output, 0) : output;
@@ -732,7 +738,7 @@ function writeContinueLoop(frame: mut<Frame>, page: Source, id: StatementRef, no
 
 function writeCloseBody(frame: mut<Frame>, page: Source, id: StatementRef, node: CloseBody): void {
     const form = page.body.form;
-    const value = is<ConstructorBody>(form) ? completeReceiver(frame, page, form.receiver) : null;
+    const value = is<ConstructorBody>(form) ? frame.local(form.receiver) : null;
     leave(frame, page, id, value);
 }
 
@@ -768,6 +774,9 @@ function point(frame: mut<Frame>, page: Source, at: Point): void {
         return;
     }
     const answers = outcomesAt(event, frame.context);
+    if (answers.completesReceiver) {
+        assembleReceiver(frame, page);
+    }
     const outcome: borrow<Outcome | null> = answers.completed;
     const left: borrow<Outcome | null> = answers.left;
     if (is<Path>(outcome)) {
@@ -882,7 +891,7 @@ function protectedBody(frame: mut<Frame>, page: Source, node: Protected): void {
         return;
     }
     const error = handler.error;
-    const name = error === null ? frame.handler(handler.body.position) : frame.name(error);
+    const name = frame.handler(handler.body.position, error);
     const type = error === null ? new Type("tsonic_runtime::Failure", null, null, null) : frame.type(page, error);
     frame.statement(new Local(new Parameter(name, type)));
     const body = block(frame, page, node.body);

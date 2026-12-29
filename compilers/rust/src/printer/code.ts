@@ -1,4 +1,4 @@
-import { Excluded, Truth, TailValue, IfValue, Fallible } from "../tree/expression.js";
+import { Absurd, Excluded, Truth, TailValue, IfValue, Fallible } from "../tree/expression.js";
 import { block, sequence } from "./statement.js";
 import type { ArrowForm } from "../tree/type.js";
 import { Instruction } from "../tree/expression.js";
@@ -74,6 +74,11 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
 }
 export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
+    if (is<Absurd>(row)) {
+        out.text("match ");
+        expression(out, tree, row.value);
+        return out.text(" {}");
+    }
     if (is<Excluded>(row)) {
         out.text("unreachable!()");
         return;

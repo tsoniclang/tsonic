@@ -19,7 +19,7 @@ import { is, Error, type uint32 } from "@platform/core";
 import { type InstanceKey, type ExternalKey, type ClosureKey } from "@core/storage/key";
 import { MachineTarget } from "@core/operations/machine";
 import { Callable, DispatchSlot, Task } from "@program/targets/control/bodies";
-import { Lend, Immediate, MoveValue, CopyValue } from "@program/targets/control/events";
+import { Lend, Immediate, MoveValue, CopyValue, Simultaneous, type Activation } from "@program/targets/control/events";
 import { Invoke, Indirect, Dispatch, Builtin, Address, Launch, Truth } from "../../tree/expression.js";
 import { arrowPath, externalName } from "../../selection/names.js";
 import { concat } from "../../platform/format.js";
@@ -121,6 +121,11 @@ export function handoff(
             } else {
                 values.replace(i, delivered);
             }
+        }
+        const activation: borrow<Activation | null> = use.activation;
+        if (is<Simultaneous>(activation)) {
+            const grant = rowAt(activation.children, 0);
+            frame.tree.joint.insert(values.at(i).position, 0, grant.position);
         }
     }
     proceed(frame, page, call.handoff);

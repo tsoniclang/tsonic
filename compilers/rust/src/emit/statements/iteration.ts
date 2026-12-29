@@ -1,4 +1,5 @@
 import { proceed } from "../statements/exits.js";
+import { kindArray } from "@types/domains/domains";
 import { NextItem } from "../../tree/statement.js";
 import { Point } from "@core/bodies/structure";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -97,6 +98,7 @@ export function request(
         !is<MoveValue>(access) &&
         (is<CopyValue>(access) || !pointer(page.program, binding.type, binding.mode, page.layout));
     let iter = source;
+    const collectionType = page.body.expression(loop.source.expression).type;
     if (scalar) {
         iter = frame.expression(new Method(source, "chars"));
     } else if (!changing && index !== null) {
@@ -107,6 +109,11 @@ export function request(
               : "iter";
         const collection = frame.expression(new Method(source, method));
         iter = frame.expression(new Method(collection, "enumerate"));
+    } else if (!changing && !is<MoveValue>(access) && page.program.types.kind(collectionType).same(kindArray)) {
+        const size = page.program.types.size(page.program.types.extent(collectionType));
+        if (size !== null && size === 0) {
+            iter = frame.expression(new Method(source, binding.mode.mutable() ? "as_mut_array" : "as_array"));
+        }
     }
     return new NativeLoop(iter, target, index === null ? null : frame.name(index), copy, changing);
 }

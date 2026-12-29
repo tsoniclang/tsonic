@@ -1,7 +1,8 @@
 import { opShiftRightUnsigned } from "@syntax/tokens/operators";
 import { logicalRight } from "../values/number.js";
 import { proceed } from "../statements/exits.js";
-import { Excluded, Method } from "../../tree/expression.js";
+import { relationEqual } from "@types/domains/operators";
+import { Absurd, Excluded, Method } from "../../tree/expression.js";
 import { Host } from "@program/targets/control/bodies";
 import type { Departure } from "@program/targets/control/events";
 import type { Source } from "../frame/source.js";
@@ -241,7 +242,7 @@ function writeProjection(
         const base: borrow<ExpressionKind<Use, Invocation, Suspension>> = page.body.expression(
             node.base.expression,
         ).kind;
-        if (is<ConstructorBody>(form) && is<Read>(base)) {
+        if (!frame.assembled && is<ConstructorBody>(form) && is<Read>(base)) {
             const root = base.root;
             if (is<BindingRef>(root) && root.position === form.receiver.position) {
                 const field = frame.part(root, part.position);
@@ -334,6 +335,14 @@ function comparisonOperand(frame: mut<Frame>, page: Source, use: Use): Expressio
 }
 
 function writeCompare(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Compare<Use>): ExpressionId | null {
+    if (identity(page.program, page.body.expression(node.left.expression).type)) {
+        let args = new IdList<Expression>();
+        args.append(operand(frame, page, node.left));
+        args.append(operand(frame, page, node.right));
+        const inputs = frame.tree.expressions.run(args);
+        const equal = frame.expression(new Builtin("core::ptr::eq", inputs, false));
+        return node.relation.same(relationEqual) ? equal : frame.expression(new Negated(equal));
+    }
     const left = comparisonOperand(frame, page, node.left);
     const right = comparisonOperand(frame, page, node.right);
     return frame.expression(new Binary(left, relation(node.relation), right));
@@ -493,7 +502,13 @@ function writeCall(
     node: Call<Use, Invocation>,
 ): ExpressionId | null {
     const value = rawCall(frame, page, node);
-    return value === null ? null : checkedValue(frame, page, id, value);
+    if (value === null) {
+        return null;
+    }
+    const checked = checkedValue(frame, page, id, value);
+    return page.program.types.kind(page.body.expression(id).type).same(kindNever)
+        ? frame.expression(new Absurd(checked))
+        : checked;
 }
 
 function writeStart(frame: mut<Frame>, page: Source, id: ExpressionRef, node: Start<Use>): ExpressionId | null {

@@ -290,11 +290,12 @@ export function printModule(tree: Tree, publicTypes: Tree | null, path: string, 
         } else if (is<Arrow>(item)) {
             arrowType(out, tree, item);
         } else if (is<Enumeration | LoanEnum>(item)) {
+            const path = concat("crate::", concat(prefix, is<Enumeration>(item) ? item.name : item.name));
+            if (!tree.usage.names(path)) {
+                continue;
+            }
             enumeration(out, tree, item);
-            const owner = published(
-                root,
-                concat("crate::", concat(prefix, is<Enumeration>(item) ? item.name : item.name)),
-            );
+            const owner = published(root, path);
             const arms = is<Enumeration>(item) ? item.arms : item.arms;
             for (let j: uint32 = 0; j < arms.count; j += 1) {
                 const arm = tree.variants.at(tree.variants.item(arms, j));

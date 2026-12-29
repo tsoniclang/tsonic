@@ -45,6 +45,7 @@ export class Frame {
     readonly owner: uint32;
     readonly storage: List<Home>;
     context: uint32;
+    assembled: boolean;
     private blocks: Uint32Vector;
     private pending: IdList<Statement>;
     private direct: PairIndex;
@@ -111,6 +112,7 @@ export class Frame {
         this.storage = move(storage);
 
         this.context = 0;
+        this.assembled = false;
         this.blocks = new Uint32Vector(0xffff_ffff);
         this.pending = new IdList<Statement>();
         this.direct = new PairIndex();
@@ -199,19 +201,19 @@ export class Frame {
         if (found !== null) {
             return new Id<Binding>(found);
         }
-        const key = this.fresh();
+        const key = this.tree.bindings.add(new Binding(null, "part", false, null));
         this.parts.insert(id.position, index, key.position);
         return key;
     }
     fresh(this: mut<Frame>): Id<Binding> {
         return this.tree.bindings.add(new Binding(null, null, false, null));
     }
-    handler(this: mut<Frame>, index: uint32): Id<Binding> {
+    handler(this: mut<Frame>, index: uint32, error: BindingRef | null): Id<Binding> {
         const found = this.handlers.lookup(index, 0);
         if (found !== null) {
             return new Id<Binding>(found);
         }
-        const key = this.fresh();
+        const key = error === null ? this.fresh() : this.name(error);
         this.handlers.insert(index, 0, key.position);
         return key;
     }

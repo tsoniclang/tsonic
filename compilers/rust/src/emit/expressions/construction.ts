@@ -1,13 +1,14 @@
 import { deliverUnion } from "../values/union.js";
 import { proceed } from "../statements/exits.js";
 import type { Source } from "../frame/source.js";
-import { Error } from "@platform/core";
+import { ConstructorBody } from "@program/targets/control/bodies";
+import { Error, is } from "@platform/core";
 import { array } from "../values/array.js";
 import { IdList } from "@base/identity/list";
 import { type uint32 } from "@platform/core";
 import { kindArray, kindList } from "@types/domains/domains";
 import { Initializer as Named, ObjectValue, Vector, type Expression } from "../../tree/expression.js";
-import { Declare, Hold, Grow, PushItem } from "../../tree/statement.js";
+import { Assign, Declare, Hold, Grow, PushItem } from "../../tree/statement.js";
 import { Parameter } from "../../tree/type.js";
 import { Forms, contentType } from "../types/typing.js";
 import { fieldPath } from "../../layout/packed.js";
@@ -52,6 +53,19 @@ export function completeReceiver(frame: mut<Frame>, page: Source, receiver: Bind
     const values = frame.tree.initializers.run(initializers);
     return frame.expression(new ObjectValue(page.layout.structs.path(type), values, identity(page.program, type)));
 }
+export function assembleReceiver(frame: mut<Frame>, page: Source): void {
+    const form = page.body.form;
+    if (!is<ConstructorBody>(form)) {
+        throw new Error("Receiver completion outside a constructor");
+    }
+    if (!frame.assembled) {
+        const target = frame.name(form.receiver);
+        const value = completeReceiver(frame, page, form.receiver);
+        frame.statement(new Assign(target, value));
+        frame.assembled = true;
+    }
+}
+
 export function installField(
     frame: mut<Frame>,
     page: Source,
@@ -99,6 +113,9 @@ export function installGroup(frame: mut<Frame>, group: FieldGroup<Use>, value: E
 }
 
 export function declareReceiver(frame: mut<Frame>, page: Source, receiver: BindingRef): void {
+    const name = frame.name(receiver);
+    const whole = frame.type(page, receiver);
+    frame.statement(new Declare(new Parameter(name, whole)));
     const owner = page.body.binding(receiver).type;
     const fields = page.program.fieldsOf(owner);
     if (fields === null) {

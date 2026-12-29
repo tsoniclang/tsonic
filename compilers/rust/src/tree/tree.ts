@@ -194,6 +194,14 @@ export class Tree {
     // Destinations printed without going through a place expression.
     private destinationsOf(this: mut<Tree>, row: Statement, loop: boolean): void {
         if (is<Store>(row)) {
+            const place = this.expressions.at(row.place);
+            if (is<Variable>(place)) {
+                const name = place.name;
+                const wanted = this.bindings.at(name).wanted;
+                if (wanted !== null && wanted === "part") {
+                    this.writeBinding(name, loop);
+                }
+            }
             this.remember(row);
         } else if (is<Handled>(row)) {
             this.assigned(row.error, loop);
@@ -380,7 +388,7 @@ export class Tree {
             }
         }
         if (is<Request>(statement)) {
-            this.assigned(statement.source, true);
+            this.markWrite(statement.source);
         }
         if (is<CatchError>(statement)) {
             this.labels.insert(0, statement.target.position, 1);

@@ -2,7 +2,7 @@ import type { Source } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
 import { Error } from "@platform/core";
 import { kindSlice } from "@types/domains/domains";
-import { Address, Builtin, type Expression, Load } from "../../tree/expression.js";
+import { Address, Builtin, type Expression } from "../../tree/expression.js";
 import { readPath } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 
@@ -19,8 +19,7 @@ export function view(frame: mut<Frame>, page: Source, row: Cast<Use>, value: Exp
     const delivery = page.program.delivery(key);
     const slice = page.program.types.kind(delivery.concrete).same(kindSlice);
     if (!row.value.mode.owned() && !page.layout.sliced(delivery.seen)) {
-        const object = frame.expression(new Load(value, false));
-        return frame.expression(new Address(object, false, false));
+        return frame.tree.isReference(value) ? value : frame.expression(new Address(value, false, true));
     }
     const path = row.value.mode.owned() ? "Box::new" : concat(readPath(delivery.seen), slice ? "::Slice" : "::Object");
     let values = new IdList<Expression>();

@@ -1,4 +1,3 @@
-import { concat } from "../platform/format.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { typeSpelling } from "./names.js";
 import { endCall, endTail, releaseHeader } from "./release/header.js";
@@ -10,9 +9,6 @@ import type { Writer } from "./writer.js";
 
 export function enumeration(out: mut<Writer>, tree: Tree, row: Enumeration | LoanEnum): void {
     const name = is<LoanEnum>(row) ? row.name : row.name;
-    if (!tree.usage.names(concat("crate::tsonic_types::", name))) {
-        return;
-    }
     if (is<LoanEnum>(row)) {
         out.text("#[allow(dead_code)]");
         out.line();

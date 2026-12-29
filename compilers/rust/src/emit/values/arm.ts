@@ -71,7 +71,7 @@ export function common(tree: mut<Tree>, forms: Forms, owner: ArmSource, step: Sh
         if (at === null) {
             return null;
         }
-        const value = selectArm(tree, forms, owner, field.type);
+        const value = type.same(field.type) ? owner.value : selectArm(tree, forms, owner, field.type);
         if (value === null) {
             return null;
         }
@@ -82,7 +82,10 @@ export function common(tree: mut<Tree>, forms: Forms, owner: ArmSource, step: Sh
     for (let i: uint32 = 0; i < rowCount(step.members); i += 1) {
         const field = rowAt(step.members, i);
         const at = field.field;
-        if (at === null || forms.program.fieldsOf(field.type) === null) {
+        if (at === null) {
+            continue;
+        }
+        if (forms.program.fieldsOf(field.type) === null) {
             return null;
         }
         const tag = new VariantPath(armPath(tree, forms, type, field.type, owner.loan), optional);
@@ -98,7 +101,7 @@ export function common(tree: mut<Tree>, forms: Forms, owner: ArmSource, step: Sh
     }
     const run = tree.projections.run(fields);
     return tree.expressions.add(
-        new Common(owner.value, run, owner.write, rowCount(step.members) === forms.program.types.memberCount(type)),
+        new Common(owner.value, run, owner.write, run.count === forms.program.types.memberCount(type)),
     );
 }
 

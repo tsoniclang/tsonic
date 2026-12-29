@@ -51,7 +51,7 @@ import {
     Hold,
 } from "../../tree/statement.js";
 import { Arrive, NoWork } from "@program/targets/control/cleanup";
-import { completeReceiver } from "../expressions/construction.js";
+import { assembleReceiver } from "../expressions/construction.js";
 import { enterCleanup } from "../cleanup/entries.js";
 
 import type { mut } from "@platform/core";
@@ -97,7 +97,7 @@ export function depart(
     let saved = result;
     const form = page.body.form;
     if (saved === null && is<ConstructorBody>(form) && is<ReturnResult>(exit.pending.reason)) {
-        saved = completeReceiver(frame, page, form.receiver);
+        saved = frame.local(form.receiver);
     }
     const direct = directFinish(page, exit);
     if (!direct && payload !== null && saved !== null && !is<Raise>(exit.pending.reason)) {
@@ -119,7 +119,7 @@ export function arrive(
     const reason = pending.reason;
     if (is<CatchAt>(arrival)) {
         const error = arrival.error;
-        const target = error === null ? frame.handler(arrival.handler.position) : frame.name(error);
+        const target = frame.handler(arrival.handler.position, error);
         frame.statement(new CatchError(target));
         return;
     }
@@ -353,7 +353,11 @@ export function proceed(frame: mut<Frame>, page: Source, at: Point): void {
     if (!event.reachable) {
         return;
     }
-    const outcome: borrow<Outcome | null> = outcomesAt(event, frame.context).completed;
+    const answers = outcomesAt(event, frame.context);
+    if (answers.completesReceiver) {
+        assembleReceiver(frame, page);
+    }
+    const outcome: borrow<Outcome | null> = answers.completed;
     if (is<Path>(outcome)) {
         depart(frame, page, outcome.transfer, null, null);
     }
