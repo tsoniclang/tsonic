@@ -58,7 +58,7 @@ import { opAdd } from "../../src/syntax/tokens/operators.js";
 import { modeWrapping, NumericOperation } from "../../src/types/domains/operators.js";
 import { type Operand, Place, type PlaceId, type Taken, TargetStep } from "../../src/core/storage/place.js";
 import { SlotName, type SlotId } from "../../src/core/storage/slot.js";
-import { Copy, Borrow, Write } from "../../src/core/operations/transfer.js";
+import { Copy, Borrow, Move, Write } from "../../src/core/operations/transfer.js";
 import { Run, type VerifiedPool } from "../../src/core/storage/run.js";
 import { move, type uint32, type mut } from "../../src/platform/core.js";
 import { appendRow, createList } from "../../src/platform/list.js";
@@ -209,10 +209,15 @@ export function copied(fault: uint32): boolean {
     let ops = new IdList<OperationRow>();
     const a = builder.expression(site, type);
     const ac = builder.temporary(type, scope);
-    if (fault < 4) {
-        const ap = builder.place(fault === 3 ? right : left);
-        const ao = builder.point(new Observe());
-        builder.append(ops, site, new Copy(ac, ap), ao);
+    if (fault < 4 || fault >= 6) {
+        const ap = builder.place(fault === 3 || fault === 7 ? right : left);
+        if (fault >= 6) {
+            const take = builder.point(new Acquire());
+            builder.append(ops, site, new Move(ac, ap), take);
+        } else {
+            const ao = builder.point(new Observe());
+            builder.append(ops, site, new Copy(ac, ap), ao);
+        }
         const ar = builder.binding(left);
         builder.endExpression(a, new Read(ar));
     } else {
