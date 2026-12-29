@@ -192,7 +192,8 @@ export class Walk implements ImplicitlyCopyable {
         const next = frame.builder.loan(row.type, bound.lent ? readPassing : ownedPassing, scope);
         frame.beginExpression();
         const delivered = called(frame, rows, cursor, bound.next);
-        install(frame, site, next, delivered);
+        const destination = frame.builder.place(next);
+        frame.emitAt(site, new Write(destination, delivered, null), this.request);
         frame.endExpression(site);
         const result = through(frame, next);
         const logical = frame.targets.primitive(kindBoolean);
