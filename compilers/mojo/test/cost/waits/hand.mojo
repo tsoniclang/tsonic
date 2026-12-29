@@ -1,8 +1,5 @@
 # The same as somebody would write it in Mojo: a struct with the state of the sequence, and one block for each task.
 from std.memory import OwnedPointer
-from tsonic_runtime.fault import Failure
-from tsonic_runtime.loop import Loop
-from clock_turn import tick
 
 
 struct Numbers(Movable):
@@ -75,53 +72,49 @@ def consume(var rows: Numbers) -> Int64:
         total += Int64(item.value())
 
 
-def asyncReady(mut loop: Loop, count: Int32) -> Int64:
+def asyncReady(count: Int32) -> Int64:
     return consume(Numbers(count))
 
 
-struct Periodic:
-    var end: Int32
-    var position: Int32
+struct Periodic(Movable):
+    """Pause in the producer before filtering, or in the body after filtering."""
 
-    def __init__(out self, end: Int32):
-        self.end = end
-        self.position = 0
+    var rows: Numbers
+    var producer: Bool
+    var pending: Optional[Int32]
+    var total: Int64
+
+    def __init__(out self, count: Int32, producer: Bool):
+        self.rows = Numbers(count)
+        self.producer = producer
+        self.pending = None
+        self.total = 0
 
     @no_inline
-    def next(mut self, mut loop: Loop) raises Failure -> Optional[Int32]:
-        while self.position < self.end:
-            var value = self.position
-            self.position += 1
+    def advance(mut self) -> Bool:
+        if self.pending:
+            var resumed = self.pending.take()
+            if resumed % 3 != 0:
+                self.total += Int64(resumed)
+        while self.rows.i < self.rows.count:
+            var value: Int32
+            if self.producer:
+                value = self.rows.i
+                self.rows.i += 1
+            else:
+                var item = self.rows.next()
+                if item is None:
+                    return False
+                value = item.value()
             if value & 1023 == 0:
-                var work = tick(loop)
-                _ = loop.finish(work^, "periodic")
+                self.pending = value
+                return True
             if value % 3 != 0:
-                return value
-        return None
+                self.total += Int64(value)
+        return False
 
-
-def asyncWaiting(mut loop: Loop, count: Int32) raises Failure -> Int64:
-    var rows = Periodic(count)
-    var total: Int64 = 0
-    while True:
-        var item = rows.next(loop)
-        if item is None:
-            return total
-        total += Int64(item.value())
-
-
-def bodyWaiting(mut loop: Loop, count: Int32) raises Failure -> Int64:
-    var rows = Numbers(count)
-    var total: Int64 = 0
-    while True:
-        var item = rows.next()
-        if item is None:
-            return total
-        var value = item.value()
-        if value & 1023 == 0:
-            var work = tick(loop)
-            _ = loop.finish(work^, "body")
-        total += Int64(value)
+    def result(self) -> Int64:
+        return self.total
 
 
 struct Through:

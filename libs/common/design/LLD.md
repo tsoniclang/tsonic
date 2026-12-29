@@ -1715,7 +1715,8 @@ and count that as a failure. No test assumes a scheduler delay.
 The mapped program uses an unimplemented address declaration in
 `values/address/js.ts` where there is no raw address provider. The package diagnostic takes precedence over that declaration. In `refusals/group.ts`, passing the group to a helper is
 ORIGIN02. In `refusals/job.ts` start the worker in the scope body after
-a helper builds and another returns the job. The group stays local.
+a helper builds and another returns the job. Both signatures preserve
+the job's `Send` guarantee. The group stays local.
 
 ## Public value, ownership and service libraries
 

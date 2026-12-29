@@ -589,6 +589,21 @@ export class SourceSite implements ImplicitlyCopyable {
     }
 }
 
+// Why a target cannot emit a program that the frontend accepted. The site is null if the options are the cause.
+export class Refusal implements ImplicitlyCopyable {
+    readonly code: string;
+    readonly message: string;
+    readonly site: SourceSite | null;
+    related: SourceSite | null;
+
+    constructor(code: string, message: string, site: SourceSite | null) {
+        this.code = code;
+        this.message = message;
+        this.site = site;
+        this.related = null;
+    }
+}
+
 export function siteOf(program: Program, origin: Origin): SourceSite {
     const site = program.site(origin);
     const module = program.rows.modules.at(site.module);

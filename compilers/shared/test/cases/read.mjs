@@ -218,7 +218,18 @@ function checkCase(name, content, program) {
             complain(name, "calls must be a nonempty list");
         }
     }
-    for (const { call, evaluation } of content.calls ?? []) {
+    for (const { call, evaluation, js } of content.calls ?? []) {
+        if (js !== undefined) {
+            if (
+                !content.refuseStart ||
+                js === null ||
+                typeof js !== "object" ||
+                Object.keys(js).length !== 1 ||
+                !(Object.hasOwn(js, "gives") || typeof js.throws === "string")
+            ) {
+                complain(name, "js needs one result of a refused start");
+            }
+        }
         if (Array.isArray(content.accepted) && !content.accepted.includes(call)) {
             complain(name, "calls " + call + ", which is not in `accepted`");
         }

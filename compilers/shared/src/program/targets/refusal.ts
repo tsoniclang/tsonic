@@ -1,22 +1,6 @@
-import type { ImplicitlyCopyable } from "../../platform/core.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
-import type { SourceSite } from "../rows/program.js";
-export { SourceSite, siteOf } from "../rows/program.js";
-
-// Why a target cannot emit a program that the frontend accepted. The site is null if the options are the cause.
-export class Refusal implements ImplicitlyCopyable {
-    readonly code: string;
-    readonly message: string;
-    readonly site: SourceSite | null;
-    related: SourceSite | null;
-
-    constructor(code: string, message: string, site: SourceSite | null) {
-        this.code = code;
-        this.message = message;
-        this.site = site;
-        this.related = null;
-    }
-}
+import { Refusal, type SourceSite } from "../rows/program.js";
+export { Refusal, SourceSite, siteOf } from "../rows/program.js";
 
 function joined(left: string, right: string): string {
     let text = createText();

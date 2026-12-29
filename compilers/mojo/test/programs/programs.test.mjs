@@ -5,7 +5,7 @@ import { join as pathOf } from "node:path";
 import test from "node:test";
 import { buildMojo, join, limited, scratch, memoryCheck, threadCheck } from "../support/build.mjs";
 import { functions } from "../support/natives.mjs";
-import { fixture, installed } from "../support/installed.mjs";
+import { fixture, installed } from "../command/installed.mjs";
 import { createOptions, emitMojo, externals, linkCallback, linkFunction, selectEntry } from "@tsonic/mojo";
 import { checkedProgram, write } from "../support/program.mjs";
 

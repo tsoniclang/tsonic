@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { compileClient, targetInputs } from "@tsonic/host/build";
 import { limited, memoryCheck } from "../../support/build.mjs";
-import { fixture, installed } from "../../support/installed.mjs";
+import { fixture, installed } from "../../command/installed.mjs";
 
 const call = "more 3\ncheck\n";
 const wait = call + "tick\n";

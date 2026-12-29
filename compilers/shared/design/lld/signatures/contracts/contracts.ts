@@ -5,12 +5,15 @@
  * the selected slot and contributes no declaration to either operand family. Require a result
  * type with no loan paths in every application, including generic forwarding. Keep exact
  * read modes, result rights and origins. Reject an unsupported claim at its declaration.
+ * Retain the inferred environment for each matching generic static method. Only a candidate
+ * whose inferred arguments meet the declared constraints can prove a claim. Completed headers
+ * check applicability before choosing a unique operation. The result never breaks a tie.
  * Excludes: implicit structural opt-in
  */
 
 import type { OperatorBound } from "../../types/formation/bounds.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
-import type { TypeRange } from "../../types/rows/type-rows.js";
+import type { List } from "../../platform/list.js";
 import { design } from "../../design.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
@@ -28,9 +31,9 @@ import type { SignatureFormation } from "../types/annotations.js";
 export class OperatorEvidence implements ImplicitlyCopyable {
     readonly result: TypeId;
     readonly method: DeclarationId | null;
-    readonly actuals: TypeRange;
+    readonly scope: Environment | null;
 
-    constructor(result: TypeId, method: DeclarationId | null, actuals: TypeRange) {
+    constructor(result: TypeId, method: DeclarationId | null, scope: Environment | null) {
         design();
     }
 }
@@ -73,33 +76,25 @@ export function requiredOperator(
     design();
 }
 
-// Look up the two operand families once for each ordered pair. The expected result
-// never breaks a tie. A requirement can supply evidence only for an open parameter.
-export function operatorEvidence(
-    bindings: Bindings,
-    types: mut<Types>,
-    formation: mut<SignatureFormation>,
-    operator: NumericOperator,
-    left: TypeId,
-    right: TypeId,
-    site: Span,
-    reports: mut<Reports>,
-): OperatorEvidence | null {
-    design();
-}
+export class OperatorUse implements ImplicitlyCopyable {
+    readonly operator: NumericOperator;
+    readonly left: TypeId;
+    readonly right: TypeId;
+    readonly site: Span;
+    constructor(operator: NumericOperator, left: TypeId, right: TypeId, site: Span) {
+        design();
+    }
 
-export function missingOperator(
-    bindings: Bindings,
-    types: mut<Types>,
-    formation: mut<SignatureFormation>,
-    variable: TypeId,
-    actual: TypeId,
-    enclosing: Environment | null,
-    scope: Environment | null,
-    site: Span,
-    reports: mut<Reports>,
-): NodeId | null {
-    design();
+    // Look up the two operand families once for each ordered pair. The expected result
+    // never breaks a tie. A requirement can supply evidence only for an open parameter.
+    candidates(
+        bindings: Bindings,
+        types: mut<Types>,
+        formation: mut<SignatureFormation>,
+        reports: mut<Reports>,
+    ): List<OperatorEvidence> {
+        design();
+    }
 }
 
 export class Contracts {
@@ -127,12 +122,7 @@ export class Contracts {
         design();
     }
 
-    checkOperators(
-        bindings: Bindings,
-        types: mut<Types>,
-        formation: mut<SignatureFormation>,
-        reports: mut<Reports>,
-    ): boolean {
+    operatorClaim(index: uint32): OperatorBound | null {
         design();
     }
 

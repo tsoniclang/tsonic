@@ -82,6 +82,17 @@ export class BoundPattern implements ImplicitlyCopyable {
     constructor(slot: uint32, pattern: TypeId, operator: OperatorBound | null) {
         design();
     }
+
+    // Inference needs only the inferred result. The completed application commits the thread requirements.
+    operatorResult(
+        context: mut<Context>,
+        left: TypeId,
+        right: TypeId,
+        site: Span,
+        reports: mut<Reports>,
+    ): TypeId | null {
+        design();
+    }
 }
 
 export class Callee implements ImplicitlyCopyable {

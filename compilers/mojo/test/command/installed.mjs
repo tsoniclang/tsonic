@@ -1,9 +1,9 @@
 // Build complete applications with their actual command and package driver.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { limited, scratch, join } from "./build.mjs";
-import { environment } from "./environment.mjs";
-import { write } from "./program.mjs";
+import { limited, scratch, join } from "../support/build.mjs";
+import { environment } from "../support/environment.mjs";
+import { write } from "../support/program.mjs";
 
 const consoleContract = `import { line } from "./console.mojo";
 import { attr, native } from "lang:attributes";
@@ -13,7 +13,7 @@ attr(native({ binds: line, thread: "any", requires: "nothing", fails: false, ree
 `;
 
 export async function emitInstalled(name, files, exports) {
-    const { run } = await import("./command.mjs");
+    const { run } = await import("../support/command.mjs");
     const at = scratch(name);
     environment(at, [], { common: true });
     const config = exports
@@ -35,11 +35,18 @@ export async function emitInstalled(name, files, exports) {
 }
 
 export async function installed(name, files, options) {
-    const { buildLine } = await import("./command.mjs");
-    const { at, out } = await emitInstalled(name, files);
+    return buildInstalled(await emitInstalled(name, files), options);
+}
+
+export async function buildInstalled({ at, out }, options) {
+    const { buildLine } = await import("../support/command.mjs");
     const built = limited(...buildLine(at, out, options), { cwd: at });
     assert.equal(built.code, 0, built.errors);
     return join(at, "app");
+}
+
+export function generated({ folder }, name = "tsonic_program/project/main") {
+    return readFileSync(join(folder, name + ".mojo"), "utf8");
 }
 
 const { printing } = await import("../../../../tests/programs/applications/run.mjs");
