@@ -50,6 +50,14 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * verified cost. Publish canSuspend from the reachable possible suspensions
  * in Departures. Transfer the complete ordered binding table once, without
  * duplicating its rows for lookup or storage planning.
+ * Publish Signature.homes from actual entry initializations, including
+ * an input used only after a wait. Check both stamps and a single
+ * initialization per destination. Do not infer pairs from names or types.
+ * For Cursor require the source save and an advance receiver whose place
+ * has that binding as root and an empty path. Keep its backing through
+ * the last request and cursor cleanup. Never synthesize a second cursor.
+ * Compute Storage.directCallOnly across every reachable use of a local
+ * closure, including nested bodies. Reject the optimization on uncertainty.
  * Publish Signature.captures from the body in capture order. When the
  * selected closure convention retains an environment, publish its one
  * implicit Environment using the same binding table as the executor.
