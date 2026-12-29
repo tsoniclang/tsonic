@@ -43,8 +43,7 @@ import { Pool } from "../../../src/core/storage/pool.js";
 import { Run, type BodyPool, type VerifiedPool } from "../../../src/core/storage/run.js";
 import { rootScope } from "../../../src/core/storage/marks.js";
 import { Verified } from "../../../src/core/bodies/verified.js";
-import { Actions, type Retained } from "../../../src/program/targets/control/exits.js";
-import { Flags, Initializations } from "../../../src/program/targets/control/flags.js";
+import { Actions, Flags, Initializations, type Retained } from "../../../src/program/targets/control/exits.js";
 import { failingTicketAssembly, failingTicketProgram } from "./ending.tsonic.js";
 import { ticketAssembly, ticketProgram, ticketFacts, ticketBody } from "./ticket.tsonic.js";
 

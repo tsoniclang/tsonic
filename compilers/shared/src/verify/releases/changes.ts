@@ -25,8 +25,9 @@ import {
 } from "../../core/bodies/release.js";
 import type { Facts } from "../../core/bodies/verified.js";
 import { Value } from "../../core/bodies/ways.js";
-import { beforeOperation, failedEnd, type Points, replacing } from "../state/recording.js";
+import { beforeOperation, enteringBody, failedEnd, type Points, replacing } from "../state/recording.js";
 import { Scope } from "../../core/operations/control.js";
+import { rootScope, type ScopeId } from "../../core/storage/marks.js";
 import type { OperationRow } from "../../core/operations/operation.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../platform/list.js";
@@ -154,6 +155,38 @@ function residual(facts: Facts, graph: Routes, cuts: List<Cut>, after: Graph, li
     }
 }
 
+function freshScope(records: Records, point: uint32): ScopeId | null {
+    const points: borrow<Points> = records.points;
+    if (points.phase(point) === enteringBody) {
+        return rootScope();
+    }
+    if (points.phase(point) === beforeOperation) {
+        const op = records.body.row(new Id<OperationRow>(points.site(point))).operation;
+        if (is<Scope>(op)) {
+            return op.mark;
+        }
+    }
+    return null;
+}
+
+// Missing entries have no proof. A single read in any context keeps the
+// initial write for all activations of that lexical guard.
+function initialWrites(records: Records, facts: mut<Facts>, read: Uint32Vector): void {
+    let entered = zeros(records.body.scopeCount());
+    for (let i: uint32 = 0; i < records.points.count(); i += 1) {
+        const scope = freshScope(records, i);
+        if (scope !== null) {
+            entered.replace(scope.position, 1);
+        }
+    }
+    for (let i: uint32 = 0; i < facts.flags.count(); i += 1) {
+        const scope = facts.flags.at(new Id<Flag>(i)).scope;
+        if (entered.at(scope.position) !== 0 && read.at(i) === 0) {
+            facts.unobserved.insert(i, 1, 1);
+        }
+    }
+}
+
 // Demand is at the entrance to a change group. Its own snapshot cannot
 // observe a write in the group. Index only the points that change a guard.
 class Samples {
@@ -216,7 +249,7 @@ class Samples {
     }
 
     prove(this: mut<Samples>, records: Records, facts: mut<Facts>, graph: Routes, cuts: List<Cut>): void {
-        if (facts.changes.count() === 0) {
+        if (facts.changes.count() === 0 || !records.points.predecessors) {
             return;
         }
         for (let i: uint32 = 0; i < facts.changes.count(); i += 1) {
@@ -231,16 +264,19 @@ class Samples {
             }
         }
         let live = zeros(facts.changes.count());
+        let initial = zeros(facts.flags.count());
         const points: borrow<Points> = records.points;
         let after = new Graph(points.count());
         for (let i: uint32 = 0; i < this.demand.count(); i += 1) {
             const point = this.demand.leftAt(i);
             const flag = this.demand.rightAt(i);
-            if (points.phase(point) === beforeOperation) {
-                const op = records.body.row(new Id<OperationRow>(points.site(point))).operation;
-                if (is<Scope>(op) && op.mark.same(facts.flags.at(new Id<Flag>(flag)).scope)) {
-                    continue;
-                }
+            const entry = freshScope(records, point);
+            if (
+                points.incoming(point) === 0 ||
+                (entry !== null && entry.same(facts.flags.at(new Id<Flag>(flag)).scope))
+            ) {
+                initial.replace(flag, 1);
+                continue;
             }
             for (let j: uint32 = 0; j < points.incoming(point); j += 1) {
                 const from = points.from(points.predecessor(point, j));
@@ -254,6 +290,7 @@ class Samples {
                 }
             }
         }
+        initialWrites(records, facts, initial);
         residual(facts, graph, cuts, after, live);
         for (let i: uint32 = 0; i < live.count(); i += 1) {
             if (live.at(i) === 0) {

@@ -1,15 +1,28 @@
 /** [lld]
- * Owns: Mark retained actions and outgoing work for each projection
- * Excludes: Inventing additional transfers
+ * Owns: Project each exit's retained actions, guard samples and observable changes
+ * Use the verified completion and replacement points to place each change
+ * once. Compare the retained changes together with the actions they guard.
+ * Excludes: Deciding occupancy or inventing additional transfers
  */
 
-import type { Flags } from "./flags.js";
 import { design } from "../../../design.js";
+import { IdList } from "../../../base/identity/list.js";
 import type { Uint32Vector } from "../../../base/identity/uint32-vector.js";
-import { type ActionId, type RemainingPartsId, type StartId } from "../../../core/bodies/release.js";
+import {
+    type ActionId,
+    type Context,
+    Flag,
+    FlagChange,
+    type RemainingPartsId,
+    type Start,
+    type StartId,
+} from "../../../core/bodies/release.js";
+import type { Point } from "../../../core/bodies/structure.js";
+import type { OperationId } from "../../../core/operations/operation.js";
+import type { ScopeId } from "../../../core/storage/marks.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { type PlaceId } from "../../../core/storage/place.js";
-import { type uint32 } from "../../../platform/core.js";
+import { type borrow, type uint32 } from "../../../platform/core.js";
 import { type List } from "../../../platform/list.js";
 import { type TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
@@ -45,6 +58,67 @@ export class Actions {
     }
     /** [lld] An unobserved change demands neither its unless test nor its arm. */
     reads(flag: uint32): boolean {
+        design();
+    }
+}
+
+/** [lld]
+ * Return Store.replace or Update.replace only for its exact install point.
+ * An earlier conversion can itself install a staging value in that statement.
+ * Its write keeps its own completion and cannot displace the destination.
+ */
+export function replacementAt(code: Verified, point: Point): Point | null {
+    design();
+}
+
+/** [lld] Match both the waiting and closing identities of the start, including absence. */
+export function arrives(start: Start, at: Context): boolean {
+    design();
+}
+
+/** [lld] Return the unique completion matching both the operation and its waiting and closing context. */
+export function completed(code: Verified, op: OperationId, at: Context): StartId | null {
+    design();
+}
+
+/** [lld]
+ * For a plain first initialization with one immediate Install and no
+ * displaced work, assign its writes to the matching completed edge in
+ * the same waiting and closing context. Preserve verified order and the
+ * pre-change snapshot. Only the destination identified by replacementAt
+ * retains the separate Store or Update replacement. Apply the same plain
+ * initialization rule to every staging write within that statement.
+ * Never publish both paths for the same installation.
+ */
+export class Initializations {
+    constructor(code: Verified) {
+        design();
+    }
+
+    /** [lld] The exact completion owning this start or action, or null for a separate replacement. */
+    owner(at: StartId | ActionId): StartId | null {
+        design();
+    }
+}
+
+/** [lld]
+ * Flags owns the answer for every target. Retain the initial value of
+ * each sampled guard. Publish a change only for a retained guard and
+ * only if verification has not proved that write unobserved. Place it
+ * once at its supplied completion or its separate start or action.
+ * The snapshot precedes the changes it guards. A final clear cannot
+ * justify itself by the test that selected its end.
+ */
+export class Flags {
+    constructor(code: Verified, actions: Actions, initial: Initializations) {
+        design();
+    }
+
+    flags(scope: ScopeId): borrow<IdList<Flag>, this> {
+        design();
+    }
+
+    changes(at: StartId | ActionId): borrow<IdList<FlagChange>, this> {
         design();
     }
 }

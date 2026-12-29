@@ -283,7 +283,14 @@ export class InitialFlag implements ImplicitlyCopyable {
     /** [lld] Value at entry to a fresh activation. */
     readonly value: boolean;
 
-    constructor(guard: Guard, value: boolean) {
+    /** [lld]
+     * True if any path can read the initial value before overwriting it
+     * or if the proof is missing. False permits omitting only the write.
+     * The guard is still declared on each fresh entry.
+     */
+    readonly initialRead: boolean;
+
+    constructor(guard: Guard, value: boolean, initialRead: boolean) {
         design();
     }
 }
@@ -378,9 +385,9 @@ export class Region {
      */
     readonly enter: Point | null;
     /** [lld]
-     * Initialize on every fresh entry identified above. Published changes
-     * establish the state before each later guard use, including across a
-     * loop backedge. Resumption preserves the current state.
+     * Declare on each fresh entry and initialize when initialRead is true.
+     * Published changes establish the state before each later guard use,
+     * including across a loop backedge. Resumption preserves the current state.
      */
     readonly initial: List<InitialFlag>;
     /** [lld] Form of this lexical exit only. A local store has a separate entry and plan. */

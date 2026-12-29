@@ -124,8 +124,7 @@ import {
     Transfer,
     Waiting,
 } from "./events.js";
-import { Actions, type Retained } from "./exits.js";
-import { Flags } from "./flags.js";
+import { Actions, Flags, replacementAt, type Retained } from "./exits.js";
 import {
     type AlternativesAt,
     commonLocal,
@@ -135,7 +134,6 @@ import {
     coversSignals,
     Landings,
     proofOnly,
-    replacementAt,
     resumption,
     roundEntry,
     resumesWaiting,
