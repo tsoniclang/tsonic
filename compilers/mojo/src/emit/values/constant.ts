@@ -371,22 +371,27 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
         const items = inputs(link, program, constant.components);
         return list(link.tree, items);
     }
+    const parts = inputs(link, program, constant.components);
+    return objectValue(link, constant.type, parts);
+}
+
+// Fieldwise construction bypasses every source initializer, including on device.
+export function objectValue(link: mut<Link>, type: TypeId, parts: IdList<Expression>): ExpressionId {
     let fields = new IdList<Expression>();
-    const whole = link.names.constructors.whole(constant.type);
+    const whole = link.names.constructors.whole(type);
     if (whole !== null) {
         fields.append(whichConstructor(link, whole));
     }
-    for (let position: uint32 = 0; position < constant.components.count; position += 1) {
-        const field = fieldAt(program, constant.type, position);
-        const part = program.at(constant.components, position);
+    for (let position: uint32 = 0; position < parts.count(); position += 1) {
+        const field = fieldAt(link.program, type, position);
         if (!field.content.owned()) {
-            throw new Error("Expected a constant without a loan");
+            throw new Error("Expected a fieldwise value without a loan");
         }
-        const given = constantValue(link, program, part);
-        const value = whole === null ? packedInput(link, constant.type, position, given) : given;
-        fields.append(whole === null ? named(link.tree, fieldName(program, constant.type, field.name), value) : value);
+        const given = parts.at(position);
+        const value = whole === null ? packedInput(link, type, position, given) : given;
+        fields.append(whole === null ? named(link.tree, fieldName(link.program, type, field.name), value) : value);
     }
-    return newObject(link, constant.type, move(fields));
+    return newObject(link, type, move(fields));
 }
 
 // changed(Array[Int32, 5](), [1, 3], [7, 8])

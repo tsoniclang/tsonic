@@ -35,17 +35,17 @@ import {
 } from "../../runtime/catalog.js";
 import type { Landing } from "../../selection/position.js";
 import type { Verified } from "@core/bodies/verified";
-import { Choice } from "../../tree/expression.js";
+import { Choice, type Expression } from "../../tree/expression.js";
 import { intrinsicInt, intrinsicPointer } from "../../tree/intrinsic.js";
 import { Subscript } from "../../tree/expression.js";
 import { absent, IntegerLiteral } from "../../tree/literal.js";
 import { positionIndex, positionTag } from "./position.js";
-import { operatorEqual } from "../../tree/operator.js";
+import { operatorAnd, operatorEqual } from "../../tree/operator.js";
 import { fieldChoice, fieldValue, scheduledBox } from "./fields.js";
 import { nativeChoice, readChoice, recordChoice, testChoice } from "./choice.js";
 import { viewed } from "../adapters/view.js";
 import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
-import { deviceElement } from "../adapters/checks.js";
+import { deviceLoan, deviceRead } from "../adapters/checks.js";
 import { constantLoan, constantValue, inMemory, kept, textPlace } from "./constant.js";
 import {
     binary,
@@ -185,7 +185,7 @@ export function slotSpot(frame: mut<Frame>, source: Source, slot: SlotId): Spot 
     if (named === null) {
         return new Spot(frame.variable(slot), row.type, row.content);
     }
-    const place = placeSpot(frame, source, named);
+    const place = accessSpot(frame, source, named, source.place(named).steps.count, row.content);
     // An implicit copy omitted by the verifier still has an owned slot. Its only user lends the original place.
     if (row.content.owned()) {
         return place;
@@ -198,15 +198,45 @@ export function slotValue(frame: mut<Frame>, source: Source, slot: SlotId): Expr
 }
 
 export function placeSpot(frame: mut<Frame>, source: Source, id: PlaceId): Spot {
-    const spot = placeUntil(frame, source, id, source.place(id).steps.count);
-    if (!is<Borrow>(source.code.body.row(frame.current).operation)) {
-        return spot;
-    }
-    return checkedAddress(frame.link, spot, source.body, frame.current, id);
+    const op = source.code.body.row(frame.current).operation;
+    const access = is<Borrow>(op) && op.place.same(id) ? op.access : ownedPassing;
+    return accessSpot(frame, source, id, source.place(id).steps.count, access);
 }
 
-// The place after this many of its steps.
 export function placeUntil(frame: mut<Frame>, source: Source, id: PlaceId, count: uint32): Spot {
+    return accessSpot(frame, source, id, count, ownedPassing);
+}
+
+function accessSpot(frame: mut<Frame>, source: Source, id: PlaceId, count: uint32, access: PassingMode): Spot {
+    const result = projection(frame, source, id, count);
+    const test = result.valid;
+    const op = source.code.body.row(frame.current).operation;
+    const spot = is<Borrow>(op) && op.place.same(id)
+        ? checkedAddress(frame.link, result.spot, source.body, frame.current, id)
+        : result.spot;
+    if (test === null) {
+        return spot;
+    }
+    const needsPlace = !access.owned() && !frame.link.gpu.registerRead(spot.type, access) &&
+        !loanForm(source.program, spot.type, access.mutable()).same(loanValue);
+    const value = needsPlace
+        ? deviceLoan(frame, spot.type, spot.value, test, access.mutable())
+        : deviceRead(frame, spot.type, spot.value, test);
+    return new Spot(value, spot.type, spot.content);
+}
+
+// Keep the native projection unevaluated until its consumer selects a read, loan or store.
+export class Projection implements ImplicitlyCopyable {
+    readonly spot: Spot;
+    readonly valid: ExpressionId | null;
+
+    constructor(spot: Spot, valid: ExpressionId | null) {
+        this.spot = spot;
+        this.valid = valid;
+    }
+}
+
+export function projection(frame: mut<Frame>, source: Source, id: PlaceId, count: uint32): Projection {
     const place = source.place(id);
     const root = place.root;
     let home: Spot | null = null;
@@ -222,11 +252,20 @@ export function placeUntil(frame: mut<Frame>, source: Source, id: PlaceId, count
         }
     }
     let spot = home ?? (is<Id<Slot>>(root) ? slotSpot(frame, source, root) : constantSpot(frame, source, root));
+    const device = frame.link.gpu.device;
+    let valid: ExpressionId | null = null;
     for (let position: uint32 = home === null ? 0 : 1; position < count; position += 1) {
         const step = source.code.body.step(source.code.body.at(place.steps, position));
+        if (device !== null && is<ElementStep>(step) && step.bound !== null) {
+            const saved = frame.link.gpu.bounds.lookup(device, step.bound);
+            if (saved !== null) {
+                const test = new Id<Expression>(saved);
+                valid = valid === null ? test : binary(frame.link.tree, operatorAnd, valid, test);
+            }
+        }
         spot = after(frame, source, spot, step);
     }
-    return spot;
+    return new Projection(spot, valid);
 }
 
 export function placeValue(frame: mut<Frame>, source: Source, id: PlaceId): ExpressionId {
@@ -325,8 +364,7 @@ function element(frame: mut<Frame>, source: Source, spot: Spot, step: ElementSte
     } else if (!literal(frame.link.tree, place)) {
         place = plainIndex(frame.link, place);
     }
-    const value = frame.link.tree.expressions.add(new Subscript(spot.value, place));
-    return deviceElement(frame, step, value, !spot.content.read());
+    return frame.link.tree.expressions.add(new Subscript(spot.value, place));
 }
 
 function plainIndex(link: mut<Link>, place: ExpressionId): ExpressionId {
