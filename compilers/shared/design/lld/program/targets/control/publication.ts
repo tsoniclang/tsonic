@@ -4,6 +4,7 @@
  */
 
 import { design } from "../../../design.js";
+import type { StorageUses } from "../selection/storage.js";
 import type { ExpressionRef } from "../../../core/bodies/structure.js";
 import type { ReadyTasks } from "../selection/ready.js";
 import type { SelectionIssue } from "../selection/facts.js";
@@ -71,6 +72,10 @@ export function invocation(view: Observations, expression: ExpressionRef): Invoc
  * nested reference before ownership passes to SelectedBody. Locate a mismatch
  * at its demand and related failing site. Return no partially populated rows.
  */
-export function publishBody(view: Observations, ready: ReadyTasks): SelectedBody | SelectionIssue {
+export function publishBody(
+    view: Observations,
+    ready: ReadyTasks,
+    storage: StorageUses,
+): SelectedBody | SelectionIssue {
     design();
 }

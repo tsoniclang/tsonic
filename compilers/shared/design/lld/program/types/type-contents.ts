@@ -130,6 +130,22 @@ export class TypeContents {
     interfaces(type: TypeId): boolean {
         design();
     }
+    /** [lld]
+     * Seed the declaring class when any field is restricted. Propagate once
+     * through the existing owned contents graph, including cycles. Include
+     * the type itself. Borrowing an object does not incorporate its state.
+     */
+    hasRestrictedField(type: TypeId): boolean {
+        design();
+    }
+    /** [lld]
+     * On the same graph include a declared cleanup hook at the type or at
+     * any owned descendant. An infallible hook counts. Structural teardown
+     * alone, native layout and the reachability of a call do not seed a hook.
+     */
+    hasExplicitHook(type: TypeId): boolean {
+        design();
+    }
     directDuty(type: TypeId): boolean {
         design();
     }
