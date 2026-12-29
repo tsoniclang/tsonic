@@ -1,4 +1,4 @@
-import { Initializations } from "./flags.js";
+import { Initializations } from "./exits.js";
 import type { StorageUses } from "../selection/storage.js";
 import { Id } from "../../../base/identity/id.js";
 import { Outline } from "../../rows/outline.js";

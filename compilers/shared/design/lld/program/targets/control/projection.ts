@@ -65,6 +65,7 @@ export class CleanupPlan {
      * Keep Region.enter unchanged for every surviving region, including
      * one retaining only initial guards. Projection cannot move a lexical
      * initialization to routine entry or turn a resume into a fresh entry.
+     * Keep initialRead unchanged on each surviving guard.
      *
      * After filtering, resolve each start outward once. A projected entry
      * is effective if its start does work or it retains an installation,

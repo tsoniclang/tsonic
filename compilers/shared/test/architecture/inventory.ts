@@ -266,7 +266,6 @@ export const portable = [
     "program/targets/control/stays.ts",
     "program/targets/control/storage.ts",
     "program/targets/control/frames.ts",
-    "program/targets/control/flags.ts",
     "program/targets/control/exits.ts",
     "program/search/activations.ts",
     "program/projection/answers.ts",
