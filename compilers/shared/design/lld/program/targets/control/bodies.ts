@@ -811,6 +811,21 @@ export class Emission {
     }
 
     /** [lld]
+     * At emission of the native labels of one Choose arm, require this
+     * body's cleanup, statement and zero-based arm index, nonempty
+     * constants in one-to-one correspondence with the keys, and that
+     * arm's labelPoints. For every reachable event in those points and
+     * every context, record completed, yes and no when present. Record
+     * Impossible as such and native control for the other outcomes.
+     * Require local control with no fault and no effective cleanup entry.
+     * Reject a check, failure, replacement or any other effect. A guard
+     * remains a separate test. Do not cover the subject or destination.
+     */
+    labels(this: mut<Emission>, body: SelectedBody, cleanup: Cleanup, id: StatementRef, index: uint32): void {
+        design();
+    }
+
+    /** [lld]
      * Before accepting the body, reject any unhandled signal. Identify
      * the body, occurrence kind and position, phase, row and signal.
      */

@@ -102,6 +102,11 @@ export class Builder {
         design();
     }
 
+    /** [lld] Count the phases already assigned to the innermost open occurrence. */
+    phaseCount(): uint32 {
+        design();
+    }
+
     /** [lld]
      * A read or projection keeps the unique Acquire point of its open site,
      * null if absent. For indexed access begin after the bound check.
