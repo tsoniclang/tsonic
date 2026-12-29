@@ -1,2 +1,4 @@
 export { unitLength, scalarAt, sliceUnits, scalarText } from "platform:text";
-export const usesUtf16 = false;
+export function usesUtf16(): boolean {
+    return false;
+}
