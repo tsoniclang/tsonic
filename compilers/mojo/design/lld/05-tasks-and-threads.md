@@ -115,6 +115,11 @@ Keep structured loops and a resume number. This exposes the loop to native optim
 
 ## 3. Tasks and frames by number
 
+At the first pending wait of a retained start, admit one root without
+an independent liveness claim. Keep its result or failure for the owner
+after retirement. Before a later await takes over, revoke the old wake.
+Only the waiting chain may then poll the task.
+
 A task makes progress without being awaited. In this example A must go on although `main` waits for B:
 
     const a = signalAfterTimer(event);       // awaits a timer, then signals

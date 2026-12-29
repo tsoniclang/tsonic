@@ -1,4 +1,5 @@
-# Threads for work that blocks. The pool is a block that lives as long as the loop or one of its threads.
+# Dedicated thread outcomes, pool submissions and thread retirement.
+
 
 from std.atomic import Atomic
 from std.ffi import _Global, _get_global_or_null, external_call
@@ -9,7 +10,7 @@ from std.os import abort
 
 from .inbox import Condition, Drop, Lock, Raw
 from .fault import Failure, report
-from .task import Outcome, Sender, Transfer, Work
+from .task import Outcome, Transfer
 
 
 comptime most = 4
@@ -18,24 +19,6 @@ comptime most = 4
 trait FinishedJob(Deinitable, Movable):
     def finish(deinit self, worker: Bool):
         ...
-
-
-struct Job[W: Work](FinishedJob):
-    var work: Self.W
-    var sender: Sender[Self.W.Result]
-
-    def __init__(out self, var work: Self.W, var sender: Sender[Self.W.Result]):
-        self.work = work^
-        self.sender = sender^
-
-    def finish(deinit self, worker: Bool):
-        if not worker:
-            self.sender^.fail("The system has no thread left")
-            return
-        try:
-            self.sender^.send(self.work^.run())
-        except error:
-            self.sender^.fail(String(error))
 
 
 def _pack[J: FinishedJob](var job: J) -> Raw:
@@ -270,9 +253,6 @@ struct PoolShare(FinishedJob):
             # Only the owning handle destroys the pool after workers leave.
             self.at.unsafe_deinit_pointee()
             self.at.unsafe_free()
-
-    def add[W: Work](self, var work: W, var sender: Sender[W.Result]):
-        self.submit(Job[W](work^, sender^))
 
     def submit[J: FinishedJob](self, var job: J):
         var order = Order(job^)
