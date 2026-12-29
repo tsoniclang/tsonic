@@ -789,8 +789,9 @@ test("a writer can read the owning action and role but cannot ask a different ca
 
 test("the static compiler build inputs stay outside writers and commands", () => {
     const read = (name, code) => checkTargetReads(new Map([[name, code]]));
-    const valid = 'import { compilerEntries, state, loadCompiler } from "@tsonic/host/build";';
+    const valid = 'import { compilerEntries, frontendEntries, state, loadCompiler } from "@tsonic/host/build";';
     read("build/command.mjs", valid);
+    assert.throws(() => read("command/main.mjs", 'import {frontendEntries} from "@tsonic/host/build";'), /unlisted/);
     for (const file of ["command/reader.mjs", "src/emit.ts", "build/emit.ts"]) {
         assert.throws(() => read(file, valid), /unlisted/);
     }

@@ -557,7 +557,7 @@ function nativeSource(node, specifier, root) {
 // Only static imports in Node build scripts can read the build interface.
 // No such names are part of a target's program or command inputs.
 const buildHelpers = words(
-    "build compilerEntries formats importPlatform loadCompiler portable state targetInputs targetSources verify",
+    "build compilerEntries formats frontendEntries importPlatform loadCompiler portable state targetInputs targetSources verify",
 );
 
 function checkImport(node, checker, fail, file, root) {
