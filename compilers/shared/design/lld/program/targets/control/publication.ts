@@ -48,6 +48,10 @@ export function invocation(view: Observations, expression: ExpressionRef, suppli
  * Map the count and skipped homes with the other pattern bindings. Preserve
  * each switch arm’s closed constants in label order alongside its predicates.
  * Bind the existing statement and expression alternatives in place order.
+ * On Protected, publish Departures.leavesFinalizer for its own finalizer
+ * sequence. A writer can choose a native finally at the protected statement
+ * without walking its children. FinalizeAt.context still selects the
+ * incoming transfer and does not decide whether the finalizer can leave.
  * Map each Read.acquire and Projection.acquire to its exact selected
  * Acquire event on that occurrence. Check the point's owner and phase.
  * An acquisition that moves a value before the parent's observation must
