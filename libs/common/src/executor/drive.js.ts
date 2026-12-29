@@ -1,6 +1,6 @@
 import { operators } from "lang:arithmetic";
 import { Clone } from "lang:capabilities";
-import { Bell, arm as open, ring, watch, sleep } from "platform:turns";
+import { Bell, arm as open, ring, watch, sleep, unfinished } from "platform:turns";
 import { slot } from "../threads/slot";
 import { executor } from "platform:loop";
 import { Loop, create } from "./loop";
@@ -31,11 +31,13 @@ export function arm(): Wake {
 export function poll(depth: uint32): void {}
 
 function turn(idle: boolean): boolean {
+    let atExit = idle;
     const owner = slot<Loop>(executor, create);
     const loop: borrow<Loop> = owner.value;
     while (true) {
         try {
             if (loop.ready()) {
+                atExit = false;
                 continue;
             }
             if (!loop.failed()) {
@@ -43,13 +45,13 @@ function turn(idle: boolean): boolean {
                 if (loop.port.pending() || (delay !== null && delay === 0)) {
                     continue;
                 }
-                if (delay !== null) {
-                    sleep(delay, true, idle);
+                if (delay !== null && (delay > 0 || !atExit)) {
+                    sleep(delay, true);
                     return true;
                 }
                 // Promise reactions can still publish a ready result.
-                if (!idle) {
-                    sleep(loop.deadline(), false, false);
+                if (!atExit) {
+                    sleep(loop.deadline(), false);
                     return true;
                 }
             }
@@ -58,6 +60,12 @@ function turn(idle: boolean): boolean {
             }
         } catch (error) {
             loop.report(move(error), true);
+        }
+    }
+    {
+        let guard = loop.state.lock();
+        if (guard.value.holdingMain && guard.value.failure === null) {
+            unfinished();
         }
     }
     loop.ended();

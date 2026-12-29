@@ -1,5 +1,3 @@
-import { createHook } from "node:async_hooks";
-
 class Slots {
     entries = new Map();
     last = null;
@@ -126,14 +124,11 @@ export function watch(turn, executor) {
         if (!bell.notify) return;
         process.off("beforeExit", bell.idle);
         clearTimeout(bell.timer);
-        bell.unpark?.();
         let pending = false;
         try { pending = turn(idle, executor); }
         finally {
             if (!pending) {
                 bell.notify = bell.idle = undefined;
-                bell.channel?.port1.close();
-                bell.channel?.port2.close();
                 try { turn.release?.(executor); }
                 finally { executor.close(); }
             }
@@ -151,7 +146,7 @@ export function watch(turn, executor) {
     ring(bell);
 }
 
-export function sleep(delay, referenced, idle, executor) {
+export function sleep(delay, referenced, executor) {
     const bell = executor.bell;
     if (delay >= 0) {
         bell.timer = setTimeout(bell.notify, delay);
@@ -159,16 +154,6 @@ export function sleep(delay, referenced, idle, executor) {
         bell.timer.unref();
     }
     process.once("beforeExit", bell.idle);
-    if (!idle) return;
-    if (!bell.channel) {
-        bell.channel = new MessageChannel();
-        bell.channel.port1.start();
-        bell.unpark = () => {
-            bell.turn.disable();
-            bell.channel.port1.unref();
-        };
-        bell.turn = createHook({before: bell.unpark});
-    }
-    bell.channel.port1.ref();
-    bell.turn.enable();
 }
+
+export function unfinished() { process.exitCode = 13; }

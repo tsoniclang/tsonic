@@ -8,6 +8,7 @@ import {
     watch as hostWatch,
     sleep as hostSleep,
     timeNow as hostTime,
+    unfinished as hostUnfinished,
     changed as hostChanged,
 } from "./native/loop.js";
 
@@ -39,6 +40,8 @@ export declare function watch(turn: owned<(idle: boolean) => boolean>): void;
 attr(
     native({ binds: hostSleep, thread: "any", executor: "caller", requires: "nothing", fails: true, reenters: false }),
 );
-export declare function sleep(delay: int32, referenced: boolean, idle: boolean): void;
+export declare function sleep(delay: int32, referenced: boolean): void;
 attr(native({ binds: hostTime, thread: "any", requires: "nothing", fails: false, reenters: false }));
 export declare function timeNow(): int64;
+attr(native({ binds: hostUnfinished, thread: "any", requires: "nothing", fails: false, reenters: false }));
+export declare function unfinished(): void;

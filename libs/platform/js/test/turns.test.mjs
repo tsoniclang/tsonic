@@ -42,7 +42,7 @@ test("an earlier notification disarms the pending timer", async () => {
     let count = 0;
     watch(() => {
         if (++count === 1) {
-            sleep(5, true, false, owner);
+            sleep(5, true, owner);
             changed(owner);
             return true;
         }
@@ -80,42 +80,41 @@ test("the host timer reenters the active executor", async () => {
             return false;
         }
         armed = true;
-        sleep(1, true, false, owner);
+        sleep(1, true, owner);
         return true;
     }, owner);
     owner.close();
     assert.ok((await ready.promise) > start);
 });
 
-test("beforeExit checks again after a later unreferenced callback", () => {
+test("beforeExit retires an unsupported wait and reports unfinished main only", () => {
     const loop = new URL("../src/native/loop.js", import.meta.url);
-    const result = spawnSync(
-        process.execPath,
-        [
-            "--max-old-space-size=128",
-            "--input-type=module",
-            "-e",
-            `
-        import { Executor, watch, sleep } from "${loop}";
-        const owner = new Executor();
-        let active = true;
-        const trace = [];
-        watch(idle => {
-            if (idle && active) {
-                trace.push("hold");
-                setTimeout(() => { trace.push("timer"); active = false; }, 10).unref();
-            }
-            if (!active) return false;
-            sleep(-1, true, idle, owner);
-            return true;
-        }, owner);
-        owner.close();
-        process.on("exit", () => console.log(trace.join(" ")));
-    `,
-        ],
-        { encoding: "utf8", timeout: 3000 },
-    );
-    assert.ifError(result.error);
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, "hold timer\n");
+    for (const main of [true, false]) {
+        const result = spawnSync(
+            process.execPath,
+            [
+                "--max-old-space-size=128",
+                "--input-type=module",
+                "-e",
+                `
+            import { Executor, watch, sleep, unfinished } from "${loop}";
+            const owner = new Executor();
+            watch(idle => {
+                if (idle) {
+                    if (${main}) unfinished();
+                    console.log("retire");
+                    return false;
+                }
+                sleep(-1, true, owner);
+                return true;
+            }, owner);
+            owner.close();
+        `,
+            ],
+            { encoding: "utf8", timeout: 3000 },
+        );
+        assert.ifError(result.error);
+        assert.equal(result.status, main ? 13 : 0, result.stderr);
+        assert.equal(result.stdout, "retire\n");
+    }
 });
