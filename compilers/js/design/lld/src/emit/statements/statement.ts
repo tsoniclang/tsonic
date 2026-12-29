@@ -80,7 +80,12 @@ export function writeBranch(frame: mut<Frame>, source: Source, id: StatementRef,
     design();
 }
 
-/** [lld] Observe one subject. Write switch only for unguarded Arm.constants using native strict equality. A default shares the miss child. Otherwise use keys as ordered boolean tests against the saved subject. Check keys until a match, guard only on a match, and miss only when needed. */
+/** [lld] Read whether the final tested arm and miss have identical statement references in this selection. A retained predicate can still do work on the way to that one destination. */
+function terminalMiss(node: Choose<Use>, position: uint32): boolean {
+    design();
+}
+
+/** [lld] Observe one subject. Write switch only for unguarded Arm.constants using native strict equality. A default shares the miss child. Emit a common last body only at miss. Preserve all tested prefixes and guards, skipping only certified plain equalities for that fallthrough. Otherwise use keys as ordered boolean tests against the saved subject. Check keys until a match, guard only on a match, and miss only when needed. */
 export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef, node: Choose<Use>): void {
     design();
 }
