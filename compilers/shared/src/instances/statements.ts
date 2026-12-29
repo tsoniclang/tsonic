@@ -8,6 +8,7 @@ import {
     LoopTest,
     TraversalBounds,
     Arm,
+    ArmRoute,
     Branch,
     BreakLoop,
     Choose,
@@ -381,10 +382,9 @@ function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra:
                 new Arm<Child>(
                     move(keys),
                     checked,
-                    body,
+                    new ArmRoute(joint, body),
                     labels(ids, rowCount(arm.keys), arm.constants),
                     move(points),
-                    joint,
                 ),
             );
         }
@@ -401,10 +401,9 @@ function choice(ids: Occurrences, id: StatementRef, value: Choose<Child>, extra:
             new Arm<Child>(
                 move(keys),
                 optional(ids, arm.guard),
-                ids.statement(arm.body),
+                new ArmRoute(arm.decision === null ? null : ids.point(arm.decision), ids.statement(arm.body)),
                 labels(ids, rowCount(arm.keys), arm.constants),
                 labelPoints(ids, arm),
-                arm.decision === null ? null : ids.point(arm.decision),
             ),
         );
     }

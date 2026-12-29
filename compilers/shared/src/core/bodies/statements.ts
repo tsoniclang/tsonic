@@ -252,6 +252,16 @@ export class Branch<U> {
     }
 }
 
+export class ArmRoute implements ImplicitlyCopyable {
+    readonly decision: Point | null;
+    readonly body: StatementRef;
+
+    constructor(decision: Point | null, body: StatementRef) {
+        this.decision = decision;
+        this.body = body;
+    }
+}
+
 export class Arm<U> {
     readonly keys: List<U>;
     readonly constants: List<ConstantId> | null;
@@ -263,17 +273,16 @@ export class Arm<U> {
     constructor(
         keys: owned<List<U>>,
         guard: owned<U | null>,
-        body: StatementRef,
+        route: ArmRoute,
         constants: owned<List<ConstantId> | null>,
         labelPoints: owned<List<Point> | null>,
-        decision: Point | null,
     ) {
         this.keys = move(keys);
         this.constants = move(constants);
         this.labelPoints = move(labelPoints);
-        this.decision = decision;
+        this.decision = route.decision;
         this.guard = move(guard);
-        this.body = body;
+        this.body = route.body;
     }
 }
 

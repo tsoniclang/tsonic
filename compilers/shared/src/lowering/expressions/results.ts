@@ -25,7 +25,7 @@ import { Arena } from "../../base/identity/arena.js";
 import { Background } from "../../core/operations/control.js";
 import { Origin, roleTransfer, roleWritten } from "../../core/storage/origin.js";
 import type { Slot } from "../../core/storage/slot.js";
-import { EvaluationTarget } from "../../core/operations/call.js";
+import { Call, EvaluationTarget } from "../../core/operations/call.js";
 import {
     AbsentConstant,
     CallableConstant,
@@ -347,7 +347,12 @@ export class Results {
         } else if (is<BoundCalculation>(op)) {
             const run = argumentsOf(frame, 2, this.values);
             const output = run === null ? null : resultOfExpression(frame, row.type, ownedPassing);
-            answer = invocation(frame, new Origin(row.node, roleWritten), op.bound, output, run, null);
+            answer = invocation(
+                frame,
+                new Origin(row.node, roleWritten),
+                run === null ? op.bound : new Call(output, op.bound, run),
+                null,
+            );
             count = 2;
         } else if (is<ValueCall>(op)) {
             answer = invokeValue(frame, row, rows.expressions.at(op.callee).type, op, this.values);
@@ -497,6 +502,12 @@ export class Results {
             }
         }
         this.put(deliver(frame, row.node, value, visit.mode, new Observe()));
+        this.record(frame, rows, visit, prepared);
+    }
+
+    private record(frame: mut<Frame>, rows: TypedRows, visit: Visit, prepared: Point | null): void {
+        const row = rows.expressions.at(visit.id);
+        const op = row.meaning;
         if (is<Tested>(op)) {
             finishTest(frame, visit, op, null);
         } else if (is<Joining>(op)) {

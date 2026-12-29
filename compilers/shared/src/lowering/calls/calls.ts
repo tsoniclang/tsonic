@@ -1,5 +1,5 @@
 import { IdList } from "../../base/identity/list.js";
-import { EvaluationTarget, ValueTarget } from "../../core/operations/call.js";
+import { Call, EvaluationTarget, ValueTarget } from "../../core/operations/call.js";
 import { Origin, roleAcknowledged, roleWritten } from "../../core/storage/origin.js";
 import { CallableConstant } from "../../core/storage/constant.js";
 import type { BodyId, ExternalId } from "../../core/storage/key.js";
@@ -50,9 +50,7 @@ export function required(frame: mut<Frame>, row: TypedExpression, target: Evalua
     const site = invocation(
         frame,
         new Origin(row.node, roleWritten),
-        target,
-        read,
-        new Run<Taken, BodyPool>(0, 0),
+        new Call(read, target, new Run<Taken, BodyPool>(0, 0)),
         null,
     );
     return new Invoked(result, site.target, site.handoff, site.invoke, site.bounds);
@@ -71,7 +69,7 @@ export function invoke(
         return directed(frame, row, call, run);
     }
     const target = frame.targets.call(call.target, call.quotes === null ? null : call.quotes.place);
-    return invocation(frame, new Origin(row.node, roleWritten), target, null, null, null);
+    return invocation(frame, new Origin(row.node, roleWritten), target, null);
 }
 
 export function directed(
@@ -88,9 +86,7 @@ export function directed(
     return invocation(
         frame,
         new Origin(row.node, call.acknowledged ? roleAcknowledged : roleWritten),
-        target,
-        result,
-        run,
+        new Call(result, target, run),
         null,
     );
 }
@@ -128,5 +124,10 @@ export function invokeValue(
     const mode = frame.targets.output(type);
     const result = run === null ? null : resultOfExpression(frame, row.type, mode);
     const target = new ValueTarget(callee, knownOf(frame, call.known), call.exclusive);
-    return invocation(frame, new Origin(row.node, roleWritten), target, result, run, null);
+    return invocation(
+        frame,
+        new Origin(row.node, roleWritten),
+        run === null ? target : new Call(result, target, run),
+        null,
+    );
 }
