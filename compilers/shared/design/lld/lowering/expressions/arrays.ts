@@ -3,8 +3,11 @@
  * Excludes: Proof of bounds
  */
 
+import type { ConstantId } from "../../core/storage/constant.js";
 import { design } from "../../design.js";
 import { type PlaceId, type Taken } from "../../core/storage/place.js";
+import type { Construct, ConstructionPart, Fill as ZeroFill } from "../../core/bodies/expressions.js";
+import type { Child } from "../../core/bodies/links.js";
 import { type SlotId } from "../../core/storage/slot.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
@@ -12,6 +15,7 @@ import { type List } from "../../platform/list.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import {
+    type ArrayValue,
     type Element,
     type ExpressionId,
     type ListValue,
@@ -19,7 +23,7 @@ import {
 } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 
-export function unsigned(frame: mut<Frame>, n: uint32): Taken {
+export function unsigned(frame: mut<Frame>, n: uint32): ConstantId {
     design();
 }
 
@@ -32,16 +36,16 @@ export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound:
 }
 
 /** [lld]
- * Distinguish ordered element installations from a fill with count and
- * value children. Keep the allocated receiver live through completion.
+ * Consume the ordered values and leave the proof result on the value stack.
+ * Attach each individual child once. The ArrayBuild and Construct share
+ * completion. ArrayFill is a zero fill with no operand and no child.
  */
 export function buildArray(
     frame: mut<Frame>,
     row: TypedExpression,
-    count: uint32,
-    fill: boolean,
+    array: ArrayValue,
     values: mut<List<Taken | null>>,
-): SlotId | null {
+): Construct<Child> | ZeroFill {
     design();
 }
 
@@ -58,7 +62,12 @@ export class Fill implements ImplicitlyCopyable {
      * Append a variable spread once as AppendRange, retaining its remaining
      * individual element count and the exact install point.
      */
-    apply(frame: mut<Frame>, rows: TypedRows, values: mut<List<Taken | null>>): Taken | null {
+    apply(
+        frame: mut<Frame>,
+        rows: TypedRows,
+        values: mut<List<Taken | null>>,
+        parts: mut<List<ConstructionPart<Child>>>,
+    ): Taken | null {
         design();
     }
 }

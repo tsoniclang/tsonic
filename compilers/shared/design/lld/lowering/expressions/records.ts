@@ -5,16 +5,31 @@
 
 import { design } from "../../design.js";
 import { type Taken } from "../../core/storage/place.js";
-import { type SlotId } from "../../core/storage/slot.js";
-import { type mut } from "../../platform/core.js";
+import type { Construct } from "../../core/bodies/expressions.js";
+import type { Child } from "../../core/bodies/links.js";
+import type { BindingRef, Point } from "../../core/bodies/structure.js";
+import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { RecordSource, type RecordValue, type TypedExpression } from "../../typing/rows/expressions.js";
+import { RecordSource, type ExpressionId, type TypedExpression } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
+
+/** [lld] Keep the exact storage and acquisition together across later fields, even on a path that cannot arrive. */
+export class Spread implements ImplicitlyCopyable {
+    /** [lld] Common source binding of the projected fields. */
+    readonly binding: BindingRef;
+    /** [lld] Event at which construction takes this one source. */
+    readonly acquire: Point;
+
+    constructor(binding: BindingRef, acquire: Point) {
+        design();
+    }
+}
 
 /** [lld]
  * Create one FieldGroup per spread. Bind the source once, including when
  * every field is replaced. Project its surviving fields in the chosen order.
+ * Return the source acquisition point at the actual unpack or loan.
  */
 export function takeFields(
     frame: mut<Frame>,
@@ -22,20 +37,22 @@ export function takeFields(
     row: TypedExpression,
     source: RecordSource,
     values: mut<List<Taken | null>>,
-): void {
+): Spread {
     design();
 }
 
 /** [lld]
  * Name the receiver, record each individual installation at its actual
  * point, and complete only after all parts. Preserve the installed prefix.
+ * Consume this literal's acquisitions in order, leaving any enclosing
+ * literal intact. Replace its inputs with the proof result on the stack.
  */
 export function buildRecord(
     frame: mut<Frame>,
     rows: TypedRows,
-    row: TypedExpression,
-    literal: RecordValue,
+    id: ExpressionId,
+    spreads: mut<List<Spread>>,
     values: mut<List<Taken | null>>,
-): SlotId | null {
+): Construct<Child> {
     design();
 }

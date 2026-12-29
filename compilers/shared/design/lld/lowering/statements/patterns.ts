@@ -12,14 +12,15 @@ import type { Frame } from "../frame/frame.js";
 
 /** [lld]
  * Visit one source, ordered selectors, field positions, holes and rest.
- * Record each acquired binding before later parts and complete only after
- * the last successful part. Preserve partial ownership on failure.
+ * UnpackingList transfers hidden parts atomically. Leave holes unbound.
+ * Keep later checks, defaults and declarations in source order. Failure
+ * preserves the earlier acquisitions and skips all later work.
  */
 export function unpack(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Unpacking | UnpackingList): void {
     design();
 }
 
-/** [lld] Associate the required check with its original acquisition point. */
+/** [lld] At this exact sequence position, attach the limit and emit Bound at PatternCheck.check. */
 export function expect(frame: mut<Frame>, node: NodeId, action: Expecting): void {
     design();
 }

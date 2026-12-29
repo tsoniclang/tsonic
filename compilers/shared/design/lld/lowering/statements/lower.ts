@@ -61,6 +61,9 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * Keep initializer, test position, step and destinations on each loop.
  * A protected region includes its handler binding, finalizer and after point.
  * Each explicit departure owns its reason, even if it has no cleanup.
+ * The exit operation and payload take share one Leave. Await and Yield
+ * link to the suspension point of the very Wait or Offer that owns them.
+ * A never-returning payload has a child but no successful exit operation.
  * Before returning a group with a switch key or guard, supply one
  * ScalarConstant of boolean type and value false in this group's constant
  * range. Reuse the first such literal there or append it once, including
