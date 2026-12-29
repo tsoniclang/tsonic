@@ -420,7 +420,7 @@ function protocol(ids: Occurrences, value: Protocol<Child>): Protocol<Child> {
     if (is<Cursor<Child>>(value)) {
         return new Cursor<Child>(ids.child(value.advance));
     }
-    return is<Producer>(value) ? new Producer() : new Scalars();
+    return is<Producer>(value) ? new Producer() : new Scalars(binding(ids, value.index));
 }
 
 function traversal(ids: Occurrences, value: Traversal<Child, Pause, Point>): Traversal<Child, Pause, Point> {

@@ -320,7 +320,13 @@ export class Elements implements ImplicitlyCopyable {
     }
 }
 
-export class Scalars implements ImplicitlyCopyable {}
+export class Scalars implements ImplicitlyCopyable {
+    readonly index: BindingRef | null;
+
+    constructor(index: BindingRef | null) {
+        this.index = index;
+    }
+}
 
 export class Cursor<U> {
     readonly advance: origins<U, advance>;

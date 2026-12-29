@@ -61,7 +61,7 @@ import { Origin, roleClosing, roleCondition, roleResult, roleWritten } from "../
 import type { Operand } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import { truth } from "../../types/domains/value.js";
-import { kindBoolean, kindString, kindVoid } from "../../types/domains/domains.js";
+import { kindBoolean, kindString, kindUInt32, kindVoid } from "../../types/domains/domains.js";
 import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import {
@@ -438,7 +438,9 @@ function visited(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Itera
         if (is<CursorCalls>(bound)) {
             protocol = new Cursor<Child>(frame.occurrences.child(walk.request));
         } else if (frame.targets.kind(bound).same(kindString)) {
-            protocol = new Scalars();
+            const counter = frame.targets.primitive(kindUInt32);
+            const position = frame.temporary(counter);
+            protocol = new Scalars(frame.builder.binding(position));
         } else {
             protocol = new Elements(null);
         }

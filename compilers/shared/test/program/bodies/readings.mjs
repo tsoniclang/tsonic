@@ -867,3 +867,94 @@ export async function acquiredReads(api) {
         assert.ok(element.part.value.bounds.phase < result.observe.phase);
     }
 }
+
+export async function traversalStorage(api) {
+    function statements(body, tag) {
+        return body.rows.statements.filter(row => api.variantStatement(row.kind) === tag).map(row => row.kind.value);
+    }
+
+    const program = `
+        function* steps(): Sequence<int32> {
+            try { yield 1; yield 2; } finally { throw new Error("close"); }
+        }
+        export function run(): void { for (const x of steps()) { break; } }
+    `;
+    const selected = selection(api, { library: true, source: program }, "run");
+    const caller = api.textBody(selected, "run", null);
+    const [loop] = statements(caller, "Traversal");
+    assert.ok(loop.source.save);
+    assert.notDeepEqual(loop.source.save, loop.item);
+    assert.equal(loop.close, null);
+    const cleanup = api.textFullCleanup(caller);
+    const steps = cleanup.generals.flatMap(plan => plan.steps);
+    const actions = steps.filter(step => api.variantStep(step) === "Action").map(step => step.value);
+    const ordered = cleanup.regions.flatMap(region =>
+        region && api.variantRegion(region.form) === "Ordered" ? region.form.value.ends : [],
+    );
+    const ends = [...actions, ...ordered].filter(end => api.variantWork(end.work) === "EndValue");
+    assert.deepEqual(
+        ends.map(end => end.work.value.value.root.value),
+        [loop.source.save],
+    );
+
+    for (const [name, protocol] of [
+        ["the-source-after-the-loop", "Elements"],
+        ["a-text", "Scalars"],
+        ["the-result-of-a-call", "Elements"],
+    ]) {
+        const source = await readFile("test/cases/corpus/concurrency/waiting/loops/" + name + ".ts", "utf8");
+        const body = api.textBody(selection(api, { library: true, source }, "run"), "g", null);
+        const [traversal] = statements(body, "Traversal");
+        assert.equal(api.variantProtocol(traversal.protocol), protocol);
+        const { index } = traversal.protocol.value;
+        const saved = traversal.source.save;
+        assert.ok(index && saved);
+        assert.equal(new Set([index.position, saved.position, traversal.item.position]).size, 3);
+        assert.equal(body.bindings[saved.position].storage.suspended, true);
+        const position = body.bindings[index.position];
+        assert.equal(position.storage.suspended, true);
+        assert.equal(position.mutable, true);
+        assert.notDeepEqual(position.type, body.bindings[traversal.item.position].type);
+        const offers = statements(body, "Offer");
+        assert.equal(offers.length, 2);
+        for (const [i, offer] of offers.entries()) {
+            const inside = i === 0 || name !== "the-source-after-the-loop";
+            assert.ok(offer.waiting.cases.length > 0);
+            for (const { live } of offer.waiting.cases) {
+                for (const ref of [saved, index]) {
+                    assert.deepEqual(
+                        live.filter(item => item.position === ref.position),
+                        inside ? [ref] : [],
+                    );
+                }
+            }
+        }
+    }
+
+    const nestedSource = `
+        function* g(items: owned<int32[]>, text: owned<string>): Sequence<int32> {
+            for (const n of items) {
+                for (const c of text) { yield n; }
+                yield n;
+            }
+        }
+        export function run(): void { for (const n of g([4, 5], "ab")) { break; } }
+    `;
+    const nestedBody = api.textBody(selection(api, { library: true, source: nestedSource }, "run"), "g", null);
+    const [outer, inner] = statements(nestedBody, "Traversal");
+    const held = [outer, inner].flatMap(row => [row.source.save.position, row.protocol.value.index.position]);
+    assert.equal(new Set(held).size, 4);
+    const [both, onlyOuter] = statements(nestedBody, "Offer");
+    for (const [offer, expected] of [
+        [both, held],
+        [onlyOuter, held.slice(0, 2)],
+    ]) {
+        assert.ok(offer.waiting.cases.length > 0);
+        for (const { live } of offer.waiting.cases) {
+            assert.deepEqual(
+                held.filter(id => live.some(item => item.position === id)),
+                expected,
+            );
+        }
+    }
+}
