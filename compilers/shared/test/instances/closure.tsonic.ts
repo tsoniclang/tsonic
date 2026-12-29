@@ -112,7 +112,7 @@ function branches(stamps: mut<BodyStamps>, effect: boolean, scoped: boolean): Bo
         builder.append(block, at(1), new Scope(mark, none), boundary);
     }
     builder.append(block, at(1), new Choose(place, none, none), decision);
-    builder.endStatement(branch, new Branch<Child>(new Child(test, ownedPassing, take, decision), yes, no));
+    builder.endStatement(branch, new Branch<Child>(new Child(test, ownedPassing, take, decision, null), yes, no));
     let children = createList<StatementRef>();
     appendRow(children, branch);
     const done = builder.point(new Complete());
@@ -290,13 +290,13 @@ export function declared(mode: uint32): boolean {
     if (mode === 1 || mode === 5) {
         const value = builder.expression(at(2), type);
         builder.point(new Observe());
-        builder.endExpression(value, new Literal(constant));
+        builder.endExpression(value, new Literal(constant, null));
         const install = builder.point(new Install());
         if (mode === 1) {
             const place = builder.place(slot);
             builder.append(block, at(2), new Write(place, constant, null), install);
         }
-        const input = new Child(value, ownedPassing, install, null);
+        const input = new Child(value, ownedPassing, install, null, null);
         builder.endStatement(statement, new Declare<Child>(local, input, install));
     } else {
         const end = builder.point(new Complete());
@@ -315,11 +315,11 @@ export function declared(mode: uint32): boolean {
             builder.endExpression(capture, new Read(local, null));
             let captures = createList<Child>();
             const taken = builder.point(new Install());
-            appendRow(captures, new Child(capture, ownedPassing, taken, null));
-            builder.endExpression(expression, new FunctionValue<Child>(new Id<InstanceKey>(0), move(captures)));
+            appendRow(captures, new Child(capture, ownedPassing, taken, null, null));
+            builder.endExpression(expression, new FunctionValue<Child>(new Id<InstanceKey>(0), move(captures), taken));
         }
         const end = builder.point(new Complete());
-        builder.endStatement(use, new Evaluate<Child>(new Child(expression, ownedPassing, end, null)));
+        builder.endStatement(use, new Evaluate<Child>(new Child(expression, ownedPassing, end, null, null)));
         appendRow(children, use);
     } else if (mode === 4) {
         const later = builder.statement(at(4));
@@ -331,12 +331,12 @@ export function declared(mode: uint32): boolean {
         const select = builder.point(new SelectPlace());
         const value = builder.expression(at(4), type);
         builder.point(new Observe());
-        builder.endExpression(value, new Literal(constant));
+        builder.endExpression(value, new Literal(constant, null));
         const replace = builder.point(new Activate());
         const install = builder.point(new Install());
         builder.append(block, at(4), new Write(place, constant, null), install);
-        const target = new Child(left, ownedPassing, select, null);
-        const input = new Child(value, ownedPassing, replace, null);
+        const target = new Child(left, ownedPassing, select, null, null);
+        const input = new Child(value, ownedPassing, replace, null, null);
         builder.endStatement(later, new Store<Child>(target, input, new StorePoints(replace, install), null, null));
         appendRow(children, later);
     }
@@ -409,7 +409,7 @@ function copies(stamps: mut<BodyStamps>): Body {
     }
     const binding = builder.binding(input);
     builder.endExpression(expression, new Read(binding, null));
-    builder.endStatement(statement, new Evaluate<Child>(new Child(expression, ownedPassing, take, null)));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(expression, ownedPassing, take, null, null)));
     let children = createList<StatementRef>();
     appendRow(children, statement);
     const done = builder.point(new Complete());
@@ -602,7 +602,7 @@ export function forms(): boolean {
         } else {
             builder.endExpression(value, new Fill());
         }
-        builder.endStatement(statement, new Evaluate<Child>(new Child(value, ownedPassing, take, null)));
+        builder.endStatement(statement, new Evaluate<Child>(new Child(value, ownedPassing, take, null, null)));
         appendRow(children, statement);
     }
     const done = builder.point(new Complete());

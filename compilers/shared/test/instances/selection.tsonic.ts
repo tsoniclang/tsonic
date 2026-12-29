@@ -118,8 +118,8 @@ function arm(builder: mut<Builder>, index: uint32): StatementRef {
     const type = new Id<TypeRow>(index);
     const value = builder.expression(at(), type);
     const take = builder.point(new Observe());
-    builder.endExpression(value, new FunctionValue<Child>(new Id<ClosureKey>(index), createList<Child>()));
-    builder.endStatement(statement, new Evaluate<Child>(new Child(value, ownedPassing, take, null)));
+    builder.endExpression(value, new FunctionValue<Child>(new Id<ClosureKey>(index), createList<Child>(), take));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(value, ownedPassing, take, null, null)));
     return statement;
 }
 
@@ -132,13 +132,13 @@ function outer(stamps: mut<BodyStamps>, flag: ConstantId): Code {
     const value = builder.expression(at(), new Id<TypeRow>(0));
     const take = builder.point(new Observe());
     const decision = builder.decision();
-    builder.endExpression(value, new Literal(flag));
+    builder.endExpression(value, new Literal(flag, null));
     const yes = arm(builder, 1);
     const no = arm(builder, 2);
     const none = new Block(0, 0);
     let operations = new IdList<OperationRow>();
     builder.append(operations, at(), new Choose(flag, none, none), decision);
-    builder.endStatement(branch, new Branch<Child>(new Child(value, ownedPassing, take, decision), yes, no));
+    builder.endStatement(branch, new Branch<Child>(new Child(value, ownedPassing, take, decision, null), yes, no));
     let children = createList<StatementRef>();
     appendRow(children, branch);
     const end = builder.point(new Complete());
@@ -157,8 +157,8 @@ function arrow(stamps: mut<BodyStamps>, id: ConstantId): Code {
     const statement = builder.statement(at());
     const value = builder.expression(at(), new Id<TypeRow>(0));
     const take = builder.point(new Observe());
-    builder.endExpression(value, new Literal(id));
-    builder.endStatement(statement, new Evaluate<Child>(new Child(value, ownedPassing, take, null)));
+    builder.endExpression(value, new Literal(id, null));
+    builder.endStatement(statement, new Evaluate<Child>(new Child(value, ownedPassing, take, null, null)));
     let children = createList<StatementRef>();
     appendRow(children, statement);
     const end = builder.point(new Complete());
@@ -314,12 +314,12 @@ function labels(
     const value = builder.expression(at(), type);
     const take = builder.point(new Observe());
     builder.endExpression(value, new Read(binding, null));
-    const subject = new Child(value, ownedPassing, take, null);
+    const subject = new Child(value, ownedPassing, take, null, null);
     const dynamic = builder.expression(at(), type);
     const first = builder.decision();
     builder.endExpression(dynamic, new Read(binding, null));
     let keys = createList<Child>();
-    appendRow(keys, new Child(dynamic, ownedPassing, first, first));
+    appendRow(keys, new Child(dynamic, ownedPassing, first, first, null));
     let later = new IdList<OperationRow>();
     let ways = new Ways();
     const test = builder.expression(at(), type);
@@ -330,8 +330,8 @@ function labels(
         ways.add(false, true, 0);
     }
     const second = builder.decision();
-    builder.endExpression(test, new Literal(flag));
-    const last = new Child(test, ownedPassing, observed, second);
+    builder.endExpression(test, new Literal(flag, null));
+    const last = new Child(test, ownedPassing, observed, second, null);
     const none = new Block(0, 0);
     builder.append(later, at(), new Choose(flag, none, none), second);
     ways.add(false, true, 0);
@@ -349,9 +349,9 @@ function labels(
         let constants = createList<ConstantId>();
         appendRow(constants, key);
         appendRow(constants, flag);
-        appendRow(arms, new Arm<Child>(move(keys), null, body, move(constants), createList<Point>()));
+        appendRow(arms, new Arm<Child>(move(keys), null, body, move(constants), createList<Point>(), null));
     } else {
-        appendRow(arms, new Arm<Child>(move(keys), guard ? last : null, body, null, null));
+        appendRow(arms, new Arm<Child>(move(keys), guard ? last : null, body, null, null, null));
     }
     builder.endStatement(statement, new Switch<Child>(subject, move(arms), miss));
     let children = createList<StatementRef>();
@@ -494,12 +494,12 @@ function guardedStore(stamps: mut<BodyStamps>, presence: boolean, when: boolean)
     const limit = builder.expression(at(), type);
     const observation = builder.point(new Observe());
     const count = new Id<Constant>(0);
-    builder.endExpression(limit, new Literal(count));
+    builder.endExpression(limit, new Literal(count, null));
     const check = builder.point(new Check());
     builder.append(operations, at(), new Bound(new Id<Constant>(1), count, below, true, false), check);
     builder.endStatement(
         bound,
-        new PatternCheck<Child>(new Child(limit, ownedPassing, observation, null), 2, check, null),
+        new PatternCheck<Child>(new Child(limit, ownedPassing, observation, null, null), 2, check, null),
     );
     const store = builder.statement(at());
     builder.destination(place);
@@ -512,7 +512,7 @@ function guardedStore(stamps: mut<BodyStamps>, presence: boolean, when: boolean)
     const right = builder.expression(at(), type);
     const take = builder.point(new Observe());
     const value = new Id<Constant>(2);
-    builder.endExpression(right, new Literal(value));
+    builder.endExpression(right, new Literal(value, null));
     const replace = builder.point(new Activate());
     const install = builder.point(new Install());
     let nested = new IdList<OperationRow>();
@@ -520,8 +520,8 @@ function guardedStore(stamps: mut<BodyStamps>, presence: boolean, when: boolean)
     const written = builder.rows.block(nested);
     const empty = new Block(0, 0);
     builder.append(operations, at(), new Choose(place, when ? written : empty, when ? empty : written), decision);
-    const selected = new Child(target, ownedPassing, selection, null);
-    const replacement = new Child(right, ownedPassing, take, null);
+    const selected = new Child(target, ownedPassing, selection, null, null);
+    const replacement = new Child(right, ownedPassing, take, null, null);
     builder.endStatement(
         store,
         new Store<Child>(selected, replacement, new StorePoints(replace, install), condition, null),

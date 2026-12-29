@@ -1355,6 +1355,7 @@ export class Observations {
             this.cleanupSave(ref, save),
             this.point(child.take),
             test === null ? null : this.point(test),
+            child.convert === null ? null : this.point(child.convert),
         );
         const locations = new Backing(
             this.place(ref),

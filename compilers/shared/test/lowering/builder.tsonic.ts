@@ -47,7 +47,7 @@ export function ordered(): boolean {
     builder.endExpression(inner, new Read(binding, null));
     const take = builder.point(new Complete());
     const decision = builder.decision();
-    builder.endExpression(outer, new Negate<Child>(new Child(inner, ownedPassing, take, null)));
+    builder.endExpression(outer, new Negate<Child>(new Child(inner, ownedPassing, take, null, null)));
     const yes = builder.statement(at);
     const start = builder.point(new Enter());
     const end = builder.point(new Complete());
@@ -56,7 +56,10 @@ export function ordered(): boolean {
     let ids = new IdList<OperationRow>();
     const choose = new Choose(builder.place(input), empty, empty);
     const id = builder.append(ids, at, choose, decision);
-    builder.endStatement(branch, new Branch<Child>(new Child(outer, ownedPassing, decision, decision), yes, null));
+    builder.endStatement(
+        branch,
+        new Branch<Child>(new Child(outer, ownedPassing, decision, decision, null), yes, null),
+    );
     let children = createList<StatementRef>();
     appendRow(children, branch);
     const done = builder.point(new Complete());

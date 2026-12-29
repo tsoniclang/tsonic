@@ -75,6 +75,7 @@ import {
 import type { Child, OpenQuotation, OpenScalar, Pause, Site, Structure } from "./links.js";
 import {
     Acquire,
+    Convert as ConvertPhase,
     Install,
     ExpressionRef,
     Observe,
@@ -86,7 +87,7 @@ import {
     sameNode,
 } from "./structure.js";
 import { Value } from "./ways.js";
-import { Destructure, Offer, PatternCheck, Store, Update, type StatementKind } from "./statements.js";
+import { Destructure, Offer, PatternCheck, ReturnValue, Store, Update, type StatementKind } from "./statements.js";
 
 export { observedPresence } from "./operands.js";
 
@@ -277,12 +278,14 @@ export function orderedActionUses(body: Body, facts: Facts, id: ActionId): List<
 // A prefix sum over phases in each reference family makes every checked
 // lookup independent of source order and the positions of neighboring rows.
 class PhaseUses {
+    converted: boolean;
     unnamed: boolean;
     previous: boolean;
     operations: IdList<OperationRow>;
     children: List<Child>;
 
     constructor(acquire: boolean) {
+        this.converted = false;
         this.unnamed = acquire;
         this.previous = false;
         this.operations = new IdList<OperationRow>();
@@ -431,6 +434,27 @@ class PhaseIndex {
             if ((!sameNode(take.node, owner) && !sameNode(take.node, id)) || !this.name(take.node, take)) {
                 return false;
             }
+            const convert = edge.convert;
+            if (convert !== null) {
+                const at = this.position(convert);
+                if (
+                    at === null ||
+                    !sameNode(convert.node, owner) ||
+                    convert.phase >= take.phase ||
+                    rowAt(this.phases, at).converted ||
+                    this.at(convert).operations.count() !== 1
+                ) {
+                    return false;
+                }
+                const step = is<StatementRef>(owner)
+                    ? rowAt(rowAt(tree.statements, owner.position).site.phases, convert.phase)
+                    : rowAt(rowAt(tree.expressions, owner.position).site.phases, convert.phase);
+                const op = code.body.row(this.at(convert).operations.at(0)).operation;
+                if (!(is<Widen>(op) && is<ConvertPhase>(step)) && !(is<Write>(op) && is<Install>(step))) {
+                    return false;
+                }
+                editRow(this.phases, at).converted = true;
+            }
             const test = edge.decision;
             if (test !== null) {
                 if (
@@ -450,6 +474,17 @@ class PhaseIndex {
                 const kind: borrow<StatementKind<Child, Pause, Point>> = rowAt(tree.statements, owner.position).kind;
                 if (is<Store<Child>>(kind) && kind.value.expression.position === id.position) {
                     consume = kind.install;
+                } else if (is<ReturnValue<Child>>(kind) && kind.install !== null) {
+                    // Other returns may install into this same result slot.
+                    // Bind the operand at the write of this return alone.
+                    consume = kind.install;
+                    if (
+                        !sameNode(consume.node, owner) ||
+                        consume.phase >= take.phase ||
+                        (convert !== null && convert.phase >= consume.phase)
+                    ) {
+                        return false;
+                    }
                 }
             }
             const phase = this.position(consume);
@@ -719,6 +754,14 @@ class PhaseIndex {
                 return false;
             }
             let invoke: Point | null = is<InvokeValue<Child, Target>>(kind) ? kind.invoke : null;
+            if (
+                is<Scalar<Child>>(kind) &&
+                kind.right !== null &&
+                kind.left.take.phase === kind.right.take.phase &&
+                kind.compute.phase !== kind.left.take.phase
+            ) {
+                invoke = kind.compute;
+            }
             if (is<Wait<Child, Pause>>(kind)) {
                 const suspend = kind.waiting.suspend;
                 if (

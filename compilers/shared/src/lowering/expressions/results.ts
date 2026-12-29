@@ -1,14 +1,7 @@
 import { Complete as Completed } from "../../core/operations/build.js";
 import { invocation, type Invoked, unary as invokeUnary } from "../frame/invocation.js";
 import { Write } from "../../core/operations/transfer.js";
-import {
-    Handoff as HandoffPhase,
-    type Point,
-    Acquire,
-    Complete,
-    Convert,
-    Observe,
-} from "../../core/bodies/structure.js";
+import { Handoff as HandoffPhase, type Point, Acquire, Complete, Observe } from "../../core/bodies/structure.js";
 import { Child, OpenQuotation, OpenScalar, type Pause } from "../../core/bodies/links.js";
 import {
     Cast,
@@ -141,7 +134,7 @@ function given(frame: mut<Frame>, row: TypedExpression, value: Scalar | string, 
     const type = wide ? frame.targets.primitive(is<string>(value) ? kindString : value.kind) : row.type;
     const id = constant(frame, type, value);
     const result = widen(frame, row, type, row.type, id);
-    end(frame, visit, new Literal(id));
+    end(frame, visit, new Literal(id, null));
     return result;
 }
 
@@ -252,8 +245,9 @@ export class Results {
         if (is<Scalar | OpenNumber | string>(op)) {
             const value = constant(frame, row.type, op);
             const lent = visit.mode !== null && visit.mode.read() && is<Scalar>(op) && op.kind.same(kindAbsence);
-            this.put(lent ? stored(frame, row.node, row.type, value, readPassing) : value);
-            end(frame, visit, new Literal(value));
+            const saved = lent ? stored(frame, row.node, row.type, value, readPassing) : null;
+            this.put(saved === null ? value : saved.slot);
+            end(frame, visit, new Literal(value, saved === null ? null : saved.at));
             return true;
         }
         if (is<ModuleRead | Required>(op)) {
@@ -271,8 +265,9 @@ export class Results {
                 const value = is<Id<Constant>>(key) ? key : frame.constants.add(key);
                 const mode = visit.mode ?? readPassing;
                 const slot = is<Id<Constant>>(key) || (is<AbsentConstant>(key) && mode.read());
-                this.put(slot ? stored(frame, row.node, row.type, value, mode) : value);
-                end(frame, visit, new Literal(value));
+                const saved = slot ? stored(frame, row.node, row.type, value, mode) : null;
+                this.put(saved === null ? value : saved.slot);
+                end(frame, visit, new Literal(value, saved === null ? null : saved.at));
                 return true;
             }
             const place = frame.builder.rows.places.add(new Place(key, new Run<Step, BodyPool>(0, 0), row.type));
@@ -292,13 +287,13 @@ export class Results {
         if (is<IdentityRead>(op)) {
             const value = frame.constants.add(new TypeKeyConstant(row.type, op.subject));
             this.put(value);
-            end(frame, visit, new Literal(value));
+            end(frame, visit, new Literal(value, null));
             return true;
         }
         if (is<StaticRead>(op)) {
             const value = frame.constants.add(new StaticConstant(row.type, op.term));
             this.put(value);
-            end(frame, visit, new Literal(value));
+            end(frame, visit, new Literal(value, null));
             return true;
         }
         if (is<QuotedRead>(op)) {
@@ -321,14 +316,14 @@ export class Results {
             this.put(deliver(frame, row.node, closure.result, visit.mode, new Observe()));
             const captures = frame.occurrences.children(op.count, closure.handoff);
             const body = frame.closure(op.arrow);
-            end(frame, visit, new FunctionValue<Child>(body, move(captures)));
+            end(frame, visit, new FunctionValue<Child>(body, move(captures), closure.handoff));
             return true;
         }
         if (is<FunctionReference>(op)) {
             const target = frame.targets.target(op.target);
             const value = frame.constants.add(new CallableConstant(row.type, target));
             this.put(value);
-            end(frame, visit, new Literal(value));
+            end(frame, visit, new Literal(value, null));
             return true;
         }
         return false;
@@ -352,7 +347,7 @@ export class Results {
         } else if (is<BoundCalculation>(op)) {
             const run = argumentsOf(frame, 2, this.values);
             const output = run === null ? null : resultOfExpression(frame, row.type, ownedPassing);
-            answer = invocation(frame, new Origin(row.node, roleWritten), op.bound, output, run);
+            answer = invocation(frame, new Origin(row.node, roleWritten), op.bound, output, run, null);
             count = 2;
         } else if (is<ValueCall>(op)) {
             answer = invokeValue(frame, row, rows.expressions.at(op.callee).type, op, this.values);
@@ -364,7 +359,7 @@ export class Results {
             answer = createError(frame, row, popRow(this.values), op.native);
         } else {
             const value = popRow(this.values);
-            const input = is<Id<Constant>>(value) ? stored(frame, row.node, row.type, value, readPassing) : value;
+            const input = is<Id<Constant>>(value) ? stored(frame, row.node, row.type, value, readPassing).slot : value;
             const output = input === null ? null : frame.temporary(row.type);
             answer = invokeUnary(frame, new Origin(row.node, roleTransfer), op.target, output, input);
         }
@@ -413,6 +408,7 @@ export class Results {
         const row = rows.expressions.at(visit.id);
         const op = row.meaning;
         let value: Taken | null = null;
+        let prepared: Point | null = null;
         if (is<DirectCall | BoundCalculation | ValueCall | ResourceCall | ErrorValue>(op)) {
             this.call(frame, rows, visit, op);
             return;
@@ -453,7 +449,11 @@ export class Results {
             end(frame, visit, new Wait<Child, Pause>(input, waiting));
             return;
         } else if (is<Shown>(op)) {
-            value = show(frame, row, rows.expressions.at(op.source).type, popRow(this.values));
+            const result = show(frame, row, rows.expressions.at(op.source).type, popRow(this.values));
+            if (result !== null) {
+                value = result.slot;
+                prepared = result.at;
+            }
         } else if (is<Tested>(op)) {
             const source = popRow(this.values);
             if (op.question.retain && visit.tested) {
@@ -484,9 +484,17 @@ export class Results {
                     }
                 }
             }
-            value = binary(frame, row, popRow(this.values), right);
+            const result = binary(frame, row, popRow(this.values), right);
+            if (result !== null) {
+                value = result.slot;
+                prepared = result.at;
+            }
         } else {
-            value = unary(frame, row, popRow(this.values));
+            const result = unary(frame, row, popRow(this.values));
+            if (result !== null) {
+                value = result.slot;
+                prepared = result.at;
+            }
         }
         this.put(deliver(frame, row.node, value, visit.mode, new Observe()));
         if (is<Tested>(op)) {
@@ -496,16 +504,16 @@ export class Results {
             const parts = frame.occurrences.children(count, frame.builder.point(new HandoffPhase()));
             end(frame, visit, new Interpolate<Child>(move(parts)));
         } else {
-            const take = frame.builder.point(is<Conversion | Shown | Read>(op) ? new Convert() : new Observe());
+            const take = prepared === null ? frame.builder.point(new Observe()) : prepared;
             const left = frame.occurrences.child(take);
             if (is<Comparison>(op)) {
                 const right = frame.occurrences.child(take);
                 end(frame, visit, new Compare<Child>(left, op.relation, op.subject, right));
             } else if (is<Calculation>(op)) {
                 const right = frame.occurrences.child(take);
-                end(frame, visit, new Numeric<Child>(left, op.operation, right));
+                end(frame, visit, new Numeric<Child>(left, op.operation, right, take));
             } else if (is<UnaryCalculation>(op)) {
-                end(frame, visit, new Numeric<Child>(left, op.operation, null));
+                end(frame, visit, new Numeric<Child>(left, op.operation, null, take));
             } else if (is<OpenCalculation>(op)) {
                 const right = op.right === null ? null : frame.occurrences.child(take);
                 end(frame, visit, new OpenScalar(op.operation, left, right));

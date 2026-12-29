@@ -38,12 +38,11 @@ export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop
     return exhausted;
 }
 
-export function jump(frame: mut<Frame>, node: NodeId, breaking: boolean, passed: uint32): void {
+export function jump(frame: mut<Frame>, node: NodeId, breaking: boolean, passed: uint32): Point {
     const loop = frame.loopBehind(passed);
     const origin = new Origin(node, roleWritten);
-    if (breaking) {
-        frame.emit(origin, new Leave(new BreakExit(loop)), new LeavePhase());
-    } else {
-        frame.emit(origin, new Leave(new ContinueExit(loop)), new LeavePhase());
-    }
+    const leave = frame.builder.point(new LeavePhase());
+    const exit: BreakExit | ContinueExit = breaking ? new BreakExit(loop) : new ContinueExit(loop);
+    frame.emitAt(origin, new Leave(exit), leave);
+    return leave;
 }
