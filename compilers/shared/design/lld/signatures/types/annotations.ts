@@ -4,7 +4,7 @@
  */
 
 import { design } from "../../design.js";
-import { type borrow, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Requests, type BodyAnnotation } from "./requests.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { type ParameterList, type TypeId, type TypeList } from "../../types/rows/type-rows.js";
@@ -14,6 +14,7 @@ import { type Reports } from "../../diagnostics/reports.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Kinds } from "../inputs/kinds.js";
+import type { Declarations } from "./publication.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { Annotations } from "../inputs/type-syntax.js";
 
@@ -23,6 +24,20 @@ class SignatureWork {
     kinds: Kinds;
 
     constructor() {
+        design();
+    }
+}
+
+// [lld] Keep only published declarations and the corresponding receiver projections.
+export class InspectedHeaders {
+    // [lld] Retain the checked projections only for an inspection.
+    substitutions: Substitutions | null;
+    rows: Declarations | null;
+    constructor() {
+        design();
+    }
+
+    retain(this: mut<InspectedHeaders>, rows: owned<Declarations>, formation: mut<SignatureFormation>): void {
         design();
     }
 }

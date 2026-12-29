@@ -6,7 +6,7 @@
 import { design } from "../../design.js";
 import { type origins, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Headers } from "../contracts/completed.js";
-import { type Declarations, type Header } from "../types/publication.js";
+import { type Header } from "../types/publication.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import { type TypeStep } from "../../names/resolution/type-order.js";
@@ -18,17 +18,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { Types } from "../../types/formation/formation.js";
 import { NeedConstant, type HeaderId, type HeaderState, type PrerequisiteAnswer } from "../inputs/inputs.js";
 import { ReturnSource } from "../types/results.js";
-import type { Substitutions } from "../../types/relations/substitution.js";
-import { SignatureFormation } from "../types/annotations.js";
-
-export class InspectedHeaders {
-    // [lld] Retain the checked projections only for an inspection.
-    substitutions: Substitutions | null;
-    rows: Declarations | null;
-    constructor() {
-        design();
-    }
-}
+import { type InspectedHeaders, SignatureFormation } from "../types/annotations.js";
 
 export class HeaderTasks {
     at(id: DeclarationId): borrow<Header | null, this> {
