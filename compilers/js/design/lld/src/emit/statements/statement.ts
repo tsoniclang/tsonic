@@ -145,12 +145,12 @@ export function block(frame: mut<Frame>, source: Source, id: StatementRef): Bloc
     design();
 }
 
-/** [lld] Emit the Leave event and return the selected pending payload home, if any. */
+/** [lld] At a return, apply the statement's selected Convert and Install completions before Leave, including guard writes for a waiting result. Emit the Leave event and return its selected pending payload home, if any. */
 function leave(frame: mut<Frame>, source: Source, id: StatementRef): BindingRef | null {
     design();
 }
 
-/** [lld] Evaluate a return or error once before explicit exit work. Write the selected pending home for cleanup with Frame.setPending, including loss of a displaced result. Preserve the base and optional key separately. A silent exit uses the native expression. */
+/** [lld] Evaluate a return or error once before explicit exit work. Write the selected pending home for cleanup with Frame.setPending, including loss of a displaced result. Preserve the base and optional key separately. Use the native expression only if both installation and departure are silent. */
 function exitingValue(frame: mut<Frame>, source: Source, id: StatementRef, result: Stored): ExpressionId {
     design();
 }
