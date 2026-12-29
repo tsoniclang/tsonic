@@ -13,13 +13,13 @@ import type { List } from "../../../platform/list.js";
 import type { Outline } from "../../rows/outline.js";
 import type { Actions, Flags } from "./exits.js";
 
-/** [lld] Index lexical exits once per body by their verified scope. */
+/** [lld] Index lexical exits once by verified scope. Resolve entries and exits against that same body. */
 export class SignalOwners {
     /** [lld] Reject distinct lexical owners for a scope. Empty arms referring to the root do not own it. */
     readonly valid: boolean;
 
     /** [lld] Look up Sequence.enter by the same verified scope used to resolve lexical exits. */
-    enter(code: Verified, scope: ScopeId): Point | null {
+    enter(scope: ScopeId): Point | null {
         design();
     }
 
@@ -42,22 +42,13 @@ export class SignalOwners {
      * or flag changes of its own. Use the same Actions and Flags that
      * supply the selected continuation.
      */
-    point(code: Verified, actions: Actions, flags: Flags, id: StartId, linked: Point, outline: Outline): Point | null {
+    point(actions: Actions, flags: Flags, id: StartId, linked: Point, outline: Outline): Point | null {
         design();
     }
 }
 
 /** [lld] Include installs, ends and every candidate release of retained storage on this continuation. */
 export function carriesWork(code: Verified, actions: Actions, id: StartId): boolean {
-    design();
-}
-
-/** [lld]
- * Check the reverse direction for every reached operation. Require its actual
- * completion and failure signals. Reject calls, writes and fallible checks
- * at a proof-only point, including in a body with no outward failure.
- */
-export function coversSignals(code: Verified): boolean {
     design();
 }
 
@@ -235,11 +226,6 @@ export function resumesWaiting(
     point: Point,
     rows: List<AlternativesAt>,
 ): boolean {
-    design();
-}
-
-/** [lld] Test the recorded phase at the supplied occurrence. */
-export function proofOnly(code: Verified, point: Point): boolean {
     design();
 }
 

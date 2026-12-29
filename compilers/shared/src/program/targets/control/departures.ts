@@ -1,4 +1,4 @@
-import { protect, Reachability } from "./reachability.js";
+import { coversSignals, proofOnly, protect, Reachability } from "./reachability.js";
 import { Id } from "../../../base/identity/id.js";
 import { zeros, Uint32Vector } from "../../../base/identity/uint32-vector.js";
 import { Edge, wayFailed } from "../../../core/bodies/edge.js";
@@ -77,7 +77,7 @@ import type { ConstantId } from "../../../core/storage/constant.js";
 import type { BodyId, ClosureKey, InstanceKey } from "../../../core/storage/key.js";
 import type { LoopId, ScopeId } from "../../../core/storage/marks.js";
 import type { Operand, Place } from "../../../core/storage/place.js";
-import { type borrow, Error, is, move, type owned, type uint32 } from "../../../platform/core.js";
+import { type borrow, Error, is, move, type origins, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { type Fault, faultConversionRange, arithmeticFault } from "../../../types/domains/operators.js";
 import { ownedPassing, sameTypeId, type TypeId } from "../../../types/rows/type-rows.js";
@@ -131,9 +131,7 @@ import {
     commonReplacement,
     commonFailure,
     commonLeave,
-    coversSignals,
     Landings,
-    proofOnly,
     resumption,
     roundEntry,
     resumesWaiting,
@@ -529,7 +527,7 @@ function immediate(view: Observations, ready: ReadyTasks, op: OperationId): Imme
 }
 
 export class Departures {
-    readonly owners: SignalOwners;
+    readonly owners: origins<SignalOwners, view>;
     readonly view: borrow<Observations, view>;
     readonly actions: Actions;
     readonly canSuspend: boolean;
@@ -549,7 +547,7 @@ export class Departures {
         let points = createList<Point | null>();
         const owners = new SignalOwners(code);
         const actions = work(view);
-        const flags = new Flags(code, actions, view.initial);
+        const flags = new Flags(code, actions, view.homes.initial);
         let conflict: Point | null = null;
         let starts = new Starts(code);
         let entries = new Uint32Vector(code.startCount());
@@ -562,7 +560,7 @@ export class Departures {
             const start = code.start(id);
             const at = start.site;
             const answer = code.answer(id);
-            if (view.initial.owner(id) !== null) {
+            if (view.homes.initial.owner(id) !== null) {
                 appendRow<Point | null>(points, null);
                 entries.append(next);
                 continue;
@@ -579,7 +577,7 @@ export class Departures {
                 // Landings checks the incoming link before any publication.
                 point = null;
             } else if (linked !== null) {
-                point = owners.point(code, actions, flags, id, linked, blocks);
+                point = owners.point(actions, flags, id, linked, blocks);
                 if (point === null) {
                     valid = false;
                     if (conflict === null) {
@@ -640,7 +638,11 @@ export class Departures {
     entry(start: StartId, position: uint32): EntryKey {
         const code: borrow<Verified> = this.view.code;
         const answer = code.answer(start);
-        if (!is<Possible>(answer) || this.view.initial.owner(start) !== null || position > code.exits(start).count) {
+        if (
+            !is<Possible>(answer) ||
+            this.view.homes.initial.owner(start) !== null ||
+            position > code.exits(start).count
+        ) {
             throw new Error("Missing checked cleanup entry");
         }
         const skip = position > 0 && !prelude(code, start, answer.route);
