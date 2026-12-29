@@ -316,3 +316,12 @@ rules there. Build each requested dispatch once, reporting a refusal at
 the actual invocation before any provider-only request for the same key.
 Preparation of an ordinary root, release policy or environment also
 selects its own executor. Only printing traverses finished routines.
+
+The binding writer owns the erased signature key and receiver decision
+alongside the slot modifiers. This avoids a dependency back from the body
+writer to the module writer. Construct environment release routines with
+the corresponding signature, before the first statement. Transfer their
+list into the module once. Adapter registration also records the element
+types needed for raw layout and the exact load and store directions.
+The plain layout builder consumes these requirements even if a type
+is needed only by a provider.

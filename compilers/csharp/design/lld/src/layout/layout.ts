@@ -1,3 +1,4 @@
+import type { Routine } from "../tree/routine.js";
 import { Requirements } from "./requirements.js";
 import { design } from "../../design.js";
 import { type Shapes } from "./size.js";
@@ -18,6 +19,8 @@ export class Layout {
     members: Set<string>;
     symbols: Set<string>;
     named: Set<uint32>;
+    /** [lld] Release routines for closure environments, produced with their signatures and moved once into the module. */
+    environments: Routine[];
     containers: Set<uint32>;
     policies: Set<uint32>;
     structs: TypeId[];

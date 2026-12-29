@@ -52,3 +52,13 @@ export function parameter(type: Type, access: PassingMode, scope: uint32, bits: 
 export function mode(content: PassingMode, interior: boolean): string {
     design();
 }
+
+/** [lld] Reserve the erased native signature once. Retain an authored hook on its record whenever representable. */
+export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
+    design();
+}
+
+/** [lld] CLR name and parameter signature after erasure, excluding the result. */
+function memberKey(row: Routine, receiver: uint32): string {
+    design();
+}

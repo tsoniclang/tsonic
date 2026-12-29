@@ -24,6 +24,10 @@ export class Requirements {
     callbacks: DispatchRequest[];
     imported: Set<uint32>;
     required: NativeFields;
+    /** [lld] Element types needed by native operations and their actual load or store directions. */
+    raw: Set<uint32>;
+    loads: Set<uint32>;
+    stores: Set<uint32>;
 
     /** [lld] Register the adapter's runtime, callback dispatch and imported delegate requirements at the binding site. */
     adapter(this: mut<Requirements>, row: Adapter, site: SourceSite): void {
@@ -31,10 +35,7 @@ export class Requirements {
     }
 
     constructor() {
-        this.runtime = new Runtime();
-        this.boxes = new Set<uint32>();
-        this.constants = new Set<uint32>();
-        this.dispatches = [];
+        design();
     }
 
     record(this: mut<Requirements>, value: Expression, site: SourceSite): void {

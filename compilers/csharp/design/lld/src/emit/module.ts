@@ -1,4 +1,3 @@
-import type { Routine } from "../tree/routine.js";
 import type { Alternatives } from "../layout/view.js";
 import type { CSharpOptions } from "../selection/options.js";
 import { design } from "../../design.js";
@@ -24,15 +23,5 @@ export function emitModule(
 
 /** [lld] Mark selected entries and closed dispatch suppliers that need an explicit receiver before building any method. */
 function entries(program: Program, choices: Alternatives, layout: mut<Layout>, main: uint32 | null): void {
-    design();
-}
-
-/** [lld] Reserve the erased native signature once. Retain an authored hook on its record whenever representable. */
-export function reserveMember(layout: mut<Layout>, row: mut<Routine>): void {
-    design();
-}
-
-/** [lld] CLR name and parameter signature after erasure, excluding the result. */
-function memberKey(row: Routine, receiver: uint32): string {
     design();
 }
