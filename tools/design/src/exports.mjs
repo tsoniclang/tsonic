@@ -44,7 +44,7 @@ function visitFiles(folder, consume) {
 // Include imports from tests and other components without loading or executing those projects.
 function clients(component, mark) {
     const dir = resolve(component.location),
-        base = dirname(dir);
+        base = component.grouped ? dir : dirname(dir);
     const folders = [join(base, "test")];
     if (component.name === "shared" && dirname(base) === resolve("compilers")) {
         for (const compiler of readdirSync(dirname(base), { withFileTypes: true })) {
@@ -163,7 +163,8 @@ export function exportHints(component) {
     const hints = [];
     for (const [file, unit] of source.parsed) {
         // The package entry and compiler platform providers are consumed by the build.
-        if (file === "index.ts" || file.startsWith("platform/") || uses.get(file)?.has("*")) {
+        const path = component.grouped && file.startsWith("src/") ? file.slice(4) : file;
+        if (path === "index.ts" || path.startsWith("platform/") || uses.get(file)?.has("*")) {
             continue;
         }
         hints.push(...candidates(source, unit, uses.get(file)));

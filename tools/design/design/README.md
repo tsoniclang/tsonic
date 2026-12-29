@@ -18,6 +18,17 @@ name. The high-level design starts at `HLD.md` beside the design source
 directory. Link additional Markdown subjects in `hld/` from this page. The
 one folder table can appear in the entrance or a subject file. Check
 the same files in the working tree and in Git.
+
+For a compiler with several source folders, give one root and its
+comma-separated child names. For example,
+`--component csharp compilers/csharp:src,command compilers/csharp/design/lld`
+checks `src/` and `command/` together. Include every folder of shipped
+TypeScript. Leave out test, build, .temp and design. The source and the
+skeleton keep both prefixes so `command/target.ts` can import
+`../src/index.js`. Use distinct, nonempty child names. Generation, checks
+and Git ranges use the same selection. A single path without a folder
+list keeps its existing paths relative to that directory.
+
 Include shared when checking a writer that uses it.
 
 `check` reads the working files. With `--range BASE..HEAD` it reads committed
