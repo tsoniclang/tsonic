@@ -186,7 +186,7 @@ function exitingValue(
 }
 
 /** [lld] Emit a pretest or posttest at its selected phase. Use the native header expression for a quiet test with no prefix. Otherwise write a conditional break, taking the supplied Loop.exhausted leave only on false. */
-function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>, test: Use): ExpressionId | null {
+function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): ExpressionId | null {
     design();
 }
 

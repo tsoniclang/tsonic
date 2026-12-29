@@ -1,3 +1,4 @@
+import type { Shape } from "../../layout/model/shape.js";
 import type { ExpressionId } from "../frame/expression.js";
 import { design } from "../../../design.js";
 import type { mut } from "@platform/core";
@@ -13,6 +14,11 @@ export type Walk = Traversal<Use, Suspension, ItemDelivery>;
 
 /** [lld] Bind the item and any supplied index at delivery. Preserve backing for an escaping or address-sensitive read loan. Only MoveValue consumes. */
 export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: Stored): void {
+    design();
+}
+
+/** [lld] Use a native item binding only for stable, unpacked elements with no index, mutable cell, separate address or represented copy. */
+export function nativeElements(frame: Frame, source: Source, loop: Walk, shape: Shape): boolean {
     design();
 }
 
