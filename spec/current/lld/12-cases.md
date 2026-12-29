@@ -202,7 +202,12 @@ value, a guard that ends with its scope and a container of owned items. So
 these programs need no installed library and no target package, and each
 compiler proves the behavior for classes that anybody could write. Tests of
 our own library classes stay with the libraries. An architecture test
-refuses a path of a test that leads out of the repository.
+refuses a path of a test that leads out of the repository. Check file
+imports, module-relative URLs and paths to fixture files at the same
+point as test imports. A string containing a sample program is data.
+Use the five sources under `test/project/reader` for the graph schema
+and `test/project/grammar.tsonic.ts` for the slash factory. A damaged
+schema is a change to a private copy of the fixture.
 
 ### Programs, generated sets and commands
 
@@ -321,8 +326,9 @@ For a generated comparison or a command scenario, keep the generator,
 the independent calculation and the observations together. Its program
 imports the ordinary declarations that it uses. A repetition of an owner
 uses the clone receiver. A guard is a local whose ordinary drop releases
-the lock. Checked numeric results use individual common:checked calls.
-Use the same language imports as a corpus program. A test of a library
+the lock. Check ordinary integer results in shared. The models for checked
+addition, division, remainder and exponentiation use common:checked
+with the library clients. Use the same language imports as a corpus program. A test of a library
 rule itself belongs with its other clients.
 
 ### Groups
