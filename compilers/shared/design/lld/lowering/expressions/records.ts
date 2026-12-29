@@ -7,12 +7,24 @@ import { design } from "../../design.js";
 import { type Taken } from "../../core/storage/place.js";
 import type { Construct } from "../../core/bodies/expressions.js";
 import type { Child } from "../../core/bodies/links.js";
-import type { Point } from "../../core/bodies/structure.js";
-import { type mut } from "../../platform/core.js";
+import type { BindingRef, Point } from "../../core/bodies/structure.js";
+import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type List } from "../../platform/list.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { RecordSource, type ExpressionId, type TypedExpression } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
+
+/** [lld] Keep the exact storage and acquisition together across later fields, even on a path that cannot arrive. */
+export class Spread implements ImplicitlyCopyable {
+    /** [lld] Common source binding of the projected fields. */
+    readonly binding: BindingRef;
+    /** [lld] Event at which construction takes this one source. */
+    readonly acquire: Point;
+
+    constructor(binding: BindingRef, acquire: Point) {
+        design();
+    }
+}
 
 /** [lld]
  * Create one FieldGroup per spread. Bind the source once, including when
@@ -25,7 +37,7 @@ export function takeFields(
     row: TypedExpression,
     source: RecordSource,
     values: mut<List<Taken | null>>,
-): Point {
+): Spread {
     design();
 }
 
@@ -39,7 +51,7 @@ export function buildRecord(
     frame: mut<Frame>,
     rows: TypedRows,
     id: ExpressionId,
-    spreads: mut<List<Point>>,
+    spreads: mut<List<Spread>>,
     values: mut<List<Taken | null>>,
 ): Construct<Child> {
     design();

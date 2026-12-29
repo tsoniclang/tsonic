@@ -3,6 +3,7 @@
  * Excludes: Access rules
  */
 
+import type { Point } from "../../core/bodies/structure.js";
 import { design } from "../../design.js";
 import type { ClosureId } from "../../core/storage/key.js";
 import type { SlotId } from "../../core/storage/slot.js";
@@ -66,6 +67,9 @@ export function enclosed(rows: TypedRows, arrow: ArrowValue): List<Enclosed> {
 /** [lld]
  * Create FunctionValue with captures in evaluation order and the numbered
  * arrow body. Use distinct bindings in that body's own stamped frame.
+ * A captured path names the whole checked projection. A known selector
+ * uses the very same constant as its storage step. The capture handoff
+ * shares the closure build point after the final successful capture.
  */
 export function close(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, arrow: ArrowValue): SlotId {
     design();
