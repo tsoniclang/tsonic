@@ -116,17 +116,7 @@ For a proved original read through one Borrow use the place at the indicated rea
 
 For `Pair(owner, fail())`, if Move precedes fail the temporary now owns the value. Use its failed route. Only Call transfers the prepared inputs to Pair. For `two(a,bump(a))` bind `var first = a` before calling bump. Declare each home in the least block covering uses and actions. Put partially filled values in Space where required by part 3.
 
-**A temporary that is lent out of a block.** In `(when ? name.split("/")[0] : name).split(".")` the list of the first arm is lent, and the loan is used behind the branch. The list belongs to the full expression, but Mojo ends a variable with its block. So if a loan leaves a block, the lent temporaries of the block are declared further out, at most in the scope that they have in core. Only one way fills them, so each is a `Keep`.
-
-```mojo
-var t_5 = Keep[List[String]]()
-var t_3: Pointer[String, ImmUnsafeAnyOrigin]
-if when:
-    t_5.fill(splittext(name, "/", place))
-    t_3 = lend(t_5.at()[0])
-else:
-    t_3 = lend(name)
-```
+**A loan leaving a block.** In `(when ? name.split("/")[0] : name).split(".")` give the first list a typed optional home in the scope of the full expression. Evaluate the branch once. In the first arm fill that home and check the element once. Keep the selected place with its actual read origin through the second split. The other arm borrows `name` directly. End only an occupied list on success or failure. [Part 3 §12](03-loans-and-releases.md#12-typed-homes-and-remaining-operations) governs the home and its release.
 
 ## 5. Calls and results
 
@@ -134,10 +124,10 @@ else:
 | --- | --- | --- |
 | read | `x: T` | the place, or a value |
 | read of a union | the form selected by [part 3](03-loans-and-releases.md#4-loans-that-can-be-missing) | lend the stored arm or pass on its loan |
-| read, a native class or an owner that must keep its address | `ref[ImmUnsafeAnyOrigin] x: T` ([part 3](03-loans-and-releases.md#3-which-form-a-loan-gets)) | `lend(place)[]` |
+| read, a native class or an owner that must keep its address | `ref[r] x: T` with the actual read origin r ([part 3](03-loans-and-releases.md#3-which-form-a-loan-gets)) | the original place |
 | `mut<T>` | `mut x: T` | the place, `rows[i]` for an element with the base taken once, `p[]` for a stored loan for change |
 | `owned<T>` | `var x: T` | `x^`, `x` for a plain value, or a new value |
-| `Slice<T>`, `mut<Slice<T>>` | `x: Span[T, wildcard]` | a part, or the whole |
+| `Slice<T>`, `mut<Slice<T>>` | `x: Span[T, o]` with the actual read or change origin o | a part, or the whole |
 
 - Prefix substitutions follow part 2 §§6–7 at Replace only.
 - Source inputs keep the order of `Call.inputs`. The receiver is at position 0. Only an origin counts it separately.
@@ -515,7 +505,7 @@ Ordinary source calls implement library functions. Preserve any selected native 
 
 has this shape, with generated names shortened
 
-    def total(rows: Span[Int32, ImmUnsafeAnyOrigin], limit: Int32) raises Failure -> Int32:
+    def total[r: ImmOrigin, //](rows: Span[Int32, r], limit: Int32) raises Failure -> Int32:
         var sum: Int32 = 0
         for row in rows:
             if row == limit:
