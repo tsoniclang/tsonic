@@ -71,7 +71,8 @@ export function launch(source: int32): void { const pid = source;
         exports["src/command.ts"] = ["prepareChild"];
         write(
             "src/command.ts",
-            `import { Command } from "std::process";
+            `import { unsafe } from "lang:unsafe";
+import { Command } from "std::process";
 import { prepare } from "platform:native";
 export function prepareChild(): void {
     let command = new Command("true");
@@ -81,13 +82,15 @@ export function prepareChild(): void {
         );
         write(
             "src/lookup.ts",
-            `import { getuid as identity } from "libc";
+            `import { unsafe } from "lang:unsafe";
+import { getuid as identity } from "libc";
 export function owner(): uint32 { return unsafe(() => identity()); }
 `,
         );
         write(
             "src/priority.ts",
-            `import { SYS_getpriority, syscall } from "libc";
+            `import { unsafe } from "lang:unsafe";
+import { SYS_getpriority, syscall } from "libc";
 export function priority(pid: int32): int64 {
     return unsafe(() => syscall(SYS_getpriority, 0, pid));
 }
@@ -111,7 +114,9 @@ platform_rust={path="node_modules/@tsonic/platform-rust"}
     );
     write(
         "src/main.ts",
-        `import { getuid, time } from "libc";
+        `import { Copy } from "lang:capabilities";
+import { unsafe } from "lang:unsafe";
+import { getuid, time } from "libc";
 import { id } from "std::process";
 import { ARCH } from "std::env::consts";
 import { damaged } from "platform:diagnostics";
@@ -341,7 +346,9 @@ async function workers(): Task<void> {
 function suspensionSource(dir) {
     writeFileSync(
         join(dir, "src/main.ts"),
-        `import { suspend, background } from "common:tasks";
+        `import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { suspend, background } from "common:tasks";
 import { Wake } from "common:tasks/completion";
 import { pooled, spawn } from "common:threads";
 type Resume = (error: owned<Error | null>) => void;
@@ -350,16 +357,16 @@ function detach(): void {}
 function live(): boolean { return true; }
 async function registerFirst(wake: Wake, started: Atomic<boolean>): Task<void> {
     started.store(true);
-    const owner = copy(wake);
+    const owner = wake.clone();
     await owner.wait();
 }
-async function retained(input: Shared<Atomic<uint32>>, gate: Wake): Task<uint32> {
-    const saved = copy(input);
+async function retained(input: Arc<Atomic<uint32>>, gate: Wake): Task<uint32> {
+    const saved = input.clone();
     await gate.wait();
     return saved.value.load();
 }
 function launch(gate: Wake): Task<uint32> {
-    const local = new Shared<Atomic<uint32>>(new Atomic<uint32>(42));
+    const local = new Arc<Atomic<uint32>>(new Atomic<uint32>(42));
     return retained(local, gate);
 }
 ${workerSource}async function ready(): Task<void> {}

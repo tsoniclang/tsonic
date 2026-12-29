@@ -188,10 +188,10 @@ function returnedLoans() {
             ]);
         }
     }
-    add("map", [
+    add("indexed loan across length read", [
         "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
-        "export function run(): int32 { let m = new Map<string, Item>(); m.set('a', new Item(3));",
-        "const p: borrow<Item> = m['a']; const n = m.count; return p.n + int32(n); }",
+        "export function run(): int32 { let m = [new Item(3)];",
+        "const p: borrow<Item> = m[0]; const n = m.len(); return p.n + int32(n); }",
     ]);
     return cases;
 }

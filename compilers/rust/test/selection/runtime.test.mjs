@@ -53,7 +53,8 @@ test("only the role binds the target query and it cannot be overridden", () => {
 test("a closed renamed pointer method uses the element and the receiver address", () => {
     const edge = unit(
         "raw",
-        `
+        `import { Copy, Plain } from "lang:capabilities";
+
         export declare class Addr<T extends Plain> implements Copy {
             cast<U extends Plain>(): Addr<U>;
             get(): T;
@@ -95,7 +96,8 @@ test("a closed renamed pointer method uses the element and the receiver address"
     );
     const { program, options } = checked(
         edge,
-        `import { first } from "./raw";
+        `import { unsafe } from "lang:unsafe";
+import { first } from "./raw";
         export function replace(x: mut<Slice<int32>>): int32 {
             if (x.len() === 0) return 0;
             const p = unsafe(() => first<int32>(x)).cast<uint32>().cast<int32>();
@@ -117,7 +119,8 @@ test("a closed renamed pointer method uses the element and the receiver address"
 test("a read address starts at the slice offset without an exclusive loan", () => {
     const edge = unit(
         "raw",
-        `
+        `import { Copy, Plain } from "lang:capabilities";
+
         export declare class Addr<T extends Plain> implements Copy {
             get(): T;
         }
@@ -149,9 +152,10 @@ test("a read address starts at the slice offset without an exclusive loan", () =
     );
     const { program, options } = checked(
         edge,
-        `import { at } from "./raw";
+        `import { unsafe } from "lang:unsafe";
+import { at } from "./raw";
         export function second(data: int32[]): int32 {
-            if (data.count < 2) return 0;
+            if (data.len() < 2) return 0;
             const p = unsafe(() => at<int32>(data.slice(1)));
             return unsafe(() => p.get());
         }`,

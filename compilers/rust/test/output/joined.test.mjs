@@ -5,13 +5,13 @@ import { emit, checkClient } from "./source.mjs";
 test("join keeps exactly one text claim per stored element", () => {
     for (const [item, extra, claims] of [
         ["s", "", 1],
-        ["copy(s)", "", 1],
-        ["s", "parts.add(s);", 2],
+        ["s.clone()", "", 1],
+        ["s", "parts.push(s);", 2],
     ]) {
         const { project, diagnostic } = emit(`
 export function join(s: string): string {
     let parts: string[] = [];
-    parts.add(${item});
+    parts.push(${item});
     ${extra}
     return parts.join(",");
 }`);
