@@ -25,7 +25,7 @@ import { emptied, startReader } from "./callables.js";
 import { BodyResult, type TypedBody, type TypedRows } from "../rows/body.js";
 import { type Bodies, Context, type Expectation, Unit } from "../context/context.js";
 import { openArrow, outerPath } from "./enclosing.js";
-import { CapturedPlace, Element, type ExpressionId, Payload, Projection, Read, Transfer, type TypedExpression, View } from "../rows/expressions.js";
+import { CapturedPlace, Element, type ExpressionId, Projection, Read, Transfer, type TypedExpression, View } from "../rows/expressions.js";
 import { FieldAt } from "../rows/field-rows.js";
 import { faulty } from "../places/findings.js";
 import type { Local } from "../rows/locals.js";
@@ -102,9 +102,6 @@ class Uses {
             } else if (is<Element>(part)) {
                 current = part.base;
                 if (part.known === null || part.bound !== null) place = current;
-            } else if (is<Payload>(part)) {
-                current = part.base;
-                place = current;
             } else if (is<Projection>(part)) current = part.base;
             else {
                 if (!is<Read>(part) || rows.locals.outside(part.local) === null) return;
@@ -138,7 +135,6 @@ class Uses {
             if (is<Projection>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<Element>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<View>(form)) this.bases.insert(form.base.position, 0, 0);
-            else if (is<Payload>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<Transfer>(form) && form.moving) this.taken.insert(form.operand.position, 0, 0);
         }
         for (let i: uint32 = 0; i < running.end; i += 1) {

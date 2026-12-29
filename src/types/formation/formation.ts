@@ -12,8 +12,8 @@ import { move, Error, is, type borrow, type mut, type owned, type uint32 } from 
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { TypeBounds } from "./bounds.js";
-import { kindChar, kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
-    kindUInt32, kindVoid, kindWildcard, type Kind, numeric, kindEntry, kindUnion } from "../domains/domains.js";
+import { kindChar, kindAbsence, kindBoolean, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString, kindUInt32,
+    kindVoid, kindWildcard, type Kind, numeric, kindUnion } from "../domains/domains.js";
 import { Carrier, carrierKind } from "../rows/carrier.js";
 import { Calculations, Environments, type Environment } from "../rows/environments.js";
 import { ScalarSet } from "../builtins/open-numbers.js";
@@ -168,7 +168,7 @@ export class Types {
 
     primitive(this: mut<Types>, kind: Kind): TypeId {
         if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindChar) && !kind.same(kindString) && !kind.same(kindAbsence)
-            && !kind.same(kindVoid) && !kind.same(kindNever) && !kind.same(kindEntry)) throw new Error("Expected primitive");
+            && !kind.same(kindVoid) && !kind.same(kindNever)) throw new Error("Expected primitive");
         const known = this.knownPrimitive(kind);
         if (known !== null) return known;
         const id = this.rows.add(new TypeRow(new Primitive(kind), false, false, null));
@@ -376,7 +376,7 @@ export class Types {
         const family = kind.family();
         const width = family.arity();
         if (actuals.count() !== width) throw new Error("Wrong library arity");
-        if (kind.same(kindArray) || kind.same(kindIndex)) {
+        if (kind.same(kindArray)) {
             const extent = actuals.at(width - 1);
             if (!this.kind(extent).same(kindWildcard) && !sameTypeId(this.staticDomain(extent), this.primitive(kindUInt32))) {
                 throw new Error("Wrong collection extent");
@@ -397,8 +397,8 @@ export class Types {
 
     extent(type: TypeId): TypeId {
         const kind = this.kind(type);
-        if (!kind.same(kindArray) && !kind.same(kindIndex)) throw new Error("Not a collection");
-        return this.argument(type, kind.same(kindArray) ? 1 : 0);
+        if (!kind.same(kindArray)) throw new Error("Expected an array");
+        return this.argument(type, 1);
     }
 
     emptyExtent(term: TypeId): boolean {
@@ -552,7 +552,7 @@ export class Types {
         if (!is<RecordType>(shape)) throw new Error("Expected a record");
         return shape.names;
     }
-
+    fieldAccess(record: TypeId, position: uint32): PassingMode { return this.records.access(this.recordNames(record), position); }
     fieldName(record: TypeId, position: uint32): string { return this.records.name(this.recordNames(record), position); }
     fieldPosition(record: TypeId, name: string): uint32 | null { return this.records.position(this.recordNames(record), name); }
     private alternatives(id: TypeId): borrow<TypeRange, this> {

@@ -1,7 +1,7 @@
 import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 import { mutablePassing, ownedPassing, type PassingMode, readPassing } from "../rows/type-rows.js";
 
-// What an operation does with the elements of the list, or with the values of the map, that is its first input.
+// What an operation does with the elements of the list that is its first input.
 class ElementUse implements ImplicitlyCopyable {
     // The last input goes into an element.
     readonly adds: boolean;
@@ -37,27 +37,22 @@ export const resizeElements = new ElementUse(true, false, true, false, false);
 class Effect implements ImplicitlyCopyable {
     // The number of inputs from which on it can fail, or zero if it cannot.
     readonly failsWith: uint32;
-    // Whether the inputs go into new shared storage.
-    readonly stores: boolean;
     // The result is a loan rooted at the first input.
     readonly lends: boolean;
     readonly elements: ElementUse;
 
-    constructor(failsWith: uint32, stores: boolean, lends: boolean, elements: ElementUse) {
+    constructor(failsWith: uint32, lends: boolean, elements: ElementUse) {
         this.failsWith = failsWith;
-        this.stores = stores;
         this.lends = lends;
         this.elements = elements;
     }
 }
 
-const harmless = new Effect(0, false, false, noElements);
-const fallible = new Effect(1, false, false, noElements);
-const fallibleFromThree = new Effect(3, false, false, noElements);
-const storing = new Effect(0, true, false, noElements);
-const lending = new Effect(2, false, true, noElements);
-const adding = new Effect(0, false, false, addElements);
-const clearing = new Effect(0, false, false, clearElements);
+const harmless = new Effect(0, false, noElements);
+const fallible = new Effect(1, false, noElements);
+const lending = new Effect(2, true, noElements);
+const adding = new Effect(0, false, addElements);
+const clearing = new Effect(0, false, clearElements);
 
 // How the inputs are passed. Without a receiver the first written input is the first one here.
 class Inputs implements ImplicitlyCopyable {
@@ -81,8 +76,6 @@ const given = new Inputs(ownedPassing, ownedPassing, ownedPassing);
 const reading = new Inputs(readPassing, readPassing, readPassing);
 const readingValue = new Inputs(readPassing, ownedPassing, ownedPassing);
 const changing = new Inputs(mutablePassing, ownedPassing, ownedPassing);
-// The key of a map is only read.
-const searching = new Inputs(mutablePassing, readPassing, ownedPassing);
 const filling = new Inputs(mutablePassing, ownedPassing, readPassing);
 
 class Family implements ImplicitlyCopyable {
@@ -95,9 +88,6 @@ class Family implements ImplicitlyCopyable {
 const familyResource = new Family("resource");
 export const familyList = new Family("list");
 export const familyText = new Family("text");
-export const familyMap = new Family("map");
-const familyPattern = new Family("pattern");
-const familyUnknown = new Family("unknown");
 export const familyPlace = new Family("place");
 
 // An operation of a type that the language has. Typing, core and a backend name it by its constant.
@@ -131,13 +121,11 @@ class BuiltIn implements ImplicitlyCopyable {
 
 export type { BuiltIn };
 
-export const builtShared = new BuiltIn("create Shared", familyResource, given, storing);
-export const builtAtomic = new BuiltIn("create Atomic", familyResource, given, storing);
 export const builtWordInit = new BuiltIn("init word", familyResource, given, harmless);
 
 // A range transfer takes a second exclusive block. Its remaining arguments are counts.
 const transferring = new Inputs(mutablePassing, ownedPassing, mutablePassing);
-const projecting = new Effect(0, false, true, noElements);
+const projecting = new Effect(0, true, noElements);
 export const builtBlockAllocate = new BuiltIn("block allocate", familyResource, given, harmless);
 export const builtBlockCapacity = new BuiltIn("block capacity", familyResource, readingValue, harmless);
 export const builtBlockPut = new BuiltIn("block put", familyResource, changing, harmless);
@@ -153,27 +141,23 @@ export const builtCellOpen = new BuiltIn("cell open", familyResource, given, har
 export const builtCellExclusive = new BuiltIn("cell exclusive", familyResource, changing, projecting);
 export const builtCellAccess = new BuiltIn("cell access", familyResource, readingValue, projecting);
 export const builtCellInspect = new BuiltIn("cell inspect", familyResource, readingValue, projecting);
-export const builtMutex = new BuiltIn("create Mutex", familyResource, given, storing);
 export const builtErrorText = new BuiltIn("error text", familyResource, reading, harmless);
-export const builtWeaken = new BuiltIn("weaken", familyResource, reading, harmless);
-export const builtUpgrade = new BuiltIn("upgrade", familyResource, reading, harmless);
 export const builtLoad = new BuiltIn("load", familyResource, reading, harmless);
 export const builtStore = new BuiltIn("store", familyResource, readingValue, harmless);
 export const builtAtomicExchange = new BuiltIn("atomic exchange", familyResource, readingValue, harmless);
 export const builtFetchAdd = new BuiltIn("fetch add", familyResource, readingValue, harmless);
 export const builtCompareExchange = new BuiltIn("compare exchange", familyResource, readingValue, harmless);
-export const builtLock = new BuiltIn("lock", familyResource, reading, fallible);
 
 export const builtCount = new BuiltIn("count", familyList, reading, harmless);
 export const builtAdd = new BuiltIn("add", familyList, changing, adding);
 // The position was checked before. Then the later elements move up.
 export const builtInsert = new BuiltIn("insert", familyList, changing, adding);
-export const builtPop = new BuiltIn("pop", familyList, changing, new Effect(0, false, false, popElement));
-export const builtRemove = new BuiltIn("remove", familyList, changing, new Effect(1, false, false, removeElement));
-export const builtExchange = new BuiltIn("exchange", familyList, changing, new Effect(1, false, false, swapElements));
+export const builtPop = new BuiltIn("pop", familyList, changing, new Effect(0, false, popElement));
+export const builtRemove = new BuiltIn("remove", familyList, changing, new Effect(1, false, removeElement));
+export const builtExchange = new BuiltIn("exchange", familyList, changing, new Effect(1, false, swapElements));
 export const builtClear = new BuiltIn("clear", familyList, changing, clearing);
 export const builtReserve = new BuiltIn("reserve", familyList, changing, harmless);
-export const builtResize = new BuiltIn("resize", familyList, filling, new Effect(0, false, false, resizeElements));
+export const builtResize = new BuiltIn("resize", familyList, filling, new Effect(0, false, resizeElements));
 // A second input is the start, a third one the end. With one input it is the whole.
 export const builtPart = new BuiltIn("part", familyList, readingValue, lending);
 export const builtPartToChange = new BuiltIn("part to change", familyList, changing, lending);
@@ -181,49 +165,9 @@ export const builtPartToChange = new BuiltIn("part to change", familyList, chang
 export const builtHalves = new BuiltIn("halves", familyList, readingValue, lending);
 export const builtHalvesToChange = new BuiltIn("halves to change", familyList, changing, lending);
 
-export const builtMap = new BuiltIn("create Map", familyMap, given, harmless);
-export const builtSet = new BuiltIn("create Set", familyMap, given, harmless);
-// Only typing has this one. In core it is a `Find` and `found`.
-export const builtHas = new BuiltIn("has", familyMap, reading, harmless);
-export const builtGet = new BuiltIn("get", familyMap, reading, new Effect(0, false, false, new ElementUse(false, false, false, true, false)));
-// Only typing has this one: the `get` of a value that is not copied by itself. In core it is a `Find` and a loan of the entry.
-export const builtLook = new BuiltIn("look", familyMap, reading, new Effect(0, false, true, new ElementUse(false, false, false, true, false)));
-export const builtPut = new BuiltIn("put", familyMap, changing, new Effect(0, false, false, resizeElements));
-export const builtReplace = new BuiltIn("replace", familyMap, changing, new Effect(0, false, false, new ElementUse(true, true, false, true, false)));
-export const builtTake = new BuiltIn("take", familyMap, searching, new Effect(0, false, false, popElement));
-export const builtInclude = new BuiltIn("include", familyMap, changing, harmless);
-export const builtExclude = new BuiltIn("exclude", familyMap, searching, harmless);
-// Test the position returned by Find.
-export const builtFound = new BuiltIn("found", familyMap, given, harmless);
-
 export const builtCharacter = new BuiltIn("character", familyText, given, fallible);
 export const builtCharCode = new BuiltIn("char code", familyText, reading, harmless);
 export const builtCode8 = new BuiltIn("code8", familyText, reading, fallible);
 export const builtCode16 = new BuiltIn("code16", familyText, reading, fallible);
-// A second input is the flags.
-export const builtRegExp = new BuiltIn("create RegExp", familyPattern, reading, fallible);
-export const builtTest = new BuiltIn("test", familyPattern, reading, harmless);
-// With a third input the search begins there, as in a text.
-export const builtMatch = new BuiltIn("match", familyPattern, reading, fallibleFromThree);
-export const builtMatches = new BuiltIn("matches", familyPattern, reading, harmless);
-export const builtMatchText = new BuiltIn("match text", familyPattern, reading, harmless);
-export const builtMatchStart = new BuiltIn("match start", familyPattern, reading, harmless);
-export const builtMatchEnd = new BuiltIn("match end", familyPattern, reading, harmless);
-// A group by its number, and by its name.
-export const builtGroup = new BuiltIn("group", familyPattern, readingValue, fallible);
-export const builtGroupStart = new BuiltIn("group start", familyPattern, readingValue, fallible);
-export const builtGroupEnd = new BuiltIn("group end", familyPattern, readingValue, fallible);
-export const builtNamed = new BuiltIn("named group", familyPattern, reading, fallible);
-export const builtNamedStart = new BuiltIn("named group start", familyPattern, reading, fallible);
-export const builtNamedEnd = new BuiltIn("named group end", familyPattern, reading, fallible);
-
-// A value goes into an `Unknown`. The type of the call is the type of the value.
-export const builtUnknown = new BuiltIn("create Unknown", familyUnknown, given, harmless);
-export const builtAsText = new BuiltIn("as text", familyUnknown, reading, harmless);
-export const builtAsTruth = new BuiltIn("as truth", familyUnknown, reading, harmless);
-// The type of the call is the number that this gives.
-export const builtAsNumber = new BuiltIn("as number", familyUnknown, reading, harmless);
-export const builtIsAbsent = new BuiltIn("is absent", familyUnknown, reading, harmless);
-
 // A value goes into the place, and the call gives back what was there.
 export const builtReplaceValue = new BuiltIn("replace value", familyPlace, changing, harmless);

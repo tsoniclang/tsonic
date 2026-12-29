@@ -13,7 +13,7 @@ import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { readPassing } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { Building, type ExpressionId, Payload, Projection, Read, type TypedExpression, View } from "../../typing/rows/expressions.js";
+import { Building, type ExpressionId, Projection, Read, type TypedExpression, View } from "../../typing/rows/expressions.js";
 import type { Frame } from "../frame/frame.js";
 import { Segment } from "./places.js";
 
@@ -24,7 +24,6 @@ export function needsPin(rows: TypedRows, input: ExpressionId): boolean {
         const form = rows.expressions.at(current).meaning;
         if (is<Projection>(form)) current = form.base;
         else if (is<View>(form)) current = form.base;
-        else if (is<Payload>(form)) current = form.base;
         else return !is<Scalar | OpenNumber | string | Building | Read>(form);
     }
 }

@@ -17,8 +17,7 @@ import type { Block } from "../../core/storage/block.js";
 import { roleImplicitCopy } from "../../core/storage/origin.js";
 import { Edge, wayClosed, wayFailed, wayLeft } from "../../core/bodies/edge.js";
 import { appendRow, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, selector,
-    SharedStep, type Step, TargetStep, type Taken } from "../../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId, selector, SharedStep, type Step, TargetStep, type Taken } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
 import { isTemporary, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
@@ -74,9 +73,7 @@ export function equalStep(a: Step, b: Step): boolean {
     if (is<FieldStep>(a)) return is<FieldStep>(b) && a.position === b.position;
     if (is<SharedStep>(a)) return is<SharedStep>(b) && a.name === b.name;
     if (is<ArmStep>(a)) return is<ArmStep>(b) && a.type.same(b.type);
-    if (is<PayloadStep>(a)) return is<PayloadStep>(b);
     if (is<TargetStep>(a)) return is<TargetStep>(b);
-    if (is<EntryStep>(a)) return is<EntryStep>(b) && a.entry.same(b.entry) && a.key === b.key;
     if (!is<ElementStep>(b)) return false;
     const left = a.index;
     const right = b.index;

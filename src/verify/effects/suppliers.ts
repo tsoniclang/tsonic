@@ -5,7 +5,7 @@ import { ClosureBuild } from "../../core/operations/build.js";
 import { Call, EvaluationTarget } from "../../core/operations/call.js";
 import type { Constant, ConstantId } from "../../core/storage/constant.js";
 import { behind, type Fillers, wholeSlot } from "../../core/bodies/fillers.js";
-import { ElementStep, EntryStep, type PlaceId, type Step, type Taken, TargetStep } from "../../core/storage/place.js";
+import { ElementStep, type PlaceId, type Step, type Taken, TargetStep } from "../../core/storage/place.js";
 import { CaptureSlot, Slot, type SlotId } from "../../core/storage/slot.js";
 import { Borrow, Copy, Move, Write } from "../../core/operations/transfer.js";
 import { type borrow, is, move, type uint32 } from "../../platform/core.js";
@@ -28,7 +28,6 @@ function target(rows: BodyRows, id: PlaceId): SlotId | null {
 
 // The slot with the index or the cursor of the step. Null if there is none.
 function indexOf(step: Step): SlotId | null {
-    if (is<EntryStep>(step)) return step.entry;
     const index = is<ElementStep>(step) ? step.index : null;
     return is<Id<Slot>>(index) ? index : null;
 }

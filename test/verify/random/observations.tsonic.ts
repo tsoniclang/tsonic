@@ -554,7 +554,7 @@ function runOwner(body: Body, building: boolean): uint32 {
     if (conditions === null) return 95;
     const suppliers = new Suppliers(course.body.rows, course.fillers);
     let fallible = new Fallible(course, suppliers);
-    let rule = new Ownership(course, fallible, conditions, course.fillers);
+    let rule = new Ownership(course, fallible, conditions, course.fillers, null);
     let walk = new Forward<Subject, State>(body, conditions, true);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports) || reports.stopped()) return 96;

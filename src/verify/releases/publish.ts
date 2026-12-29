@@ -18,7 +18,7 @@ import { type OperationId, OperationRow } from "../../core/operations/operation.
 import { Call, elementUse } from "../../core/operations/call.js";
 import { Pin, Write } from "../../core/operations/transfer.js";
 import { type ScopeId } from "../../core/storage/marks.js";
-import { ElementStep, EntryStep, FieldStep, Place, type PlaceId, type Step, type Taken } from "../../core/storage/place.js";
+import { ElementStep, FieldStep, Place, type PlaceId, type Step, type Taken } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { temporarySlot, Slot, type SlotId } from "../../core/storage/slot.js";
@@ -61,7 +61,6 @@ function path(records: Records, subject: SubjectId): List<Step> {
 function retainIndex(step: Step, seen: mut<PairIndex>, indices: mut<IdList<Slot>>): void {
     let slot: SlotId | null = null;
     if (is<ElementStep>(step) && is<Id<Slot>>(step.index)) slot = step.index;
-    if (is<EntryStep>(step)) slot = step.entry;
     if (slot !== null && seen.insert(slot.position, 0, 1) === null) indices.append(slot);
 }
 

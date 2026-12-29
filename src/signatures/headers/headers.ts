@@ -1,3 +1,4 @@
+import { noSource } from "../inputs/origins.js";
 import { bodyOf } from "../../names/bindings/locals.js";
 import { fit } from "../../types/formation/static.js";
 import { routineRequirement, routineMethod, contractInterface } from "../../syntax/tokens/declaration-roles.js";
@@ -117,7 +118,9 @@ export class HeaderTasks {
             const definition = bindings.definition(id);
             const data = syntax.production(definition);
             if (is<Field>(data)) {
-                this.signatures.annotations.loans.authorize(bindings, data.annotation.of(definition), true);
+                const annotation = data.annotation.of(definition);
+                this.signatures.annotations.loans.authorize(bindings, annotation, true);
+                if (!this.signatures.annotations.loans.validSources(syntax, annotation, reports)) return false;
             }
             this.signatures.binders(syntax, definition, id, this.table);
             if (is<Aggregate>(data)) {
@@ -226,8 +229,9 @@ export class HeaderTasks {
         if (is<Field>(data)) {
             const parent = bindings.parent(id);
             if (parent === null) throw new Error("Field without class");
-            const access = this.signatures.annotations.loans.access(data.annotation.of(definition));
-            this.rows.publish(id, new FieldHeader(parent, type, access, data.frozen, data.restricted));
+            const annotation = data.annotation.of(definition);
+            const access = this.signatures.annotations.loans.access(annotation);
+            this.rows.publish(id, new FieldHeader(parent, type, access, data, noSource(bindings, annotation)));
         } else if (is<ModuleConstant>(data)) this.rows.publish(id, new ConstantHeader(type));
         else if (is<TypeAlias>(data)) this.rows.publish(id, new AliasHeader(type));
         else return this.callable(bindings, id, type, reports);

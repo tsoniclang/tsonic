@@ -27,7 +27,6 @@ import { Pattern } from "../values/patterns.js";
 import { takeQuotes } from "./quoting.js";
 import { ResourceUse } from "../resources/resources.js";
 import { copiesInput, Explicit, type Grant, takeCallee } from "../places/transfers.js";
-import { Wrapping } from "../resources/unknowns.js";
 import type { Destination } from "../places/findings.js";
 
 // An argument with what the parameter takes.
@@ -116,10 +115,9 @@ export class Apply implements ImplicitlyCopyable {
             reports.report(Finding.plain(issueNUM03, context.bindings.syntax().span(node), null));
             return faulty(context, rows, node);
         }
-        if (is<Wrapping | NewError>(target)) {
+        if (is<NewError>(target)) {
             const input = results.pop();
-            const result = is<Wrapping>(target) ? target.apply(context, rows, node, input, reports)
-                : target.apply(context, rows, node, input, reports);
+            const result = target.apply(context, rows, node, input, reports);
             return result === null ? faulty(context, rows, node) : result;
         }
         if (is<ScalarCall | CharacterCall>(target)) {

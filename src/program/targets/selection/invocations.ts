@@ -138,6 +138,8 @@ export class Invocations {
                     if (walks === null && nativeWalks !== null) walks = nativeWalks(program, bodies, body);
                     if (!operation.item.waits && walks !== null && walks.at(operation.source.position) !== 0) this.graph.connect(this.nodes.native, body);
                     else this.unknown.replace(body, 1);
+                } else if (selected !== null && is<Call>(operation)) {
+                    this.call(program, rows, body, selected.call(body, id, operation));
                 } else this.operation(program, rows, body, operation);
                 if (is<ClosureBuild>(operation)) this.arrow(rows, operation);
                 this.read(program, operands, rows, body, operation);

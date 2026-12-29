@@ -21,7 +21,8 @@ import type { Demand, DemandIndex } from "../../rows/demand.js";
 import { Dispatch } from "./dispatch.js";
 import { SelectedEnds } from "./ends.js";
 import { Failures } from "./failures.js";
-import { Context, Discovery, SelectedKernels } from "./demand.js";
+import { Context } from "./cycles.js";
+import { Discovery, SelectedKernels } from "./demand.js";
 
 
 export type { Entry } from "../../rows/boundary.js";
@@ -124,7 +125,7 @@ export class Selection {
         let outside: Outside;
         let dispatch: Dispatch;
         let executor: Reached;
-        // Keep the graph from the final round. Only adding a launch body requires another round.
+        // Keep the graph from the final round. Each additional round closes new job or launch requests.
         while (true) {
             index = discovery.selected(context, entries);
             outside = new Outside(program, bodies, contents, index);
@@ -132,10 +133,13 @@ export class Selection {
             const scope = new CallScope(bodies, contents, dispatch, outside, true);
             const calls = new Invocations(program, scope, index, null);
             executor = calls.executorDemand();
+            const first = discovery.jobs.count();
+            discovery.jobs.close(context, index, dispatch, executor);
+            if (discovery.admit(context, first)) continue;
             if (!discovery.driver(context, entries, executor)) break;
         }
         discovery.attributes(program, attributes);
-        const reason = discovery.requests.reason;
+        const reason = discovery.jobs.issue ?? discovery.requests.reason;
         const source = discovery.requests.site;
         this.issue = reason === null ? null : new SelectionIssue(source === null ? null : source.body, reason);
         this.attributes = move(attributes);

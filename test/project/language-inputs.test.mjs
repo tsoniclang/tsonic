@@ -44,16 +44,16 @@ test("language exports keep their identity through aliases, stars and namespaces
     check(begin('import { Task as Job } from "lang:basics"; export function f(x: owned<Job<string>>): Task<string> { return move(x); }'));
     check(begin('import type { int32 as I } from "lang:numbers"; export function f(): I {return I(2);}', []), "LINK06");
     check(begin('import { Map } from "lang:missing";'), "LINK07");
-    check(begin('import { Map } from "lang:text";'), "LINK03");
+    check(begin('import { Map } from "lang:collections";'), "LINK03");
     check(begin('import { Slice as View } from "lang:collections"; export function f(x: View<string>): uint32 { return x.len(); }'));
     check(begin('import { reference as ref } from "lang:classes"; @ref export class C { constructor() {} }'));
     check(begin('export function f(x: Position): void {}'), "BIND02");
-    check(begin('export function f(x: Position): void {}', ["lang:text"]));
+    check(begin('export function f(x: Position): void {}', ["lang:text"]), "LINK07");
     check(begin('export function f(): uint32 {return 1;}', []), "BIND02");
     check(begin('export function f(x: string[]): string[] {return [];}', []));
     check(begin('export function f(x: bfloat16): void {}'), "BIND02");
     check(begin('export function f(x: bfloat16): void {}', ["lang:defaults", "lang:numbers"]));
-    check(begin('export function f(x: Unknown): void {}', ["lang:all"]));
+    check(begin('export function f(x: Unknown): void {}', ["lang:all"]), "BIND02");
     check(begin('export function f(): void {}', ["lang:unsafe", "lang:unsafe"]), "LINK07");
     check(begin('export function f(): void {}', ["lang:none"]), "LINK07");
     assert.ok(api.reservedLibraryReason("lang:all"));
@@ -76,13 +76,13 @@ test("automatic imports compete only at use and an explicit import wins", () => 
         api.mapModule(p, "app", "other", "pkg", "m");
         return p;
     }
-    const other = "export class Map { constructor() {} }";
-    const use = "export function f(x: Map<string, string>): void {}";
+    const other = "export class Slice { constructor() {} }";
+    const use = "export function f(x: Slice<string>): void {}";
     check(competing("export function f(): void {}", other));
     check(competing(use, other), "LINK02");
-    check(competing('import { Map } from "lang:collections"; ' + use, other));
-    check(competing(use, 'export { Map } from "lang:collections";'));
-    check(begin('import { Map } from "./n"; ' + use, [], { "n.ts": 'export { Map };' }), "LINK03");
+    check(competing('import { Slice } from "lang:collections"; ' + use, other));
+    check(competing(use, 'export { Slice } from "lang:collections";'));
+    check(begin('import { Slice } from "./n"; ' + use, [], { "n.ts": 'export { Slice };' }), "LINK03");
 });
 
 const attrs = 'import { attr, inline, deprecated } from "lang:attributes"; ';
@@ -168,6 +168,7 @@ characters(true, {
   charWord:'export function a(): uint16 {return char("é").code16;}',
   narrowedCode:'export function a(): uint16 {return uint16(char("😀").code);}',
   position:'class Position { c:char; constructor(c:char){this.c=c;} code():uint32|null{return this.c.code;} } export function a(p:Position):uint32|null{return p.code();}',
+  positionField:'class Position { code: uint32; constructor(c: char) { this.code = c.code; } } export function a(p: Position): uint32 {return p.code;}',
   generic:'function same<T>(n: owned<T>): T {return move(n);} export function a(): char {return same<char>(char("界"));}',
   alone:'export function a(): string {return ",";}',
   overload:'function show(c: char): int32 { return 1; } function show(t: string): int32 { return 2; } export function a():int32 {return show(",")+show(char(","));}',
@@ -179,14 +180,14 @@ characters(true, {
   evalOverload:'function show(c:char):int32{return 1;} function show(s:string):int32{return 2;} function check():boolean {if(show(",")!==2 || show(char(","))!==1)throw new Error("choice"); return true;}const ok=check();export function a():boolean{return ok;}',
   array:'export function a():char {const x:char[]=[char("😀")];return x[0];}',
   zero:'export function a():char {const x=new char[2]();return x[0];}',
-  map:'export function a(c:char):boolean {let m=new Set<char>();m.add(c); return m.has(c);}',
+  collection:'export function a(c:char):boolean {const letters: char[] = [c]; return letters[0] === c;}',
   evalFixed:'const x=char("😀"); export function a():char{return x;}',
   evalRange:'function check():boolean {for(const c of "😀"){try {const n=c.code16;} catch(e){return true;}}throw new Error("range");} const ok=check(); export function a():boolean{return ok;}',
   evalShort:'function u(c:char):uint16{return c.code16;} function check():boolean {if(u(char("é"))!==233)throw new Error("range");try {const n=u(char("😀"));}catch(e){return true;}throw new Error("not caught");} const ok=check(); export function a():boolean{return ok;}',
   evalByte:'function u(c:char):uint8{return c.code8;} function check():boolean {if(u(char("a"))!==97)throw new Error("range");try {const n=u(char("é"));}catch(e){return true;}throw new Error("not caught");} const ok=check(); export function a():boolean{return ok;}',
 });
 characters(false, {
-  retiredPositionProperty:'import { Position } from "lang:text"; export function a(p: Position): uint32 | null {return p.code;}',
+  retiredPositionProperty:'class Position {} export function a(p: Position): uint32 | null {return p.code;}',
   inferred:'export function a(): char {const c:char=",";return c;}',
   comparison:'export function a(c:char):boolean{return c===",";}',
   backwards:'export function a(c:char):boolean{return ","===c;}',
@@ -239,9 +240,20 @@ test("class thread claims use the imported declaration and check every legal app
     claim("function f<T extends Trust<S>>(x:T):void {}", "KIND01");
 });
 
+function checkTied(source, expected) {
+    const project = begin(source, ["lang:all"]);
+    api.nativeEnding(project, ".rs");
+    api.mapModule(project, "app", "./x.rs", "native", "m");
+    describe(api, project, { instance: "native", module: "m", native: "x.rs", content: "1", items: [
+        { id: "tied", name: "tied", text: "export declare function tied(): void;",
+            facts: { requires: "nothing", thread: "program", fails: false } }
+    ] });
+    check(project, expected);
+}
+
 test("trusted claims are independent and stop exactly the promised method proof", () => {
-    const checkClass = (source, expected) => check(begin(source + " export function run():void {}", ["lang:all"]), expected);
-    const read = '{ report(write: () => void): void { write(); } }';
+    const checkClass = (source, expected) => checkTied(`import { tied } from "./x.rs"; ${source} export function run():void {}`, expected);
+    const read = '{ report(): void { tied(); } }';
     const send = 'function need<T extends Send>(x:T):void {}';
     const share = 'function need<T extends Sync>(x:T):void {}';
     for (const c of ["Send", "Sync"]) {
@@ -251,17 +263,10 @@ test("trusted claims are independent and stop exactly the promised method proof"
         const use = 'function use(x:Job):void { need<Job>(x); }';
         checkClass(trusted + (c === "Send" ? send : share) + use);
         checkClass(trusted + (c === "Send" ? share : send) + use, "SEND01");
-        checkClass(trusted + send + 'function use(x:Shared<Job>):void { need<Shared<Job>>(x); }', "SEND01");
         const generic = `class Item<T> implements Unsafe<${c}> ${read}`;
         checkClass(generic + (c === "Send" ? send : share)
             + 'function use<T>(x:Item<T>):void { need<Item<T>>(x); }');
     }
-    checkClass(`class Job implements Unsafe<Send> ${read} ${share}
-        function use(x:Mutex<Job>):void { need<Mutex<Job>>(x); }`);
-    checkClass(`class Job implements Unsafe<Sync> ${read} ${send}
-        function use(x:Mutex<Job>):void { need<Mutex<Job>>(x); }`, "SEND01");
-    checkClass(`class Job implements Unsafe<Send>, Unsafe<Sync> ${read} ${send}
-        function use(x:Shared<Job>):void { need<Shared<Job>>(x); }`);
     checkClass(`class Job implements Unsafe<Send> { f: () => void; constructor(f:owned<() => void>){ this.f=move(f); } }
         ${share} function use(x:Job):void { need<Job>(x); }`, "SEND01");
 });
@@ -277,15 +282,18 @@ test("the task type is exported and other names use ordinary lookup", () => {
 });
 
 test("each conditional promise requires all of its own arguments, including nested and method demands", () => {
-    const source = `class Local { f:() => void; constructor(x:owned<() => void>) { this.f=move(x); } }
+    const source = `import { tied } from "./x.rs";
+        class Local { f:() => void; constructor(x:owned<() => void>) { this.f=move(x); } }
         class SendOnly implements Unsafe<Send> { state:Local; constructor(x:owned<Local>) { this.state=move(x); } }
         class ReadOnly implements Unsafe<Sync> { state:Local; constructor(x:owned<Local>) { this.state=move(x); } }
-        class Tied { call(f:() => void):void { f(); } }
+        class Tied { call(f:() => void):void { f(); tied(); } }
         class Box<K,V> implements Unsafe<Send, Send<K>, Sync<V>>, Unsafe<Sync, Sync<K>> {}
         class Wrap<T> implements Unsafe<Send, Send<T>> {}
         function send<T extends Send>(x:T):void {}
         function share<T extends Sync>(x:T):void {}`;
-    const probe = (body, expected) => check(begin(source + body, ["lang:all"]), expected);
+    function probe(body, expected) {
+        checkTied(source + body, expected);
+    }
     probe("export function local(x:Box<Local, Local>):void {}");
     probe("export function run(x:Box<SendOnly, ReadOnly>):void { send(x); }");
     probe("export function run(x:Box<ReadOnly, Local>):void { share(x); }");
@@ -495,33 +503,6 @@ test("a free declaration may select a public static native provider", () => {
     check(imported("Lib.wrong"), "EXTERNAL02");
     check(imported("Lib.size", ""), "EXTERNAL02");
     check(imported("Lib.other.size"), "ATTR03");
-});
-
-test("the reader states an exclusive input through the same contract", () => {
-    const project = begin(`import { wait as external } from "./x.rs";
-        attr(native({binds:external,thread:"any",requires:"nothing"}), {g:native({guard:"exclusive",escapes:"no"})});
-        export declare function wait(g:mut<Guard<int32>>):void;`, ["lang:all"]);
-    api.nativeEnding(project, ".rs");
-    api.mapModule(project, "app", "./x.rs", "native", "m");
-    describe(api, project, { instance:"native", module:"m", native:"x.rs", content:"1", items:[
-        {id:"wait", name:"wait", text:"export declare function wait(g:mut<Guard<int32>>):void;",
-            facts:{requires:"nothing", thread:"any", inputs:[{guard:"exclusive",escapes:"no"}]}},
-    ] });
-    check(project);
-});
-
-test("only the exclusive native input can use Guard and only with the live local", () => {
-    const wait = `attr(native({thread:"any",requires:"nothing"}), {g:native({guard:"exclusive",escapes:"no"})});
-        declare function wait(g:mut<Guard<uint32>>):void;`;
-    const run = `export function run(m:Mutex<uint32>):void {using g=m.lock(); wait(g); g.value=1;}`;
-    contract(wait);
-    contract(wait + run);
-    contract(wait.replace('guard:"exclusive",', ''), "LOCK01");
-    contract(wait.replace("mut<Guard<uint32>>", "Guard<uint32>"), "LOCK01");
-    contract(wait.replace("mut<Guard<uint32>>", "mut<uint32>"), "EXTERNAL02");
-    contract("export type Leaked = Guard<uint32>;", "LOCK01");
-    contract("export function leak(g:mut<Guard<uint32>>):void {}", "LOCK01");
-    contract(wait + run.replace("wait(g);", "const copy = g;"), "LOCK01");
 });
 
 test("storage describes hidden class arguments only", () => {

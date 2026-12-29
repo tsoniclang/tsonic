@@ -1,7 +1,8 @@
 import { type NodeList, type NodeId, type Node } from "../../syntax/nodes/node.js";
 import { is, type borrow, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type Syntax } from "../../syntax/tree/tree.js";
-import { TypeApplication, GroupedType, FunctionType } from "../../syntax/nodes/type-syntax.js";
+import { sequenceRecordField } from "../../syntax/tokens/declaration-roles.js";
+import { TypeSequence, TypeApplication, GroupedType, FunctionType } from "../../syntax/nodes/type-syntax.js";
 import { typeNameRole } from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { Parameter } from "../../syntax/nodes/declaration.js";
@@ -158,6 +159,8 @@ export class Preparation {
                 inputs.append(input);
             } else if (is<Parameter>(form)) {
                 this.annotations.authorize(bindings, input);
+            } else if (is<TypeSequence>(form) && form.role.same(sequenceRecordField)) {
+                this.annotations.loans.authorize(bindings, syntax.child(input, 1), false);
             } else if (is<FunctionType>(form)) {
                 this.annotations.loans.authorize(bindings, form.result.of(input), true);
             } else if (is<TypeApplication>(form)) {

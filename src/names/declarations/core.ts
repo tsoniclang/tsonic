@@ -2,16 +2,12 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
-    Primitive, libraryBlock, libraryUnsafeCell, libraryWord,
-    primAllocate, primCapacity, primPut, primRead, primEdit, primTake,
-    primEnd, primTransfer, primSlide, primFree, primEnclose, primOpen,
-    primExclusive, primAccess, primInspect, primInit, primLoad, primStore,
-    primExchange, primCompareExchange, primFetchAdd,
-    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
-    libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain, Library,
-    ThreadCapability, TransferCapability, PlainCapability, plainStorage, sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
+import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32, domainUInt64,
+    domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, librarySlice, Primitive, libraryBlock, libraryUnsafeCell,
+    libraryWord, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd, primTransfer, primSlide, primFree,
+    primEnclose, primOpen, primExclusive, primAccess, primInspect, primInit, primLoad, primStore, primExchange, primCompareExchange,
+    primFetchAdd, libraryTask, librarySequence, libraryAsyncSequence, libraryError, NumericDomain, Library, ThreadCapability,
+    TransferCapability, PlainCapability, plainStorage, sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
     readonly name: string;
@@ -104,7 +100,6 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isCharacter(): boolean { return this.operation(character); }
     isScalar(): boolean { return is<NumericDomain>(this.meaning); }
     isLibrary(): boolean { return is<Library>(this.meaning); }
-    isIndex(): boolean { return this.denotes(libraryIndex); }
     isPlain(): boolean { return is<PlainCapability>(this.meaning); }
     isCapability(): boolean { return this.isPlain() || this.isNonNull() || is<TransferCapability>(this.meaning) || is<ThreadCapability>(this.meaning); }
 
@@ -159,9 +154,6 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         return is<Primitive>(meaning) ? meaning : null;
     }
 
-    // Whether a member can stand after the name.
-    hasMembers(): boolean { return this.denotes(libraryUnknown); }
-
     private qualifier(expected: Qualifier): boolean {
         const meaning = this.meaning;
         return is<Qualifier>(meaning) && meaning.same(expected);
@@ -201,7 +193,7 @@ export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | nul
 export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | null {
     if (binding === null) return null;
     const meaning = binding.meaning;
-    if (is<Library>(meaning)) return meaning.constructible() || binding.hasMembers() ? binding : null;
+    if (is<Library>(meaning)) return meaning.constructible() ? binding : null;
     return is<Qualifier>(meaning) || binding.isCapability() ? null : binding;
 }
 
@@ -246,7 +238,6 @@ export class CoreCatalog {
         this.declare(moveOperation, "lang:ownership");
         this.declare(replaceOperation, "lang:storage");
         this.carriers();
-        this.declare(libraryIndex, "lang:sequences");
         this.declare(librarySlice, "lang:collections");
         this.declare(ownedAccess, "lang:ownership");
         this.declare(quotedAccess, "lang:ast");
@@ -254,21 +245,10 @@ export class CoreCatalog {
         this.declare(originContract, "lang:ownership");
         this.declare(unsafeOperation, "lang:unsafe");
         this.declare(unsafeClaim, "lang:unsafe");
-        this.declare(libraryShared, "lang:sharing");
-        this.declare(libraryWeak, "lang:sharing");
-        this.declare(libraryMutex, "lang:threads");
-        this.declare(libraryGuard, "lang:threads");
-        this.declare(libraryAtomic, "lang:threads");
         this.declare(libraryTask, "lang:basics");
         this.declare(librarySequence, "lang:sequences");
         this.declare(libraryAsyncSequence, "lang:sequences");
         this.declare(libraryError, "lang:basics");
-        this.declare(libraryPosition, "lang:text");
-        this.declare(libraryRegExp, "lang:text");
-        this.declare(libraryUnknown, "lang:interop");
-        this.declare(libraryMatch, "lang:text");
-        this.declare(libraryMap, "lang:collections");
-        this.declare(librarySet, "lang:collections");
         this.declare(character, "lang:basics");
         this.declare(sendable, "lang:capabilities");
         this.declare(shareable, "lang:capabilities");

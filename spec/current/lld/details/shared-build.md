@@ -97,18 +97,14 @@ the producers and remove the superseded rows as their consumers move.
 ### Files that leave
 
 These files are still in the tree and have no place in the final design.
-The named cut deletes the file together with its row here and in the
-module map. A new file never gets a row in this table.
+The named cut deletes the file together with its row here and in
+[part 21](../21-command.md). A new file never gets a row in this table.
+No file of `src` is left in it.
 
 | File | What it holds | Cut |
 | --- | --- | --- |
-| typing/branches/guards | The old form of a lock | S5 |
-| patterns/characters | The grammar of regular expressions, which moves into the package | S6 |
-| patterns/name-rows | The same, its table of names | S6 |
-| patterns/pattern | The same, its values | S6 |
-| patterns/property-names | The same, their names | S6 |
-| names/declarations/ast-source | Private declarations of the graph | S6 |
-| typing/resources/unknowns | Special calls of Unknown | S6 |
+| `command/project/rules` | The reader of `<name>.rules.json` | S8 |
+| `test/cost/clock.rules.json` | A description in the old form | S8 |
 
 ### S1. Source admission and native facts
 
@@ -204,6 +200,9 @@ the call. All other inputs use the ordinary inference rules.
   `typing/resources/resources` type the storage calls and the clone
   selection. `lowering/places/transfers` and `lowering/expressions/resources`
   put each transfer at its one checked evaluation point.
+* `program/applications/clones` answers an explicit copy once for each
+  closed type. `lowering/places/clones` writes the body where the type
+  has neither `Copy` nor a hook.
 * `verify/state/evidence`, `verify/checks/occupancy`,
   `verify/checks/replacements`, `verify/checks/loans` and
   `verify/obligations/unfinished` verify live slots, transferred origins
@@ -263,9 +262,9 @@ the call. All other inputs use the ordinary inference rules.
   `evaluate/operations/describe` and `program/assembly/requests` bind
   the graph schema and pure slash request. `program/assembly/rounds`
   orders requests with other evaluation, including generated code.
-  Keep delimiter recognition in `syntax/tokens/scan`. Transfer the
-  grammar from `patterns` into the package and retire private graph
-  declarations in `names/declarations/ast-source`. Run a deliberately
+  Keep delimiter recognition in `syntax/tokens/scan`. The grammar
+  and the graph declarations are in the packages, and the letters of
+  names in `syntax/tokens/characters`. Run a deliberately
   different grammar against an aliased export.
 * Supply the [package inputs](library-surface.md) in dependency order.
   Begin with numeric, exchange, index and text, then graph and patterns,
@@ -325,6 +324,32 @@ Keep an element clone edge independent of the release edge.
   cuts. Provide the writers with a single commit and the corresponding
   fixtures for [the interface](../program/writers.md). No target
   implementation depends on a private intermediate representation.
+
+### S8. What is left of older forms
+
+S8 begins when S6 has taken out the library types. It adds nothing.
+
+* A native declaration is described only by `attr(native({ … }))`
+  ([part 14](../14-descriptions.md)). Delete `command/project/rules`, its
+  calls in `project/collect` and `output/report`, its settings, the lines
+  in `command/contract` and `scripts/handbook-native`, and the public calls
+  `nameItems` and `nameItem`, with which a reader gave ids to declarations
+  of a file. Tests write the description into the source, with the helper
+  that the build of the compiler uses for it. Change the test packages and
+  the handbook pages that still show such a file. A `.rules.json` file has
+  no meaning: nothing looks for it.
+* `lang:` declares exactly the 80 names of the
+  [language](../../LANGUAGE.md). Delete the operations `checked` and `copy`
+  with their typing, rows and diagnostics. Checked arithmetic that answers
+  or throws is a function of `common:checked`.
+* Delete each diagnostic that no rule of the specification raises.
+* The tests of the structure compare in both directions: the names of
+  `lang:` with the language page, the diagnostics with the specification,
+  and the files with these tables. A name, a code or a file without a row
+  fails, and so does a row without one.
+* Search the result for every term in the
+  [removal list](package-gates.md). Each hit is removed or is an ordinary
+  word. Shared is complete only after this search.
 
 ## Closing the self build
 

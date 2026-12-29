@@ -4,86 +4,25 @@ import { Storage, Interior, Allocate, Capacity, Put, Read, Edit, Take,
     wordTarget, Part, PartToChange, Pop, Push, Remove, ReplaceValue, Reserve, Resize, ScalarUnit, SliceAction, Swap } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { BuiltInTarget, Call, type Target } from "../../core/operations/call.js";
-import { Bound, Find, through as inclusive } from "../../core/operations/compute.js";
-import { Choose } from "../../core/operations/control.js";
+import { Bound, through as inclusive } from "../../core/operations/compute.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
-import { EntryStep, type Taken } from "../../core/storage/place.js";
+import { type Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Error, is, type mut } from "../../platform/core.js";
-import { type List, popRow, rowAt, rowCount } from "../../platform/list.js";
+import { type List, rowAt, rowCount } from "../../platform/list.js";
 import { PendingOrders } from "../../types/builtins/orders.js";
-import { kindWord, hasEntries, kindAbsence, kindBoolean, kindEntry } from "../../types/domains/domains.js";
-import { builtBlockAllocate, builtBlockCapacity, builtBlockPut, builtBlockRead, builtBlockEdit,
-    builtBlockTake, builtBlockEnd, builtBlockTransfer, builtBlockSlide, builtBlockFree,
-    builtCellEnclose, builtCellOpen, builtCellExclusive, builtCellAccess, builtCellInspect,
-    type BuiltIn, builtAdd, builtClear, builtCount, builtExchange, builtPart, builtPartToChange, builtPop, builtRemove, builtReserve,
-    builtResize, familyList, builtCharacter, builtCharCode, builtCode8, builtCode16, builtFound, builtHas, builtInsert, builtLook } from "../../types/builtins/operations.js";
-import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
-import { Scalar } from "../../types/domains/value.js";
+import { kindWord } from "../../types/domains/domains.js";
+import { builtBlockAllocate, builtBlockCapacity, builtBlockPut, builtBlockRead, builtBlockEdit, builtBlockTake, builtBlockEnd,
+    builtBlockTransfer, builtBlockSlide, builtBlockFree, builtCellEnclose, builtCellOpen, builtCellExclusive, builtCellAccess,
+    builtCellInspect, type BuiltIn, builtAdd, builtClear, builtCount, builtExchange, builtPart, builtPartToChange, builtPop, builtRemove,
+    builtReserve, builtResize, familyList, builtCharacter, builtCharCode, builtCode8, builtCode16, builtInsert } from "../../types/builtins/operations.js";
+import { type TypeId } from "../../types/rows/type-rows.js";
 import type { ResourceCall, TypedExpression } from "../../typing/rows/expressions.js";
-import { found, lengthOf, wanted } from "./arrays.js";
+import { lengthOf } from "./arrays.js";
 import { argumentsOf } from "../calls/calls.js";
 import type { Frame } from "../frame/frame.js";
-import { extended, through } from "../places/places.js";
-import { read } from "../places/transfers.js";
-import { widen } from "../places/unions.js";
-import { constant, install, operand, resultOfExpression, stored } from "../values/values.js";
-
-// Whether there is an entry with this key.
-function has(frame: mut<Frame>, row: TypedExpression, values: mut<List<Taken | null>>): SlotId | null {
-    const key = popRow(values);
-    const map = popRow(values);
-    if (key === null || !is<Id<Slot>>(map)) return null;
-    const place = through(frame, map);
-    const entry = found(frame, row.node, place, key, false);
-    return present(frame, new Origin(row.node, roleWritten), entry);
-}
-
-// A loan of the value of the entry with this key, or of `null` if there is none.
-function look(frame: mut<Frame>, row: TypedExpression, map: TypeId, values: mut<List<Taken | null>>): SlotId | null {
-    const key = popRow(values);
-    const source = popRow(values);
-    if (key === null || !is<Id<Slot>>(source)) return null;
-    const site = new Origin(row.node, roleWritten);
-    const place = through(frame, source);
-    const kind = frame.targets.primitive(kindEntry);
-    const entry = frame.temporary(kind);
-    const searched = wanted(frame, key);
-    frame.emit(site, new Find(entry, place, searched, false, true));
-    const valid = present(frame, site, entry);
-    const scope = frame.scope();
-    const result = frame.builder.loan(row.type, readPassing, scope);
-    frame.arm();
-    const inside = frame.targets.inside(map);
-    const step = frame.builder.rows.steps.add(new EntryStep(entry, false, inside));
-    const value = extended(frame, place, step, inside);
-    const lent = read(frame, row.node, value, readPassing);
-    const wide = widen(frame, row, inside, row.type, lent);
-    install(frame, site, result, wide);
-    const yes = frame.end();
-    frame.arm();
-    const absence = frame.targets.primitive(kindAbsence);
-    const nothing = constant(frame, absence, Scalar.absent());
-    const lost = stored(frame, row.node, absence, nothing, readPassing);
-    const missing = widen(frame, row, absence, row.type, lost);
-    install(frame, site, result, missing);
-    const no = frame.end();
-    const test = frame.builder.place(valid);
-    frame.emit(site, new Choose(test, yes, no));
-    return result;
-}
-
-// Whether the entry is one.
-export function present(frame: mut<Frame>, origin: Origin, entry: SlotId): SlotId {
-    const place = frame.builder.place(entry);
-    const copied = read(frame, origin.node, place, ownedPassing);
-    const run = frame.builder.rows.pool.single(frame.builder.rows.taken.add(copied));
-    const truth = frame.targets.primitive(kindBoolean);
-    const result = frame.temporary(truth);
-    const target = new BuiltInTarget(builtFound, frame.targets.primitive(kindEntry), null, null);
-    frame.emit(origin, new Call(result, target, run));
-    return result;
-}
+import { through } from "../places/places.js";
+import { operand, resultOfExpression } from "../values/values.js";
 
 // A new element can have each position up to the count. Nothing has been taken when this fails, so the value ends with the statement.
 function admit(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: List<Taken | null>): void {
@@ -143,18 +82,19 @@ function targetOf(frame: Frame, call: ResourceCall): Target {
     const view = last === null ? null : last.view;
     if (op.replaces()) return new MachineTarget(new ReplaceValue(), call.type, view);
     const orders = call.orders;
-    if (frame.targets.kind(call.type).same(kindWord) && !is<PendingOrders>(orders)) return wordTarget(op, call.type, orders);
+    if (frame.targets.kind(call.type).same(kindWord)) {
+        if (is<PendingOrders>(orders)) return new BuiltInTarget(op, call.type, null, orders);
+        return wordTarget(op, call.type, orders);
+    }
     if (op.same(builtPart)) return new MachineTarget(new SliceAction(new Part()), call.type, null);
     if (op.same(builtPartToChange)) return new MachineTarget(new SliceAction(new PartToChange()), call.type, null);
-    if (op.family.same(familyList) && !hasEntries(frame.targets.kind(call.type))) {
+    if (op.family.same(familyList)) {
         return new MachineTarget(new ListAction(listAction(op), null), call.type, null);
     }
-    return new BuiltInTarget(op, call.type, view, call.orders);
+    return new BuiltInTarget(op, call.type, view, null);
 }
 
 export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: mut<List<Taken | null>>): SlotId | null {
-    if (call.operation.same(builtHas)) return has(frame, row, values);
-    if (call.operation.same(builtLook)) return look(frame, row, call.type, values);
     if (call.operation.same(builtInsert)) admit(frame, row, call, values);
     const run = argumentsOf(frame, call.count, values);
     if (run === null) return null;

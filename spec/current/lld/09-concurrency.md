@@ -25,7 +25,7 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 | signatures/inputs/atomic | Which types an atomic word can hold | Orders |
 | instances/orders | The orders of an action after substitution, against the matrix | The matrix |
 | program/search/group-tokens | That a fresh group token is lent only to a launch in its own body (section 6) | The loans of a job |
-| program/targets/suppliers | The function values that can become a job, followed to their origin (section 6) | Launching |
+| program/targets/suppliers | Expose the selected supplies of job inputs from the part 24 graph (section 6) | Launching |
 | program/templates/bonds | Demands from definitions, templates, type arguments and transferred functions. Supply the solver with the exact arrow and capture position proved by search | What a body does |
 | program/targets/reliances | The methods that a type with a capability relies on, for the type arguments that need one | What a method does |
 
@@ -68,6 +68,8 @@ The checker projects the following questions from the selected bodies, types and
 | `settles(type)` | a task of this type can end with a value |
 | `mayFail(external)`, `executionMayFail(external)`, `closeMayFail(external)`, `independent(external)` | Entry, later execution, close and independence from the contract. Unknown applicable failure remains possible. |
 | `keeps(target, input)`, `replaces(target, input)` | from the contract or the built-in, for either end of the call |
+| `supplies(external)` | whether the operation can supply a function or an interface without `Send`, including callback inputs and writes under `6 |
+| `methods(delivery)` | the methods of this class for the interface it is given as, once the class is known |
 | `supplied(constant)` | the body or the external operation of a function constant |
 | `unreliable(type)` | a type-level possible failure from a task, sequence, function, interface value or fallible external cleanup |
 | `doubtful(type)` | the release depends on an unresolved type |
@@ -277,13 +279,11 @@ A missing edge, an unresolved outside caller or an untracked projection
 cannot prove a supplier. Do not treat the root of a field as the field.
 Preserve the restrictions on lifetime, worker effects and one handoff.
 
-**Exposure.** A job can reach an owner solely by a captured loan. Seed
-the selected program’s [exposure graph](program/checked-program.md#bounded-inputs)
-from all worker grants before the choice of storage. A read of a borrowed
-`Arc<Mutex<T>>` requires synchronized counts and locking even if no
-owned argument crosses a thread. Apply the same rule to weak counts,
-atomics and the native storage of wait sets. A local choice requires a
-proof over all selected paths.
+**Exposure.** A job can reach an owner solely by a captured loan, so a
+loan that crosses needs `Sync`. The [bounded inputs](program/checked-program.md#bounded-inputs)
+of the job give the closed types that cross. No owner is strengthened by
+this: a program writes `Arc` where a count has to be synchronized and
+`Rc` where it stays on a thread, and `Rc` is refused at the crossing.
 
 **Execution and failure.** Evaluate the scope argument once. Create the
 group before invoking the body. For each launch evaluate the receiver,

@@ -135,13 +135,8 @@ export class Yield implements ImplicitlyCopyable {
     constructor(value: Taken) { this.value = value; }
 }
 
-// A successful request supplies the cursor for Element and Entry, or an owned value.
+// A successful request supplies an element index, or an owned value.
 export class Element implements ImplicitlyCopyable {
-    readonly at: SlotId;
-    constructor(at: SlotId) { this.at = at; }
-}
-
-export class Entry implements ImplicitlyCopyable {
     readonly at: SlotId;
     constructor(at: SlotId) { this.at = at; }
 }
@@ -161,7 +156,7 @@ export class Produce implements ImplicitlyCopyable {
     }
 }
 
-export type Item = Element | Entry | Scalar | Produce;
+export type Item = Element | Scalar | Produce;
 
 // Only Produce takes the source. Successful delivery restores it before the item.
 export class Advance implements ImplicitlyCopyable {

@@ -18,7 +18,7 @@ import { Arrows } from "../../lowering/expressions/closures.js";
 import { type DeclarationId, libraryName } from "../../names/declarations/declaration.js";
 import { parameters } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Error, type ImplicitlyCopyable, is, type borrow, type origins, type mut, type uint32 } from "../../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type borrow, type origins, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { Asked, TypeSearch } from "../../signatures/descriptions/described.js";
@@ -396,6 +396,14 @@ export class Demand {
         output.addCall(id.position, new DescribedCall(headers.types().resultType(target.header.signature), subject));
     }
 
+    delivered(headers: Headers, id: DeliveryId): IdList<InstanceKey> {
+        let functions = new IdList<InstanceKey>();
+        if (this.symbolic) return move(functions);
+        const methods = implementations(this.bindings, headers, this.deliveries.at(id), this.deliveries.claim(id));
+        for (let slot: uint32 = 0; slot < rowCount(methods); slot += 1) functions.append(this.required(rowAt(methods, slot)));
+        return move(functions);
+    }
+
     // Whoever sees the class through the interface can call every function of it. A template only lists the pair.
     deliver(this: mut<Demand>, headers: Headers, key: DeliveryKey, claim: NodeId, site: Span, reports: mut<Reports>): DeliveryId | null {
         const count = this.deliveries.count();
@@ -554,9 +562,7 @@ export class Demand {
         for (let i: uint32 = 0; i < this.deliveries.count(); i += 1) {
             const id = new Id<DeliveryKey>(i);
             const key = this.deliveries.at(id);
-            const methods = implementations(this.bindings, headers, key, this.deliveries.claim(id));
-            let functions = new IdList<InstanceKey>();
-            for (let slot: uint32 = 0; slot < rowCount(methods); slot += 1) functions.append(this.required(rowAt(methods, slot)));
+            const functions = this.delivered(headers, id);
             rows.deliveries.append(new Delivery(key.concrete, key.seen, rows.pool.run(functions)));
         }
     }

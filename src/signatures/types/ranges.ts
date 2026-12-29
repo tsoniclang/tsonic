@@ -172,7 +172,6 @@ export class Ranges {
         return true;
     }
 
-
     // The types that an arrow writes for its inputs and its result.
     arrowTypes(this: mut<Ranges>, bindings: Bindings, id: DeclarationId, types: mut<Types>,
         arrow: ArrowInputs, reports: mut<Reports>): boolean {
@@ -194,7 +193,6 @@ export class Ranges {
         this.annotations.loans.authorize(bindings, result, true);
         return this.resolveRange(bindings, types, new WrittenRange(result.position, syntax.subtreeEnd(result), self, null, role), reports);
     }
-
 
     // The class that a type parameter stands for in a text of `code`.
     private classBehind(types: Types, binder: NodeId): DeclarationId | null {
@@ -249,7 +247,6 @@ export class Ranges {
         return true;
     }
 
-
     // The types of the inputs and of the result. An input with a pattern has a range of its own, and its defaults are like a body.
     private inputRanges(this: mut<Ranges>, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, whole: WrittenRange, reports: mut<Reports>): boolean {
@@ -273,7 +270,6 @@ export class Ranges {
             new WrittenRange(whole.root.position, last, self, null, null), reports);
     }
 
-
     // Forms every type that is written in a function or an alias. False after a finding.
     written(this: mut<Ranges>, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): boolean {
@@ -296,7 +292,6 @@ export class Ranges {
         }
         if (inputs !== null && inputs.count !== 0) start = syntax.child(definition, inputs.first).position;
         if (receiver !== null) start = receiver.position;
-        if (body === null) this.annotations.authorizeGuard(syntax, definition);
         const whole = new WrittenRange(start, end, self, null, null);
         if (!this.inputRanges(bindings, id, types, whole, reports)) return false;
         const actual = receiver === null ? self : this.annotations.get(receiver);

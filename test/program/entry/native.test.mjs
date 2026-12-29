@@ -289,7 +289,7 @@ export function pick(s: string): string { return s; }
     for (const entry of entries) assert.ok(entry);
 });
 
-test("an owner of a Shared crosses threads only through code outside of the program", () => {
+test("an owner of a list crosses threads only through code outside of the program", () => {
     const native = "export declare function send(f: owned<() => int32>): void;";
     const named = [{ id: "native#send", name: "send", facts: { ...free, fails: true, inputs: [{ keeps: true, escapes: "no", calls: ["later"], accepts: "native" }] } }];
     const program = compile(`
@@ -297,9 +297,9 @@ import { send } from "./native.js";
 class Inside { n: int32; constructor() { this.n = 1; } }
 class Outside { n: int32; constructor() { this.n = 1; } }
 export function main(): void {
-    const kept = new Shared<Inside>(new Inside());
-    const sent = new Shared<Outside>(new Outside());
-    send(move(() => sent.value.n));
+    const kept: Inside[] = [new Inside()];
+    const sent: Outside[] = [new Outside()];
+    send(move(() => sent[0].n));
 }
 `, { native, named });
     const owners = api.owners(program, api.selectedEntries(program, null)), types = typesOf(program);
@@ -310,7 +310,7 @@ test("a function that a library exports can give an owner to another thread", ()
     const program = compile(`
 class Inside { n: int32; constructor() { this.n = 1; } }
 export class Outside { n: int32; constructor() { this.n = 1; } }
-export function make(): Shared<Outside> { const kept = new Shared<Inside>(new Inside()); return new Shared<Outside>(new Outside()); }
+export function make(): Outside[] { const kept: Inside[] = [new Inside()]; return [new Outside()]; }
 `, { library: true });
     const owners = api.owners(program, api.selectedEntries(program, null)), types = typesOf(program);
     assert.deepEqual(["Inside", "Outside"].map(name => api.cross(owners, at(types, name))), [false, true]);
@@ -322,9 +322,9 @@ class Point { x: int32; constructor() { this.x = 1; } }
 class Node { next: Node[]; constructor() { this.next = []; } }
 class Tree { children: Branch[]; constructor() { this.children = []; } }
 class Branch { tree: Tree; constructor() { this.tree = new Tree(); } }
-class Linked { next: Shared<Cell> | null; constructor() { this.next = null; } }
+class Linked { next: Cell[] | null; constructor() { this.next = null; } }
 class Cell { link: Linked; constructor() { this.link = new Linked(); } }
-class Child { parent: Weak<Child> | null; constructor() { this.parent = null; } }
+class Child { parent: Point[] | null; constructor() { this.parent = null; } }
 class Waiting { next: Task<Waiting> | null; constructor() { this.next = null; } }
 interface Shape { size(this: this): int32; }
 class Group implements Shape { shapes: Shape[]; constructor() { this.shapes = []; } size(this: Group): int32 { return 1; } }

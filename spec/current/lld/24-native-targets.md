@@ -16,6 +16,7 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | program/targets/selection/storage | Group whole list positions and propagate their storage needs | Choosing a native representation |
 | program/targets/selection/demand | Close selected uses and keep their reasons, homes and first sites | Loading native providers |
 | program/rows/demand | Represent demand and index membership by checked identity | Deciding reachability |
+| program/targets/selection/jobs | Follow original callable supplies through direct arguments and captures. Choose the checked job call at each submission. | Launching jobs or reading a completed selection |
 | program/targets/selection/invocations | Propagate effects over calls, adapters, callbacks and release edges using one supplier graph | Choosing a native calling convention |
 | program/targets/selection/dispatch | Index the selected suppliers of function values and interface requirements for all caller queries | Classifying failures or task starts |
 | program/targets/selection/ends | Prove environment-free function types and settle their effect on release work in the selected output | Erasing explicit native storage or changing the verified program |
@@ -319,14 +320,14 @@ A field, element, arm, owned capture, delivery or described owned part contribut
 | Mark | Seed and propagation |
 | --- | --- |
 | Finish | Declared explicit finish. Follow every possible owned part including captures. A handle finalizer cannot finish an owned `Box<Ticket>`. |
-| Visible | A language end with work or possible observation. Include last strong release when a Weak upgrade could distinguish its timing, including outside observers. Propagate through ownership. In `const w=x.weak(); return w.upgrade()!==null;` keep the last strong end after the upgrade. |
+| Visible | A language end with work or possible observation. A hook of a class is such work, also that of a library class such as `Rc`. Propagate through ownership. In `const w = x.downgrade(); return w.upgrade() !== null;` keep the end of `x` after the upgrade. |
 | Hook failure, end failure | Use checked hook effects for the first. Include all direct end failures, close effects and failing owned parts for the second. Preserve the supplier proof at an individual action. Storage cannot add failure. |
 | Contains loan | Take the disjunction of the part 0 read and change marks. Follow owned parts and dependencies through loans and described dependencies to a fixed point for representation. Exposure can follow signatures too. These edges never transfer ownership. For a read of a View containing a loan of n, keep the backing of n through actual use. The reader owes no end of View. |
 | Native storage | The writer may spread a private set of required part types to all owning containers. A private mark cannot change any language mark. |
 
 An end of a callable or interface value can run an unknown implementation. An end of a producer can close it. These kinds seed both visible work and possible end failure. Use the same predicate in `types/domains/domains` for `signatures/relations/releases` and `program/types/type-contents`. Propagate the marks through owned parts only. For an individual action use the checked supplier proof. A particular action may exclude a type's possible failure. A failing action requires a may-failing type.
 
-These are may properties of closed values. End demand in section 2 instead starts only from selected uses. A type can require Finish even when there is no End demand. The strong end of Shared can be visible with either an atomic or a local count. For each closed type publish its ordered part edges, all five language marks (Finish, Visible, hook failure, end failure and Contains loan), recursive group if any, exposure and payload crossing. Publish the active type of a constant, the optional payload if unique and the terminal type of each binding path if valid as projections on these edges.
+These are may properties of closed values. End demand in section 2 instead starts only from selected uses. A type can require Finish even when there is no End demand. For each closed type publish its ordered part edges, all five language marks (Finish, Visible, hook failure, end failure and Contains loan), recursive group if any, exposure and payload crossing. Publish the active type of a constant, the optional payload if unique and the terminal type of each binding path if valid as projections on these edges.
 
 The projections in `program/types/type-contents` return `TypeId | null`. Use `activeType(program, type, value: ConstantId)`, `optionalPayload(program, type)` and `bindingType(program, type, path: List<uint32>)`. A constant with a union wrapper has one component. Match that component against the declared type. The hook query reads the published cleanup plan directly. An interned type outside the program's layouts has no such plan and requires no storage decision. A missing required layout still prevents publication.
 
@@ -334,7 +335,7 @@ Resolve a constant against its stored component type or matching text arm. Requi
 
 In a two-member union with null the other member is the payload, independent of order. For `let x:string | null=null` the payload type is string. With two non-null alternatives there is no unique payload.
 
-Possible inline edges include fixed array elements, Atomic and Mutex contents, record and union parts and owned class fields. Stop at list storage. In `class Node { children: Node[]; constructor() { this.children = []; } }` no inline cycle follows.
+Possible inline edges include fixed array elements, the element of an UnsafeCell, record and union parts and owned class fields. Stop at list storage. In `class Node { children: Node[]; constructor() { this.children = []; } }` no inline cycle follows.
 
 An empty binding path names the root. Each further index follows an in-range argument of an application or zero for the unique optional payload. Other steps have no answer. Never index a union by its arm order. For `function f(xs:string[] | null):void {}` path [0,0] selects string.
 ## 5. Control

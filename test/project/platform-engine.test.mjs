@@ -3,7 +3,7 @@ import { test } from "node:test";
 import * as api from "@tsonic/host";
 import { nameAll } from "../../bootstrap/statements.mjs";
 
-test("the platform engine needs exclusive transfer and a guard for shared reads", () => {
+test("the platform engine needs both transfer and sharing promises", () => {
     const common = `export class Engine {
         private readonly bytes: uint8[];
         constructor(algorithm: string) { this.bytes = []; }
@@ -11,24 +11,20 @@ test("the platform engine needs exclusive transfer and a guard for shared reads"
         update(this: mut<Engine>, data: Slice<uint8>): void {}
         digest(): uint8[] { return []; }
     }`;
-    function engine(guarded, sends, handle = false, claims = "") {
+    function engine(shares, sends, handle = false, claims = "") {
         const p = api.createProject(false);
         api.limitSource(p, 20, 1000000, 100000, 100);
         api.limitAnalysis(p, 128, 100000000, 1000);
         api.limitEvaluation(p, 10000, 128, 100000);
-        const field = guarded ? "Mutex<State>" : "State";
-        const init = text => guarded ? "new Mutex<State>(" + text + ")" : text;
-        const hold = guarded ? "using guard = this.state.lock();" : "";
-        const value = guarded ? "guard.value" : "this.state";
-        const implementation = `import { State } from "./platform"; import { Mutex } from "lang:threads";
+        const implementation = `import { State } from "./platform";
             import { Unsafe } from "lang:unsafe"; import { Send, Sync } from "lang:capabilities";
             export class Engine ${claims} {
-                private state: ${field};
-                constructor(algorithm: string) { this.state = ${init("new State(algorithm)")}; }
-                private constructor(value: owned<State>) { this.state = ${init("move(value)")}; }
-                copy(): Engine { ${hold} return new Engine(${value}.snapshot()); }
-                update(this: mut<Engine>, data: Slice<uint8>): void { ${hold} ${value}.append(data); }
-                digest(): uint8[] { ${hold} return ${value}.bytes(); }
+                private state: State;
+                constructor(algorithm: string) { this.state = new State(algorithm); }
+                private constructor(value: owned<State>) { this.state = move(value); }
+                copy(): Engine { return new Engine(this.state.snapshot()); }
+                update(this: mut<Engine>, data: Slice<uint8>): void { this.state.append(data); }
+                digest(): uint8[] { return this.state.bytes(); }
             }`;
         api.addModule(p, "app", "main.ts", Buffer.from('import { Engine } from "./engine"; export function run(): uint8[] { let e = new Engine("sha256"); e.update([1]); return e.copy().digest(); }'));
         api.addRoot(p, "app", "main.ts");
@@ -46,7 +42,7 @@ test("the platform engine needs exclusive transfer and a guard for shared reads"
         api.addModule(p, "app", "platform.ts", Buffer.from(platform));
         const facts = { thread: "any", fails: true, reenters: false, requires: "nothing" };
         const rows = {
-            State: handle ? { category: "handle" } : { category: "owner", release: "platform", sendable: sends, shareable: false },
+            State: handle ? { category: "handle" } : { category: "owner", release: "platform", sendable: sends, shareable: shares },
             "State.constructor": { ...facts, inputs: [{}] },
             "State.snapshot": { ...facts, receiver: { escapes: "no" } },
             "State.append": { ...facts, receiver: { escapes: "no", writes: ["contents", "contents"] }, inputs: [{ escapes: "no" }] },
@@ -98,7 +94,7 @@ test("LINK08 compares the promises available for legal generic arguments", () =>
     assert.ok(mismatch.diagnostics.some(d => d.code === "LINK08"), JSON.stringify(mismatch.diagnostics));
 });
 
-test("a handle crossing into Unknown needs its own sharing promise", () => {
+test("a handle in a shared class needs its own sharing promise", () => {
     for (const [claim, accepted] of [["Unsafe<Send>", false], ["Unsafe<Sync>", true]]) {
         const p = api.createProject(false);
         api.limitSource(p, 20, 1000000, 100000, 100);
@@ -107,8 +103,11 @@ test("a handle crossing into Unknown needs its own sharing promise", () => {
         const source = `import { Unsafe } from "lang:unsafe";
             import { Send, Sync, Copy } from "lang:capabilities";
             export declare class Handle implements Copy, ${claim} {}`;
-        const main = `import { Handle } from "./platform"; import { Unknown } from "lang:interop";
-            export function run(value:Handle):Unknown { return Unknown.from(value); }`;
+        const main = `import { Handle } from "./platform"; import { Sync } from "lang:capabilities";
+            export class Box implements Sync {
+                readonly value: Handle;
+                constructor(value: Handle) { this.value = value; }
+            }`;
         api.addModule(p, "app", "main.ts", Buffer.from(main));
         api.addRoot(p, "app", "main.ts");
         api.addModule(p, "app", "platform.ts", Buffer.from(source));
@@ -118,6 +117,6 @@ test("a handle crossing into Unknown needs its own sharing promise", () => {
         const result = api.checkSource(p);
         const details = JSON.stringify([result.issue, result.diagnostics, result.limit]);
         if (accepted) assert.ok(result.program, details);
-        else assert.deepEqual(result.diagnostics.map(d => d.code), ["UNKNOWN01"], details);
+        else assert.deepEqual(result.diagnostics.map(d => d.code), ["CAP03"], details);
     }
 });

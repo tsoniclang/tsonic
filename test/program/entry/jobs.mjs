@@ -1,0 +1,130 @@
+import { nameAll } from "../../../bootstrap/statements.mjs";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+export function addLaunch(api, project) {
+    api.addModule(project, "app", "launch.ts", Buffer.from(`
+        export function drive(job: owned<once<() => void>>): void { job(); }
+        export function drive(job: owned<once<() => Task<void>>>): void {}
+    `));
+    api.addDriver(project, "launch", "app", "launch.ts", "drive");
+}
+
+export function freshJobTests(compile, client, whole) {
+    const job = { executor: "fresh", accepts: "native", calls: ["later", "foreign"], keeps: true };
+    test("two descriptions of fresh jobs give the same module path in either order", () => {
+        const api = client();
+        for (const names of [["z", "a"], ["a", "z"]]) {
+            const project = api.createProject(false);
+            api.limitSource(project, 15, 1000000, 100000, 100);
+            api.limitAnalysis(project, 128, 100000000, 1000);
+            api.limitEvaluation(project, 10000, 128, 100000);
+            api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+            api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
+            const entry = 'import { a } from "./a.ts"; import { z } from "./z.ts"; export function run(): void { a(() => {}); z(() => {}); }';
+            api.addModule(project, "app", "entry.ts", Buffer.from(entry));
+            const source = name => `export declare function ${name}(job:owned<once<()=>void> & Send>):void;`;
+            for (const name of ["a", "z"]) api.addModule(project, "app", name + ".ts", Buffer.from(source(name)));
+            for (const name of names) {
+                nameAll(api, project, { instance: "app", module: name + ".ts" }, source(name),
+                    [{ name, id: name, facts: { ...whole, inputs: [job] } }]);
+            }
+            api.addRoot(project, "app", "entry.ts");
+            const checked = api.checkSource(project);
+            assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.diagnostics));
+            assert.equal(api.jobPath(checked.program), "a.ts");
+        }
+    });
+
+    function check(body, expected, { declarations = "", launch = true, wait = true, later = false } = {}) {
+        const tail = later ? ", n: int32" : "";
+        const native = `export declare function submit(job:owned<once<()=>void> & Send>${tail}):void;
+            export declare function wait():void;
+            export declare function number():int32;`;
+        const named = [
+            { name: "submit", id: "submit", facts: { ...whole, inputs: later ? [job, {}] : [job] } },
+            { name: "wait", id: "wait", facts: wait ? { ...whole, executor: "caller" } : whole },
+            { name: "number", id: "number", facts: { ...whole, fails: true } }
+        ];
+        const source = `import { wait, submit, number } from "./native.ts";
+            ${declarations}
+            export function run(flag: boolean): void { ${body} }`;
+        const program = compile(source, { native, named, launch, executor: wait });
+        assert.equal(client().jobs(program, later), expected);
+    }
+
+    test("fresh boundaries select each job separately and keep only used adapters", () => {
+        check("submit(() => {});", "P", { wait: false, launch: false });
+        check("submit(() => {});", "P");
+        check("submit(() => wait());", "Missing driver launch", { launch: false });
+        check("submit(() => {}); submit(() => wait());", "PF");
+        check("submit(flag ? () => {} : () => wait());", "F");
+    });
+
+    test("job demand follows cleanup and the next argument can fail after transfer", () => {
+        const declarations = `class Ticket {
+            constructor() {}
+            @drop close(this:mut<Ticket>):void { wait(); }
+        }`;
+        check("submit(() => { const ticket = new Ticket(); });", "F", { declarations });
+        check("submit(() => wait(), number());", "F", { later: true });
+    });
+}
+
+export function workerTests(compile, whole) {
+    const native = "export declare function tied(): void;";
+    const named = [{ id: "tied", name: "tied", facts: { ...whole, thread: "program", reenters: false } }];
+    const prelude = `import { tied } from "./native.ts";
+        type Job = once<() => void> & Send;
+        function run(job: owned<once<() => void>>): void { job(); }
+        function release(job: owned<once<() => void>>): void {}
+        function local(): void { tied(); }
+        interface Work { perform(): void; }
+        class Bound implements Work { perform(): void { tied(); } }
+        class Free implements Work { perform(): void {} }
+        function call(work: owned<Work>): void { work.perform(); }
+        function drop(work: owned<Work>): void {}
+    `;
+    function check(body, refused = [], inputs = "") {
+        const entry = prelude + `export function make(${inputs}): Job { return move((): void => { ${body} }); }`;
+        compile(entry, { native, named, refused });
+    }
+
+    test("invoking or releasing an input needs only the proof at transfer", () => {
+        check("run(move(job));", [], "job: owned<Job>");
+        check("release(move(job));", [], "job: owned<Job>");
+        check("call(move(work));", [], "work: owned<Work & Send>");
+        check("drop(move(work));", [], "work: owned<Work & Send>");
+        check("call(new Free());");
+        check("run(move(job));", ["SEND01"], "job: owned<once<() => void>>");
+    });
+
+    test("making a tied value counts even when the receiver only releases it", () => {
+        for (const body of ["run(() => { tied(); });", "release(() => { tied(); });",
+            "const named = local;", "const external = tied;", "call(new Bound());", "drop(new Bound());"]) {
+            check(body, ["SEND01"]);
+        }
+    });
+
+    test("a library can supply a tied value through a result, an input or a nested callback", () => {
+        function outside(declaration, body, inputs, refused) {
+            const source = `export declare function give${declaration};`;
+            const entry = `import { give } from "./native.ts";
+                function apply(f: owned<() => void>): void { f(); }
+                export function make(): once<() => void> & Send {
+                    return move((): void => { ${body} });
+                }`;
+            const facts = { ...whole, inputs };
+            compile(entry, { native: source, named: [{ id: "give", name: "give", facts }], refused });
+        }
+        const during = [{ calls: ["during"], accepts: "native", keeps: false }];
+        outside("(k: owned<(f: owned<() => void>) => void>): void", "give(apply);", during, ["SEND01"]);
+        outside("(): () => void", "const f = give();", [], ["SEND01"]);
+        outside("(): (() => void) & Send", "const f = give();", [], []);
+        outside("(): (() => void)[]", "const list = give();", [], ["SEND01"]);
+        outside("(x: mut<() => void>): void", "let x: () => void = () => {}; give(x);", [
+            { escapes: "no", writes: ["replace", "none"], calls: ["during"], accepts: "native" }
+        ], ["SEND01"]);
+        outside("(k: owned<() => (f: owned<() => void>) => void>): void", "give(() => apply);", during, ["SEND01"]);
+    });
+}

@@ -58,7 +58,7 @@ class Way implements ImplicitlyCopyable {
     readonly loan: boolean;
     // It follows a loan in the root itself, and the function did not get that loan as an input.
     readonly local: boolean;
-    // It follows a loan in a field. A step into a `@reference` object, a `Shared` or a guard is no such step: only the
+    // It follows a loan in a field. A step into a `@reference` object is no such step: only the
     // owner in the root and the loans of it lead to what can change there (part 0, section 7).
     readonly open: boolean;
 

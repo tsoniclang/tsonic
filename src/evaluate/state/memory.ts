@@ -7,7 +7,6 @@ import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from 
 import { appendRow, createList, editRow, type List, replaceRow, rowAt, rowCount } from "../../platform/list.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { CarrierKind } from "../../types/rows/carrier.js";
-import { Entries } from "./entries.js";
 import { type Cell, emptyCell, type ObjectId, type ObjectMark } from "./value.js";
 
 // A machine allocation remains identifiable even after its owner retires it.
@@ -79,11 +78,8 @@ export class Memory {
     private written: PairIndex;
     // For each filled array one more than the element that was written last, or zero.
     private last: Uint32Vector;
-    // The keys of maps and sets.
-    entries: Entries;
 
     constructor() {
-        this.entries = new Entries();
         this.objects = new Table<ObjectMark, Cells | Filled | Open>();
         this.cells = createList<Cell>();
         this.lists = createList<Uint32Vector>();
@@ -140,17 +136,7 @@ export class Memory {
         return id;
     }
 
-    // A map or a set. Its values are the elements of the list, and its keys those of the next one. The place of an entry
-    // that was removed stays empty.
-    book(this: mut<Memory>): ObjectId {
-        const id = this.open(0);
-        this.open(0);
-        return id;
-    }
-
-    keysOf(map: ObjectId): ObjectId { return new Id<ObjectMark>(map.position + 1); }
-
-    // Whether an entry was removed here.
+    // A list cell can be empty after its element has ended.
     gap(object: ObjectId, position: uint32): boolean {
         return is<Open>(this.objects.at(object)) && this.read(object, position).value === null;
     }

@@ -3,7 +3,7 @@ import { isLineBreak, type SourceCursor } from "../../source/cursor.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { SourceText } from "../../platform/text.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
-import { decimal, identifierPart, identifierStart } from "../../patterns/characters.js";
+import { decimal, identifierPart, identifierStart } from "./characters.js";
 
 const backquote: uint32 = 0x60;
 const dollar: uint32 = 0x24;

@@ -150,8 +150,6 @@ test("what may not run is refused when it is reached, with the calls that led to
     const forms = {
         external: (code, program) => code.callExternal(7, []),
         "external value": (code, program) => code.callConstant(program.externalValue(program.callable([]), 7), []),
-        shared: (code, program) => code.builtIn("shared", program.shared(program.int32), [{ constant: program.number(1) }], code.temporary(program.shared(program.int32))),
-        lock: (code, program) => code.builtIn("lock", program.mutex(program.int32), [{ constant: program.number(1) }], code.temporary(program.guard(program.int32))),
         await: (code, program) => code.await(code.temporary(program.task(program.int32))),
         yield: (code, program) => code.yield(code.temporary(program.int32)),
         start: code => code.start(),

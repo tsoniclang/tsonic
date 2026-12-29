@@ -38,7 +38,6 @@ export type { LocalBinding };
 
 export const localLet = new LocalBinding("Let");
 export const localConst = new LocalBinding("Const");
-export const localUsing = new LocalBinding("Using");
 
 class EvaluationRole implements ImplicitlyCopyable {
     readonly label: NodeKind;

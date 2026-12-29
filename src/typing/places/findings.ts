@@ -12,7 +12,7 @@ import type { Types } from "../../types/formation/formation.js";
 import { includes } from "../../types/relations/patterns.js";
 import { accepts } from "../../types/relations/relations.js";
 import { typeName } from "../../types/rows/type-names.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { ownedPassing, type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "../rows/expressions.js";
@@ -54,12 +54,15 @@ export function operandMismatch(context: Context, site: NodeId, type: TypeId, ex
 
 export class Destination implements ImplicitlyCopyable {
     readonly type: TypeId;
+    // How the enclosing aggregate stores this component.
+    readonly storage: PassingMode;
     private readonly related: NodeId | null;
     private readonly code: Code<Difference>;
     // Whether it is an element of the array for the remaining arguments.
     private readonly gathered: boolean;
 
-    private constructor(type: TypeId, related: NodeId | null, code: Code<Difference>, gathered: boolean) {
+    private constructor(type: TypeId, related: NodeId | null, code: Code<Difference>, gathered: boolean, storage: PassingMode) {
+        this.storage = storage;
         this.gathered = gathered;
         this.type = type;
         this.related = related;
@@ -67,20 +70,24 @@ export class Destination implements ImplicitlyCopyable {
     }
 
     static value(type: TypeId, related: NodeId | null): Destination {
-        return new Destination(type, related, issueBODY02, false);
+        return new Destination(type, related, issueBODY02, false, ownedPassing);
+    }
+
+    static field(type: TypeId, storage: PassingMode): Destination {
+        return new Destination(type, null, issueBODY02, false, storage);
     }
 
     static parameter(type: TypeId, site: NodeId): Destination {
-        return new Destination(type, site, issueCALL03, false);
+        return new Destination(type, site, issueCALL03, false, ownedPassing);
     }
 
     // The parameter of a built-in operation has no place in a source.
     static builtIn(type: TypeId): Destination {
-        return new Destination(type, null, issueCALL03, false);
+        return new Destination(type, null, issueCALL03, false, ownedPassing);
     }
 
     // One of the arguments that this input takes as an array.
-    element(types: Types): Destination { return new Destination(types.argument(this.type, 0), this.related, this.code, true); }
+    element(types: Types): Destination { return new Destination(types.argument(this.type, 0), this.related, this.code, true, ownedPassing); }
 
     rejectLiteral(context: Context, node: NodeId, floating: boolean, reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();

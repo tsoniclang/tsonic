@@ -17,9 +17,9 @@ function divided(ledger: mut<Ledger>, held: Lending, value: SlotId, row: Unpack,
     const whole = ledger.storage.slot(value);
     for (let position: uint32 = 0; position < row.parts.count; position += 1) {
         const field = ledger.evidence.field(slot.type, position);
-        if (!field.content.owned()) throw new Error("A value with a loan as a field is taken apart");
-        const part = ledger.storage.field(whole, position, field.type, true);
-        const cells = ledger.storage.all(part, field.type, true);
+        const owns = field.content.owned();
+        const part = ledger.storage.field(whole, position, field.type, owns);
+        const cells = ledger.storage.all(part, field.type, owns);
         for (let next: uint32 = 0; next < cells.count(); next += 1) appendRow(loans, ledger.supportOf(held, cells.at(next)));
     }
 }

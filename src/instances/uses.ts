@@ -4,7 +4,7 @@ import { type Uint32Vector, zeros } from "../base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../core/bodies/body.js";
 import { ArrayBuild, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../core/operations/build.js";
 import { Call, ValueTarget } from "../core/operations/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Not, OpenCompute, Test, Unary } from "../core/operations/compute.js";
 import type { Constant } from "../core/storage/constant.js";
 import { Background, Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Leave, Loop, Protect, ReturnExit, Scope,
     ThrowExit, Yield } from "../core/operations/control.js";
@@ -13,7 +13,7 @@ import { ClosureKey } from "../core/storage/key.js";
 import { rootScope } from "../core/storage/marks.js";
 import type { Operation, OperationRow } from "../core/operations/operation.js";
 import { type Parts, partsOf, Unpack } from "../core/operations/parts.js";
-import { ElementStep, EntryStep, type Operand, type PlaceId, SharedStep, type Step, type Taken } from "../core/storage/place.js";
+import { ElementStep, type Operand, type PlaceId, SharedStep, type Step, type Taken } from "../core/storage/place.js";
 import type { Run } from "../core/storage/run.js";
 import { Slot, type SlotId } from "../core/storage/slot.js";
 import { Split } from "../core/operations/split.js";
@@ -92,7 +92,6 @@ export class Uses {
         this.steps.replace(id.position, 1);
         const step = rows.steps.at(id);
         if (is<ElementStep>(step)) this.value(rows, step.index);
-        else if (is<EntryStep>(step)) this.slot(rows, step.entry);
         else if (is<SharedStep>(step)) {
             for (let i: uint32 = 0; i < step.fields.count; i += 1) this.members.replace(rows.pool.at(step.fields, i).position, 1);
         }
@@ -149,8 +148,7 @@ export class Uses {
             const right = op.right;
             if (right === null) this.operand(rows, op.left);
             else this.pair(rows, op.left, right);
-        } else if (is<Find>(op)) this.pair(rows, op.map, op.key);
-        else if (is<Test>(op)) this.place(rows, op.place);
+        } else if (is<Test>(op)) this.place(rows, op.place);
     }
 
     private capture(this: mut<Uses>, rows: BodyRows, id: Id<Capture>): void {

@@ -10,17 +10,16 @@ import { Place, type Step, type Taken } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
-import { kindAbsence, kindNever, kindTask, kindVariable, kindApplication, kindString, kindUnion, kindVoid, hasEntries, kindSlice } from "../../types/domains/domains.js";
+import { kindAbsence, kindNever, kindTask, kindVariable, kindApplication, kindString, kindUnion, kindVoid, kindSlice } from "../../types/domains/domains.js";
 import { ownedPassing, readPassing, type PassingMode } from "../../types/rows/type-rows.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { compareIdentity, PlainSubject } from "../../types/domains/operators.js";
-import { keyPassing } from "../../types/relations/keys.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import type { TypedRows } from "../../typing/rows/body.js";
-import { ArrayValue, ListSource, ListValue, RecordSource, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation,
+import { ArrayValue, ListSource, ListValue, RecordSource, RecordValue, ArrowValue, Awaiting, Building, Element, Joining, Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation,
     Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, IdentityRead, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../../typing/rows/expressions.js";
-import { buildArray, Fill, finite, leading, Snapshot } from "./arrays.js";
+import { buildArray, Fill, leading, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
 import { emptyObject, quotedInput } from "../frame/construction.js";
@@ -131,8 +130,8 @@ class Expressions {
     private fields(this: mut<Expressions>, rows: TypedRows, literal: RecordValue): void {
         for (let i = literal.count; i > 0; i -= 1) {
             const part = rows.part(literal, i - 1);
-            if (part.place !== null) this.push(new ConvertInput(part.value, part.type, ownedPassing));
-            this.push(Visit.value(part.value, ownedPassing));
+            if (part.place !== null) this.push(new ConvertInput(part.value, part.type, part.access));
+            this.push(Visit.value(part.value, part.access));
         }
     }
 
@@ -177,7 +176,7 @@ class Expressions {
             this.put(deliver(frame, row.node, result, visit.mode));
             return;
         }
-        if (is<Read | Building | Element | Projection | View | Present | Payload | Transfer>(op)) {
+        if (is<Read | Building | Element | Projection | View | Present | Transfer>(op)) {
             const leaf = is<Transfer>(op) ? op.operand : visit.id;
             this.push(new Project(visit, new Segment(leaf, null), is<Transfer>(op) ? op : null));
             return;
@@ -209,7 +208,6 @@ class Expressions {
         else if (is<RecordValue>(op)) this.fields(rows, op);
         else if (is<RecordSource>(op)) this.push(Visit.value(op.value, op.lent ? readPassing : ownedPassing));
         else if (is<Joining>(op)) this.texts(rows, visit.id);
-        else if (is<IndexFrom>(op)) this.push(Visit.value(op.conversion.operand, ownedPassing));
         else if (is<Choice>(op)) this.choose(rows, op, visit.mode ?? ownedPassing);
         else if (is<ShortCircuit>(op)) this.push(Visit.value(op.left, ownedPassing));
         else if (is<Calculation>(op)) this.pair(op.left, op.right, ownedPassing);
@@ -254,7 +252,7 @@ class Expressions {
         const to = call.input === null ? null : call.input.type;
         for (let i: uint32 = call.count; i > 0; i -= 1) {
             const id = rows.argument(call.first, i - 1);
-            const mode = frame.targets.passing(call.operation, call.type, i - 1);
+            const mode = call.operation.inputs.at(i - 1);
             if (to !== null && i === call.count && converts(frame, rows.expressions.at(id).type, to)) this.push(new ConvertInput(id, to, mode));
             this.push(Visit.value(id, mode));
         }
@@ -385,8 +383,6 @@ class Expressions {
             value = buildRecord(frame, rows, row, op, this.values);
         } else if (is<Joining>(op)) {
             value = join(frame, rows, visit.id, this.values);
-        } else if (is<IndexFrom>(op)) {
-            value = finite(frame, row, op, popRow(this.values));
         } else if (is<Awaiting>(op)) {
             value = wait(frame, row, popRow(this.values));
         } else if (is<ResourceCall>(op)) {
@@ -470,10 +466,7 @@ class Expressions {
             } else if (is<IndexInput>(task)) {
                 const snapshot = task.begin(frame, rows, this.segments, this.values);
                 this.push(snapshot);
-                const bound = task.element.bound;
-                const key = bound !== null && hasEntries(frame.targets.kind(bound));
-                const kind = frame.targets.kind(rows.expressions.at(task.element.index).type);
-                this.push(Visit.value(task.element.index, key ? keyPassing(kind) : ownedPassing));
+                this.push(Visit.value(task.element.index, ownedPassing));
             } else if (is<Snapshot>(task)) {
                 const index = popRow(this.values);
                 if (index === null) {
@@ -515,7 +508,7 @@ export function destinationRoot(frame: mut<Frame>, rows: TypedRows, id: Expressi
 function statement(frame: Frame, rows: TypedRows, id: ExpressionId): Visit {
     const row = rows.expressions.at(id);
     const kind = frame.targets.kind(row.type);
-    const place = is<Read | Building | Element | Projection | View | Payload | Choice>(row.meaning);
+    const place = is<Read | Building | Element | Projection | View | Choice>(row.meaning);
     const read = place && !kind.same(kindVoid);
     return new Visit(id, read ? readPassing : null, true, false);
 }

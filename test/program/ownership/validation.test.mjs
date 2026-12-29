@@ -84,7 +84,7 @@ test("Ticket crosses the production publication boundary including its failed an
     assert.equal(client.ticketValid("single"), true);
     for (const bad of ["entry", "entrySite", "module", "input", "offset", "result", "error", "origin", "capture", "neighbor", "hidden",
         "scope", "inactive", "local", "guard", "callee", "target", "unused", "place", "badguard", "pending",
-        "exclude yes", "exclude no", "effect", "form", "live", "duty", "opposite", "circular", "cycle", "lock"]) {
+        "exclude yes", "exclude no", "effect", "form", "live", "duty", "opposite", "circular", "cycle"]) {
         refused(() => client.ticketValid(bad), bad);
     }
     for (const bad of ["false exclusion", "exchange jump", "cut cleanup", "wrong use", "swapped uses",

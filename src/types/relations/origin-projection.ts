@@ -7,13 +7,13 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
-import { kindChar, kindAbsence, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindRecord,
-    kindString, kindUnion, kindVoid, insideAt, kindEntry } from "../domains/domains.js";
+import { kindChar, kindAbsence, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindRecord, kindString, kindUnion,
+    kindVoid, insideAt } from "../domains/domains.js";
 import { type borrow, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { editLast } from "../../base/order/stack.js";
 import type { Types } from "../formation/formation.js";
-import { LoanPath, Provider, type OriginLayouts, commonOrigin, subtreeOrigin, valueMode, ResultBinding, type ResultBindingId,
+import { LoanPath, Provider, type OriginLayouts, leafOrigin, commonOrigin, subtreeOrigin, valueMode, ResultBinding, type ResultBindingId,
     type OriginExtent } from "../rows/origins.js";
 
 // Goes from a type along the steps of a path. Between a class and the end of a path of its layout the type is not known.
@@ -94,7 +94,11 @@ export function expandOrigins(types: Types, root: TypeId, open: boolean, reports
         let leaf = false;
         let opaque = step.opaque;
         parts += 1;
-        if (row !== null) {
+        if (row !== null && types.kind(type).same(kindRecord)) {
+            access = types.fieldAccess(type, row).local();
+            if (step.opaque === 0) shape = leafOrigin;
+            leaf = true;
+        } else if (row !== null) {
             const path = types.layouts.path(types.nominalOwner(type), row);
             if (!reports.admitWork(chargeSubstitution, path.fields.count(), site)) return null;
             for (let i: uint32 = 0; step.opaque === 0 && i < path.fields.count(); i += 1) fields.append(path.fields.at(i));
@@ -145,7 +149,7 @@ function bare(types: Types, type: TypeId, open: boolean): boolean {
     if (kind.library()) return insideAt(kind) === null;
     if (kind.open()) return !open || !types.arbitrary(type);
     return kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString) || kind.same(kindVoid)
-        || kind.same(kindNever) || kind.same(kindEntry);
+        || kind.same(kindNever);
 }
 
 // Whether a loan can be in a value of this type. A record can name one type in many fields, and each type is asked once. Null if
@@ -164,7 +168,10 @@ function holdsLoan(types: Types, root: TypeId, open: boolean, reports: mut<Repor
         else if (kind.same(kindUnion) || kind.same(kindRecord)) {
             const count = types.partCount(type);
             if (!reports.admitWork(chargeSubstitution, count, site)) return null;
-            for (let i: uint32 = 0; i < count; i += 1) pending.append(types.part(type, i));
+            for (let i: uint32 = 0; i < count; i += 1) {
+                if (kind.same(kindRecord) && !types.fieldAccess(type, i).owned()) return true;
+                pending.append(types.part(type, i));
+            }
         } else if (!kind.same(kindNominal) || !types.layouts.empty(types.nominalOwner(type))) return true;
     }
     return false;
@@ -214,7 +221,9 @@ class Projection implements ImplicitlyCopyable {
         for (let i = count; i > 0; i -= 1) {
             const part = kind.same(kindUnion) ? types.alternative(this.type, i - 1) : record ? types.argument(this.type, i - 1) : null;
             const next = record && this.opaque === 0 ? namedStep(types.recordNames(this.type), i - 1) : null;
-            appendRow(pending, new Projection(part ?? this.type, part === null ? i - 1 : null, this.depth, this.opaque, next));
+            if (record && !types.fieldAccess(this.type, i - 1).owned()) {
+                appendRow(pending, new Projection(this.type, i - 1, this.depth, this.opaque, next));
+            } else appendRow(pending, new Projection(part ?? this.type, part === null ? i - 1 : null, this.depth, this.opaque, next));
         }
         return true;
     }

@@ -19,11 +19,10 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { ambientValue, missingValue } from "../modules/ambient-names.js";
 import type { CaptureUse } from "../declarations/captures.js";
 import type { Closure } from "../bindings/closure.js";
-import { astName, type GraphNames } from "../declarations/ast-source.js";
 import type { CoreDeclaration } from "../declarations/core.js";
 import { type Declaration, type DeclarationId, exported, nameId, spelling } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
-import { stateLanguage } from "../declarations/language.js";
+import { astName, stateLanguage } from "../declarations/language.js";
 import { parameters, takesRest, typeParameterCount } from "../bindings/inputs.js";
 import { Links, MissingMember } from "../modules/links.js";
 import { Declarations, type OperatorGroup } from "../bindings/members.js";
@@ -31,7 +30,7 @@ import { Resolution } from "../modules/resolution.js";
 import { Associations } from "./class-constants.js";
 import { Resolver } from "./resolve-names.js";
 import { ConstantValue, DeclaredType, Family, NamespaceValue, firstSource, type InputSource, type StaticInput,
-    type TypeBinding, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
+    type GraphNames, type TypeBinding, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
 import type { SourceText } from "../../platform/text.js";
 import type { UnitSource } from "../../source/project.js";
 
@@ -422,7 +421,6 @@ export class Bindings {
     }
 
     decorator(id: DeclarationId): CoreDeclaration | null { return this.rows.decorators.at(id); }
-    indexFactory(call: NodeId): CoreDeclaration | null { return this.rows.indexFactory(this.tree, call); }
 
     // Whether a name of the program leads to `code`.
     makes(): boolean { return this.rows.makes; }

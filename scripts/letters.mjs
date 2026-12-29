@@ -1,4 +1,4 @@
-// Writes src/patterns/name-rows.ts from the pinned TypeScript.
+// Writes src/syntax/tokens/name-rows.ts from the pinned TypeScript.
 import { writeFile } from "node:fs/promises";
 import ts from "typescript";
 import { rangesOf } from "./unicode.mjs";
@@ -29,5 +29,5 @@ export function nameRows() {
 }
 
 if (import.meta.main) {
-    await writeFile(new URL("../src/patterns/name-rows.ts", import.meta.url), nameRows());
+    await writeFile(new URL("../src/syntax/tokens/name-rows.ts", import.meta.url), nameRows());
 }

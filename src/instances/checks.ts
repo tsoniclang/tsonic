@@ -10,7 +10,7 @@ import { BuiltInTarget, Call } from "../core/operations/call.js";
 import { type Constant } from "../core/storage/constant.js";
 import { type ExternalId, ExternalKey } from "../core/storage/key.js";
 import type { Origin } from "../core/storage/origin.js";
-import { Arithmetic, Bound, Convert, Find, OpenCompute, Test, Unary } from "../core/operations/compute.js";
+import { Arithmetic, Bound, Convert, OpenCompute, Test, Unary } from "../core/operations/compute.js";
 import type { OperationRow } from "../core/operations/operation.js";
 import { Split } from "../core/operations/split.js";
 import { Copy, Write } from "../core/operations/transfer.js";
@@ -24,7 +24,7 @@ import { kindList, kindWord } from "../types/domains/domains.js";
 import type { Types } from "../types/formation/formation.js";
 import type { NumericBits } from "../platform/bits.js";
 import { allowed } from "../types/relations/keys.js";
-import { builtFetchAdd, builtLook, builtPop } from "../types/builtins/operations.js";
+import { builtFetchAdd, builtPop } from "../types/builtins/operations.js";
 import { partition } from "../types/relations/patterns.js";
 import type { Partition, TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { closed, type InvalidShift, length, Numbers } from "./numbers.js";
@@ -95,16 +95,14 @@ export class Dimensions {
     builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
         const bad = invalidOrder(types, map, target);
         if (bad !== null) {
-            const sites = types.kind(target.type).same(kindWord) ? this.sites.typeArgument(origin, bad.input) : this.sites.part(origin, bad.input);
+            const sites = this.sites.typeArgument(origin, bad.input);
             reports.report(Finding.difference(issueCALL03, sites.primary, sites.related, bad.expected, bad.actual));
             return false;
         }
         if (target.operation.same(builtFetchAdd) && types.kind(target.type).same(kindWord)) {
             return this.integerWord(types, map.type(target.type), origin, reports);
         }
-        if (!types.open(target.type) || allowed(types, target.operation, map.type(target.type))) return true;
-        reports.report(this.sites.lacking(origin));
-        return false;
+        return true;
     }
 
     // An operation that these types do not allow, or a number that its contract excludes.
@@ -197,10 +195,6 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             const at = numbers.value(types, map, op.at);
             if (!dimensions.part(at, size, row.origin, 0, reports)) valid = false;
             else if (size !== null && at !== null) map.prove(i);
-        }
-        if (is<Find>(op) && op.misses) {
-            const target = new BuiltInTarget(builtLook, rows.places.at(op.map).type, null, null);
-            if (!dimensions.builtIn(types, map, target, row.origin, reports)) valid = false;
         }
         if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) valid = false;
         if (!dimensions.called(types, map, numbers, row, reports)) valid = false;

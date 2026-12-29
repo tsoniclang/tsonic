@@ -12,14 +12,11 @@ test("the specification lists every name of the language, and no other", () => {
         .map(([, name, spelling]) => [name, spelling]));
     const compiler = [...core.matchAll(/this\.declare\((\w+), "[^"]*"\);/g)].map(([, constant]) =>
         spellings.get(constant) ?? new RegExp(`const ${constant} = new \\w+\\("(\\w+)"`).exec(all)?.[1] ?? assert.fail(constant));
-    // Those of the source of the language are in its lists, and each is exported there.
-    compiler.push(/indexedName = "(\w+)"/.exec(all)[1]);
-    const source = read("src/names/declarations/ast-source.ts");
-    const names = [...source.matchAll(/appendRow\(names, "(\w+)"\)/g)].map(([, name]) => name);
-    const exported = [...source.matchAll(/"(?:@reference )?export (?:declare )?(?:class|type|function) (\w+)/g)].map(([, name]) => name);
-    names.push(...["astName", "quotedClass", "referenceName"].map(name => new RegExp(`${name} = "(\\w+)"`).exec(source)[1]));
-    assert.deepEqual([...new Set(exported)].sort(), [...names].sort());
-    compiler.push(...names);
+    const language = read("src/names/declarations/language.ts");
+    const functions = [...language.matchAll(/export declare function (\w+)/g)].map(([, name]) => name);
+    const ast = /astName = "(\w+)"/.exec(language)[1];
+    assert.deepEqual(functions, [ast, ast]);
+    compiler.push(ast);
     assert.ok(compiler.includes("Task"));
     assert.ok(!compiler.includes("Promise"));
     const section = read("spec/current/LANGUAGE.md").split("\n## ").find(part => part.startsWith("Names of the language\n"));

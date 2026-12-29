@@ -261,7 +261,7 @@ export function shrink(machine: mut<Machine>, account: mut<Account>, shrinking: 
     const count = machine.memory.count(shrinking.list);
     if (count <= shrinking.left) return false;
     const last = count - 1;
-    // An empty position is a gap or the cell of an element already charged.
+    // A cell already charged for release is empty.
     if (machine.memory.gap(shrinking.list, last)) machine.memory.remove(shrinking.list, last);
     else if (account.takeSteps(1)) machine.push(new Discarding(new CellPlace(shrinking.list, last), shrinking.type, 0));
     return true;

@@ -7,7 +7,7 @@ import { hasParts } from "../../names/declarations/destructuring.js";
 import { Error, type ImplicitlyCopyable, is, type mut } from "../../platform/core.js";
 import { settles } from "../../syntax/tokens/assignment.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { type AssignmentOperator, localLet, localUsing, simpleAssignment } from "../../syntax/tokens/operation-roles.js";
+import { type AssignmentOperator, localLet, simpleAssignment } from "../../syntax/tokens/operation-roles.js";
 import { type Assignment, Local as Binding, type Uninitialized } from "../../syntax/nodes/statement.js";
 import { ownedPassing, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
@@ -15,7 +15,6 @@ import { factAfter, stored } from "../closures/callables.js";
 import type { Context } from "../context/context.js";
 import { Building, type ExpressionId, Required, StaticRead, Faulty, Projection, View, type TypedExpression } from "../rows/expressions.js";
 import { Destination } from "../places/findings.js";
-import { GuardSite } from "../branches/guards.js";
 import { held } from "../inference/interfaces.js";
 import { NewName, present } from "../collections/introductions.js";
 import { Local } from "../rows/locals.js";
@@ -25,7 +24,7 @@ import { mayLend, rights, writable } from "../places/places.js";
 import { Grant } from "../places/transfers.js";
 import { resolve } from "../inputs/static.js";
 import { uncertain } from "../branches/releases.js";
-import { checkExpression, checkLock, sizes } from "../expressions/spine.js";
+import { checkExpression, sizes } from "../expressions/spine.js";
 import { type Combine, Declaration, type Sequence, Store, type Extend, type Update } from "../rows/statements.js";
 import { compound, CompoundWrite } from "./updates.js";
 
@@ -50,10 +49,6 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
         }
         const local = new Local(name, spelling(syntax, name), type, ownedPassing, true);
         return new Declaration(rows.locals.declare(node, local), null);
-    }
-    if (data.role.same(localUsing)) {
-        const taken = checkLock(context, rows, data.value.of(node), reports);
-        return taken === null ? null : new GuardSite(node, data).declare(context, rows, taken, reports);
     }
     const name = data.name.of(node);
     if (hasParts(context.bindings.syntax(), name)) return named(context, rows, node, data, reports);

@@ -11,7 +11,8 @@ import { ClosureBuild, Widen } from "../../core/operations/build.js";
 import { suspends } from "../../core/bodies/walk.js";
 import { Choose, Protect, Start, Yield } from "../../core/operations/control.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import { kindChar, kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindError, kindGuard, kindNever, kindSequence, kindNominal, kindString, kindTask, kindUInt8, kindUInt16, kindUInt32, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
+import { kindChar, kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindError, kindNever, kindSequence, kindNominal, kindString,
+    kindTask, kindUInt8, kindUInt16, kindUInt32, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { zeroOf } from "../../evaluate/state/constants.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { ConditionFacts } from "../../verify/places/conditions.js";
@@ -286,7 +287,6 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
             const live = this.code.live(id);
             for (let i: uint32 = 0; i < live.count; i += 1) {
                 const row = this.code.livePlace(this.code.at(live, i));
-                if (this.program.types.kind(body.place(row.place).type).same(kindGuard)) return false;
             }
         }
         if (is<Widen>(op)) return matchesConversion(this.program, this.code, id, op);

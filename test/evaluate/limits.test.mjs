@@ -170,7 +170,7 @@ test("clear charges each removed element once even though disposal empties its c
     exactSteps(8, (code, program) => {
         const type = program.list(program.int32), list = code.local(type);
         code.write([list], code.items(code.temporary(type), [1, 2].map(n => ({ constant: program.number(n) }))));
-        code.builtIn("clear", type, [code.loan([list], type)]);
+        code.machine("clear", type, [code.loan([list], type)]);
         code.facts({});
     });
 });

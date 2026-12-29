@@ -155,6 +155,7 @@ rg -n 'Movable|ImplicitlyCopyable|Copyable|Sendable|Shareable|lang:(sharing|thre
 rg -n 'GuardSite|ExclusiveGuard|PayloadStep|EntryStep|built[A-Z]|SharedOwners|textWalks|boundExclusiveGuard' src bootstrap scripts
 rg -n 'runtimeFunctions?|addProvider|selectWithProviders|ProviderPlan|BrokerPlan|ExecutorPlan|FailurePlan|requestBroker|requestOffer' src bootstrap scripts
 rg -n 'LOCK0[12]|ORDER01|MAP0[12]|RESOURCE01|UNKNOWN01' src bootstrap scripts
+rg -n 'rules[.]json|project/rules|[oO]verflowScope|copyOperation|kind(Shared|Weak|Mutex|Guard|Atomic|Index)|patterns/' src bootstrap scripts command
 rg -n 'process[.]slot|thread[.](slot|handle|spawn|join)|loop[.](slot|idle)|timer[.]start|diagnostics[.]stack|failure[.](damaged|detail)' src bootstrap scripts
 rg -n 'io[.](endpoint|lease|adopt|acquire|file|descriptor|standard|close)|pointer[.](view|edit|heapAllocate|freeBlock)|task[.](spawn|background|microtask)' src bootstrap scripts
 ```

@@ -1,7 +1,7 @@
 import { type borrow, is, move, Error, type mut, type uint32 } from "../../platform/core.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { TypeApplication, TypeSequence, GroupedType, UnionType, FunctionType } from "../../syntax/nodes/type-syntax.js";
-import { type Primitive, typeNameRole, primitiveSelfType } from "../../syntax/tokens/leaves.js";
+import { type Primitive, typeNameRole, primitiveNeverType, primitiveSelfType } from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
 import { sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
@@ -75,6 +75,24 @@ export class LoanPositions {
         const convention = rowAt(this.conventions, index);
         const count = syntax.childCount(application);
         return count === 2 && !convention.mode.value() || count === 3 && convention.provider;
+    }
+
+    // Validate even a field whose type has no loan positions. There may
+    // be no path to visit when the constructor chooses its sources.
+    validSources(syntax: Syntax, annotation: NodeId, reports: mut<Reports>): boolean {
+        const term = written(syntax, this, annotation);
+        if (term === null) return true;
+        const end = syntax.subtreeEnd(term);
+        if (!reports.admitWork(chargeHeaders, end - term.position, syntax.span(term))) return false;
+        for (let i = term.position; i < end; i += 1) {
+            const leaf = new Id<Node>(i);
+            const data = syntax.production(leaf);
+            if (!is<Primitive>(data) || !data.same(primitiveNeverType)) continue;
+            if (leaf.same(term) && this.access(annotation).value()) return true;
+            invalid(syntax, leaf, "Use never alone as the source of a value. A loan must have a source.", reports);
+            return false;
+        }
+        return true;
     }
 
     access(annotation: NodeId): ResultMode {
@@ -424,6 +442,36 @@ function written(syntax: Syntax, positions: LoanPositions, annotation: NodeId): 
         ? conventionRoot(syntax, syntax.child(application, 2)) : null;
 }
 
+function emptySource(syntax: Syntax, term: NodeId): boolean {
+    const value = syntax.production(conventionRoot(syntax, term));
+    return is<Primitive>(value) && value.same(primitiveNeverType);
+}
+
+// Read the written source before any type union is simplified. In particular,
+// the syntax of a | never is not the syntax of the empty source.
+export function noSource(bindings: Bindings, annotation: NodeId): boolean {
+    const syntax = bindings.syntax();
+    const root = conventionRoot(syntax, annotation);
+    if (!is<TypeApplication>(syntax.production(root)) || syntax.childCount(root) !== 3) return false;
+    const role = bindings.coreType(syntax.child(root, 0));
+    return role !== null && role.isOriginContract() && emptySource(syntax, syntax.child(root, 2));
+}
+
+export function resultWithoutSource(bindings: Bindings, definition: NodeId): boolean {
+    const routine = bindings.syntax().production(definition);
+    return is<Routine>(routine) && routine.result !== null && noSource(bindings, routine.result.of(definition));
+}
+
+// The result can have this input as its origin, or a loan that the input carries.
+export function returnsInput(types: Types, signature: TypeId, position: uint32 | null): boolean {
+    const binding = types.resultBinding(signature);
+    for (let index: uint32 = 0; index < binding.count(); index += 1) {
+        const parameter = binding.at(index).parameter;
+        if (position === null ? parameter === null : parameter !== null && parameter === position) return true;
+    }
+    return false;
+}
+
 export function resultBinding(bindings: Bindings, types: mut<Types>, positions: LoanPositions,
     callable: CallableOrigins, reports: mut<Reports>): ResultBindingId | null {
     const syntax = bindings.syntax();
@@ -431,6 +479,10 @@ export function resultBinding(bindings: Bindings, types: mut<Types>, positions: 
     const annotation = callable.annotation(syntax);
     const access = constructing ? valueMode : positions.access(annotation);
     const term = constructing ? null : written(syntax, positions, annotation);
+    if (term !== null) {
+        if (!positions.validSources(syntax, annotation, reports)) return null;
+        if (emptySource(syntax, term)) return types.ownedBinding();
+    }
     const form = types.kind(callable.result);
     if (access.value() && !constructing && !form.same(kindCallable) && !form.same(kindUnion) && !types.arbitrary(callable.result)
         && !form.same(kindInterface) && !form.same(kindNominal)
@@ -460,6 +512,7 @@ export function resultBinding(bindings: Bindings, types: mut<Types>, positions: 
             source = data.annotation.of(field);
         }
         let selected = constructing ? written(syntax, positions, source) : term;
+        if (selected !== null && emptySource(syntax, selected)) continue;
         const start: uint32 = constructing ? 1 : 0;
         for (let step: uint32 = start; step < path.fields.count() && selected !== null; step += 1) {
             const item = syntax.production(selected);

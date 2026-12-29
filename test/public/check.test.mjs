@@ -16,15 +16,15 @@ function check(text, bytes = 100000) {
 
 test("compareExchange checks two values of the cell type and returns that type", () => {
     for (const type of ["boolean", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"]) {
-        const result = check(`import { Atomic } from "lang:threads";\nexport function claim(cell: Atomic<${type}>, from: ${type}, to: ${type}): ${type} {
-            return cell.compareExchange(from, to);
+        const result = check(`import { Word, compareExchange } from "lang:atomic";\nexport function claim(cell: Word<${type}>, from: ${type}, to: ${type}): ${type} {
+            return compareExchange<${type}, 0, 0>(cell, from, to);
         }`);
         assert.deepEqual(result.diagnostics, [], type);
         assert.ok(result.program, type);
     }
     for (const [args, code] of [["", "CALL02"], ["0", "CALL02"], ["0, 1, 2, 0, 0", "CALL02"],
-        ["false, 1", "BODY02"], ["0, false", "BODY02"]]) {
-        const result = check(`import { Atomic } from "lang:threads";\nexport function claim(cell: Atomic<int32>): int32 { return cell.compareExchange(${args}); }`);
+        ["false, 1", "CALL03"], ["0, false", "CALL03"]]) {
+        const result = check(`import { Word, compareExchange } from "lang:atomic";\nexport function claim(cell: Word<int32>): int32 { return compareExchange<int32, 0, 0>(cell${args === "" ? "" : ", " + args}); }`);
         assert.equal(result.program, null);
         assert.deepEqual(result.diagnostics.map(d => d.code), [code], args);
     }
@@ -270,20 +270,21 @@ test("nameItems always checks text and only resolves names in files reached for 
     assert.equal(row(true, "", "h").issue.field, "name");
 });
 
-test("an Unknown argument rules out none of the omitted kinds", () => {
-    for (const type of ["Unknown", "boolean", "string"]) {
+test("a never argument rules out none of the omitted kinds", () => {
+    for (const type of ["never", "boolean", "string"]) {
         for (const kind of ["text", "number", "truth", "list", "function", "object", "null"]) {
-            const text = `import { Unknown } from "lang:interop"; import {f} from "m"; export function run(x:${type}):void { f(x); }`;
+            const text = `import {f} from "m"; export function run(x:${type}):void { f(x); }`;
             const result = described(text, p => {
                 api.describeModule(p, "lib", "m", "m", "v");
-                api.declareItem(p, "f", "f", "f", `export declare function f(x:${type}):void;`);
+                api.declareItem(p, "f", "f", "f", `export declare function f(x:${type === "never" ? "string" : type}):void;`);
                 api.stateThread(p, "f", "any", 0);
                 api.stateRequires(p, "f", "whole", 0, "nothing", null);
                 api.omitItem(p, "other", null, "f", 1, "other overload");
                 api.omittedKind(p, "other", 0, kind);
                 api.mapModule(p, "app", "m", "lib", "m");
             });
-            if (type === "Unknown" || kind === (type === "boolean" ? "truth" : "text")) {
+            assert.equal(result.issue, null, JSON.stringify(result.issue));
+            if (type === "never" || kind === (type === "boolean" ? "truth" : "text")) {
                 assert.deepEqual(result.diagnostics.map(d => [d.code, d.reason]), [["LINK10", "other overload"]], type + " " + kind);
             } else assert.ok(result.program, type + " " + kind);
         }

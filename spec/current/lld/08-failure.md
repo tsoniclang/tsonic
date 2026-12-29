@@ -32,9 +32,9 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Call` of an instance | If an ordinary call or construction can let an error out at entry. Task and producer execution deliver errors later. |
 | `Call` of a known function value | Apply the entry contract of the selected body or external. |
 | `Call` of another function value, an interface or an open target | Assume failure during checking. For emission see the [closed selection](#failure-in-a-closed-selection). |
-| `Call` of a built-in operation | if its constant in `types/builtins/operations` says so, which is the only place that decides it. It can depend on the number of inputs: `find` of a text fails only with a start, and a `slice` of a whole array never. |
+| `Call` of a built-in operation | if its constant in `types/builtins/operations` says so, which is the only place that decides it. It can depend on the number of inputs: a `slice` of a whole array never fails. |
 | `Call` of a library operation | Its external mayFail at entry. Later execution and close have their own may answers. |
-| `Find` of a map, `Split` | if the field `fails` is true: `m[key]` of a map, and `split` with a place that is not known to be inside |
+| `Split` | if the field `fails` is true: `split` with a place that is not known to be inside |
 | `Advance` | Only Produce can fail directly, on a failed request. An end of its work can fail separately. |
 | `Compare` of two positions | always, because their texts can be different |
 | `Await` | A possible failure of the task execution. Keep this way unless the actual contract excludes it. |

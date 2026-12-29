@@ -8,14 +8,14 @@ import { type borrow, is, move, type mut, type uint32 } from "../../platform/cor
 import { appendRow, createList, type List } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { CallableHeader } from "../../signatures/types/publication.js";
-import { kindMutex, kindNominal, kindShared, kindWeak } from "../../types/domains/domains.js";
+import { kindNominal } from "../../types/domains/domains.js";
 import { noArguments, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { declaredOwner } from "../../typing/rows/targets.js";
 import { inside } from "../types/contents.js";
 import type { Layouts } from "../types/layouts.js";
 
-// The types inside of one that has to have a capability, and what each needs. Behind a `Shared`, a `Weak` or a `Mutex` a
-// value has to be sendable. If a type only has to be shareable, nobody can call a method that changes it.
+// The types inside of one that has to have a capability, and what each needs.
+// If a type only has to be shareable, nobody can call a method that changes it.
 class Reliance {
     // Keyed by the type and capability. The value marks a class whose methods need checking.
     private requests: PairIndex;
@@ -38,12 +38,10 @@ class Reliance {
                 }
                 this.requests.replaceAt(next, 1);
             }
-            const found = inside(headers, layouts, outer, true);
-            const shared = kind.same(kindShared) || kind.same(kindWeak);
-            const whole = this.whole(next) || shared || kind.same(kindMutex);
+            const found = inside(headers, layouts, outer);
+            const whole = this.whole(next);
             for (let position: uint32 = 0; position < found.count(); position += 1) {
                 this.add(found.at(position), whole);
-                if (shared) this.add(found.at(position), false);
             }
         }
     }

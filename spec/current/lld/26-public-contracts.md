@@ -213,6 +213,29 @@ Only checked shared backing permits common identity. Naming a method
 live named `first` without an explicit transfer. Implicit copy requires a
 separate proof of representation copying without calls or observable cleanup.
 
+**One answer for each closed type.** `x.clone()`, a component of an
+aggregate and `resize` ask the same question about a closed type, also
+where the type comes from `T extends Clone`. The first request decides it,
+before the relocation of the body that asks is complete:
+
+| The closed type | Answer |
+| --- | --- |
+| has `Copy` | a copy of the representation, no call |
+| is a class with the hook | the instance of the hook |
+| any other type with `Clone` | one checked body that the compiler makes for this type |
+
+The made body reads its input by loan and copies the live components in
+construction order. Each component asks for its own answer. The body has
+ordinary rows, so grants, failure, cleanup of the completed prefix, thread
+effects and demand follow the usual rules. No target makes one itself.
+A type cannot contain itself without an owner that is not `Clone` or has a
+hook, so the requests end.
+
+    class D implements Clone { v: C; constructor(v: owned<C>) { this.v = move(v); } }   // C has a hook
+    function twice<T extends Clone>(x: T): owned<T> { return x.clone(); }
+    twice<D>(d);                          // the made body of D, which calls the hook of C
+    list.resize(3, d);                    // the same body
+
 ## 4. Projected places
 
 ```ts
@@ -274,6 +297,18 @@ in the result origin, as below. This is a projection of the field's
 incoming origins. It grants no loan of the field's slot. Verify that
 every return is supported by those incoming loans. An erased cursor
 publishes the same origin substitution by source input position.
+
+For `type Entry<K,V> = { key: borrow<K>, value: borrow<V> }` the record
+owns its two loan cells. Each field binds its own referent. Keep the
+access of each field with its name in the canonical record shape. It
+participates in type identity and survives substitution. Check a literal
+in source order against the corresponding field access. Project the
+loan of each field through its own named path. Moving or unpacking a
+record transfers those cells, including at a `for...of` binding. Ending
+a loan cell releases its loan and never runs the referent's cleanup.
+Both the direct and destructured item must keep the same backing alive.
+The same rules apply outside a cursor and to a record with owned fields
+alongside the loans.
 
 ```ts
 class Walk {

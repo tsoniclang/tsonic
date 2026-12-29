@@ -1,8 +1,7 @@
 import { Id } from "../../base/identity/id.js";
 import { Local } from "../../syntax/nodes/statement.js";
 import { localConst, unaryGroupedExpression } from "../../syntax/tokens/operation-roles.js";
-import { GraphNames } from "../declarations/ast-source.js";
-import { DeclaredType, Targets, LocalValue, type ValueBinding, BinderValue, Family, NamespaceValue, ParameterValue, firstSource,
+import { DeclaredType, GraphNames, Targets, LocalValue, type ValueBinding, BinderValue, Family, NamespaceValue, ParameterValue, firstSource,
     type TypeTarget } from "../declarations/symbol.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Table } from "../../base/identity/table.js";
@@ -111,15 +110,6 @@ export class Resolution {
         return variableName(syntax, site) || this.pointed.lookup(site.position, 0) !== null;
     }
 
-    indexFactory(syntax: Syntax, call: NodeId): CoreDeclaration | null {
-        const node = ungroup(syntax, syntax.child(call, 0));
-        const member = syntax.production(node);
-        if (!is<Member>(member) || spelling(syntax, member.name.of(node)) !== "from") return null;
-        const base = ungroup(syntax, member.receiver.of(node));
-        if (!variableName(syntax, base)) return null;
-        const value = this.values.at(base);
-        return is<CoreDeclaration>(value) && value.isIndex() ? value : null;
-    }
 }
 
 // Lexical answers available while the resolver walks this source.

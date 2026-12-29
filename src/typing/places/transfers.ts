@@ -14,8 +14,8 @@ import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read,
-    type Meaning, ModuleRead, Shown, Transfer, ValueCall, View, type TypedExpression, ResourceCall } from "../rows/expressions.js";
+import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Present, Projection, Read, type Meaning,
+    ModuleRead, Shown, Transfer, ValueCall, View, type TypedExpression, ResourceCall } from "../rows/expressions.js";
 import { term } from "./findings.js";
 import { calledSignature, mayLend, rights } from "./places.js";
 
@@ -76,7 +76,7 @@ export function takeCallee(context: Context, rows: mut<TypedRows>, id: Expressio
     const form = value.meaning;
     if (is<Present>(form)) {
         if (form.temporary) return id;
-    } else if (!is<Read | Element | Projection | View | Payload>(form) && rights(context, rows, value).content.owned()) return id;
+    } else if (!is<Read | Element | Projection | View>(form) && rights(context, rows, value).content.owned()) return id;
     return new Explicit(value.node, value.node, value.node, true).select(context, rows, id, reports);
 }
 
@@ -96,7 +96,7 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
     const access = rights(context, rows, value);
     if (is<Present>(form)) {
         if (form.temporary) return true;
-    } else if (access.content.owned() && !is<Read | Element | Projection | View | Payload>(form)) return true;
+    } else if (access.content.owned() && !is<Read | Element | Projection | View>(form)) return true;
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const site = syntax.span(value.node);
@@ -121,7 +121,7 @@ function within(form: Meaning): ExpressionId | null {
     if (is<Element>(form)) return form.base;
     if (is<Projection>(form)) return form.base;
     if (is<View>(form)) return form.base;
-    return is<Payload>(form) ? form.base : null;
+    return null;
 }
 
 // A written `null` can be lent for reading. Nobody owns it, and it is there as long as the program.
@@ -282,7 +282,7 @@ export class Grant implements ImplicitlyCopyable {
         }
         if (!this.argument) {
             if (this.mode.mutable() ? access.writable
-                : is<Read | Projection | Element | Building | View | Present | Payload>(meaning) || writtenNull(meaning)
+                : is<Read | Projection | Element | Building | View | Present>(meaning) || writtenNull(meaning)
                     || !access.content.owned()) return true;
             reports.report(Finding.hinted(issueLOAN01, site, null, writtenNull(meaning) ? maybePlace : made));
             return false;

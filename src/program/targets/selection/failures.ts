@@ -1,5 +1,6 @@
 // Parts 8 §5 and 24 §2. Settle invocation and release premises
 // without changing the exits or the ways recorded by verification.
+import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
@@ -20,9 +21,7 @@ import { type Dispatch, type Nodes, valueType } from "./dispatch.js";
 import type { SelectedEnds } from "./ends.js";
 
 // The native node is always marked. Leave unaccounted calls alone.
-function premise(program: Program, nodes: Nodes, rows: Body, id: OperationId): uint32 {
-    const row = rows.row(id).operation;
-    if (!is<Call>(row)) return nodes.native;
+function premise(program: Program, nodes: Nodes, rows: Body, row: Call): uint32 {
     const target = row.target;
     const known = bodyOfTarget(target);
     if (known !== null) return is<Id<InstanceKey>>(known) ? known.position : new BodyList(program).closure(known);
@@ -101,7 +100,32 @@ function size(program: Program, bodies: BodyList, index: DemandIndex, first: uin
     return count;
 }
 
-function trace(program: Program, nodes: Nodes, code: Verified, base: uint32, proof: mut<Implications>): void {
+// Retain the premise of each fallible call for the operation query.
+class Premises {
+    readonly nodes: Nodes;
+    calls: PairIndex;
+
+    constructor(nodes: Nodes) {
+        this.nodes = nodes;
+        this.calls = new PairIndex();
+    }
+
+    collect(this: mut<Premises>, program: Program, index: DemandIndex, number: uint32, code: Verified): void {
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            if (!code.fails(id)) continue;
+            const op = code.body.row(id).operation;
+            if (!is<Call>(op)) continue;
+            const call = index.call(number, id, op);
+            this.calls.insert(number, id.position, premise(program, this.nodes, code.body, call));
+        }
+    }
+
+    at(number: uint32, id: OperationId): uint32 {
+        return this.calls.lookup(number, id.position) ?? this.nodes.native;
+    }
+}
+
+function trace(premises: Premises, number: uint32, code: Verified, base: uint32, proof: mut<Implications>): void {
     const paths: borrow<FailurePaths | null> = code.facts.paths;
     if (paths === null) return;
     proof.mark(base);
@@ -113,26 +137,27 @@ function trace(program: Program, nodes: Nodes, code: Verified, base: uint32, pro
             continue;
         }
         const also = other === null ? null : is<Id<OperationRow>>(other)
-            ? premise(program, nodes, code.body, other) : base + other;
+            ? premises.at(number, other) : base + other;
         proof.imply(base + step.from, also, base + step.to);
     }
 }
 
-function bodiesOf(program: Program, nodes: Nodes, bodies: BodyList, index: DemandIndex, proof: mut<Implications>): void {
-    let base = nodes.count;
+function bodiesOf(program: Program, premises: mut<Premises>, bodies: BodyList, index: DemandIndex, proof: mut<Implications>): void {
+    let base = premises.nodes.count;
     for (let i: uint32 = 0; i < bodies.count; i += 1) {
         if (!index.body(i)) {
             proof.mark(i);
             continue;
         }
+        const code = bodies.code(program, i);
+        premises.collect(program, index, i, code);
         const form = bodies.form(program, i);
         if (form.waits || form.yields) continue;
-        const code = bodies.code(program, i);
         if (!code.facts.fails) continue;
         const paths: borrow<FailurePaths | null> = code.facts.paths;
         if (paths === null) proof.mark(i);
         else {
-            trace(program, nodes, code, base, proof);
+            trace(premises, i, code, base, proof);
             proof.imply(base + 1, null, i);
             base += paths.count;
         }
@@ -167,7 +192,7 @@ function suppliers(program: Program, dispatch: Dispatch, outside: Outside, proof
 }
 
 export class Failures {
-    private readonly nodes: Nodes;
+    private readonly premises: Premises;
     private readonly marks: Uint32Vector;
 
     constructor(program: Program, index: DemandIndex, dispatch: Dispatch, outside: Outside, ends: SelectedEnds) {
@@ -176,18 +201,19 @@ export class Failures {
         let proof = new Implications(size(program, bodies, index, nodes.count), ends);
         proof.mark(nodes.native);
         suppliers(program, dispatch, outside, proof);
-        bodiesOf(program, nodes, bodies, index, proof);
-        this.nodes = nodes;
+        let premises = new Premises(nodes);
+        bodiesOf(program, premises, bodies, index, proof);
+        this.premises = move(premises);
         this.marks = move(proof).solve(nodes.count);
     }
 
     body(number: uint32): boolean { return this.marks.at(number) !== 0; }
-    value(type: TypeId): boolean { return this.marks.at(this.nodes.value(type)) !== 0; }
-    requirement(id: Id<Requirement>): boolean { return this.marks.at(this.nodes.requirement(id)) !== 0; }
+    value(type: TypeId): boolean { return this.marks.at(this.premises.nodes.value(type)) !== 0; }
+    requirement(id: Id<Requirement>): boolean { return this.marks.at(this.premises.nodes.requirement(id)) !== 0; }
 
     operation(program: Program, number: uint32, id: OperationId): boolean {
         const bodies = new BodyList(program);
         const code = bodies.code(program, number);
-        return code.fails(id) && this.marks.at(premise(program, this.nodes, code.body, id)) !== 0;
+        return code.fails(id) && this.marks.at(this.premises.at(number, id)) !== 0;
     }
 }

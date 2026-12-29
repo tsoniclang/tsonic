@@ -6,7 +6,6 @@ import { IdList } from "../../base/identity/list.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { libraryMutex } from "../../names/declarations/standard.js";
 import { DeclaredType, type TypeBinding } from "../../names/declarations/symbol.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
@@ -169,7 +168,7 @@ class Reader {
         // The other inputs of `borrow`, `mut` and `origins` are names of origins.
         const count: uint32 = role.isLibrary() ? syntax.childCount(node) - 1 : 1;
         this.pushAll(syntax, cursor, 1, count);
-        return !role.denotes(libraryMutex) || this.rest(headers, new Cursor(syntax.child(node, 1), cursor.use), true, reports);
+        return true;
     }
 
     private visit(this: mut<Reader>, bindings: Bindings, headers: mut<Headers>, cursor: Cursor, reports: mut<Reports>): boolean {

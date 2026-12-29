@@ -1,5 +1,5 @@
 import { IdList } from "../../base/identity/list.js";
-import { issueUNSAFE02, issueBODY01, issueBODY02, issueFIELD07, issueSWITCH03 } from "../../diagnostics/codes.js";
+import { issueBODY01, issueBODY02, issueFIELD07, issueSWITCH03 } from "../../diagnostics/codes.js";
 import { chargeStatement } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -19,7 +19,7 @@ import type { NodeId } from "../../syntax/nodes/node.js";
 import { evaluateForUpdate, evaluateRelay, evaluateStatement, evaluateThrow, evaluateYield } from "../../syntax/tokens/operation-roles.js";
 import { Assignment, Block, Branch as If, Clause, DoLoop, Evaluation as Evaluate, ForEach, ForLoop,
     Local as Binding, Protected, Return as Returning, Switch, Uninitialized, WhileLoop } from "../../syntax/nodes/statement.js";
-import { kindMap, kindVoid } from "../../types/domains/domains.js";
+import { kindVoid } from "../../types/domains/domains.js";
 import { ownedPassing, PassingMode } from "../../types/rows/type-rows.js";
 import { appendRow } from "../../platform/list.js";
 import { assign, declare } from "../statements/assignment.js";
@@ -33,7 +33,7 @@ import type { Bodies, Context, Output } from "../context/context.js";
 import { avoidable } from "../branches/endings.js";
 import { Guard } from "./handlers.js";
 import { closeScope, fail, go, jump, leave, step } from "../branches/exits.js";
-import { Element, type ExpressionId, View } from "../rows/expressions.js";
+import { type ExpressionId } from "../rows/expressions.js";
 import type { LocalId } from "../rows/locals.js";
 import { thrown } from "../statements/failure.js";
 import { installations } from "../places/installation.js";
@@ -406,12 +406,6 @@ class Checker {
             else action = assign(context, this.rows, write, value, reports);
             if (access !== null && action !== null) {
                 const target = assigned(action);
-                const meaning = this.rows.expressions.at(target).meaning;
-                const place = is<View>(meaning) ? this.rows.expressions.at(meaning.base).meaning : meaning;
-                if (is<Element>(place) && context.headers.types().kind(this.rows.expressions.at(place.base).type).same(kindMap)) {
-                    reports.report(Finding.plain(issueUNSAFE02, context.bindings.syntax().span(source), null));
-                    return null;
-                }
                 this.rows.acknowledge(target);
             }
             return action;

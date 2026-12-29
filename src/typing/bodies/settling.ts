@@ -1,18 +1,18 @@
 import { issueASSIGN01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { is, type mut } from "../../platform/core.js";
+import { type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { andAssign, coalesceAssign } from "../../syntax/tokens/operation-roles.js";
 import type { Assignment } from "../../syntax/nodes/statement.js";
-import { kindMap, kindNever } from "../../types/domains/domains.js";
+import { kindNever } from "../../types/domains/domains.js";
 import { partitionAbsence } from "../../types/relations/patterns.js";
 import { Destined } from "../statements/assignment.js";
 import type { TypedRows } from "../rows/body.js";
 import { presence } from "../choices/coalesce.js";
 import { condition } from "../choices/conditions.js";
 import type { Context } from "../context/context.js";
-import { Element, type ExpressionId } from "../rows/expressions.js";
+import { type ExpressionId } from "../rows/expressions.js";
 import { exits } from "../context/narrowing.js";
 import { Request } from "../choices/operands.js";
 import { rights } from "../places/places.js";
@@ -20,7 +20,6 @@ import { checkExpression } from "../expressions/spine.js";
 import { Settling } from "../rows/statements.js";
 
 const always = "The place always has a value. Write = to replace it.";
-const entry = "m[k] fails if the map has no entry. Write if (!m.has(k)) m.set(k, v);";
 
 // Whether the declared type of the place has `null`, or can have it in an instance.
 function fillable(context: mut<Context>, rows: TypedRows, place: Destined, reports: mut<Reports>): boolean {
@@ -30,11 +29,9 @@ function fillable(context: mut<Context>, rows: TypedRows, place: Destined, repor
     if (parts === null) return false;
     const types = context.headers.types();
     if (!types.kind(parts.matched).same(kindNever)) return true;
-    const form = row.meaning;
-    const mapped = is<Element>(form) && types.kind(rows.expressions.at(form.base).type).same(kindMap);
     const declared = rights(context, rows, row).site;
     const origin = declared === null ? null : context.bindings.syntax().span(declared);
-    reports.report(Finding.hinted(issueASSIGN01, site, origin, mapped ? entry : always));
+    reports.report(Finding.hinted(issueASSIGN01, site, origin, always));
     return false;
 }
 
