@@ -1,5 +1,5 @@
 import { emitText } from "./source.mjs";
-import { caseApi } from "../support/adapter.mjs";
+import { caseApi, shared } from "../support/adapter.mjs";
 import { emitClient, frameModule } from "../support/boundary/frame.mjs";
 import { temporaryDirectory } from "../support/temporary.mjs";
 import * as api from "@tsonic/rust";
@@ -572,8 +572,18 @@ fn main() {
     );
 });
 
-test("equal module paths in different packages qualify only the repeated public items", () => {
-    const source = sourceProject(false);
+test("equal module paths in different packages qualify only the repeated public items", async () => {
+    const { build } = await shared("current.mjs");
+    const { projectOf } = await shared("read.mjs");
+    const source = build(
+        caseApi,
+        projectOf({
+            modules: [],
+            roots: [],
+            library: true,
+            ambient: { alpha: ["lang:all"], beta: ["lang:all"] },
+        }),
+    );
     for (const [instance, path, value] of [
         ["alpha", "common", 10],
         ["beta", "common", 20],

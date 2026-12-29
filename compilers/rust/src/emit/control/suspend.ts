@@ -92,6 +92,10 @@ function startCall(
     const type = program.types.argument(instance.signature.result, 0);
     const release = ending.frame.layout.releasePolicy(type);
     if (local > 1) {
+        // The immediate call and its only consumer occupy the same block.
+        if (local === immediateTask && !tree.bindings.at(statement.target).manual) {
+            tree.bindPattern(statement.target);
+        }
         return new PinnedFrame(statement.target, statement.value, release, local);
     }
     const task = new Launch(statement.value, release, "start", null);

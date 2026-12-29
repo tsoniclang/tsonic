@@ -7,7 +7,7 @@ import { Id } from "@base/identity/id";
 
 import { type TypeId, readPassing } from "@types/rows/type-rows";
 import { IdList } from "@base/identity/list";
-import { kindCallable, kindUnion, kindInterface } from "@types/domains/domains";
+import { kindInt32, kindString, kindCallable, kindUnion, kindInterface } from "@types/domains/domains";
 import type { Conversion, Verified } from "@core/bodies/verified";
 import type { Run } from "../../tree/run.js";
 import type { OperationId } from "@core/operations/operation";
@@ -274,4 +274,19 @@ export function lift(
     }
     const run = tree.mappings.run(pairs);
     return tree.expressions.add(new Remap(value, run, false, false));
+}
+
+// Map the three checked code alternatives by kind, independently of their source order.
+export function nativeCode(tree: mut<Tree>, forms: Forms, code: TypeId, value: Id<Expression>): Id<Expression> {
+    let arms = new IdList<Mapping>();
+    for (let i: uint32 = 0; i < forms.program.types.memberCount(code); i += 1) {
+        const arm = forms.program.types.member(code, i);
+        const kind = forms.program.types.kind(arm);
+        const text = kind.same(kindString);
+        const name = text ? "Name" : kind.same(kindInt32) ? "Number" : "Absent";
+        const path = new VariantPath(concat("tsonic_runtime::fault::NativeCode::", name), false);
+        const source = tag(tree, forms, code, arm, true);
+        arms.append(tree.mappings.add(new Mapping(source, path, text ? "read" : "same")));
+    }
+    return tree.expressions.add(new Remap(value, tree.mappings.run(arms), false, false));
 }

@@ -164,3 +164,17 @@ export function returnsInput(program: Program, code: Verified, call: Call, index
     }
     return false;
 }
+
+export function jobArgument(
+    tree: mut<Tree>,
+    frame: Frame,
+    program: Program,
+    slot: Slot,
+    input: Id<Expression>,
+): Id<Expression> {
+    if (!pointer(program, slot.type, slot.content, frame.layout)) {
+        return input;
+    }
+    const place = tree.dereference(input);
+    return tree.expressions.add(new Address(place, slot.content.mutable(), true));
+}

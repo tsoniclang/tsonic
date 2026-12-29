@@ -76,7 +76,7 @@ export function runProgram(files, args, slash = false, inspect) {
     api.linkValue(options, "str");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = emitClient(program, options);
+    const { project, diagnostic } = emitClient(program, options, true);
     assert.equal(diagnostic, null);
     inspect?.(project.files);
     const sources = project.files.map(file =>

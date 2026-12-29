@@ -7,6 +7,7 @@ export class Writer {
     depth: uint32;
     surface: boolean;
     direct: boolean;
+    ownsExecutor: boolean;
     access: boolean;
     private grouped: boolean;
 
@@ -14,6 +15,7 @@ export class Writer {
         this.pieces = createText();
         this.surface = false;
         this.direct = false;
+        this.ownsExecutor = false;
         this.access = false;
         this.grouped = false;
         this.depth = 0;
@@ -26,8 +28,16 @@ export class Writer {
         part.depth = this.depth;
         part.surface = this.surface;
         part.direct = this.direct;
+        part.ownsExecutor = this.ownsExecutor;
         part.access = this.access;
         return move(part);
+    }
+
+    executor(this: mut<Writer>): void {
+        if (this.ownsExecutor) {
+            this.text("&");
+        }
+        this.text("ts0_executor");
     }
 
     openGroup(this: mut<Writer>): void {

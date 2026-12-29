@@ -454,7 +454,7 @@ function end(out: mut<Writer>, tree: Tree, row: End): void {
     } else {
         out.text(endCall(true, row.executor));
         expression(out, tree, value);
-        out.text(endTail(row.executor));
+        endTail(out, row.executor);
     }
     if (failed === null) {
         out.text('.expect("infallible end");');

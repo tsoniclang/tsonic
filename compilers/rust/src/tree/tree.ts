@@ -17,6 +17,7 @@ import {
     VerifiedAccess,
     type Expression,
     type Mapping,
+    type TemplatePart,
     type Initializer,
     type Projection,
     type VariantPath,
@@ -87,6 +88,7 @@ export class Tree {
     variants: Rows<Variant>;
     projections: Rows<Projection>;
     mappings: Rows<Mapping>;
+    templateParts: Rows<TemplatePart>;
     arms: Rows<MatchArm>;
     tags: Rows<VariantPath>;
 
@@ -590,6 +592,7 @@ export class Tree {
         this.variants = new Rows<Variant>();
         this.projections = new Rows<Projection>();
         this.mappings = new Rows<Mapping>();
+        this.templateParts = new Rows<TemplatePart>();
         this.arms = new Rows<MatchArm>();
         this.tags = new Rows<VariantPath>();
     }

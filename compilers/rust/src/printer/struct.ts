@@ -325,7 +325,7 @@ function interfaceEnd(out: mut<Writer>, row: Trait): void {
         if (row.end.walk && row.end.forwards) {
             out.text(", steps.executor())");
         } else {
-            out.text(endTail(row.end.forwards));
+            endTail(out, row.end.forwards);
         }
         out.text(row.end.fails ? " }" : "; Ok(()) }");
     }

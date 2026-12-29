@@ -123,13 +123,15 @@ export function main(): void { if (outer() !== 1) throw new Error("outer"); }`);
     run(project);
 });
 
-test("a plain replacement callback adapts at the runtime call", () => {
+test("a plain replacement callback runs in the common pattern library", () => {
     const { project, code } = checked(`
+import { replaceAll } from "common:text";
+import { RegExp } from "common:pattern";
 export function main(): void {
     const text = "aa";
-    if (text.replaceAll(/a/, m => "b") !== "bb") throw new Error("pattern");
+    if (text.replaceAll(new RegExp("a"), m => "b") !== "bb") throw new Error("pattern");
 }`);
-    assert.match(code, /\|found\| Ok\(/);
+    assert.match(code, /::replaceAll\w*\(/);
     run(project);
 });
 
@@ -208,12 +210,15 @@ export function main(): void {
 
 test("a replacement and an ordinary call use the stored callback convention", () => {
     const { project, code } = checked(`
+import { replaceAll } from "common:text";
+import { RegExp } from "common:pattern";
 export function main(): void {
     const text = "aa";
     const choose = true;
-    if (text.replaceAll(/a/, m => choose ? "b" : "c") !== "bb") throw new Error("callback");
+    if (text.replaceAll(new RegExp("a"), m => choose ? "b" : "c") !== "bb") throw new Error("callback");
 }`);
-    assert.match(code, /\|found\| Ok\(\{ let function = by; function\.call\(found\)/);
+    assert.match(code, /::replaceAll\w*\(/);
+    assert.match(code, /\.call\(/);
     assert.doesNotMatch(code, /by\.environment\(\)/);
     run(project);
 });
