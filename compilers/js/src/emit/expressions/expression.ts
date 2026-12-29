@@ -380,24 +380,19 @@ export function writeConditional(
 ): Stored {
     const given = writeUse(frame, source, node.test);
     const test = decision(frame, source, node.test, given, false);
-    const type = source.body.expression(id).type;
     const known = knownDecision(frame, source, node.test.decision);
     if (known !== null) {
         frame.effect(test.value);
         if (known) {
-            const chosen = operand(frame, source, node.yes, passLocation);
-            return writeAs(frame, source, node.yes, type, chosen);
+            return operand(frame, source, node.yes, passLocation);
         }
-        const chosen = operand(frame, source, node.no, passLocation);
-        return writeAs(frame, source, node.no, type, chosen);
+        return operand(frame, source, node.no, passLocation);
     }
     frame.enter();
-    const yesValue = operand(frame, source, node.yes, passLocation);
-    const yes = writeAs(frame, source, node.yes, type, yesValue);
+    const yes = operand(frame, source, node.yes, passLocation);
     let first = frame.leave();
     frame.enter();
-    const noValue = operand(frame, source, node.no, passLocation);
-    const no = writeAs(frame, source, node.no, type, noValue);
+    const no = operand(frame, source, node.no, passLocation);
     let second = frame.leave();
     if (first.count() === 0 && second.count() === 0 && yes.key === null && no.key === null) {
         return new Stored(frame.link.tree.addExpression(new Choice(test.value, yes.value, no.value)), null);
@@ -417,7 +412,7 @@ export function writeShortCircuit(
     id: ExpressionRef,
     node: ShortCircuit<Use>,
 ): Stored {
-    return shortcut(frame, source, id, node, false);
+    return shortcut(frame, source, node, false);
 }
 
 export function writeCoalesce(
@@ -427,7 +422,7 @@ export function writeCoalesce(
     node: Coalesce<Use>,
     passLocation: boolean,
 ): Stored {
-    return shortcut(frame, source, id, node, passLocation);
+    return shortcut(frame, source, node, passLocation);
 }
 
 function initializer(frame: mut<Frame>, source: Source, type: TypeId, part: Initializer<Use>): Stored {
@@ -812,17 +807,14 @@ function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result: Stored
 function shortcut(
     frame: mut<Frame>,
     source: Source,
-    id: ExpressionRef,
     node: ShortCircuit<Use> | Coalesce<Use>,
     passLocation: boolean,
 ): Stored {
-    const type = source.body.expression(id).type;
     const left: borrow<Use> = is<ShortCircuit<Use>>(node) ? node.left : node.left;
     const right: borrow<Use> = is<ShortCircuit<Use>>(node) ? node.right : node.fallback;
     const decisive: boolean | null = is<ShortCircuit<Use>>(node) ? node.decisive : null;
     const given = operand(frame, source, left, passLocation);
-    const tested = decision(frame, source, left, given, decisive === null);
-    const initial = writeAs(frame, source, left, type, tested);
+    const initial = decision(frame, source, left, given, decisive === null);
     if (!source.body.expression(right.expression).reachable) {
         return initial;
     }
@@ -832,12 +824,10 @@ function shortcut(
             return initial;
         }
         frame.effect(initial.value);
-        const chosen = operand(frame, source, right, passLocation);
-        return writeAs(frame, source, right, type, chosen);
+        return operand(frame, source, right, passLocation);
     }
     frame.enter();
-    const fallback = operand(frame, source, right, passLocation);
-    const alternative = writeAs(frame, source, right, type, fallback);
+    const alternative = operand(frame, source, right, passLocation);
     let items = frame.leave();
     if (items.count() === 0 && initial.key === null && alternative.key === null) {
         const op = decisive === null ? operatorCoalesce : decisive ? operatorOr : operatorAnd;
