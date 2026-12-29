@@ -117,9 +117,10 @@ export function verifiedFlow(api, code, literal, script) {
             saved.set(root.position, read(root));
         }
         script.log.push(script.ready ? "ready" : "pending");
-        // Even immediate task completion has a scheduling turn.
-        script.log.push("turn");
-        slots = saved;
+        if (!script.ready || script.deferReady) {
+            script.log.push("turn");
+            slots = saved;
+        }
         const delivery = deliveries.find(x => x.kind.label === "Value");
         const target = route(delivery.start);
         resume = { position: target.operation.position, result: op.result };
