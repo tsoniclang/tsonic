@@ -22,6 +22,11 @@ import type { Observations } from "./observations.js";
  * chosen instance through SelectedKernels.deviceNumber, preserving its
  * distinct binding even if its code is shared. Separate argument and post-handoff
  * failures. A missing contract or unresolved target prevents publication.
+ * Publish requiresExecutor from the same edge used by Invocations. Use
+ * the concrete closure entry only for the actual directCallOnly callee
+ * binding. Callable.known alone cannot bypass the uniform value entry.
+ * A writer preserves the chosen entry across a wait and supplies exactly
+ * its selected executor input.
  *
  * Resolve callback-bearing formal inputs against the selected supplier graph once.
  * Translate each invocation to its number in this domain and preserve the two
