@@ -61,7 +61,9 @@ export class Observations {
     /** [lld] Before publication require a supplier for every binding used by an end or an installation,
      * including the replacement operand, destination and saved selectors. A slot number alone proves
      * no supply. Recognize entry inputs and captures, declared homes, explicit structural and protocol
-     * deliveries, and saves at the producing operand. Report the first unresolved binding.
+     * deliveries, and saves at the producing operand. An installation of a whole binding supplies
+     * its destination. A projected write needs the existing base. Pending return and constructor
+     * results have their dedicated result home. Report the first unresolved binding.
      */
     missingSupply(inputs: List<InputHome>): BindingRef | null {
         design();
@@ -155,6 +157,8 @@ export class Observations {
      * When the child creates an owned temporary and lends that whole
      * value, name the newly filled backing as its save, even for immediate
      * handoff. The loan needs that home before it can be activated.
+     * For an interface delivery the referent of the child's selected place can be the newly
+     * filled home even when the delivery changes its view. Preserve the actual root there.
      * A loan of an existing place introduces no such save.
      * A result needed by cleanup or a replacement needs storage even when discarded or handed
      * off immediately. If no structural delivery supplies it, save the actual temporary filled
