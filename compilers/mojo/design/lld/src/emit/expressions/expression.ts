@@ -104,7 +104,7 @@ function writePrefix(reading: Reading, frame: mut<Frame>, id: ExpressionRef, nod
     design();
 }
 
-/** [lld] Emit only the selected child on each edge and join the native value once. When a child has no reachable entry, preserve the evaluated test before the single remaining arm and its handoff. Do not open a two-way join. */
+/** [lld] Emit only the selected child on each edge and join the native value once. For an address result, join the representation of the loan selected by the arm mode. Store the address in each live arm and expose the selected place again at the join. This also applies to a nullable choice and a conditional selection of a slice. When a child has no reachable entry, preserve the evaluated test before the single remaining arm and its handoff. Do not open a two-way join. */
 function writeConditional(
     reading: Reading,
     frame: mut<Frame>,
@@ -124,7 +124,7 @@ function writeShortCircuit(
     design();
 }
 
-/** [lld] Observe the nullable left once and evaluate fallback only for absence. For an unreachable fallback use the present payload without an alternative block. When the left type is already concrete, return its observed place directly. Take a nullable loan through the original place. Preserve the carried origins on either result. */
+/** [lld] Observe the nullable left once and evaluate fallback only for absence. For an unreachable fallback use the present payload without an alternative block. When the left type is already concrete, return its observed place directly. Take a nullable loan through the original place. Join the loan representation where the result is a loan, as for a conditional. Preserve the carried origins on either result. */
 function writeCoalesce(
     reading: Reading,
     frame: mut<Frame>,
