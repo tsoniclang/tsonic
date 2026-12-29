@@ -27,7 +27,9 @@ import { attr, native } from "lang:attributes";
 attr(native({ foreign: { archive: "buffer", symbol: "fill_bytes" },
     thread: "any", fails: false, reenters: false,
     requires: { text: "Keep exclusive access to the full range." } }), {
-    data: native({ escapes: "no", writes: ["contents", "none"], byteCount: 1 })
+    data: native({
+        escapes: "no", writes: ["contents", "none"], byteCount: 1
+    })
 });
 export declare function fill(
     data: mut<Slice<uint8>>,
@@ -89,7 +91,10 @@ For example, put this signature in `src/system.ts`.
 
 ```ts sketch
 import { attr, native } from "lang:attributes";
-attr(native({ runtime: "target.linux", thread: "any", requires: "nothing", fails: false, reenters: false }));
+attr(native({
+    runtime: "target.linux", thread: "any", requires: "nothing",
+    fails: false, reenters: false
+}));
 export declare function linux(): boolean;
 ```
 

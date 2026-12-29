@@ -171,37 +171,61 @@ function declaredCodes(source) {
     return [...names];
 }
 
+// A code has a family of at least two letters. A01 and B02 identify design requirements.
 // A range like OP01–03 includes both ends. Its second number belongs to the same family.
-function missingCodes(codes, documents) {
+function specifiedCodes(documents) {
     const found = new Set();
     for (const page of documents) {
-        for (const [code] of page.matchAll(/\b[A-Z]+\d{2}\b/g)) found.add(code);
-        for (const [, family, low, high] of page.matchAll(/\b([A-Z]+)(\d{2})–(\d{2})\b/g)) {
+        // Exclude shell removal searches, link destinations, Unicode escapes and processor names.
+        const rules = page.replace(/^```(?:sh|bash)\b[^]*?^```/gm, "").replace(/\]\([^)]+\)/g, "]")
+            .replace(/\\u\{[\da-f]+\}/gi, "").replace(/\b(?:ARM|AMD)(?:32|64)\b/g, "");
+        for (const [, family, low, high = low] of rules.matchAll(/\b([A-Z]{2,})(\d{2})\b(?:–(\d{2})\b)?/g)) {
+            assert.ok(Number(high) >= Number(low), "backwards range " + family + low + "–" + high);
             for (let value = Number(low); value <= Number(high); value += 1) {
                 found.add(family + String(value).padStart(2, "0"));
             }
         }
     }
-    return codes.filter(code => !found.has(code));
+    return found;
 }
 
 const declarations = readFileSync(join(root, "src/diagnostics/codes.ts"), "utf8");
+const inputIssues = readFileSync(join(root, "src/diagnostics/input.ts"), "utf8");
+const handbook = readFileSync(join(root, "docs/handbook/reference/errors.md"), "utf8");
+const handbookCodes = [...handbook.matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]);
 
-test("every diagnostic has a unique number and appears in the current specification and handbook", () => {
+function compilerCodes() {
     const codes = declaredCodes(declarations);
     assert.ok(codes.length > 100);
+    const inputs = new Set([...inputIssues.matchAll(/new InputIssue\("(IN\d{2})"/g)].map(row => row[1]));
+    assert.ok(inputs.size, "missing input issue declarations");
+    return [...codes, ...inputs];
+}
+
+test("every compiler and command diagnostic agrees with the current specification in both directions", () => {
     const current = pages.filter(page => page.startsWith(join("spec", "current") + "/"));
-    assert.deepEqual(missingCodes(codes, current.map(page => readFileSync(join(root, page), "utf8"))), []);
-    const rows = new Set([...readFileSync("docs/handbook/reference/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]));
-    assert.deepEqual(codes.filter(code => !rows.has(code)), []);
+    const specified = specifiedCodes(current.map(page => readFileSync(join(root, page), "utf8")));
+    const command = new Set();
+    for (const file of readdirSync(join(root, "command"), { recursive: true })) {
+        if (!file.endsWith(".ts")) continue;
+        const source = readFileSync(join(root, "command", file), "utf8");
+        for (const [, code] of source.matchAll(/"((?:SET|FILE)\d{2})"/g)) command.add(code);
+    }
+    assert.ok(command.size, "missing command diagnostics");
+    assert.deepEqual([...compilerCodes(), ...command].sort(), [...specified].sort());
 });
 
-test("diagnostic coverage rejects a missing token, a shortened range and incorrect declarations", () => {
-    const codes = ["CAP04", "OP01", "OP02", "OP03"];
-    assert.deepEqual(missingCodes(codes, ["CAP04, OP01–03"]), []);
-    assert.deepEqual(missingCodes(codes, ["CAP040 XCAP04 OP01–03"]), ["CAP04"]);
-    assert.deepEqual(missingCodes(codes, ["CAP04 OP01–02 DROP03"]), ["OP03"]);
-    assert.deepEqual(missingCodes(codes, ["CAP04 OP01–CAP03"]), ["OP02", "OP03"]);
+test("the handbook diagnostic rows match the compiler and its input issues in both directions", () => {
+    assert.deepEqual(handbookCodes.toSorted(), compilerCodes().sort());
+});
+
+test("diagnostic coverage rejects missing and extra codes, a shortened range and incorrect declarations", () => {
+    const codes = new Set(["CAP04", "OP01", "OP02", "OP03"]);
+    assert.deepEqual(specifiedCodes(["CAP04, OP01–03"]), codes);
+    assert.deepEqual(specifiedCodes(["CAP040 XCAP04 OP01–03"]), new Set(["XCAP04", "OP01", "OP02", "OP03"]));
+    assert.deepEqual(specifiedCodes(["CAP04 OP01–02 DROP03"]), new Set(["CAP04", "OP01", "OP02", "DROP03"]));
+    assert.deepEqual(specifiedCodes(["CAP04 OP01–CAP03"]), new Set(["CAP04", "OP01", "CAP03"]));
+    assert.throws(() => specifiedCodes(["CAP04–02"]), /backwards range/);
     const code = 'export const issueCAP04 = new DiagnosticCode("CAP04", 9);';
     assert.throws(() => declaredCodes(code.replace('"CAP04"', '"CAP03"')), /mismatched code CAP04/);
     assert.throws(() => declaredCodes(code + "\n" + code.replace("9", "10")), /duplicate code CAP04/);
@@ -209,8 +233,6 @@ test("diagnostic coverage rejects a missing token, a shortened range and incorre
 });
 
 test("the command has a sentence for every code in the handbook, and no other", () => {
-    const codes = [...readFileSync("docs/handbook/reference/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]);
     const sentences = [...readFileSync("command/output/messages.ts", "utf8").matchAll(/^    "([A-Z]+\d+)", "[^"]/gm)].map(row => row[1]);
-    assert.ok(codes.length > 100);
-    assert.deepEqual(sentences.toSorted(), codes.toSorted());
+    assert.deepEqual(sentences.toSorted(), handbookCodes.toSorted());
 });

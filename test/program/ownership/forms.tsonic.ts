@@ -79,10 +79,10 @@ function transfers(rows: BodyRows): boolean {
 function computations(rows: mut<BodyRows>): boolean {
     const add = new NumericOperation(opAdd, domainInt32, modeWrapping);
     const negate = new NumericOperation(opNegate, domainInt32, modeWrapping);
-    const convert = convertingTo(domainInt32, domainInt64, false);
+    const convert = convertingTo(domainInt32, domainInt64);
     const arms = rows.pool.single(type);
     return matches(rows, new Arithmetic(result, add, a, b, false), 2, true)
-        && matches(rows, new Unary(result, negate, a, false), 1, true)
+        && matches(rows, new Unary(result, negate, a), 1, true)
         && matches(rows, new Compare(result, relationLess, domainInt32, a, b), 2, true)
         && matches(rows, new Not(result, a), 1, true)
         && matches(rows, new Convert(result, convert, a, false), 1, true)

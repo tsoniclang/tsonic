@@ -96,7 +96,7 @@ export class Cases {
     static open(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Switch, reports: mut<Reports>): Cases | null {
         const value = data.value.of(node);
         let steps = new Steps(rows, constantNames);
-        const subject = checkExpression(context, rows, new Request(value, null, false, false), reports);
+        const subject = checkExpression(context, rows, new Request(value, null, false), reports);
         if (subject === null) return null;
         const site = context.bindings.syntax().span(value);
         if (is<Faulty>(rows.expressions.at(subject).meaning)) return null;
@@ -116,7 +116,7 @@ export class Cases {
 
     // The operand with what the cases before this one have left.
     private operand(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId | null {
-        if (this.keeping === null) return checkExpression(context, rows, new Request(this.value, null, false, false), reports);
+        if (this.keeping === null) return checkExpression(context, rows, new Request(this.value, null, false), reports);
         const row: TypedExpression = rows.expressions.at(this.subject);
         const meaning = row.meaning;
         if (!is<Read>(meaning)) throw new Error("Expected the local of the operand");

@@ -37,7 +37,7 @@ import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { GapPart, Part } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { kindAbsence, kindString, kindBlock, kindTask, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt, produces } from "../../types/domains/domains.js";
-import { type Input, noArguments, ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { unknownName } from "../../typing/places/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../../verify/state/evidence.js";
 import { Contents } from "../types/contents.js";
@@ -254,7 +254,7 @@ export class BodyEvidence implements Evidence {
         // A pattern gives its parts to the names without a call of `move`. A part can be any expression, also another call.
         const call = this.syntax().production(origin.node);
         const target = is<Call>(call) ? this.demand.bindings.callTarget(origin.node) : null;
-        if (!is<Call>(call) || !is<CoreDeclaration>(target) || !(target.isMoveOperation() || target.isCopyOperation())) return origin.node;
+        if (!is<Call>(call) || !is<CoreDeclaration>(target) || !target.isMoveOperation()) return origin.node;
         return ungroup(this.syntax(), this.syntax().child(origin.node, call.inputs.first));
     }
 
@@ -437,12 +437,14 @@ export class BodyEvidence implements Evidence {
     }
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
-        if (is<CopyTarget | EvaluationTarget>(target)) return 0;
+        if (is<CopyTarget>(target)) return this.loanCount(target.type);
+        if (is<EvaluationTarget>(target)) return 0;
         if (is<MachineTarget>(target)) return projection(target) === null ? 0 : 1;
         return rowCount(this.promises(target, callee));
     }
 
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
+        if (is<CopyTarget>(target)) return new OriginPromise(position, 0, position, readPassing, true);
         if (is<MachineTarget>(target)) {
             const mode = projection(target);
             if (mode === null) throw new Error("Expected an operation that lends");

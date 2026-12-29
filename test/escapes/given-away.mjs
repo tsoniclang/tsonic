@@ -3,7 +3,7 @@
 
 export const shared = "Shared<Atomic<int32>>";
 export const declarations = [
-    `class K { n: int32; ended: boolean; log: ${shared}; constructor(log: ${shared}) { this.n = 1; this.ended = false; this.log = copy(log); log.value.store(log.value.load() + 1); }`
+    `class K { n: int32; ended: boolean; log: ${shared}; constructor(log: ${shared}) { this.n = 1; this.ended = false; this.log = log.clone(); log.value.store(log.value.load() + 1); }`
     + " look(): boolean { return this.n > 0; } change(this: mut<K>): void { this.n += 1; } eat(this: owned<K>): boolean { return this.n > 0; }"
     + " @drop close(this: mut<K>): void { this.log.value.store(this.log.value.load() + (this.ended ? 1000000 : 1000)); this.ended = true; } }",
     "class Has { k: K; b: int32; constructor(k: owned<K>) { this.k = move(k); this.b = 1; } fine(): boolean { return this.b > 0; } }",
@@ -59,9 +59,9 @@ const places = [
     { id: "local in a block with an end", p: "a", write: body("try { let a = make(log);", "} finally { log.value.load(); }") },
     { id: "local in an end", p: "a", write: body("try { maybe(c); } finally { let a = make(log);", "}") },
     { id: "local in an arrow", p: "a", write: body("const f = () => { let a = make(log);", "}; f(); f();") },
-    { id: "local in a sequence", p: "a", write: s => [`function* steps(log: owned<${shared}>, c: owned<boolean>): Sequence<int32> { let a = make(log); yield 1; ${s} yield 2; }`, `function work(log: ${shared}, c: boolean): void { for (const n of steps(copy(log), c)) { if (n > 2) return; } }`] },
-    { id: "local in a sequence that is left", p: "a", write: s => [`function* steps(log: owned<${shared}>, c: owned<boolean>): Sequence<int32> { let a = make(log); ${s} yield 1; log.value.load(); }`, `function work(log: ${shared}, c: boolean): void { for (const n of steps(copy(log), c)) { if (c) return; } }`] },
-    { id: "local in a task", p: "a", task: true, write: s => ["async function wait(): Task<void> {}", `async function later(log: owned<${shared}>, c: owned<boolean>): Task<void> { let a = make(log); ${s} await wait(); }`, `function work(log: ${shared}, c: boolean): void { later(copy(log), c); }`] },
+    { id: "local in a sequence", p: "a", write: s => [`function* steps(log: owned<${shared}>, c: owned<boolean>): Sequence<int32> { let a = make(log); yield 1; ${s} yield 2; }`, `function work(log: ${shared}, c: boolean): void { for (const n of steps(log.clone(), c)) { if (n > 2) return; } }`] },
+    { id: "local in a sequence that is left", p: "a", write: s => [`function* steps(log: owned<${shared}>, c: owned<boolean>): Sequence<int32> { let a = make(log); ${s} yield 1; log.value.load(); }`, `function work(log: ${shared}, c: boolean): void { for (const n of steps(log.clone(), c)) { if (c) return; } }`] },
+    { id: "local in a task", p: "a", task: true, write: s => ["async function wait(): Task<void> {}", `async function later(log: owned<${shared}>, c: owned<boolean>): Task<void> { let a = make(log); ${s} await wait(); }`, `function work(log: ${shared}, c: boolean): void { later(log.clone(), c); }`] },
     { id: "field of a receiver that is owned", p: "this.k", write: s => [`class Work { k: K; b: int32; constructor(k: owned<K>) { this.k = move(k); this.b = 1; } go(this: owned<Work>, log: ${shared}, c: boolean): void { ${s} } }`, `function work(log: ${shared}, c: boolean): void { new Work(make(log)).go(log, c); }`] },
     { id: "local in a generic function", p: "a", write: s => [`function inner<T extends ImplicitlyCopyable>(log: ${shared}, c: boolean, u: T): void { let a = make(log); ${s} }`, `function work(log: ${shared}, c: boolean): void { inner<int32>(log, c, 1); }`] },
 ];
@@ -165,7 +165,7 @@ export function* programs(every = 1, wait = false) {
             const middle = place.any ? write(at, "GIVE", fill) : write(at, give(place.p), fill);
             const body = place.write(place.any ? any(middle).replace("GIVE", give(place.p)) : middle);
             if (place.task && wait) return [body[0], body[1],
-                `export async function run(c: boolean): Task<int32> { const log = new ${shared}(new Atomic<int32>(0)); try { await later(copy(log), c); } catch { log.value.load(); } return log.value.load(); }`,
+                `export async function run(c: boolean): Task<int32> { const log = new ${shared}(new Atomic<int32>(0)); try { await later(log.clone(), c); } catch { log.value.load(); } return log.value.load(); }`,
             ].join("\n");
             return [...body, ...run].join("\n");
         };

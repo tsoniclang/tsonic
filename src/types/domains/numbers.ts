@@ -22,12 +22,6 @@ export function signedInteger(domain: NumericDomain): boolean {
     return domain.same(domainInt8) || domain.same(domainInt16) || domain.same(domainInt32) || domain.same(domainInt64) || domain.same(domainInt128);
 }
 
-// Whether every number of the first integer type is one of the second.
-export function within(from: NumericDomain, to: NumericDomain): boolean {
-    if (signedInteger(from) === signedInteger(to)) return widthOf(from) <= widthOf(to);
-    return signedInteger(to) && widthOf(from) < widthOf(to);
-}
-
 function biasedExponent(numerator: Wide, denominator: Wide, numeratorBits: uint32, bias: uint32): uint32 {
     const denominatorBits = wideLength(denominator);
     if (numeratorBits + bias <= denominatorBits + 1) return 1;

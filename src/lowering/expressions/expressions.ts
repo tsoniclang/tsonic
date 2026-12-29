@@ -306,14 +306,19 @@ class Expressions {
     private project(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, task: Project): void {
         const root = rootOf(frame, rows, task.path.leaf);
         const base = rows.expressions.at(root).meaning;
-        if (is<Choice>(base)) {
+        const transfer = task.transfer;
+        if (is<Choice>(base) && transfer !== null && !transfer.moving && root.same(transfer.operand)) {
+            // Clone the loan of the joined type. Its arms may have different representations.
+            this.push(new Computed(task));
+            this.push(Visit.value(root, readPassing));
+        } else if (is<Choice>(base)) {
             // The choice itself adds no step to the place of either arm.
             const suffix = root.same(task.path.leaf) ? task.path.next : this.segments.add(task.path);
             this.push(new Selection(task, suffix, base));
             this.choose(rows, base, readPassing);
         } else {
             this.push(new Computed(task));
-            this.prepare(frame, rows, task.path, task.transfer !== null && task.transfer.moving);
+            this.prepare(frame, rows, task.path, transfer !== null && transfer.moving);
         }
     }
 

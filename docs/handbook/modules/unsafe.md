@@ -149,7 +149,10 @@ pub fn clip(value: i32, low: i32, high: i32) -> i32 {
 
 ```ts {file="clip.ts" project="range" call="[bounded(18, 0, 10), bounded(8, 9, 1)]" gives='["10", "Reversed limits"]'}
 import { attr, native } from "lang:attributes";
-attr(native({ thread: "any", requires: { text: "The lower bound must not exceed the upper bound." } }));
+attr(native({
+    thread: "any",
+    requires: { text: "The lower bound must not exceed the upper bound." }
+}));
 declare function clip(value: int32, low: int32, high: int32): int32;
 
 function checkedClip(value: int32, low: int32, high: int32): int32 {

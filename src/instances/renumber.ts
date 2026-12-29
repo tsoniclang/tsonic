@@ -151,7 +151,7 @@ export class Renumbering {
             return new Arithmetic(result, pair, this.operand(op.left), this.operand(op.right), op.fails);
         }
         if (is<Unary>(op)) {
-            return new Unary(result, new NumericOperation(op.operator, op.domain, op.policy), this.operand(op.operand), op.fails);
+            return new Unary(result, new NumericOperation(op.operator, op.domain, op.policy), this.operand(op.operand));
         }
         if (is<Compare>(op)) return new Compare(result, op.relation, op.subject, this.operand(op.left), this.operand(op.right));
         if (is<Not>(op)) return new Not(result, this.operand(op.operand));

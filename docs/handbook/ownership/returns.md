@@ -74,7 +74,7 @@ function first(prices: int32[]): borrow<int32> {
 
 export function change(): int32 {
     let prices: int32[] = [10];
-    const old = copy(first(prices));
+    const old = first(prices).clone();
     prices[0] = 20;
     return old;
 }

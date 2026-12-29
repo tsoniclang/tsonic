@@ -47,12 +47,14 @@ export function total(): int32 {
 A TypeScript price and count may both use `number`. In Tsonic, choose the size of each whole number and decide which quantities need fractions. A count and a price in cents can use `uint32` when both are nonnegative and fit in 32 bits.
 
 ```ts {file="ticket.ts" call="total(3, 125)" gives="375"}
+import { multiply } from "common:checked";
+
 export function total(count: uint32, price: uint32): uint32 {
-    return checked(count * price);
+    return multiply(count, price);
 }
 ```
 
-The `checked` expression raises an error on overflow. Without it whole-number arithmetic wraps at the type's width. Integer division drops the fractional part. To keep a fraction, [convert](../basics/conversions.md) the numbers before dividing.
+`multiply` from `common:checked` raises an error on overflow. Ordinary whole-number arithmetic wraps at the type’s width. Integer division drops the fractional part. To keep a fraction, [convert](../basics/conversions.md) the numbers before dividing.
 
 ```ts {file="ticket.ts" call="mean(375, 2)" gives="187.5"}
 export function mean(total: uint32, count: uint32): float64 {

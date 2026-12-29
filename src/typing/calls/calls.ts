@@ -101,12 +101,8 @@ export class OpenCall implements ImplicitlyCopyable {
     }
 }
 
-export class CheckedCall implements ImplicitlyCopyable {
-    constructor() {}
-}
-
 export type Construction = Overloads | DeclaredCall | OpenCall | PartialCall | DefaultObject | Collection | NewError;
-export type Selection = Overloads | FunctionValue | PartialCall | Collection | SpreadList | NewError | ResourceUse | DeclaredCall | OpenCall | ScalarCall | CharacterCall | CheckedCall
+export type Selection = Overloads | FunctionValue | PartialCall | Collection | SpreadList | NewError | ResourceUse | DeclaredCall | OpenCall | ScalarCall | CharacterCall
     | Explicit | Pattern;
 
 export class Invocation implements ImplicitlyCopyable {
@@ -115,14 +111,13 @@ export class Invocation implements ImplicitlyCopyable {
     readonly call: NodeId;
     readonly inputs: Siblings;
     readonly supplied: Child | null;
-    readonly checked: boolean;
     readonly expected: TypeId | null;
     private readonly like: DeclarationId | null;
     readonly quoted: uint32;
     readonly operator: OperatorUse | null;
     readonly base: SuppliedReceiver | null;
 
-    constructor(node: NodeId, call: NodeId, data: Call | Construct | Siblings | CallArguments | OperatorUse, checked: boolean, expected: TypeId | null) {
+    constructor(node: NodeId, call: NodeId, data: Call | Construct | Siblings | CallArguments | OperatorUse, expected: TypeId | null) {
         this.expected = expected;
         this.node = node;
         this.call = call;
@@ -136,7 +131,6 @@ export class Invocation implements ImplicitlyCopyable {
         else if (is<Call>(data)) this.inputs = data.inputs;
         else this.inputs = data.inputs;
         this.supplied = is<CallArguments>(data) ? data.supplied : is<Call>(data) ? data.typeArguments : null;
-        this.checked = checked;
     }
 
     acknowledged(): boolean { return !this.node.same(this.call); }
@@ -147,12 +141,12 @@ export class Invocation implements ImplicitlyCopyable {
         const node = member.receiver.of(site);
         const inputs = new Siblings(this.inputs.first - 1, this.inputs.count + 1);
         const data = new CallArguments(inputs, this.supplied, null, 0, new SuppliedReceiver(node, receiver));
-        return new Invocation(this.node, this.call, data, this.checked, this.expected);
+        return new Invocation(this.node, this.call, data, this.expected);
     }
 
     quoting(bindings: Bindings, like: DeclarationId): Invocation {
         const data = new CallArguments(this.inputs, this.supplied, like, bindings.quotedCount(like), this.base);
-        return new Invocation(this.node, this.call, data, this.checked, this.expected);
+        return new Invocation(this.node, this.call, data, this.expected);
     }
 
     callee(syntax: Syntax): NodeId { return syntax.child(this.call, 0); }
@@ -413,14 +407,13 @@ export class Invocation implements ImplicitlyCopyable {
                 const list = this.supplied;
                 return Pattern.select(context, callee, list === null ? null : list.of(this.call), value.isShapeOperation(), reports);
             }
-            if (value.isMoveOperation() || value.isCopyOperation()) {
+            if (value.isMoveOperation()) {
                 if (!this.arity(syntax, callee, 1, reports)) return null;
-                return new Explicit(this.call, callee, this.argument(context.bindings, 0), value.isMoveOperation());
+                return new Explicit(this.call, callee, this.argument(context.bindings, 0), true);
             }
             if (!this.arity(syntax, callee, 1, reports)) return null;
             if (value.isCharacter()) return new CharacterCall(this.call);
-            if (value.isOverflowScope()) return new CheckedCall();
-            return new ScalarCall(this.call, callee, scalarDomain(value), this.checked);
+            return new ScalarCall(this.call, callee, scalarDomain(value));
         }
         throw new Error("Expected a declared function");
     }
@@ -429,18 +422,16 @@ export class Invocation implements ImplicitlyCopyable {
 // An operator that a class declares. An operand is null while it waits for the choice.
 export class OperatorUse implements ImplicitlyCopyable {
     readonly node: NodeId;
-    readonly checked: boolean;
     readonly overloads: Overloads;
     readonly left: ExpressionId | null;
     readonly right: ExpressionId | null;
 
-    constructor(node: NodeId, checked: boolean, overloads: Overloads, left: ExpressionId | null, right: ExpressionId | null) {
+    constructor(node: NodeId, overloads: Overloads, left: ExpressionId | null, right: ExpressionId | null) {
         this.node = node;
-        this.checked = checked;
         this.overloads = overloads;
         this.left = left;
         this.right = right;
     }
 
-    invocation(): Invocation { return new Invocation(this.node, this.node, this, this.checked, null); }
+    invocation(): Invocation { return new Invocation(this.node, this.node, this, null); }
 }

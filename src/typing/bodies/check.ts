@@ -72,7 +72,7 @@ class Checker {
     private test(this: mut<Checker>, context: mut<Context>, node: NodeId,
         reports: mut<Reports>): ExpressionId | null {
         const first = this.rows.expressions.count();
-        const id = checkExpression(context, this.rows, new Request(node, null, false,false), reports);
+        const id = checkExpression(context, this.rows, new Request(node, null, false), reports);
         if (id === null) return null;
         ended(context, this.rows, id, first, reports);
         condition(context, this.rows.expressions.at(id), reports);
@@ -326,7 +326,7 @@ class Checker {
     }
 
     private given(this: mut<Checker>, context: mut<Context>, source: NodeId, reports: mut<Reports>): Return | null {
-        const request = new Request(source, context.result, false,false);
+        const request = new Request(source, context.result, false);
         const id = checkExpression(context, this.rows, request, reports);
         if (id === null) return null;
         const known = this.output;
@@ -364,7 +364,7 @@ class Checker {
     private yielded(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
         reports: mut<Reports>): Yielding | null {
         const element = elementType(context);
-        const id = checkExpression(context, this.rows, new Request(data.expression.of(node), element, false,false), reports);
+        const id = checkExpression(context, this.rows, new Request(data.expression.of(node), element, false), reports);
         const result = id === null ? null : new YieldSite(node, this.annotation, element).give(context, this.rows, id, reports);
         const site = context.bindings.syntax().span(node);
         go(context, routeClosed, site, reports);
@@ -410,7 +410,7 @@ class Checker {
             }
             return action;
         }
-        const id = checkExpression(context, this.rows, new Request(source, null, false,false), reports);
+        const id = checkExpression(context, this.rows, new Request(source, null, false), reports);
         return id === null ? null : new Evaluation(id);
     }
 

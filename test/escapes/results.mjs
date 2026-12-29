@@ -6,7 +6,7 @@ ${fixture?.start ?? 'async function start(): Task<void> { try { await tick(); } 
 class Log { n: Atomic<int64>; constructor() { this.n = new Atomic<int64>(0); } }
 type Logs = Shared<Log>;
 function mark(l: Logs, d: int64): void { l.value.n.store((l.value.n.load() * 10 + d) % 1000000007); }
-class R { l: Logs; d: int64; constructor(l: Logs, d: int64) { this.l = copy(l); this.d = d; } @drop end(this: mut<R>): void { mark(this.l, this.d); } }
+class R { l: Logs; d: int64; constructor(l: Logs, d: int64) { this.l = l.clone(); this.d = d; } @drop end(this: mut<R>): void { mark(this.l, this.d); } }
 function take(r: owned<R>): void { }
 class Bad { @drop end(this: mut<Bad>): void { const t = start(); } }
 function see(b: Bad): void { }

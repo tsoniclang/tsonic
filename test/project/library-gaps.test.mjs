@@ -13,6 +13,7 @@ function check(text, expected = null) {
     const details = JSON.stringify([issue, limit, diagnostics.slice(0, 5)]);
     assert.equal(program !== null, expected === null, details);
     if (expected !== null) assert.ok(diagnostics.some(d => d.code === expected), details);
+    return diagnostics;
 }
 
 const bounds = `import { NonNull } from "lang:capabilities";
@@ -214,3 +215,94 @@ test("published growth uses the same structural copy as a written call", () => c
 
 test("a public generic resize retains representation copies of integers", () => check(copies + `
     export function run(a: mut<int32[]>): void { grow<int32>(a, 3); }`));
+
+test("a module initializer clones the joined value of a choice", () => check(`
+    const s = "a";
+    const r = (s ?? null).clone();
+    function run(): string { return r ?? "b"; }
+    function verify(): boolean { if (run() !== "a") throw new Error("choice"); return true; }
+    export const result = verify();`));
+
+test("a narrowed clone excludes the arm that owns a list", () => check(`
+    class Many { ids: int32[]; constructor() { this.ids = []; } }
+    type Member = string | int32 | Many;
+    function plain(m: Member): string | int32 { if (is<Many>(m)) return 0; return m.clone(); }
+    function run(): boolean {
+        const first = plain("word");
+        const second = plain(4);
+        if (!is<string>(first) || first !== "word" || !is<int32>(second) || second !== 4) throw new Error("view");
+        return true;
+    }
+    export const result = run();`));
+
+test("a clone hook runs on the selected arm of a choice", () => check(copies + `
+    function select(flag: boolean): C | null { return (flag ? new C(3) : null).clone(); }
+    function run(): boolean {
+        const value = select(true);
+        if (value === null || value.n !== 4 || select(false) !== null) throw new Error("arm");
+        return true;
+    }
+    export const result = run();`));
+
+test("a generic destructor relocates the function value in the retained branch", () => check(`
+    import { drop } from "lang:classes";
+    import { comptime } from "lang:comptime";
+    class Log { n: int32; constructor() { this.n = 0; } }
+    function add(log: mut<Log>, n: int32): void { log.n += n; }
+    class Box<N extends comptime<int32>> {
+        log: mut<Log>;
+        constructor(log: mut<Log>) { this.log = log; }
+        @drop end(this: mut<Box<N>>): void {
+            if (comptime(N === 0)) { const write = add; write(this.log, 7); } else add(this.log, N);
+        }
+    }
+    function run(): int32 {
+        let log = new Log();
+        { const u: Box<4> | null = new Box<4>(log); }
+        { const v: Box<0> | null = new Box<0>(log); }
+        return log.n;
+    }
+    function verify(): boolean { if (run() !== 11) throw new Error("call"); return true; }
+    export const result = verify();`));
+
+const carried = clone + `
+    import { reference } from "lang:classes";
+    class V implements Clone { x: borrow<int32, n>; constructor(n: int32) { this.x = n; } }
+    @reference class Box { item: V; constructor(item: owned<V>) { this.item = move(item); } }
+    function store(v: owned<V>): V { new Box(v.clone()); return move(v); }
+`;
+
+test("a structural clone returns the carried loan and can retain a module constant", () => check(carried + `
+    const n: int32 = 2;
+    export function again(v: V): V { return v.clone(); }
+    export function run(): int32 { const result = store(new V(n)); return result.x; }`));
+
+test("a persistent clone puts the storage obligation on the caller", () => {
+    const source = carried + `function via(v: owned<V>): V { return store(move(v)); }
+        export function f(n: int32): void { via(new V(n)); }`;
+    const [d] = check(source, "ORIGIN02");
+    assert.equal(source.slice(d.site.start, d.site.end), "new V(n)");
+});
+
+test("conversion to a function value cannot hide the storage obligation", () => {
+    const source = carried + `export function f(): void { const cb: (v: owned<V>) => V = store; }`;
+    const [d] = check(source, "ORIGIN02");
+    assert.equal(source.slice(d.site.start, d.site.end), "store");
+});
+
+test("overwriting the source leaves the clone tied to the first loan", () => {
+    const source = clone + `
+        class S implements Clone { x: borrow<string, n>; constructor(n: string) { this.x = n; } }
+        function take(s: owned<string>): void {}
+        export function run(): string {
+            let a = \`a\${1}\`;
+            let b = \`b\${2}\`;
+            let s = new S(a);
+            const t = s.clone();
+            s = new S(b);
+            take(move(a));
+            return t.x;
+        }`;
+    const [d] = check(source, "LOAN02");
+    assert.equal(source.slice(d.site.start, d.site.end), "t.x");
+});

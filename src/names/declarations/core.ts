@@ -39,14 +39,12 @@ export const attrPacked = new CoreMarker("packed", 5);
 
 const comptimeOperation = new Operation("comptime");
 const codeOperation = new Operation("code");
-const overflowScope = new Operation("checked");
 const operatorTable = new Operation("operators");
 const patternOperation = new Operation("is");
 const shapeOperation = new Operation("has");
 const unsafeOperation = new Operation("unsafe");
 const moveOperation = new Operation("move");
 const cloneOperation = new Operation("clone");
-const copyOperation = new Operation("copy");
 const replaceOperation = new Operation("replace");
 const character = new Operation("char");
 
@@ -139,14 +137,12 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isComptimeOperation(): boolean { return this.operation(comptimeOperation); }
     // `code`, which makes a function from a text.
     isCodeOperation(): boolean { return this.operation(codeOperation); }
-    isOverflowScope(): boolean { return this.operation(overflowScope); }
     isOperatorTable(): boolean { return this.operation(operatorTable); }
     isPatternOperation(): boolean { return this.operation(patternOperation) || this.isShapeOperation(); }
     isShapeOperation(): boolean { return this.operation(shapeOperation); }
     isUnsafeOperation(): boolean { return this.operation(unsafeOperation); }
     isMoveOperation(): boolean { return this.operation(moveOperation); }
     isCloneOperation(): boolean { return this.operation(cloneOperation); }
-    isCopyOperation(): boolean { return this.operation(copyOperation); }
     isReplaceOperation(): boolean { return this.operation(replaceOperation); }
 
     primitive(): Primitive | null {
@@ -219,7 +215,6 @@ export class CoreCatalog {
         this.names = new TextIndex(0xffff_ffff);
         this.declarations = new Arena<CoreDeclaration>();
         this.numbers();
-        this.declare(overflowScope, "lang:arithmetic");
         this.declare(referenceDecorator, "lang:classes");
         this.declare(dropDecorator, "lang:classes");
         this.declare(finishDecorator, "lang:classes");
@@ -228,7 +223,6 @@ export class CoreCatalog {
         this.declare(implicitlyCopyable, "lang:capabilities");
         this.declare(plainStorage, "lang:capabilities");
         this.declare(cloneOperation, "lang:ownership");
-        this.declare(copyOperation, "lang:ownership");
         this.declare(patternOperation, "lang:basics");
         this.declare(shapeOperation, "lang:comptime");
         this.declare(constructorBound, "lang:comptime");

@@ -82,7 +82,6 @@ const sentences = [
     "CALL06", "The type arguments cannot be worked out from this call, or two inputs contradict each other.",
     "NUM01", "The numeric literal does not fit the required type.",
     "NUM02", "More than one numeric type fits this literal equally well.",
-    "NUM03", "This arithmetic scope has no applicable operation.",
     "NUM04", "The shift count is outside the operand width.",
     "INDEX01", "The index is outside the collection bounds.",
     "INDEX02", "Use an index type valid for this collection and length.",

@@ -190,13 +190,14 @@ export class Bindings {
     parent(id: DeclarationId): DeclarationId | null;
     instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null;
 }
+export function fitInteger(bits: NumericBits, source: NumericDomain, destination: NumericDomain): NumericBits | null;
 export class Calculation {
     private readonly brand: void;
     takeFault(this: mut<Calculation>): Fault | null;
     constructor();
     compare(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain, first: NumericBits, second: NumericBits): boolean;
-    calculate(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain, mode: ArithmeticPolicy, first: NumericBits, second: NumericBits | null): NumericBits | null;
-    convert(this: mut<Calculation>, bits: NumericBits, source: NumericDomain, destination: NumericDomain, mode: ArithmeticPolicy): NumericBits | null;
+    calculate(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain, first: NumericBits, second: NumericBits | null): NumericBits | null;
+    convert(this: mut<Calculation>, bits: NumericBits, source: NumericDomain, destination: NumericDomain): NumericBits | null;
     equal(this: mut<Calculation>, left: NumericBits, right: NumericBits, domain: NumericDomain): boolean;
 }
 export class Charge {
@@ -579,13 +580,12 @@ export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): Par
 export class NumericOperation {
     constructor(operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy);
 }
-export function arithmeticFails(operation: NumericOperation, left: NumericBits | null, right: NumericBits | null): boolean;
-export function unaryFails(operation: NumericOperation, operand: NumericBits | null): boolean;
+export function arithmeticFails(operation: NumericOperation, right: NumericBits | null): boolean;
 export class NumericConversion {
     constructor(from: NumericDomain, to: NumericDomain, policy: ArithmeticPolicy);
 }
 export function conversionFails(conversion: NumericConversion, operand: NumericBits | null): boolean;
-export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;
+export function policy(operator: NumericOperator, domain: NumericDomain): ArithmeticPolicy;
 export function identifierPart(scalar: uint32): boolean;
 export function identifierStart(scalar: uint32): boolean;
 export function readLiteral(value: mut<Literal>, source: SourceText, begin: uint32, end: uint32): boolean;

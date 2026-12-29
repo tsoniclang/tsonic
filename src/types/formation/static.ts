@@ -4,10 +4,9 @@ import { issueCONST03, issueKIND03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
-import { Calculation } from "../domains/arithmetic.js";
+import { fitInteger } from "../domains/arithmetic.js";
 import { floating, numeric } from "../domains/domains.js";
 import { whole } from "../domains/integers.js";
-import { modeChecked } from "../domains/operators.js";
 import { Scalar } from "../domains/value.js";
 import { StaticCalculation, Variable, type TypeId } from "../rows/type-rows.js";
 import type { Types } from "./formation.js";
@@ -33,8 +32,7 @@ export function fit(types: mut<Types>, term: TypeId, domain: TypeId | null, site
         return null;
     }
     const value = types.staticValue(term);
-    let arithmetic = new Calculation();
-    const bits = arithmetic.convert(value.bits, from, to, modeChecked);
+    const bits = fitInteger(value.bits, from, to);
     if (bits !== null) return types.constant(Scalar.number(to, bits));
     let text = createText();
     appendText(text, whole(value.bits, from));

@@ -2,7 +2,7 @@ import { cloneOf, ListAction, machineFails, MachineTarget, Resize } from "../../
 import { Outcome } from "../../core/bodies/verified.js";
 import { Id } from "../../base/identity/id.js";
 import { bodyOfTarget, Call, CopyTarget, EvaluationTarget, externalOfTarget } from "../../core/operations/call.js";
-import { Arithmetic, Bound, type Compute, Convert, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
+import { Arithmetic, Bound, type Compute, Convert, OpenCompute, Test } from "../../core/operations/compute.js";
 import { Advance, Await, Produce } from "../../core/operations/control.js";
 import type { Operation } from "../../core/operations/operation.js";
 import { Borrow, Copy, Move } from "../../core/operations/transfer.js";
@@ -23,7 +23,6 @@ function continuing(fails: boolean): Outcome { return fails ? mayFail : complete
 
 export function computeFails(operation: Compute): boolean {
     if (is<Arithmetic>(operation)) return operation.fails;
-    if (is<Unary>(operation)) return operation.fails;
     if (is<Convert>(operation)) return operation.fails;
     if (is<OpenCompute>(operation)) return operation.fails;
     // The texts of two positions can be different.

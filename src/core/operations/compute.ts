@@ -37,15 +37,13 @@ export class Unary implements ImplicitlyCopyable {
     readonly domain: NumericDomain;
     readonly policy: ArithmeticPolicy;
     readonly operand: Operand;
-    readonly fails: boolean;
 
-    constructor(result: SlotId, operation: NumericOperation, operand: Operand, fails: boolean) {
+    constructor(result: SlotId, operation: NumericOperation, operand: Operand) {
         this.result = result;
         this.operator = operation.operator;
         this.domain = operation.domain;
         this.policy = operation.policy;
         this.operand = operand;
-        this.fails = fails;
     }
 }
 

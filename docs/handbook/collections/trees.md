@@ -73,6 +73,8 @@ export function size(): uint32 {
 A [recursive function](../functions/recursion.md) calls itself on a smaller part of the tree. A leaf has no children to visit, so it returns its own stock. At a branch, add the result of each child. The function only reads its input, so each visit leaves the original tree in place.
 
 ```ts {file="inventory.ts" call="totalStock()" gives="15"}
+import { add } from "common:checked";
+
 class Section {
     stock: int32;
     children: Section[];
@@ -86,7 +88,7 @@ class Section {
 function count(section: Section): int32 {
     let total = section.stock;
     for (const child of section.children) {
-        total = checked(total + count(child));
+        total = add(total, count(child));
     }
     return total;
 }

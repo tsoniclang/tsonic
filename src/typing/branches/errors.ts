@@ -8,7 +8,7 @@ import { ownedPassing, type TypeId, type TypeRow } from "../../types/rows/type-r
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
 import { Awaiting, Calculation, Conversion, DirectCall, Element, ErrorValue, type ExpressionId, Faulty, type Meaning, ResourceCall,
-    OpenCalculation, Transfer, UnaryCalculation, ValueCall } from "../rows/expressions.js";
+    OpenCalculation, Transfer, ValueCall } from "../rows/expressions.js";
 import { Destination } from "../places/findings.js";
 import { uncertain } from "./releases.js";
 import { Grant } from "../places/transfers.js";
@@ -36,7 +36,6 @@ export function canFail(context: mut<Context>, meaning: Meaning): boolean {
     }
     if (is<Element>(meaning)) return meaning.bound !== null;
     if (is<Calculation>(meaning)) return meaning.fails;
-    if (is<UnaryCalculation>(meaning)) return meaning.fails;
     if (is<OpenCalculation>(meaning)) return meaning.fails;
     return is<Conversion>(meaning) && meaning.fails;
 }

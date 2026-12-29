@@ -16,7 +16,7 @@ import { Element, Present, Projection, Transfer, Choice, type ExpressionId, type
 import { type Fill, Snapshot } from "./arrays.js";
 import { takePresent } from "./coalesce.js";
 import { ArrayPin, arrayPath, needsPin } from "../places/pins.js";
-import { rootOf, Segment } from "../places/places.js";
+import { rootOf, Segment, through } from "../places/places.js";
 import { deliver, explicit, viewed } from "../places/transfers.js";
 import { Fork } from "../values/conditions.js";
 import type { Frame } from "../frame/frame.js";
@@ -90,9 +90,18 @@ export class Project implements ImplicitlyCopyable {
         const transfer = this.transfer;
         if (transfer !== null) {
             const call = rows.expressions.at(this.visit.id).node;
+            const destination = this.path.next === null ? row.type : rows.expressions.at(this.visit.id).type;
+            if (!transfer.moving && !stored.same(destination)) {
+                // The excluded arms of a narrowed place need not even support Clone.
+                const loan = viewed(frame, node, place, readPassing, destination);
+                const source = widen(frame, row, stored, destination, loan);
+                if (!is<Id<Slot>>(source)) return null;
+                const input = through(frame, source);
+                const copied = explicit(frame, call, input, false);
+                return deliver(frame, call, copied, this.visit.mode);
+            }
             const result = explicit(frame, call, place, transfer.moving);
             if (frame.targets.kind(stored).same(kindNever)) return null;
-            const destination = this.path.next === null ? row.type : rows.expressions.at(this.visit.id).type;
             const converted = widen(frame, row, stored, destination, result);
             return deliver(frame, call, converted, this.visit.mode);
         }

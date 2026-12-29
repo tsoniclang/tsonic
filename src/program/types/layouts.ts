@@ -23,7 +23,7 @@ import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../../type
 import { kindBlock, kindUnsafeCell, kindWord, kindCallable, kindVoid, kindArray, kindNominal, kindRecord, kindUnion, grows, insideAt,
     produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
+import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../../verify/state/evidence.js";
 import type { ProgramRows } from "../rows/program.js";
 
@@ -211,7 +211,7 @@ export class Layouts {
     releasesValue(type: TypeId): boolean { return this.releases.has(type); }
     readsLoans(type: TypeId): boolean { return this.reads.has(type); }
 
-    // Whether `copy(x)` is allowed for a value of the type.
+    // Whether `x.clone()` is allowed for a value of the type.
     copies(type: TypeId): boolean {
         return this.owners.lookup(type.position, 0) === null || this.written.lookup(type.position, 0) !== null;
     }

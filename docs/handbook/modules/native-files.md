@@ -21,7 +21,9 @@ A native file contains the implementation of [external declarations](external.md
 ```ts {file="scan.ts" project="words"}
 import { attr, native } from "lang:attributes";
 attr(native({ thread: "program", requires: "nothing" }), {
-    visit: native({ escapes: "no", calls: ["during", "repeated"], accepts: "passes" })
+    visit: native({
+        escapes: "no", calls: ["during", "repeated"], accepts: "passes"
+    })
 });
 export declare function scan(
     line: string,

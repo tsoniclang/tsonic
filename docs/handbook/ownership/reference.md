@@ -76,13 +76,13 @@ class Gate {}
 
 export function pair(): void {
     const first = new Gate();
-    const second = copy(first);
+    const second = first.clone();
 }
 ```
 
 ```errors
-const second = copy(first);
-                    ^ CAP04 The value does not support the requested copy.
+const second = first.clone();
+               ^ CAP04 The value does not support the requested copy.
 ```
 
 If two parts of a calculation need the same gate, lend it to both. To keep several owners of a shared value see [Shared](../concurrency/shared.md).

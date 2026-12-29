@@ -13,7 +13,7 @@ export function unary(frame: mut<Frame>, row: TypedExpression, value: Taken | nu
     const input = operand(frame, value);
     const result = frame.temporary(row.type);
     const op = row.meaning;
-    if (is<UnaryCalculation>(op)) frame.emit(origin, new Unary(result, op.operation, input, op.fails));
+    if (is<UnaryCalculation>(op)) frame.emit(origin, new Unary(result, op.operation, input));
     else if (is<Conversion>(op)) frame.emit(origin, new Convert(result, op.operation, input, op.fails));
     else if (is<OpenCalculation>(op)) frame.emit(origin, new OpenCompute(result, op.operation, input, null, op.fails));
     else if (is<Negation>(op)) frame.emit(origin, new Not(result, input));

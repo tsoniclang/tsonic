@@ -93,7 +93,7 @@ function textOf(shape, [, hold, taken], [, guard], waits) {
     if (waits) {
         const inside = guard(`try { const w = await later${given}(move(own), move(a)); n += w; } catch { kept.add(move(b)); }`);
         const text = `async function g${both}(log: owned<Shared<Log>>, n0: int32, own: owned<T[]>, a: owned<X>, b: owned<X>): Task<int32> { let n = n0; let kept: X[] = []; ${inside} return n; }`;
-        const call = (t, x) => `code = await g‹<${t}, ${x}>›(copy(log), n, [${valueOf(t, 4)}, ${valueOf(t, 5)}], ${valueOf(x, 6)}, ${valueOf(x, 7)});`;
+        const call = (t, x) => `code = await g‹<${t}, ${x}>›(log.clone(), n, [${valueOf(t, 4)}, ${valueOf(t, 5)}], ${valueOf(x, 6)}, ${valueOf(x, 7)});`;
         return { text: [...shape.more, text].join("\n"), call };
     }
     const held = shape.body.includes("HOLD") && taken;

@@ -70,17 +70,17 @@ class Code {
             else client.readsPlace(this.draft, this.place(operand));
         }
     }
-    compute(result, name, left, right, { type = "int32", checked = true } = {}) {
+    compute(result, name, left, right, { type = "int32" } = {}) {
         this.reads(left, right);
-        client.computes(this.draft, result, name, type, checked);
+        client.computes(this.draft, result, name, type);
         return result;
     }
-    computeOne(result, name, operand, type = "int32", checked = true) {
+    computeOne(result, name, operand, type = "int32") {
         this.reads(operand);
-        client.computesOne(this.draft, result, name, type, checked);
+        client.computesOne(this.draft, result, name, type);
         return result;
     }
-    convert(result, from, to, operand, checked = false) { this.reads(operand); client.converts(this.draft, result, from, to, checked); return result; }
+    convert(result, from, to, operand) { this.reads(operand); client.converts(this.draft, result, from, to); return result; }
     bound(index, length) { this.reads(index, length); client.bounds(this.draft); }
     // `subject` is a numeric type, or truth, text or identity.
     compare(result, name, left, right, subject = "int32") { this.reads(left, right); client.compares(this.draft, result, name, subject); return result; }

@@ -55,7 +55,7 @@ export function settle(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     context.exits.active = fork.enter(context.flow.facts, when) && active;
     const written = data.value.of(node);
     const type = rows.expressions.at(place.id).type;
-    const value = checkExpression(context, rows, new Request(written, type, false, false), reports);
+    const value = checkExpression(context, rows, new Request(written, type, false), reports);
     const store = value === null ? null : place.take(context, rows, value, written, reports);
     if (context.exits.active) context.flow.collect(end, context.headers.editTypes(), site, reports);
     context.exits.active = fork.enter(context.flow.facts, !when) && active;

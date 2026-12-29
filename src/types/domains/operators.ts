@@ -20,7 +20,6 @@ class Fault implements ImplicitlyCopyable {
 
 export type { Fault };
 
-export const faultOverflow = new Fault("Overflow", "The result does not fit the type");
 export const faultZeroDivisor = new Fault("ZeroDivisor", "Division by zero");
 export const faultShiftRange = new Fault("ShiftRange", "The shift count is out of range");
 export const faultConversionRange = new Fault("ConversionRange", "The value does not fit the type");
@@ -41,14 +40,13 @@ export type { ArithmeticPolicy };
 
 export const modeExact = new ArithmeticPolicy("Exact");
 export const modeWrapping = new ArithmeticPolicy("Wrapping");
-export const modeChecked = new ArithmeticPolicy("Checked");
 export const modeIEEE = new ArithmeticPolicy("IEEE");
 
-export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy {
+export function policy(operator: NumericOperator, domain: NumericDomain): ArithmeticPolicy {
     if (floating(domain)) return modeIEEE;
     if (operator.same(opNegate) || operator.same(opAdd) || operator.same(opSubtract) || operator.same(opMultiply)
         || operator.same(opDivide) || operator.same(opRemainder) || operator.same(opShiftLeft) || operator.same(opPower)) {
-        return checked ? modeChecked : modeWrapping;
+        return modeWrapping;
     }
     return modeExact;
 }
@@ -65,9 +63,9 @@ export class NumericOperation implements ImplicitlyCopyable {
     }
 
     // The operation that an operator of the source means in this domain. For an unsigned type `>>>` is `>>`.
-    static select(operator: NumericOperator, domain: NumericDomain, checked: boolean): NumericOperation {
+    static select(operator: NumericOperator, domain: NumericDomain): NumericOperation {
         const plain = operator.same(opShiftRightUnsigned) && !signedInteger(domain);
-        return new NumericOperation(plain ? opShiftRight : operator, domain, policy(operator, domain, checked));
+        return new NumericOperation(plain ? opShiftRight : operator, domain, policy(operator, domain));
     }
 }
 
@@ -89,9 +87,9 @@ export class NumericConversion implements ImplicitlyCopyable {
 }
 
 // The conversion that `D(x)` selects.
-export function convertingTo(from: NumericDomain, to: NumericDomain, checked: boolean): NumericConversion {
+export function convertingTo(from: NumericDomain, to: NumericDomain): NumericConversion {
     const rule = conversionRule(from, to);
-    const policy = rule.same(convertIntegerModulo) ? (checked ? modeChecked : modeWrapping)
+    const policy = rule.same(convertIntegerModulo) ? modeWrapping
         : rule.same(convertPreserve) ? modeExact : modeIEEE;
     return new NumericConversion(from, to, policy);
 }

@@ -11,6 +11,7 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { Application, Specialization } from "../../signatures/headers/specialize.js";
 import type { Span } from "../../source/span.js";
 import { kindInterface } from "../../types/domains/domains.js";
+import type { ResultBindingId } from "../../types/rows/origins.js";
 import { ParameterList, readPassing, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { slotOf } from "./deliveries.js";
@@ -19,11 +20,11 @@ import { ClosedTypes, type Quotation, type Quotes } from "../../types/formation/
 import type { NodeId } from "../../syntax/nodes/node.js";
 
 // A private calculation has no inputs. A structural copy reads a single value of the type it returns.
-export function generatedHeader(headers: mut<Headers>, result: TypeId, copy: boolean): CallableHeader {
+export function generatedHeader(headers: mut<Headers>, result: TypeId, copy: ResultBindingId | null): CallableHeader {
     let types = headers.editTypes();
     let inputs = new ParameterList();
-    if (copy) inputs.append(result, readPassing);
-    const binding = types.ownedBinding();
+    if (copy !== null) inputs.append(result, readPassing);
+    const binding = copy ?? types.ownedBinding();
     const signature = types.callable(inputs, result, binding);
     return new CallableHeader(signature, null, result, null, null);
 }

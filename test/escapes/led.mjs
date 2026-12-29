@@ -7,7 +7,7 @@ ${fixture?.start ?? 'async function start(): Task<void> { try { await tick(); } 
 function* steps(): Sequence<int32> { try { yield 1; yield 2; } finally { throw new Error("close"); } }
 class Log { n: Atomic<int64>; constructor() { this.n = new Atomic<int64>(0); } }
 type Logs = Shared<Log>;
-class R { l: Logs; d: int64; constructor(l: Logs, d: int64) { this.l = copy(l); this.d = d; } look(): void { } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }
+class R { l: Logs; d: int64; constructor(l: Logs, d: int64) { this.l = l.clone(); this.d = d; } look(): void { } @drop end(this: mut<R>): void { this.l.value.n.store(this.l.value.n.load() * 10 + this.d); } }
 class Ticket { d: int32; constructor() { this.d = 1; } @finish end(this: owned<Ticket>): void { } }
 class Lent { r: borrow<R>; constructor(r: R) { this.r = r; } see(): int64 { return this.r.d; } }
 class Pair { a: R; b: R; constructor(l: Logs) { this.a = new R(l, 5); this.b = new R(l, 6); } }
@@ -122,7 +122,7 @@ function text(lead, { place, what, caller, owned }, fixture) {
     const list = `l: Logs, zero: int32${inputs === "" ? "" : `, ${inputs}`}`, values = `l, 2${given === "" ? "" : `, ${given}`}`;
     const main = body => `export ${kind}function run(): ${waits ? "Task<string>" : "string"} { const l = new Shared<Log>(new Log()); let code: int32 = 0; try { let other = new R(l, 9); let lent = new Lent(other); const own = (): void => { }; ${body} } catch { code += 90; } return \`\${l.value.n.load()} \${code}\`; }`;
     if (caller.hook) {
-        parts.push(`class Hook { l: Logs; constructor(l: Logs) { this.l = copy(l); } @drop close(this: mut<Hook>): void { const code = ${use("work(this.l, 2)")}; } }`);
+        parts.push(`class Hook { l: Logs; constructor(l: Logs) { this.l = l.clone(); } @drop close(this: mut<Hook>): void { const code = ${use("work(this.l, 2)")}; } }`);
         parts.push(`function work(${list}): ${result} { ${steps} }`, main("{ const h = new Hook(l); } code = 1;"));
     } else if (caller.arrow) {
         parts.push(main(`const zero: int32 = 2; const work = (): ${type} => { ${steps} }; const ticket = new Ticket(); code = ${use("work()")}; move(ticket).end();`));

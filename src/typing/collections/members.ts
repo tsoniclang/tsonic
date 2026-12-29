@@ -12,7 +12,7 @@ import { FieldHeader } from "../../signatures/types/publication.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindChar, kindInterface, kindNominal, kindRecord, kindVariable } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import { ownedPassing, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
+import { PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
@@ -214,8 +214,8 @@ export function valueSite(context: Context, rows: TypedRows, value: ValueBinding
 
 // The other names of the core are types, or are only meant for `new`.
 export function callableCore(value: CoreDeclaration): boolean {
-    return value.isComptimeOperation() || value.isPatternOperation() || value.isMoveOperation() || value.isCopyOperation()
-        || value.isScalar() || value.isCharacter() || value.isOverflowScope();
+    return value.isComptimeOperation() || value.isPatternOperation() || value.isMoveOperation()
+        || value.isScalar() || value.isCharacter();
 }
 
 // Whether the class behind `new` has as many type arguments as it needs.

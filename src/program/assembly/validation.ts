@@ -290,7 +290,7 @@ class ClosedConditions implements ConditionFacts, ClosedOperations {
             if (is<Start | Yield>(op) ? !this.form.yields : !this.form.waits) return false;
             const live = this.code.live(id);
             for (let i: uint32 = 0; i < live.count; i += 1) {
-                const row = this.code.livePlace(this.code.at(live, i));
+                if (this.code.livePlace(this.code.at(live, i)).place.position >= body.placeCount()) return false;
             }
         }
         if (is<Widen>(op)) return matchesConversion(this.program, this.code, id, op);

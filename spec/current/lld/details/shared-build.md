@@ -94,18 +94,6 @@ Mojo and JavaScript emission and layout work against this commit.
 Communicate an interface change to every writer once. S3–S7 connect
 the producers and remove the superseded rows as their consumers move.
 
-### Files that leave
-
-These files are still in the tree and have no place in the final design.
-The named cut deletes the file together with its row here and in
-[part 21](../21-command.md). A new file never gets a row in this table.
-No file of `src` is left in it.
-
-| File | What it holds | Cut |
-| --- | --- | --- |
-| `command/project/rules` | The reader of `<name>.rules.json` | S8 |
-| `test/cost/clock.rules.json` | A description in the old form | S8 |
-
 ### S1. Source admission and native facts
 
 * `source/facts`, `source/external`, `source/items`, `source/project`
@@ -365,7 +353,12 @@ S8 begins when S6 has taken out the library types. It adds no capability.
 * `lang:` declares exactly the 80 names of the
   [language](../../LANGUAGE.md). Delete the operations `checked` and `copy`
   with their typing, rows and diagnostics. Checked arithmetic that answers
-  or throws is a function of `common:checked`.
+  or throws is a function of `common:checked`. So no operation of the
+  program has the mode Checked. Delete `modeChecked`, `faultOverflow` and
+  each input that selected them, here and in the writers of the four
+  targets. Integer arithmetic then fails only for a zero divisor or a wrong
+  shift count, and integer conversion never. The compiler asks separately
+  whether a static value fits a type.
 * Delete each diagnostic that no rule of the specification raises.
 * The tests of the structure compare in both directions: the names of
   `lang:` with the language page, the diagnostics with the specification,

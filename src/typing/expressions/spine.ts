@@ -21,22 +21,19 @@ import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGro
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
 import { kindFloat64, kindInt32, kindNever, kindUInt32 } from "../../types/domains/domains.js";
-import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import { modeChecked } from "../../types/domains/operators.js";
 import type { TypedRows } from "../rows/body.js";
 import { Subscript } from "../collections/arrays.js";
 import { noteFunction } from "../closures/callables.js";
 import { ArrowSite } from "../closures/captures.js";
 import { coalesce, Fallback } from "../choices/coalesce.js";
-import { CheckedCall, Invocation, OperatorUse } from "../calls/calls.js";
+import { Invocation, OperatorUse } from "../calls/calls.js";
 import type { Context, Expectation } from "../context/context.js";
 import { canFail } from "../branches/errors.js";
 import { fail, go } from "../branches/exits.js";
 import { bound } from "../calls/effects.js";
 import { performed, written } from "../calls/externals.js";
-import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, StaticRead, type Meaning,
-    OpenCalculation, Projection, Required, type TypedExpression, UnaryCalculation } from "../rows/expressions.js";
+import { Awaiting, DirectCall, type ExpressionId, Faulty, StaticRead, Projection, Required, type TypedExpression } from "../rows/expressions.js";
 import { required } from "./computed.js";
 import { faulty, term } from "../places/findings.js";
 import { refine } from "../places/places.js";
@@ -194,7 +191,7 @@ class Spine {
         const operator = binaryOperator(task.data.operator);
         const declared = operatorOverloads(context, operator, type, null);
         if (declared !== null && (writtenNumber(context.bindings.syntax(), other) !== null || waitingArrow(context, other) !== null)) {
-            this.declared(new OperatorUse(request.node, request.checked, declared,
+            this.declared(new OperatorUse(request.node, declared,
                 task.rightFirst ? null : first, task.rightFirst ? first : null));
             return;
         }
@@ -217,8 +214,7 @@ class Spine {
     private declared(this: mut<Spine>, use: OperatorUse): void {
         if (use.left !== null) this.calls.stack.results.append(use.left);
         if (use.right !== null) this.calls.stack.results.append(use.right);
-        const prior = this.calls.stack.checks;
-        this.calls.stack.push(new Apply(use.invocation(), use.overloads, prior));
+        this.calls.stack.push(new Apply(use.invocation(), use.overloads));
     }
 
     private select(this: mut<Spine>, context: Context, task: Selector): void {
@@ -287,7 +283,7 @@ class Spine {
             if (is<ModuleConstant>(data) && owner !== null) {
                 const header = context.headers.typeAt(site);
                 this.calls.stack.push(new Require(site, rows.expressions.count(), null));
-                this.calls.stack.push(new Request(data.value.of(site), header, false, false));
+                this.calls.stack.push(new Request(data.value.of(site), header, false));
                 return;
             }
         }
@@ -314,9 +310,9 @@ class Spine {
         if (overloads !== null) {
             this.calls.stack.results.append(inputs.left);
             this.calls.stack.results.append(inputs.right);
-            const use = new OperatorUse(pair.request.node, pair.request.checked, overloads, inputs.left, inputs.right);
-            const apply = new Apply(use.invocation(), overloads, this.calls.stack.checks);
-            return apply.finish(context, rows, this.calls.stack.results, this.calls.stack.checks, reports);
+            const use = new OperatorUse(pair.request.node, overloads, inputs.left, inputs.right);
+            const apply = new Apply(use.invocation(), overloads);
+            return apply.finish(context, rows, this.calls.stack.results, reports);
         }
         const result = inputs.binary(context, rows, pair.request, pair.data, reports);
         const role = pair.data.operator;
@@ -330,11 +326,7 @@ class Spine {
 
     private finish(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Settle | Require | Prefix | Joined | Weave | Gathered | Alternatives | Apply | SelectField | Subscript,
         reports: mut<Reports>): ExpressionId {
-        if (is<Apply>(task)) {
-            const result = task.finish(context, rows, this.calls.stack.results, this.calls.stack.checks, reports);
-            if (is<CheckedCall>(task.target)) this.calls.stack.checks = task.priorChecks;
-            return result;
-        }
+        if (is<Apply>(task)) return task.finish(context, rows, this.calls.stack.results, reports);
         if (is<Settle>(task)) return this.calls.settle(context, rows, reports);
         if (is<Weave>(task)) {
             const parts = this.calls.stack.last(task.count);
@@ -451,12 +443,10 @@ class Spine {
                 const before = rows.expressions.count();
                 const result = this.finish(context, rows, task, reports);
                 this.reach(context, rows, before, result, reports);
-                const meaning = rows.expressions.at(result).meaning;
-                if (result.position >= before && checks(context.headers.types(), meaning)) this.calls.stack.checks += 1;
                 this.calls.stack.results.append(result);
             }
             if (reports.stopped()) {
-                this.records.stop(context, rows, this.calls.stack, reports);
+                this.records.stop(context, rows, reports);
                 return null;
             }
         }
@@ -465,17 +455,6 @@ class Spine {
         if (this.failing) rows.fail(result);
         return result;
     }
-}
-
-// Whether the operation fails if its result does not fit.
-function checks(types: Types, meaning: Meaning): boolean {
-    if (is<OpenCalculation>(meaning)) {
-        const set = types.numbers(meaning.operation.type);
-        return set !== null && meaning.operation.checked && meaning.operation.checkable(set);
-    }
-    if (is<Calculation>(meaning)) return meaning.operation.policy.same(modeChecked);
-    if (is<UnaryCalculation>(meaning)) return meaning.operation.policy.same(modeChecked);
-    return is<Conversion>(meaning) && meaning.operation.policy.same(modeChecked);
 }
 
 // The operands of an operator, and what a default stands for, were checked before, except for a written number.
@@ -510,7 +489,7 @@ export function sizes(context: mut<Context>, rows: mut<TypedRows>, target: NodeI
         const node = direct ? target : context.headers.input(target, i);
         if (!context.bindings.computedExtent(node) || context.headers.learned(node) !== null) continue;
         const first = rows.expressions.count();
-        const request = new Request(node, null, false, false);
+        const request = new Request(node, null, false);
         const id = checkExpression(context, rows, request, reports);
         if (id === null || rows.faulty()) return;
         const type = rows.expressions.at(id).type;
@@ -580,7 +559,7 @@ export function acknowledgedWrite(context: Context, node: NodeId): NodeId | null
     if (!bindings.named(callee)) return null;
     const name = bindings.value(callee);
     if (!is<CoreDeclaration>(name) || !name.isUnsafeOperation()) return null;
-    const body = written(bindings, new Invocation(site, site, call, false, null));
+    const body = written(bindings, new Invocation(site, site, call, null));
     if (body === null) return null;
     const data = syntax.production(body);
     return is<Assignment>(data) && is<Index>(syntax.production(ungroup(syntax, data.target.of(body)))) ? body : null;

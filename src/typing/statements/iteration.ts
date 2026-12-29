@@ -55,7 +55,7 @@ export class Visited implements ImplicitlyCopyable {
             return null;
         }
         const start = rows.expressions.count();
-        const id = checkExpression(context, rows, new Request(data.source.of(node), null, false,false), reports);
+        const id = checkExpression(context, rows, new Request(data.source.of(node), null, false), reports);
         if (id === null) return null;
         const value: TypedExpression = rows.expressions.at(id);
         if (is<Faulty>(value.meaning)) return null;
@@ -127,7 +127,7 @@ export function relayed(context: mut<Context>, rows: mut<TypedRows>, source: Nod
     const header = context.headers.at(context.declaration);
     if (modifier === null || !modifier.yields() || !is<CallableHeader>(header)) throw new Error("Expected a generator");
     const own = context.headers.types().resultType(header.signature);
-    const id = checkExpression(context, rows, new Request(source, modifier.waits() ? null : own, false,false), reports);
+    const id = checkExpression(context, rows, new Request(source, modifier.waits() ? null : own, false), reports);
     if (id === null) return null;
     const value: TypedExpression = rows.expressions.at(id);
     const types = context.headers.types();

@@ -170,7 +170,7 @@ NumericDomain   = Int8 | Int16 | Int32 | Int64 | Int128 | UInt8 | UInt16 | UInt3
 NumericOperator = Add | Subtract | Multiply | Divide | Remainder | Power
                 | BitAnd | BitOr | BitXor | ShiftLeft | ShiftRight | ShiftRightUnsigned
                 | Positive | Negate | Complement
-ArithmeticPolicy = Exact | Wrapping | Checked | IEEE
+ArithmeticPolicy = Exact | Wrapping | IEEE
 ConversionRule  = Preserve | IntegerModulo | RoundInteger | TruncateOrFault | RoundFloat
 Relation        = Equal | NotEqual | Less | LessEqual | Greater | GreaterEqual
 CompareSubject  = NumericDomain | Truth | Text | Identity | ExternalValue
@@ -199,13 +199,13 @@ The slot name can be absent. A present name can lack text for an input taken apa
 
 Positive, Negate and Complement are unary. The other NumericOperator alternatives are binary. The four ordering operators Less, LessEqual, Greater and GreaterEqual occur as Relation in Compare. Compare selects numeric order, truth equality, text equality, position order in equal texts, identity equality or [external value equality](../14-descriptions.md#5-three-categories-of-a-class). Truth, text, identity and ExternalValue admit only Equal and NotEqual. ExternalValue uses two values of one checked closed external type. Its comparison subject is `compareExternal`. The identity flag of a class retains its original meaning.
 
-Exact preserves the mathematical result at the selected width. Wrapping reduces to the low W bits of a W-bit integer. Checked faults on an unrepresentable result. Integer division truncates toward zero. A zero divisor faults for both division and remainder. The signed minimum divided by minus one wraps to the minimum or faults under Checked. Its remainder is zero in both cases. Integer power uses a uint32 exponent, giving one at zero. Complement and the three binary bit operations act on W bits. Shift counts are uint32 and fault at or above W. Checked left shift checks the product by the power of two. Right shift extends the sign of signed inputs. ShiftRightUnsigned supplies zeros and retains the input width and type. On an unsigned input the selected row uses ShiftRight.
+Exact preserves the mathematical result at the selected width. Wrapping reduces to the low W bits of a W-bit integer. Integer division truncates toward zero. A zero divisor faults for both division and remainder. The signed minimum divided by minus one wraps to the minimum. Its remainder is zero. Integer power uses a uint32 exponent, giving one at zero. Complement and the three binary bit operations act on W bits. Shift counts are uint32 and fault at or above W. Right shift extends the sign of signed inputs. ShiftRightUnsigned supplies zeros and retains the input width and type. On an unsigned input the selected row uses ShiftRight.
 
 IEEE uses the named floating format with nearest rounding, ties to even. Preserve subnormals, signed zero, infinities and NaN. NaN payloads are unobservable. Text comparison by Unicode scalar order is a separate built-in operation.
 
 Floating remainder uses a truncated quotient and the sign of the dividend. A zero divisor or infinite dividend gives NaN for remainder. A finite dividend modulo infinity yields the dividend. Ordered comparisons on NaN are false, equality is false and inequality true.
 
-Preserve is an exact conversion within a domain. IntegerModulo converts between integer domains using Wrapping or Checked. RoundInteger rounds the exact integer once to the target float. TruncateOrFault converts a finite float toward zero and faults for a nonfinite input or a truncated value outside the integer range. RoundFloat rounds to the destination floating format. The three conversions involving a changed floating domain use IEEE.
+Preserve is an exact conversion within a domain. IntegerModulo converts between integer domains using Wrapping. RoundInteger rounds the exact integer once to the target float. TruncateOrFault converts a finite float toward zero and faults for a nonfinite input or a truncated value outside the integer range. RoundFloat rounds to the destination floating format. The three conversions involving a changed floating domain use IEEE.
 
 ### Well-formedness
 
@@ -324,7 +324,6 @@ At the first failing check create an owned Error with the exact message below. T
 | Integer division or remainder by zero | `Division by zero` |
 | Float cannot convert to integer | `The value does not fit the type` |
 | Shift count at least the width | `The shift count is out of range` |
-| Checked integer arithmetic or integer conversion | `The result does not fit the type` |
 [Library results](../details/library-results.md) belong to the selected
 packages. The instruction set supplies their ordinary failure routes.
 
@@ -352,7 +351,7 @@ packages. The instruction set supplies their ordinary failure routes.
 | `Pin` | `result: SlotId, place: PlaceId` | Read the path dependencies of place. Put a Read temporary of the type of place in result. It holds stability until Unpin or departure from its scope, which relinquishes the hold without ending its referent. No native pin is implied. | next |
 | `Unpin` | `pin: SlotId` | Take pin and end that hold. | next |
 | `Arithmetic` | `result: SlotId, operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy, left: Operand, right: Operand, fails: boolean` | Read left, read right, check operator in domain and policy if fails, give computed value. | next or failed at check |
-| `Unary` | `result: SlotId, operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy, operand: Operand, fails: boolean` | Read operand, check operator in domain and policy if fails, give value. | next or failed at check |
+| `Unary` | `result: SlotId, operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy, operand: Operand` | Read operand, give value. | next |
 | `Compare` | `result: SlotId, relation: Relation, subject: CompareSubject, left: Operand, right: Operand` | Read left then right at the given subject. Give comparison. Identity comparison reads identities. | next |
 | `Not` | `result: SlotId, operand: Operand` | Read operand, give its negation. | next |
 | `Convert` | `result: SlotId, from: NumericDomain, to: NumericDomain, rule: ConversionRule, policy: ArithmeticPolicy, operand: Operand, fails: boolean` | Read operand, check rule and policy if fails, give converted value. | next or failed at check |

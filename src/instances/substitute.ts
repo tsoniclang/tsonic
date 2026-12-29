@@ -84,7 +84,7 @@ function operation(fields: SharedFields, map: Relocation, written: Operation, ro
     }
     if (is<Unary>(op)) {
         const unary = new NumericOperation(op.operator, op.domain, op.policy);
-        return new Unary(op.result, unary, map.operand(op.operand), map.fails(position, op.fails));
+        return new Unary(op.result, unary, map.operand(op.operand));
     }
     if (is<Compare>(op)) return new Compare(op.result, op.relation, op.subject, map.operand(op.left), map.operand(op.right));
     if (is<Not>(op)) return new Not(op.result, map.operand(op.operand));

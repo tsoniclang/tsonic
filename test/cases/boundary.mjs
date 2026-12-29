@@ -2,6 +2,9 @@
 export const boundary = {
     instance: "app", module: "boundary", logical: "boundary.ts", path: "src/boundary.ts",
     text: `import { attr, native } from "lang:attributes";
+import { finish } from "lang:classes";
+import { Copy } from "lang:capabilities";
+import { Sequence } from "lang:sequences";
 export class Tx {
     id: int32;
     constructor(n: int32) { this.id = n; }

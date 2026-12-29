@@ -36,7 +36,7 @@ import { ArrowValue, Building, DirectCall, FunctionReference, Required, Resource
 import { Settling, Store, type TypedStatement } from "../../typing/rows/statements.js";
 import { declaredOwner, Selected } from "../../typing/rows/targets.js";
 import { Conversion } from "../../instances/template.js";
-import { constructedType, generatedHeader, selectedKey, signature } from "../projection/applications.js";
+import { constructedType, selectedKey, signature } from "../projection/applications.js";
 import { publishExternal } from "../types/declarations.js";
 import { Deliveries, implementations } from "../projection/deliveries.js";
 import { Externals } from "../rows/externals.js";
@@ -222,7 +222,6 @@ export class Demand {
         return this.followed.keys.intern(key);
     }
 
-    // Fragments share the numbering of their group without becoming callable.
     fragment(this: mut<Demand>, id: DeclarationId, result: TypeId): InstanceId {
         const key = new InstanceKey(id, null, noArguments, null);
         const site = this.span(this.bindings.nameNode(id));
@@ -279,8 +278,10 @@ export class Demand {
             const fragment = this.results.lookup(i, 0);
             const result = fragment === null ? key.made() ? key.owner : null : new Id<TypeRow>(fragment);
             if (result !== null) {
-                this.signatures.append(generatedHeader(headers, result, key.made()));
-                this.promises.fragment();
+                const place = this.requested(i);
+                const generated = key.made() ? this.promises.copy(this.bindings, headers, result, place, reports) : this.promises.fragment(headers, result);
+                if (generated === null) return false;
+                this.signatures.append(generated);
                 continue;
             }
             const site = this.span(this.bindings.nameNode(key.declaration()));

@@ -54,7 +54,7 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
         reports.report(Finding.plain(issueUNSAFE02, site, null));
         return null;
     }
-    const inner = new Invocation(whole.node, call, data, whole.checked, whole.expected);
+    const inner = new Invocation(whole.node, call, data, whole.expected);
     if (is<Construct>(data)) return inner;
     const name = ungroup(syntax, data.callee.of(call));
     if (context.bindings.named(name)) {

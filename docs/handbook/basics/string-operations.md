@@ -110,6 +110,8 @@ Each number type has a `parse` function. It reads the whole string in decimal. A
 This program trims each line before reading it. A blank line is harmless. A bad quantity stops the report with the number of its line.
 
 ```ts {file="orders.ts" call='[total(" 2\n\n5"), total("2\n0x10")]' gives='["7 items", "Check line 2"]'}
+import { add } from "common:checked";
+
 function quantity(line: string): uint32 | null {
     return uint32.parse(line);
 }
@@ -132,7 +134,7 @@ export function total(input: string): string {
         if (count === null) {
             return problem(number);
         }
-        sum = checked(sum + count);
+        sum = add(sum, count);
     }
 
     return `${sum} items`;

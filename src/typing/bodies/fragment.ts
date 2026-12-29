@@ -81,7 +81,7 @@ function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, repo
         const parts = record(context, rows, new Given(pattern, source, annotation, expected), reports);
         return parts === null || rows.faulty() || reports.stopped() || reports.findingCount() !== before ? null : divided(move(rows), pattern, parts);
     }
-    const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
+    const id = checkExpression(context, rows, new Request(source, expected, false), reports);
     if (id === null || rows.faulty()) return null;
     const path = context.selection;
     const selected = path === null ? id : selectPath(context, rows, path, id, reports);
@@ -153,7 +153,7 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     let rows = new TypedRows();
     let before = new IdList<TypedStatement>();
     if (!around(context, rows, source, before, reports)) return null;
-    const request = new Request(source, expected, false, false);
+    const request = new Request(source, expected, false);
     const id = checkExpression(context, rows, request, reports);
     if (id === null || rows.faulty()) return null;
     const type = expected ?? rows.expressions.at(id).type;

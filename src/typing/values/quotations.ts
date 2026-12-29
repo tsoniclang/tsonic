@@ -14,7 +14,7 @@ import { binaryCoalesce, binaryStrictEqual, binaryStrictNotEqual } from "../../s
 import { type NumericOperator, opAdd, opDivide, opMultiply, opNegate, opRemainder, opSubtract } from "../../syntax/tokens/operators.js";
 import { kindAbsence } from "../../types/domains/domains.js";
 import { OpenNumber, type OpenOperation } from "../../types/builtins/open-numbers.js";
-import { compareTruth, compareText, modeChecked, type NumericOperation, Relation, relationEqual, relationGreater, relationGreaterEqual,
+import { compareTruth, compareText, Relation, relationEqual, relationGreater, relationGreaterEqual,
     relationLess, relationLessEqual } from "../../types/domains/operators.js";
 import { Named, type QuotationId, type Quotations, ReadField, ReadInput, type Term, Written } from "../../types/formation/quotations.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -94,13 +94,8 @@ function operatorName(operator: NumericOperator): string | null {
     return operator.same(opNegate) ? "negate" : null;
 }
 
-function calculationName(operation: NumericOperation): string | null {
-    return operation.policy.same(modeChecked) ? null : operatorName(operation.operator);
-}
-
 function openName(operation: OpenOperation): string | null {
     const form = operation.form;
-    if (operation.checked) return null;
     if (is<Relation>(form)) return relationName(form);
     return is<NumericDomain>(form) ? "convert" : operatorName(form);
 }
@@ -207,7 +202,7 @@ class Walk {
             return null;
         }
         if (is<Transfer>(form)) {
-            // The value of a place, and not `copy(…)` or `move(…)`.
+            // The value of a place, and not `value.clone()` or `move(…)`.
             if (form.moving || !this.rows.expressions.at(form.operand).node.same(row.node)) return otherForm;
             appendRow<Task>(this.tasks, new Visit(form.operand, task.type));
             return null;
@@ -218,12 +213,12 @@ class Walk {
         if (is<Choice>(form)) return this.choice(context, form, row);
         if (is<ShortCircuit>(form)) return this.operation(form.decisive ? "or" : "and", row.type, form.left, form.right);
         if (is<Comparison>(form)) return this.operation(comparisonName(form), row.type, form.left, form.right);
-        if (is<Calculation>(form)) return this.operation(calculationName(form.operation), row.type, form.left, form.right);
-        if (is<UnaryCalculation>(form)) return this.operation(calculationName(form.operation), row.type, form.operand, null);
+        if (is<Calculation>(form)) return this.operation(operatorName(form.operation.operator), row.type, form.left, form.right);
+        if (is<UnaryCalculation>(form)) return this.operation(operatorName(form.operation.operator), row.type, form.operand, null);
         if (is<OpenCalculation>(form)) return this.operation(openName(form.operation), row.type, form.left, form.right);
         const data = context.bindings.syntax().production(row.node);
         if (is<Conversion>(form)) {
-            const plain = is<Call>(data) && !form.operation.policy.same(modeChecked);
+            const plain = is<Call>(data);
             return this.operation(plain ? "convert" : null, row.type, form.operand, null);
         }
         if (is<Joining>(form)) {
