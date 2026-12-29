@@ -1,4 +1,4 @@
-import { roleTaskSuspend } from "../../../source/facts.js";
+import { roleTaskBackground, roleTaskSuspend } from "../../../source/facts.js";
 import { frameBody, ReadyTasks, retainedCalls } from "./ready.js";
 import { Jobs } from "./jobs.js";
 import {
@@ -534,7 +534,11 @@ export class Discovery {
             this.signature(context, external.signature, use);
             this.application(context, external.application, use);
             // An external can also be reached as a function value, without a direct call.
-            if (this.install === null && roleTaskSuspend.same(external.rules.effects.runtime)) {
+            const runtime = external.rules.effects.runtime;
+            if (roleTaskBackground.same(runtime)) {
+                this.rootFrame(context, use);
+            }
+            if (this.install === null && roleTaskSuspend.same(runtime)) {
                 const install = this.registration(context, use, context.program.driverRoots.install, "install");
                 this.install = install;
             }

@@ -1,3 +1,4 @@
+import { roleTaskBackground } from "../../../source/facts.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
@@ -17,7 +18,7 @@ import {
 import { type Use, usePut, useTake, type Verified } from "../../../core/bodies/verified.js";
 import { suspends } from "../../../core/bodies/walk.js";
 import { Widen } from "../../../core/operations/build.js";
-import { bodyOfTarget, Call } from "../../../core/operations/call.js";
+import { bodyOfTarget, Call, externalOfTarget } from "../../../core/operations/call.js";
 import { Await, Background, Leave, ReturnExit } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Move, Write } from "../../../core/operations/transfer.js";
@@ -121,7 +122,7 @@ function takers(code: Verified): Uint32Vector {
 
 // A named destination is storage even if a later await is its only use.
 // Follow anonymous transfers to see who takes responsibility for the task.
-function retained(code: Verified, takes: Uint32Vector, result: SlotId): boolean {
+function retained(program: Program, code: Verified, takes: Uint32Vector, result: SlotId): boolean {
     let slot = result;
     for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
         const target = code.body.slot(slot);
@@ -138,6 +139,10 @@ function retained(code: Verified, takes: Uint32Vector, result: SlotId): boolean 
         const op = code.body.row(new Id<OperationRow>(next - 1)).operation;
         if (is<Await | Background>(op) || (is<Leave>(op) && is<ReturnExit>(op.exit))) {
             return false;
+        }
+        if (is<Call>(op)) {
+            const target = externalOfTarget(op.target);
+            return target === null || !roleTaskBackground.same(program.external(target).rules.effects.runtime);
         }
         if (!is<Move | Write | Widen>(op)) {
             return true;
@@ -172,7 +177,7 @@ export function retainedCalls(program: Program, code: Verified): Uint32Vector | 
         if (takes === null) {
             takes = takers(code);
         }
-        if (retained(code, takes, result)) {
+        if (retained(program, code, takes, result)) {
             if (marks === null) {
                 marks = zeros(code.body.operationCount());
             }

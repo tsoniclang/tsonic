@@ -782,6 +782,33 @@ test("a synchronous owner selects a frame at a possibly pending call even withou
     assert.equal(selectedFrame(unused, null), "unused");
 });
 
+test("a background call hands off once and a reached handoff value selects the same frame", () => {
+    const prefix = `
+        import { attr, native } from "lang:attributes";
+        attr(native({runtime:"task.background",thread:"program",executor:"caller",
+            requires:"nothing", reenters:false, fails:true}), {task:native({keeps:true})});
+        declare function hand(task:owned<Task<void>>): () => void;
+    `;
+    const direct =
+        prefix +
+        `export function run(first: () => Task<void>): void {
+        const stop = hand(first()); stop();
+    }`;
+    const saved =
+        prefix +
+        `export function run(first: () => Task<void>): void {
+        const task = first(); const stop = hand(move(task)); stop();
+    }`;
+    const value = prefix + `export function run(): void { const transfer = hand; }`;
+    for (const source of [direct, saved, value]) {
+        assert.equal(selectedFrame(source, null), "Missing driver frame");
+        assert.equal(selectedFrame(source, frameSource), "accept");
+    }
+    assert.equal(api.retainedCalls(frameProgram(direct).program, 0), "---");
+    assert.equal(api.retainedCalls(frameProgram(saved).program, 0), "R--");
+    assert.equal(selectedFrame(prefix + "export function run(): void {}", null), "unused");
+});
+
 test("the distributed frame body checks against the owner loop surface and returns two closed rights", () => {
     assert.equal(selectedFrame("export async function run(): Task<void> {}", "package"), "frame");
 });
