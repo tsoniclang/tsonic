@@ -65,8 +65,12 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
  * the retained value into each checked key in label order. Only a miss
  * continues to a later key. Each key owns its decision. Empty final keys
  * mean default. For labels sharing a default, miss references that same
- * arm body. Attach the body once. Required tests
- * survive an exhaustive last label. A conditional chain stays a Branch.
+ * arm body. Save the subject in a loan temporary at subject.take. Its
+ * last use is the last reached key, so it need not pin the subject in
+ * the body. Join the answers of grouped keys before entering their one
+ * body. The final clause is exhaustive by typing. Keep its tests in
+ * order and enter its body without an additional fallthrough path.
+ * A conditional chain stays a Branch.
  * Keep initializer, test position, step and destinations on each loop.
  * A protected region includes its handler binding, finalizer and after point.
  * Record Protect at Enter of that region, before any child runs. Its
