@@ -42,7 +42,7 @@ import {
     kindUInt32,
     kindAsyncSequence,
 } from "../../types/domains/domains.js";
-import { mutablePassing, ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
+import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { DirectCall, type ExpressionId } from "../../typing/rows/expressions.js";
 import { CursorCalls, type Bound, type Iteration, type Relaying } from "../../typing/rows/statements.js";
@@ -67,7 +67,14 @@ export class Walk implements ImplicitlyCopyable {
     readonly waiting: Pause | null;
     readonly exhausted: Point;
 
-    private constructor(origin: Origin, frame: mut<Frame>, scope: ScopeId, source: SlotId, cursor: SlotId | null) {
+    private constructor(
+        origin: Origin,
+        frame: mut<Frame>,
+        scope: ScopeId,
+        source: SlotId,
+        cursor: SlotId | null,
+        acquired: Child,
+    ) {
         this.origin = origin;
         this.scope = scope;
         this.source = source;
@@ -75,8 +82,7 @@ export class Walk implements ImplicitlyCopyable {
         this.loop = frame.newLoop();
         const parent = frame.scope();
         this.round = frame.builder.scope(parent);
-        const take = frame.builder.point(new Acquire());
-        this.acquired = frame.occurrences.child(take);
+        this.acquired = acquired;
         this.request = frame.builder.point(new RequestPhase());
         const waits = frame.targets.kind(frame.builder.rows.slots.at(source).type).same(kindAsyncSequence);
         this.waiting = waits ? pause(frame.builder) : null;
@@ -124,11 +130,25 @@ export class Walk implements ImplicitlyCopyable {
             return null;
         }
         // All exits must end the cursor before the storage of a temporary source.
+        let cursor: SlotId | null = null;
+        let take: Point;
         if (is<CursorCalls>(bound)) {
             frame.beginExpression();
+            const storage = frame.scope();
+            const iterator = rows.expressions.at(bound.iterate);
+            cursor = frame.builder.kept(iterator.type, ownedPassing, storage);
+            frame.beginExpression();
+            const initial = called(frame, rows, kept, bound.iterate);
+            take = frame.builder.point(new Acquire());
+            const destination = frame.builder.place(cursor);
+            const site = new Origin(iterator.node, roleWritten);
+            frame.emitAt(site, new Write(destination, initial, null), take);
+            frame.endExpression(site);
+        } else {
+            take = frame.builder.point(new Acquire());
         }
-        const cursor = is<CursorCalls>(bound) ? called(frame, rows, kept, bound.iterate) : null;
-        const walk = new Walk(new Origin(node, roleWritten), frame, scope, kept, cursor);
+        const acquired = frame.occurrences.child(take);
+        const walk = new Walk(new Origin(node, roleWritten), frame, scope, kept, cursor, acquired);
         const enclosing = frame.scope();
         frame.begin(enclosing, walk.loop);
         frame.begin(walk.round, walk.loop);
@@ -155,15 +175,15 @@ export class Walk implements ImplicitlyCopyable {
         if (cursor === null) {
             throw new Error("Missing cursor");
         }
-        const advance = rows.expressions.at(bound.next);
-        const site = new Origin(advance.node, roleWritten);
-        frame.occurrences.expression(frame.builder, site, advance.type);
-        const type = frame.builder.rows.slots.at(cursor).type;
-        frame.occurrences.expression(frame.builder, site, type);
-        const receiver = new Read(frame.builder.binding(cursor));
-        frame.occurrences.endExpression(frame.builder, receiver, mutablePassing, null);
-        const next = called(frame, rows, cursor, bound.next);
         const row = rows.expressions.at(bound.next);
+        const site = new Origin(row.node, roleWritten);
+        frame.occurrences.expression(frame.builder, site, row.type);
+        const scope = frame.scope();
+        const next = frame.builder.loan(row.type, bound.lent ? readPassing : ownedPassing, scope);
+        frame.beginExpression();
+        const delivered = called(frame, rows, cursor, bound.next);
+        install(frame, site, next, delivered);
+        frame.endExpression(site);
         const result = through(frame, next);
         const logical = frame.targets.primitive(kindBoolean);
         const empty = frame.temporary(logical);
@@ -233,7 +253,8 @@ export class Walk implements ImplicitlyCopyable {
     }
 }
 
-// The result lives in the surrounding scope. The call owns the short loan of its receiver.
+// The caller installs the result before ending the receiver loan. The iterable
+// already has an expression. Each advance reads the retained cursor itself.
 function called(frame: mut<Frame>, rows: TypedRows, receiver: SlotId, id: ExpressionId): SlotId {
     const row = rows.expressions.at(id);
     const call = row.meaning;
@@ -245,19 +266,23 @@ function called(frame: mut<Frame>, rows: TypedRows, receiver: SlotId, id: Expres
         throw new Error("Missing cursor receiver");
     }
     const access = frame.targets.resultAccess(call.target);
-    const scope = frame.scope();
-    const result = mode.read()
-        ? frame.builder.kept(row.type, access, scope)
-        : frame.builder.loan(row.type, access, scope);
-    frame.beginExpression();
+    if (mode.mutable()) {
+        const type = frame.builder.rows.slots.at(receiver).type;
+        frame.occurrences.expression(frame.builder, new Origin(row.node, roleWritten), type);
+    }
     const place = through(frame, receiver);
     const input = read(frame, row.node, place, mode);
+    if (mode.mutable()) {
+        const root = new Read(frame.builder.binding(receiver));
+        frame.occurrences.endExpression(frame.builder, root, mode, null);
+    }
     const argument = frame.builder.rows.taken.add(input);
     const run = frame.builder.rows.pool.single(argument);
     const answer = directed(frame, row, call, run);
-    const origin = new Origin(row.node, roleWritten);
-    install(frame, origin, result, answer.result);
-    frame.endExpression(origin);
+    const result = answer.result;
+    if (result === null) {
+        throw new Error("Missing cursor method result");
+    }
     const kind = answer.expression(frame, 1, true);
     frame.occurrences.endExpression(frame.builder, move(kind), access, null);
     return result;
