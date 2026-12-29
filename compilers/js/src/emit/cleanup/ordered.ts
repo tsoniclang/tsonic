@@ -1,7 +1,6 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
-import { Declare } from "@core/bodies/statements";
-import type { ScopeRef, StatementRef } from "@core/bodies/structure";
-import { type Departure, EntryKey, type Use } from "@program/targets/control/events";
+import { type ScopeRef, Enter, Point } from "@core/bodies/structure";
+import { type Departure, EntryKey } from "@program/targets/control/events";
 import { samePoint, silentChain, silentTransfer } from "../frame/events.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
@@ -78,23 +77,23 @@ export function nativeLimits(cleanup: Cleanup): Uint32Vector {
     return move(limits);
 }
 
-export function openEnd(frame: mut<Frame>, source: Source, scope: ScopeRef, child: StatementRef): void {
-    const limit = frame.limits.at(scope.position);
-    if (limit === 0 || limit === 0xffff_ffff) {
-        return;
-    }
+export function openEnd(frame: mut<Frame>, source: Source, scope: ScopeRef, at: Enter | Point): void {
     const region = rowAt(source.cleanup.regions, scope.position);
     if (region === null || !is<Ordered>(region.form)) {
         return;
     }
-    const end = rowAt(region.form.ends, limit - 1);
-    const point = end.activeFrom;
-    if (point === null || end.condition !== null || rowCount(end.before) !== 0 || !nativeEnd(source, end.work)) {
-        return;
-    }
-    const statement = source.body.statement(child);
-    if (is<Declare<Use>>(statement.kind) && samePoint(point, statement.kind.complete)) {
-        frame.limits.replace(scope.position, limit - 1);
+    let limit = frame.limits.at(scope.position);
+    while (limit !== 0 && limit !== 0xffff_ffff) {
+        const end = rowAt(region.form.ends, limit - 1);
+        const point = end.activeFrom;
+        if (point === null || end.condition !== null || rowCount(end.before) !== 0 || !nativeEnd(source, end.work)) {
+            return;
+        }
+        if (is<Enter>(point) ? !is<Enter>(at) : !is<Point>(at) || !samePoint(point, at)) {
+            return;
+        }
+        limit -= 1;
+        frame.limits.replace(scope.position, limit);
         frame.enter();
     }
 }

@@ -1,3 +1,5 @@
+import { ClassType, RecordType } from "@types/rows/type-rows";
+import { kindList, kindArray, kindError } from "@types/domains/domains";
 import { Host } from "@program/targets/control/bodies";
 import { rowAt } from "@platform/list";
 import { Id } from "@base/identity/id";
@@ -13,6 +15,25 @@ import type { Binding, SelectedBody } from "@program/targets/control/bodies";
 export function takesPlace(program: Program, signature: CallSignature, position: uint32): boolean {
     const input = program.input(program.at(signature.inputs, position));
     return replaceable(program.types, input.type, input.content.local());
+}
+
+// The native provider changes the object itself. A union, including an
+// optional object, may change which value occupies the caller's location.
+export function nativePlace(program: Program, signature: CallSignature, position: uint32): boolean {
+    const input = program.input(program.at(signature.inputs, position));
+    if (input.content.mutable()) {
+        const row = program.types.at(input.type);
+        const kind = program.types.kind(input.type);
+        if (
+            is<ClassType | RecordType>(row.shape) ||
+            kind.same(kindError) ||
+            kind.same(kindList) ||
+            kind.same(kindArray)
+        ) {
+            return false;
+        }
+    }
+    return takesPlace(program, signature, position);
 }
 
 export function returnsPlace(program: Program, signature: CallSignature): boolean {

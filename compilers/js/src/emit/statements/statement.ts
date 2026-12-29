@@ -1,3 +1,4 @@
+import { activate } from "../cleanup/ends.js";
 import { AsyncSequence, Task } from "@program/targets/control/bodies";
 import { copied } from "../adapters/helper.js";
 import { Path } from "@program/targets/control/events";
@@ -24,7 +25,7 @@ import {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import { type BindingRef, type StatementRef, Leave, Observe } from "@core/bodies/structure";
+import { type BindingRef, type StatementRef, Enter, Leave, Observe } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import {
     type Outcome,
@@ -116,12 +117,17 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
 }
 
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
+    activate(frame, source, node.scope);
+    openEnd(frame, source, node.scope, new Enter());
     complete(frame, source, node.enter);
     for (let i: uint32 = 0; i < rowCount(node.children); i += 1) {
         const child = rowAt(node.children, i);
         writeStatement(frame, source, child);
         if (i + 1 < rowCount(node.children) && source.body.statement(rowAt(node.children, i + 1)).reachable) {
-            openEnd(frame, source, node.scope, child);
+            const statement = source.body.statement(child);
+            if (statement.reachable && is<Declare<Use>>(statement.kind)) {
+                openEnd(frame, source, node.scope, statement.kind.complete);
+            }
         }
     }
     const end = eventAt(source.body, node.fallthrough);

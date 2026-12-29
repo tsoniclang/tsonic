@@ -1,3 +1,4 @@
+import type { ScopeRef } from "@core/bodies/structure";
 import type { Fault } from "@types/domains/operators";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -34,6 +35,20 @@ export function initialize(frame: mut<Frame>, source: Source): void {
             const value = frame.link.tree.addExpression(new TruthLiteral(initial.value));
             frame.statement(new Variable(id, value));
         }
+    }
+}
+
+export function activate(frame: mut<Frame>, source: Source, scope: ScopeRef): void {
+    const region = rowAt(source.cleanup.regions, scope.position);
+    if (region === null) {
+        return;
+    }
+    for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
+        const initial = rowAt(region.initial, i);
+        const target = flag(frame, initial.guard);
+        const value = frame.link.tree.addExpression(new TruthLiteral(initial.value));
+        const write = frame.link.tree.addExpression(new Assign(target, value));
+        frame.effect(write);
     }
 }
 

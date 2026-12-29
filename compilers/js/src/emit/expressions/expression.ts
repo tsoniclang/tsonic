@@ -1,11 +1,11 @@
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
-import { directArgument } from "../../layout/loans/forms.js";
+import { directArgument, nativePlace } from "../../layout/loans/forms.js";
 import { Deref, Impossible, Lend } from "@program/targets/control/events";
 import { declare } from "../frame/bindings.js";
 import { MachineTarget, Storage, ListAction, listInsert } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
-import type { InstanceKey, ClosureKey } from "@core/storage/key";
+import type { InstanceKey, ClosureKey, ExternalKey } from "@core/storage/key";
 import { kindTask, kindVoid } from "@types/domains/domains";
 import { TruthLiteral, keywordEmpty } from "../../tree/literal.js";
 import { SelectOnly } from "@program/targets/control/events";
@@ -977,6 +977,8 @@ function callInput(frame: mut<Frame>, source: Source, invocation: Invocation, us
     let pass = true;
     if (use.mode.mutable() && is<Id<InstanceKey>>(target) && is<Host>(invocation.domain)) {
         pass = !directArgument(source.layout.shapes, source.layout.selection, target, index);
+    } else if (is<Id<ExternalKey>>(target)) {
+        pass = nativePlace(source.program, source.program.external(target).signature, index);
     }
     const input = operand(frame, source, use, pass);
     const type = is<CallSignature>(signature)
