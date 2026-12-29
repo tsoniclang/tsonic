@@ -37,7 +37,7 @@ import { deliverSlot, read } from "../places/transfers.js";
 import { operand } from "../values/values.js";
 
 function destination(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, cell: boolean): PlaceId | null {
-    const computed = destinationRoot(frame, rows, id);
+    const computed = destinationRoot(frame, rows, id, mutablePassing);
     if (computed === null) {
         return null;
     }
