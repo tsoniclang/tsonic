@@ -3,6 +3,10 @@
     "rule": "integer and floating operators select one numeric domain and a separate result, never an implicit promotion",
     "cases": [
       {
+        "name": "wide-signed-and-unsigned", "library": true, "accepted": ["run"],
+        "calls": [{ "call": "run", "with": [true], "gives": true }, { "call": "run", "with": [false], "gives": false }]
+      },
+      {
         "name": "integer-floating-operators-select-one-1", "library": true, "accepted": ["pair", "main"],
         "calls": [{ "call": "pair", "with": [127], "gives": -127 }]
       },

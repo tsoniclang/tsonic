@@ -150,6 +150,12 @@ const approved = [
         "Claude and Ada, 29 December 2026, A-2870. Preserved native causes and delivery.",
     ],
     [
+        "platform/mojo/src/native/fs.mojo",
+        21,
+        "5ef57cdf2add3a7a715a57c5ef33ca01642e77a56ac63143619e0ec1800828ad",
+        "Claude and Ada, 29 December 2026, Milo part-265, replies 543 and 544, A-2935. Synchronous file operations on a worker.",
+    ],
+    [
         "platform/mojo/src/native/hash.mojo",
         34,
         "25e03c300f0f80c707d1e57db067fcd2a2b111cad13d05aabfa75063d5b1f28d",

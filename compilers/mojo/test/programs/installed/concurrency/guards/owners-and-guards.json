@@ -8,6 +8,7 @@
           "boundary": true,
           "turn": true,
           "source": [
+            "import { Mutex } from \"common:mutex\";",
             "import { later } from \"./turn\";",
             "import { record as note, notes } from \"./boundary\";",
             "async function work(): Task<void> { try { await later(); } finally { note(2); throw new Error(\"closed\"); } }",
