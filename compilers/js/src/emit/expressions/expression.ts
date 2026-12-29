@@ -1,7 +1,7 @@
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
 import { directArgument } from "../../layout/loans/forms.js";
-import { Impossible, Lend } from "@program/targets/control/events";
+import { Deref, Impossible, Lend } from "@program/targets/control/events";
 import { declare } from "../frame/bindings.js";
 import { MachineTarget, ListAction, listInsert } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
@@ -51,7 +51,7 @@ import {
     type Invocation,
     Submissions,
 } from "@program/targets/control/bodies";
-import { Address, content, fieldRow, Stored } from "../values/place.js";
+import { Address, content, fieldAddress, Stored } from "../values/place.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
@@ -151,7 +151,17 @@ export function writeProjection(frame: mut<Frame>, source: Source, id: Expressio
     const part: borrow<Field | SharedField | ArmValue | Element<Use> | ThroughLoan> = node.part;
     let value = load(frame, base);
     if (is<Field>(part)) {
-        value = member(frame.link.tree, value, fieldRow(source, type, part.position).name);
+        const address = fieldAddress(frame, source, type, part.position, value);
+        value = content(frame.link.tree, address);
+        const place: borrow<Location | null> = source.body.expression(id).place;
+        if (
+            address.companion !== null &&
+            place !== null &&
+            rowCount(place.path) !== 0 &&
+            is<Deref>(rowAt(place.path, rowCount(place.path) - 1))
+        ) {
+            return new Stored(value, address.companion);
+        }
     } else if (is<SharedField>(part)) {
         if (source.layout.shapes.tagged(type)) {
             value = member(frame.link.tree, value, "value");

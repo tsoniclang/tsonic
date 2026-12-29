@@ -7,7 +7,7 @@ import type { Block } from "../../tree/block.js";
 import { If, Finalized, Protect } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { applyChanges, sampled, writeEnd } from "./ends.js";
+import { applyChanges, nativeEnd, sampled, writeEnd } from "./ends.js";
 import { protectedWork } from "./entries.js";
 
 function arm(frame: mut<Frame>, source: Source, entry: Entry, step: StepRef | null, install: Block | null): Block {
@@ -54,6 +54,9 @@ export function writeGeneral(
                 const item = frame.link.tree.identity(installation, i);
                 frame.include(item);
             }
+        } else if (!nativeEnd(source, work)) {
+            next = step.success;
+            continue;
         } else if (failure === null) {
             writeEnd(frame, source, work, step.site);
         } else {

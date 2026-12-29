@@ -90,6 +90,10 @@ export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
     }
 }
 
+export function nativeEnd(source: Source, work: End): boolean {
+    return !is<EndValue>(work) || work.hook !== null || source.layout.releasing.has(work.type);
+}
+
 export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: SourceSite): void {
     const mark = frame.link.tree.current;
     frame.link.from(source.program, site);

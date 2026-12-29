@@ -75,6 +75,22 @@ export function fieldRow(source: Source, type: TypeId, position: uint32): Field 
 }
 
 // Whether a field has a second one for the key of its loan.
+export function fieldAddress(
+    frame: mut<Frame>,
+    source: Source,
+    type: TypeId,
+    position: uint32,
+    object: ExpressionId,
+): Address {
+    const field = fieldRow(source, type, position);
+    if (!fieldKeyed(source, type, position)) {
+        return new Address(object, null, field.name, null);
+    }
+    const base = frame.keep(object, null);
+    const key = member(frame.link.tree, base, keyField(source, type, position));
+    return new Address(base, null, field.name, key);
+}
+
 export function fieldKeyed(source: Source, type: TypeId, position: uint32): boolean {
     const field = fieldRow(source, type, position);
     return replaceable(source.program.types, field.type, field.content.local());
@@ -111,11 +127,7 @@ export function placeAddress(frame: mut<Frame>, source: Source, place: Location)
         const part = rowAt(place.path, i);
         const object = content(frame.link.tree, address);
         if (is<FieldPath>(part)) {
-            const field = fieldRow(source, type, part.index);
-            const companion = fieldKeyed(source, type, part.index)
-                ? member(frame.link.tree, object, keyField(source, type, part.index))
-                : null;
-            address = new Address(object, null, field.name, companion);
+            address = fieldAddress(frame, source, type, part.index, object);
             type = part.type;
         } else if (is<Deref>(part)) {
             type = part.type;

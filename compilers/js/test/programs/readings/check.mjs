@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { checkReadingSizes } from "../../../../../tests/programs/comparisons/reading-sizes.mjs";
 import { compileReading, loadReading } from "./emit.mjs";
+import { installedBroker } from "./installed.mjs";
 import { readingSizes } from "./sizes.mjs";
 import { names } from "./sources.mjs";
 
@@ -81,6 +82,12 @@ export async function checkReadings(api, observe = () => {}) {
         } catch (error) {
             failures.push(new Error(number + " " + names[number] + " " + error.message, { cause: error }));
         }
+    }
+    try {
+        const installed = await installedBroker(api);
+        rows.push(...readingSizes(4, installed));
+    } catch (error) {
+        failures.push(new Error("4 installed broker " + error.message, { cause: error }));
     }
     try {
         checkReadingSizes("js", rows, row => console.log(row.span, row.lines, row.bytes, row.charged, row.factor));

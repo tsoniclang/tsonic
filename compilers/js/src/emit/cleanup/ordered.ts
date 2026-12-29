@@ -9,7 +9,7 @@ import { type Cleanup, Ordered, OrderedStart } from "@program/targets/control/cl
 import { Finalized, Protect, Group, If } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { applyChanges, sampled, writeEnd } from "./ends.js";
+import { applyChanges, nativeEnd, sampled, writeEnd } from "./ends.js";
 import { Chain } from "./release.js";
 
 // Nest only ends that can fail. The next failure supersedes the current error.
@@ -23,9 +23,15 @@ export function writeOrdered(
     let chain = new Chain();
     for (let i = start.index; i < limit; i += 1) {
         const end = rowAt(order.ends, i);
+        const action = nativeEnd(source, end.work);
+        if (!action && rowCount(end.before) === 0) {
+            continue;
+        }
         frame.enter();
         applyChanges(frame, end.before);
-        writeEnd(frame, source, end.work, end.site);
+        if (action) {
+            writeEnd(frame, source, end.work, end.site);
+        }
         const items = frame.leave();
         const condition = end.condition;
         if (condition === null && items.count() === 1) {
@@ -83,7 +89,7 @@ export function openEnd(frame: mut<Frame>, source: Source, scope: ScopeRef, chil
     }
     const end = rowAt(region.form.ends, limit - 1);
     const point = end.activeFrom;
-    if (point === null || end.condition !== null || rowCount(end.before) !== 0) {
+    if (point === null || end.condition !== null || rowCount(end.before) !== 0 || !nativeEnd(source, end.work)) {
         return;
     }
     const statement = source.body.statement(child);
