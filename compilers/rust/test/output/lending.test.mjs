@@ -1,3 +1,4 @@
+import { emitUniform } from "../support/boundary/frame.mjs";
 import { collect } from "../programs/applications/packages.mjs";
 import { emitText } from "./source.mjs";
 import assert from "node:assert/strict";
@@ -175,8 +176,8 @@ export function change(data: mut<int32[0]>): uint32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /slice::empty\(&raw const \(\*value\)\)/);
-    assert.match(code, /slice::empty_mut\(value\)/);
+    assert.match(code, /slice::empty\(&raw const \(\*[^;\n]*\bdata\b/);
+    assert.match(code, /slice::empty_mut\(&raw mut \(\*[^;\n]*\bdata\b/);
 });
 
 test("an immediate update stays on the parameter and an immediate call borrows the local", () => {
@@ -254,21 +255,33 @@ test("a raw address of the original pointer accesses no storage", () => {
     assert.doesNotMatch(code, /&raw mut \(\*x\)/);
 });
 
-test("text field claims agree with the spare copy decision", async () => {
-    const { shared } = await import("../support/adapter.mjs");
-    const { readCases } = await shared("read.mjs");
-    const group = "ownership/transfers/spare-text:";
-    const rows = await readCases([group + "unchanged-fields", group + "changed-by-a-later-argument"]);
-    assert.equal(rows.length, 2);
-    for (const { name, content } of rows) {
-        const { project, diagnostic } = emit(content.source);
+test("text field claims agree with the spare copy decision", () => {
+    for (const stable of [true, false]) {
+        const { project, diagnostic } = emitText(`
+function size(text: string, at: uint32): uint32 { return text.byteCount() + at; }
+class Kept {
+    source: string;
+    constructor(s: string) { this.source = s; }
+    change(this: mut<Kept>): uint32 { this.source = "new"; return 1; }
+    read(): uint32 { return size(this.source, 0); }
+    update(this: mut<Kept>): uint32 { return size(this.source, ${stable ? "1" : "this.change()"}); }
+}
+class View {
+    readonly source: borrow<string, s>;
+    constructor(s: string) { this.source = s; }
+    read(): uint32 { return size(this.source, 0); }
+    update(this: mut<View>): uint32 { return size(this.source, 1); }
+}
+export function run(s: string): uint32 {
+    let kept = new Kept(s);
+    let view = new View(s);
+    return kept.read() + kept.update() + view.read() + view.update();
+}`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        const stable = name === group + "unchanged-fields";
-        // The shared case has four readers, two for each storage form.
-        assert.ok([...text.matchAll(/\.source\b/g)].length >= (stable ? 4 : 1));
+        assert.ok([...text.matchAll(/\.source\b/g)].length >= 4);
         const claims = [...text.matchAll(/Clone::clone\([^;\n]*\.source\b/g)].length;
-        assert.equal(claims, stable ? 0 : 1, name);
+        assert.equal(claims, stable ? 0 : 1, text);
     }
 });
 
@@ -280,6 +293,8 @@ ${body}`;
     api.addModule(source, "project", "main.ts", Buffer.from(entry));
     api.mapModule(source, "project", "./units", "native", "units");
     api.addRoot(source, "project", "main.ts");
+    const options = api.createOptions();
+    collect(source, options);
     api.describeModule(source, "native", "units", "units", declaration);
     api.declareItem(source, "native#unit", "unit", "unit", declaration);
     api.stateFact(source, "native#unit", "whole", 0, "fails", "no");
@@ -287,12 +302,10 @@ ${body}`;
     api.stateRequires(source, "native#unit", "whole", 0, "nothing", null);
     api.stateThread(source, "native#unit", "any", 0);
     api.stateFact(source, "native#unit", "input", 0, "escapes", result.startsWith("borrow") ? "result" : "no");
-    const options = api.createOptions();
-    collect(source, options);
     const checked = api.checkSource(source);
     assert.ok(checked.program, JSON.stringify(checked.issue ?? checked.limit ?? checked.diagnostics));
     api.selectEntry(options, 0);
-    const missing = api.emitRust(checked.program, options);
+    const missing = emitUniform(checked.program, options);
     assert.equal(missing.project, null);
     assert.equal(missing.diagnostic.code, "RUST_LINK");
     assert.deepEqual(missing.diagnostic.site, {
@@ -305,7 +318,7 @@ ${body}`;
         api.linkValue(options, "direct");
     }
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = api.emitRust(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     return project.files.map(file => file.text).join("\n");
 }
@@ -334,7 +347,7 @@ export function run(s: string): uint32 { const o = new Reader(s); return o.read(
         if (result.startsWith("borrow")) {
             assert.match(text, /-> \*const tsonic_runtime::Text/);
         }
-        const direct = !expression.endsWith(".clone()");
+        const direct = !expression.includes(".clone()");
         assert.equal(/(?: = &\(\*self\)\.source;|external_\d+\(&\(\*self\)\.source,)/.test(text), direct, expression);
         assert.equal(/Clone::clone\(.*\.source\)/.test(text), !direct, expression);
     }

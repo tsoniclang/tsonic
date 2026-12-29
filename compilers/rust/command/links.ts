@@ -7,6 +7,9 @@ import { type ExternalKey, ExternalId } from "@core/storage/key";
 import { External } from "@program/rows/boundary";
 import { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
+import { optionalPayload } from "@program/types/type-contents";
+import { kindSlice } from "@types/domains/domains";
+import { pointerClass } from "../src/layout/class";
 import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
 import { Reader } from "../reader/describe";
@@ -99,7 +102,7 @@ export class Bindings {
             }
             const link = reader.find(row.rules.id);
             if (link !== null) {
-                const closed = importedMember(program, row, reader, link);
+                const closed = closedBinding(program, row, reader, link);
                 supply(options, program, key, closed, output);
             }
         }
@@ -175,6 +178,72 @@ function ownerArguments(program: Program, row: External): string[] {
         }
     }
     return move(argumentsOfOwner);
+}
+
+// A file declaration binds the Rust function once. Its checked inputs
+// select among the same alternatives the reader offered to ordinary imports.
+function closedBinding(program: Program, row: External, reader: Reader, link: Link): Match {
+    let primary = importedMember(program, row, reader, link);
+    if (link.addressForms.len() === 0 || primary.link === null) {
+        return move(primary);
+    }
+    if (addressInputs(program, row, primary.link)) {
+        return move(primary);
+    }
+    for (const id of link.addressForms) {
+        const alternative = reader.find(id);
+        if (alternative === null) {
+            continue;
+        }
+        let candidate = importedMember(program, row, reader, alternative);
+        if (candidate.link !== null && addressInputs(program, row, candidate.link)) {
+            return move(candidate);
+        }
+    }
+    return new Match(null, link.path + ": no matching native address or range for the declared inputs");
+}
+
+function addressInputs(program: Program, row: External, link: Link): boolean {
+    const inputs = row.signature.inputs;
+    if (link.inputs.len() < inputs.count) {
+        return false;
+    }
+    for (let i: uint32 = 0; i < inputs.count; i += 1) {
+        const input = program.input(program.at(inputs, i));
+        const type = input.type;
+        const conversion = link.conversions[i];
+        const expected = link.inputs[i];
+        if (conversion === "raw-output") {
+            continue;
+        }
+        const payload = optionalPayload(program, type);
+        const pointer = payload ?? type;
+        if (pointerClass(program, pointer)) {
+            const element = textOfType(program, program.types.argument(pointer, 0));
+            const suffix = payload === null ? "" : " | null";
+            if (expected !== "Pointer<" + element + ">" + suffix) {
+                return false;
+            }
+        } else if (
+            conversion === "raw-address" ||
+            conversion === "raw-const" ||
+            conversion === "raw-result" ||
+            conversion === "raw-constant"
+        ) {
+            return false;
+        } else if (conversion === "raw-read" || conversion === "raw-write") {
+            if (!program.types.kind(type).same(kindSlice) || input.content.mutable() !== (conversion === "raw-write")) {
+                return false;
+            }
+            const range = "Slice<" + textOfType(program, program.types.argument(type, 0)) + ">";
+            if (expected !== (input.content.mutable() ? "mut<" + range + ">" : range)) {
+                return false;
+            }
+        } else if (program.types.kind(type).same(kindSlice) && (conversion === "&" || conversion === "&mut")) {
+            return false;
+        }
+    }
+    return true;
 }
 
 function importedMember(program: Program, row: External, reader: Reader, link: Link): Match {

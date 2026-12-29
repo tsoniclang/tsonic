@@ -10,7 +10,14 @@ const native = new Map([
     ["enter", ["Executor::enter", ["&", "FnOnce(&,direct)"]]],
 ]);
 
+// Some link tests emit twice with the same options, adding a missing provider in between.
+const installed = new WeakSet();
+
 export function linkFrame(program, options, uniform) {
+    if (installed.has(options)) {
+        return;
+    }
+    installed.add(options);
     for (const site of api.externalClasses(program)) {
         if (site.instance === "driver" && site.source === "executor.ts" && site.name === "Executor") {
             api.linkClass(options, site.id, "crate::case_driver::Executor");
@@ -34,6 +41,10 @@ export function linkFrame(program, options, uniform) {
         api.linkValue(options, "direct");
         api.linkNeeds(options, site.fails ? "failure" : "none", null, null, "safe");
     }
+}
+
+export function emitUniform(program, options) {
+    return emitClient(program, options, true);
 }
 
 export function emitClient(program, options, uniform = false) {

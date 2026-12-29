@@ -1,5 +1,5 @@
 import { caseApi } from "../support/adapter.mjs";
-import { emitClient } from "../support/boundary/frame.mjs";
+import { emitUniform } from "../support/boundary/frame.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
@@ -78,7 +78,7 @@ function networkProject() {
         }
         api.linkNeeds(options, "none", null, null, "safe");
     }
-    const { project, diagnostic } = emitClient(result.program, options);
+    const { project, diagnostic } = emitUniform(result.program, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     return project;
 }
@@ -191,7 +191,7 @@ function deque(source, { fixed = false, borrowed = false } = {}) {
         }
         api.linkNeeds(options, "none", null, null, "safe");
     }
-    return emitClient(checked.program, options);
+    return emitUniform(checked.program, options);
 }
 
 const camera = `
@@ -313,7 +313,7 @@ test("only the native invocation receives the UTF-8 premise", () => {
     api.linkValue(options, "&");
     api.linkValue(options, "copy-str");
     api.linkNeeds(options, "none", null, null, "unsafe");
-    const { project, diagnostic } = emitClient(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path === "main.rs").text;
     assert.match(
@@ -355,7 +355,7 @@ test("pointer-sized fields preserve their width and sign in both directions", ()
             api.linkClass(options, "edge#Record", "native::Record");
             api.linkTrait(options, "edge#Record", "core::marker::Copy");
             api.linkField(options, "edge#Record", "length", "length", width);
-            return emitClient(checked.program, options);
+            return emitUniform(checked.program, options);
         }
         assert.equal(emit(other).diagnostic.code, "RUST_LINK");
         const { project, diagnostic } = emit(storage);
@@ -390,7 +390,7 @@ test("public bindings identify foreign owners independently of class names", () 
     api.linkClass(options, "edge#Counter", "native::Counter");
     api.linkTrait(options, "edge#Counter", "core::marker::Copy");
     api.linkField(options, "edge#Counter", "n", "n", "direct");
-    const { project, diagnostic } = emitClient(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const token = project.manifest.types.find(row => row.name === "Token");
     assert.equal(token.nativeOwner, true);
@@ -474,7 +474,7 @@ function workerProject(worker = "worker", retirement = false) {
         api.linkValue(options, "direct");
         api.linkNeeds(options, error, null, null, "safe");
     }
-    return emitClient(checked.program, options);
+    return emitUniform(checked.program, options);
 }
 
 test("a stored Send job is consumed on early completion or rejection and ends exactly once", () => {
@@ -610,7 +610,7 @@ test("a bound on a type witness transfers no release duty until an owned value c
         api.linkValue(options, "direct");
         api.linkNeeds(options, "none", null, null, "safe");
         api.linkActual(options, 0, 0, "'static");
-        const { diagnostic } = emitClient(checked.program, options);
+        const { diagnostic } = emitUniform(checked.program, options);
         if (moving) {
             assert.match(JSON.stringify(diagnostic), /needs planned release/);
         } else {
@@ -643,7 +643,7 @@ test("a native Copy argument reads the value once and raw path segments keep the
     api.linkValue(options, "direct");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = emitClient(checked.program, options);
+    const { project, diagnostic } = emitUniform(checked.program, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const root = project.files.find(file => file.path === "lib.rs");
     assert.doesNotMatch(root.text, /extern crate alloc/);
