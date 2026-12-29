@@ -27,7 +27,8 @@ fn saved_index_keeps_no_element_borrow() {
     let (left, right) = values.split_at_mut(index);
     let first = &left[0];
     right[0] += 1;
-    assert_eq!((*first, values[index]), (4, 8));
+    assert_eq!((*first, right[0]), (4, 8));
+    assert_eq!(values[index], 8);
     let empty: &mut [i32] = &mut [];
     assert!(empty.split_at_mut(0).1.is_empty());
 }
