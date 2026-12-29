@@ -44,7 +44,7 @@ import {
 import { ending } from "../releases/ending.js";
 import { sourceRoutine } from "../routine.js";
 import { writeStatement } from "../statements/statement.js";
-import { initialClose, finishStep } from "../suspension/resume.js";
+import { initialClose } from "../suspension/resume.js";
 import { closeLoan, frameInput, frameType, frameParameter, valueType } from "./typing.js";
 import type { Link } from "../frame/link.js";
 import { Routine } from "../../tree/routine.js";
@@ -199,7 +199,6 @@ export function writeSuspended(reading: Reading, frame: mut<Frame>, inputs: Run<
         initialClose(reading, frame, initial);
     }
     writeStatement(reading, frame, body.root);
-    finishStep(frame, null);
     const code = frame.end();
     const signature = frame.link.tree.parameters.run(parameters);
     const result = frame.link.runtimeType(runtimeStep);

@@ -1,4 +1,4 @@
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { scalarAt, unitLength } from "@platform/strings";
 import { hashPair } from "@platform/words";
@@ -10,7 +10,7 @@ import { printModule } from "../printer/module.js";
 import { filePath } from "../selection/qualification.js";
 import { Binding } from "../tree/binding.js";
 import { intrinsicStaticString } from "../tree/intrinsic.js";
-import { ConstantItem, Import } from "../tree/item.js";
+import { ConstantItem } from "../tree/item.js";
 import { Tree } from "../tree/tree.js";
 import { Type } from "../tree/type.js";
 
@@ -62,16 +62,6 @@ class ProgramKey {
         const pair = concat(decimal(this.first), concat(".", decimal(this.second)));
         return concat("tsonic.", concat(pair, "."));
     }
-}
-
-export function needsIdentity(tree: Tree): boolean {
-    for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
-        const item = tree.items.row(i);
-        if (is<Import>(item) && item.module === identityModule) {
-            return true;
-        }
-    }
-    return false;
 }
 
 export function identityFile(files: List<MojoFile>): MojoFile {

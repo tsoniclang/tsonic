@@ -53,6 +53,8 @@ export class Frame {
     valid: ExpressionId | null;
     prepared: ExpressionId | null;
     installPlace: ExpressionId | null;
+    installPointer: uint32 | null;
+    installEmpty: boolean;
     installValue: ExpressionId | null;
     failure: ExpressionId | null;
 
@@ -125,6 +127,8 @@ export class Frame {
         this.deviceLiteral = null;
         this.prepared = null;
         this.installPlace = null;
+        this.installPointer = null;
+        this.installEmpty = false;
         this.installValue = null;
         this.site = body.definition.site;
         this.failure = null;

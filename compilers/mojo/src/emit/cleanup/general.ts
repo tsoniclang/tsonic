@@ -1,3 +1,4 @@
+import { passThrough, onFailure } from "../statements/exits.js";
 import type { Departure } from "@program/targets/control/events";
 import {
     type Work,
@@ -14,7 +15,6 @@ import { type borrow, is, Error, type mut } from "@platform/core";
 import { Id } from "@base/identity/id";
 import type { Expression } from "../../tree/expression.js";
 import { If, Protect } from "../../tree/statement.js";
-import { onFailure } from "../statements/exits.js";
 import { install } from "../statements/stores.js";
 import { guard, applyChanges, writeEnd } from "./ends.js";
 import type { Frame } from "../frame/frame.js";
@@ -50,7 +50,7 @@ export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef): voi
     }
     applyChanges(frame, step.before);
     const failure: borrow<Departure | null> = step.failure;
-    if (failure !== null) {
+    if (failure !== null && !passThrough(reading, failure)) {
         frame.begin();
     }
     const work: borrow<Work> = step.work;
@@ -63,7 +63,7 @@ export function writeStep(reading: Reading, frame: mut<Frame>, at: StepRef): voi
     } else {
         writeEnd(reading, frame, work, step.site);
     }
-    if (failure !== null) {
+    if (failure !== null && !passThrough(reading, failure)) {
         const body = frame.end();
         const handler = onFailure(reading, frame, failure);
         frame.statement(new Protect(body, handler, null));

@@ -1,15 +1,17 @@
+import { is, type mut } from "@platform/core";
+import { kindArray, kindList } from "@types/domains/domains";
+import { MoveValue, type Use } from "@program/targets/control/events";
+import { runtimeAppendarray, runtimeAppendlist, runtimeAppendcopied } from "../../runtime/catalog.js";
+import { integer, method1, type ExpressionId } from "../frame/expression.js";
+import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
+import { viewed } from "../adapters/view.js";
 import type { Reading } from "../frame/source.js";
-import { kindList } from "@types/domains/domains";
 import { Assign, Evaluate } from "../../tree/statement.js";
-import { method1, type ExpressionId } from "../frame/expression.js";
-import { eventAt } from "../frame/events.js";
 import { complete } from "../statements/exits.js";
 import { save, projectField } from "./places.js";
-import type { mut } from "@platform/core";
 import type { Frame } from "../frame/frame.js";
 import type { BindingRef } from "@core/bodies/structure";
 import type { AppendRange, FieldGroup, Initializer } from "@core/bodies/expressions";
-import type { Use } from "@program/targets/control/events";
 
 export function installField(
     reading: Reading,
@@ -38,8 +40,21 @@ export function appendRange(
     value: ExpressionId,
 ): void {
     const base = frame.local(receiver);
-    const event = eventAt(reading.body, range.install);
-    const appended = method1(frame.link.tree, base, event.giveTo === null ? "extend" : "append_move", value);
+    const type = reading.body.expression(range.source.expression).type;
+    let appended: ExpressionId;
+    if (is<MoveValue>(range.source.access)) {
+        if (reading.program.types.kind(type).same(kindArray)) {
+            const room = integer(frame.link.tree, range.remaining);
+            appended = runtimeCall3(frame.link, runtimeAppendarray, base, room, value);
+        } else {
+            appended = runtimeCall2(frame.link, runtimeAppendlist, base, value);
+        }
+    } else if (range.whole) {
+        appended = method1(frame.link.tree, base, "extend", value);
+    } else {
+        const view = viewed(frame.link, type, value);
+        appended = runtimeCall2(frame.link, runtimeAppendcopied, base, view);
+    }
     frame.statement(new Evaluate(appended, true));
     complete(reading, frame, range.install);
 }

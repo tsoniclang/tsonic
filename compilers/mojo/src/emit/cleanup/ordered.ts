@@ -1,10 +1,10 @@
+import { passThrough, onFailure } from "../statements/exits.js";
 import type { Reading } from "../frame/source.js";
 import type { Departure } from "@program/targets/control/events";
 import type { borrow, uint32, mut } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { If, Protect } from "../../tree/statement.js";
 import { applyChanges, writeEnd, guard } from "./ends.js";
-import { onFailure } from "../statements/exits.js";
 import type { Frame } from "../frame/frame.js";
 import type { Entry, Ordered, OrderedStart } from "@program/targets/control/cleanup";
 
@@ -16,11 +16,11 @@ export function writeOrdered(
     start: OrderedStart,
 ): void {
     const failure: borrow<Departure | null> = entry.onFailure;
-    if (failure !== null) {
+    if (failure !== null && !passThrough(reading, failure)) {
         frame.begin();
     }
     suffix(reading, frame, order, start.index);
-    if (failure !== null) {
+    if (failure !== null && !passThrough(reading, failure)) {
         const body = frame.end();
         const handler = onFailure(reading, frame, failure);
         frame.statement(new Protect(body, handler, null));

@@ -1,3 +1,7 @@
+import { BindingRef } from "@core/bodies/structure";
+import { Deref, type Guard, BoundCheck, Location, type Change } from "@program/targets/control/events";
+import { runtimeTakefrom, runtimeDetachafter } from "../../runtime/catalog.js";
+import { runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { move, type borrow, is, Error, type uint32, type mut } from "@platform/core";
 import type { Reading } from "../frame/source.js";
 import type { Fault } from "@types/domains/operators";
@@ -7,12 +11,9 @@ import type { InstanceKey } from "@core/storage/key";
 import type { ConstantId } from "@core/storage/constant";
 import { rowAt, rowCount, type List } from "@platform/list";
 import { EndRange, EndOffer, ReleaseStorage, type End } from "@program/targets/control/cleanup";
-import { type Guard, BoundCheck, Location, type Change } from "@program/targets/control/events";
-import { runtimeDetachafter } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
 import { Assign, If, Evaluate } from "../../tree/statement.js";
 import { operatorNot } from "../../tree/operator.js";
-import { runtimeCall2 } from "../adapters/apply.js";
 import { foreignCall } from "../adapters/foreign.js";
 import { location } from "../expressions/places.js";
 import { method0, truth, take, unary, type ExpressionId } from "../frame/expression.js";
@@ -65,9 +66,19 @@ export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: So
     if (end.hook === null && !frame.link.layout.releasing.has(end.type)) {
         return;
     }
-    const place = location(reading, frame, end.value);
+    const root = end.value.root;
+    const prepared = frame.installPlace;
+    const pointer = frame.installPointer;
+    const replacing =
+        prepared !== null &&
+        is<BindingRef>(root) &&
+        pointer !== null &&
+        pointer === root.position &&
+        rowCount(end.value.path) === 1 &&
+        is<Deref>(rowAt(end.value.path, 0));
+    const place = replacing && prepared !== null ? prepared : location(reading, frame, end.value);
     const hook = end.hook;
-    if (hook !== null) {
+    if (hook !== null && !frame.link.layout.releasing.requiresPlan(end.type)) {
         if (is<Id<InstanceKey>>(hook)) {
             const call = hooked(frame.link, hook, place, frame.loop);
             frame.statement(new Evaluate(call, true));
@@ -79,7 +90,15 @@ export function writeEnd(reading: Reading, frame: mut<Frame>, end: End, site: So
         }
         return;
     }
-    const item = movedOut(frame.link, end.type, place);
+    let item: ExpressionId;
+    if (replacing) {
+        item = runtimeCall(frame.link, runtimeTakefrom, place);
+    } else if (is<BindingRef>(root) && rowCount(end.value.path) === 0 && rowAt(frame.storage, root.position).guarded) {
+        const home = frame.home(root);
+        item = method0(frame.link.tree, home, "take");
+    } else {
+        item = movedOut(frame.link, end.type, place);
+    }
     const action = ending(frame.link, end.type, item, frame.loop);
     frame.statement(move(action));
 }

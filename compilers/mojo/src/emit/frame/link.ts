@@ -1,3 +1,4 @@
+import { identityModule } from "../../layout/constant.js";
 import type { FrameName } from "../../selection/frames.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
@@ -131,6 +132,9 @@ export class Link {
 
     private use(this: mut<Link>, module: string, name: string, wanted: string): Id<Binding> {
         const binding = this.tree.bindings.add(new Binding(wanted));
+        if (module === identityModule) {
+            this.tree.usesIdentity = true;
+        }
         appendRow(this.imports, new Import(module, name, binding));
         return binding;
     }

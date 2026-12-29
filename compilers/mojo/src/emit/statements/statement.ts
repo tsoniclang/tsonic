@@ -1,9 +1,21 @@
+import { writeExpression, required, writeUse } from "../expressions/expression.js";
+import { Error, type borrow, is, type uint32, type mut } from "@platform/core";
+import { atEntry, freshPrefix, finishStep, offer } from "../suspension/resume.js";
+import { outcomesAt, eventAt } from "../frame/events.js";
+import {
+    type Outcome,
+    Path,
+    Normal,
+    ContinueHere,
+    type ItemDelivery,
+    type Suspension,
+    type Use,
+} from "@program/targets/control/events";
 import { operatorOr, operatorEqual, operatorIsNot, operatorNot } from "../../tree/operator.js";
 import type { ConstantId } from "@core/storage/constant";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { constantOperand } from "../values/constant.js";
 import { type ExpressionId, invoke1, integer, binary, unary, truth } from "../frame/expression.js";
-import { freshPrefix, finishStep, offer } from "../suspension/resume.js";
 import { intrinsicLen } from "../../tree/intrinsic.js";
 import { Read, Literal } from "@core/bodies/expressions";
 import type { Reading } from "../frame/source.js";
@@ -29,7 +41,6 @@ import {
     CloseBody,
     Offer,
 } from "@core/bodies/statements";
-import { type borrow, is, type uint32, type mut } from "@platform/core";
 import { deviceSplit } from "../adapters/slice.js";
 import { needsFrame } from "../../selection/frames.js";
 import { runtimeFirstpart, runtimeSecondpart, runtimeCheckindex } from "../../runtime/catalog.js";
@@ -51,15 +62,12 @@ import {
 } from "../../tree/statement.js";
 import { runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
 import { enterScope, finishScope } from "../cleanup/entries.js";
-import { required, writeUse } from "../expressions/expression.js";
 import { save, projectField } from "../expressions/places.js";
-import { eventAt } from "../frame/events.js";
 import { arithmetic } from "../values/number.js";
 import { checkAt, complete, leaving } from "./exits.js";
 import { request } from "./iteration.js";
 import { replace } from "./stores.js";
 import type { StatementRef } from "@core/bodies/structure";
-import type { ItemDelivery, Suspension, Use } from "@program/targets/control/events";
 import type { Frame } from "../frame/frame.js";
 
 export function writeStatement(reading: Reading, frame: mut<Frame>, id: StatementRef): void {
@@ -130,6 +138,19 @@ function writeSequence(reading: Reading, frame: mut<Frame>, id: StatementRef, no
     }
     complete(reading, frame, node.fallthrough);
     finishScope(frame, region);
+    if (id.position === reading.body.root.position && needsFrame(reading.body)) {
+        const exit = eventAt(reading.body, node.fallthrough);
+        if (exit.reachable) {
+            const edge: borrow<Outcome | null> = outcomesAt(exit, frame.context).completed;
+            if (
+                edge === null ||
+                is<ContinueHere>(edge) ||
+                (is<Path>(edge) && is<Normal>(edge.transfer.pending.reason))
+            ) {
+                finishStep(frame, null);
+            }
+        }
+    }
 }
 
 function writeEvaluate(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Evaluate<Use>): void {
@@ -277,8 +298,24 @@ function writeBranch(reading: Reading, frame: mut<Frame>, id: StatementRef, node
 }
 
 function writeChoose(reading: Reading, frame: mut<Frame>, id: StatementRef, node: Choose<Use>): void {
+    const constants = constantChoice(node);
+    if (constants && is<Read>(reading.body.expression(node.subject.expression).kind)) {
+        const name = writeExpression(reading, frame, node.subject.expression);
+        if (name === null) {
+            throw new Error("Missing switch subject");
+        }
+        const saved = node.subject.save;
+        if (saved !== null) {
+            frame.bind(saved, name);
+        }
+        complete(reading, frame, node.subject.observe);
+        complete(reading, frame, node.subject.handoff);
+        labelChain(reading, frame, node, name, 0);
+        return;
+    }
     const value = required(reading, frame, node.subject);
-    if (constantChoice(node)) {
+    complete(reading, frame, node.subject.handoff);
+    if (constants) {
         labelChain(reading, frame, node, value, 0);
         return;
     }
@@ -390,7 +427,18 @@ function writeProtected(reading: Reading, frame: mut<Frame>, id: StatementRef, n
         handler = new Handler(name, body);
     }
     const finalizer = node.finalizer;
-    const final = finalizer === null ? null : inside(reading, frame, finalizer);
+    let final: Block | null = null;
+    if (finalizer !== null) {
+        const action = inside(reading, frame, finalizer);
+        if (reading.body.canSuspend) {
+            frame.begin();
+            const ready = atEntry(frame);
+            frame.statement(new If(ready, action, null));
+            final = frame.end();
+        } else {
+            final = action;
+        }
+    }
     frame.statement(new Protect(code, handler, final));
     complete(reading, frame, node.after);
 }

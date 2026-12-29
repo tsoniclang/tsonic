@@ -1,7 +1,14 @@
+import {
+    runtimeLend,
+    runtimeLendmut,
+    runtimeNewobject,
+    runtimeObjectof,
+    runtimeFailure,
+    runtimeTakeobject,
+} from "../../runtime/catalog.js";
 import { Error, type borrow, is, type mut, type uint32 } from "@platform/core";
 import { rowAt, rowCount } from "@platform/list";
 import { Host, type Binding as SelectedBinding, type SelectedBody } from "@program/targets/control/bodies";
-import { runtimeNewobject, runtimeObjectof, runtimeFailure, runtimeTakeobject } from "../../runtime/catalog.js";
 import { type Expression, receiver } from "../../tree/expression.js";
 import { runtimeCall, applied } from "../adapters/apply.js";
 import {
@@ -228,6 +235,9 @@ export function settleCaptures(frame: mut<Frame>, id: ClosureId, values: IdList<
         const fieldType = row.type;
         const mode = row.mode;
         let value = values.at(i);
+        if (!mode.owned()) {
+            value = runtimeCall(frame.link, mode.mutable() ? runtimeLendmut : runtimeLend, value);
+        }
         if (mode.owned() && frame.link.layout.environments.needsEnd(id)) {
             const form = contentType(frame.link, fieldType, mode);
             const kept = storeType(frame.link, form, true);

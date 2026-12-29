@@ -55,21 +55,26 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
             inputs.append(frame.link.tree.parameters.add(new Parameter(conventionRead, name, which)));
         }
     }
+    if (is<Host>(reading.body.domain) && rowCount(sig.captures) !== 0) {
+        if (!is<Id<ClosureKey>>(identity)) {
+            throw new Error("Host captures require a selected closure");
+        }
+        const pointer = capturedInput(frame.link, identity, inputs);
+        const value = load(frame.link.tree, pointer, true);
+        frame.environment = value;
+    }
     for (let i: uint32 = 0; i < rowCount(sig.implicit); i += 1) {
         const input = rowAt(sig.implicit, i);
         if (is<Executor>(input.purpose)) {
             const loop = loopParameter(frame.link, inputs);
             frame.loop = loop;
             frame.bind(input.binding, loop);
-        } else if (is<Host>(reading.body.domain)) {
-            const closure = reading.body.id;
-            if (!is<Id<ClosureKey>>(closure)) {
-                throw new Error("An environment requires a selected closure");
+        } else {
+            const environment = frame.environment;
+            if (environment === null) {
+                throw new Error("No selected host capture environment");
             }
-            const pointer = capturedInput(frame.link, closure, inputs);
-            const value = load(frame.link.tree, pointer, true);
-            frame.environment = value;
-            frame.bind(input.binding, value);
+            frame.bind(input.binding, environment);
         }
     }
     const object = sig.receiver;
@@ -98,7 +103,8 @@ export function bindInputs(reading: Reading, frame: mut<Frame>): Run<Parameter> 
                 is<Id<ClosureKey>>(closure) && row.mode.owned() && frame.link.layout.environments.needsEnd(closure)
                     ? method0(frame.link.tree, field, "at")
                     : field;
-            frame.bind(capture, value);
+            const captured = row.mode.owned() ? value : load(frame.link.tree, value, row.mode.mutable());
+            frame.bind(capture, captured);
         }
     }
     for (let i: uint32 = 0; i < rowCount(sig.parameters); i += 1) {

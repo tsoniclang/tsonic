@@ -81,7 +81,7 @@ export function observe(reading: Reading, frame: mut<Frame>, use: Use, value: Ex
         return value;
     }
     if (is<Lend>(access)) {
-        if (use.save === null) {
+        if (use.save === null || reading.body.binding(use.save).mode.owned()) {
             return value;
         }
         return runtimeCall(frame.link, use.mode.mutable() ? runtimeLendmut : runtimeLend, value);

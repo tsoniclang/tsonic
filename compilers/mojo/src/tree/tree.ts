@@ -21,10 +21,13 @@ export class Tree {
     cases: Rows<MatchCase>;
     types: Rows<Type>;
     private statements: Rows<Statement>;
+    /** True as soon as an emitted import requests the project identity. */
+    usesIdentity: boolean;
     items: Rows<Item>;
     notes: Rows<Deprecation>;
 
     constructor() {
+        this.usesIdentity = false;
         this.bindings = new Rows<Binding>();
         this.expressions = new Rows<Expression>();
         this.parameters = new Rows<Parameter>();

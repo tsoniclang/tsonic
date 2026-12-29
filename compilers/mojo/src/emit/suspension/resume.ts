@@ -1,3 +1,14 @@
+import {
+    binary,
+    integer,
+    invoke3,
+    member,
+    method1,
+    method2,
+    reference,
+    type ExpressionId,
+} from "../frame/expression.js";
+import { operatorEqual, operatorAnd } from "../../tree/operator.js";
 import { IdList } from "@base/identity/list";
 import type { Type } from "../../tree/type.js";
 import { Specialize, receiver } from "../../tree/expression.js";
@@ -28,7 +39,6 @@ import { Assign, Return, Evaluate, If, Protect, Variable } from "../../tree/stat
 import { Binding } from "../../tree/binding.js";
 import { runtimeCall2 } from "../adapters/apply.js";
 import { eventAt, outcomesAt } from "../frame/events.js";
-import { integer, invoke3, member, method1, method2, reference, type ExpressionId } from "../frame/expression.js";
 import { closeFrames } from "../types/frames.js";
 import { valueType } from "../types/typing.js";
 import { closePaused, closeUnopened } from "./close.js";
@@ -80,7 +90,9 @@ export function initialClose(reading: Reading, frame: mut<Frame>, initial: Suspe
     frame.begin();
     closeUnopened(reading, frame, initial);
     const close = frame.end();
-    frame.statement(new If(closing, close, null));
+    const opening = atEntry(frame);
+    const unopened = binary(frame.link.tree, operatorAnd, closing, opening);
+    frame.statement(new If(unopened, close, null));
 }
 function enterResume(reading: Reading, frame: mut<Frame>, wait: Suspension, active: Resumption): void {
     const state = headField(frame, "state");
@@ -199,4 +211,10 @@ export function freshPrefix(frame: mut<Frame>): void {
         const state = headField(frame, "state");
         frame.segment(state, 0);
     }
+}
+
+export function atEntry(frame: mut<Frame>): ExpressionId {
+    const state = headField(frame, "state");
+    const zero = integer(frame.link.tree, 0);
+    return binary(frame.link.tree, operatorEqual, state, zero);
 }

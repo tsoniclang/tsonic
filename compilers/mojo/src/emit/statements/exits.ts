@@ -1,4 +1,4 @@
-import { NoWork } from "@program/targets/control/cleanup";
+import { PassOn, Handler as NativeHandler, NoWork } from "@program/targets/control/cleanup";
 import {
     EntryKey,
     type Event,
@@ -73,7 +73,8 @@ export function arrive(reading: Reading, frame: mut<Frame>, arrival: Arrival, pe
         }
         const value = frame.local(payload);
         const type = reading.body.binding(payload).type;
-        const given = pending.mode.owned() ? movedOut(frame.link, type, value) : value;
+        const given =
+            pending.mode.owned() && followed(frame.link.tree, value) ? movedOut(frame.link, type, value) : value;
         if (needsFrame(reading.body)) {
             finishStep(frame, given);
         } else {
@@ -239,6 +240,10 @@ export function checkAt(reading: Reading, frame: mut<Frame>, point: Point): void
 export function passThrough(reading: Reading, departure: Departure): boolean {
     if (rowCount(departure.changes) !== 0) {
         return false;
+    }
+    const choice = rowAt(reading.cleanup.entries, departure.entry.position).failure;
+    if (choice !== null) {
+        return is<PassOn>(choice) || is<NativeHandler>(choice);
     }
     let key = departure.entry;
     while (true) {

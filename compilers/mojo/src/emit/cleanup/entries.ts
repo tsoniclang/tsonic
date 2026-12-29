@@ -1,7 +1,14 @@
+import {
+    EnterCleanup,
+    Ordered,
+    OrderedStart,
+    StepRef,
+    type Cleanup,
+    type Region,
+} from "@program/targets/control/cleanup";
 import type { Reading } from "../frame/source.js";
 import { is, Error, type uint32, type mut } from "@platform/core";
 import { rowAt, rowCount, type List } from "@platform/list";
-import { Ordered, OrderedStart, StepRef, type Cleanup, type Region } from "@program/targets/control/cleanup";
 import { truth } from "../frame/expression.js";
 import { guard, applyChanges } from "./ends.js";
 import { writeOrdered } from "./ordered.js";
@@ -26,7 +33,8 @@ export function finishScope(frame: mut<Frame>, region: Region | null): void {
 
 export function enterCleanup(reading: Reading, frame: mut<Frame>, departure: Departure): void {
     applyChanges(frame, departure.changes);
-    entryBlock(reading, frame, departure.entry);
+    const failure = rowAt(reading.cleanup.entries, departure.entry.position).failure;
+    entryBlock(reading, frame, is<EnterCleanup>(failure) ? failure.entry : departure.entry);
 }
 
 export function entryBlock(reading: Reading, frame: mut<Frame>, key: EntryKey): void {

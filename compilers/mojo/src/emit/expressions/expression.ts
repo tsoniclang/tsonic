@@ -1,3 +1,4 @@
+import { movedOut } from "../slots/moved.js";
 import type { Reading } from "../frame/source.js";
 import {
     type ThroughLoan,
@@ -53,7 +54,6 @@ import { newObject } from "../adapters/apply.js";
 import { nativeCallee } from "../adapters/foreign.js";
 import { handoff as startTask, retained } from "../adapters/roots.js";
 import { binary, unary, reference, load, member, method0, named, type ExpressionId } from "../frame/expression.js";
-import { onward } from "../slots/moved.js";
 import { complete, checkAt } from "../statements/exits.js";
 import { awaitTask } from "../suspension/resume.js";
 import { settleCaptures } from "../types/environment.js";
@@ -77,13 +77,23 @@ export function writeUse(reading: Reading, frame: mut<Frame>, use: Use): Express
     if (value === null) {
         return null;
     }
+    const kind: borrow<ExpressionKind<Use, Invocation, Suspension>> = node.kind;
+    if (is<Construct<Use>>(kind) && use.save !== null && use.save.position === kind.receiver.position) {
+        const form = reading.program.types.kind(node.type);
+        if (form.same(kindList) || form.same(kindArray)) {
+            complete(reading, frame, use.observe);
+            return use.mode.owned() ? movedOut(frame.link, node.type, value) : value;
+        }
+    }
     const observed = observe(reading, frame, use, value);
     const saved = use.save;
     let result = observed;
     if (saved !== null) {
         result = save(reading, frame, saved, observed);
-        if (is<Lend>(use.access)) {
+        if (is<Lend>(use.access) && !reading.body.binding(saved).mode.owned()) {
             result = load(frame.link.tree, result, use.mode.mutable());
+        } else if (use.mode.owned() && reading.body.binding(saved).mode.owned()) {
+            result = movedOut(frame.link, node.type, result);
         }
     }
     complete(reading, frame, use.observe);
@@ -355,8 +365,7 @@ function writeConstruct(
     }
     complete(reading, frame, node.complete);
     if (collection) {
-        const value = frame.local(node.receiver);
-        return onward(frame.link, type, value);
+        return frame.local(node.receiver);
     }
     return newObject(frame.link, type, move(fields));
 }
