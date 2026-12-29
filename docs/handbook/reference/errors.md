@@ -248,7 +248,6 @@ The kernel checks apply to the [whole call path](../gpu/kernels.md), including o
 | Code | What to check |
 | --- | --- |
 | `RESOURCE01` | Match the resource's type, the value it holds and its constructor arguments. |
-| `LOCK02` | Use the guard you hold or wait until its scope ends. |
 | `DROP01` | Check the signature and writable receiver of the [cleanup method](../errors/cleanup.md). |
 | `DROP02` | Let the compiler call the cleanup method when ownership ends. |
 | `DROP03` | Keep the receiver intact and handle every error within the cleanup method. |

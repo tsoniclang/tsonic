@@ -89,6 +89,12 @@ test("automatic imports compete only at use and an explicit import wins", () => 
 
 const attrs = 'import { attr, inline, deprecated } from "lang:attributes"; ';
 const controller = "export class C { constructor(x: string) {} save(this: mut<C>, x: string): void {} load(x: string): void {} }";
+test("module calls require a subject and must name the attribute directive", () => {
+    check(begin("function f(): void {} f();"), "ATTR01");
+    check(begin("function f(x: int32): void {} f(1); export function g(): void {}", ["lang:defaults"]), "ATTR02");
+    check(begin("function f(): void {} export function g(): void { f(); }"));
+});
+
 test("method and constructor parameter markers use the written signature", () => {
     const marker = 'deprecated("old")';
     check(begin(attrs + `attr({constructor: {x: ${marker}}, save: [inline, {x: ${marker}}], load: {x: ${marker}}});` + controller));

@@ -20,8 +20,9 @@ function moved(text, order) {
     const rows = [], left = new Map();
     let start = 0;
     for (const row of file.statements) {
-        if (ts.isExpressionStatement(row) && ts.isCallExpression(row.expression)
-            && ts.isIdentifier(row.expression.expression) && row.expression.expression.text === "attr") continue;
+        // At module level the reader takes a call as a directive candidate.
+        // Its subject is the next declaration, even if checking will refuse the name.
+        if (ts.isExpressionStatement(row) && ts.isCallExpression(row.expression)) continue;
         const name = ts.isFunctionDeclaration(row) ? row.name?.text : undefined;
         const part = { name, text: text.slice(start, row.end) };
         if (name !== undefined) left.set(name, [...left.get(name) ?? [], part]);
@@ -47,6 +48,11 @@ test("each order gives the same order of the same rows", () => {
     const attributed = 'attr(inline);attr(deprecated("a"));function a(): void {}const b = 1;attr(inline);';
     assert.equal(moved(attributed, orders.reversed).replaceAll("\n", ""),
         'const b = 1;attr(inline);attr(deprecated("a"));function a(): void {}attr(inline);');
+    for (const directive of ["mark(inline);", "meta.attr(inline);", "main();"]) {
+        const source = directive + "function a(): void {}const b = 1;";
+        assert.equal(moved(source, orders.reversed).replaceAll("\n", ""),
+            "const b = 1;" + directive + "function a(): void {}");
+    }
 });
 
 test("a project with its declarations and modules in another order has the same outcome", async () => {

@@ -47,6 +47,19 @@ A bit is one binary digit. With eight bits there are 256 possible values. An uns
 | `int32` | −2,147,483,648 | 2,147,483,647 | `uint32` | 4,294,967,295 |
 | `int64` | −9,223,372,036,854,775,808 | 9,223,372,036,854,775,807 | `uint64` | 18,446,744,073,709,551,615 |
 
+The signed 128-bit type covers −2^127 through 2^127 − 1.
+The unsigned type covers zero through 2^128 − 1.
+
+```ts {file="wide-count.ts" call="beyond64()" gives="true"}
+import { int128, uint128 } from "lang:numbers";
+
+export function beyond64(): boolean {
+    const debt: int128 = -18_446_744_073_709_551_616;
+    const count: uint128 = 18_446_744_073_709_551_616;
+    return debt < 0 && count > 0xffff_ffff_ffff_ffff;
+}
+```
+
 Unsigned types start at zero. The ranges stay the same on every target. A destination gives a literal its type, including the minus sign of a negative value. Parentheses around a literal do not give it a default type.
 
 ```ts {file="limits.ts" call="coldest()" gives="-128"}

@@ -107,6 +107,50 @@ export function last(): int32 {
 }
 ```
 
+## Require a present value
+
+A bound of `NonNull` excludes `null` as a possible value of the type
+argument. Fields can still hold `null`. This example accepts a row with
+a missing title. Passing `Row | null` as the type argument would fail.
+
+```ts {file="present.ts" call="hasRow()" gives="true"}
+import { NonNull } from "lang:capabilities";
+
+type Row = { title: string | null };
+
+function present<T extends NonNull>(row: T): boolean {
+    return true;
+}
+
+export function hasRow(): boolean {
+    return present<Row>({ title: null });
+}
+```
+
+## End a guard before waiting
+
+A class marked `MustNotSuspend` cannot stay live across an `await` or
+`yield`. A guard with a drop method stays live until the method runs.
+Keep the guard in a helper that returns before the caller waits.
+
+```ts {file="guard.ts" call="release()" gives="1"}
+import { MustNotSuspend } from "lang:capabilities";
+import { drop } from "lang:classes";
+
+class Guard implements MustNotSuspend {
+    @drop close(this: mut<Guard>): void { }
+}
+
+function guarded(): int32 {
+    const guard = new Guard();
+    return 1;
+}
+
+export function release(): int32 {
+    return guarded();
+}
+```
+
 ## Transfer without copying
 
 Use `owned<T>` to receive an owner and `move` to hand it on. No copy bound is needed. A read borrow gives no permission to take the original.

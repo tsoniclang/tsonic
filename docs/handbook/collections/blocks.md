@@ -60,6 +60,40 @@ during construction. `read` and `edit` lend a live slot. Keep it at the
 same address until its last loan ends. Do not store a value that still
 requires an explicit `@finish` call.
 
+## Move a range of live slots
+
+`slide` moves values inside a block. Its ranges may overlap. Here slots
+0 and 1 move to slots 1 and 2. Slot 0 becomes empty. `transfer` moves
+the live range to another block. The destination must be empty.
+
+```ts {file="range.ts" call="movedTotal()" gives="10"}
+import {
+    allocate, capacity, put, read, edit, replace, slide, transfer,
+    take, free
+} from "lang:storage";
+import { unsafe } from "lang:unsafe";
+
+export function movedTotal(): int32 {
+    let source = allocate<int32>(3);
+    let pair = allocate<int32>(2);
+    unsafe(() => put(source, 0, 2));
+    unsafe(() => put(source, 1, 3));
+    const count = capacity(pair);
+    unsafe(() => slide(source, 1, 0, count));
+    unsafe(() => transfer(pair, 0, source, 1, count));
+    unsafe(() => free(move(source)));
+    const first: int32 = unsafe(() => read(pair, 0));
+    replace(unsafe(() => edit(pair, 0)), first + 5);
+    const left = unsafe(() => take(pair, 0));
+    const right = unsafe(() => take(pair, 1));
+    unsafe(() => free(move(pair)));
+    return left + right;
+}
+```
+
+`read` lends a live value. The example copies the integer before using
+`edit` to change that slot. Both blocks are empty when freed.
+
 ## Change private state on one thread
 
 Use `Cell` from `common:cell` for ordinary replacement. A library that
@@ -95,6 +129,23 @@ for that loan before `access` grants exclusive access. No loan leaves
 `next`. When a method already has exclusive access to the cell, use
 `exclusive` from `lang:cell` to borrow its contents without a raw call.
 
+## Change a cell you own
+
+With exclusive access to the cell, `exclusive` gives a mutable loan.
+`replace` returns the previous value. `open` consumes the cell and
+returns the last value stored.
+
+```ts {file="latest.ts" call="increase()" gives="5"}
+import { enclose, exclusive, open } from "lang:cell";
+import { replace } from "lang:storage";
+
+export function increase(): int32 {
+    let cell = enclose<int32>(3);
+    const first = replace(exclusive(cell), 8);
+    return open(move(cell)) - first;
+}
+```
+
 ## Allocate numbers atomically
 
 For ordinary code, use [`Atomic`](../concurrency/atomic.md). A library can
@@ -120,6 +171,22 @@ export function second(): uint32 {
 `fetchAdd` returns the old number and adds one in a single step.
 A `uint32` wraps after 4,294,967,295. Reusing numbers after wraparound
 would be wrong for a permanent identifier.
+
+To change the word only if it still has an expected value, use
+`compareExchange`. Both it and `exchange` return the value they saw.
+Here the comparison with 4 fails because `exchange` has stored 8.
+
+```ts {file="conditional.ts" call="afterAttempt()" gives="8"}
+import { init, load, store, exchange, compareExchange } from "lang:atomic";
+
+export function afterAttempt(): uint32 {
+    const word = init<uint32>(3);
+    store<uint32, 2>(word, 4);
+    const old = exchange<uint32, 3>(word, 8);
+    compareExchange<uint32, 4, 1>(word, old, 9);
+    return load<uint32, 1>(word);
+}
+```
 
 The second type argument sets the order at compile time. The codes are
 0 for relaxed, 1 for acquire, 2 for release, 3 for acquire and release,

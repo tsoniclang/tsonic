@@ -4,6 +4,23 @@ description: "A library that writes JSON, builds a query or checks a form needs 
 spec: ["lld/22-ast.md", "lld/07-evaluation.md", "GENERICS.md"]
 ---
 
+## Compare two types
+
+`typeid<T>()` gives a number for a type in this program. An alias has
+the same number as the type it names. Use the number for comparisons
+within a program. It can change between builds.
+
+```ts {file="same-type.ts" call="sameType()" gives="true"}
+import { typeid } from "lang:ast";
+
+type Count = uint32;
+
+export function sameType(): boolean {
+    return typeid<Count>() === typeid<uint32>()
+        && typeid<Count>() !== typeid<int32>();
+}
+```
+
 ## Get the name of a basic type
 
 An abstract syntax tree, or AST, describes the structure of a type or an expression. Use `ast<T>()` to inspect a type without constructing a value of it. The result has type `TypeAst`. This is a union of descriptions. Check which description you have before reading its fields. Throw an error for a kind your code cannot handle.

@@ -105,8 +105,8 @@ class Page implements Clone {
 export function visits(): int32 {
     let page = new Page("News");
     page.hits = 3;
-    const draft = page.clone();
-    return draft.hits;
+    const edited = page.clone();
+    return edited.hits;
 }
 ```
 

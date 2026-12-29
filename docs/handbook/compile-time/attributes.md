@@ -28,6 +28,7 @@ subject or an attribute in the wrong place gives an error.
 | --- | --- |
 | `inline` | Ask the optimizer to inline calls. The optimizer decides. |
 | `align(64)` | Request 64-byte alignment for storage on a native target. |
+| `packed(1)` | Place plain fields in written order without gaps. |
 | `cname("sum")` | Request an external symbol for an eligible function. |
 | `deprecated("Use total")` | Give callers a message about an old declaration. |
 
@@ -58,6 +59,33 @@ export function read(value: int32): int32 {
 attr(deprecated("Use read"));
 export function oldRead(value: int32): int32 {
     return read(value);
+}
+```
+
+## Keep fields together
+
+`packed(n)` caps field alignment at `n` bytes. With `packed(1)` the
+length follows the tag immediately. Read a misaligned field by value.
+Borrowing the field requires proof that it is aligned.
+
+```ts {file="header.ts" call="size()" gives="512"}
+import { attr, packed } from "lang:attributes";
+import { Plain } from "lang:capabilities";
+
+attr(packed(1));
+class Header implements Plain {
+    tag: uint8;
+    length: uint32;
+
+    constructor(tag: uint8, length: uint32) {
+        this.tag = tag;
+        this.length = length;
+    }
+}
+
+export function size(): uint32 {
+    const header = new Header(1, 512);
+    return header.length;
 }
 ```
 

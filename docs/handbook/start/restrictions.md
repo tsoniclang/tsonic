@@ -134,6 +134,14 @@ Use [Unknown](../modules/unknown.md) at a library boundary that supplies unclass
 
 For equality, text, missing values, loops and lists see the [translation tables](from-typescript.md). The [syntax reference](../reference/syntax.md) lists the forms a source file can contain.
 
+## Call a function from the entry point
+
+A call at module level can introduce an [attribute](../compile-time/attributes.md).
+The checker reports `ATTR01` for `f();` at the end of a module because
+there is no declaration to describe. Before a declaration, an ordinary
+call such as `f(1);` gives `ATTR02`. Put the call inside the
+[entry function](../modules/programs.md) to run it.
+
 ## Look up a refused form
 
 The tables follow the order in the [language specification](https://github.com/tsoniclang/tsonic/blob/main/spec/current/LANGUAGE.md#forms-that-are-not-here). Each line is a separate example of syntax the compiler refuses. Names such as `a` and `b` stand for declarations in a program. The code is the first [diagnostic](../reference/errors.md) for the line.
@@ -203,7 +211,6 @@ The tables follow the order in the [language specification](https://github.com/t
 | Refused form | Code | What to write instead | Chapter |
 | --- | --- | --- | --- |
 | `let a = 1;` | `SYN06` | Put changing state inside a function. | [Variables and constants](../basics/variables.md) |
-| `f();` | `SYN06` | Call the function from the program entry. | [Programs and libraries](../modules/programs.md) |
 | `function f(): void { var a = 1; }` | `SYN06` | Use a block-scoped variable. | [Variables and constants](../basics/variables.md) |
 | `function f(): void { let a = 1, b = 2; }` | `SYN03` | Declare each name in its own statement. | [Variables and constants](../basics/variables.md) |
 | `function f(): void { function g(): void { } }` | `SYN06` | Bind an arrow to a local name. | [Arrow functions and function types](../functions/arrows.md) |
@@ -238,7 +245,6 @@ The tables follow the order in the [language specification](https://github.com/t
 | `const a = b?.();` | `SYN03` | Test for null before calling. | [Missing values](../basics/absence.md) |
 | `const a = <T>(x: T) => x;` | `SYN03` | Write a named generic function. | [Generic functions](../generics/functions.md) |
 | `const a = new A;` | `SYN03` | Put parentheses after the class name. | [Classes and constructors](../types/classes.md) |
-| `const a = /b/g;` | `REG02` | Use a pattern without the flag and visit all matches. | [Replace and split with patterns](../basics/replacement.md) |
 | `const a = 1n;` | `SYN08` | Choose the width with a type annotation. | [Number types and literals](../basics/numbers.md) |
 | `const a = void b;` | `SYN06` | Call the function as a separate statement. | [Functions and results](../functions/functions.md) |
 | `const a = (b = c);` | `SYN03` | Assign the value in a statement of its own. | [Assignment and evaluation order](../functions/assignment.md) |

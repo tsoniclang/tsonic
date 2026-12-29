@@ -22,14 +22,17 @@ A file imports only from its own folder and from the folders before it in the li
 
 ## An id knows its table
 
-All rows are in tables, and a row refers to another one by its position. The type of the row is part of the type of the id. Here is [`Id`](../../src/base/identity/id.ts) with the current name `Copy` for automatic copying.
+All rows are in tables, and a row refers to another one by its position. The type of the row is part of the type of the id. Here is [`Id`](../../src/base/identity/id.ts) as used by the compiler. The compiler calls its internal type for automatic copying `ImplicitlyCopyable`. In a Tsonic program, import `Copy` from `lang:capabilities`.
 
 ```ts
-import { Copy } from "lang:capabilities";
+import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 
-export class Id<Row> implements Copy {
+// The row type distinguishes equal positions in unrelated tables at compile time.
+export class Id<Row> implements ImplicitlyCopyable {
     readonly position: uint32;
+
     constructor(position: uint32) { this.position = position; }
+
     same(other: Id<Row>): boolean { return this.position === other.position; }
 }
 ```
@@ -39,8 +42,26 @@ export class Id<Row> implements Copy {
 [`Arena`](../../src/base/identity/arena.ts) gives a new id to each row that it stores. [`Table`](../../src/base/identity/table.ts) holds further facts about rows of an arena. Its `at` lends the value. Its `exchange` installs a new value and returns the old one.
 
 ```ts
-class Table<Key, Value> {
-    at(key: Id<Key>): borrow<Value, this> { return rowAt(this.facts, key.position); }
+export class Table<Key, Value> {
+    private facts: List<Value>;
+
+    constructor() { this.facts = createList<Value>(); }
+
+    count(): uint32 { return rowCount(this.facts); }
+
+    append(this: mut<Table<Key, Value>>, value: owned<Value>): void {
+        appendRow(this.facts, move(value));
+    }
+
+    // Only the unpublished suffix of a speculative pass may be discarded.
+    pop(this: mut<Table<Key, Value>>): origins<Value, this> {
+        return popRow(this.facts);
+    }
+
+    at(key: Id<Key>): borrow<Value, this> {
+        return rowAt(this.facts, key.position);
+    }
+
     exchange(this: mut<Table<Key, Value>>, key: Id<Key>, value: owned<Value>): origins<Value, this> {
         return exchangeRow(this.facts, key.position, move(value));
     }
@@ -75,15 +96,12 @@ A set of names without data is a class with a label and one constant for each na
 
 ## Absence is a value
 
-A function that may find nothing returns a type with `null`, and the caller has to test it. [`Facts.get`](../../src/flow/facts.ts) can return a fact at position zero.
+A function that may find nothing returns a type with `null`, and the caller has to test it. [`Facts.get`](../../src/flow/facts.ts) can return a fact at position zero. The comparison in `sameFact` treats two missing facts as equal and compares positions only when both facts are present.
 
 ```ts
-class Facts<K, V> {
-    get(key: Id<K>): Id<V> | null {
-        const slot = this.slots.lookup(key.position, 0);
-        if (slot === null) return null;
-        return rowAt(this.values, slot);
-    }
+export function sameFact<V>(left: Id<V> | null, right: Id<V> | null): boolean {
+    if (left === null) return right === null;
+    return right !== null && left.same(right);
 }
 ```
 
@@ -106,11 +124,7 @@ A rule does not look for the next operation, and the walk does not know what a r
 
 [`Table.append`](../../src/base/identity/table.ts) borrows the table for change with `mut`. It takes the new value with `owned` and passes it to the list with `move`.
 
-```ts
-class Table<Key, Value> {
-    append(this: mut<Table<Key, Value>>, value: owned<Value>): void { appendRow(this.facts, move(value)); }
-}
-```
+See the [table implementation](#an-id-knows-its-table) above. After `appendRow` takes the value, `append` can no longer read it.
 
 A trial of an overload uses the same mechanism as a branch. It works on the rows and facts of the body, and what it added is removed if the overload is not chosen.
 
