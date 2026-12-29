@@ -72,7 +72,9 @@ export class Sources {
 
     retainedCount(): uint32 {
         const retired: borrow<Arena<Source> | null> = this.retired;
-        if (retired === null) { return this.positions.count(); }
+        if (retired === null) {
+            return this.positions.count();
+        }
         return this.positions.count() + retired.count();
     }
 
