@@ -76,32 +76,25 @@ export function requiredOperator(
     design();
 }
 
-// Look up the two operand families once for each ordered pair. The expected result
-// never breaks a tie. A requirement can supply evidence only for an open parameter.
-export function operatorCandidates(
-    bindings: Bindings,
-    types: mut<Types>,
-    formation: mut<SignatureFormation>,
-    operator: NumericOperator,
-    left: TypeId,
-    right: TypeId,
-    site: Span,
-    reports: mut<Reports>,
-): List<OperatorEvidence> {
-    design();
-}
+export class OperatorUse implements ImplicitlyCopyable {
+    readonly operator: NumericOperator;
+    readonly left: TypeId;
+    readonly right: TypeId;
+    readonly site: Span;
+    constructor(operator: NumericOperator, left: TypeId, right: TypeId, site: Span) {
+        design();
+    }
 
-export function projectOperator(
-    types: mut<Types>,
-    formation: mut<SignatureFormation>,
-    bound: OperatorBound,
-    actual: TypeId,
-    enclosing: Environment | null,
-    scope: Environment | null,
-    site: Span,
-    reports: mut<Reports>,
-): OperatorBound | null {
-    design();
+    // Look up the two operand families once for each ordered pair. The expected result
+    // never breaks a tie. A requirement can supply evidence only for an open parameter.
+    candidates(
+        bindings: Bindings,
+        types: mut<Types>,
+        formation: mut<SignatureFormation>,
+        reports: mut<Reports>,
+    ): List<OperatorEvidence> {
+        design();
+    }
 }
 
 export class Contracts {

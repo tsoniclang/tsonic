@@ -15,10 +15,8 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { NumericOperator } from "../../syntax/tokens/operators.js";
 import type { OperatorBound } from "../../types/formation/bounds.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
-import type { OperatorEvidence } from "../contracts/contracts.js";
+import { OperatorUse, type OperatorEvidence } from "../contracts/contracts.js";
 import type { Headers } from "../contracts/completed.js";
 import { Application, type ConstructorUse } from "../inputs/kinds.js";
 import type { mut } from "../../platform/core.js";
@@ -42,10 +40,7 @@ export function unmet(
 export function selectOperator(
     bindings: Bindings,
     headers: mut<Headers>,
-    operator: NumericOperator,
-    left: TypeId,
-    right: TypeId,
-    site: Span,
+    use: OperatorUse,
     reports: mut<Reports>,
 ): OperatorEvidence | null {
     design();

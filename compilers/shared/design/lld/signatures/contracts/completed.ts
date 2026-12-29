@@ -5,7 +5,7 @@
 
 import type { OperatorBound } from "../../types/formation/bounds.js";
 import type { NumericOperator } from "../../syntax/tokens/operators.js";
-import type { OperatorEvidence } from "./contracts.js";
+import type { OperatorUse, OperatorEvidence } from "./contracts.js";
 import { design } from "../../design.js";
 import { ScalarCalls } from "./scalar-calls.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -351,10 +351,7 @@ export class Headers {
     operatorMatches(
         this: mut<Headers>,
         bindings: Bindings,
-        operator: NumericOperator,
-        left: TypeId,
-        right: TypeId,
-        site: Span,
+        use: OperatorUse,
         reports: mut<Reports>,
     ): List<OperatorEvidence> {
         design();

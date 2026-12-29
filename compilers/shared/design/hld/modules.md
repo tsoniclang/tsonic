@@ -34,7 +34,7 @@ The last column names the test folder relative to `test`.
 | signatures/inputs | Determines which values and loans a declaration accepts | atomic bounded categories external inputs kinds loan-contents numeric-bounds origin-paths origins runtime static supply type-syntax | signatures |
 | signatures/types | Resolves the declared types needed before a signature can be published | annotations ast-types capabilities publication results storage threads | signatures |
 | signatures/contracts | Completes the callable contract of each declaration | applications completed contracts defaults interfaces overloads scalar-calls | signatures |
-| signatures/relations | Checks a completed signature against the guarantees of its declaration or counterpart | constructor-bounds counterpart crossing declared-text form growth places portable providers releases shape-bounds shapes | signatures |
+| signatures/relations | Checks a completed signature against the guarantees of its declaration or counterpart | constructor-bounds counterpart crossing declared-text form growth operator-bounds places portable providers releases shape-bounds shapes | signatures |
 | signatures/descriptions | Determines the order and callback obligations of foreign descriptions | callbacks described graph slash | signatures |
 | signatures/headers | Drives header collection and provides specialized signatures | headers specialize | signatures |
 | flow | Propagates path facts through branches, regions and joins | deltas facts paths regions routes seeds | verify |
