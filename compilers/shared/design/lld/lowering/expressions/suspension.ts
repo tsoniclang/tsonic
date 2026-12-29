@@ -43,6 +43,12 @@ export function wait(frame: mut<Frame>, row: TypedExpression, task: Taken | null
  * Convert the child before its transfer and attach it to that point. The producer retains
  * the offer until acceptance, including on failed delivery and close.
  */
-export function give(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Yielding, given: Taken): Offer<Child, Pause> {
+export function give(
+    frame: mut<Frame>,
+    rows: TypedRows,
+    node: NodeId,
+    action: Yielding,
+    given: Taken,
+): Offer<Child, Pause> {
     design();
 }
