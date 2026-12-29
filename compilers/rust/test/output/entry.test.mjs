@@ -240,15 +240,12 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         "modules/kernels/barriers:captured-choice",
         "concurrency/sequences/results-without-values:generator-of-an-interface-gives-nothing",
         "concurrency/sequences/results-without-values:async-generator-of-an-interface-gives-an-error",
-        "concurrency/threads/weak-after-release:generic-upgrade",
-        "loops/indexed:an-absent-value-is-tested-first",
     ];
     for (const { name, content } of await readCases(cases)) {
         const { program, diagnostics } = api.checkSource(build(caseApi, { ...projectOf(content), library: true }));
         assert.ok(program, JSON.stringify(diagnostics));
         const options = api.createOptions();
-        const selected = name.includes("weak-after-release") ? "weak" : "run";
-        const index = api.programEntries(program).findIndex(e => e.name === selected);
+        const index = api.programEntries(program).findIndex(e => e.name === "run");
         assert.ok(index >= 0, name);
         api.selectEntry(options, index);
         const { project, diagnostic } = emitClient(program, options);
@@ -260,14 +257,31 @@ test("selected public cases refuse kernels and preserve Rust wrapper types and c
         }
         assert.equal(diagnostic, null, name);
         const file = path => project.files.find(f => f.path === path).text;
-        if (selected === "weak") {
-            assert.doesNotMatch(file("tsonic_types.rs"), /impl tsonic_runtime::Release/);
-        } else if (name.startsWith("loops/")) {
-            assert.match(file("lib.rs"), /Option<&\(dyn .* \+ 'static\)>/);
-        } else {
-            assert.match(file("lib.rs"), /pub type Sequence_.*Sequence<::std::boxed::Box<dyn /);
-        }
+        assert.match(file("lib.rs"), /pub type Sequence_.*Sequence<::std::boxed::Box<dyn /);
     }
+});
+
+test("a nullable interface receiver uses the typed Rust trait reference", () => {
+    const { project, diagnostic } = emit(`
+interface Reader { read(): int32; }
+export function run(value: Reader | null): int32 {
+    if (value === null) return 0;
+    return value.read();
+}`);
+    assert.equal(diagnostic, null);
+    const file = project.files.find(f => f.path === "lib.rs");
+    assert.match(file.text, /Option<&\(dyn .* \+ 'static\)>/);
+});
+
+test("an upgrade of a generic weak reference produces no release for the borrowed input", () => {
+    const { project, diagnostic } = emit(`
+import { Weak } from "common:rc";
+function alive<T>(source: Weak<T>): boolean { return source.upgrade() !== null; }
+export function weak(source: Weak<int32>): boolean { return alive<int32>(source); }`);
+    assert.equal(diagnostic, null);
+    const file = project.files.find(f => f.path === "lib.rs");
+    assert.match(file.text, /pub fn weak\([^)]*: &/);
+    assert.doesNotMatch(file.text, /(?:TryRelease::try_release|Release::release)\(a0\)/);
 });
 
 test("loan union inputs and their variant table use the same public path", () => {

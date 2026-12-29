@@ -1,5 +1,5 @@
 import { caseApi } from "../support/adapter.mjs";
-import { emitClient } from "../support/boundary/frame.mjs";
+import { emitUniform } from "../support/boundary/frame.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
@@ -41,15 +41,15 @@ function host(facts) {
 
 test("only the role binds the target query and it cannot be overridden", () => {
     const missing = host(total);
-    assert.equal(emitClient(missing.program, missing.options).diagnostic.code, "RUST_LINK");
+    assert.equal(emitUniform(missing.program, missing.options).diagnostic.code, "RUST_LINK");
     const { program, options } = host({ ...total, runtime: "target.linux" });
-    const result = emitClient(program, options);
+    const result = emitUniform(program, options);
     assert.equal(result.diagnostic, null);
     assert.match(result.project.files.find(row => row.path === "lib.rs").text, /cfg!\(target_os = "linux"\)/);
-    api.linkFunction(options, api.externals(program)[0].id, "other::query");
+    api.linkFunction(options, api.externals(program).find(site => site.name === "linux").id, "other::query");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    assert.match(emitClient(program, options).diagnostic.message, /already has a provider/);
+    assert.match(emitUniform(program, options).diagnostic.message, /already has a provider/);
 });
 
 test("a closed renamed pointer method uses the element and the receiver address", () => {
@@ -108,7 +108,7 @@ import { first } from "./raw";
             return value;
         }`,
     );
-    const result = emitClient(program, options);
+    const result = emitUniform(program, options);
     assert.equal(result.diagnostic, null);
     const source = result.project.files.map(row => row.text).join("\n");
     assert.match(source, /core::ptr::NonNull<i32>/);
@@ -162,7 +162,7 @@ import { at } from "./raw";
             return unsafe(() => p.get());
         }`,
     );
-    const result = emitClient(program, options);
+    const result = emitUniform(program, options);
     assert.equal(result.diagnostic, null);
     const source = result.project.files.map(row => row.text).join("\n");
     assert.match(source, /(_v\d+): &\s*\[i32\][^{]*\{\s*return core::ptr::NonNull::from\(\1\)\.cast\(\)/);
@@ -173,10 +173,10 @@ function iteratorProgram(body, conversion, failslater) {
     const declaration = "export declare function values(): Sequence<int32>;";
     const edge = unit("steps", declaration, { values: { ...total, failslater, failsclose: true } });
     const { program, options } = checked(edge, 'import { values } from "./steps"; ' + body);
-    api.linkFunction(options, api.externals(program)[0].id, "native::values");
+    api.linkFunction(options, api.externals(program).find(site => site.name === "values").id, "native::values");
     api.linkValue(options, conversion);
     api.linkNeeds(options, "none", null, "native::close", "safe");
-    return emitClient(program, options);
+    return emitUniform(program, options);
 }
 
 test("a single external traversal runs a concrete iterator and closes early exactly once", () => {
@@ -210,7 +210,7 @@ test("a claim mutates the offered field of the caught report", () => {
             return !take(error);
         }`,
     );
-    const result = emitClient(program, options);
+    const result = emitUniform(program, options);
     assert.equal(result.diagnostic, null);
     const rust = result.project.files.map(row => row.text).join("\n");
     assert.match(rust, /!std::mem::replace\(&mut _v\d+\.offered, true\)/);

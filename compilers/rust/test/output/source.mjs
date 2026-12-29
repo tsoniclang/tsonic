@@ -1,4 +1,4 @@
-import { emitClient } from "../support/boundary/frame.mjs";
+import { emitUniform } from "../support/boundary/frame.mjs";
 import { collect } from "../programs/applications/packages.mjs";
 import { runClient } from "../support/build.mjs";
 import assert from "node:assert/strict";
@@ -15,7 +15,7 @@ export function emit(text, application = false, testBuild = false, imports = [])
     if (!application) {
         api.programEntries(checked.program).forEach((_, index) => api.selectEntry(options, index));
     }
-    return emitClient(checked.program, options, true);
+    return emitUniform(checked.program, options);
 }
 
 export function checkClient(project, body) {

@@ -1,5 +1,8 @@
 /** [lld]
  * Owns: declaration and member positions, suggestions for unknown names
+ * Match a written signature against ordinary and operator methods alike.
+ * Bare names and name suggestions exclude operators. Reject missing and ambiguous
+ * selectors. Attach facts only to the selected declaration.
  * Leaves to others: marker signatures
  */
 

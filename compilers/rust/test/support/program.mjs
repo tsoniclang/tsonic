@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { collect } from "../programs/applications/packages.mjs";
-import { emitClient } from "./boundary/frame.mjs";
+import { emitClient, emitUniform } from "./boundary/frame.mjs";
 import { caseApi, sourceProject } from "./adapter.mjs";
 import * as api from "@tsonic/rust";
 import { application, build, execute } from "./build.mjs";
@@ -76,7 +76,7 @@ export function runProgram(files, args, slash = false, inspect) {
     api.linkValue(options, "str");
     api.linkValue(options, "direct");
     api.linkNeeds(options, "none", null, null, "safe");
-    const { project, diagnostic } = emitClient(program, options, true);
+    const { project, diagnostic } = emitUniform(program, options);
     assert.equal(diagnostic, null);
     inspect?.(project.files);
     const sources = project.files.map(file =>

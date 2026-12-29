@@ -397,6 +397,34 @@ function interruptions(command, folder) {
 }
 
 function checks(command, folder) {
+    test("the target sees one command and publishes notices only after a successful check", async () => {
+        const cwd = join(folder, "notices");
+        await write(cwd, {
+            ...sources,
+            "tsonic.json": '{ "main": "src/main.ts", "targets": { "x": { "notices": true } } }',
+        });
+        const before = await treeOf(cwd);
+        assert.deepEqual(await command(cwd, ["check"]), {
+            code: 0,
+            output: "Checked 2 modules\nFirst notice.\nSecond notice.\n",
+            errors: "",
+        });
+        assert.deepEqual(await treeOf(cwd), before);
+        assert.deepEqual(await command(cwd, ["build"]), {
+            code: 0,
+            output: "Wrote out/x\nBuild complete.\nStart it with x.\n",
+            errors: "",
+        });
+        await write(cwd, {
+            "src/main.ts": 'import { refused } from "./refused"; export function main(): void { refused(); }',
+            "src/refused.ts": "export function refused(): void {}",
+        });
+        const failed = await command(cwd, ["check"]);
+        assert.equal(failed.code, 1);
+        assert.equal(failed.output, "");
+        assert.match(failed.errors, /X01/);
+    });
+
     test("a path changes during a build and the command checks it again", async context => {
         const old = { "out/x/.tsonic": "x\ntsonic-x 0.9.0\n", "out/x/deep/old.txt": "old\n" };
         const expected = join(folder, "completed");

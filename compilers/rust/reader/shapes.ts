@@ -452,7 +452,9 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
 
 // Extend each existing choice independently. A single argument can take
 // one form, determined by its own raw pointer row.
-function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, id: string, name: string): void {
+function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, base: uint32): void {
+    const id = lib.items[base].path;
+    const name = lib.items[base].name;
     const j: borrow<Json> = forms.doc.json;
     const sig = j.get(forms.doc.inner(home.item), "sig");
     let choices: AddressChoice[] = [new AddressChoice("")];
@@ -488,6 +490,9 @@ function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, id: st
             let variant = new Item(lib.instance, name, id + suffix, "");
             variant.link.path = home.path;
             overload(variant, forms, home.item, "");
+            if (lib.items[base].binding !== null && variant.reason.isEmpty()) {
+                lib.items[base].link.addressForms.push(variant.id);
+            }
             lib.add(move(variant));
         }
         if (!variadic) {
@@ -539,9 +544,10 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
             const count = doc.json.children(doc.json.get(sig, "inputs")).len();
             item.binding = new Binding(item.id, null, name, "function", count);
         }
+        const base = lib.items.len();
         lib.add(move(item));
         if (valid) {
-            addressChoices(lib, forms, home, id, name);
+            addressChoices(lib, forms, home, base);
         }
         return;
     } else if (!home.primitiveAlias.isEmpty()) {
