@@ -84,6 +84,7 @@ import { siteOf } from "../../rows/program.js";
 import { type Dispatch, valueType } from "../selection/dispatch.js";
 import { SelectionIssue } from "../selection/facts.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
+import type { StorageUses } from "../selection/storage.js";
 import type { Suppliers } from "../selection/suppliers.js";
 import type { TaskFields } from "../selection/task-fields.js";
 import { bindPlan } from "./plans.js";
@@ -692,6 +693,7 @@ export function publishBody(
     ready: ReadyTasks,
     suppliers: Suppliers,
     fields: TaskFields,
+    storage: StorageUses,
 ): SelectedBody | SelectionIssue {
     const tree = view.code.body.structure();
     const id = bodyId(view, view.number);
@@ -708,7 +710,7 @@ export function publishBody(
             null,
         );
     }
-    const locals = view.bindings(suppliers.kernels);
+    const locals = view.bindings(storage, suppliers.kernels);
     const plan = bindPlan(exits, rowCount(locals));
     if (plan === null) {
         return new SelectionIssue(null, "Unresolved cleanup continuation in selected body", name.site, null);

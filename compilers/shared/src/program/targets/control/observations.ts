@@ -1,3 +1,4 @@
+import type { StorageUses } from "../selection/storage.js";
 import { Id } from "../../../base/identity/id.js";
 import { Outline, Spot } from "../../rows/outline.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
@@ -37,7 +38,7 @@ import {
 } from "../../../core/bodies/verified.js";
 import { ClosureBuild } from "../../../core/operations/build.js";
 import { Call, type Target } from "../../../core/operations/call.js";
-import { Advance, Element, Loop, Scalar, Yield } from "../../../core/operations/control.js";
+import { Advance, Element, Loop, Scalar } from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import { Borrow, Copy, Move, Write } from "../../../core/operations/transfer.js";
 import {
@@ -53,8 +54,6 @@ import { isResult, Slot, type SlotId, SlotUse, constantSlot } from "../../../cor
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { readPassing } from "../../../types/rows/type-rows.js";
-import type { LoanFlow } from "../../loans/flow.js";
-import { SlotAccess } from "../../reads/slot-access.js";
 import { type Program, siteOf } from "../../rows/program.js";
 import type { Facts } from "../selection/facts.js";
 import type { KernelLinks } from "../selection/kernel-links.js";
@@ -173,6 +172,7 @@ class State {
     escapes: boolean;
     written: boolean;
     rights: List<ProofSupport>;
+    demands: uint32;
 
     constructor() {
         this.address = false;
@@ -184,21 +184,21 @@ class State {
         this.escapes = false;
         this.written = false;
         this.rights = createList<ProofSupport>();
+        this.demands = 0;
     }
 }
 
-function storageFacts(code: Verified, selected: Facts, number: uint32): List<State> {
+function storageFacts(code: Verified, selected: Facts, number: uint32, points: PointUses): List<State> {
     let states = createList<State>();
-    const loans: borrow<LoanFlow> = selected.loans;
     for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
         const slot = new Id<Slot>(i);
-        const node = loans.nodes.slot(number, slot);
+        const node = selected.loans.nodes.slot(number, slot);
         let state = new State();
-        state.address = loans.compared(node);
-        if (!code.body.slot(slot).content.owned() && loans.firstFrom(node) !== 0) {
+        state.address = selected.loans.compared(node);
+        if (!code.body.slot(slot).content.owned() && selected.loans.firstFrom(node) !== 0) {
             state.address = true;
         }
-        state.written = loans.changed(node) || loans.replaced(node);
+        state.written = selected.loans.changed(node) || selected.loans.replaced(node);
         appendRow(states, move(state));
     }
     for (let i: uint32 = 0; i < code.supportCount(); i += 1) {
@@ -219,7 +219,16 @@ function storageFacts(code: Verified, selected: Facts, number: uint32): List<Sta
         inspectOperation(code, id, states);
     }
     for (let i: uint32 = 0; i < code.useCount(); i += 1) {
-        const use = code.use(new Id<ProofUse>(i));
+        const key = new Id<ProofUse>(i);
+        const use = code.use(key);
+        // Include saved selectors and dependent backings in the same demand count.
+        // A later end has a use of its own, even when it runs on a failed exit.
+        if (!use.action.same(usePut) && points.valid) {
+            const needed = points.supporting(key);
+            for (let k: uint32 = 0; k < needed.count(); k += 1) {
+                editRow(states, needed.at(k).position).demands += 1;
+            }
+        }
         const source = slotOf(code, use.subject);
         if (source === null) {
             continue;
@@ -303,6 +312,10 @@ function inspectOperation(code: Verified, id: OperationId, states: mut<List<Stat
 }
 
 function frameStorage(code: Verified, frame: Frame, states: mut<List<State>>): void {
+    const offer = frame.ready;
+    if (offer !== null) {
+        editRow(states, offer.position).suspended = true;
+    }
     const outstanding = frame.outstanding;
     if (outstanding !== null) {
         editRow(states, outstanding.position).suspended = true;
@@ -409,7 +422,6 @@ export class Observations {
     private readonly homes: Homes;
     private readonly states: List<State>;
     private readonly makers: origins<Fillers, program>;
-    private readonly reads: SlotAccess;
     private readonly outline: Outline;
 
     constructor(program: Program, selected: Facts, selectedNumber: uint32, domain: Domain, owner: BodyStamp) {
@@ -430,9 +442,8 @@ export class Observations {
         this.points = new PointUses(code);
         this.homes = new Homes(code);
         this.makers = new Fillers(code.body);
-        this.reads = new SlotAccess(code);
         this.outline = new Outline(code.body);
-        this.states = storageFacts(code, selected, number);
+        this.states = storageFacts(code, selected, number, this.points);
     }
 
     point(at: Point): Point {
@@ -517,7 +528,7 @@ export class Observations {
         );
     }
 
-    bindings(kernels: KernelLinks): List<Binding> {
+    bindings(storage: StorageUses, kernels: KernelLinks): List<Binding> {
         let result = createList<Binding>();
         for (let i: uint32 = 0; i < this.homes.slots.count(); i += 1) {
             const slot = new Id<Slot>(this.homes.slots.at(i));
@@ -525,13 +536,20 @@ export class Observations {
             const state = rowAt(this.states, slot.position);
             const sharing = new Sharing(state.address, state.captured && state.changed, state.captured, state.changed);
             const lifetime = new Lifetime(state.conditional, state.partial, state.suspended, state.escapes);
-            const plan = new Storage(sharing, lifetime, this.supports(slot));
+            const node = this.selected.loans.nodes.slot(this.number, slot);
+            const required = new Storage(
+                sharing,
+                lifetime,
+                this.supports(slot),
+                storage.needs(this.number, node),
+                storage.requiresBacking(node),
+            );
             const role = row.role;
             const mutable =
                 row.content.mutable() || (state.written && (!is<SlotUse>(role) || !role.same(constantSlot)));
             appendRow(
                 result,
-                new Binding(this.declaration(slot, i, kernels), row.type, row.content, mutable, move(plan)),
+                new Binding(this.declaration(slot, i, kernels), row.type, row.content, mutable, move(required)),
             );
         }
         if (this.selected.needsExecutor(this.number) && !is<Device>(this.domain)) {
@@ -545,8 +563,8 @@ export class Observations {
             const source = new DeclarationSite(siteOf(this.program, root.site.origin), null, null, scope, null);
             const sharing = new Sharing(true, false, false, false);
             const lifetime = new Lifetime(false, false, this.code.frameRowCount() !== 0, false);
-            const plan = new Storage(sharing, lifetime, createList<Support>());
-            appendRow(result, new Binding(source, executor, readPassing, false, move(plan)));
+            const required = new Storage(sharing, lifetime, createList<Support>(), null, false);
+            appendRow(result, new Binding(source, executor, readPassing, false, move(required)));
         }
         return move(result);
     }
@@ -575,13 +593,13 @@ export class Observations {
         }
         const request = frame.outstanding;
         const pending = request === null ? null : this.binding(request);
-        const op = this.code.body.row(frame.point).operation;
-        let offer: BindingRef | null = null;
-        if (is<Yield>(op)) {
-            const value = op.value;
-            if (is<Id<Slot>>(value)) {
-                offer = this.binding(value);
-            }
+        const ready = frame.ready;
+        const offer = ready === null ? null : this.binding(ready);
+        if (offer !== null) {
+            addLive(live, marks, offer);
+        }
+        if (pending !== null) {
+            addLive(live, marks, pending);
         }
         const values = new PendingValues(pending, offer);
         return new Resumption(values, context, move(live), move(support), deliveries(this.code, frame));
@@ -657,7 +675,7 @@ export class Observations {
         for (let i: uint32 = 0; i < support.count(); i += 1) {
             const slot = support.at(i);
             const state = rowAt(this.states, slot.position);
-            if (!this.reads.sole(slot) || state.suspended || state.captured || state.escapes || state.partial) {
+            if (state.demands !== 1 || state.suspended || state.captured || state.escapes || state.partial) {
                 return false;
             }
         }
@@ -787,26 +805,29 @@ export class Observations {
     }
 
     private unchanged(source: SlotId): boolean {
-        const loans: borrow<LoanFlow> = this.selected.loans;
-        let seen = zeros(loans.nodes.count());
-        let pending = new Uint32Vector(loans.nodes.count());
-        const first = loans.nodes.slot(this.number, source);
+        let seen = zeros(this.selected.loans.nodes.count());
+        let pending = new Uint32Vector(this.selected.loans.nodes.count());
+        const first = this.selected.loans.nodes.slot(this.number, source);
         seen.replace(first, 1);
         pending.append(first);
         while (pending.count() !== 0) {
             const node = pending.pop();
-            if (loans.changed(node) || loans.replaced(node)) {
+            if (this.selected.loans.changed(node) || this.selected.loans.replaced(node)) {
                 return false;
             }
-            for (let edge = loans.firstFrom(node); edge !== 0; edge = loans.nextFrom(edge - 1)) {
-                const next = loans.edge(edge - 1).to;
+            for (
+                let edge = this.selected.loans.firstFrom(node);
+                edge !== 0;
+                edge = this.selected.loans.nextFrom(edge)
+            ) {
+                const next = this.selected.loans.edge(edge - 1).to;
                 if (seen.at(next) === 0) {
                     seen.replace(next, 1);
                     pending.append(next);
                 }
             }
-            for (let edge = loans.firstTo(node); edge !== 0; edge = loans.nextTo(edge - 1)) {
-                const next = loans.edge(edge - 1).from;
+            for (let edge = this.selected.loans.firstTo(node); edge !== 0; edge = this.selected.loans.nextTo(edge)) {
+                const next = this.selected.loans.edge(edge - 1).from;
                 if (seen.at(next) === 0) {
                     seen.replace(next, 1);
                     pending.append(next);

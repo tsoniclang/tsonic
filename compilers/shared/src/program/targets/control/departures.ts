@@ -25,6 +25,8 @@ import {
     First,
     type FlagId,
     type Frame,
+    frameError,
+    frameExhausted,
     Handler,
     LoopBody,
     LoopStep,
@@ -42,6 +44,7 @@ import {
 } from "../../../core/bodies/release.js";
 import {
     Loop,
+    Offer,
     Protected,
     Sequence,
     type StatementKind,
@@ -49,7 +52,14 @@ import {
     Traversal,
     Update,
 } from "../../../core/bodies/statements.js";
-import { ExpressionRef, type Occurrence, Point, ScopeRef, StatementRef } from "../../../core/bodies/structure.js";
+import {
+    ExpressionRef,
+    type Occurrence,
+    Point,
+    Request,
+    ScopeRef,
+    StatementRef,
+} from "../../../core/bodies/structure.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import {
     Breaking,
@@ -61,21 +71,22 @@ import {
     Value,
 } from "../../../core/bodies/ways.js";
 import { Arithmetic, Bound, Convert, through } from "../../../core/operations/compute.js";
-import { Await, Loop as Repeat, Start as StartProducer } from "../../../core/operations/control.js";
+import {
+    Advance,
+    Await,
+    Loop as Repeat,
+    Produce,
+    Start as StartProducer,
+    Yield,
+} from "../../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
-import type { Constant, ConstantId } from "../../../core/storage/constant.js";
+import type { ConstantId } from "../../../core/storage/constant.js";
 import type { BodyId, ClosureKey, InstanceKey } from "../../../core/storage/key.js";
 import type { LoopId, ScopeId } from "../../../core/storage/marks.js";
 import type { Operand, Place } from "../../../core/storage/place.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
-import { opDivide, opRemainder } from "../../../syntax/tokens/operators.js";
-import {
-    type Fault,
-    faultConversionRange,
-    faultShiftRange,
-    faultZeroDivisor,
-} from "../../../types/domains/operators.js";
+import { type Fault, faultConversionRange, arithmeticFault } from "../../../types/domains/operators.js";
 import { ownedPassing, type TypeId } from "../../../types/rows/type-rows.js";
 import { Outline } from "../../rows/outline.js";
 import { siteOf, type SourceSite } from "../../rows/program.js";
@@ -293,9 +304,9 @@ function changes(exits: Departures, id: StartId): List<Change> {
     return move(rows);
 }
 
-function emptyPoint(view: Observations, outline: Outline, number: uint32): Point {
+function emptyPoint(view: Observations, outline: Destinations, number: uint32): Point {
     const tree = view.code.body.structure();
-    const parent = outline.owner(number);
+    const parent = outline.blocks.owner(number);
     if (parent === 0) {
         const row = rowAt(tree.statements, tree.root.position);
         if (is<Sequence>(row.kind)) {
@@ -317,11 +328,14 @@ function emptyPoint(view: Observations, outline: Outline, number: uint32): Point
         if (is<Traversal<Child, Pause, Point>>(row.kind)) {
             return row.kind.onContinue;
         }
+        if (is<Offer<Child, Pause>>(row.kind) && row.kind.delegated) {
+            return delegatedRequest(view, ref);
+        }
     }
     return point;
 }
 
-function attached(view: Observations, outline: Outline, start: Start): Point | null {
+function attached(view: Observations, outline: Destinations, start: Start): Point | null {
     const at = start.site;
     if (is<Edge>(at)) {
         return proofPoint(view, at.operation);
@@ -348,22 +362,59 @@ function attached(view: Observations, outline: Outline, start: Start): Point | n
     return null;
 }
 
-function loopNode(view: Observations, loop: LoopId): StatementRef {
-    const allOperations = view.code.body.operationCount();
-    for (let i: uint32 = 0; i < allOperations; i += 1) {
-        const id = new Id<OperationRow>(i);
-        const op = view.code.body.row(id).operation;
-        if (is<Repeat>(op) && op.mark.same(loop)) {
-            const node = proofPoint(view, id).node;
-            if (is<StatementRef>(node)) {
-                return node;
+class Destinations {
+    readonly blocks: Outline;
+    private readonly loops: Uint32Vector;
+
+    constructor(code: Verified) {
+        this.blocks = new Outline(code.body);
+        let loops = zeros(code.body.loopCount());
+        const allOperations = code.body.operationCount();
+        for (let i: uint32 = 0; i < allOperations; i += 1) {
+            const op = code.body.row(new Id<OperationRow>(i)).operation;
+            if (is<Repeat>(op)) {
+                loops.replace(op.mark.position, i + 1);
+            }
+        }
+        this.loops = move(loops);
+    }
+
+    loop(view: Observations, loop: LoopId): Point {
+        const index = this.loops.at(loop.position);
+        if (index === 0) {
+            throw new Error("Missing loop destination in selected body");
+        }
+        return proofPoint(view, new Id<OperationRow>(index - 1));
+    }
+}
+
+function loopStatement(point: Point): StatementRef {
+    const node = point.node;
+    if (!is<StatementRef>(node)) {
+        throw new Error("Loop has no enclosing statement");
+    }
+    return node;
+}
+
+// A delegated offer has an implicit round. The request consumes the
+// next item of the inner sequence and the offer suspends the outer one.
+function delegatedRequest(view: Observations, node: StatementRef): Point {
+    const row = rowAt(view.code.body.structure().statements, node.position);
+    for (let i: uint32 = 0; i < rowCount(row.site.phases); i += 1) {
+        if (is<Request>(rowAt(row.site.phases, i))) {
+            const point = new Point(node, i);
+            for (let j: uint32 = 0; j < view.points.count(point); j += 1) {
+                const id = view.points.operation(point, j);
+                if (is<Advance>(view.code.body.row(id).operation)) {
+                    return point;
+                }
             }
         }
     }
-    throw new Error("Missing loop destination in selected body");
+    throw new Error("Missing delegated sequence request");
 }
 
-function pending(view: Observations, reason: Reason): Pending {
+function pending(view: Observations, outline: Destinations, reason: Reason): Pending {
     if (is<Returning>(reason)) {
         const result = reason.result;
         return is<Value>(result)
@@ -379,14 +430,14 @@ function pending(view: Observations, reason: Reason): Pending {
     }
     if (is<Breaking>(reason)) {
         return new Pending(
-            new BreakTo(new StatementRef(view.owner, loopNode(view, reason.loop).position)),
+            new BreakTo(new StatementRef(view.owner, loopStatement(outline.loop(view, reason.loop)).position)),
             null,
             ownedPassing,
         );
     }
     if (is<Continuing>(reason)) {
         return new Pending(
-            new ContinueAt(new StatementRef(view.owner, loopNode(view, reason.loop).position)),
+            new ContinueAt(new StatementRef(view.owner, loopStatement(outline.loop(view, reason.loop)).position)),
             null,
             ownedPassing,
         );
@@ -402,8 +453,9 @@ function protect(view: Observations, id: OperationId): StatementRef {
     return node;
 }
 
-function loopArrival(view: Observations, loop: LoopId, leave: boolean, body: boolean): Point {
-    const node = loopNode(view, loop);
+function loopArrival(view: Observations, outline: Destinations, loop: LoopId, leave: boolean, body: boolean): Point {
+    const point = outline.loop(view, loop);
+    const node = loopStatement(point);
     const row = rowAt(view.code.body.structure().statements, node.position);
     if (is<Loop<Child>>(row.kind)) {
         if (body) {
@@ -414,10 +466,13 @@ function loopArrival(view: Observations, loop: LoopId, leave: boolean, body: boo
     if (is<Traversal<Child, Pause, Point>>(row.kind)) {
         return view.point(leave ? row.kind.onBreak : body ? row.kind.request : row.kind.onContinue);
     }
+    if (is<Offer<Child, Pause>>(row.kind) && row.kind.delegated) {
+        return view.point(leave ? point : delegatedRequest(view, node));
+    }
     throw new Error("Missing loop in selected body");
 }
 
-function arrival(view: Observations, outline: Outline, to: Destination): Arrival {
+function arrival(view: Observations, outline: Destinations, to: Destination): Arrival {
     if (is<First>(to)) {
         const block = view.code.block(to.block);
         const at =
@@ -436,13 +491,13 @@ function arrival(view: Observations, outline: Outline, to: Destination): Arrival
         return view.point(proofPoint(view, to.point));
     }
     if (is<LoopStep>(to)) {
-        return loopArrival(view, to.loop, false, false);
+        return loopArrival(view, outline, to.loop, false, false);
     }
     if (is<AfterLoop>(to)) {
-        return loopArrival(view, to.loop, true, false);
+        return loopArrival(view, outline, to.loop, true, false);
     }
     if (is<LoopBody>(to)) {
-        return loopArrival(view, to.loop, false, true);
+        return loopArrival(view, outline, to.loop, false, true);
     }
     if (is<Handler>(to)) {
         const node = protect(view, to.protect);
@@ -470,7 +525,7 @@ function arrival(view: Observations, outline: Outline, to: Destination): Arrival
     return new Finish();
 }
 
-function resumes(view: Observations, outline: Outline, route: RouteId, include: boolean): List<Arrival> {
+function resumes(view: Observations, outline: Destinations, route: RouteId, include: boolean): List<Arrival> {
     let rows = createList<Arrival>();
     let at = route;
     for (let i: uint32 = 0; i <= view.code.waitingCount(); i += 1) {
@@ -500,14 +555,17 @@ function closings(view: Observations, first: ClosingId | null): List<Point> {
     return move(rows);
 }
 
-function context(view: Observations, outline: Outline, id: WaitingId | null, closing: ClosingId | null): Context {
+function context(view: Observations, outline: Destinations, id: WaitingId | null, closing: ClosingId | null): Context {
     let rows = createList<Waiting>();
     let at = id;
     while (at !== null) {
         const item = view.code.waiting(at);
         const point = view.point(proofPoint(view, item.protect));
         const after = resumes(view, outline, item.resume, true);
-        appendRow(rows, new Waiting(point, pending(view, item.reason), move(after), closings(view, item.closing)));
+        appendRow(
+            rows,
+            new Waiting(point, pending(view, outline, item.reason), move(after), closings(view, item.closing)),
+        );
         at = item.parent;
     }
     return new Context(move(rows), closings(view, closing));
@@ -541,7 +599,11 @@ function checkAt(view: Observations, point: Point): Fault | BoundCheck | null {
             return faultConversionRange;
         }
         if (is<Arithmetic>(op) && op.fails) {
-            return op.operator.same(opDivide) || op.operator.same(opRemainder) ? faultZeroDivisor : faultShiftRange;
+            const fault = arithmeticFault(op.operator, op.domain);
+            if (fault === null) {
+                throw new Error("Missing checked arithmetic fault");
+            }
+            return fault;
         }
     }
     return null;
@@ -554,7 +616,9 @@ function prelude(code: Verified, id: StartId, route: RouteId): boolean {
     }
     const head = code.route(route).first;
     const first = code.exit(code.at(run, 0)).first;
-    return head === null ? first !== null : first === null || !head.same(first);
+    // A route with no work may resume a saved transfer. Its first
+    // crossed scope belongs to the saved route, with no local prefix.
+    return head !== null && (first === null || !head.same(first));
 }
 
 function work(view: Observations): Actions {
@@ -594,7 +658,7 @@ export class Departures {
     readonly flags: Flags;
     readonly canSuspend: boolean;
     private readonly ready: borrow<ReadyTasks, ready>;
-    private readonly outline: Outline;
+    private readonly outline: Destinations;
     private readonly starts: Starts;
     private readonly entries: Uint32Vector;
     private readonly failed: Uint32Vector;
@@ -604,7 +668,7 @@ export class Departures {
 
     constructor(view: Observations, ready: ReadyTasks) {
         const code: borrow<Verified> = view.code;
-        const outline = new Outline(code.body);
+        const outline = new Destinations(code);
         let starts = new Starts(view);
         let entries = new Uint32Vector(code.startCount());
         let failed = zeros(code.actionCount());
@@ -676,7 +740,7 @@ export class Departures {
         const from = code.start(start);
         const state = context(view, this.outline, from.waiting, from.closing);
         const to = arrival(view, this.outline, transfer.to);
-        const key = new Transfer(this.entry(start, 0), pending(view, transfer.reason), to);
+        const key = new Transfer(this.entry(start, 0), pending(view, this.outline, transfer.reason), to);
         return new Departure(
             key,
             move(state),
@@ -816,24 +880,35 @@ export class Departures {
         return move(results);
     }
 
-    private pause(id: OperationId, at: Point, resume: Point): Suspension {
+    private pause(id: OperationId, at: Point, pending: Point, resume: Point): Suspension {
         const view: borrow<Observations> = this.view;
         const point = view.point(at);
         const next = view.point(resume);
-        const wait = is<Await>(view.code.body.row(id).operation);
+        const op = view.code.body.row(id).operation;
+        const wait = is<Await>(op);
+        const scheduled = wait || (is<Advance>(op) && is<Produce>(op.item) && op.item.waits);
         const now = wait ? immediate(view, this.ready, id) : null;
-        return new Suspension(new PausePoints(point, next, point, next), now, wait, wait, this.frames(id, at));
+        const positions = new PausePoints(point, next, view.point(pending), next);
+        return new Suspension(positions, now, scheduled, scheduled, this.frames(id, at));
     }
 
     suspension(pause: Pause): Suspension {
-        const point = pause.suspend;
+        // Advance owns a request. Its pause records the place to save before
+        // delivery, while the request carries the item, error and exhausted exits.
+        let point = pause.suspend;
+        const node = point.node;
+        if (is<StatementRef>(node)) {
+            const tree = this.view.code.body.structure();
+            const kind: borrow<NodeKind> = rowAt(tree.statements, node.position).kind;
+            if (is<Traversal<Child, Pause, Point>>(kind)) {
+                point = kind.request;
+            }
+        }
         for (let i: uint32 = 0; i < this.view.points.count(point); i += 1) {
-            const op = this.view.points.operation(point, i);
-            const starts = this.view.code.starts(op);
-            for (let j: uint32 = 0; j < starts.count; j += 1) {
-                if (is<Suspend>(this.view.code.start(this.view.code.at(starts, j)).site)) {
-                    return this.pause(op, point, pause.resume);
-                }
+            const id = this.view.points.operation(point, i);
+            const op = this.view.code.body.row(id).operation;
+            if (is<Await | Yield>(op) || (is<Advance>(op) && is<Produce>(op.item) && op.item.waits)) {
+                return this.pause(id, point, pause.suspend, pause.resume);
             }
         }
         throw new Error("Missing operation at a suspension point");
@@ -845,10 +920,30 @@ export class Departures {
             const op = new Id<OperationRow>(i);
             if (is<StartProducer>(this.view.code.body.row(op).operation)) {
                 const point = proofPoint(this.view, op);
-                return this.pause(op, point, point);
+                return this.pause(op, point, point, point);
             }
         }
         return null;
+    }
+
+    private matches(frame: Frame, row: AlternativesAt): boolean {
+        const close = row.closed;
+        if (close === null || !close.same(frame.close)) {
+            return false;
+        }
+        const code: borrow<Verified> = this.view.code;
+        for (let i: uint32 = 0; i < frame.deliveries.count; i += 1) {
+            const delivery = code.delivery(code.at(frame.deliveries, i));
+            const start = delivery.kind.same(frameError)
+                ? row.failed
+                : delivery.kind.same(frameExhausted)
+                  ? row.exhausted
+                  : row.completed;
+            if (start === null || !start.same(delivery.start)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     complete(): boolean {
@@ -862,8 +957,10 @@ export class Departures {
             const rows = this.starts.at(point);
             let found = false;
             for (let j: uint32 = 0; j < rowCount(rows); j += 1) {
-                const close = rowAt(rows, j).closed;
-                if (close !== null && close.same(frame.close)) {
+                if (this.matches(frame, rowAt(rows, j))) {
+                    if (found) {
+                        return false;
+                    }
                     found = true;
                 }
             }

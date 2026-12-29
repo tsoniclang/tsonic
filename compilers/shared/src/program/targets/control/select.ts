@@ -4,6 +4,7 @@ import { type borrow, Error, is, move, type mut, type owned, type uint32 } from 
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import { type Assembly, type Program } from "../../rows/program.js";
 import { type Choice, entriesOf, Facts, SelectionIssue } from "../selection/facts.js";
+import { storage } from "../selection/storage.js";
 import { Suppliers } from "../selection/suppliers.js";
 import { TaskFields } from "../selection/task-fields.js";
 import { ReadyTasks } from "../selection/ready.js";
@@ -61,6 +62,7 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
         return issue;
     }
     const fields = new TaskFields(program, facts);
+    const backing = storage(program, facts);
     let rows = createList<SelectedBody>();
     for (let pass: uint32 = 0; pass < 2; pass += 1) {
         const domain: Domain = pass === 0 ? new Host() : new Device();
@@ -70,7 +72,7 @@ function publish(program: Program, facts: owned<Facts>, stamps: mut<BodyStamps>)
                 continue;
             }
             const view = new Observations(program, facts, i, domain, stamps.next());
-            const body = publishBody(view, ready, suppliers, fields);
+            const body = publishBody(view, ready, suppliers, fields, backing);
             if (is<SelectionIssue>(body)) {
                 return body;
             }

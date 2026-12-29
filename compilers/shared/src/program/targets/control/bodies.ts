@@ -1,3 +1,4 @@
+import type { StorageNeeds } from "../selection/storage.js";
 import { Error, is, move } from "../../../platform/core.js";
 import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../../../platform/core.js";
 import { createList, type List, rowAt, rowCount } from "../../../platform/list.js";
@@ -309,7 +310,18 @@ export class Storage {
     readonly escapes: boolean;
     readonly support: List<Support>;
 
-    constructor(sharing: Sharing, lifetime: Lifetime, support: owned<List<Support>>) {
+    readonly list: StorageNeeds | null;
+    readonly requiresBacking: boolean;
+
+    constructor(
+        sharing: Sharing,
+        lifetime: Lifetime,
+        support: owned<List<Support>>,
+        list: StorageNeeds | null,
+        requiresBacking: boolean,
+    ) {
+        this.list = list;
+        this.requiresBacking = requiresBacking;
         this.addressRequired = sharing.addressRequired;
         this.sharedCell = sharing.sharedCell;
         this.captured = sharing.captured;

@@ -63,6 +63,15 @@ export class NumericOperation implements ImplicitlyCopyable {
     }
 }
 
+/** [lld]
+ * Classify the potential fault before operand refinement. Integer division and remainder
+ * can fail with ZeroDivisor and integer shifts with ShiftRange. Other operations have no
+ * arithmetic fault. The built-in check owns whether a known operand rules out that fault.
+ */
+export function arithmeticFault(operator: NumericOperator, domain: NumericDomain): Fault | null {
+    design();
+}
+
 export function platformPower(operator: NumericOperator, domain: NumericDomain): boolean {
     design();
 }
