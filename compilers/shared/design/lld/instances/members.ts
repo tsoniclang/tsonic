@@ -58,6 +58,11 @@ export class Members {
         design();
     }
 
+    /** [lld] A dereference through a temporary names the place of the unique
+     * loan delivered to it. Follow a chain of single writes through other
+     * temporaries, including the acquisition of a switch subject. A local
+     * binding or an ambiguous definition cannot stand for the source.
+     */
     place<Q extends Question>(this: mut<Members>, question: mut<Q>, id: PlaceId, reports: mut<Reports>): RegionId {
         design();
     }
