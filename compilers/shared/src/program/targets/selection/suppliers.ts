@@ -5,7 +5,8 @@ import type { OperationId } from "../../../core/operations/operation.js";
 import type { InstanceKey } from "../../../core/storage/key.js";
 import { argument, buildAt } from "../../rows/function-source.js";
 import type { Taken } from "../../../core/storage/place.js";
-import type { SlotId } from "../../../core/storage/slot.js";
+import { storedType } from "../../../core/storage/constant.js";
+import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import { is, move, type borrow, type ImplicitlyCopyable, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../../platform/list.js";
 import type { Program } from "../../rows/program.js";
@@ -87,6 +88,10 @@ export class Suppliers {
         }
         const selected = selection.index.call(body, operation, call);
         const actual = argument(code.body.rows, selected, position);
+        const type = is<Id<Slot>>(actual) ? code.body.slot(actual).type : storedType(program.value(actual));
+        if (type === null || !selection.contents.functions(type)) {
+            return createList<InputSupplier>();
+        }
         const found = this.graph.resolve(program, body, actual, operation);
         if (found === null || rowCount(found) === 0) {
             return null;
