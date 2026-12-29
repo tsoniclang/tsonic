@@ -235,6 +235,20 @@ export function writePatternCheck(
         const index = frame.add(new Syntax([`${node.index}U`], []));
         checkBound(frame, source, check, index, length);
     }
+    const delivery = node.delivery;
+    if (delivery !== null) {
+        const staged = frame.homes.local(delivery.staged);
+        const binding = frame.homes.local(delivery.binding);
+        const type = frame.routine.variables[staged].type;
+        const previous = frame.type;
+        frame.type = type;
+        const origin = frame.add(new Reference(staged));
+        const value = type.storage() && source.body.binding(delivery.staged).mode.owned() ?
+            frame.add(new Syntax(["", ".Take()"], [origin])) : origin;
+        frame.emit(new NativeDeclare(binding, value, false));
+        frame.type = previous;
+        applyChanges(frame, source, eventAt(source.body, delivery.acquire).changes);
+    }
 }
 
 export function writeStore(frame: mut<Frame>, source: Source, id: StatementRef, node: Store<Use>): void {

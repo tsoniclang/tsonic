@@ -1,4 +1,4 @@
-import { BindingRef } from "@core/bodies/structure";
+import { BindingRef, StatementRef } from "@core/bodies/structure";
 import { EndValue, EndRange, EndOffer, type End } from "@program/targets/control/cleanup";
 import { Declare } from "../../tree/statement.js";
 import { Syntax } from "../../tree/expression.js";
@@ -74,12 +74,15 @@ export function prepareScope(frame: mut<Frame>, source: Source, region: Ordered,
             continue;
         }
         const binding = source.body.binding(root);
-        const declaration = binding.declaration;
-        if (binding.scope.position !== scope || declaration === null) {
+        if (binding.scope.position !== scope) {
             continue;
         }
-        if (rowCount(region.ends) === 1 && end.condition === null) {
-            return declaration.position;
+        const active = end.activeFrom;
+        if (rowCount(region.ends) === 1 && active !== null && is<StatementRef>(active.node)) {
+            return active.node.position;
+        }
+        if (binding.declaration === null) {
+            continue;
         }
         const local = frame.homes.local(root);
         if (!frame.outer.contains(local)) {

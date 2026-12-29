@@ -22,9 +22,6 @@ export function observe(frame: mut<Frame>, source: Source, use: Use, value: uint
     }
     const type = frame.routine.expressionTypes[value];
     if (is<Lend>(use.access)) {
-        if (type.union && use.mode.read()) {
-            return frame.add(new Syntax(["global::Tsonic.Runtime.UnionLoan.From(", ")"], [value]));
-        }
         return value;
     }
     if (type.storage() && is<CopyValue>(use.access) && type.copyMethod()) {

@@ -1,3 +1,6 @@
+import { Declare } from "../tree/statement.js";
+import { Syntax, Reference } from "../tree/expression.js";
+import { rowAt, rowCount } from "@platform/list";
 import { replace } from "lang:storage";
 import { Requirements } from "../layout/requirements.js";
 import type { Signature } from "@program/targets/control/bodies";
@@ -104,6 +107,7 @@ export function writeBody(
     const cleanup = projectCleanup(body, homes);
     const source = new Source(program, body, layout, move(cleanup));
     let frame = new Frame(move(routine), move(homes), move(requests), site);
+    initializeInputs(frame, signature);
     const initial: borrow<Suspension | null> = body.initial;
     if (initial !== null) {
         closeUnopened(frame, source, initial);
@@ -127,4 +131,21 @@ export function writeBody(
     }
     frame.routine.execution = move(form);
     return move(frame).finish(layout);
+}
+
+
+function initializeInputs(frame: mut<Frame>, signature: Signature): void {
+    const previous = frame.type;
+    for (let i: uint32 = 0; i < rowCount(signature.homes); i += 1) {
+        const pair = rowAt(signature.homes, i);
+        const input = frame.homes.local(pair.input);
+        const home = frame.homes.local(pair.home);
+        const type = frame.routine.variables[home].type;
+        frame.type = type;
+        const value = frame.add(new Reference(input));
+        const initial = type.storage() && type.copyMethod() ?
+            frame.add(new Syntax(["", ".Copy()"], [value])) : value;
+        frame.emit(new Declare(home, initial, false));
+    }
+    frame.type = previous;
 }

@@ -25,7 +25,7 @@ export function execution(source: Source, routine: Routine): Execution {
     let fields: uint32[] = [];
     for (let i: uint32 = 0; i < rowCount(source.body.bindings); i += 1) {
         const storage: borrow<Storage> = rowAt(source.body.bindings, i).storage;
-        if (storage.sharedCell || (storage.suspended && !routine.variables[i].mode.isEmpty())) {
+        if (storage.sharedCell || (storage.suspended && storage.addressRequired && !routine.variables[i].mode.isEmpty())) {
             fields.push(i);
         }
     }
