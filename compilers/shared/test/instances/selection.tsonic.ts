@@ -14,6 +14,7 @@ import {
     PatternCheck,
     Protected,
     Store,
+    StorePoints,
     StoreCondition,
     Sequence,
     type StatementKind,
@@ -513,7 +514,10 @@ function guardedStore(stamps: mut<BodyStamps>, presence: boolean, when: boolean)
     builder.append(operations, at(), new Choose(place, when ? written : empty, when ? empty : written), decision);
     const selected = new Child(target, ownedPassing, selection, null);
     const replacement = new Child(right, ownedPassing, take, null);
-    builder.endStatement(store, new Store<Child>(selected, replacement, replace, install, condition, null));
+    builder.endStatement(
+        store,
+        new Store<Child>(selected, replacement, new StorePoints(replace, install), condition, null),
+    );
     let children = createList<StatementRef>();
     appendRow(children, bound);
     appendRow(children, store);

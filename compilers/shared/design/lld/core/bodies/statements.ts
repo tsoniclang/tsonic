@@ -173,6 +173,16 @@ export class StoreOperand implements ImplicitlyCopyable {
     }
 }
 
+/** [lld] Construct a store with the ordered displacement and installation of its one destination. */
+export class StorePoints implements ImplicitlyCopyable {
+    readonly replace: Point;
+    readonly install: Point;
+
+    constructor(replace: Point, install: Point) {
+        design();
+    }
+}
+
 /** [lld] Select a location before evaluating its replacement. */
 export class Store<U> {
     /** [lld] Location including saved selectors. */
@@ -196,8 +206,7 @@ export class Store<U> {
     constructor(
         place: owned<U>,
         value: owned<U>,
-        replace: Point,
-        install: Point,
+        points: StorePoints,
         condition: StoreCondition | null,
         previous: StoreOperand | null,
     ) {

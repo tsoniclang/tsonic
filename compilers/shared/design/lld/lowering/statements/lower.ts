@@ -33,6 +33,8 @@ export class LoweringInputs {
 
 /** [lld]
  * Allocate a fresh identity for the fragment and each enclosed arrow.
+ * The whole group borrows the same targets from the lowering inputs.
+ * Each arrow keeps its own capture environment and request range.
  * Open the root even for a constant result. A folded result retains the
  * constant and the required earlier effects, never a discarded evaluation.
  */
@@ -60,6 +62,9 @@ export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
 }
 
 /** [lld]
+ * Borrow one set of resolved targets for the body group, including the
+ * constant range and all nested arrows. Give each arrow its own stamp,
+ * captures and request range.
  * Start an independent frame per body and nested arrow. Build the root
  * sequence around prologue, written statements and any fallthrough. Keep
  * nested scopes, absent alternatives and empty written blocks distinct.

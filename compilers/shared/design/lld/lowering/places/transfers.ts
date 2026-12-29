@@ -8,7 +8,7 @@ import { design } from "../../design.js";
 import { Origin } from "../../core/storage/origin.js";
 import type { PlaceId, Taken } from "../../core/storage/place.js";
 import { type SlotId } from "../../core/storage/slot.js";
-import { type mut } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Frame } from "../frame/frame.js";
@@ -29,22 +29,28 @@ export function read(
     design();
 }
 
-export function viewed(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: PassingMode, view: TypeId): SlotId {
+/** [lld] The result slot and the point of the operation that produced it. */
+export class Viewed implements ImplicitlyCopyable {
+    readonly slot: SlotId;
+    readonly at: Point;
+
+    constructor(slot: SlotId, at: Point) {
+        design();
+    }
+}
+
+/** [lld] Copy the stored type at one Observe. An owned read takes no loan phase. */
+export function copied(frame: mut<Frame>, node: NodeId, place: PlaceId): Viewed {
     design();
 }
 
 /** [lld]
- * Copy at the supplied Observe or lend at the point of the agreed use. The
- * caller retains that exact point when the result is an old operand.
+ * Copy an owned input at Observe or borrow at Acquire. Read loans
+ * preserve the checked view. A mutable loan uses the declared type.
+ * The old operand retains the returned point even if a later use
+ * borrows the copy, in which case the binding is that later loan.
  */
-export function viewedAt(
-    frame: mut<Frame>,
-    node: NodeId,
-    place: PlaceId,
-    mode: PassingMode,
-    view: TypeId,
-    at: Point,
-): SlotId {
+export function viewed(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: PassingMode, view: TypeId): Viewed {
     design();
 }
 

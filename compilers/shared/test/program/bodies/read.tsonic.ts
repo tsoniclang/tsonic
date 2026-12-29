@@ -1,12 +1,25 @@
-import type { Dispatch } from "../../../src/program/targets/selection/dispatch.js";
+import type { CallableLink, Dispatch } from "../../../src/program/targets/selection/dispatch.js";
 import { Id } from "../../../src/base/identity/id.js";
-import type { InstanceId } from "../../../src/core/storage/key.js";
+import type { ClosureKey, ExternalKey, InstanceId } from "../../../src/core/storage/key.js";
 import { BindingRef, ExpressionRef, StatementRef } from "../../../src/core/bodies/structure.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { type List, appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import type { Assembly } from "../../../src/program/rows/program.js";
 import {
     type Binding,
+    type Emission,
+    type Signal,
+    signalCompleted,
+    signalFailed,
+    signalLeft,
+    signalYes,
+    signalNo,
+    signalExhausted,
+    signalClosed,
+    signalReplacement,
+    writtenSignal,
+    nativeSignal,
+    impossibleSignal,
     type Expression,
     Host,
     type SelectedBody,
@@ -114,6 +127,59 @@ export function nativeGroups(cleanup: Cleanup, event: Event): List<NativeGroup> 
     return cleanup.nativeGroups(event);
 }
 
+export function openEmission(body: SelectedBody): Emission {
+    return body.emission();
+}
+
+function emissionSignal(name: string): Signal {
+    if (name === "completed") {
+        return signalCompleted;
+    }
+    if (name === "failed") {
+        return signalFailed;
+    }
+    if (name === "left") {
+        return signalLeft;
+    }
+    if (name === "yes") {
+        return signalYes;
+    }
+    if (name === "no") {
+        return signalNo;
+    }
+    if (name === "exhausted") {
+        return signalExhausted;
+    }
+    if (name === "closed") {
+        return signalClosed;
+    }
+    if (name === "replacement") {
+        return signalReplacement;
+    }
+    throw new Error("Unknown test signal");
+}
+
+export function emissionHandle(
+    record: mut<Emission>,
+    event: Event,
+    index: uint32,
+    group: NativeGroup | null,
+    name: string,
+    how: string,
+): void {
+    const signal = emissionSignal(name);
+    const disposition = how === "written" ? writtenSignal : how === "native" ? nativeSignal : impossibleSignal;
+    if (group !== null) {
+        record.handle(event, group, signal, disposition);
+    } else {
+        record.handle(event, index, signal, disposition);
+    }
+}
+
+export function checkEmission(record: Emission): void {
+    record.check();
+}
+
 export function textCleanup(body: SelectedBody): Cleanup {
     return body.cleanup(createList<BindingRef>());
 }
@@ -128,6 +194,29 @@ export function textFullCleanup(body: SelectedBody): Cleanup {
 
 export function textInstance(selection: Selection, instance: InstanceId): borrow<SelectedBody, selection> {
     return selection.body(selection.facts.bodies.instance(instance), new Host());
+}
+
+export function callableLinks(selection: Selection): List<CallableLink | null> {
+    const dispatch: borrow<Dispatch> = selection.facts.dispatch;
+    let links = createList<CallableLink | null>();
+    for (let i: uint32 = 0; i < dispatch.count(); i += 1) {
+        appendRow<CallableLink | null>(links, dispatch.callable(i));
+    }
+    return move(links);
+}
+
+export function pastCallable(selection: Selection): CallableLink | null {
+    const dispatch: borrow<Dispatch> = selection.facts.dispatch;
+    return dispatch.callable(dispatch.count());
+}
+
+export function supplierName(assembly: Assembly, selection: Selection, link: CallableLink): string | null {
+    const supplier = link.supplier;
+    if (is<Id<ExternalKey>>(supplier)) {
+        return assembly.program.external(supplier).name;
+    }
+    const body = selection.body(supplier, new Host());
+    return is<Id<ClosureKey>>(body.id) ? "closure" : body.definition.name;
 }
 
 export function callablePairs(selection: Selection): List<uint32> {
