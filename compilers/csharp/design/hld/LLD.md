@@ -558,9 +558,9 @@ required.
 
 ### Machine and release expressions
 
-A Pop input can be selected by a closed call signature or by a
-callable type. Read input zero in the corresponding signature to
-obtain the element type. Both spellings use `OptionalElement`.
+`MachineTarget.type` is the selected collection type for Pop. Read
+argument zero there for the element. Its call signature can describe
+a machine operation without a callable type. Use `OptionalElement`.
 There is no separate Pop conversion in the indexed method printer.
 
 A synthetic release policy is keyed by type. Its arm tests have no
@@ -572,3 +572,64 @@ when the hook fails. Register that demand while constructing the
 body. A solitary hook remains a direct call. Physical-only storage
 uses its selected release operation. A managed block and its element
 policy share this same rule.
+
+### Selected native operands and destinations
+
+Read `Statement.reachable` before opening a statement and
+`Expression.reachable` before selecting a reference or issuing a call.
+Omit an unentered handler. Keep a reachable empty handler because
+it consumes a failure. If neither catch nor finally can run, write
+the body directly. When one arm is unreachable, evaluate the condition
+once, retain its effects and write only the remaining arm. Retain
+short-circuit and conditional evaluation for two live arms. Use
+`ref` on both arms of a conditional returning a place. An activation
+with an unentered continuation never requests a missing callee.
+
+`Start.background` transfers the job into the background root with
+the selected admission operation. An ordinary start keeps the job
+under its current owner. A direct-call-only local function has no
+delegate object to save. Its callee read consumes its changes but
+needs no local declaration. A temporary read of a constructed
+value is a value even when shared supplies its future location in
+`Use.place`. The deciding location precedes the save. Use
+`Expression.place`, `Use.access` and the eventual type of the home.
+Materialize a read of a value, bind a ref to a location. For a
+`SelectOnly` use do not observe the occupant. Print `in` only where
+a direct receiver is an address, an explicit parameter needs it
+and the result aliases the receiver. Suppress `in` for a Binding
+dispatch. Mutable views carry their address in the view itself.
+
+Use the closed signature to choose a destination before writing
+arguments. Read-only sum inputs take `UnionLoan`. A typed place
+supplies the actual arm, an existing descriptor passes unchanged,
+an absent arm gives the empty descriptor, a transient value owns
+its independent storage. `CopyValue` materializes a descriptor by
+the selected product's `Read`. For a read of an arm use `Read<T>`
+on scalar bits and `As<T>` on live backing. An indirect class
+uses its typed `Owner.Data<T>()` before a field selection. Both
+the saved path and a fresh expression use the same field and arm
+operations. Follow a stored loan through `Value` at dereference.
+
+An ordinary function returns into its result type. A task returns
+into the closed job payload. Both the ready helper and an async
+method return `default` for `Unit`. An offer delivers into the
+cursor's element type. A delegated offer iterates the owned source.
+The expected destination controls tagging at every delivery.
+Identity at the language type level still allows a required
+descriptor-to-value materialization.
+
+A stored view is `Slice<T>`. A closed array backing uses its
+element and length, a list block supplies `Part()` and an existing
+slice passes directly. A collection literal first constructs its
+array before conversion to the view. Project from an evaluated
+receiver only once. `Split` checks its original bound, keeps one
+view and uses `Window(0, at)` and `Window(at)` on that view.
+For an array operation supply the element name from the selected
+receiver when constructing `CollectionCall`. Apply span operations
+only to a native span. A read collection parameter's backing
+choice comes from the selected callee's binding.
+
+Verify pending delivery in the native asynchronous reader with a
+ready first item, a pending second item and a subsequent exhausted
+request. Check the value after resume, the cleared gate and exactly
+one source end. Keep the cancellation and failing-end cases.

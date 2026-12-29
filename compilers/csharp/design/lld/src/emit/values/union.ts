@@ -24,3 +24,8 @@ export function deliverValue(frame: mut<Frame>, source: Source, from: TypeId, to
 export function coalesce(frame: mut<Frame>, source: Source, left: Use, fallback: Use, result: TypeId): uint32 {
     design();
 }
+
+/** [lld] Deliver the selected arm to a typed read descriptor, preserving a supplied backing or forwarding a descriptor. */
+export function unionRead(frame: mut<Frame>, source: Source, use: Use, value: uint32): uint32 {
+    design();
+}

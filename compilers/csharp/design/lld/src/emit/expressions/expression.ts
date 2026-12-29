@@ -153,3 +153,8 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
 export function writeInto(frame: mut<Frame>, source: Source, use: Use, target: TypeId): uint32 {
     design();
 }
+
+/** [lld] Evaluate the argument at its source position and use the selected parameter representation. */
+export function writeArgument(frame: mut<Frame>, source: Source, node: Call<Use, Invocation>, index: uint32): uint32 {
+    design();
+}

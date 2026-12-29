@@ -28,3 +28,8 @@ export function elementOf(frame: mut<Frame>, collection: uint32, index: uint32, 
 export function beginAggregate(frame: mut<Frame>, source: Source, node: Construct<Use>): uint32 {
     design();
 }
+
+/** [lld] Obtain the stored view of an evaluated array, slice or list block at the current observation. */
+export function sliceOf(frame: mut<Frame>, collection: uint32): uint32 {
+    design();
+}

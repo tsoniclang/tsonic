@@ -63,6 +63,8 @@ export type Operand = TextLiteral | Reference | Literal | Aggregate | Child;
 
 /** [lld] Keep the two alternatives at their C# conditional evaluation points. */
 export class Conditional {
+    /** [lld] Both arms provide a place. */
+    byRef: boolean;
     readonly condition: uint32;
     readonly yes: uint32;
     readonly no: uint32;
@@ -182,6 +184,7 @@ export type Expression =
     | Syntax
     | Conditional
     | Await
+    | TaskStart
     | AsyncReader
     | MachineUnit
     | View
@@ -323,6 +326,15 @@ export function fieldMember(product: uint32, index: uint32): Member {
 export class AsyncReader {
     readonly cursor: uint32;
     constructor(cursor: uint32) {
+        design();
+    }
+}
+
+/** [lld] Transfer an already evaluated job to the selected root or retain the started job. */
+export class TaskStart {
+    readonly task: uint32;
+    readonly background: boolean;
+    constructor(task: uint32, background: boolean) {
         design();
     }
 }
