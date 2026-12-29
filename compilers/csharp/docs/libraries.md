@@ -11,14 +11,19 @@ own names, signatures, overloads, errors, facts and availability. This
 document specifies how to supply them on .NET. The compiler has no
 reserved provider for these modules.
 
-| Source | Proposed npm name | Name in `tsonic.json` | Public imports |
+| Source | Package | Name in `tsonic.json` | Public imports |
 | --- | --- | --- | --- |
-| `globals-csharp` | `@tsonic/globals-csharp` | `js:` | `js:math`, `js:console` and section 4 |
-| `node-csharp` | `@tsonic/node-csharp` | `node:` | `node:fs`, `node:fs/promises` and section 5 |
+| `libs/modules/js/native` | `@tsonic/globals-native` | `js:` | `js:math`, `js:console` and section 4 |
+| `libs/modules/node/native` | `@tsonic/node-native` | `node:` | `node:fs`, `node:fs/promises` and section 5 |
 | `libs/packages/json` | `@tsonic/json` | `@tsonic/json` | `@tsonic/json` |
 
 Install Tsonic libraries with npm. Their package.json dependencies identify
 other Tsonic libraries. The shared reader resolves them through node_modules.
+The two module packages supply Tsonic source. They use
+`@tsonic/common`, which selects `@tsonic/platform-csharp` for this target.
+The platform depends on the generated `@tsonic/service` package.
+None of these packages adds an SDK project reference.
+
 A provider that uses .NET packages declares them in its own SDK project
 with PackageReference. The user adds a ProjectReference by
 path to that project. NuGet supplies the platform dependency graph.
@@ -46,8 +51,7 @@ A native stem has matching `.ts` and `.cs` names. Keep the operation's
 contract on its declaration with `attr(native({...}))`. The shared
 reader checks member keys and parameter names at the written declaration.
 An installed or root library declares its package namespace in every
-native file. For example, `@tsonic/node-csharp` uses
-`namespace tsonic.node_csharp;`. An application keeps its own native
+native file. The C# platform files use `Tsonic.Platform`. An application keeps its own native
 files in the global namespace. See part 06 for escaping and collision
 diagnostics. A portable helper needs only `.ts`. Include every private module in
 `internal`. Split by subject before 1,050 lines per file or 20 direct
@@ -57,7 +61,7 @@ units per folder. Never edit a checked-in generated copy by hand.
 | --- | --- |
 | `package.json` | npm identity, shipped files and direct Tsonic dependencies. |
 | `tsonic.json` | Library name, target `csharp`, module visibility and dependencies by import. No `main` or public entry list. |
-| `globals-csharp.csproj` or `node-csharp.csproj` | .NET 11 class library, explicit compile items, nullable metadata, managed and native dependencies, packing rules and identity. |
+| `*.csproj` for a provider with a .NET project | Explicit compile items, nullable metadata, managed and native dependencies, packing rules and identity. |
 | `src/system/{errors,clock,output}` | Platform errors, monotonic timestamps, serialized output and flush. |
 | `src/system/{wait,subscription}` | Completion posts, stop and detach notifications for the owning thread. |
 | `src/text/{bytes,utf8,utf16,hex,base64,join}` | Byte and scalar helpers, encoding state, field joining. |
@@ -71,7 +75,7 @@ the same helper, use the same portable source at packing or a single
 internal dependency with both consumers recorded. Avoid a dependency
 between public packages for a private implementation convenience.
 Each npm archive contains package.json, tsonic.json, the annotated
-sources under src/ and its SDK project if it has native requirements.
+sources under src/ and the SDK project when the provider supplies one.
 Resolve each project relative to its installed package. Keep its native
 sources in that project. Never glob them into a consuming project.
 Record content and project identities as required by part 6.
@@ -212,15 +216,13 @@ distribution by this design alone. See [work](work.md) for assignments.
 
 ## Command provider status
 
-The first node-csharp source slice has POSIX path operations, synchronous
-filesystem calls, UTF-8 files, argv, working directory, exit and text output
-on the two standard streams. It has no dependency on js: modules. The
-filesystem supplier returns four int64 values for metadata, checked at
-the fixed-array import boundary. The operating system resolves links
-for realpath and follow-mode stat. The command uses lstat where an entry
-itself matters. Linux uses statx and Darwin arm64 uses stat and lstat.
-The rest of the public library surface above remains planned.
-
+The C# command uses the same Node and globals packages as applications.
+For a workspace check set `TSONIC_CSHARP_WRAPPER` to the installed
+backend and `TSONIC_SERVICE` to the directory produced by the
+[service build](../../../libs/service/README.md). Keep the service
+declarations, settings and libraries together. The source checkout of
+the service contains the build tools. The generated package contains
+the inputs required by the command.
 
 ## Mutable parameters at a .NET boundary
 
@@ -234,7 +236,6 @@ including calls with an empty array. See [part 6](../design/lld/06-libraries.md)
 
 ## Apple silicon dependency
 
-Only `globals-csharp` ships libcrypto 3 for osx-arm64. The `node-csharp` package
-depends on `globals-csharp` and uses that asset. Publishing a project with both
-packages must emit one copy beside the program. An OpenSSL security update
-requires a new release of `globals-csharp` alone.
+The Node and globals packages contain Tsonic source. The selected platform
+owns native dependencies. Check the artifacts and notices of the installed
+service for the target host before distribution.

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { project, build, moduleSource } from "../support/project.mjs";
+import { installExecutor } from "../support/executor.mjs";
 
 test("a CLR client sees deprecation on its method, data type, property and handle", () => {
     const cwd = project({ targets: { csharp: { exports: { "src/main.ts": ["old", "fresh", "create"] } } } });
@@ -641,13 +642,35 @@ test("an empty platform question checks a source library's framework without res
     assert.ok(!existsSync(join(cwd, "out/csharp")));
 });
 
+test("a tokenless CLR Object result resolves across namespaces without an explicit Object import", () => {
+    const cwd = project({ name: "socket-options:", targets: ["csharp"] });
+    writeFileSync(
+        join(cwd, "src/options.ts"),
+        `import { Socket, SocketOptionLevel, SocketOptionName } from "System.Net.Sockets";
+import { Convert } from "System";
+
+export function socketError(socket: Socket): int32 {
+    const value = socket.GetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Error);
+    return Convert.ToInt32(value);
+}
+`,
+    );
+    const options = { cwd, timeout: 60000, encoding: "utf8" };
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], options);
+    const result = spawnSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "check"], options);
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
 test("a missing SDK project gives the same setup with and without a CLR import", () => {
     const cwd = mkdtempSync(join(tmpdir(), "missing project "));
+    installExecutor(cwd);
     mkdirSync(join(cwd, "src"));
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     for (const prefix of ["", 'import { File } from "System.IO";']) {
         const report = build(cwd, prefix + "export function main(): void {}", 1);
         assert.match(report, /CSHARP_PROJECT.*dotnet new console.*runtime-async=on.*dotnet restore/s);
+        assert.match(report, /project reference only for a provider with its own \.NET project/);
     }
     writeFileSync(
         join(cwd, "tsonic.json"),
@@ -656,6 +679,7 @@ test("a missing SDK project gives the same setup with and without a CLR import",
     for (const prefix of ["", 'import { File } from "System.IO";']) {
         const report = build(cwd, prefix + "export function area(): int32 { return 1; }", 1);
         assert.match(report, /CSHARP_PROJECT.*dotnet new classlib.*Class1\.cs/s);
+        assert.match(report, /project reference only for a provider with its own \.NET project/);
     }
 });
 
