@@ -53,7 +53,6 @@ internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T
         internal Park(Producer<T, Policy> producer) : base(producer) => this.producer = producer;
         public Park GetAwaiter() => this;
         public bool IsCompleted => false;
-        protected override void Register() {}
 
         public void GetResult()
         {
@@ -164,7 +163,7 @@ internal sealed class Advance<T> : Gate where T : struct
 
     public Advance<T> GetAwaiter() => this;
     public bool IsCompleted => child.Available;
-    protected override void Register() => child.Listen(Signal);
+    internal override Flow Child => child;
 
     protected override Flow TakeOutstanding()
     {

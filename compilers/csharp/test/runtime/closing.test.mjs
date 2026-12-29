@@ -1,5 +1,5 @@
 import test from "node:test";
-import { run, tasks } from "./probe.mjs";
+import { frame, run, tasks } from "./probe.mjs";
 
 const flow = `using System;
 using System.Threading.Tasks;
@@ -27,7 +27,7 @@ class Probe
                 if (parent.Current != null || !parent.Interrupted) throw new Exception("parent still parked");
                 trace += "end";
                 throw new Fault("child");
-            }, _ => {});
+            });
         }
         finally { trace += "C"; }
     }
@@ -55,7 +55,7 @@ class Probe
     static async Task<int> Block(Flow self)
     {
         var never = new TaskCompletionSource<int>();
-        return await new Native<int>(self, never.Task, () => {}, _ => {});
+        return await new Native<int>(self, never.Task, () => {});
     }
 
     static void Depth()
@@ -113,7 +113,7 @@ class Probe
         if (trace != "9") throw new Exception(trace);
     }
 
-    static void Main() => Loop.Run(() => { ChildFirstAction(); Depth(); Occupancy(); Completed(); });
+    static void Main() { ChildFirstAction(); Depth(); Occupancy(); Completed(); }
 }`;
 
 const requests = `using System;
@@ -128,30 +128,31 @@ class Probe
         try
         {
             var never = new TaskCompletionSource<int>();
-            await new Native<int>(producer, never.Task, () => {}, _ => {});
+            await new Native<int>(producer, never.Task, () => {});
         }
         finally { throw new Fault("closer"); }
     }
 
-    static void Main() => Loop.Run(() => {
+    static void Main() {
         var producer = new Producer<int,PlainItems<int>>();
         var cursor = producer.Start(Block(producer));
+        var driver = new FrameProbe();
         var values = cursor.Project(source =>
-            new PublishedAsyncValues<int,PlainItems<int>,int>(source, i => i)).GetAsyncEnumerator();
+            new PublishedAsyncValues<int,PlainItems<int>,int>(source, i => i, driver.Admit)).GetAsyncEnumerator();
         var pending = values.MoveNextAsync();
-        if (pending.IsCompleted) throw new Exception();
+        if (pending.IsCompleted || driver.Active.Poll() != null || !driver.Independent) { throw new Exception(); }
         try { values.DisposeAsync().GetAwaiter().GetResult(); throw new Exception("missing close error"); }
         catch (Fault e) when (e.Message == "closer") {}
         if (!pending.IsCompletedSuccessfully || pending.Result) throw new Exception("request did not exhaust");
         values.DisposeAsync().GetAwaiter().GetResult();
+        if (driver.Stops != 1 || driver.Admissions != 1) { throw new Exception("duplicate stop"); }
         cursor.End();
-    });
+    }
 }`;
 
 const shutdown = `using System;
 using System.IO;
 using System.Threading.Tasks;
-using Register = System.Action<System.Action,System.Action>;
 namespace Tsonic.Runtime;
 
 class Probe
@@ -166,37 +167,37 @@ class Probe
             if (n == 3) throw new Fault("result");
         }
     }
-    static void Start(int n) => new Execution<int,Result>().Attach(Task.FromResult(n)).Background();
-    static void Install(Action last) =>
-        ((Register)Loop.Current.GetService(typeof(Register))!)(() => {}, last);
-    static void Failed(Action entry, string text)
+    static FrameProbe driver = new();
+    static void Start(int n) => new Execution<int,Result>().Attach(Task.FromResult(n)).Background(driver.Admit);
+    static void Failed(string text)
     {
-        var stream = new StringWriter();
-        var saved = Console.Error;
-        Console.SetError(stream);
-        try
-        {
-            int status = Loop.MainProgram(entry);
-            if (status != 1 || stream.ToString() != "Error: " + text + Environment.NewLine)
-                throw new Exception(status + " " + stream);
-        }
-        finally { Console.SetError(saved); Environment.ExitCode = 0; }
+        var root = driver.Active;
+        try { root.Poll(); throw new Exception("lost failure"); }
+        catch (Fault error) when (error.Message == text) {}
+        root.End();
+        root.End();
     }
     static void Main()
     {
-        Failed(() => Start(3), "result");
-        Failed(() => new Execution<int,Result>().Attach(Task.FromException<int>(new Fault("background"))).Background(), "background");
+        Start(3);
+        Failed("result");
+        new Execution<int,Result>().Attach(Task.FromException<int>(new Fault("background"))).Background(driver.Admit);
+        Failed("background");
         ends = 0;
-        Loop.Run(() => Install(() => Start(1)));
-        if (ends != 2) throw new Exception("jobs started by handler end");
-        Failed(() => Install(() => Start(3)), "result");
+        Start(1);
+        var first = driver.Active;
+        if (first.Poll() != true) { throw new Exception("first"); }
+        first.End();
+        if (driver.Active.Poll() != true) { throw new Exception("second"); }
+        driver.Active.End();
+        if (driver.Independent || driver.Admissions != 4 || ends != 2) { throw new Exception("jobs started by end"); }
     }
 }`;
 
 const sequences = [...tasks, "async/Sequence.cs", "async/AsyncSequence.cs"];
 test("close claims each frame before its outstanding work and consumes only unread yields", () => run(sequences, flow));
-test("disposal gives the request exhaustion and the closer its error", () => run(sequences, requests));
-test("background failures and work from handler ends use the program result", () => run(tasks, shutdown));
+test("disposal gives the request exhaustion and the closer its error", () => run(sequences, requests + frame));
+test("background polls propagate failures and can admit work during release", () => run(tasks, shutdown + frame));
 
 const listeners = `using System;
 using System.IO;
@@ -211,47 +212,41 @@ class Probe
     {
         try
         {
-            int n = await new Native<int>(self, signal, () => {}, _ => {});
+            int n = await new Native<int>(self, signal, () => {});
             trace += "save";
             return n;
         }
         finally { trace += self.Interrupted ? "close" : "end"; }
     }
 
-    static void Scenario(bool main, bool join)
+    static void Scenario(bool independent)
     {
-        var saved = Console.Error;
-        var errors = new StringWriter();
+        var driver = new FrameProbe();
+        var signal = new TaskCompletionSource<int>();
+        var body = new Execution<int,PlainItems<int>>();
+        var job = body.Attach(Save(body, signal.Task));
+        Task<int> result = null;
+        if (independent) { result = job.Publish(driver.Admit, static n => n); }
+        else { job.Background(driver.Admit); }
+        if (driver.Independent != independent || driver.Active.Poll() != null) { throw new Exception("claim"); }
+        signal.SetResult(5);
+        if (driver.Wakes != 1) { throw new Exception("lost wake"); }
+        driver.Active.End();
+        driver.Active.End();
+        if (result != null && !result.IsCanceled) { throw new Exception("live result"); }
+        if (trace != "close") { throw new Exception(trace); }
         trace = "";
-        try
-        {
-            Console.SetError(errors);
-            int status = Loop.MainProgram(() => {
-                var loop = Loop.Current;
-                var signal = new TaskCompletionSource<int>();
-                var frame = new Execution<int,PlainItems<int>>();
-                if (!main) new Execution<int,PlainItems<int>>().Attach(Task.FromException<int>(new Fault("fail"))).Background();
-                var save = frame.Attach(Save(frame, signal.Task));
-                loop.Post(_ => signal.SetResult(5), null);
-                if (join) { save.Join(); return; }
-                save.Background();
-                if (main) throw new Fault("fail");
-            });
-            if (status != 1 || trace != "close" || errors.ToString() != "Error: fail" + Environment.NewLine)
-                throw new Exception(trace + errors);
-        }
-        finally { Console.SetError(saved); Environment.ExitCode = 0; }
     }
 
     static void Main()
     {
-        Scenario(false, false);
-        Scenario(true, false);
-        Scenario(false, true);
+        Scenario(false);
+        Scenario(true);
     }
 }`;
 
-test("refusal closes siblings and a pending main without an installed registry", () => run(tasks, listeners));
+test("retiring a background or independent root after wake closes without resuming", () =>
+    run([...tasks, "async/Publication.cs"], listeners + frame));
 
 const synchronous = `using System;
 using System.Collections.Generic;
@@ -335,7 +330,7 @@ class Probe : AsyncIterator<int>
             int next = await new Native<int>(this, answer.Task, () => {
                 trace += "W";
                 if (failWait) throw new Fault("wait");
-            }, _ => {});
+            });
             yield return next;
         } finally {
             trace += "E";
@@ -374,7 +369,7 @@ class Probe : AsyncIterator<int>
         if (p.trace != (request ? "IYE" : "")) throw new Exception(p.trace);
     }
 
-    static void Main() => Loop.Run(() => {
+    static void Main() {
         Between(false, false);
         Between(true, false);
         Between(true, true);
@@ -382,7 +377,7 @@ class Probe : AsyncIterator<int>
         Paused(true, false);
         Paused(false, true);
         Paused(true, true);
-    });
+    }
 }`;
 
 test("native async moves close unopened, unread, read and pending offers exactly once", () => run(sequences, iterator));
@@ -397,6 +392,7 @@ class Probe
 {
     static Thread owner = Thread.CurrentThread;
     static bool posting;
+    static Action send;
 
     static int Convert(int n)
     {
@@ -406,16 +402,15 @@ class Probe
 
     static async Task<int> Series(Flow frame)
     {
-        var events = Loop.Current.Events;
         int depth = 0;
         for (int n = 0; n < 100000; ++n)
         {
             var source = new TaskCompletionSource<int>();
-            events.Post(() => {
+            send = () => {
                 posting = true;
                 source.SetResult(n);
                 posting = false;
-            });
+            };
             if (n % 2 == 0)
             {
                 var job = Job<int,PlainItems<int>>.Import(source.Task, Convert, true);
@@ -434,17 +429,17 @@ class Probe
         var signal = new TaskCompletionSource<int>();
         var job = Job<int,PlainItems<int>>.Import(signal.Task, Convert, true);
         var worker = new Thread(() => signal.SetResult(37));
-        Loop.Current.Events.Post(worker.Start);
+        send = worker.Start;
         int value = await job.Wait(frame);
         worker.Join();
         if (Convert(value) != 37) throw new Exception("worker result");
         foreach (bool cancel in new[] { false, true })
         {
             var source = new TaskCompletionSource<int>();
-            Loop.Current.Events.Post(() => {
-                if (cancel) source.SetCanceled();
-                else source.SetException(new Exception("failed"));
-            });
+            send = () => {
+                if (cancel) { source.SetCanceled(); }
+                else { source.SetException(new Exception("failed")); }
+            };
             try
             {
                 if (cancel) await Job<Unit,PlainItems<Unit>>.Import((Task)source.Task, true).Wait(frame);
@@ -456,14 +451,133 @@ class Probe
         return 2;
     }
 
-    static void Main() => Loop.Run(() => {
+    static void Check(Func<Flow,Task<int>> action, int expected)
+    {
+        var driver = new FrameProbe();
+        var body = new Execution<int,PlainItems<int>>();
+        var result = body.Attach(action(body)).Publish(driver.Admit, Convert);
+        while (driver.Active.Poll() != true)
+        {
+            var post = send ?? throw new Exception("no producer");
+            send = null;
+            post();
+            if (!driver.Signal.WaitOne(5000)) { throw new Exception("lost wake"); }
+        }
+        driver.Active.End();
+        if (driver.Admissions != 1 || result.Result != expected) { throw new Exception("result"); }
+    }
+
+    static void Main() {
         owner = Thread.CurrentThread;
-        var first = new Execution<int,PlainItems<int>>();
-        first.Attach(OtherThread(first)).Join();
-        var next = new Execution<int,PlainItems<int>>();
-        next.Attach(Series(next)).Join();
-    });
+        Check(OtherThread, 2);
+        Check(Series, 1);
+    }
 }`;
 
 test("typed and void completions resume on the owner outside notification at bounded depth", () =>
-    run([...tasks, "async/Imports.cs"], notifications));
+    run([...tasks, "async/Imports.cs", "async/Publication.cs"], notifications + frame));
+
+test("a failed release installs the incoming task and cursor and neither source retains ownership", () => {
+    run(
+        sequences,
+        `using System;
+using System.Threading.Tasks;
+namespace Tsonic.Runtime;
+readonly struct Retire : ReleaseItem<int>
+{
+    public static void End(ref int n)
+    {
+        Probe.Trace += n;
+        if (n == 1) { throw new Fault("job"); }
+    }
+}
+sealed class Reader(int id) : Source<int>
+{
+    public Flow Worker => null;
+    public void Request() => throw new InvalidOperationException();
+    public bool Read(out int n) => throw new InvalidOperationException();
+    public void Close()
+    {
+        Probe.Trace += id;
+        if (id == 3) { throw new Fault("cursor"); }
+    }
+}
+static class Probe
+{
+    internal static string Trace = "";
+    static void Main()
+    {
+        var job = new Execution<int, Retire>().Attach(Task.FromResult(1));
+        var next = new Execution<int, Retire>().Attach(Task.FromResult(2));
+        try { job.Set(next.Take()); throw new Exception("missing failure"); }
+        catch (Fault error) when (error.Message == "job") {}
+        next.End();
+        if (Trace != "1") { throw new Exception(Trace); }
+        job.End();
+        job.End();
+        var cursor = new Cursor<int>(new Reader(3));
+        var replacement = new Cursor<int>(new Reader(4));
+        try { cursor.Set(replacement.Take()); throw new Exception("missing failure"); }
+        catch (Fault error) when (error.Message == "cursor") {}
+        if (!cursor.Live || replacement.Live || Trace != "123") { throw new Exception(Trace); }
+        replacement.End();
+        cursor.End();
+        cursor.End();
+        if (Trace != "1234") { throw new Exception(Trace); }
+    }
+}`,
+    );
+});
+
+test("a failed end keeps its caller for the child on the same work stack", () => {
+    run(
+        ["Fault.cs", "storage/Loan.cs", "storage/Pending.cs"],
+        `using System;
+namespace Tsonic.Runtime;
+
+readonly record struct Caller(object Identity);
+
+readonly struct Child : PendingAction
+{
+    public static void Step(ref Pending pending)
+    {
+        var caller = pending.Caller<Caller>();
+        if (caller.Identity != Probe.Identity || pending.Data<int>() != 42 ||
+            pending.Error != Probe.Failure) { throw new Exception("wrong child context"); }
+        Probe.Visited++;
+        pending.Pop();
+    }
+}
+
+readonly struct Parent : PendingAction
+{
+    public static void Step(ref Pending pending)
+    {
+        if (pending.Advance() == 0)
+        {
+            try { throw Probe.Failure; }
+            catch (Fault error) { pending.Error = error; }
+            Work<Child>.Push(ref pending, ref pending.Data<int>());
+        }
+        else { pending.Pop(); }
+    }
+}
+
+class Probe
+{
+    internal static readonly object Identity = new();
+    internal static readonly Fault Failure = new("parent");
+    internal static int Visited;
+
+    static void Main()
+    {
+        int value = 42;
+        try { Work<Parent>.Run(new Caller(Identity), ref value); throw new Exception("lost failure"); }
+        catch (Fault error) when (error == Failure) {}
+        if (value != 0 || Visited != 1) { throw new Exception("child was not consumed once"); }
+        try { Work<Child>.Run(ref value); throw new Exception("missing caller accepted"); }
+        catch (InvalidOperationException error) when (error.Message == "Release without its executor") {}
+    }
+}`,
+    );
+});

@@ -1,11 +1,18 @@
 import type { Projection } from "../tree/publication.js";
 import { converted } from "./native.js";
 
+export function frameParameter(shape: Projection): string {
+    return shape.slot.needsFrame ? ", global::System.Action<global::Tsonic.Runtime.Root, bool> admit" : "";
+}
+
 export function sequence(lines: mut<string[]>, shape: Projection): void {
     const slot = shape.slot;
     const item = shape.fields[0];
     const view = `${slot.spelling}<${slot.type.item}, ${slot.type.itemPolicy}, ${item.native}>`;
     const value = converted(item, "item");
-    lines.push(`    internal static ${slot.native} Export(${slot.type.keyword} source) =>`);
-    lines.push(`        source.Project(static input => new ${view}(input, static item => ${value}));`);
+    const create = slot.needsFrame ? "" : "static ";
+    const capture = item.needsFrame ? "" : "static ";
+    const driver = slot.spelling === "PublishedAsyncValues" ? ", admit" : "";
+    lines.push(`    internal static ${slot.native} Export(${slot.type.keyword} source${frameParameter(shape)}) =>`);
+    lines.push(`        source.Project(${create}input => new ${view}(input, ${capture}item => ${value}${driver}));`);
 }

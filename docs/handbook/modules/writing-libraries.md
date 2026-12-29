@@ -30,6 +30,12 @@ A package name cannot begin like a relative path or use a [name reserved by the 
 
 In `internal` list the paths of private modules relative to the source folder, without `.ts`. Only files of this package can import the `rates` module directly.
 
+When checking a source library, the command starts at every public module available on the selected target. It follows imports and re-exports into private modules. It checks the entire selected implementation, including functions that nobody calls.
+
+For example, suppose only `ticket.rust.ts` imports a private `rates.ts`. A Rust check follows that import. A JavaScript check leaves `rates.ts` alone if no JavaScript root needs it. Remove `rates` from `internal` and both checks include it as a public module.
+
+To offer a public module only on Rust, supply `ticket.rust.ts` and omit `ticket.ts` under the [default file pattern](targets.md#select-a-file-by-its-suffix). A common `ticket.ts` offers the module on every target of the package. Check each declared target before distributing the library.
+
 ```ts {file="rates.ts" project="fare"}
 export function offPeak(cents: int32): int32 {
     return cents * 3 / 4;

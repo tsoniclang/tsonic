@@ -6,43 +6,61 @@ namespace Tsonic.Runtime;
 
 internal abstract class Gate : ICriticalNotifyCompletion
 {
-    private readonly Flow owner;
+    internal readonly Flow Owner;
     private Action? continuation;
+    private Wake? waiting;
+    private bool signalled;
     protected bool closing;
     protected Fault? failure;
-    internal Gate? Parent { get; private set; }
-    internal virtual bool Referenced => true;
+    internal Gate? Parent;
     internal virtual Flow? Child => null;
     protected virtual Flow? TakeOutstanding() => null;
-    protected Gate(Flow owner) => this.owner = owner;
-    protected abstract void Register();
-    protected void Signal() => Resume();
+    protected Gate(Flow owner) => Owner = owner;
+    protected virtual void Register() {}
+
+    internal virtual bool? Arm(Wake wake)
+    {
+        if (signalled) { return true; }
+        waiting = wake;
+        return false;
+    }
+
+    protected void Signal()
+    {
+        Owner.CheckOwner();
+        if (closing || signalled) { return; }
+        signalled = true;
+        waiting?.Post();
+    }
 
     public void OnCompleted(Action next) => UnsafeOnCompleted(next);
 
     public void UnsafeOnCompleted(Action next)
     {
-        if (owner.Current != null || owner.Dispatcher != Loop.Current) throw new InvalidOperationException();
-        owner.Current = this;
+        Owner.CheckOwner();
+        if (Owner.Current != null) { throw new InvalidOperationException(); }
+        Owner.Current = this;
         continuation = next;
         Register();
     }
 
     internal void Resume()
     {
-        if (owner.Current != this) return;
-        owner.Current = null;
+        if (Owner.Current != this) { return; }
+        Parent = null;
+        waiting = null;
+        signalled = false;
+        Owner.Current = null;
         Continue();
     }
 
     internal Flow? BeginClose(Gate? parent)
     {
-        owner.Current = null;
-        owner.Interrupted = closing = true;
+        Owner.Current = null;
+        Owner.Interrupted = closing = true;
         Parent = parent;
-        var outstanding = TakeOutstanding();
-        if (outstanding != null) outstanding.Recipient = null;
-        return outstanding;
+        waiting = null;
+        return TakeOutstanding();
     }
 
     internal Fault? FinishClose(Fault? error)
@@ -50,8 +68,8 @@ internal abstract class Gate : ICriticalNotifyCompletion
         Parent = null;
         failure = error;
         Continue();
-        if (!owner.Ready) throw new InvalidOperationException("Suspension during close");
-        return owner.Discard(true);
+        if (!Owner.Ready) throw new InvalidOperationException("Suspension during close");
+        return Owner.Discard(true);
     }
 
     private void Continue()
@@ -59,7 +77,6 @@ internal abstract class Gate : ICriticalNotifyCompletion
         var next = continuation!;
         continuation = null;
         next();
-        owner.Notify();
     }
 }
 
@@ -79,7 +96,6 @@ internal sealed class Wait<T, Policy> : Gate
 
     public Wait<T, Policy> GetAwaiter() => this;
     public bool IsCompleted => !pending;
-    protected override void Register() => child.Listen(Signal);
 
     public T GetResult()
     {

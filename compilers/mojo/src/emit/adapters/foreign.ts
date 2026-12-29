@@ -28,7 +28,7 @@ import { literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
 
-import { callerExecutor, externalExecutor } from "./driver.js";
+import { callerExecutor } from "./driver.js";
 import { receiverEntry } from "./entry.js";
 import { boundedWorker } from "./worker.js";
 import { archiveCall } from "./archive.js";
@@ -155,7 +155,7 @@ export function foreignCall(
     given: IdList<Expression>,
     place: ExpressionId,
 ): ExpressionId {
-    const loop = callerExecutor(externalExecutor(link, id), caller);
+    const loop = callerExecutor(link.program.external(id).rules.effects.needsExecutor, caller);
     const binding = link.names.functions.binding(id);
     if (is<ArchiveLink>(binding)) {
         return archiveCall(link, id, binding.symbol, given);

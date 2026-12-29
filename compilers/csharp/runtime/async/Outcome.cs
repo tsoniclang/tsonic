@@ -10,28 +10,52 @@ internal readonly struct Unit {}
 // installs Current. A resume returns only at the next wait or completion.
 internal abstract class Flow
 {
-    internal readonly Loop Dispatcher = Loop.Current;
+    private readonly int owner = Environment.CurrentManagedThreadId;
     internal Gate? Current;
     internal bool Interrupted;
-    internal Action? Recipient;
     internal abstract bool Ready { get; }
     internal virtual bool Available => Ready;
     internal abstract void Finish();
     internal abstract Fault? Discard(bool interrupted);
 
-    internal void Notify()
+    internal void CheckOwner()
     {
-        if (!Available || Recipient == null) return;
-        var signal = Recipient;
-        Recipient = null;
-        Dispatcher.Events.Post(signal);
+        if (Environment.CurrentManagedThreadId != owner)
+        {
+            throw new InvalidOperationException("Task on a different thread");
+        }
     }
 
-    internal void Listen(Action signal)
+    // Climb back through waiting gates iteratively. A resumed method may
+    // immediately park on a different child or enter a foreign wait.
+    internal bool? Poll(Wake wake)
     {
-        if (Recipient != null || Loop.Current != Dispatcher) throw new InvalidOperationException();
-        Recipient = signal;
-        Notify();
+        CheckOwner();
+        Flow active = this;
+        Gate? parent = null;
+        while (true)
+        {
+            if (active.Available)
+            {
+                if (parent == null) { return true; }
+                var waiter = parent;
+                parent = waiter.Parent;
+                active = waiter.Owner;
+                waiter.Resume();
+                continue;
+            }
+            var gate = active.Current ?? throw new InvalidOperationException("Task without a pending operation");
+            if (gate.Child is Flow child)
+            {
+                gate.Parent = parent;
+                parent = gate;
+                active = child;
+                continue;
+            }
+            bool? ready = gate.Arm(wake);
+            if (ready != true) { return ready; }
+            gate.Resume();
+        }
     }
 
     internal void Close()

@@ -205,7 +205,7 @@ allow("command/package/npm", "installed");
 allow("command/package/sources", "isFile shown");
 allow("command/project/answer", "Answer OmittedInput OmittedType");
 allow("command/project/plan", "Entry Plan");
-allow("command/project/question", "Question Use SourceType");
+allow("command/project/question", "Question Use SourceType Library");
 allow("command/run", "run");
 allow("command/settings/exports", "readExports");
 allow("command/settings/fields", "Fields");

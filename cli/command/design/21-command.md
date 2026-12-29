@@ -44,7 +44,7 @@ The folder in which the command runs is the package. No other folder can be name
 | --- | --- | --- | --- |
 | `main` | the module `main` | yes | yes |
 | no `main`, and functions for callers in the language of the platform, in the settings of the target | the modules of these functions | yes | yes |
-| neither: a library for Tsonic | every module that exists for the target | yes, with everything that the frontend and the descriptions can say. `emit` is not called, because there is nothing that starts. What only `emit` finds, such as an unavailable output representation, is found in an application that uses the library. | refused. Such a library is installed with its sources. |
+| A Tsonic source library with neither setting | every [public module selected for the target](#6-collecting) | yes, with everything that the frontend and the descriptions can say. `emit` is not called, because there is nothing that starts. What only `emit` finds, such as an unavailable output representation, is found in an application that uses the library. | refused. Such a library is installed with its sources. |
 
 ## 2. Results
 
@@ -312,6 +312,29 @@ A target supplies files, findings and next steps through `Output`. The command a
 Register the table of each instance before emission. The writer requests `output.archive(instance, key, system, symbol)` only for an active foreign operation, for each system it builds. The system is `linux` for Linux x64 or `macos` for macOS arm64. Return the absolute real path of the checked input, or record FILE06 and return null. Protect both the selected and real paths. Cache inspection for this build by real file and machine. Distinct keys for the same file reuse its definitions. Resolve competing definitions per requested system. Do not open files for unused entries. Read `archiveUses()` from the checked program before selecting implementations. Compare each request against the declaring instance’s table. An undeclared key is SET03 at the `archive` field even on an unused declaration. Reject fields on the operation other than `archive` and `symbol` inside `foreign`.
 
 
+**Source library roots.** For a library with neither `main` nor selected
+platform entries, enumerate logical module paths with the package's
+`files` pattern. Select the common file or the requested target's file
+as for an import. Include each available path once unless the package
+lists it in `internal`. A public module needs no import from an index
+or application to be a root. Keep the diagnostic for an empty root set.
+The other two rows of [section 1](#1-commands) keep their own roots.
+
+A common file offers its module on every declared target. Without that
+file, the target files alone determine availability. A path in
+`internal` remains private on every target. Check the setting against
+the inventory of files for all declared targets, even for an unreached
+module. A missing platform operation never makes a module private or
+unavailable by inference.
+
+Starting at the roots, follow the ordinary source questions, including
+imports, re-exports, automatic imports and dependencies of required
+declarations and constants. An internal module reached this way has
+the same checks as any selected module. Check all selected bodies,
+including unused functions. Do not read an unrelated private body or
+request its platform bindings. A missing selected dependency is still
+an error. Keep this choice separate from demand for generated code.
+
 The package under check or build owns comparison of its common and
 target declarations. This includes application modules. For a library
 check each declared target before distribution, even for exports that
@@ -339,6 +362,13 @@ collect its imports or check its body in the consuming program. Check
 the selected declarations, bodies, effects and native bindings as usual.
 An installed library being checked as the root owns its comparisons
 just like any other root library.
+
+Test a library with a public common module, a public target file and an
+internal helper imported only by the latter. A bad call in the helper
+fails that target alone. A second public module with a bad unused body
+fails every target on which it exists. Repeat with a re-export, a custom
+`files` pattern and an internal path that has no file on any target.
+Check that consumers still cannot import private paths.
 
 Test a library whose replacement keeps the common signature and whose
 displaced implementation depends on a different platform. An installed

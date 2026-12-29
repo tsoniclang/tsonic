@@ -94,8 +94,8 @@ internal struct Cursor<T> where T : struct
 
     internal void Set(Cursor<T> next)
     {
-        End();
-        this = next;
+        try { End(); }
+        finally { this = next; }
     }
 
     internal void End()
@@ -251,10 +251,9 @@ internal struct Cursor<T> where T : struct
 internal abstract class PublishedCursor<T, Policy, P>
     where T : struct where Policy : struct, ReleaseItem<T>
 {
-    protected readonly Loop Owner = Loop.Current;
+    private readonly int owner = Environment.CurrentManagedThreadId;
     protected Source<T>? source;
     private readonly Func<T, P> convert;
-    private readonly System.Threading.CancellationTokenRegistration ending;
     private bool claimed;
     public P Current { get; private set; } = default!;
 
@@ -262,12 +261,14 @@ internal abstract class PublishedCursor<T, Policy, P>
     {
         this.convert = convert;
         source = input;
-        ending = Owner.Ending.UnsafeRegister(static state => ((PublishedCursor<T, Policy, P>)state!).Close(), this);
     }
 
     protected void Check()
     {
-        if (Loop.Current != Owner) throw new InvalidOperationException("Use the sequence on its host thread");
+        if (Environment.CurrentManagedThreadId != owner)
+        {
+            throw new InvalidOperationException("Use the sequence on its host thread");
+        }
     }
 
     protected void Claim()
@@ -291,7 +292,6 @@ internal abstract class PublishedCursor<T, Policy, P>
         if (active == null) return;
         source = null;
         Current = default!;
-        ending.Unregister();
         active.Close();
     }
 }
@@ -315,13 +315,24 @@ internal sealed class PublishedValues<T, Policy, P>(Source<T> input, Func<T, P> 
     }
 }
 
-internal sealed class PublishedAsyncValues<T, Policy, P>(Source<T> input, Func<T, P> convert)
-    : PublishedCursor<T, Policy, P>(input, convert), IAsyncEnumerable<P>, IAsyncEnumerator<P>
+internal sealed class PublishedAsyncValues<T, Policy, P>
+    : PublishedCursor<T, Policy, P>, IAsyncEnumerable<P>, IAsyncEnumerator<P>
     where T : struct where Policy : struct, ReleaseItem<T>
 {
+    private readonly Root root;
     private CancellationToken token;
     private CancellationTokenRegistration cancellation;
     private TaskCompletionSource<bool>? pending;
+    private bool polling;
+
+    internal PublishedAsyncValues(Source<T> input, Func<T, P> convert, Action<Root, bool> admit) : base(input, convert)
+    {
+        root = new Root(Poll, End);
+        // Project owns the source until the view is successfully constructed.
+        source = null;
+        root.Start(admit, true);
+        source = input;
+    }
 
     public IAsyncEnumerator<P> GetAsyncEnumerator(CancellationToken token = default)
     {
@@ -333,21 +344,20 @@ internal sealed class PublishedAsyncValues<T, Policy, P>(Source<T> input, Func<T
     public ValueTask<bool> MoveNextAsync()
     {
         Check();
-        if (pending != null) throw new InvalidOperationException("Overlapping advance");
-        if (source == null) return new(false);
+        if (pending != null) { throw new InvalidOperationException("Overlapping advance"); }
+        if (source == null) { return new(false); }
         try
         {
             token.ThrowIfCancellationRequested();
             source.Request();
             var flow = source.Worker;
-            if (flow == null || flow.Available) return new(Read());
+            if (flow == null || flow.Available) { return new(Read()); }
             var promise = pending = new TaskCompletionSource<bool>();
-            flow.Listen(Complete);
             if (token.CanBeCanceled)
-                cancellation = token.UnsafeRegister(static state => {
-                    var self = (PublishedAsyncValues<T, Policy, P>)state!;
-                    self.Owner.Events.Post(self.Cancel, external: true);
-                }, this);
+            {
+                cancellation = token.UnsafeRegister(static state => ((Wake)state!).Post(), root.Wake);
+            }
+            root.Wake.Post();
             return new(promise.Task);
         }
         catch (Exception error)
@@ -363,39 +373,47 @@ internal sealed class PublishedAsyncValues<T, Policy, P>(Source<T> input, Func<T
         return Accept(source!.Read(out var item), item);
     }
 
-    // Flow.Listen posts to the owner. A queued notification can race close.
-    private void Complete()
+    private bool? Poll(Wake wake)
     {
+        Check();
         var promise = pending;
-        if (promise == null) return;
+        if (promise == null) { return source == null; }
+        if (!token.IsCancellationRequested)
+        {
+            bool? ready = source!.Worker!.Poll(wake);
+            if (ready != true) { return ready; }
+        }
         pending = null;
         cancellation.Unregister();
-        try { promise.SetResult(Read()); }
-        catch (Exception error)
+        polling = true;
+        try
         {
-            try { Close(); }
-            catch (Exception failure) { promise.SetException(failure); return; }
-            if (error is OperationCanceledException) promise.SetCanceled(token);
-            else promise.SetException(error);
+            try { promise.SetResult(Read()); }
+            catch (Exception error)
+            {
+                try { base.Close(); }
+                catch (Exception failure) { promise.SetException(failure); return true; }
+                if (error is OperationCanceledException) { promise.SetCanceled(token); }
+                else { promise.SetException(error); }
+            }
+            return source == null;
         }
+        finally { polling = false; }
     }
 
-    private void Cancel()
+    private void End()
     {
-        if (pending == null) return;
-        Close();
+        var promise = pending;
+        pending = null;
+        cancellation.Unregister();
+        try { base.Close(); }
+        finally { promise?.TrySetResult(false); }
     }
 
     protected override void Close()
     {
-        var promise = pending;
-        pending = null;
-        cancellation.Unregister();
-        if (source?.Worker is Flow flow) flow.Recipient = null;
-        // Closure is terminal for the outstanding request, even when
-        // disposal reports a failing end to its own caller.
-        try { base.Close(); }
-        finally { promise?.SetResult(false); }
+        if (polling) { End(); }
+        else { root.Stop(); }
     }
 
     public ValueTask DisposeAsync()

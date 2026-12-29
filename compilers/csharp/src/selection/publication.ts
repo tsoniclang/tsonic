@@ -392,6 +392,7 @@ class Forms {
             }
             slot.native = child.native + "[]";
             slot.exportOnly = child.exportOnly;
+            slot.needsFrame = child.needsFrame;
             if (kind.same(kindArray)) {
                 slot.extent = program.types.size(program.types.extent(id));
                 if (slot.extent === null) {
@@ -429,6 +430,7 @@ class Forms {
         const native = asynchronous ? "IAsyncEnumerable" : "IEnumerable";
         let slot = new Transport(type, type, 0, ns + native + "<" + child.native + ">");
         slot.conversion = name;
+        slot.needsFrame = asynchronous || child.needsFrame;
         slot.spelling = asynchronous ? "PublishedAsyncValues" : "PublishedValues";
         slot.exportOnly = true;
         let shape = new Projection(slot);
@@ -461,6 +463,9 @@ class Forms {
                 return false;
             }
             names.set(field.native, arm);
+            if (field.needsFrame) {
+                shape.slot.needsFrame = true;
+            }
             if (field.exportOnly) {
                 shape.slot.exportOnly = true;
             }
@@ -521,6 +526,9 @@ class Forms {
                     part.mode = "loan";
                 }
                 slotCopy.exportOnly = true;
+            }
+            if (part.needsFrame) {
+                slotCopy.needsFrame = true;
             }
             if (part.exportOnly) {
                 slotCopy.exportOnly = true;

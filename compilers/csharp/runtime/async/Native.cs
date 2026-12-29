@@ -5,95 +5,97 @@ using System.Threading.Tasks;
 
 namespace Tsonic.Runtime;
 
-// Providers may use this registration when abandoned results admit
-// disposal after the owning thread has exited. A late callback keeps
-// only the recipient, never the interrupted frame or its loans.
+// A late callback keeps only the recipient. The operation never holds
+// the interrupted frame, its continuation or its loans.
 internal sealed class Native<T> : Gate
 {
-    private sealed class Recipient
+    private sealed class Recipient(Task operation, Func<Task, T> read, Action<T>? dispose, Action<Fault>? report)
     {
-        private readonly Events events;
-        private readonly Action<T> dispose;
-        private readonly Func<Task, T> read;
-        internal readonly Task Operation;
-        internal Action? resume;
-        private int claimed;
-        internal Recipient(Task operation, Func<Task, T> read, Action<T> dispose)
+        private readonly Lock gate = new();
+        private Wake? wake;
+        private bool detached;
+        internal bool Ready => operation.IsCompleted;
+        internal T Read() => read(operation);
+
+        internal void Register()
         {
-            this.read = read;
-            this.dispose = dispose;
-            Operation = operation;
-            events = Loop.Current.Events;
+            _ = operation.ContinueWith(static (_, state) => ((Recipient)state!).Completed(),
+                this, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
 
-        internal T Read() => read(Operation);
-
-        internal void Completed()
+        internal bool? Arm(Wake right)
         {
-            if (!events.Post(Deliver)) Deliver();
+            lock (gate)
+            {
+                wake = right;
+                return Ready ? true : null;
+            }
         }
 
         internal bool Detach()
         {
-            Interlocked.Exchange(ref resume, null);
-            if (!Operation.IsCompleted) return false;
-            if (Interlocked.Exchange(ref claimed, 1) != 0) return true;
-            if (Operation.IsCompletedSuccessfully) dispose(Read());
-            else _ = Operation.Exception;
+            lock (gate)
+            {
+                wake = null;
+                if (!Ready)
+                {
+                    detached = true;
+                    return false;
+                }
+            }
+            DisposeResult();
             return true;
         }
 
-        private void Deliver()
+        private void DisposeResult()
         {
-            if (Interlocked.Exchange(ref claimed, 1) != 0) return;
-            var next = Interlocked.Exchange(ref resume, null);
-            if (next != null) next();
-            else if (Operation.IsCompletedSuccessfully)
+            if (operation.IsCompletedSuccessfully) { dispose?.Invoke(Read()); }
+            else { _ = operation.Exception; }
+        }
+
+        private void Completed()
+        {
+            Wake? right;
+            lock (gate)
             {
-                try { dispose(Read()); }
-                catch (Exception error) when (Fault.Capture(error, out var fault)) { Uncaught.Print(fault); }
+                right = wake;
+                wake = null;
+                if (!detached && right == null) { return; }
             }
-            else _ = Operation.Exception;
+            if (right != null) { right.Post(); return; }
+            try { DisposeResult(); }
+            catch (Exception error) when (Fault.Capture(error, out var fault)) { report!(fault); }
         }
     }
 
     private readonly Recipient recipient;
     private readonly Action cancel;
-    private readonly Events? producer;
 
-    internal Native(Flow caller, Task<T> operation, Action cancel, Action<T> dispose, Events? producer = null)
-        : this(caller, operation, static task => ((Task<T>)task).GetAwaiter().GetResult(), cancel, dispose)
-    {
-        this.producer = producer;
-    }
+    internal Native(Flow caller, Task<T> operation, Action cancel, Action<T>? dispose = null,
+        Action<Fault>? report = null)
+        : this(caller, operation, static task => ((Task<T>)task).GetAwaiter().GetResult(), cancel, dispose, report) {}
 
     internal Native(Flow caller, Task operation)
         : this(caller, operation, static task => { task.GetAwaiter().GetResult(); return default!; },
-            static () => {}, static _ => {}) {}
+            static () => {}, null, null) {}
 
-    private Native(Flow caller, Task operation, Func<Task, T> read, Action cancel, Action<T> dispose) : base(caller)
+    private Native(Flow caller, Task operation, Func<Task, T> read, Action cancel,
+        Action<T>? dispose, Action<Fault>? report) : base(caller)
     {
         this.cancel = cancel;
-        recipient = new(operation, read, dispose);
+        if (dispose != null) { ArgumentNullException.ThrowIfNull(report); }
+        recipient = new(operation, read, dispose, report);
     }
 
     public Native<T> GetAwaiter() => this;
-    public bool IsCompleted => recipient.Operation.IsCompleted;
-
-    protected override void Register()
-    {
-        recipient.resume = Signal;
-        _ = recipient.Operation.ContinueWith(static (_, state) => ((Recipient)state!).Completed(),
-            recipient, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-    }
+    public bool IsCompleted => recipient.Ready;
+    protected override void Register() => recipient.Register();
+    internal override bool? Arm(Wake wake) => recipient.Arm(wake);
 
     public T GetResult()
     {
-        // The single consumer either takes the answer or detaches.
-        // Completion after detachment may only retire its own result.
-        producer?.Complete();
-        if (!closing) return recipient.Read();
-        try { if (!recipient.Detach()) cancel(); }
+        if (!closing) { return recipient.Read(); }
+        try { if (!recipient.Detach()) { cancel(); } }
         catch (Exception error) when (Fault.Capture(error, out var fault)) { throw new Closed(fault); }
         throw new Closed();
     }

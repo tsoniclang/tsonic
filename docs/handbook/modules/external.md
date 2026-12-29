@@ -111,7 +111,7 @@ The program finishes without printing anything. A source library alone can be ch
 
 ## Read the rules for a function
 
-Each function needs a thread and a condition. The other facts have conservative defaults. For instance, omit `fails` when the operation may throw. An outside error enters the program as an [`Error`](../errors/throwing.md).
+Each external function you declare needs a thread and a condition. The other facts have conservative defaults. For instance, omit `fails` when the operation may throw. An outside error enters the program as an [`Error`](../errors/throwing.md).
 
 | Field | Meaning |
 | --- | --- |

@@ -336,6 +336,21 @@ test("part 24 follows Tsonic type guards and keeps forbidden fields hidden after
     assert.throws(() => check('import { appliedText } from "@program/types/type-text";'), /appliedText/);
 });
 
+test("the command describes the installed libraries to a writer as read-only inputs", () => {
+    const reader = `
+        import { Library, type Question } from "@command/project/question";
+        function first(q: Question): Library { return q.libraries[0]; }
+        function label(row: Library): string { return row.instance + row.folder; }
+    `;
+    check(reader);
+    assert.throws(
+        () => check(reader.replace("row.instance + row.folder", 'row.folder = ""')),
+        /write to Library.folder/,
+    );
+    assert.throws(() => check(reader.replace("q.libraries[0]", 'new Library("a", "b")')), /cannot construct Library/);
+    assert.throws(() => check(reader.replace("q.libraries[0]", "q.libraries = []")), /write to Question.libraries/);
+});
+
 test("part 24 resolves shared command paths and distinguishes command inputs from construction", () => {
     check(`
         import { run } from "@command/run";

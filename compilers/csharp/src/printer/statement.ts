@@ -1,3 +1,4 @@
+import { admission } from "./runtime/frame.js";
 import { retainedPlace } from "./loan.js";
 import type { Routine } from "../tree/routine.js";
 import { Aggregate, DefaultValue, MachineUnit } from "../tree/expression.js";
@@ -88,7 +89,7 @@ export const leaveWait = "} finally { if (!wasInterrupted && Interrupted) {";
 
 function suspension(symbols: Symbols, value: Background | Wait): string {
     if (is<Background>(value)) {
-        return `${symbols.slots[value.task]}.Background();`;
+        return `${symbols.slots[value.task]}.Background(${admission(symbols)});`;
     }
     if (is<Wait>(value)) {
         const call = `await ${symbols.slots[value.task]}.Wait(this)`;
