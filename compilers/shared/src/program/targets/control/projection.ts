@@ -252,12 +252,31 @@ class Guards {
         return move(output);
     }
 
-    samples(input: List<Guard>): List<Guard> {
+    samples(input: List<Guard>, changes: List<Change>): List<Guard> {
         let output = createList<Guard>();
         for (let i: uint32 = 0; i < rowCount(input); i += 1) {
             const sample = rowAt(input, i);
             if (this.has(sample)) {
                 appendRow(output, sample);
+            }
+        }
+        // Only surviving writes can read an unless guard. Capture it in
+        // the same pre-change snapshot as the conditions of this entry.
+        for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
+            const unless = rowAt(changes, i).unless;
+            if (unless === null) {
+                continue;
+            }
+            let seen = false;
+            for (let j: uint32 = 0; j < rowCount(output); j += 1) {
+                const prior = rowAt(output, j);
+                if (prior.scope.position === unless.scope.position && prior.position === unless.position) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen) {
+                appendRow(output, unless);
             }
         }
         return move(output);
@@ -284,15 +303,9 @@ function context(source: Departure): Context {
     return new Context(move(waiting), points(source.context.closing));
 }
 
-function departure(source: Departure, guards: Guards): Departure {
+function departure(source: Departure): Departure {
     const transfer = new Transfer(source.entry, source.pending, source.arrival);
-    return new Departure(
-        transfer,
-        context(source),
-        scopesLeft(source.crossed),
-        guards.changes(source.changes),
-        arrivals(source.continuation),
-    );
+    return new Departure(transfer, context(source), scopesLeft(source.crossed), arrivals(source.continuation));
 }
 
 function reduced(plan: General, suffix: Suffixes, ref: GeneralRef, guards: Guards): General {
@@ -316,7 +329,7 @@ function reduced(plan: General, suffix: Suffixes, ref: GeneralRef, guards: Guard
                     step.site,
                     guards.changes(step.before),
                     next,
-                    failure === null ? null : departure(failure, guards),
+                    failure === null ? null : departure(failure),
                 ),
             );
         }
@@ -389,7 +402,7 @@ class Layout {
         return new StepRef(general, this.suffix.positions.at(step - 1));
     }
 
-    resolve(plan: General, original: StepRef, guards: Guards): Departure | null {
+    resolve(plan: General, original: StepRef): Departure | null {
         const sequence: borrow<Order | null> = this.sequence;
         if (sequence === null) {
             return null;
@@ -409,26 +422,20 @@ class Layout {
             throw new Error("Expected fallible end");
         }
         if (failure.entry.position === target) {
-            return departure(failure, guards);
+            return departure(failure);
         }
-        return afterSuffix(failure, target, guards);
+        return afterSuffix(failure, target);
     }
 }
 
-function afterSuffix(failure: Departure, target: uint32, guards: Guards): Departure {
+function afterSuffix(failure: Departure, target: uint32): Departure {
     const key = new EntryKey(failure.entry.owner, target);
     const transfer = new Transfer(key, failure.pending, failure.arrival);
     let crossed = createList<ScopeRef>();
     for (let i: uint32 = 1; i < rowCount(failure.crossed); i += 1) {
         appendRow(crossed, rowAt(failure.crossed, i));
     }
-    return new Departure(
-        transfer,
-        context(failure),
-        move(crossed),
-        guards.changes(failure.changes),
-        arrivals(failure.continuation),
-    );
+    return new Departure(transfer, context(failure), move(crossed), arrivals(failure.continuation));
 }
 
 function scopes(all: Cleanup): Uint32Vector {
@@ -482,18 +489,12 @@ function required(all: Cleanup, plans: List<Layout>, keep: Uint32Vector | null):
                 guards.test(step.sample, layout.suffix.present(j));
             } else if (layout.suffix.present(j)) {
                 guards.dependencies(step.before);
-                if (step.failure !== null) {
-                    guards.dependencies(step.failure.changes);
-                }
             }
         }
     }
     for (let i: uint32 = 0; i < rowCount(all.entries); i += 1) {
         const entry = rowAt(all.entries, i);
         guards.dependencies(entry.changes);
-        if (entry.onFailure !== null) {
-            guards.dependencies(entry.onFailure.changes);
-        }
     }
     for (let i: uint32 = 0; i < rowCount(all.regions); i += 1) {
         const region = rowAt(all.regions, i);
@@ -655,7 +656,7 @@ class Projection {
         const original = entry.start;
         if (is<StepRef>(original)) {
             const id = original.plan.position;
-            return rowAt(this.plans, id).resolve(rowAt(this.all.generals, id), original, this.guards);
+            return rowAt(this.plans, id).resolve(rowAt(this.all.generals, id), original);
         }
         const last = prefixFor(this.prefixes, entry.scope).failing;
         if (last === null || last < start.index) {
@@ -664,7 +665,7 @@ class Projection {
         if (entry.onFailure === null) {
             throw new Error("Missing ordered failure destination");
         }
-        return departure(entry.onFailure, this.guards);
+        return departure(entry.onFailure);
     }
 
     private effective(entry: Entry): boolean {
@@ -759,15 +760,11 @@ class Projection {
                 entry.success,
                 this.incoming(entry, destinations),
             );
+            const changes = this.guards.changes(entry.changes);
+            const samples = this.guards.samples(entry.sample, changes);
             appendRow(
                 entries,
-                new Entry(
-                    route,
-                    this.guards.samples(entry.sample),
-                    this.guards.changes(entry.changes),
-                    this.failed(entry, start),
-                    installation(entry.install),
-                ),
+                new Entry(route, move(samples), move(changes), this.failed(entry, start), installation(entry.install)),
             );
         }
         return new Cleanup(this.all.owner, move(entries), move(regions), move(generals));

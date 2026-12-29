@@ -21,6 +21,7 @@ import {
     type Selection,
     SelectionIssue,
 } from "../../../src/program/targets/control/select.js";
+import { allBindings } from "./projection.tsonic.js";
 
 // Choose the actual library root, which can differ from the function under test.
 export function textSelection(assembly: mut<Assembly>, root: string | null): Selection {
@@ -102,6 +103,10 @@ export function textBinding(body: SelectedBody, position: uint32): borrow<Bindin
 
 export function textCleanup(body: SelectedBody): Cleanup {
     return body.cleanup(createList<BindingRef>());
+}
+
+export function textFullCleanup(body: SelectedBody): Cleanup {
+    return body.cleanup(allBindings(body));
 }
 
 export function textInstance(selection: Selection, instance: InstanceId): borrow<SelectedBody, selection> {

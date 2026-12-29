@@ -172,7 +172,6 @@ function compatible(left: Departure, right: Departure, skip: uint32): boolean {
         !sameArrival(left.arrival, right.arrival) ||
         !sameArrivals(left.continuation, right.continuation) ||
         rowCount(left.crossed) !== rowCount(right.crossed) + skip ||
-        rowCount(right.changes) !== 0 ||
         !sameContext(left.context, right.context)
     ) {
         return false;
@@ -358,7 +357,7 @@ function sameSteps(all: Cleanup, entries: mut<PairIndex>, a: StepRef, b: StepRef
         const left: borrow<Departure | null> = x.failure;
         const right: borrow<Departure | null> = y.failure;
         if (left !== null && right !== null) {
-            if (!compatible(left, right, 0) || rowCount(left.changes) !== 0) {
+            if (!compatible(left, right, 0)) {
                 return false;
             }
             entries.insert(left.entry.position, right.entry.position, 1);
@@ -493,7 +492,6 @@ class Residuals {
             rowCount(failure.crossed) === 0 ||
             rowAt(failure.crossed, 0).position !== target.scope.position ||
             rowCount(target.changes) !== 0 ||
-            rowCount(failure.changes) !== 0 ||
             target.install !== null ||
             !is<EntryKey>(after)
         ) {

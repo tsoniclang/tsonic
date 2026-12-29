@@ -732,7 +732,9 @@ export function bindPlan(exits: Departures, bindingCount: uint32): CleanupPlan |
             const next: Arrive | EntryKey = after === null ? new Arrive() : after;
             const route = new EntryRoute(part.key, part.scope, start === null ? new NoWork() : start, next, error);
             const value = j === 0 ? installs.value(view, id) : null;
-            const changes = j === first && exits.continued(id) ? before(exits, id) : createList<Change>();
+            // Every reference to this start enters at its first key, even
+            // for a direct arrival, a failed end or a saved continuation.
+            const changes = j === first ? before(exits, id) : createList<Change>();
             appendRow(entries, new Entry(route, move(read), move(changes), null, move(value)));
         }
     }

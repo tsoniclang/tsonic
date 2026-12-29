@@ -16,7 +16,7 @@ import {
     StepRef,
     type Work,
 } from "../../../src/program/targets/control/cleanup.js";
-import { type Departure, EntryKey } from "../../../src/program/targets/control/events.js";
+import { type Change, type Departure, EntryKey, type Guard } from "../../../src/program/targets/control/events.js";
 
 // The denominator contains only lexical regions. Count local stores independently,
 // even when the store and an ordered exit are in the same lexical scope.
@@ -72,8 +72,38 @@ function step(plan: Cleanup, ref: StepRef | null): void {
     }
 }
 
+// A projection must be executable with its own guard inventory alone.
+function initialized(plan: Cleanup, guard: Guard): void {
+    scope(plan, guard.scope);
+    const region = rowAt(plan.regions, guard.scope.position);
+    if (region !== null) {
+        for (let i: uint32 = 0; i < rowCount(region.initial); i += 1) {
+            const item = rowAt(region.initial, i).guard;
+            if (item.position === guard.position && item.scope.position === guard.scope.position) {
+                return;
+            }
+        }
+    }
+    throw new Error("Projected guard has no initial value");
+}
+
+function checkChanges(plan: Cleanup, changes: List<Change>): void {
+    for (let i: uint32 = 0; i < rowCount(changes); i += 1) {
+        const change = rowAt(changes, i);
+        initialized(plan, change.guard);
+        const unless = change.unless;
+        if (unless !== null) {
+            initialized(plan, unless);
+        }
+    }
+}
+
 function checkEntry(plan: Cleanup, row: Entry, position: uint32): void {
     entry(plan, row.key);
+    checkChanges(plan, row.changes);
+    for (let i: uint32 = 0; i < rowCount(row.sample); i += 1) {
+        initialized(plan, rowAt(row.sample, i));
+    }
     if (row.key.position !== position) {
         throw new Error("Entry stored under the wrong key");
     }
@@ -157,10 +187,11 @@ function count(body: SelectedBody, plan: Cleanup, retained: boolean): Counts {
         for (let j: uint32 = 0; j < rowCount(steps); j += 1) {
             const action = rowAt(steps, j);
             if (is<Guarded>(action)) {
-                scope(plan, action.sample.scope);
+                initialized(plan, action.sample);
                 step(plan, action.yes);
                 step(plan, action.no);
             } else {
+                checkChanges(plan, action.before);
                 step(plan, action.success);
                 const failed: borrow<Departure | null> = action.failure;
                 if (failed !== null) {
@@ -184,7 +215,13 @@ function count(body: SelectedBody, plan: Cleanup, retained: boolean): Counts {
         if (is<Ordered>(form)) {
             counts.ordered += 1;
             for (let j: uint32 = 0; j < rowCount(form.ends); j += 1) {
-                counts.releases += release(body, plan, rowAt(form.ends, j).work, retained);
+                const end = rowAt(form.ends, j);
+                const condition = end.condition;
+                if (condition !== null) {
+                    initialized(plan, condition);
+                }
+                checkChanges(plan, end.before);
+                counts.releases += release(body, plan, end.work, retained);
             }
         } else {
             general(plan, form);
@@ -235,7 +272,10 @@ export class Projections {
 
     constructor(body: SelectedBody, slots: uint32, scopes: uint32) {
         const empty = body.cleanup(createList<BindingRef>());
-        const full = body.cleanup(allBindings(body, slots));
+        if (rowCount(body.bindings) !== slots + rowCount(body.signature.implicit)) {
+            throw new Error("Selected binding inventory disagrees with verified and implicit homes");
+        }
+        const full = body.cleanup(allBindings(body));
         if (empty.owner.serial !== body.owner.serial || full.owner.serial !== body.owner.serial) {
             throw new Error("Projection has a foreign owner");
         }
@@ -258,11 +298,8 @@ export class Projections {
 }
 
 // Use the same ordered table that a writer uses to choose native homes.
-function allBindings(body: SelectedBody, slots: uint32): List<BindingRef> {
+export function allBindings(body: SelectedBody): List<BindingRef> {
     const count = rowCount(body.bindings);
-    if (count !== slots + rowCount(body.signature.implicit)) {
-        throw new Error("Selected binding inventory disagrees with verified and implicit homes");
-    }
     let retained = createList<BindingRef>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const id = new BindingRef(body.owner, i);

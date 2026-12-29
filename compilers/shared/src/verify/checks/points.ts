@@ -256,11 +256,9 @@ function start(code: Verified, points: PointUses, id: ExpressionRef, kind: Start
     if (!owns(tree, id, at) || !is<Handoff>(phase(tree, at))) {
         return false;
     }
-    if (!kind.background) {
-        return points.count(at) === 0;
-    }
     const child = kind.task.expression;
     if (
+        !kind.background ||
         !kind.task.mode.owned() ||
         points.count(at) !== 1 ||
         child.owner.serial !== tree.owner.serial ||

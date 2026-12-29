@@ -43,7 +43,9 @@ import type { Observations } from "./observations.js";
  * Keep distinct resumptions at the boundary of a completing finalizer.
  * Set Event.resumesWaiting only on its reachable fallthrough when each
  * completion resumes the corresponding pending transfer without extra work.
- * Reserve entry keys before following failed ends or saved continuations.
+ * Reserve a distinct first entry for each checked start before following
+ * failed ends or saved continuations. Publish the same key for every
+ * reference to that start. Bind its guard writes in the cleanup plan.
  * Use SignalOwners before partitioning. Each observable start has one
  * named point per path and context. Never overwrite a start carrying work.
  */
@@ -167,11 +169,6 @@ export class Departures {
 
     /** [lld] On success continue through the scope entries of a verified invisible completion. */
     onward(start: StartId): EntryKey | null {
-        design();
-    }
-
-    /** [lld] The entry owns the changes when a continued start has no independent event. */
-    continued(start: StartId): boolean {
         design();
     }
 }
