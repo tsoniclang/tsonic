@@ -4,20 +4,31 @@ import * as api from "@tsonic/rust";
 import { emit, shared, sourceProject } from "../support/adapter.mjs";
 
 const { build } = await shared("current.mjs");
-const { limits } = await shared("read.mjs");
+const { limits, projectOf } = await shared("read.mjs");
 
 function input(module, text) {
     const path = module + ".ts";
     return { instance: "app", module, logical: path, path, text, bytes: Buffer.from(text) };
 }
 
+// Native links are keyed by the ids supplied in the reader description.
+function withProvider(entry, item) {
+    return projectOf({
+        modules: [entry],
+        roots: [["app", "entry"]],
+        library: true,
+        maps: [["app", "edge", ["sys", "edge"]]],
+        ambient: { app: ["lang:all"], sys: ["lang:all"] },
+        libraries: [{ instance: "sys", module: "edge", native: "edge", content: "1", items: [item] }],
+    });
+}
+
 function example(extra = {}) {
-    const edge = input("edge", "export declare function tick(): int32;");
-    const facts = { fails: false, thread: "any", requires: "nothing", inputs: [], ...extra };
-    edge.named = [{ name: "tick", id: "edge#tick", facts }];
+    const facts = { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [], ...extra };
+    const edge = { text: "export declare function tick(): int32;", name: "tick", id: "edge#tick", facts };
     const call = facts.requires === "nothing" ? "tick()" : "unsafe(() => tick())";
-    const entry = input("entry", `import { tick } from "./edge"; export function run(): int32 { return ${call}; }`);
-    const project = { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits };
+    const entry = input("entry", `import { tick } from "edge"; export function run(): int32 { return ${call}; }`);
+    const project = withProvider(entry, edge);
     const checked = api.checkSource(build(api, project));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
@@ -71,14 +82,13 @@ test("a missing conversion blames the use and a wrong path or effect blames the 
 });
 
 test("a Rust string conversion keeps ordinary errors at the external boundary", () => {
-    const edge = input("edge", "export declare function read(path: string): string;");
-    const facts = { fails: true, thread: "program", requires: "nothing", inputs: [{}] };
-    edge.named = [{ name: "read", id: "edge#read", facts }];
+    const facts = { fails: true, reenters: false, thread: "program", requires: "nothing", inputs: [{}] };
+    const edge = { text: "export declare function read(path: string): string;", name: "read", id: "edge#read", facts };
     const entry = input(
         "entry",
-        'import { read } from "./edge"; export function run(path: string): string { return read(path); }',
+        'import { read } from "edge"; export function run(path: string): string { return read(path); }',
     );
-    const source = { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits };
+    const source = withProvider(entry, edge);
     const checked = api.checkSource(build(api, source));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
@@ -114,18 +124,15 @@ test("duplicate and unfinished links fail only for selected declarations", () =>
 });
 
 function nativeExample(declaration, entryText, name, conversions, future) {
-    const edge = input("edge", declaration);
     const facts = {
         fails: false,
         thread: "program",
         requires: "nothing",
         inputs: conversions.slice(0, -1).map(() => (conversions.at(-1) === "borrow" ? { escapes: "result" } : {})),
     };
-    edge.named = [{ name, id: "edge#" + name, facts }];
-    const entry = input("entry", "import { " + name + ' } from "./edge"; ' + entryText);
-    const checked = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const edge = { text: declaration, name, id: "edge#" + name, facts };
+    const entry = input("entry", "import { " + name + ' } from "edge"; ' + entryText);
+    const checked = api.checkSource(build(api, withProvider(entry, edge)));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -172,14 +179,21 @@ test("a native future starts under the loop and propagates close", () => {
 
 test("native task delivery and explicit close need their own failure edges", () => {
     function emitTask(failslater, failsclose, completion, close) {
-        const edge = input("edge", "export declare function later(): Task<int32>;");
-        const facts = { fails: false, failslater, failsclose, thread: "program", requires: "nothing", inputs: [] };
-        edge.named = [{ name: "later", id: "edge#later", facts }];
+        const facts = {
+            fails: false,
+            reenters: false,
+            failslater,
+            failsclose,
+            thread: "program",
+            requires: "nothing",
+            inputs: [],
+        };
+        const edge = { text: "export declare function later(): Task<int32>;", name: "later", id: "edge#later", facts };
         const entry = input(
             "entry",
-            'import { later } from "./edge"; export function run(): Task<int32> { return later(); }',
+            'import { later } from "edge"; export function run(): Task<int32> { return later(); }',
         );
-        const app = { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits };
+        const app = withProvider(entry, edge);
         const checked = api.checkSource(build(api, app));
         assert.ok(checked.program, JSON.stringify(checked.diagnostics));
         const options = api.createOptions();
@@ -205,12 +219,15 @@ test("native task delivery and explicit close need their own failure edges", () 
 });
 
 test("a reached native class has exactly one Rust type path", () => {
-    const edge = input("edge", "export declare class Pair implements Copy {}");
-    edge.named = [{ name: "Pair", id: "edge#Pair", facts: { category: "handle", identity: true } }];
-    const entry = input("entry", 'import { Pair } from "./edge"; export function run(x: Pair): Pair { return x; }');
-    const checked = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const edge = {
+        text: "export declare class Pair implements Copy",
+        members: [],
+        name: "Pair",
+        id: "edge#Pair",
+        facts: { category: "handle", identity: true },
+    };
+    const entry = input("entry", 'import { Pair } from "edge"; export function run(x: Pair): Pair { return x; }');
+    const checked = api.checkSource(build(api, withProvider(entry, edge)));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -265,7 +282,6 @@ test("a range binds its source before assigning named record fields", () => {
 });
 
 test("a native callback with a propagation contract returns its failure unchanged", () => {
-    const edge = input("edge", "export declare function apply(f: () => int32): int32;");
     const facts = {
         fails: true,
         reenters: true,
@@ -273,14 +289,17 @@ test("a native callback with a propagation contract returns its failure unchange
         requires: "nothing",
         inputs: [{ escapes: "no", calls: ["during"], accepts: "passes" }],
     };
-    edge.named = [{ name: "apply", id: "edge#apply", facts }];
+    const edge = {
+        text: "export declare function apply(f: () => int32): int32;",
+        name: "apply",
+        id: "edge#apply",
+        facts,
+    };
     const entry = input(
         "entry",
-        'import { apply } from "./edge"; export function run(): int32 { return apply((): int32 => 3); }',
+        'import { apply } from "edge"; export function run(): int32 { return apply((): int32 => 3); }',
     );
-    const checked = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const checked = api.checkSource(build(api, withProvider(entry, edge)));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -308,7 +327,6 @@ test("a copied double reference is confined to the native call", () => {
 });
 
 test("a native callback converts an owned vector on both sides of the call", () => {
-    const edge = input("edge", "export declare function apply(f: (v: owned<string[]>) => string[]): int32;");
     const facts = {
         fails: true,
         reenters: true,
@@ -316,14 +334,17 @@ test("a native callback converts an owned vector on both sides of the call", () 
         requires: "nothing",
         inputs: [{ escapes: "no", calls: ["during"], accepts: "passes" }],
     };
-    edge.named = [{ name: "apply", id: "edge#apply", facts }];
+    const edge = {
+        text: "export declare function apply(f: (v: owned<string[]>) => string[]): int32;",
+        name: "apply",
+        id: "edge#apply",
+        facts,
+    };
     const entry = input(
         "entry",
-        'import { apply } from "./edge"; export function run(): int32 { return apply((v: owned<string[]>): string[] => move(v)); }',
+        'import { apply } from "edge"; export function run(): int32 { return apply((v: owned<string[]>): string[] => move(v)); }',
     );
-    const checked = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const checked = api.checkSource(build(api, withProvider(entry, edge)));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -362,14 +383,19 @@ test("qualified trait paths allow exactly one member and no expression", () => {
 });
 
 test("one provider keeps conversions per closed application regardless of binding order", () => {
-    const edge = input("edge", "export declare function same<T>(x: owned<T>): T;");
-    const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{ keeps: false, escapes: "result" }] };
-    edge.named = [{ name: "same", id: "edge#same", facts }];
+    const facts = {
+        fails: false,
+        reenters: false,
+        thread: "any",
+        requires: "nothing",
+        inputs: [{ keeps: false, escapes: "result" }],
+    };
+    const edge = { text: "export declare function same<T>(x: owned<T>): T;", name: "same", id: "edge#same", facts };
     const entry = input(
         "entry",
-        'import { same } from "./edge"; export function run(): string { same<int32>(1); return same<string>("ok"); }',
+        'import { same } from "edge"; export function run(): string { same<int32>(1); return same<string>("ok"); }',
     );
-    const project = { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits };
+    const project = withProvider(entry, edge);
     const { program, diagnostics } = api.checkSource(build(api, project));
     assert.ok(program, JSON.stringify(diagnostics));
     const sites = api.externals(program);
@@ -429,16 +455,20 @@ test("the same provider cannot be registered twice", () => {
 });
 
 test("the same native declaration receives distinct explicit type arguments", () => {
-    const edge = input("edge", "export declare function size<T>(): int32;");
-    const facts = { fails: false, thread: "any", requires: "nothing", types: [{ takes: "plain" }], inputs: [] };
-    edge.named = [{ name: "size", id: "edge#size", facts }];
+    const facts = {
+        fails: false,
+        reenters: false,
+        thread: "any",
+        requires: "nothing",
+        types: [{ takes: "plain" }],
+        inputs: [],
+    };
+    const edge = { text: "export declare function size<T>(): int32;", name: "size", id: "edge#size", facts };
     const entry = input(
         "entry",
-        'import { size } from "./edge"; export function bytes(): int32 { return size<int32>() + size<uint8>(); }',
+        'import { size } from "edge"; export function bytes(): int32 { return size<int32>() + size<uint8>(); }',
     );
-    const checked = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const checked = api.checkSource(build(api, withProvider(entry, edge)));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -478,16 +508,20 @@ test("a native constant is a path expression", () => {
 });
 
 test("a closed record of integers meets a native static bound", () => {
-    const edge = input("edge", "export declare function size<T>(): int32;");
-    const facts = { fails: false, thread: "any", requires: "nothing", types: [{ takes: "any" }], inputs: [] };
-    edge.named = [{ name: "size", id: "edge#size", facts }];
+    const facts = {
+        fails: false,
+        reenters: false,
+        thread: "any",
+        requires: "nothing",
+        types: [{ takes: "any" }],
+        inputs: [],
+    };
+    const edge = { text: "export declare function size<T>(): int32;", name: "size", id: "edge#size", facts };
     const entry = input(
         "entry",
-        'import { size } from "./edge"; export function bytes(): int32 { return size<{ n: int32 }>(); }',
+        'import { size } from "edge"; export function bytes(): int32 { return size<{ n: int32 }>(); }',
     );
-    const checked = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const checked = api.checkSource(build(api, withProvider(entry, edge)));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -499,15 +533,18 @@ test("a closed record of integers meets a native static bound", () => {
 });
 
 test("native value fields keep their Rust spelling through projection", () => {
-    const edge = input("edge", "export declare class Pair implements Copy { type_: int32; }");
-    edge.named = [{ name: "Pair", id: "edge#Pair", facts: { category: "value" } }];
+    const edge = {
+        text: "export declare class Pair implements Copy",
+        members: [{ id: "edge#Pair.type_", native: "type_", text: "type_: int32;" }],
+        name: "Pair",
+        id: "edge#Pair",
+        facts: { category: "value" },
+    };
     const entry = input(
         "entry",
-        'import { Pair } from "./edge"; export function run(x: Pair): int32 { return x.type_; }',
+        'import { Pair } from "edge"; export function run(x: Pair): int32 { return x.type_; }',
     );
-    const checked = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const checked = api.checkSource(build(api, withProvider(entry, edge)));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -522,7 +559,6 @@ test("native value fields keep their Rust spelling through projection", () => {
 });
 
 test("a callback returning a callback transfers the inner function to Held", () => {
-    const edge = input("edge", "export declare function twice(f: () => () => int32): int32;");
     const facts = {
         fails: true,
         reenters: true,
@@ -530,18 +566,21 @@ test("a callback returning a callback transfers the inner function to Held", () 
         requires: "nothing",
         inputs: [{ escapes: "no", calls: ["during"], accepts: "passes" }],
     };
-    edge.named = [{ name: "twice", id: "edge#twice", facts }];
+    const edge = {
+        text: "export declare function twice(f: () => () => int32): int32;",
+        name: "twice",
+        id: "edge#twice",
+        facts,
+    };
     const entry = input(
         "entry",
         `
-import { twice } from "./edge";
+import { twice } from "edge";
 function three(): int32 { return 3; }
 function provide(): () => int32 { return three; }
 export function run(): int32 { return twice(provide); }`,
     );
-    const checked = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const checked = api.checkSource(build(api, withProvider(entry, edge)));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -574,10 +613,6 @@ test("a synchronous native registration needs a loop through its callers", () =>
 });
 
 test("a callback lends converted String and Option<String> until the call returns", () => {
-    const edge = input(
-        "edge",
-        "export declare function notify(f: (message: string, code: string | null) => void): void;",
-    );
     const facts = {
         fails: true,
         reenters: true,
@@ -585,14 +620,17 @@ test("a callback lends converted String and Option<String> until the call return
         requires: "nothing",
         inputs: [{ escapes: "no", calls: ["during"], accepts: "passes" }],
     };
-    edge.named = [{ name: "notify", id: "edge#notify", facts }];
+    const edge = {
+        text: "export declare function notify(f: (message: string, code: string | null) => void): void;",
+        name: "notify",
+        id: "edge#notify",
+        facts,
+    };
     const entry = input(
         "entry",
-        'import { notify } from "./edge"; export function run(): void { notify((message: string, code: string | null): void => {}); }',
+        'import { notify } from "edge"; export function run(): void { notify((message: string, code: string | null): void => {}); }',
     );
-    const checked = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const checked = api.checkSource(build(api, withProvider(entry, edge)));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -618,12 +656,18 @@ test("device-capable scalar operations retain their CPU link", () => {
 });
 
 test("native field mappings cannot collapse two source fields", () => {
-    const edge = input("edge", "export declare class Pair implements Copy { a: int32; b: int32; }");
-    edge.named = [{ name: "Pair", id: "edge#Pair", facts: { category: "value" } }];
-    const entry = input("entry", 'import { Pair } from "./edge"; export function run(x: Pair): int32 { return x.a; }');
-    const checked = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const edge = {
+        text: "export declare class Pair implements Copy",
+        members: [
+            { id: "edge#Pair.a", native: "a", text: "a: int32;" },
+            { id: "edge#Pair.b", native: "b", text: "b: int32;" },
+        ],
+        name: "Pair",
+        id: "edge#Pair",
+        facts: { category: "value" },
+    };
+    const entry = input("entry", 'import { Pair } from "edge"; export function run(x: Pair): int32 { return x.a; }');
+    const checked = api.checkSource(build(api, withProvider(entry, edge)));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const options = api.createOptions();
     api.selectEntry(options, 0);
@@ -634,13 +678,10 @@ test("native field mappings cannot collapse two source fields", () => {
 });
 
 test("native conversion mismatches report the declaration site", () => {
-    const edge = input("edge", "export declare function echo(x: int32): int32;");
-    const facts = { fails: false, thread: "any", requires: "nothing", inputs: [{}] };
-    edge.named = [{ name: "echo", id: "edge#echo", facts }];
-    const entry = input("entry", 'import { echo } from "./edge"; export function run(): int32 { return echo(1); }');
-    const checked = api.checkSource(
-        build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }),
-    );
+    const facts = { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [{}] };
+    const edge = { text: "export declare function echo(x: int32): int32;", name: "echo", id: "edge#echo", facts };
+    const entry = input("entry", 'import { echo } from "edge"; export function run(): int32 { return echo(1); }');
+    const checked = api.checkSource(build(api, withProvider(entry, edge)));
     assert.ok(checked.program, JSON.stringify(checked.diagnostics));
     const [site] = api.externals(checked.program);
     for (const [first, last, reason] of [
@@ -724,6 +765,7 @@ test("selection keeps dense marks distinct from their program positions", () => 
         "project",
         "main.ts",
         Buffer.from(`
+        import { attr, cname, deprecated } from "lang:attributes";
         attr(cname("main"));
         export function skipped(): int32 { return 1; }
         attr(deprecated("only this one"));

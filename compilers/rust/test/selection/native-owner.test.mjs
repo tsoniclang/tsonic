@@ -5,7 +5,7 @@ import { shared } from "../support/adapter.mjs";
 import { application, build as compile, execute, heap, runClient } from "../support/build.mjs";
 
 const { build } = await shared("current.mjs");
-const { limits } = await shared("read.mjs");
+const { limits, projectOf } = await shared("read.mjs");
 
 function input(module, text) {
     const path = module + ".ts";
@@ -13,14 +13,18 @@ function input(module, text) {
 }
 
 function edgeProject(entry, items, library = true) {
-    return build(api, {
-        modules: [entry],
-        roots: [["app", "entry"]],
-        library,
-        maps: [["app", "edge", ["sys", "edge"]]],
-        libraries: [{ instance: "sys", module: "edge", native: "edge", content: "1", items }],
-        limits,
-    });
+    return build(
+        api,
+        projectOf({
+            ambient: { app: ["lang:all"], sys: ["lang:all"] },
+            modules: [entry],
+            roots: [["app", "entry"]],
+            library,
+            maps: [["app", "edge", ["sys", "edge"]]],
+            libraries: [{ instance: "sys", module: "edge", native: "edge", content: "1", items }],
+            limits,
+        }),
+    );
 }
 
 function nativeClass(name, header, facts, members = []) {
