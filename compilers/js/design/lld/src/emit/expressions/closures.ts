@@ -12,7 +12,7 @@ import type { Source } from "../frame/source.js";
 import type { Stored } from "../frame/address.js";
 
 /** [lld] Keep only the selected captures, with one native environment for each activation. */
-/** [lld] Use Forward.number for a bound helper. For a lexical closure reserveFunction and requestClosure with the evaluated native captures. Otherwise use the selected binding. Preserve the selected environment end when ownership requires it. */
+/** [lld] Use Forward.number for a bound helper. For an ordinary function value, check host demand with Facts.index.body or Facts.index.external before any host lookup. Preserve the evaluated captures and return null for a device-only value. For a lexical closure reserveFunction and requestClosure with the evaluated native captures. Otherwise use the selected binding. Preserve the selected environment end when ownership requires it. */
 export function closure(
     frame: mut<Frame>,
     source: Source,

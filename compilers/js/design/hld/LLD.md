@@ -31,6 +31,8 @@ The [common outline](https://github.com/tsoniclang/tsonic/blob/9befefcc987f39861
 
 Use `Facts.bodies.instance` or `closure` for an ordinary host. Use `Facts.kernels.hostNumber` for each selected host environment. `Expression.kernel` selects `Forward.number` on a helper or function value and `Submissions.launches` by formal on a submitting call. A null position is ordinary. Keep each concrete host binding distinct in OutputModule.functions, private links and emission. Reserve each ES binding before its callees so recursion reuses the binding. A closed declaration alone cannot identify all of its host variants. The public entry keeps its published id.
 
+For a FunctionValue evaluate every selected capture in order. A Forward names the specialized host helper directly. Otherwise ask Facts.index.body for the ordinary closure or instance number or Facts.index.external for an external function. Only a selected host body can supply host bindings, a lexical definition or an environment end. For a device-only value, preserve the capture evaluations and their ownership work, then represent the unavailable function by null. Never request its Host body or invent a JavaScript callable. A host use of the same source definition keeps its selected host binding. At a submission, Submissions.launches still selects the arguments passed as null after the input values have been evaluated.
+
 Use `Facts.kernels.deviceNumber` for a selected launch and `Invocation.device` for a direct device call. A device capture is fixed by `body.binding(body.signature.captures[i]).supplier`. JavaScript needs no device environment or body scan to omit device-only code. Evaluate actual host captures and arguments before supplying the unavailable kernel handle. A raw device operation required on the host is a located refusal.
 
 ### Native closure placement
@@ -281,7 +283,9 @@ Use the source reader for the nine single-operation programs. Each declares a di
 
 In test/support/numbers.ts keep the exhaustive numeric tests independent of range analysis. Use a fresh Frame with Homes, native limits and an emission record opened with the same cleanup as the selected empty sample in the test module. Supply NumericOperation or NumericConversion directly to the expression writer with the chosen fault site or proof of safety. Each sample produces one routine in the same module. These unit calls exercise single expressions. Every full body still passes the ordinary emission check.
 
-Settle the two fixed numeric inputs in Tree before making references. The divisor comparison must use the operand itself. For the application entry test register a real launch module before checking. Observe the single startup call and run it with a main that fails if called directly. Never replace a selected instance in a fixture.
+Settle the two fixed numeric inputs in Tree before making references. The divisor comparison must use the operand itself. The public target declaration for Refusal.site exposes the complete half-open SourceSite range, including end. Use that same site type for the related location. Check both field names and the offending source span against a real failed provider lookup.
+
+For the application entry test register both launch overloads and the private frame before checking a task main. A synchronous main with no task demand leaves the driver unused. Observe the single startup call and run it with a main that fails if called directly. Never replace a selected instance in a fixture.
 
 Use selection.facts.entries and itemSite in the copy diagnostic client. Compare the site with the selected instance’s own origin. Use the instruction writer for the machine fixture and shared samePoint for Ticket. Check Ticket once per normal and failed end. Exercise the shared clearing-call omission through the same compiler client, with its own checked body.
 
