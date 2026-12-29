@@ -1,15 +1,18 @@
 import { Id } from "../../../base/identity/id.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
-import { Edge, wayNo, wayYes } from "../../../core/bodies/edge.js";
+import { Edge, wayNo, wayYes, wayLeft } from "../../../core/bodies/edge.js";
 import { type ExpressionKind, Coalesce, Conditional, ShortCircuit } from "../../../core/bodies/expressions.js";
 import type { Child, OpenQuotation, OpenScalar, Pause } from "../../../core/bodies/links.js";
-import { Possible } from "../../../core/bodies/release.js";
-import { type StatementKind, Sequence, Store } from "../../../core/bodies/statements.js";
-import { ExpressionRef, type Occurrence, type Point } from "../../../core/bodies/structure.js";
-import type { OperationRow } from "../../../core/operations/operation.js";
+import { Possible, type Start } from "../../../core/bodies/release.js";
+import { type StatementKind, Sequence, Store, Protected } from "../../../core/bodies/statements.js";
+import { ExpressionRef, type Occurrence, Point, StatementRef, sameNode } from "../../../core/bodies/structure.js";
+import { BreakExit, ContinueExit, Leave, Loop as Repeat, ReturnExit } from "../../../core/operations/control.js";
+import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { Target } from "../../../core/operations/call.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../platform/core.js";
 import { rowAt, rowCount } from "../../../platform/list.js";
+import type { LoopId } from "../../../core/storage/marks.js";
+import type { Outline } from "../../rows/outline.js";
 import type { Observations } from "./observations.js";
 
 // A literal or a place may need no operation. A linked but excluded
@@ -83,18 +86,85 @@ function sequences(view: Observations, statements: mut<Uint32Vector>): void {
     }
 }
 
+export function protect(view: Observations, id: OperationId): StatementRef {
+    const node = view.code.body.structure().link(id).point.node;
+    if (!is<StatementRef>(node)) {
+        throw new Error("Finalizer has no enclosing statement");
+    }
+    return node;
+}
+
+// A decision can accept the test at its own point. The operation there
+// already joins its alternatives. A failing arm alone cannot cut the join.
+function interrupt(view: Observations, child: ExpressionRef, cuts: mut<Uint32Vector>, offset: uint32): void {
+    let current = child;
+    while (true) {
+        const parent = view.points.parent(current);
+        if (is<ExpressionRef>(parent) && operand(view, current, parent) !== absent) {
+            return;
+        }
+        const input = view.points.edge(current);
+        const take = input.take;
+        const local = sameNode(take.node, parent);
+        if (!local && !is<ExpressionRef>(parent)) {
+            return;
+        }
+        const position = is<ExpressionRef>(parent) ? offset + parent.position : parent.position;
+        const prior = cuts.at(position);
+        const start: uint32 = local ? take.phase + 1 : 1;
+        if (prior === 0 || prior > start) {
+            cuts.replace(position, start);
+        }
+        // A second cut on this owner cannot change its own handoff.
+        if (prior !== 0 || !is<ExpressionRef>(parent)) {
+            return;
+        }
+        current = parent;
+    }
+}
+
+// Absence, exclusion, entry without completion, or a completed path.
+// Multiple lowered operations can witness a single semantic phase.
+const completed: uint32 = 3;
+
+function evidence(view: Observations, at: Point): uint32 {
+    const count = view.points.count(at);
+    if (count === 0) {
+        return absent;
+    }
+    let result = excluded;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const id = view.points.operation(at, i);
+        if (view.code.reached(id)) {
+            if (view.code.completes(id)) {
+                return completed;
+            }
+            result = reached;
+        }
+    }
+    return result;
+}
+
 export class Reachability {
+    private readonly loops: Uint32Vector;
+    private crossed: Uint32Vector;
+    private readonly cuts: Uint32Vector;
     private readonly statements: Uint32Vector;
     private readonly expressions: Uint32Vector;
 
     constructor(view: Observations) {
         const tree = view.code.body.structure();
+        let loops = zeros(view.code.body.loopCount());
         let statements = zeros(rowCount(tree.statements));
         let expressions = zeros(rowCount(tree.expressions));
         // Each occurrence advances at most twice, even for a deep operand chain.
         const allOperations = view.code.body.operationCount();
         for (let i: uint32 = 0; i < allOperations; i += 1) {
             const id = new Id<OperationRow>(i);
+            const op = view.code.body.row(id).operation;
+            if (is<Repeat>(op)) {
+                loops.replace(op.mark.position, i + 1);
+            }
             const mark = view.code.reached(id) ? reached : excluded;
             let node = tree.link(id).point.node;
             while (is<ExpressionRef>(node) && expressions.at(node.position) < mark) {
@@ -124,6 +194,28 @@ export class Reachability {
                 expressions.replace(pending.pop(), mark);
             }
         }
+        const offset = statements.count();
+        let cuts = zeros(offset + expressions.count());
+        for (let i: uint32 = 0; i < expressions.count(); i += 1) {
+            const child = new ExpressionRef(tree.owner, i);
+            if (expressions.at(i) !== reached) {
+                const parent = view.points.parent(child);
+                if (is<StatementRef>(parent) && operand(view, child, parent) === excluded) {
+                    interrupt(view, child, cuts, offset);
+                }
+                continue;
+            }
+            const count = rowCount(rowAt(tree.expressions, i).site.phases);
+            for (let j: uint32 = 0; j < count; j += 1) {
+                if (evidence(view, new Point(child, j)) === reached) {
+                    interrupt(view, child, cuts, offset);
+                    break;
+                }
+            }
+        }
+        this.cuts = move(cuts);
+        this.loops = move(loops);
+        this.crossed = zeros(offset);
         this.statements = move(statements);
         this.expressions = move(expressions);
     }
@@ -131,5 +223,74 @@ export class Reachability {
     entered(node: Occurrence): boolean {
         const mark = is<ExpressionRef>(node) ? this.expressions.at(node.position) : this.statements.at(node.position);
         return mark === reached;
+    }
+
+    phases(view: Observations, node: Occurrence, count: uint32): Uint32Vector {
+        const position = is<ExpressionRef>(node) ? this.statements.count() + node.position : node.position;
+        const cut = this.cuts.at(position);
+        let continuing = this.entered(node);
+        let flags = zeros(count);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (i + 1 === cut) {
+                continuing = false;
+            }
+            const link = evidence(view, new Point(node, i));
+            if (link === absent ? continuing : link >= reached) {
+                flags.replace(i, 1);
+            }
+            if (link >= reached) {
+                continuing = link === completed;
+            }
+        }
+        return move(flags);
+    }
+
+    loop(id: LoopId): OperationId {
+        const index = this.loops.at(id.position);
+        if (index === 0) {
+            throw new Error("Missing loop destination in selected body");
+        }
+        return new Id<OperationRow>(index - 1);
+    }
+
+    // Only an originating leave can displace the transfer of a running
+    // finalizer. An exit to a loop within it leaves that transfer pending.
+    cross(this: mut<Reachability>, view: Observations, blocks: Outline, start: Start): void {
+        const site = start.site;
+        let at = start.waiting;
+        if (at === null || !is<Edge>(site) || !site.way.same(wayLeft) || !view.code.reached(site.operation)) {
+            return;
+        }
+        const op = view.code.body.row(site.operation).operation;
+        if (!is<Leave>(op)) {
+            return;
+        }
+        const exit = op.exit;
+        let target: OperationId | null = null;
+        if (is<BreakExit>(exit)) {
+            target = this.loop(exit.loop);
+        } else if (is<ContinueExit>(exit)) {
+            target = this.loop(exit.loop);
+        } else if (!is<ReturnExit>(exit)) {
+            return;
+        }
+        const tree = view.code.body.structure();
+        while (at !== null) {
+            const active = view.code.waiting(at);
+            if (target !== null && blocks.contains(active.protect, target)) {
+                break;
+            }
+            const node = protect(view, active.protect);
+            const row = rowAt(tree.statements, node.position);
+            if (!is<Protected>(row.kind) || row.kind.finalizer === null) {
+                throw new Error("Missing active finalizer");
+            }
+            this.crossed.replace(row.kind.finalizer.position, 1);
+            at = active.parent;
+        }
+    }
+
+    leaves(finalizer: StatementRef | null): boolean {
+        return finalizer !== null && this.crossed.at(finalizer.position) !== 0;
     }
 }
