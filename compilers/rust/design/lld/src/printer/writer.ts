@@ -22,6 +22,22 @@ export class Writer {
         design();
     }
 
+    /** [lld] Reserve the name of the implicit final parameter. Keep subsequent text in one routine-local fragment. */
+    beginExecutor(this: mut<Writer>): void {
+        design();
+    }
+
+    /** [lld] Supply the executor name only if the body actually used that input. Append its fragment once. */
+    endExecutor(this: mut<Writer>): void {
+        design();
+    }
+
+    /** [lld] Write the name for a native use of the executor, including ownership copies. */
+    executorName(this: mut<Writer>): void {
+        design();
+    }
+
+    /** [lld] Write the incoming executor as a loan. */
     executor(this: mut<Writer>): void {
         design();
     }

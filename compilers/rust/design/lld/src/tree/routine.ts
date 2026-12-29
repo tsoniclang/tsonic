@@ -52,7 +52,8 @@ export class RoutineName implements ImplicitlyCopyable {
 
 export class Routine implements ImplicitlyCopyable {
     scoped: boolean;
-    holdsExecutor: boolean;
+    /** [lld] The last native input is the supplied executor. A task takes ownership and a synchronous routine borrows. */
+    hasExecutor: boolean;
     /** [lld] Attach the impl lifetime for a receiver with borrowed fields. */
     ownerBorrowed: boolean;
     readonly item: RoutineName;

@@ -506,6 +506,10 @@ module registration keeps the explicit instance chosen by that fixture.
 A synchronous sequence maker returns its owner directly. Failure while
 advancing or closing it remains observable by the consumer.
 
+### Borrowed union inputs
+
+Match the client type to the public variant owner with an elided lifetime omitted from the path. Choose the one arm matching the input scalar and construct a reference payload from a provider local whose scope encloses the whole call and observation of the result. Use the safe Borrowed.bind contract. Preserve absence in the enclosing Option. Require unique selection and reject an unknown payload. No raw pointer representation is needed.
+
 ### Native clients of the checked driver
 
 Use the shared case builder with the native case frame. Give each registration a distinct ticket.
