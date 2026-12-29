@@ -44,7 +44,7 @@ import type { InstanceId } from "@core/storage/key";
 import { Binding } from "../../tree/binding.js";
 import { Routine } from "../../tree/routine.js";
 import { Arrow, Assign, Choice, type Expression } from "../../tree/expression.js";
-import { copierOf } from "../adapters/helper.js";
+import { copierOf } from "../values/copy.js";
 import { FaultSite, type Frame } from "../frame/frame.js";
 import {
     create,
@@ -59,7 +59,7 @@ import {
 import type { Source } from "../frame/source.js";
 import { endAction } from "../cleanup/release.js";
 import { atomicArray } from "../values/word.js";
-import { Address, Stored } from "../values/address.js";
+import { Address, Stored } from "../frame/address.js";
 import { content } from "../values/place.js";
 import { countOf, sliceOf, Whole } from "../values/slice.js";
 import { inUnion } from "../values/union.js";

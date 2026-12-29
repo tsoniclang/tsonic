@@ -17,7 +17,7 @@ import { constantValue } from "./constant.js";
 import { object, nothing, binary, type ExpressionId, integer, member, text } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { Address, Stored } from "./address.js";
+import { Address, Stored } from "../frame/address.js";
 
 export function held(frame: mut<Frame>, value: Stored): Stored {
     const base = frame.keep(value.value, null);

@@ -244,7 +244,7 @@ test("error conversion keeps the original exception, location and one claim", as
     assert.equal(claimFailure(held, "error"), false);
 });
 
-function checked(text) {
+function checked(text, launch = null) {
     const project = client.createProject(true);
     client.limitSource(project, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
     client.limitAnalysis(project, limits.depth, limits.work, limits.instances);
@@ -252,6 +252,10 @@ function checked(text) {
     client.addModule(project, "app", "main.ts", Buffer.from(text));
     client.nameModule(project, "main.ts", "main.ts", "main.ts");
     client.addRoot(project, "app", "main.ts");
+    if (launch !== null) {
+        client.addModule(project, "driver", "entry.ts", Buffer.from(launch));
+        client.addDriver(project, "launch", "driver", "entry.ts", "pump");
+    }
     const result = client.checkSource(project);
     if (result.assembly === null) {
         throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
@@ -268,14 +272,16 @@ async function runApplication(text, name) {
 }
 
 test("the selected driver enters once instead of main", async () => {
-    const program = checked(
-        'function pump(): void {} export function main(): void { pump(); throw new Error("main"); }',
+    const assembly = checked(
+        'export function main(): void { throw new Error("main"); }',
+        'import { once } from "lang:ownership"; export function pump(job: owned<once<() => void>>): void {}',
     );
-    const request = prepared(client, program, client.createChoices());
-    request.selection.driver.start = client.otherBody(program);
+    const request = prepared(client, assembly, client.createChoices());
     const project = emitted(client, request, client.createOptions(false));
     const start = project.files.find(file => file.path === "start.mjs").text;
-    assert.equal(start.match(/\bpump\(\)/g)?.length, 1);
+    const calls = [...start.matchAll(/^([\w$]+)\(\);$/gm)];
+    assert.equal(calls.length, 1);
+    assert.ok(start.includes("const { " + calls[0][1] + " } = await import("));
     const path = join(directory, "driver");
     await write(path, project);
     await import(pathToFileURL(join(path, "start.mjs")));

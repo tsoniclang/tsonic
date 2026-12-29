@@ -11,8 +11,8 @@ import { Variable, Caught, Constant, Evaluate, If, Protect, Raise, type Statemen
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
 import type { Link } from "./link.js";
 import { createList, type List } from "@platform/list";
-import type { Point, StatementRef } from "@core/bodies/structure";
-import { Context, type Waiting } from "@program/targets/control/events";
+import type { StatementRef } from "@core/bodies/structure";
+import type { Emission } from "@program/targets/control/bodies";
 import type { SourceSite } from "@program/rows/program";
 import type { Homes } from "./bindings.js";
 
@@ -41,12 +41,11 @@ export function receipt(link: mut<Link>, body: Block): Protect {
 export class Frame {
     link: mut<Link>;
     readonly homes: Homes;
-    readonly initial: Context;
+    emission: Emission;
     active: StatementRef | null;
     handlers: Uint32Vector;
     finalizerDepth: PairIndex;
     bypasses: PairIndex;
-    guardedOffers: uint32;
     closing: Id<Binding> | null;
     selectors: PairIndex;
     limits: Uint32Vector;
@@ -64,17 +63,16 @@ export class Frame {
     executor: Id<Binding> | null;
     outputKey: Id<Binding> | null;
 
-    constructor(link: mut<Link>, homes: owned<Homes>, limits: owned<Uint32Vector>) {
+    constructor(link: mut<Link>, homes: owned<Homes>, limits: owned<Uint32Vector>, emission: owned<Emission>) {
         const creation = link.creation();
         const depth: uint32 = creation === null ? 0 : creation.depth;
         this.link = link;
         this.homes = move(homes);
-        this.initial = new Context(createList<Waiting>(), createList<Point>());
+        this.emission = move(emission);
         this.active = null;
         this.handlers = new Uint32Vector(0xffff_ffff);
         this.finalizerDepth = new PairIndex();
         this.bypasses = new PairIndex();
-        this.guardedOffers = 0;
         this.closing = null;
         this.selectors = new PairIndex();
         this.limits = move(limits);

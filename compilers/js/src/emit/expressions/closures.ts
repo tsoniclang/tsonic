@@ -20,7 +20,7 @@ import { type ExpressionId, integer, list, member, reference } from "../frame/ex
 import type { Frame } from "../frame/frame.js";
 import { ClosureSite } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
-import { Stored } from "../values/address.js";
+import { Stored } from "../frame/address.js";
 
 export function closure(
     frame: mut<Frame>,

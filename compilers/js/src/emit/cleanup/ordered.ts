@@ -78,7 +78,7 @@ export function nativeLimits(source: Source): Uint32Vector {
     return move(limits);
 }
 
-export function openEnd(frame: mut<Frame>, source: Source, scope: ScopeRef, at: Enter | Point): void {
+export function openEnd(frame: mut<Frame>, source: Source, scope: ScopeRef, at: Point | null): void {
     const region = rowAt(source.cleanup.regions, scope.position);
     if (region === null || !is<Ordered>(region.form)) {
         return;
@@ -90,7 +90,7 @@ export function openEnd(frame: mut<Frame>, source: Source, scope: ScopeRef, at: 
         if (point === null || end.condition !== null || rowCount(end.before) !== 0 || !nativeEnd(source, end.work)) {
             return;
         }
-        if (is<Enter>(point) ? !is<Enter>(at) : !is<Point>(at) || !samePoint(point, at)) {
+        if (is<Enter>(point) ? at !== null : at === null || !samePoint(point, at)) {
             return;
         }
         limit -= 1;

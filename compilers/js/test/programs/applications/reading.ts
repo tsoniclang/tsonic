@@ -1,17 +1,15 @@
 import { Call, type ExpressionKind, Wait } from "@core/bodies/expressions";
 import { Evaluate, Loop, Protected, Sequence, type StatementKind } from "@core/bodies/statements";
-import { Handoff, Invoke, Observe, type StatementRef, Suspend, Test } from "@core/bodies/structure";
+import { Handoff, Invoke, Observe, samePoint, type StatementRef, Suspend, Test } from "@core/bodies/structure";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
-import { type List, rowAt, rowCount } from "@platform/list";
+import { rowAt, rowCount } from "@platform/list";
 import type { Assembly } from "@program/rows/program";
 import { Host, type Invocation, type SelectedBody } from "@program/targets/control/bodies";
 import {
     ErrorDelivery,
-    type Event,
     FinalizeAt,
     type ItemDelivery,
     type Outcome,
-    Outcomes,
     Path,
     type Suspension,
     type Use,
@@ -19,7 +17,7 @@ import {
 } from "@program/targets/control/events";
 import { SelectionIssue } from "@program/targets/control/select";
 import { projectCleanup } from "../../../src/emit/cleanup/entries.js";
-import { eventAt, samePoint } from "../../../src/emit/frame/events.js";
+import { eventAt } from "../../../src/emit/frame/events.js";
 import { OutputModules } from "../../../src/selection/modules.js";
 import { JavaScriptChoices, prepare } from "../../../src/selection/request.js";
 
@@ -34,14 +32,6 @@ function emptyCall(body: SelectedBody, input: Use): boolean {
         is<Invoke>(eventAt(body, kind.invoke).phase) &&
         is<Observe>(eventAt(body, input.observe).phase)
     );
-}
-
-function variant(event: Event, context: uint32): borrow<Outcomes, event> {
-    const rows: borrow<Outcomes | List<Outcomes>> = event.outcomes;
-    if (is<Outcomes>(rows)) {
-        return rows;
-    }
-    return rowAt(rows, context);
 }
 
 function delivery(body: SelectedBody, waiting: Suspension, finalizer: StatementRef): boolean {
@@ -61,7 +51,7 @@ function delivery(body: SelectedBody, waiting: Suspension, finalizer: StatementR
             error = true;
         }
     }
-    const outcomes = variant(event, active.context);
+    const outcomes = event.at(active.context);
     const failure: borrow<Outcome | null> = outcomes.failed;
     if (
         !value ||

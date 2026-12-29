@@ -1,18 +1,23 @@
+import { protectedOperation } from "../expressions/result.js";
 import { runtimeDropBytes, runtimeGaps, runtimeLeaveOut, runtimeMakeBytes } from "../../runtime/catalog.js";
 import { intrinsicArray } from "../../tree/intrinsic.js";
 import {
+    signalCompleted as completed,
+    signalLeft as left,
+    signalFailed as failed,
+} from "@program/targets/control/bodies";
+import {
+    nativeStep,
+    fallthrough,
     canFail,
     checkResults,
-    completed,
-    left,
     payload as exitPayload,
     explicitWork,
-    failed,
 } from "../cleanup/groups.js";
 import { writeSignal, complete, resumeWaiting, protectedWork, quiet } from "../cleanup/entries.js";
 import { activate } from "../cleanup/ends.js";
 import { AsyncSequence, Task } from "@program/targets/control/bodies";
-import { copied, same } from "../adapters/helper.js";
+import { copied } from "../values/copy.js";
 import { closeEnds, openEnd } from "../cleanup/ordered.js";
 import {
     type StatementKind,
@@ -38,12 +43,11 @@ import {
     type Protocol,
     Cursor,
     Elements,
-    Producer,
     Scalars,
 } from "@core/bodies/statements";
-import { type BindingRef, StatementRef, Convert, Enter, Install, Leave, Observe } from "@core/bodies/structure";
+import { type BindingRef, StatementRef, Convert, Install, Leave, Observe } from "@core/bodies/structure";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
-import { type Event, type ItemDelivery, type Suspension, type Use, CopyValue } from "@program/targets/control/events";
+import { type Event, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { type Frame, FaultSite } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { Id } from "@base/identity/id";
@@ -104,13 +108,23 @@ import {
 import { beginClose, bypassClosed, closePaused, preserveClose } from "../suspension/close.js";
 import { resume, suspend } from "../suspension/resume.js";
 import { arithmetic } from "../values/number.js";
-import { Address, Stored } from "../values/address.js";
+import { Address, Stored } from "../frame/address.js";
 import { content, fieldRow } from "../values/place.js";
 import { countOf, Whole } from "../values/slice.js";
 import { present } from "../values/union.js";
 import { jump, usedLabel } from "./exits.js";
 import { replace } from "./stores.js";
-import { type Walk, advance, deliver, exhaust, close } from "./iteration.js";
+import {
+    type Walk,
+    nativeElements,
+    nativeRequest,
+    controlledRequest,
+    exhaustionWork,
+    advance,
+    deliver,
+    exhaust,
+    close,
+} from "./iteration.js";
 
 export function writeStatement(frame: mut<Frame>, source: Source, id: StatementRef): void {
     const row = source.body.statement(id);
@@ -121,13 +135,14 @@ export function writeStatement(frame: mut<Frame>, source: Source, id: StatementR
     frame.link.from(source.program, row.site);
     if (frame.depth <= 384) {
         selected(frame, source, id);
+        fallthrough(frame, source, row.events);
     }
     frame.leaveLevel();
 }
 
 export function writeSequence(frame: mut<Frame>, source: Source, id: StatementRef, node: Sequence): void {
     activate(frame, source, node);
-    openEnd(frame, source, node.scope, new Enter());
+    openEnd(frame, source, node.scope, null);
     const active = frame.active;
     if (active === null || active.position !== id.position) {
         complete(frame, source, node.enter);
@@ -328,13 +343,17 @@ export function writeUpdate(frame: mut<Frame>, source: Source, id: StatementRef,
     complete(frame, source, node.old);
     const input = writeUse(frame, source, node.right);
     const right = frame.leave();
-    const old = right.count() === 0 ? before : frame.keep(before, "old");
+    const point = eventAt(source.body, node.compute);
+    const protects = explicitWork(frame, source, point, failed);
+    const old = saved !== null || (right.count() === 0 && !protects) ? before : frame.keep(before, "old");
     for (let i: uint32 = 0; i < right.count(); i += 1) {
         frame.include(right.at(i));
     }
-    const point = eventAt(source.body, node.compute);
+    const operand = protects ? frame.keep(input.value, "right") : input.value;
     const site = point.check === null ? null : new FaultSite(node.operation.operator.label, point.site);
-    const value = arithmetic(frame, node.operation, old, input.value, site);
+    frame.enter();
+    const operation = arithmetic(frame, node.operation, old, operand, site);
+    const value = protectedOperation(frame, source, point, new Stored(operation, null), false).value;
     const computed = quiet(frame, source, node.compute) ? value : frame.keep(value, "next");
     complete(frame, source, node.compute);
     replace(frame, source, node, target, new Stored(computed, null));
@@ -355,6 +374,8 @@ export function writeSplit(frame: mut<Frame>, source: Source, id: StatementRef, 
         const check = frame.leave();
         const body = frame.link.tree.block(check);
         protectedWork(frame, source, body, begin, null);
+    } else {
+        nativeStep(frame, source, begin, failed);
     }
     const first = whole.before(frame, at);
     declare(frame, source, node.left, new Stored(first, null));
@@ -404,7 +425,11 @@ export function writeChoose(frame: mut<Frame>, source: Source, id: StatementRef,
     for (let i = rowCount(node.arms); i > 0; i -= 1) {
         const arm = rowAt(node.arms, i - 1);
         const labels: borrow<List<ConstantId> | null> = arm.constants;
-        if (labels === null || terminalMiss(node, i - 1)) {
+        if (labels === null || rowCount(labels) === 0) {
+            continue;
+        }
+        frame.emission.labels(source.body, source.cleanup, id, i - 1);
+        if (terminalMiss(node, i - 1)) {
             continue;
         }
         const body = block(frame, source, arm.body);
@@ -430,19 +455,18 @@ export function writeLoop(frame: mut<Frame>, source: Source, id: StatementRef, n
         writeStatement(frame, source, initial);
     }
     const step = node.step;
-    const test: borrow<Use | null> = node.test;
     let condition: ExpressionId | null = null;
     frame.enter();
-    if (test !== null && !node.testAfterBody) {
-        condition = loopTest(frame, source, test);
+    if (!node.testAfterBody) {
+        condition = loopTest(frame, source, node);
     }
     loopBody(frame, source, id, node.body);
     complete(frame, source, node.onContinue);
     if (step !== null) {
         writeStatement(frame, source, step);
     }
-    if (test !== null && node.testAfterBody) {
-        condition = loopTest(frame, source, test);
+    if (node.testAfterBody) {
+        condition = loopTest(frame, source, node);
     }
     const items = frame.leave();
     const code = frame.link.tree.block(items);
@@ -478,14 +502,11 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
     const catches = handler !== null && source.body.statement(handler.body).reachable;
     // The finalizer determines whether incoming edges must save a selector.
     const last = node.finalizer;
-    const entry = frame.guardedOffers;
     let finalizer: Block | null = null;
     if (last !== null && source.body.statement(last).reachable) {
         frame.finalizerDepth.insert(last.position, 0, frame.handlers.count());
         finalizer = finalizerBlock(frame, source, last);
     }
-    const before = frame.guardedOffers;
-    const hasInnerOffer = before !== entry;
     if (handler !== null && catches) {
         frame.handlers.append(handler.body.position);
     }
@@ -499,7 +520,7 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
             const initial = frame.link.tree.addExpression(new TruthLiteral(false));
             frame.statement(new Variable(new Id<Binding>(bypass), initial));
         }
-        const guarded = frame.guardedOffers !== before;
+        const guarded = node.offers.body;
         const error = handler.error;
         const boxed = error !== null && cell(source.program.types, binding(source.body, error));
         if (error !== null && !boxed) {
@@ -528,7 +549,8 @@ export function writeProtected(frame: mut<Frame>, source: Source, id: StatementR
         const items = frame.leave();
         caught = frame.link.tree.block(items);
     }
-    if (finalizer !== null && frame.guardedOffers !== before && (node.leavesFinalizer || hasInnerOffer)) {
+    const reachesClose = node.offers.body || node.offers.handler;
+    if (finalizer !== null && reachesClose && (node.leavesFinalizer || node.offers.finalizer)) {
         finalizer = preserveClose(frame, finalizer);
     }
     if (caught !== null) {
@@ -763,7 +785,11 @@ function selectedAddress(frame: mut<Frame>, source: Source, use: Use): Address {
     return selectPlace(frame, source, use, selected);
 }
 
-function loopTest(frame: mut<Frame>, source: Source, test: Use): ExpressionId | null {
+function loopTest(frame: mut<Frame>, source: Source, loop: Loop<Use>): ExpressionId | null {
+    const test: borrow<Use | null> = loop.test;
+    if (test === null) {
+        return null;
+    }
     frame.enter();
     const raw = writeUse(frame, source, test);
     const value = decision(frame, source, test, raw, false);
@@ -916,33 +942,16 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     const protocol: borrow<Protocol<Use>> = loop.protocol;
     const type = source.body.expression(loop.source.expression).type;
     const shape = source.layout.shapes.at(type);
-    const dense = is<ArrayShape>(shape) ? !shape.packed : is<ListShape>(shape) && !shape.packed;
-    const local = source.body.binding(loop.item);
-    const direct =
-        dense &&
-        loop.deliver.sourceUnchanged &&
-        is<Elements>(protocol) &&
-        protocol.index === null &&
-        frame.homes.key(loop.item) === null &&
-        !local.mutable &&
-        !cell(source.program.types, local) &&
-        (!is<CopyValue>(loop.deliver.access) || same(source.layout, local.type));
+    const direct = nativeElements(frame, source, loop, shape);
     const sequence = direct || is<Cursor<Use>>(protocol) ? collection.value : frame.keep(collection.value, "items");
     const explicit = loop.close !== null && is<Cursor<Use>>(protocol);
     if (explicit) {
         frame.enter();
     }
     frame.enter();
-    const at = eventAt(source.body, loop.request);
-    const wait: borrow<Suspension | null> = loop.waiting;
-    const controlled =
-        is<Producer>(protocol) &&
-        (loop.source.save !== null ||
-            explicitWork(frame, source, at, failed) ||
-            explicitWork(frame, source, at, completed) ||
-            (wait !== null && explicitWork(frame, source, eventAt(source.body, wait.point), failed)));
+    const controlled = controlledRequest(frame, source, loop);
     if (!controlled) {
-        complete(frame, source, loop.request);
+        nativeRequest(frame, source, loop);
     }
     let index: Id<Binding> | null = null;
     let iterator: Id<Binding> | null = null;
@@ -999,7 +1008,12 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     complete(frame, source, loop.onContinue);
     const body = frame.leave();
     const block = frame.link.tree.block(body);
-    const name = usedLabel(frame, target, false);
+    const exit = usedLabel(frame, target, false);
+    const separate = !controlled && exit !== null && exhaustionWork(frame, source, loop);
+    if (separate) {
+        frame.enter();
+    }
+    const name = separate ? null : exit;
     if (iterator !== null) {
         frame.statement(new ForOf(name, iterator, sequence, block, loop.waiting !== null));
     } else {
@@ -1007,6 +1021,11 @@ export function request(frame: mut<Frame>, source: Source, loop: Walk, collectio
     }
     if (!controlled) {
         exhaust(frame, source, loop);
+    }
+    if (separate) {
+        const normal = frame.leave();
+        const region = frame.link.tree.block(normal);
+        frame.statement(new Group(exit, region));
     }
     if (explicit) {
         const statements = frame.leave();

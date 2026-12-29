@@ -19,12 +19,12 @@ import type { TypeId } from "@types/rows/type-rows";
 import { ArrayShape, ListShape } from "../../layout/model/shape.js";
 import { runtimeAddByte, runtimeAppendAll, runtimeAppendBytes } from "../../runtime/catalog.js";
 import { Assign, Element, type Expression } from "../../tree/expression.js";
-import { copierOf } from "../adapters/helper.js";
+import { copierOf } from "../values/copy.js";
 import { type ExpressionId, integer, invokeMember, member, nothing } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { fieldRow, keyField } from "../values/place.js";
-import type { Stored } from "../values/address.js";
+import type { Stored } from "../frame/address.js";
 import { Whole } from "../values/slice.js";
 
 function owner(source: Source, point: Point): TypeId {

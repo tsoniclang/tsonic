@@ -1,20 +1,31 @@
-import { exhausted } from "../cleanup/groups.js";
+import { ArrayShape, ListShape, type Shape } from "../../layout/model/shape.js";
+import { cell } from "../../layout/loans/forms.js";
+import { nativeStep, explicitWork } from "../cleanup/groups.js";
+import {
+    signalExhausted as exhausted,
+    signalClosed as closed,
+    signalLeft,
+    signalCompleted,
+    signalFailed,
+} from "@program/targets/control/bodies";
+
 import { writeSignal, complete } from "../cleanup/entries.js";
 import { IdList } from "@base/identity/list";
-import { type Traversal } from "@core/bodies/statements";
+import { Elements, Producer, type Protocol, type Traversal } from "@core/bodies/statements";
 import { type borrow, is, type mut } from "@platform/core";
 import { CopyValue, type ItemDelivery, type Suspension, type Use } from "@program/targets/control/events";
 import { type Expression } from "../../tree/expression.js";
 import { operatorAwait } from "../../tree/operator.js";
 import { Break, If } from "../../tree/statement.js";
-import { copied } from "../adapters/helper.js";
+import { copied, same } from "../values/copy.js";
 import { suspend, resume } from "../suspension/resume.js";
-import { protectedOperation, writeUse } from "../expressions/expression.js";
+import { protectedOperation } from "../expressions/result.js";
+import { writeUse } from "../expressions/expression.js";
 import { eventAt } from "../frame/events.js";
 import { unary, type ExpressionId, invokeMember, member } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { Stored } from "../values/address.js";
+import { Stored } from "../frame/address.js";
 import { declare } from "../frame/declarations.js";
 
 export type Walk = Traversal<Use, Suspension, ItemDelivery>;
@@ -28,9 +39,63 @@ export function deliver(frame: mut<Frame>, source: Source, loop: Walk, value: St
     complete(frame, source, loop.deliver.point);
 }
 
+export function nativeElements(frame: Frame, source: Source, loop: Walk, shape: Shape): boolean {
+    const protocol: borrow<Protocol<Use>> = loop.protocol;
+    const dense = is<ArrayShape>(shape) ? !shape.packed : is<ListShape>(shape) && !shape.packed;
+    const local = source.body.binding(loop.item);
+    return (
+        dense &&
+        loop.deliver.sourceUnchanged &&
+        is<Elements>(protocol) &&
+        protocol.index === null &&
+        frame.homes.key(loop.item) === null &&
+        !local.mutable &&
+        !cell(source.program.types, local) &&
+        (!is<CopyValue>(loop.deliver.access) || same(source.layout, local.type))
+    );
+}
+
+export function controlledRequest(frame: Frame, source: Source, loop: Walk): boolean {
+    if (!is<Producer>(loop.protocol)) {
+        return false;
+    }
+    const at = eventAt(source.body, loop.request);
+    const wait: borrow<Suspension | null> = loop.waiting;
+    return (
+        loop.source.save !== null ||
+        explicitWork(frame, source, at, signalFailed) ||
+        explicitWork(frame, source, at, signalCompleted) ||
+        (wait !== null && explicitWork(frame, source, eventAt(source.body, wait.point), signalFailed))
+    );
+}
+
+export function nativeRequest(frame: mut<Frame>, source: Source, loop: Walk): void {
+    complete(frame, source, loop.request);
+    nativeStep(frame, source, eventAt(source.body, loop.request), signalFailed);
+    const wait: borrow<Suspension | null> = loop.waiting;
+    if (wait !== null) {
+        const waiting = eventAt(source.body, wait.point);
+        nativeStep(frame, source, waiting, signalFailed);
+        nativeStep(frame, source, waiting, closed);
+    }
+}
+
+export function exhaustionWork(frame: Frame, source: Source, loop: Walk): boolean {
+    const waiting: borrow<Suspension | null> = loop.waiting;
+    return (
+        explicitWork(frame, source, eventAt(source.body, loop.request), exhausted) ||
+        (waiting !== null && explicitWork(frame, source, eventAt(source.body, waiting.point), exhausted)) ||
+        explicitWork(frame, source, eventAt(source.body, loop.exhausted), signalLeft)
+    );
+}
+
 export function exhaust(frame: mut<Frame>, source: Source, loop: Walk): void {
-    const event = eventAt(source.body, loop.exhausted);
-    writeSignal(frame, source, event, exhausted, null);
+    writeSignal(frame, source, eventAt(source.body, loop.request), exhausted, null);
+    const waiting: borrow<Suspension | null> = loop.waiting;
+    if (waiting !== null) {
+        writeSignal(frame, source, eventAt(source.body, waiting.point), exhausted, null);
+    }
+    writeSignal(frame, source, eventAt(source.body, loop.exhausted), signalLeft, null);
 }
 
 export function close(frame: mut<Frame>, source: Source, loop: Walk): void {
@@ -56,6 +121,7 @@ export function advance(frame: mut<Frame>, source: Source, loop: Walk, sequence:
         }
         frame.enter();
         const value = unary(frame.link.tree, operatorAwait, result);
+        nativeStep(frame, source, at, closed);
         const awaited = protectedOperation(frame, source, at, new Stored(value, null), false);
         result = frame.keep(awaited.value, "item");
         if (at.reachable) {

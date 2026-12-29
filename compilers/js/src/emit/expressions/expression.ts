@@ -1,13 +1,16 @@
+import type { Selection } from "@program/targets/control/select";
+import { fallthrough, nativeStep } from "../cleanup/groups.js";
+import { assign, delivery, protectedOperation, temporary } from "./result.js";
 import {
-    checkResults,
-    completed,
-    explicitWork,
-    replacement,
-    failed,
-    no as onNo,
-    yes as onYes,
-} from "../cleanup/groups.js";
-import { writeSignal, complete, quiet, protectedWork } from "../cleanup/entries.js";
+    signalCompleted as completed,
+    signalReplacement as replacement,
+    signalFailed as failed,
+    signalClosed as closed,
+    signalNo as onNo,
+    signalYes as onYes,
+} from "@program/targets/control/bodies";
+import { explicitWork } from "../cleanup/groups.js";
+import { writeSignal, complete, quiet } from "../cleanup/entries.js";
 import type { TypeId } from "@types/rows/type-rows";
 import { CallSignature } from "@core/storage/signature";
 import { directArgument } from "../../layout/loans/forms.js";
@@ -20,7 +23,6 @@ import {
     type Suspension,
     Use,
     BoundCheck,
-    type Event,
 } from "@program/targets/control/events";
 import { declare } from "../frame/declarations.js";
 import { MachineTarget, Storage, ListAction, SliceAction, listInsert } from "@core/operations/machine";
@@ -63,13 +65,14 @@ import { Acquire, Convert, BindingRef, type ExpressionRef, type Point, samePoint
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import {
     Host,
+    Task,
     type Target,
     DispatchSlot,
     Forward,
     type Invocation,
     Submissions,
 } from "@program/targets/control/bodies";
-import { Address, Stored } from "../values/address.js";
+import { Address, Stored } from "../frame/address.js";
 import { content, held, fieldAddress, fieldRow, emptyObject } from "../values/place.js";
 import { type Frame, FaultSite } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
@@ -78,8 +81,8 @@ import { type List, replaceRow, appendRow, createList, popRow, rowAt, rowCount }
 import { UnionShape, ArrayShape, ListShape, SliceShape } from "../../layout/model/shape.js";
 import { runtimeBackground, runtimeObserved, runtimeTakeTask } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { same } from "../adapters/helper.js";
-import { Spread, Assign, Choice, type Expression } from "../../tree/expression.js";
+import { same } from "../values/copy.js";
+import { Spread, Choice, type Expression } from "../../tree/expression.js";
 import {
     operatorAdd,
     operatorAnd,
@@ -88,7 +91,7 @@ import {
     operatorNot,
     operatorOr,
 } from "../../tree/operator.js";
-import { Caught, Protect, Evaluate, If, type Statement, Variable } from "../../tree/statement.js";
+import { Caught, Protect, If, type Statement } from "../../tree/statement.js";
 import { releaser } from "../cleanup/release.js";
 import { contexts, eventAt } from "../frame/events.js";
 import { invoke2, list, binary, type ExpressionId, integer, member, reference, unary } from "../frame/expression.js";
@@ -118,6 +121,7 @@ export function writeExpression(frame: mut<Frame>, source: Source, use: Use, pas
         result = held(frame, result);
         complete(frame, source, acquire);
     }
+    fallthrough(frame, source, row.events);
     frame.link.tree.from(mark);
     return result;
 }
@@ -363,6 +367,7 @@ export function writeScalar(frame: mut<Frame>, source: Source, id: ExpressionRef
         if (rowCount(parents) === 0) {
             return left;
         }
+        fallthrough(frame, source, row.events);
         current = popRow(parents);
         const parent: borrow<ExpressionKind<Use, Invocation, Suspension>> = source.body.expression(current).kind;
         if (!is<Scalar<Use>>(parent)) {
@@ -618,7 +623,7 @@ export function writeCall(
         for (let i: uint32 = 0; i < rowCount(row.events); i += 1) {
             const event = rowAt(row.events, i);
             if (event.reachable && is<BoundCheck>(event.check)) {
-                checkBound(frame, source, event.check, event.site, base);
+                checkBound(frame, source, event.check, event, base);
             }
         }
     }
@@ -672,10 +677,14 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     let native = driver.frame === null;
     if (is<Call<Use, Invocation>>(producer) && !producer.target.retainsTask) {
         const target: borrow<Target> = producer.target.target;
+        const selection: borrow<Selection> = source.layout.selection;
         if (is<Id<InstanceKey>>(target)) {
-            native = native || source.program.instance(target).form.waits;
+            native =
+                native ||
+                is<Task>(selection.body(selection.facts.bodies.instance(target), producer.target.domain).form);
         } else if (is<Id<ClosureKey>>(target)) {
-            native = native || source.program.closure(target).form.waits;
+            native =
+                native || is<Task>(selection.body(selection.facts.bodies.closure(target), producer.target.domain).form);
         }
     }
     const promise = native ? task.value : frame.link.invoke1(runtimeTakeTask, task.value);
@@ -687,6 +696,7 @@ export function writeWait(frame: mut<Frame>, source: Source, id: ExpressionRef, 
     const effect = source.program.types.kind(source.body.expression(id).type).same(kindVoid);
     frame.enter();
     const value = unary(frame.link.tree, operatorAwait, promise);
+    nativeStep(frame, source, at, closed);
     const received = protectedOperation(frame, source, at, new Stored(value, null), effect);
     const result = delivery(frame, source, at, received);
     frame.enter();
@@ -779,7 +789,7 @@ export function bounds(frame: mut<Frame>, source: Source, point: Point, base: Ex
     const event = eventAt(source.body, point);
     const check: borrow<Fault | BoundCheck | null> = event.check;
     if (event.reachable && is<BoundCheck>(check)) {
-        checkBound(frame, source, check, event.site, base);
+        checkBound(frame, source, check, event, base);
     }
 }
 
@@ -805,28 +815,6 @@ function pair(frame: mut<Frame>, source: Source, left: ExpressionId, right: Use)
     }
     pair.append(value.value);
     return move(pair);
-}
-
-function variable(frame: mut<Frame>): ExpressionId {
-    const id = frame.link.tree.bindings.add(new Binding(null));
-    frame.statement(new Variable(id, null));
-    return reference(frame.link.tree, id);
-}
-
-function temporary(frame: mut<Frame>, keyed: boolean): Stored {
-    const base = variable(frame);
-    return new Stored(base, keyed ? variable(frame) : null);
-}
-
-function assign(frame: mut<Frame>, items: mut<IdList<Statement>>, result: Stored, value: Stored): void {
-    const write = frame.link.tree.addExpression(new Assign(result.value, value.value));
-    items.append(frame.link.tree.addStatement(new Evaluate(write)));
-    const key = result.key;
-    const other = value.key;
-    if (key !== null && other !== null) {
-        const store = frame.link.tree.addExpression(new Assign(key, other));
-        items.append(frame.link.tree.addStatement(new Evaluate(store)));
-    }
 }
 
 function shortcut(
@@ -883,57 +871,6 @@ function shortcut(
     const presentWork = frame.leave();
     const other = presentWork.count() === 0 ? null : frame.link.tree.block(presentWork);
     frame.statement(new If(enter, body, other));
-    return result;
-}
-
-export function protectedOperation(
-    frame: mut<Frame>,
-    source: Source,
-    event: Event,
-    value: Stored,
-    effect: boolean,
-): Stored {
-    let items = frame.leave();
-    if (!event.reachable) {
-        for (let i: uint32 = 0; i < items.count(); i += 1) {
-            frame.include(items.at(i));
-        }
-        return value;
-    }
-    let result = value;
-    const replacing = explicitWork(frame, source, event, replacement);
-    if (replacing || explicitWork(frame, source, event, failed)) {
-        if (effect) {
-            items.append(frame.link.tree.addStatement(new Evaluate(value.value)));
-            result = new Stored(frame.link.tree.addExpression(keywordEmpty), null);
-        } else {
-            result = temporary(frame, value.key !== null);
-            assign(frame, items, result, value);
-        }
-        const block = frame.link.tree.block(items);
-        if (replacing) {
-            writeSignal(frame, source, event, replacement, block);
-        } else {
-            protectedWork(frame, source, block, event, null);
-        }
-    } else {
-        for (let i: uint32 = 0; i < items.count(); i += 1) {
-            frame.include(items.at(i));
-        }
-    }
-    return result;
-}
-
-function delivery(frame: mut<Frame>, source: Source, event: Event, value: Stored): Stored {
-    let result = value;
-    if (!event.reachable) {
-        return result;
-    }
-    checkResults(frame, source, event);
-    if (explicitWork(frame, source, event, completed)) {
-        result = held(frame, result);
-        writeSignal(frame, source, event, completed, null);
-    }
     return result;
 }
 
@@ -1001,6 +938,10 @@ export function decision(
     }
     const yes = explicitWork(frame, source, event, onYes);
     const no = explicitWork(frame, source, event, onNo);
+    if (!yes && !no) {
+        nativeStep(frame, source, event, onYes);
+        nativeStep(frame, source, event, onNo);
+    }
     if (!yes && !no && !explicitWork(frame, source, event, completed)) {
         return input;
     }

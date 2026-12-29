@@ -26,7 +26,7 @@ import { eventAt } from "../frame/events.js";
 import { create, type ExpressionId, nothing, invoke as callNative, member, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { Stored } from "../values/address.js";
+import { Stored } from "../frame/address.js";
 import { receiver } from "../values/view.js";
 import { emitMachine } from "./machine.js";
 

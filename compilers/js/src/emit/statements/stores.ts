@@ -1,4 +1,5 @@
-import { explicitWork, replacement } from "../cleanup/groups.js";
+import { signalReplacement as replacement } from "@program/targets/control/bodies";
+import { explicitWork, nativeStep } from "../cleanup/groups.js";
 import { writeSignal, complete } from "../cleanup/entries.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { Store, type Update } from "@core/bodies/statements";
@@ -10,7 +11,7 @@ import { Assign } from "../../tree/expression.js";
 import { eventAt } from "../frame/events.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { type Address, Stored } from "../values/address.js";
+import { type Address, Stored } from "../frame/address.js";
 import { content, held } from "../values/place.js";
 
 export function replace(
@@ -31,6 +32,7 @@ export function replace(
         writeSignal(frame, source, event, replacement, assignment);
         return;
     }
+    nativeStep(frame, source, event, replacement);
     for (let i: uint32 = 0; i < assignment.count; i += 1) {
         const item = frame.link.tree.identity(assignment, i);
         frame.include(item);

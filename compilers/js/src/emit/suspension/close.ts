@@ -1,4 +1,5 @@
-import { closed } from "../cleanup/groups.js";
+import { signalClosed as closed } from "@program/targets/control/bodies";
+
 import { writeSignal } from "../cleanup/entries.js";
 import type { Id } from "@base/identity/id";
 import { Binding } from "../../tree/binding.js";
@@ -27,7 +28,6 @@ export function beginClose(frame: mut<Frame>): void {
     if (frame.handlers.count() === 0) {
         return;
     }
-    frame.guardedOffers += 1;
     let flag = frame.closing;
     if (flag === null) {
         flag = frame.link.tree.bindings.add(new Binding("closing"));

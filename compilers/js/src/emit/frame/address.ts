@@ -1,5 +1,5 @@
 import { type ImplicitlyCopyable, is } from "@platform/core";
-import { type ExpressionId } from "../frame/expression.js";
+import { type ExpressionId } from "./expression.js";
 
 export class Address implements ImplicitlyCopyable {
     readonly base: ExpressionId;

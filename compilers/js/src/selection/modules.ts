@@ -1,4 +1,4 @@
-import type { SelectedKernels } from "@program/targets/selection/demand";
+import type { SelectedKernels } from "@program/targets/control/select";
 import { Id } from "@base/identity/id";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "@platform/list";

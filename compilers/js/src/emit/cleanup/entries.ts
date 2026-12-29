@@ -1,7 +1,8 @@
 import { Id } from "@base/identity/id";
 import { TruthLiteral } from "../../tree/literal.js";
 import { Assign } from "../../tree/expression.js";
-import { completed, explicitWork, failed, signal, member, replacement } from "./groups.js";
+import { signalCompleted as completed, signalFailed as failed } from "@program/targets/control/bodies";
+import { account, nativeStep, explicitWork, member } from "./groups.js";
 import { operatorEqual } from "../../tree/operator.js";
 import type { Point } from "@core/bodies/structure";
 import {
@@ -16,7 +17,13 @@ import {
 import { PairIndex } from "@base/identity/pair-index";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, popRow, rowAt, rowCount } from "@platform/list";
-import type { SelectedBody } from "@program/targets/control/bodies";
+import {
+    type SelectedBody,
+    type Signal,
+    type Disposition,
+    nativeSignal,
+    writtenSignal,
+} from "@program/targets/control/bodies";
 import {
     type Arrive,
     type Cleanup,
@@ -33,7 +40,7 @@ import {
     type Arrival,
     Raise as Raised,
     Departure,
-    type Event,
+    Event,
     EntryKey,
     type Outcome,
     Path,
@@ -73,6 +80,9 @@ export function protectedWork(
         ? silentTransfer(source, failure, frame)
         : !explicitWork(frame, source, failure, failed);
     if (direct) {
+        if (is<Event>(failure)) {
+            nativeStep(frame, source, failure, failed);
+        }
         for (let i: uint32 = 0; i < body.count; i += 1) {
             const item = frame.link.tree.identity(body, i);
             frame.include(item);
@@ -297,10 +307,18 @@ export function writeGeneral(
     }
 }
 
-function perform(frame: mut<Frame>, source: Source, row: Outcomes, kind: uint32, installation: Block | null): void {
-    if (kind !== replacement) {
-        onExit(frame, source, signal(row, kind));
-        return;
+function perform(
+    frame: mut<Frame>,
+    source: Source,
+    row: Outcomes,
+    kind: Signal,
+    installation: Block | null,
+): Disposition {
+    if (!kind.replacing()) {
+        const outcome: borrow<Outcome | null> = kind.outcome(row);
+        const explicit = is<Path>(outcome) && !silentTransfer(source, outcome.transfer, frame);
+        onExit(frame, source, outcome);
+        return explicit ? writtenSignal : nativeSignal;
     }
     const key = row.replacement;
     if (key !== null && is<EntryKey>(source.cleanup.first(key))) {
@@ -311,36 +329,43 @@ function perform(frame: mut<Frame>, source: Source, row: Outcomes, kind: uint32,
             frame.include(item);
         }
     }
+    return writtenSignal;
 }
 
 export function writeSignal(
     frame: mut<Frame>,
     source: Source,
     event: Event,
-    kind: uint32,
+    kind: Signal,
     installation: Block | null,
 ): void {
     if (!event.reachable) {
         return;
     }
     if (contexts(event) === 1) {
-        perform(frame, source, event.at(0), kind, installation);
+        const how = perform(frame, source, event.at(0), kind, installation);
+        account(frame, event, 0, kind, how);
         return;
     }
     if (frame.active === null) {
-        const index = event.index(frame.initial);
-        perform(frame, source, event.at(index), kind, installation);
+        const root = finalizerEntry(source.body, source.body.root);
+        const index = event.index(root.at(0).context);
+        const how = perform(frame, source, event.at(index), kind, installation);
+        account(frame, event, index, kind, how);
         return;
     }
     const groups = source.cleanup.nativeGroups(event);
     if (rowCount(groups) === 1) {
-        perform(frame, source, event.at(rowAt(groups, 0).representative), kind, installation);
+        const group = rowAt(groups, 0);
+        const how = perform(frame, source, event.at(group.representative), kind, installation);
+        account(frame, event, group, kind, how);
         return;
     }
     for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
         const group = rowAt(groups, i);
         frame.enter();
-        perform(frame, source, event.at(group.representative), kind, installation);
+        const how = perform(frame, source, event.at(group.representative), kind, installation);
+        account(frame, event, group, kind, how);
         const items = frame.leave();
         if (items.count() !== 0) {
             const condition = member(frame, event, group);

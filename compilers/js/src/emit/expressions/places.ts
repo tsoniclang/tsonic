@@ -1,6 +1,6 @@
 import { Read } from "@core/bodies/expressions";
 import { payload } from "../cleanup/groups.js";
-import { libraryUnsafeCell, libraryWord } from "@names/declarations/standard";
+import { carrierUnsafeCell, carrierWord } from "@types/rows/carrier";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindNever } from "@types/domains/domains";
 import { widen, widensByArm } from "../values/union.js";
@@ -24,10 +24,10 @@ import {
     ViewShape,
     replaceable,
 } from "../../layout/model/shape.js";
-import { copied } from "../adapters/helper.js";
+import { copied } from "../values/copy.js";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
-import { Address, Stored } from "../values/address.js";
+import { Address, Stored } from "../frame/address.js";
 import { content, passedKey, placeAddress } from "../values/place.js";
 
 export function selectPlace(frame: mut<Frame>, source: Source, use: Use, selected: Stored): Address {
@@ -72,14 +72,14 @@ export function keyedLoan(frame: mut<Frame>, source: Source, use: Use, address: 
     if (use.mode.mutable() && root !== null) {
         const home = source.body.binding(root);
         const shape = source.layout.shapes.at(home.type);
+        const carrier = source.program.types.carrier(home.type);
         if (
             !home.storage.addressRequired &&
             !home.storage.replacesInput &&
             !home.storage.sharedCell &&
             (is<ObjectShape | ListShape | ArrayShape | FunctionShape | HandleShape | ViewShape>(shape) ||
                 (is<ResourceShape>(shape) &&
-                    !shape.library.same(libraryUnsafeCell) &&
-                    !shape.library.same(libraryWord)))
+                    (carrier === null || (!carrierUnsafeCell.same(carrier.kind) && !carrierWord.same(carrier.kind)))))
         ) {
             let items = new IdList<Expression>();
             items.append(address.base);

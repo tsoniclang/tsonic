@@ -1,5 +1,5 @@
 import type { ClassLayout } from "@core/storage/layout";
-import type { SelectedKernels } from "@program/targets/selection/demand";
+import type { SelectedKernels } from "@program/targets/control/select";
 import { ConstructorBody, Host } from "@program/targets/control/bodies";
 import { Id } from "@base/identity/id";
 import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "@core/storage/key";

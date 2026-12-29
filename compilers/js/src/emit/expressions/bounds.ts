@@ -1,11 +1,12 @@
 import { declare } from "../frame/declarations.js";
-import { complete } from "../cleanup/entries.js";
+import { nativeStep } from "../cleanup/groups.js";
+import { signalFailed } from "@program/targets/control/bodies";
+import { protectedWork, complete } from "../cleanup/entries.js";
 import { countOf } from "../values/slice.js";
 import { type ExpressionId, binary } from "../frame/expression.js";
-import { Stored } from "../values/address.js";
+import { Stored } from "../frame/address.js";
 import { Error, is, type mut } from "@platform/core";
-import { type BoundCheck, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
-import type { SourceSite } from "@program/rows/program";
+import { type BoundCheck, type Event, MeasuredLength, Proven, TestOnly } from "@program/targets/control/events";
 import { runtimeBounds } from "../../runtime/catalog.js";
 import { operatorGreater, operatorGreaterEqual } from "../../tree/operator.js";
 import { FaultSite, type Frame } from "../frame/frame.js";
@@ -16,10 +17,11 @@ export function checkBound(
     frame: mut<Frame>,
     source: Source,
     check: BoundCheck,
-    site: SourceSite,
+    event: Event,
     base: ExpressionId | null,
 ): void {
     if (is<Proven>(check.policy) || (is<TestOnly>(check.policy) && !source.layout.test)) {
+        nativeStep(frame, source, event, signalFailed);
         return;
     }
     const index = coordinate(frame, source, check.index);
@@ -36,6 +38,10 @@ export function checkBound(
     } else {
         length = coordinate(frame, source, check.length);
     }
+    frame.enter();
     const outside = binary(frame.link.tree, check.inclusive ? operatorGreater : operatorGreaterEqual, index, length);
-    frame.fault(outside, runtimeBounds, new FaultSite("Index", site));
+    frame.fault(outside, runtimeBounds, new FaultSite("Index", event.site));
+    const checkItems = frame.leave();
+    const body = frame.link.tree.block(checkItems);
+    protectedWork(frame, source, body, event, null);
 }

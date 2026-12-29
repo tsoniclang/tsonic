@@ -105,7 +105,13 @@ export function applyChanges(frame: mut<Frame>, changes: List<Change>): void {
 }
 
 export function nativeEnd(source: Source, work: End): boolean {
-    return !is<EndValue>(work) || work.hook !== null || source.layout.releasing.has(work.type);
+    if (!is<EndValue>(work)) {
+        return true;
+    }
+    if (work.storageOnly) {
+        throw new Error("Physical part release in a GC-only projection");
+    }
+    return work.hook !== null || source.layout.releasing.has(work.type);
 }
 
 export function writeEnd(frame: mut<Frame>, source: Source, work: End, site: SourceSite): void {

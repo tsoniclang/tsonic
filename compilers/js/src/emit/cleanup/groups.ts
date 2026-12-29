@@ -1,62 +1,86 @@
-import { rowAt, rowCount } from "@platform/list";
-import { Path, type Event, type Outcome, type Outcomes } from "@program/targets/control/events";
+import {
+    type Signal,
+    type Disposition,
+    nativeSignal,
+    impossibleSignal,
+    signalCompleted,
+} from "@program/targets/control/bodies";
+import { type List, rowAt, rowCount } from "@platform/list";
+import { Path, Impossible, type Event, type Outcome } from "@program/targets/control/events";
 import { checkDelivery } from "../../selection/async.js";
 import { operatorEqual, operatorOr } from "../../tree/operator.js";
-import { contexts, directInstall, silentTransfer } from "../frame/events.js";
+import { finalizerEntry, contexts, directInstall, silentTransfer } from "../frame/events.js";
 import { binary, integer, reference, type ExpressionId } from "../frame/expression.js";
 import { Error, is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { BindingRef } from "@core/bodies/structure";
-import type { NativeGroup } from "@program/targets/control/cleanup";
+import { NativeGroup } from "@program/targets/control/cleanup";
 import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 
-export const completed: uint32 = 0;
-export const failed: uint32 = 1;
-export const left: uint32 = 2;
-export const yes: uint32 = 3;
-export const no: uint32 = 4;
-export const exhausted: uint32 = 5;
-export const closed: uint32 = 6;
-export const replacement: uint32 = 7;
-
-export function signal(row: Outcomes, kind: uint32): borrow<Outcome | null, row> {
-    if (kind === completed) {
-        return row.completed;
+export function account(
+    frame: mut<Frame>,
+    event: Event,
+    row: uint32 | NativeGroup,
+    kind: Signal,
+    how: Disposition,
+): void {
+    const index = is<NativeGroup>(row) ? row.representative : row;
+    const answer = event.at(index);
+    if (kind.replacing()) {
+        if (answer.replacement !== null) {
+            frame.emission.handle(event, row, kind, how);
+        }
+        return;
     }
-    if (kind === failed) {
-        return row.failed;
+    const outcome: borrow<Outcome | null> = kind.outcome(answer);
+    if (outcome !== null) {
+        frame.emission.handle(event, row, kind, is<Impossible>(outcome) ? impossibleSignal : how);
     }
-    if (kind === left) {
-        return row.left;
-    }
-    if (kind === yes) {
-        return row.yes;
-    }
-    if (kind === no) {
-        return row.no;
-    }
-    if (kind === exhausted) {
-        return row.exhausted;
-    }
-    if (kind === closed) {
-        return row.closed;
-    }
-    throw new Error("Missing native cleanup signal");
 }
 
-export function explicitWork(frame: Frame, source: Source, event: Event, kind: uint32): boolean {
+export function nativeStep(frame: mut<Frame>, source: Source, event: Event, kind: Signal): void {
+    if (!event.reachable) {
+        return;
+    }
+    if (contexts(event) === 1) {
+        account(frame, event, 0, kind, nativeSignal);
+        return;
+    }
+    if (frame.active === null) {
+        const root = finalizerEntry(source.body, source.body.root);
+        account(frame, event, event.index(root.at(0).context), kind, nativeSignal);
+        return;
+    }
+    const groups = source.cleanup.nativeGroups(event);
+    for (let i: uint32 = 0; i < rowCount(groups); i += 1) {
+        account(frame, event, rowAt(groups, i), kind, nativeSignal);
+    }
+}
+
+// Only a local fallthrough, including a native finally, belongs to the node syntax.
+// Failure, branch choice, transfer, closing and replacement have their own writers.
+export function fallthrough(frame: mut<Frame>, source: Source, events: List<Event>): void {
+    for (let i: uint32 = 0; i < rowCount(events); i += 1) {
+        const event = rowAt(events, i);
+        if (!explicitWork(frame, source, event, signalCompleted)) {
+            nativeStep(frame, source, event, signalCompleted);
+        }
+    }
+}
+
+export function explicitWork(frame: Frame, source: Source, event: Event, kind: Signal): boolean {
     if (!event.reachable) {
         return false;
     }
     for (let i: uint32 = 0; i < contexts(event); i += 1) {
         const row = event.at(i);
-        if (kind === replacement) {
+        if (kind.replacing()) {
             const key = row.replacement;
             if (key !== null && !directInstall(source.cleanup, key)) {
                 return true;
             }
         } else {
-            const outcome: borrow<Outcome | null> = signal(row, kind);
+            const outcome: borrow<Outcome | null> = kind.outcome(row);
             if (is<Path>(outcome) && !silentTransfer(source, outcome.transfer, frame)) {
                 return true;
             }

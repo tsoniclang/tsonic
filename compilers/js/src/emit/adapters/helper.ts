@@ -1,3 +1,4 @@
+import { copied, same } from "../values/copy.js";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -5,7 +6,7 @@ import type { Program } from "@program/rows/program";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Layout } from "../../layout/layout.js";
 import { runtimeUncopied } from "../../runtime/catalog.js";
-import { ArrayShape, HandleShape, ObjectShape, UnionShape } from "../../layout/model/shape.js";
+import { ArrayShape, ObjectShape, UnionShape } from "../../layout/model/shape.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, FieldValue, ObjectBuild } from "../../tree/expression.js";
 import { FunctionItem } from "../../tree/module.js";
@@ -14,52 +15,12 @@ import { plainRoutine, Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Closed } from "../frame/closed.js";
 import { writeConstant } from "../values/constant.js";
-import { type ExpressionId, integer, invoke, invoke1, member, nothing, reference } from "../frame/expression.js";
+import { type ExpressionId, integer, member, reference } from "../frame/expression.js";
 import { writeLibrary, writeObject, writeRecord } from "./library.js";
 import type { Link } from "../frame/link.js";
 import { writeView } from "./table.js";
 import { active } from "../values/union.js";
 import { writeRelease, writeStep } from "../cleanup/unwind.js";
-
-// Whether a copy can be the value itself.
-export function same(layout: Layout, type: TypeId): boolean {
-    // Copying a native handle preserves identity even when its hidden payload changes.
-    return layout.fixed.fixed(type) || is<HandleShape>(layout.shapes.at(type));
-}
-
-// The function that copies a value which is not its own copy.
-function copier(link: mut<Link>, layout: Layout, type: TypeId): ExpressionId {
-    const shape = layout.shapes.at(type);
-    if (is<ObjectShape>(shape) || is<UnionShape>(shape) || is<ArrayShape>(shape)) {
-        const own = link.copy(type);
-        return reference(link.tree, own);
-    }
-    throw new Error("The type has no copy");
-}
-
-// The function that copies a value of the type, or `null` if the copy can be the value itself.
-export function copierOf(link: mut<Link>, layout: Layout, type: TypeId): ExpressionId {
-    return same(layout, type) ? nothing(link.tree) : copier(link, layout, type);
-}
-
-// An independent value.
-export function copied(link: mut<Link>, layout: Layout, type: TypeId, value: ExpressionId): ExpressionId {
-    if (same(layout, type)) {
-        return value;
-    }
-    const shape = layout.shapes.at(type);
-    if (!is<ArrayShape>(shape)) {
-        const callee = copier(link, layout, type);
-        return invoke1(link.tree, callee, value);
-    }
-    if (same(layout, shape.element)) {
-        const slice = member(link.tree, value, "slice");
-        return invoke(link.tree, slice, new IdList<Expression>());
-    }
-    const element = copier(link, layout, shape.element);
-    const map = member(link.tree, value, "map");
-    return invoke1(link.tree, map, element);
-}
 
 // A new object with the same fields. A loan in a field stays the same loan.
 function copyFields(

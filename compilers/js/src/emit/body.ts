@@ -40,7 +40,7 @@ import {
 import { Constant, Return } from "../tree/statement.js";
 import { inputNote } from "./attributes.js";
 import { nativeLimits } from "./cleanup/ordered.js";
-import { Stored } from "./values/address.js";
+import { Stored } from "./frame/address.js";
 import { declare } from "./frame/declarations.js";
 import { Homes } from "./frame/bindings.js";
 import { binary, invoke, invokeMember, list, nothing, reference } from "./frame/expression.js";
@@ -143,7 +143,7 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
     const body: borrow<SelectedBody> = source.body;
     link.from(source.program, body.definition.site);
     const homes = new Homes(link, source);
-    let frame = new Frame(link, move(homes), nativeLimits(source));
+    let frame = new Frame(link, move(homes), nativeLimits(source), body.emission());
     const creation = frame.link.creation();
     const pending: Id<Binding> | null = creation === null ? null : creation.pending;
     if (pending !== null) {
@@ -187,6 +187,9 @@ export function writeBody(link: mut<Link>, source: Source): Anonymous {
         declare(frame, source, form.receiver, new Stored(initial, null));
     }
     writeStatement(frame, source, body.root);
+    if (frame.link.refusal(source.program) === null) {
+        frame.emission.check();
+    }
     if (plain && is<ConstructorBody>(form)) {
         const result = frame.homes.value(form.receiver);
         frame.statement(new Return(result));

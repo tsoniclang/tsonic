@@ -1,3 +1,4 @@
+import { exhaustionWork } from "./iteration.js";
 import { Loop, Traversal } from "@core/bodies/statements";
 import type { Use, Suspension, ItemDelivery } from "@program/targets/control/events";
 import { Id } from "@base/identity/id";
@@ -35,7 +36,8 @@ export function jump(frame: mut<Frame>, source: Source, id: StatementRef, again:
         if (
             (is<Loop<Use>>(row.kind) &&
                 (row.kind.step !== null || row.kind.testAfterBody || !quiet(frame, source, row.kind.onContinue))) ||
-            (is<Traversal<Use, Suspension, ItemDelivery>>(row.kind) && !quiet(frame, source, row.kind.onContinue))
+            (is<Traversal<Use, Suspension, ItemDelivery>>(row.kind) &&
+                (!quiet(frame, source, row.kind.onContinue) || exhaustionWork(frame, source, row.kind)))
         ) {
             const step = label(frame, id, true);
             frame.statement(new Break(step));

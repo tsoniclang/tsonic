@@ -5,7 +5,7 @@ import { cell } from "../../layout/loans/forms.js";
 import { type Expression } from "../../tree/expression.js";
 import { Constant, Variable } from "../../tree/statement.js";
 import type { Frame } from "./frame.js";
-import type { Stored } from "../values/address.js";
+import type { Stored } from "./address.js";
 import { list } from "./expression.js";
 import type { Source } from "./source.js";
 import { binding } from "./bindings.js";

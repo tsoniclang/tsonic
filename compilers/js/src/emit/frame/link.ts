@@ -1,4 +1,4 @@
-import type { Stored } from "../values/address.js";
+import type { Stored } from "./address.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { TextIndex } from "@base/text/text-index";
