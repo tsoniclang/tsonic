@@ -22,6 +22,10 @@ export function registration(types: Types, type: TypeId): boolean {
     design();
 }
 
+export function installer(types: Types, type: TypeId): boolean {
+    design();
+}
+
 export class RuntimeSignature implements ImplicitlyCopyable {
     readonly key: RuntimeRole;
     readonly declaration: DeclarationId;

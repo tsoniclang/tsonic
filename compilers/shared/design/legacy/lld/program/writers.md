@@ -166,7 +166,7 @@ signatures. A failed settlement stops construction. The next demand
 starts after these layouts and may rely on their facts.
 
 ```text
-Driver = (start: InstanceId?, uncaught: ExternalId?,
+Driver = (start: InstanceId?, install: InstanceId?, uncaught: ExternalId?,
           host: ExternalId?, claim: ExternalId?, executor: TypeId?)
 Selection.driver = Driver
 ```
@@ -181,8 +181,8 @@ its outstanding work on the caller executor. For a library, enter through
 the actual exported signature with the caller executor, without a second
 application start. A purely synchronous program without background work
 enters main directly. Both `task.suspend` overloads use their own
-checked external id and `executor: "caller"` effect. The call consumes
-the registration and installs its stop function on the current frame.
+checked external id and `executor: "caller"` effect. Both use the
+[same installation function](#suspension-on-the-owner).
 `uncaught` consumes a pending
 failure without a caller. `host` preserves the host payload in the
 language error. `claim` changes the offered state once through exclusive
@@ -191,6 +191,51 @@ owns conversion, first-failure identity and final reporting. Every present
 entry is a checked target of the corresponding operation. A missing
 required entry fails selection. There is no list of package method names
 or separate driver discovery by a writer.
+
+### Suspension on the owner
+
+The project registers the slot `install` by module identity and exported
+declaration. It names one ordinary synchronous function with a body,
+no receiver, no type or quoted inputs and this closed signature.
+
+```ts
+type Deliver = (error: owned<Error | null>) => void;
+type Register = (resume: owned<Deliver>) => void;
+type Action = () => void;
+type Question = () => boolean;
+
+export function install(
+    register: owned<Register>,
+    detach: owned<Action>,
+    question: owned<Question | null>,
+    deliver: owned<Deliver>,
+): Action
+```
+
+Validate every supplied registration. Demand `install` at the first
+selected `task.suspend` external, including a callable constant. Report a
+missing binding there. Include its body, dependencies, stop closure and
+ends in the same selection. Account for the native delivery callback
+entering the package and the returned stop crossing back to its caller.
+A normal call to the package function alone does not select the driver
+slot. No package name, method search or second scheduler is involved.
+
+Use `selection.driver.install` as an instance id. Pass the caller executor
+when its body requires it. Supply null for a missing question. Invoke
+once and keep the returned stop action on the waiting frame. The adapter
+keeps the typed result and continuation. The package owns registration,
+turns, the live question and detachment. This replaces the direct loop
+bindings for suspension in part 9. A signal can arrive during registration,
+but delivery runs on a later owner turn. A throwing registration retires
+even a staged signal and drops the other callbacks without invoking them.
+On the first outcome detach once before delivery. A failed detach replaces
+the outcome. End duplicate and late payloads. On close invalidate the
+continuation before invoking stop, including after a queued signal.
+During detach a reentrant close cannot detach twice or resume the
+invalidated continuation. End stop without invoking it after delivery.
+Each installation has its own stop right.
+
+### Launch and jobs
 
 Build the checked `start` as a call to the profile's selected `launch`
 overload with `main`. Exactly when a `launch` input exists, the compiler
